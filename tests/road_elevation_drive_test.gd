@@ -117,6 +117,12 @@ func _run() -> void:
 	var art_plan: Dictionary=world.tunnel_terrain_plans.get(7,{})
 	if not art_plan.is_empty():
 		var strips: Array=art_plan.strips
+		var preview: PackedVector2Array=art_plan.get("interior_path",PackedVector2Array())
+		check(preview.size()>=2 and preview[0].distance_to(art_plan.mouth)<.12 and preview[0].distance_to(preview[-1])<=20.01,"Portal reveal follows the actual covered pavement for a bounded distance")
+		var simple := {"points":[[0,0],[100,0]]}
+		var from_a := TerrainArt.portal_path(simple,Vector2.ZERO)
+		var from_b := TerrainArt.portal_path(simple,Vector2(100,0))
+		check(from_a[-1]==Vector2(20,0) and from_b[-1]==Vector2(80,0),"Either authored endpoint supports the same portal preview")
 		check(bool(art_plan.connected) and not strips.is_empty() and is_equal_approx(float(strips[-1].depth),1.0),
 			"Retaining walls deepen toward the covered mouth")
 		var first_strip: Dictionary=strips[0]
@@ -259,6 +265,19 @@ func _run() -> void:
 	check(traffic.global_position.distance_to(before_slide)<1.0,
 		"Elevated ambient recoil is contained on its supported deck")
 	traffic.queue_free()
+
+	# A planned connector crossing must not be rejected by the old road's
+	# endpoint support test; ordinary off-road recovery remains contained.
+	var portal_car := TrafficCar.new()
+	portal_car.position=Vector2(501.8,250.2)*20
+	portal_car.rotation=0.0
+	root.add_child(portal_car)
+	portal_car.set_lane_grade(world,2,-6.0,true)
+	await physics_frame
+	var start_pos := portal_car.global_position
+	portal_car.move_traffic(Vector2(0,-12),.05,true)
+	check(portal_car.global_position.y<start_pos.y and not portal_car.recovering,"Routed tunnel traffic advances through a portal without stale road recovery")
+	portal_car.free()
 
 	# Simulate host-owned contact after reconnect or a large position correction.
 	# Identical XY can represent three distinct supported physical surfaces.

@@ -20,7 +20,7 @@ static func geometry(segments: PackedVector2Array, inks: PackedColorArray, width
 		var offset := normal*half_core
 		var outer := normal*(half_core+feather)
 		var cap := tangent*feather
-		var ink := inks[mini(i/2,inks.size()-1)]
+		var ink := inks[mini(i >> 1,inks.size()-1)]
 		var clear := Color(ink,0.0)
 		var base := points.size()
 		points.append_array(PackedVector2Array([a+offset,b+offset,b-offset,a-offset,

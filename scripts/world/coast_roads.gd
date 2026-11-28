@@ -8,6 +8,7 @@ const JunctionFurniture=preload("res://scripts/world/junction_furniture.gd")
 ## Editor-only draft masking. Cleared on editor close; game data stays intact.
 static var editor_hidden: Dictionary={}
 const Walkways = preload("res://scripts/world/urban_walkways.gd")
+const PortalArt = preload("res://scripts/world/coast_tunnel_terrain.gd")
 const Clip = preload("res://scripts/world/road_marking_clip.gd")
 const Finish=preload("res://scripts/world/environment_finishing_rules.gd")
 const Lanes=preload("res://scripts/world/traffic_lane_geometry.gd")
@@ -628,6 +629,11 @@ func _draw() -> void:
 			var normal:=Vector2(-direction.y,direction.x)
 			_sign(point(arm.p)+direction*30-normal*(float(arm.width)*PPM*.5+32),direction,str(arm.control)=="yield")
 	draw_set_transform(Vector2.ZERO)
+	if int(get_meta("road_layer",0))==-1:
+		var bounds := Rect2(origin_m,extent_px/PPM)
+		for plan in world.tunnel_terrain_plans.values():
+			if bool(plan.connected) and bounds.intersects(plan.bounds):
+				PortalArt.draw_portal_pavement(self,plan,origin_m,true)
 
 ## Match the median and each lane boundary at the two opposing mouths.
 ## Excess lane lines taper into the outer edge instead of entering oncoming
