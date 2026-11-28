@@ -82,7 +82,7 @@ func _ready() -> void:
 	planner.call("setup",route_network,archive)
 	player.vehicle_reset.connect(_on_player_reset)
 	if not shared_session:
-		player.police_collision.connect(_on_player_police_collision, CONNECT_DEFERRED)
+		player.police_collision_target.connect(_on_player_police_collision, CONNECT_DEFERRED)
 	# OnlineWorld presents the target-specific network HUD, not a duplicate solo card.
 	if not shared_session:
 		var parent: Node = status_host
@@ -111,12 +111,20 @@ func set_shared_target(target: VehicleController2D) -> bool:
 	player.vehicle_reset.connect(_on_player_reset)
 	return true
 
-func _on_player_police_collision(closing_speed_mps: float) -> void:
-	if shared_session or wanted_level > 0 or bust_timer > 0.0 or not is_physics_processing():
+func _on_player_police_collision(closing_speed_mps: float, collider_id: int = 0) -> void:
+	if shared_session or bust_timer > 0.0 or not is_physics_processing():
 		return
 	if not is_finite(closing_speed_mps) or closing_speed_mps < VehicleController2D.POLICE_CRASH_THRESHOLD_MPS:
 		return
-	if start_pursuit(1):
+	var struck: Node2D = instance_from_id(collider_id) as Node2D if is_instance_id_valid(collider_id) else null
+	if wanted_level > 0:
+		# A fresh confirmed contact may recruit a patrol even during search;
+		# it never raises heat or creates more units than the existing cap.
+		if is_instance_valid(struck) and struck.is_in_group("police_patrol"):
+			_update_search_state(0.0,true)
+			_try_recruit_patrol(struck,true)
+		return
+	if start_pursuit(1,struck):
 		message = "POLICE VEHICLE COLLISION"
 		message_timer = 3.0
 
@@ -387,32 +395,54 @@ func _attach_responder(model: Dictionary, pose: Transform2D, speed_mps: float = 
 	_refresh_unit_route(units.size()-1)
 	return true
 
-func _recruit_patrols() -> void:
-	if available_slots() <= 0 or not is_instance_valid(traffic) or not traffic.has_method("release_patrol") or not is_inside_tree():
-		return
-	for node in get_tree().get_nodes_in_group("police_patrol"):
-		if available_slots() <= 0:
-			break
-		if not is_instance_valid(node) or node.is_queued_for_deletion() or bool(node.get("recovering")):
-			continue
-		var model: Dictionary = node.get("patrol_model")
-		if model.is_empty() or int(model["min_wanted"]) > wanted_level:
-			continue
-		var distance_m := (node as Node2D).global_position.distance_to(player.global_position)/PPM
-		if distance_m > PATROL_ASSIST_M or absf(float(node.get_meta("traffic_height_m",0.0)))>.05:
-			continue
-		var patrol := node as CharacterBody2D
-		if patrol == null:
-			continue
+func _try_recruit_patrol(node: Node2D, direct_contact: bool = false) -> bool:
+	if available_slots() <= 0 or not is_instance_valid(traffic) or not traffic.has_method("has_patrol") or not is_inside_tree():
+		return false
+	if not is_instance_valid(node) or node.is_queued_for_deletion() or not traffic.call("has_patrol",node):
+		return false
+	var patrol := node as CharacterBody2D
+	if patrol == null:
+		return false
+	var model: Dictionary = patrol.get("patrol_model")
+	if model.is_empty():
+		return false
+	# A directly struck officer has witnessed the offence. Neither impact
+	# recovery nor its model's reinforcement tier may prevent it responding.
+	# Uninvolved officers still use normal visibility and tier restrictions.
+	if not direct_contact:
+		if bool(patrol.get("recovering")) or int(model["min_wanted"]) > wanted_level:
+			return false
+		var distance_m := patrol.global_position.distance_to(player.global_position)/PPM
+		if distance_m > PATROL_ASSIST_M or absf(float(patrol.get_meta("traffic_height_m",0.0)))>.05:
+			return false
 		var excluded: Array[RID] = [player.get_rid(), patrol.get_rid()]
 		var ray := PhysicsRayQueryParameters2D.create(patrol.global_position, player.global_position, 1, excluded)
 		var visible_now := absf(player.elevation_m)<2.4 and get_world_2d().direct_space_state.intersect_ray(ray).is_empty()
 		if not visible_now and (phase != "chase" or patrol.global_position.distance_to(last_seen_position_m*PPM) > 65.0*PPM):
-			continue
-		var pose: Transform2D = node.global_transform
-		var speed := float(node.get("motion_speed_mps"))
-		if _attach_responder(model, global_transform.affine_inverse()*pose, speed):
-			traffic.call("release_patrol", node)
+			return false
+	var pose: Transform2D = patrol.global_transform
+	var speed := float(patrol.get("motion_speed_mps"))
+	var recoil: Vector2 = patrol.get("recovery_velocity")
+	if not _attach_responder(model,global_transform.affine_inverse()*pose,speed):
+		return false
+	# Maintain the post-impact pose and momentum. Remove the ambient agent
+	# immediately so lane recovery cannot move it or leave a duplicate body.
+	var responder: VehicleController2D=units[-1]["car"]
+	responder.linear_velocity=(Vector2.UP.rotated(pose.get_rotation())*speed+recoil/PPM).limit_length(35.0)
+	responder.velocity=responder.linear_velocity*PPM
+	responder.longitudinal_speed=responder.linear_velocity.dot(Vector2.UP.rotated(pose.get_rotation()))
+	responder.lateral_speed=responder.linear_velocity.dot(Vector2.RIGHT.rotated(pose.get_rotation()))
+	traffic.call("release_patrol",patrol)
+	return true
+
+func _recruit_patrols() -> void:
+	if not is_instance_valid(traffic) or not is_inside_tree():
+		return
+	for node in get_tree().get_nodes_in_group("police_patrol"):
+		if available_slots() <= 0:
+			break
+		if node is Node2D:
+			_try_recruit_patrol(node)
 
 func _spawn_units() -> void:
 	if available_slots() <= 0:
@@ -531,7 +561,7 @@ func _line_of_sight() -> bool:
 			return true
 	return false
 
-func start_pursuit(level: int = 1) -> bool:
+func start_pursuit(level: int = 1, struck_patrol: Node2D = null) -> bool:
 	if wanted_level > 0 or not is_instance_valid(player) or not is_instance_valid(traffic):
 		return false
 	wanted_level = clampi(level,1,5)
@@ -554,6 +584,8 @@ func start_pursuit(level: int = 1) -> bool:
 	roadblock_position_m = Vector2.INF
 	roadblock_reference_m = Vector2.INF
 	_choose_roadblock()
+	if is_instance_valid(struck_patrol):
+		_try_recruit_patrol(struck_patrol,true)
 	_recruit_patrols()
 	_spawn_units()
 	if units.is_empty():

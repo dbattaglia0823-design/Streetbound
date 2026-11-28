@@ -153,6 +153,17 @@ func _active_patrol_count() -> int:
 	return count
 
 
+# Only a live, managed patrol can be transferred; never recruit an
+# unrelated node or an ambient body already removed by the traffic flow.
+func has_patrol(node: Node2D) -> bool:
+	if not is_instance_valid(node) or not node.is_in_group("police_patrol") or node.is_queued_for_deletion():
+		return false
+	for agent in agents:
+		if agent.get("node")==node:
+			return true
+	return false
+
+
 # Transfer an existing ambient car into the physical pursuit simulation.
 func release_patrol(node: Node2D) -> void:
 	for index in range(agents.size()-1,-1,-1):

@@ -101,7 +101,9 @@ func run() -> void:
 	check("police_do_not_gain_arcade_speed_or_throttle",float(high["cruise_mps"])<=25.0
 		and float(high["throttle"])<=0.85 and
 		float(low["cruise_mps"])<float(high["cruise_mps"]))
-	check("search_longer_at_higher_heat",float(high["search_seconds"])>float(low["search_seconds"]))
+	check("one_star_search_doubled_to_twenty_seconds",float(low["search_seconds"])==20.0)
+	check("search_longer_at_higher_heat",float(high["search_seconds"])>float(low["search_seconds"]) and float(Tactics.profile(2)["search_seconds"])>float(low["search_seconds"]))
+	check("exact_wanted_search_durations", [Tactics.profile(1)["search_seconds"],Tactics.profile(2)["search_seconds"],Tactics.profile(3)["search_seconds"],Tactics.profile(4)["search_seconds"],Tactics.profile(5)["search_seconds"]]==[20.0,30.0,45.0,60.0,60.0])
 	check("wanted_level_four_has_real_roadblock_driver",Tactics.role(3,4)=="roadblock"
 		and Tactics.role(0,1)=="pursuer")
 	check("full_responder_progression", [Tactics.profile(1)["units"],Tactics.profile(2)["units"],Tactics.profile(3)["units"],Tactics.profile(4)["units"],Tactics.profile(5)["units"]] == [2,4,6,8,10])

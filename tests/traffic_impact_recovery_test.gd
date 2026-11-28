@@ -5,6 +5,13 @@ const CarScript = preload("res://scripts/world/traffic_car.gd")
 const Network = preload("res://scripts/world/traffic_network.gd")
 const Flow = preload("res://scripts/world/traffic_flow.gd")
 const PlayerScene = preload("res://scenes/vehicle.tscn")
+const Police = preload("res://scripts/world/police_pursuit.gd")
+
+class PatrolTestWorld:
+	extends Node2D
+	var data: Dictionary={}
+	func surface_at(_position: Vector2) -> Dictionary:
+		return {"name":"ASPHALT","grip":1.0,"rolling":1.0}
 const PPM := 20.0
 var failures: Array[String] = []
 var police_contacts := 0
@@ -205,12 +212,23 @@ func run() -> void:
 	var police_car := CharacterBody2D.new()
 	police_car.set_script(CarScript)
 	if not patrols.is_empty():
-		police_car.set("patrol_model", patrols[0])
+		# A higher-tier roaming model must respond to its own crash at heat 1.
+		police_car.set("patrol_model", patrols[-1])
 	police_car.position = Vector2(15000,15000)
 	root.add_child(police_car)
 	player2.position = Vector2(15000,15400)
 	player2.rotation = 0.0
 	player2.linear_velocity = Vector2.UP*18.0
+	var test_world:=PatrolTestWorld.new()
+	test_world.data=source
+	root.add_child(test_world)
+	flow.agents.append({"node":police_car,"uid":77})
+	flow.active_junctions[9]=77
+	var pursuit:=Police.new()
+	pursuit.player=player2
+	pursuit.world=test_world
+	pursuit.traffic=flow
+	root.add_child(pursuit)
 	await physics_frame
 	for frame in 100:
 		await physics_frame
@@ -218,5 +236,30 @@ func run() -> void:
 		if police_contacts > 0:
 			break
 	check("real_police_patrol_crash_reports_contact", police_contacts > 0, police_contacts)
+	# The collision signal is deferred so the traffic/body handoff is safe.
+	await process_frame
+	check("struck_patrol_starts_one_star_pursuit",pursuit.wanted_level==1 and pursuit.phase=="chase" and not pursuit.units.is_empty())
+	check("struck_patrol_removed_from_ambient_recovery_and_junctions",flow.agents.is_empty() and flow.active_junctions.is_empty())
+	if not pursuit.units.is_empty():
+		var responder: VehicleController2D=pursuit.units[0].car
+		check("actual_higher_tier_patrol_becomes_first_responder",str(pursuit.units[0].model_id)==str(patrols[-1].id) and responder.is_in_group("police_vehicle"))
+		check("converted_patrol_has_siren_and_lights",responder.get_node_or_null("EmergencyEffects")!=null)
+		check("converted_patrol_preserves_crash_location",responder.global_position.distance_to(Vector2(15000,15000))<100.0)
+	else:
+		check("actual_higher_tier_patrol_becomes_first_responder",false)
+	if not pursuit.units.is_empty():
+		# Drive the actual pursuit timeout across its boundary, with the
+		# suspect outside all officers' sight and no intervening new contact.
+		pursuit.set_physics_process(false)
+		player2.global_position=Vector2(30000,30000)
+		pursuit.phase="search"
+		pursuit.search_clock=19.8
+		pursuit._physics_process(0.1)
+		check("one_star_search_does_not_expire_before_twenty_seconds",pursuit.wanted_level==1 and pursuit.phase=="search")
+		pursuit._physics_process(0.2)
+		check("one_star_search_expires_after_twenty_seconds",pursuit.wanted_level==0 and pursuit.phase=="clear")
+	pursuit.queue_free()
+	test_world.queue_free()
+	flow.free()
 	print("TRAFFIC ART / COLLISION / RECOVERY: ","PASS" if failures.is_empty() else "FAIL")
 	quit(0 if failures.is_empty() else 1)
