@@ -25,6 +25,14 @@ var loop_route := false
 var traffic_planner: RefCounted
 var traffic_mode := "clear"
 var pit_target: VehicleController2D
+# Police-only route following; ordinary race drivers retain their old logic.
+var pursuit_mode := false
+var pursuit_local := false
+var pursuit_reversing := false
+var pursuit_stall_seconds := 0.0
+var pursuit_recovery_seconds := 0.0
+var pursuit_last_position := Vector2.INF
+var pursuit_recovery_sign := 1.0
 
 
 func setup(target: VehicleController2D, waypoints: PackedVector2Array) -> void:
@@ -83,6 +91,99 @@ func stop() -> void:
 	active = false
 	if is_instance_valid(car):
 		car.command = Vector4.ZERO
+
+
+## Replanning must not introduce another reaction delay or clear the pedals.
+func update_pursuit_route(target: VehicleController2D, waypoints: PackedVector2Array, local: bool = false) -> void:
+	if waypoints.size()<2 or not is_instance_valid(target):
+		return
+	var continuing := active and car==target
+	var old_reaction := reaction_remaining
+	var old_command := target.command
+	setup(target,waypoints)
+	pursuit_local=local
+	if continuing:
+		active=true
+		reaction_remaining=old_reaction
+		target.command=old_command
+	else:
+		launch()
+
+
+func _pursuit_hold() -> void:
+	# Brake+handbrake prevents the brake-to-reverse latch while stationary.
+	car.command=Vector4(0.0,1.0,0.0,1.0) if not car.reversing else Vector4(1.0,0.0,0.0,1.0)
+
+
+func _pursuit_rear_clear() -> bool:
+	var rear := Vector2.DOWN.rotated(car.rotation)
+	var side := rear.orthogonal()*PPM*0.9
+	var exclusions: Array[RID]=[car.get_rid()]
+	for offset in [Vector2.ZERO,side,-side]:
+		var ray:=PhysicsRayQueryParameters2D.create(car.global_position+offset,
+			car.global_position+offset+rear*PPM*6.0,car.collision_mask,exclusions)
+		if not car.get_world_2d().direct_space_state.intersect_ray(ray).is_empty():
+			return false
+	return true
+
+
+func _drive_pursuit(dt: float, station_px: float, speed: float) -> void:
+	var remaining_m:=maxf(0.0,(stations[-1]-station_px)/PPM)
+	var endpoint_distance:=car.global_position.distance_to(route[-1])/PPM
+	# Short lookahead prevents cutting across small junctions and grass.
+	var lookahead_m:=clampf(4.0+speed*0.45,4.0,15.0)
+	var target:=_point_at(station_px+lookahead_m*PPM)
+	if pursuit_local:
+		target=route[-1]
+	var bearing:=target-car.global_position
+	if bearing.length_squared()<1.0 or (remaining_m<2.5 and endpoint_distance<3.0):
+		pursuit_stall_seconds=0.0
+		_pursuit_hold()
+		return
+	var forward:=Vector2.UP.rotated(car.rotation)
+	var error:=wrapf(bearing.angle()-forward.angle(),-PI,PI)
+	# Detect actual lack of movement, not route projection changes from replans.
+	if pursuit_last_position.is_finite() and car.global_position.distance_to(pursuit_last_position)<PPM*0.45*dt and speed<1.0:
+		pursuit_stall_seconds+=dt
+	else:
+		pursuit_stall_seconds=maxf(0.0,pursuit_stall_seconds-dt*2.0)
+	pursuit_last_position=car.global_position
+	if pursuit_stall_seconds>1.7 and pursuit_recovery_seconds<=0.0 and _pursuit_rear_clear():
+		pursuit_recovery_seconds=1.1
+		pursuit_recovery_sign=-pursuit_recovery_sign
+		pursuit_stall_seconds=0.0
+	if pursuit_recovery_seconds>0.0:
+		pursuit_recovery_seconds=maxf(0.0,pursuit_recovery_seconds-dt)
+		if _pursuit_rear_clear():
+			car.command=Vector4(0.0,0.55,pursuit_recovery_sign*0.65,0.0) if speed<4.0 or not car.reversing else Vector4(0.45,0.0,pursuit_recovery_sign*0.65,0.0)
+			return
+		pursuit_recovery_seconds=0.0
+	# A target behind a stopped cruiser is a physical reverse/turn maneuver,
+	# not full throttle into a 180-degree steering error.
+	if absf(error)>2.2 and speed<2.0 and _pursuit_rear_clear():
+		pursuit_reversing=true
+	if pursuit_reversing and (absf(error)<1.25 or not _pursuit_rear_clear()):
+		pursuit_reversing=false
+	if pursuit_reversing:
+		var rear_error:=wrapf(error-PI,-PI,PI)
+		var reverse_steer:=clampf(-rear_error*2.2,-1.0,1.0)
+		car.command=Vector4(0.0,0.48,reverse_steer,0.0) if speed<4.0 or not car.reversing else Vector4(0.4,0.0,reverse_steer,0.0)
+		return
+	if car.reversing and car.longitudinal_speed < -0.8:
+		car.command=Vector4(0.65,0.0,0.0,0.0)
+		return
+	var grip:=maxf(0.15,car.config.tire_grip*car.surface_grip)
+	var desired:=cruise_speed_mps if pursuit_local else _corner_speed(station_px)
+	# Slow down for large heading errors, sharp bends and route ends.
+	desired=minf(desired,lerpf(3.5,cruise_speed_mps,clampf(1.0-absf(error)/1.8,0.0,1.0)))
+	var braking_distance:=endpoint_distance if pursuit_local else maxf(remaining_m,endpoint_distance if remaining_m<3.0 else 0.0)
+	desired=minf(desired,sqrt(maxf(0.0,2.0*grip*5.0*(braking_distance-3.0))))
+	if not pursuit_local and remaining_m>lookahead_m:
+		desired=minf(desired,sqrt(pow(_corner_speed(station_px+lookahead_m*PPM),2.0)+2.0*grip*5.0*lookahead_m))
+	var steer:=clampf(error*2.2,-1.0,1.0)
+	var throttle:=throttle_limit*clampf((desired-speed)/3.5,0.0,1.0)
+	var brake:=clampf((speed-desired)/3.5,0.0,1.0)
+	car.command=Vector4(throttle,brake,steer,0.0)
 
 
 func _point_at(distance_px: float) -> Vector2:
@@ -182,6 +283,9 @@ func _physics_process(dt: float) -> void:
 	# Actual race checkpoint timing continues to use the race director.
 	last_station_px = station_px if loop_route or _projection_reset else maxf(last_station_px, station_px)
 	_projection_initialized = true
+	if pursuit_mode and not is_instance_valid(pit_target):
+		_drive_pursuit(dt,station_px,speed)
+		return
 	var lookahead_m := clampf(12.0 + speed * 0.65, 12.0, 65.0)
 	var target_station := station_px + lookahead_m * PPM
 	var target := _point_at(target_station)
@@ -206,6 +310,9 @@ func _physics_process(dt: float) -> void:
 				if absf(bearing_to_suspect) < 0.85:
 					car.command = Vector4(throttle_limit*0.55,0.0,clampf(bearing_to_suspect*2.0,-0.65,0.65),0.0)
 					return
+	if pursuit_mode:
+		_drive_pursuit(dt,station_px,speed)
+		return
 	var bearing := target - position_px
 	if bearing.length_squared() < 1.0:
 		car.command = Vector4.ZERO
