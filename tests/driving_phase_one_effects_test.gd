@@ -30,6 +30,7 @@ func run() -> void:
 	root.add_child(player)
 	player.set_physics_process(false)
 	var lights: Node2D=player.get_node_or_null("RearLights")
+	check("vehicle_lamp_overlay_disabled",lights!=null and not lights.visible and not lights.is_processing())
 	var dust: Node2D=player.get_node_or_null("DrivingDust")
 	check("every_drivable_scene_has_running_brake_reverse_lamps",
 		lights!=null and lights.get("rear_points").size()==2)

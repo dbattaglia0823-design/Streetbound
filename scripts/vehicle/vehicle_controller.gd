@@ -200,6 +200,19 @@ static func lateral_grip_budget(load_n: float, grip: float, longitudinal_n: floa
 	return sqrt(maxf(0.0, 1.0 - fraction * fraction))
 
 
+# Sliding through loose ground scrubs speed in every direction, not
+# just along the nose. Near-zero slip keeps normal off-road driving.
+static func loose_surface_slide_drag(ground: String, motion: Vector2, sideways: float, dt: float) -> Vector2:
+	if ground not in ["GRASS","DIRT","GRAVEL","SAND","MUD","DESERT"]:return motion
+	var speed := motion.length()
+	if speed < .1 or dt <= 0.0:return motion
+	var slip := absf(sideways)/maxf(speed,.1)
+	var blend := smoothstep(.12,.70,slip)*smoothstep(2.0,9.0,speed)
+	var strength := 1.8 if ground in ["GRASS","MUD","SAND","DESERT"] else 1.05
+	# Exponential damping is frame-rate independent and cannot reverse motion.
+	return motion*exp(-strength*blend*dt)
+
+
 func _physics_process(dt: float) -> void:
 	if not external_input and get_node_or_null("/root/MenuNavigation")!=null and bool(get_node("/root/MenuNavigation").call("blocks_driving")):
 		command=Vector4.ZERO
@@ -816,7 +829,7 @@ func step_vehicle(dt: float, controls: Vector4) -> void:
 		var correction := absf(new_lateral) * (1.0 - exp(-config.arcade_lateral_grip * \
 			(1.0 + race_stability * 0.15) * arcade * dt))
 		new_lateral = move_toward(new_lateral, 0.0, minf(correction, extra_grip * arcade * dt))
-	linear_velocity = forward * new_long + right * new_lateral
+	linear_velocity = loose_surface_slide_drag(surface,forward * new_long + right * new_lateral,maxf(absf(lateral_speed),absf(new_lateral)),dt)
 	rotation += yaw_rate * dt
 	velocity = linear_velocity * PIXELS_PER_METER
 	var desired_motion := velocity * dt

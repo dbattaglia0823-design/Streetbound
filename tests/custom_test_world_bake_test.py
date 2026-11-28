@@ -172,6 +172,21 @@ class CustomTestWorldBaker(unittest.TestCase):
         self.assertFalse(any(3 in j['roads'] or 4 in j['roads'] for j in archive['junctions']))
         self.assertTrue(any(j['rail']==4 and j['kind']=='endpoint' for j in archive['roads'][3]['rail_junctions']))
 
+    def test_right_angle_end_join_has_continuous_curved_pavement(self):
+        doc=source()
+        doc['roads']=doc['roads'][:2]
+        doc['roads'][0]['points']=[{'x':100,'y':500},{'x':500,'y':500}]
+        doc['roads'][1]['points']=[{'x':500,'y':500},{'x':500,'y':880}]
+        doc['races']=[]
+        archive=make_archive(doc)
+        bend=next(j for j in archive['junctions'] if j.get('continuous_bend'))
+        self.assertEqual(len(bend['approaches']),2)
+        self.assertEqual(bend['control'],'none')
+        self.assertEqual(len(bend['bend_path']),25)
+        self.assertEqual(len(bend['curbs']),2)
+        self.assertTrue(all(r.get('bend_gaps') for r in archive['roads']))
+        self.assertTrue(all(a['control']=='none' for a in bend['approaches']))
+
     def test_full_junction_geometry_and_routing(self):
         archive=make_archive(source())
         self.assertEqual(archive["format"],"streetbound.streamed-world")

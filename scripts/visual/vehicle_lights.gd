@@ -51,6 +51,7 @@ func _ready() -> void:
 	z_index=3
 	# Vehicle sprites already include their own lamps. Keep anchor helpers
 	# for compatibility but disable the extra glow and per-frame updates.
+	_refresh()
 	hide()
 	set_process(false)
 
