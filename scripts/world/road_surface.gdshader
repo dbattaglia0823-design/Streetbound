@@ -20,6 +20,9 @@ void fragment() {
 	float paved=1.0-smoothstep(0.008,0.026,distance(COLOR.rgb,asphalt));
 	float gravel=1.0-smoothstep(0.008,0.026,distance(COLOR.rgb,vec3(0.63137,0.58039,0.49020)));
 	float dirt=1.0-smoothstep(0.008,0.026,distance(COLOR.rgb,vec3(0.54510,0.41176,0.27451)));
+	// Sidewalks, paint, concrete, walls and props need no asphalt noise.
+	// Branch before all grain/hash work; preserve original asphalt output.
+	if (max(paved,max(gravel,dirt)) > 0.0) {
 	// Reuse the original three noise samples; no extra texture reads or
 	// surface nodes are required. Mip-scale fade avoids shimmer on zoom-out.
 	float fine=grain(world_pixel*.29);
@@ -55,5 +58,6 @@ void fragment() {
 		aggregate_color+=(loose-.5)*.035;
 		vec3 soil=vec3(.49,.36,.23)+(broad-.5)*.10+(loose-.5)*.04;
 		COLOR.rgb=mix(COLOR.rgb,mix(aggregate_color,soil,dirt),clamp(max(gravel,dirt)*road_detail,0.0,1.0));
+	}
 	}
 }

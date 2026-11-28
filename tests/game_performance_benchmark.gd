@@ -26,6 +26,8 @@ func _measure_frames(game: Node,label: String,count: int,drive: bool=false) -> D
 	return {"scenario":label,"frames":count,"elapsed_seconds":elapsed,
 		"observed_fps":count/maxf(.001,elapsed),"p95_ms":stats.p95_ms,
 		"one_percent_low_fps":stats.one_percent_low,"samples":stats.samples,
+		"target_fps":120,"frame_budget_ms":1000.0/120.0,
+		"average_fps":stats.average_fps,"frames_within_budget_pct":stats.within_budget_pct,
 		"draw_calls_peak":draw_peak,"texture_mb_peak":memory_peak/1048576.0,
 		"static_memory_mb":Performance.get_monitor(Performance.MEMORY_STATIC)/1048576.0,
 		"distance_m":game.vehicle.global_position.distance_to(origin)/20.0,
@@ -36,6 +38,8 @@ func _measure_frames(game: Node,label: String,count: int,drive: bool=false) -> D
 func _run() -> void:
 	report["renderer"]=DisplayServer.get_name()
 	report["physics_hz"]=Engine.physics_ticks_per_second
+	report["target_fps"]=120
+	report["frame_budget_ms"]=1000.0/120.0
 	report["max_fps_before_game_settings"]=Engine.max_fps
 	report["note"]="Headless throughput is not gameplay FPS. Cold means first scene in this process, not cold OS disk cache."
 	for pass_index in 2:

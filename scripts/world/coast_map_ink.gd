@@ -35,6 +35,7 @@ func _ready() -> void:
 	mirror=Node2D.new()
 	mirror.set_script(Mirror)
 	mirror.world=world
+	mirror.miniature_detail=miniature
 	add_child(mirror)
 
 func point(p: Vector2) -> Vector2:

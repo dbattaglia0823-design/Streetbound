@@ -152,7 +152,13 @@ func _run() -> void:
 	hud.large=false
 	hud._process(0.0)
 	check("minimap_gpu_updates_restored_after_atlas",
-		offscreen.render_target_update_mode==SubViewport.UPDATE_ALWAYS)
+		offscreen.render_target_update_mode==(SubViewport.UPDATE_ONCE if hud.minimap_fps_limit>0 else SubViewport.UPDATE_ALWAYS))
+	hud.minimap_fps_limit=0
+	hud._process(0.0)
+	check("minimap_unlimited_mode_updates_every_frame",offscreen.render_target_update_mode==SubViewport.UPDATE_ALWAYS)
+	hud.minimap_fps_limit=60
+	hud._process(0.0)
+	check("minimap_capped_mode_requests_refresh",offscreen.render_target_update_mode==SubViewport.UPDATE_ONCE)
 	hud.set_minimap_shape("square")
 	for i in 2:
 		await process_frame

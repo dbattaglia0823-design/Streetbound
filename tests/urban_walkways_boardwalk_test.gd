@@ -1,6 +1,7 @@
 extends SceneTree
 ## New road-attached footpaths and beach promenade share the baked geometry,
 ## but retain existing lanes, curb mouths, collision clearance and streaming.
+const DetailBatch = preload("res://scripts/world/static_detail_batch.gd")
 const Walkways = preload("res://scripts/world/urban_walkways.gd")
 const Roads = preload("res://scripts/world/coast_roads.gd")
 var failures: Array[String] = []
@@ -17,6 +18,12 @@ func raw_vec(raw: Array) -> Vector2:
 	return Vector2(float(raw[0]),float(raw[1]))
 
 func run() -> void:
+	var segments := PackedVector2Array([Vector2.ZERO,Vector2(100,0),Vector2(200,10),Vector2(200,70),Vector2(300,0),Vector2(300,0)])
+	var mesh := DetailBatch.geometry(segments,PackedColorArray([Color.RED,Color.BLUE]),2.4)
+	check("static_detail_batches_independent_feathered_lines",mesh.points.size()==16 and mesh.colors.size()==16 and mesh.indices.size()==60 and mesh.colors[0]==Color.RED and mesh.colors[8]==Color.BLUE and mesh.colors[4].a==0.0)
+	var valid_indices := true
+	for index in mesh.indices:valid_indices=valid_indices and index>=0 and index<mesh.points.size()
+	check("static_detail_batch_indices_valid",valid_indices)
 	var straight := PackedVector2Array([Vector2(0,0),Vector2(0,150),Vector2(0,300)])
 	var left := Walkways.urban_sidewalk_center(straight,200.0,-1.0)
 	var right := Walkways.urban_sidewalk_center(straight,200.0,1.0)

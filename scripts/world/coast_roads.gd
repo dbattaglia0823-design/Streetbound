@@ -1,4 +1,5 @@
 extends Node2D
+const DetailBatch = preload("res://scripts/world/static_detail_batch.gd")
 const PPM := 20.0
 const RoadJump = preload("res://scripts/world/road_jump.gd")
 const Elevation = preload("res://scripts/world/road_elevation.gd")
@@ -12,6 +13,7 @@ const Clip = preload("res://scripts/world/road_marking_clip.gd")
 const Finish=preload("res://scripts/world/environment_finishing_rules.gd")
 const Lanes=preload("res://scripts/world/traffic_lane_geometry.gd")
 var render_stage := 0
+var miniature_detail := false
 var world: Node2D
 var origin_m := Vector2.ZERO
 var extent_px := Vector2.ZERO
@@ -89,14 +91,20 @@ static func paint_lane_lines(canvas: CanvasItem,path: PackedVector2Array,road: D
 			canvas.draw_polyline(stripe,ink,float(spec.width),true)
 			continue
 		var cursor := station
+		var dash_points := PackedVector2Array()
+		var dash_colors := PackedColorArray()
 		for i in range(1,path.size()):
 			var length := path[i-1].distance_to(path[i])
 			for span in dash_spans(cursor,length,float(spec.dash),float(spec.gap)):
 				var dash_index := int(span.index)
 				var weathered := ink
 				weathered.a *= .80 if posmod(dash_index,13) in [2,9] else .97
-				canvas.draw_line(stripe[i-1].lerp(stripe[i],float(span.from)),stripe[i-1].lerp(stripe[i],float(span.to)),weathered,float(spec.width),true)
+				dash_points.append(stripe[i-1].lerp(stripe[i],float(span.from)))
+				dash_points.append(stripe[i-1].lerp(stripe[i],float(span.to)))
+				dash_colors.append(weathered)
 			cursor+=length
+		if not dash_points.is_empty():
+			DetailBatch.draw(canvas,dash_points,dash_colors,float(spec.width))
 
 ## Compact world-stationed road wear. Every position is derived from the
 ## baked road phase, so neighboring streamed chunks produce the same rhythm.
@@ -162,6 +170,7 @@ func _road_wear(path: PackedVector2Array, road: Dictionary, width: float, statio
 		passed += length
 
 func _paver_joints(path: PackedVector2Array, width: float, station: float) -> void:
+	var lines := PackedVector2Array()
 	var cursor := station
 	for i in range(1,path.size()):
 		var a := path[i-1]
@@ -174,9 +183,11 @@ func _paver_joints(path: PackedVector2Array, width: float, station: float) -> vo
 		while at<length:
 			var p := a+direction*at
 			for side in [-1.0,1.0]:
-				draw_line(p+normal*side*(width*.5+9),p+normal*side*(width*.5+35),Color(.48,.49,.44,.24),1.3,true)
+				lines.append(p+normal*side*(width*.5+9))
+				lines.append(p+normal*side*(width*.5+35))
 			at+=100
 		cursor+=length
+	if not lines.is_empty():DetailBatch.draw(self,lines,PackedColorArray([Color(.48,.49,.44,.24)]),1.3)
 
 ## Common road-relative paint geometry. The paved approach width is supplied
 ## by the junction baker; no assumptions about connecting road classes.
@@ -263,6 +274,9 @@ func _deck_supports(path: PackedVector2Array, width: float, phase: float, layer:
 
 ## Slab joints and fine edge highlights are stationed along the road.
 func _sidewalk_details(path: PackedVector2Array, phase: float, width: float) -> void:
+	var seams := PackedVector2Array()
+	var highlights := PackedVector2Array()
+	var cracks := PackedVector2Array()
 	var passed:=phase
 	for i in range(1,path.size()):
 		var a:=path[i-1]
@@ -276,14 +290,22 @@ func _sidewalk_details(path: PackedVector2Array, phase: float, width: float) -> 
 			if not Rect2(Vector2.ZERO,extent_px).has_point(p):continue
 			var half := maxf(0.0,width*.5-3.0)
 			if half<1.0:continue
-			draw_line(p-normal*half,p+normal*half,Walkways.SIDEWALK_SEAM,2.4,true)
+			seams.append(p-normal*half)
+			seams.append(p+normal*half)
 			# Occasional fine weathering from the expansion joint, bounded to the slab.
 			if int(station/ maxf(1.0,clampf(width,PPM*1.2,PPM*2.4)))%7==0 and width>=24.0:
 				var crack := PackedVector2Array([p-normal*half*.35,p+tangent*5.0-normal*half*.22,p+tangent*9.0+normal*half*.08,p+tangent*14.0+normal*half*.2])
-				draw_polyline(crack,Color(.40,.39,.35,.50),1.2,true)
+				for k in range(1,crack.size()):
+					cracks.append(crack[k-1])
+					cracks.append(crack[k])
 			var highlight:=p+tangent*2
-			draw_line(highlight-normal*(width*.5-3),highlight+normal*(width*.5-3),Color(.92,.91,.85,.23),1.0,true)
+			highlights.append(highlight-normal*(width*.5-3))
+			highlights.append(highlight+normal*(width*.5-3))
 		passed+=length
+	# Submit each material/width as one independent-segment batch.
+	if not seams.is_empty():DetailBatch.draw(self,seams,PackedColorArray([Walkways.SIDEWALK_SEAM]),2.4)
+	if not cracks.is_empty():DetailBatch.draw(self,cracks,PackedColorArray([Color(.40,.39,.35,.50)]),1.2)
+	if not highlights.is_empty():DetailBatch.draw(self,highlights,PackedColorArray([Color(.92,.91,.85,.23)]),1.0)
 
 
 func _roads(stage: int, batches: Array[Dictionary]) -> void:
@@ -332,7 +354,7 @@ func _roads(stage: int, batches: Array[Dictionary]) -> void:
 						var outside := Walkways.urban_sidewalk_outer(
 							section.path, width, float(side),walk_width)
 						draw_polyline(outside, Color("aaa99e"), 3.0, true)
-						_sidewalk_details(walkway,float(section.phase),walk_width)
+						if not miniature_detail:_sidewalk_details(walkway,float(section.phase),walk_width)
 			elif urban:
 				pass # Width zero: no automatic sidewalk or substitute shoulder.
 			elif r.kind=="alley":
@@ -345,7 +367,7 @@ func _roads(stage: int, batches: Array[Dictionary]) -> void:
 				draw_polyline(path,Color("505960"),width,true)
 				continue
 			draw_polyline(path,Color("8b6946") if r.surface=="DIRT" else Color("a1947d") if gravel else Color("58656c"),width,true)
-			if not gravel:
+			if not gravel and not miniature_detail:
 				_road_wear(path, r, width, float(batch.phase))
 				# Dark lane wear tracks look like painted stripes on narrow alleys.
 				if r.kind=="alley":continue
@@ -479,10 +501,10 @@ func _finish_decals(path: PackedVector2Array,road: Dictionary,width: float,stati
 
 func _paint(path: PackedVector2Array,r: Dictionary,width: float,station: float) -> void:
 	if r.kind=="alley":return
-	_finish_decals(path,r,width,station)
+	if not miniature_detail:_finish_decals(path,r,width,station)
 	var urban: bool = r.kind in ["local","arterial"]
 	var gravel: bool = r.surface in ["GRAVEL","DIRT"]
-	if urban:
+	if urban and not miniature_detail:
 		_paver_joints(path,width,station)
 		_street_surface_details(path,r,width,station)
 	if gravel or r.kind in ["driveway","alley"]:

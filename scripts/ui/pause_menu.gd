@@ -48,7 +48,7 @@ var context_title: Label
 var context_copy: Label
 var volume_readout: Label
 var graphics_controls: Dictionary={}
-const GRAPHICS_DEFAULTS: Dictionary={"fps_limit":0,"vsync":true,"minimap_fps":0,"scenery_shadows":true,"rain_effects":100,"traffic_density":100,"adaptive_streaming":true,"optimized_ai":true,"performance_overlay":false}
+const GRAPHICS_DEFAULTS: Dictionary={"fps_limit":0,"vsync":true,"minimap_fps":60,"scenery_shadows":true,"rain_effects":100,"traffic_density":100,"adaptive_streaming":true,"optimized_ai":true,"performance_overlay":false}
 var display_mode_label: Label
 var display_mode_select: OptionButton
 var controls_page: Control

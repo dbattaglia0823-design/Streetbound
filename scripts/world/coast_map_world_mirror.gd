@@ -17,6 +17,7 @@ var requested: Dictionary = {}
 var pending: Array[Vector2i] = []
 var available := false
 var built_count := 0
+var miniature_detail := false
 
 
 func _ready() -> void:
@@ -145,6 +146,7 @@ func _process(_delta: float) -> void:
 		var chunk := Node2D.new()
 		chunk.set_script(Chunk)
 		chunk.map_render_only = true
+		chunk.miniature_detail = miniature_detail
 		chunk.setup(world, index, section)
 		if not chunk.setup_complete:
 			push_error("Map mirror chunk %s failed: %s"%[key,chunk.setup_error])
