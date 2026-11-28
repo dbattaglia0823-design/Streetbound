@@ -8,6 +8,8 @@ signal crash_contact(closing_speed_mps: float, contact_point_px: Vector2,
 signal damage_contact(closing_speed_mps: float, contact_point_px: Vector2, surface_normal: Vector2, pre_impact_velocity_mps: Vector2)
 ## Confirmed driver-initiated impact against an actual police collider.
 signal police_collision(closing_speed_mps: float)
+# Keep the legacy speed-only notification; dispatch needs the actual officer.
+signal police_collision_target(closing_speed_mps: float, collider_id: int)
 const POLICE_CRASH_THRESHOLD_MPS := 2.5
 signal vehicle_reset
 signal jump_finished(valid_landing: bool)
@@ -883,6 +885,7 @@ func step_vehicle(dt: float, controls: Vector4) -> void:
 							damage_speed = maxf(0.0, -(pre_impact_velocity - patrol_velocity).dot(normal))
 						if impact_speed >= POLICE_CRASH_THRESHOLD_MPS and damage_speed >= POLICE_CRASH_THRESHOLD_MPS:
 							police_collision.emit(damage_speed)
+							police_collision_target.emit(damage_speed,other.get_instance_id())
 					damage_contact.emit(damage_speed, collision.get_position(), normal, pre_impact_velocity)
 			else:
 				# Buildings and barriers stay hard, with the original response.
