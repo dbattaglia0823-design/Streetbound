@@ -547,7 +547,8 @@ func step_vehicle(dt: float, controls: Vector4) -> void:
 		boost_psi = lerpf(boost_psi,target_boost,1.0-exp(-response*dt))
 	else:
 		boost_psi = 0.0
-	var max_steer := deg_to_rad(lerpf(config.max_steer_degrees, config.high_speed_steer_degrees, clampf(speed / 55.0, 0.0, 1.0)))
+	var city_turn := 1.0-smoothstep(8.0,25.0,speed)
+	var max_steer := deg_to_rad(lerpf(config.max_steer_degrees * (1.0+0.20*city_turn), config.high_speed_steer_degrees, clampf(speed / 55.0, 0.0, 1.0)))
 	# Keep high-speed steering requests close to the tire envelope instead of
 	# demanding impossible slip angles. Handbrake deliberately relaxes this aid.
 	var tire_envelope := atan(config.tire_grip * surface_grip * 9.81 * config.wheelbase_m / maxf(speed * speed, 1.0))
@@ -562,6 +563,7 @@ func step_vehicle(dt: float, controls: Vector4) -> void:
 	# Sliding tires are no longer artificially locked to the stable-turn envelope.
 	var slide_request := maxf(handbrake * smoothstep(2.0, 7.0, speed),
 		smoothstep(deg_to_rad(9.0), deg_to_rad(24.0), absf(slip_angle)))
+	safe_steer *= 1.0+0.15*city_turn
 	max_steer = minf(max_steer, lerpf(safe_steer, deg_to_rad(26.0), slide_request))
 	max_steer = minf(max_steer * brake_turn, deg_to_rad(70.0))
 	var drift_engagement := smoothstep(4.0,12.0,speed) * maxf(
@@ -770,7 +772,7 @@ func step_vehicle(dt: float, controls: Vector4) -> void:
 		yaw_rate = move_toward(yaw_rate, kinematic_yaw, 0.5 * dt)
 	var steering_authority := maxf(arcade, brake_authority * stopping_input * 0.85)
 	if steering_authority > 0.0:
-		var arcade_yaw_limit := minf(1.9, config.arcade_cornering_accel * surface_grip * \
+		var arcade_yaw_limit := minf(1.9+0.30*city_turn, config.arcade_cornering_accel * surface_grip * \
 			brake_turn * (1.0 + race_stability * 0.13) / maxf(speed, 4.0))
 		var desired_yaw := clampf(kinematic_yaw, -arcade_yaw_limit, arcade_yaw_limit)
 		# Faster normal turn-in; blend gently back to grip driving after a slide.

@@ -148,7 +148,7 @@ def ramp_merge(roads, arms):
                 through_road=opposite['road'],through_side=opposite['side'])
 
 
-def build_junctions(roads,nodes,segments,grid):
+def build_junctions(roads,nodes,segments,grid,allow_footprint_joins=False):
     for road in roads:
         stations=[0.0]
         for a,b in zip(road['points'],road['points'][1:]):stations.append(stations[-1]+distance(a,b))
@@ -207,18 +207,43 @@ def build_junctions(roads,nodes,segments,grid):
                         continue
                     crossings.append(dict(p=p,roads=ids))
                     event(p,ids,layer)
-    # Catch endpoints touching the interior of a road within authored precision.
+    # Match the editor's overlapping endpoint joins on flat custom roads.
+    # Preserve the original exact tolerance for elevated roads.
     for road in roads:
-        for p,station in [(road['points'][0],0),(road['points'][-1],road['_stations'][-1])]:
+        for p,station,inner in [(road['points'][0],0,road['points'][1]),
+                                (road['points'][-1],road['_stations'][-1],road['points'][-2])]:
             layer=layer_at_join(road,station)
             key=f'{int(p[0]//64)},{int(p[1]//64)}'
             ids={road['id']}
+            nearby={}
+            outward=unit(inner,p)
             for index in grid.get(key,[]):
                 seg=segments[index]
-                if (seg['road']!=road['id'] and near(p,seg['a'],seg['b'])[0]<.12
-                        and join_layer(seg['road'],p)==layer):
+                other=roads[seg['road']]
+                if seg['road']==road['id']:continue
+                gap,t=near(p,seg['a'],seg['b'])
+                if gap<.12 and join_layer(seg['road'],p)==layer:
                     ids.add(seg['road'])
+                    continue
+                if not allow_footprint_joins or layer is None or 'elevation' in road or 'elevation' in other:continue
+                if (road['surface'] in ('DIRT','GRAVEL')) != (other['surface'] in ('DIRT','GRAVEL')):continue
+                if gap>road['width']*.5+other['width']*.5:continue
+                q=[seg['a'][k]+t*(seg['b'][k]-seg['a'][k]) for k in (0,1)]
+                if join_layer(seg['road'],q)!=layer:continue
+                tangent=unit(seg['a'],seg['b'])
+                angle=abs(outward[0]*tangent[1]-outward[1]*tangent[0])
+                at_end=min(distance(q,other['points'][0]),distance(q,other['points'][-1]))<.12
+                toward=unit(p,q)
+                if sum(outward[k]*toward[k] for k in (0,1))<.35:continue
+                if not at_end and angle<.27:continue
+                if any(road['id'] in e['roads'] and seg['road'] in e['roads'] and e['layer']==layer
+                       and distance(e['p'],p)<max(20,min(road['width'],other['width'])*.65) for e in events):continue
+                if seg['road'] not in nearby or gap<nearby[seg['road']][0]:
+                    nearby[seg['road']]=(gap,q)
             if len(ids)>1:event(p,ids,layer)
+            elif nearby:
+                target,(gap,q)=min(nearby.items(),key=lambda entry:(entry[1][0],entry[0]))
+                event([(p[k]+q[k])*.5 for k in (0,1)],{road['id'],target},layer)
     result=[]; merged_ramps=set()
     for e in events:
         ids=sorted(e['roads']); center=e['p']

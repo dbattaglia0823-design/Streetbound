@@ -282,7 +282,7 @@ def make_archive(doc):
             for key in cells(bounds,CELL):
                 grid[key].append(sid)
 
-    junctions,connections,crossings=build_junctions(roads,nodes,segments,grid)
+    junctions,connections,crossings=build_junctions(roads,nodes,segments,grid,allow_footprint_joins=True)
     apply_gameplay(junctions,junction_controls,roads)
     terrain=[]
     base=str(world.get("base","grass"))
