@@ -191,7 +191,29 @@ func _run() -> void:
 	check(world.viewed_road_layer == -1,"The world reveals its tunnel art when the driver descends")
 	world.editor_render_only=false
 	world._update_underground_backdrop()
-	check(is_instance_valid(world.underground_backdrop) and world.underground_backdrop.visible and world.underground_backdrop.z_index==41 and world.underground_backdrop.color==Color.BLACK,"Underground backdrop hides the surface below interior art")
+	check(is_instance_valid(world.underground_backdrop) and world.underground_backdrop.visible and world.underground_backdrop.z_index==Elevation.UNDERGROUND_BACKDROP_Z and world.underground_backdrop.color==Elevation.UNDERGROUND_BACKDROP_COLOR,"Underground backdrop hides the surface below interior art")
+	var active_cell := Vector2i((car.global_position / 20.0 / world.chunk_m).floor())
+	var interior_chunk: Node2D = world.chunks.get(active_cell)
+	var visible_stages: Dictionary = {}
+	var ordered := true
+	var lit := true
+	if is_instance_valid(interior_chunk):
+		for item in interior_chunk.get("tunnel_art"):
+			var art := item as Node2D
+			if not art.visible:continue
+			visible_stages[int(art.get("render_stage"))] = true
+			ordered = ordered and not art.z_as_relative and art.z_index > world.underground_backdrop.z_index and art.z_index < car.z_index
+			var ink := art.material as CanvasItemMaterial
+			lit = lit and ink != null and ink.light_mode == CanvasItemMaterial.LIGHT_MODE_UNSHADED
+	check(is_instance_valid(interior_chunk) and interior_chunk.z_index == -6 and visible_stages.has(0) and visible_stages.has(1) and visible_stages.has(2) and visible_stages.has(3) and ordered,
+		"All tunnel passes render above the absolute backdrop and below the car despite chunk offset")
+	check(lit and not visible_stages.is_empty(),"Tunnel pavement and walls stay lit independently of daylight")
+	var tunnel_traffic := TrafficCar.new()
+	root.add_child(tunnel_traffic)
+	tunnel_traffic.set_lane_grade(world,2,-6.0,true)
+	check(tunnel_traffic.visible and tunnel_traffic.z_index > Elevation.UNDERGROUND_ROAD_Z + 3,
+		"Underground traffic bodies render above all tunnel passes")
+	tunnel_traffic.free()
 	world.editor_render_only=true
 	world._update_underground_backdrop()
 	check(not world.underground_backdrop.visible,"Editor overview is never blacked out")

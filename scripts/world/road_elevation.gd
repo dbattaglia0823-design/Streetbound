@@ -2,6 +2,12 @@ extends RefCounted
 ## Signed layers are spaced six metres apart. Ramps interpolate by road station.
 const HEIGHT_M := 6.0
 const MAX_LAYER := 2
+# Absolute canvas order for the underground composite. Chunk offsets must
+# never move the road behind the surface occluder.
+const UNDERGROUND_BACKDROP_Z := 41
+const UNDERGROUND_ROAD_Z := 42
+const UNDERGROUND_VEHICLE_OFFSET := 48
+const UNDERGROUND_BACKDROP_COLOR := Color("20252b")
 
 
 static func endpoint_layer(road: Dictionary, first: bool) -> int:

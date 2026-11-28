@@ -228,7 +228,7 @@ func set_lane_grade(world: Node2D, road: int, height_m: float, graded: bool) -> 
 	road_layer = Elevation.layer_for_height(height_m)
 	collision_layer = Elevation.collision_bits(1,height_m)
 	collision_mask = Elevation.collision_bits(3,height_m)
-	z_index = 2+(36 if road_layer<0 else road_layer*16)
+	z_index = 2+(Elevation.UNDERGROUND_VEHICLE_OFFSET if road_layer<0 else road_layer*16)
 	set_meta("traffic_height_m",height_m)
 	if graded:
 		refresh_grade_visibility()
@@ -238,7 +238,8 @@ func set_lane_grade(world: Node2D, road: int, height_m: float, graded: bool) -> 
 
 func refresh_grade_visibility() -> void:
 	if is_instance_valid(_grade_world):
-		visible = road_layer>=0 or int(_grade_world.get("viewed_road_layer"))==road_layer
+		var viewed := int(_grade_world.get("viewed_road_layer"))
+		visible = road_layer == viewed if viewed < 0 else road_layer >= 0
 
 
 func move_traffic(motion_px: Vector2, dt: float) -> KinematicCollision2D:

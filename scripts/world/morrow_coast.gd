@@ -715,7 +715,7 @@ func _predict_chunk() -> Vector2i:
 	if chunks.has(predicted) or failed_chunks.has(predicted) or not data.chunks.has(key):return none
 	return predicted
 
-## A world-space black plane above surface artwork, below the underground
+## A world-space dark rock backdrop above surface artwork, below the underground
 ## road batches and vehicles. No terrain/prop masks or per-frame texture work.
 func _update_underground_backdrop() -> void:
 	var enclosed: bool = not editor_render_only and is_instance_valid(vehicle) and viewed_road_layer < 0
@@ -726,8 +726,8 @@ func _update_underground_backdrop() -> void:
 		underground_backdrop=Polygon2D.new()
 		underground_backdrop.name="UndergroundBlackout"
 		underground_backdrop.z_as_relative=false
-		underground_backdrop.z_index=41
-		underground_backdrop.color=Color.BLACK
+		underground_backdrop.z_index=Elevation.UNDERGROUND_BACKDROP_Z
+		underground_backdrop.color=Elevation.UNDERGROUND_BACKDROP_COLOR
 		underground_backdrop.polygon=PackedVector2Array([Vector2(-100000,-100000),Vector2(100000,-100000),Vector2(100000,100000),Vector2(-100000,100000)])
 		var unlit:=CanvasItemMaterial.new()
 		unlit.light_mode=CanvasItemMaterial.LIGHT_MODE_UNSHADED
