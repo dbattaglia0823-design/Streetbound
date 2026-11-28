@@ -62,6 +62,14 @@ CLASS_TO_KIND = {
     "mountain": "mountain", "track": "track", "service": "driveway", "street": "driveway", "alley": "alley", "onramp": "onramp",
 }
 def set_junction_style(road, entry, existing=False):
+    # The optional road-attached sidewalk width is in world metres per side.
+    if "sidewalkWidth" in entry:
+        width = entry["sidewalkWidth"]
+        if type(width) not in (int,float) or not math.isfinite(width) or not 0 <= width <= 8:
+            raise ValueError("Invalid road sidewalk width (0–8 m)")
+        road["sidewalk_width_m"] = float(width)
+    else:
+        road.pop("sidewalk_width_m", None)
     style = entry.get("junctionStyle", "rounded")
     if style not in ("rounded", "square"):
         raise ValueError("Invalid intersection corner style")

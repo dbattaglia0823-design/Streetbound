@@ -24,6 +24,9 @@ func run() -> void:
 		left[1].x < 0.0 and right[1].x > 0.0 and
 		is_equal_approx(left[1].y, straight[1].y) and is_equal_approx(right[1].y, straight[1].y),
 		[left[1],right[1]])
+	check("configured_width_and_disable",is_equal_approx(Walkways.width_px({"sidewalk_width_m":6.0}),120.0) and Walkways.width_px({"sidewalk_width_m":0.0})==0.0)
+	var wider := Walkways.urban_sidewalk_center(straight,200.0,1.0,120.0)
+	check("wider_sidewalk_offsets_outward",wider[1].x>right[1].x and is_equal_approx(wider[1].x,159.0))
 	var curve := PackedVector2Array([
 		Vector2(0,0),Vector2(0,125),Vector2(30,205),
 		Vector2(95,260),Vector2(205,285)])

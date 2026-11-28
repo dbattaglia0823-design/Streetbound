@@ -270,10 +270,16 @@ func _sidewalk_details(path: PackedVector2Array, phase: float, width: float) -> 
 		if length<.01:continue
 		var tangent:=span/length
 		var normal:=tangent.orthogonal()
-		for station in wear_stations(passed,length,PPM*2.4):
+		for station in wear_stations(passed,length,clampf(width,PPM*1.2,PPM*2.4)):
 			var p:=a+tangent*(station-passed)
 			if not Rect2(Vector2.ZERO,extent_px).has_point(p):continue
-			draw_line(p-normal*(width*.5-3),p+normal*(width*.5-3),Walkways.SIDEWALK_SEAM,1.6,true)
+			var half := maxf(0.0,width*.5-3.0)
+			if half<1.0:continue
+			draw_line(p-normal*half,p+normal*half,Walkways.SIDEWALK_SEAM,2.4,true)
+			# Occasional fine weathering from the expansion joint, bounded to the slab.
+			if int(station/ maxf(1.0,clampf(width,PPM*1.2,PPM*2.4)))%7==0 and width>=24.0:
+				var crack := PackedVector2Array([p-normal*half*.35,p+tangent*5.0-normal*half*.22,p+tangent*9.0+normal*half*.08,p+tangent*14.0+normal*half*.2])
+				draw_polyline(crack,Color(.40,.39,.35,.50),1.2,true)
 			var highlight:=p+tangent*2
 			draw_line(highlight-normal*(width*.5-3),highlight+normal*(width*.5-3),Color(.92,.91,.85,.23),1.0,true)
 		passed+=length
@@ -285,6 +291,7 @@ func _roads(stage: int, batches: Array[Dictionary]) -> void:
 		var path: PackedVector2Array = batch.path
 		var r: Dictionary = batch.road
 		var width := float(r.width) * PPM
+		var walk_width := Walkways.width_px(r)
 		var open_cut := Elevation.is_open_cut(r)
 		# Surface approaches use ordinary textured asphalt, not interior material.
 		var layer := 0 if open_cut and not has_meta("road_layer") else Elevation.artwork_layer(r)
@@ -307,7 +314,7 @@ func _roads(stage: int, batches: Array[Dictionary]) -> void:
 					draw_polyline(shadow,Color(.09,.12,.14,.38),width+16.0,true)
 					draw_polyline(shadow,Color("69746d"),width-7.0,true)
 				draw_polyline(path,Color("2d3740") if layer > 0 else Color("30343a"),width+(24.0 if layer>0 else 58.0),true)
-			elif urban:
+			elif urban and walk_width > 0.0:
 				# Both sides are real road-relative paths, not disconnected
 				# rectangles. Their mitered offsets follow every road bend.
 				for side in [-1.0, 1.0]:
@@ -316,15 +323,17 @@ func _roads(stage: int, batches: Array[Dictionary]) -> void:
 					gaps.sort_custom(func(a: Array,b: Array)->bool:return float(a[0])<float(b[0]))
 					for section in Clip.parts(path, float(batch.phase),gaps):
 						var walkway := Walkways.urban_sidewalk_center(
-							section.path, width, float(side))
+							section.path, width, float(side),walk_width)
 						draw_polyline(walkway, Walkways.SIDEWALK_EDGE,
-							Walkways.SIDEWALK_WIDTH_PX + 16.0, true)
+							walk_width + 8.0, true)
 						draw_polyline(walkway, Walkways.SIDEWALK_BASE,
-							Walkways.SIDEWALK_WIDTH_PX + 2.0, true)
+							walk_width + 2.0, true)
 						var outside := Walkways.urban_sidewalk_outer(
-							section.path, width, float(side))
+							section.path, width, float(side),walk_width)
 						draw_polyline(outside, Color("aaa99e"), 3.0, true)
-						_sidewalk_details(walkway,float(section.phase),Walkways.SIDEWALK_WIDTH_PX)
+						_sidewalk_details(walkway,float(section.phase),walk_width)
+			elif urban:
+				pass # Width zero: no automatic sidewalk or substitute shoulder.
 			elif r.kind=="alley":
 				draw_polyline(path,Color("77736b"),width+10.0,true)
 			else:
@@ -353,7 +362,7 @@ func _roads(stage: int, batches: Array[Dictionary]) -> void:
 			# mouth even when the main road path itself remains continuous.
 			for piece in batch.markings:
 				var visible_path: PackedVector2Array = piece.path
-				if urban and visible_path.size() >= 2:
+				if urban and walk_width > 0.0 and visible_path.size() >= 2:
 					for side in [-1.0, 1.0]:
 						# Junctions are already removed from visible_path.
 						# Dealer openings cut only the roadside kerb and
@@ -498,16 +507,16 @@ func _junction_sidewalk_foundations() -> void:
 			var second: Dictionary = j.approaches[(i + 1) % j.approaches.size()]
 			var a_urban: bool = world.data.roads[int(first.road)].kind in ["local", "arterial"]
 			var b_urban: bool = world.data.roads[int(second.road)].kind in ["local", "arterial"]
-			if not (a_urban or b_urban):
-				continue
+			var corner_width := maxf(Walkways.width_px(world.data.roads[int(first.road)]) if a_urban else 0.0,Walkways.width_px(world.data.roads[int(second.road)]) if b_urban else 0.0)
+			if corner_width <= 0.0:continue
 			var corner := PackedVector2Array()
 			for p in j.curbs[i]: corner.append(point(p))
 			if corner.size() < 2:
 				continue
 			draw_polyline(corner, Walkways.SIDEWALK_EDGE,
-				Walkways.SIDEWALK_WIDTH_PX * 2.0 + 21.0, true)
+				corner_width * 2.0 + 21.0, true)
 			draw_polyline(corner, Walkways.SIDEWALK_BASE,
-				Walkways.SIDEWALK_WIDTH_PX * 2.0 + 3.0, true)
+				corner_width * 2.0 + 3.0, true)
 
 
 func _draw() -> void:

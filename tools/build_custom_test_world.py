@@ -309,7 +309,7 @@ def make_archive(doc):
     for index,segment in enumerate(segments):
         road=roads[segment["road"]]
         a,b=segment["a"],segment["b"]
-        pad=road["width"]*.5+5
+        pad=road["width"]*.5+max(5,road.get("sidewalk_width_m",0)+2)
         for key in cells((min(a[0],b[0])-pad,min(a[1],b[1])-pad,
                           max(a[0],b[0])+pad,max(a[1],b[1])+pad),CHUNK):
             chunks[key]["segments"].append(index)
@@ -320,7 +320,7 @@ def make_archive(doc):
             chunks[key]["props"].append(index)
     for i,junction in enumerate(junctions):
         x,y=junction["p"]
-        radius=float(junction["radius"])+8
+        radius=float(junction["radius"])+max(8, max((roads[i].get("sidewalk_width_m",0)+2 for i in junction["roads"]),default=0))
         for key in cells((x-radius,y-radius,x+radius,y+radius),CHUNK):
             chunks[key]["junctions"].append(i)
     for t in terrain[:1]+sorted(terrain[1:],key=lambda t:t.get("editor_draw_order",0)):
