@@ -301,7 +301,15 @@ func run() -> void:
 		int(buy_entry.price_usd) <= starter.balance)
 	var price_probe:=Ownership.new(false)
 	price_probe.balance=int(buy_entry.price_usd)-1
-	check("markup_enforced_at_purchase_not_just_in_ui",price_probe.purchase(str(buy_entry.id))=="insufficient_funds" and not price_probe.owns(str(buy_entry.id)))
+	var rejected_balance: int=price_probe.balance
+	var rejected_purchase: String=price_probe.purchase(str(buy_entry.id))
+	check("markup_enforced_at_purchase_not_just_in_ui",
+		rejected_purchase=="insufficient" and not price_probe.can_afford(buy_entry) and
+		not price_probe.owns(str(buy_entry.id)) and price_probe.balance==rejected_balance,rejected_purchase)
+	price_probe.balance=int(buy_entry.price_usd)
+	check("exact_adjusted_price_can_purchase",
+		price_probe.can_afford(buy_entry) and price_probe.purchase(str(buy_entry.id))=="purchased" and
+		price_probe.balance==0 and price_probe.owns(str(buy_entry.id)))
 	var before := starter.balance
 	menu._purchase(str(buy_entry.id))
 	check("buy_deducts_correct_amount",
