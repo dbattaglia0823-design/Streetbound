@@ -75,12 +75,39 @@ func run() -> void:
 	check("garage_repairs_free_even_with_zero_cash", service.try_repair()
 		and service.damage.integrity == 100.0 and inventory.balance == 0)
 	service.fuel.remaining = 3.0
-	check("garage_cannot_sell_fuel", not service.try_refuel()
-		and service.fuel.remaining == 3.0)
+	check("garage_refuels_for_free", service.try_refuel()
+		and service.fuel.remaining == service.fuel.capacity and inventory.balance == 0)
 	service.fuel.remaining = 0.0
 	check("full_health_empty_tank_at_garage_has_recovery", service.try_repair()
 		and service.damage.integrity == 100.0
-		and service.fuel.fraction() >= 0.08 and inventory.balance == 0)
+		and service.fuel.fraction() == 1.0 and inventory.balance == 0)
+	# A garage requiring purchase cannot supply resources until access is granted.
+	var property := {"id":"garage-test","type":"garage","name":"Purchasable Garage","x":0.0,"y":0.0,
+		"properties":{"radius_m":12.0,"garage_requires_purchase":true,"garage_price":200}}
+	marker_node.markers.clear()
+	marker_node.markers.append(property)
+	inventory.balance = 100
+	service.damage.integrity = 35.0
+	service.fuel.remaining = 2.0
+	service._auto_service_garage()
+	check("unowned_garage_does_not_service",service.damage.integrity == 35.0 and service.fuel.remaining == 2.0)
+	check("garage_purchase_requires_cash",inventory.purchase_garage(marker_node.world_id,property)=="insufficient_funds")
+	inventory.balance = 500
+	check("garage_purchase_grants_access_once",inventory.purchase_garage(marker_node.world_id,property)=="purchased"
+		and inventory.balance == 300 and inventory.purchase_garage(marker_node.world_id,property)=="owned"
+		and inventory.balance == 300 and not inventory.owns_garage("other-map","garage-test"))
+	service._auto_service_garage()
+	check("owned_garage_automatically_services_for_free", service.damage.integrity == 100.0
+		and service.fuel.fraction() == 1.0 and inventory.balance == 300)
+	service.damage.integrity = 80.0
+	service._auto_service_garage()
+	check("garage_does_not_repeat_service_every_tick",service.damage.integrity == 80.0)
+	player.position = Vector2(500.0,0.0)
+	service._auto_service_garage()
+	player.position = Vector2.ZERO
+	service._auto_service_garage()
+	check("returning_to_garage_services_again",service.damage.integrity == 100.0)
+	service.fuel.remaining = 3.0
 
 	marker_node.markers.clear()
 	marker_node.markers.append(station)

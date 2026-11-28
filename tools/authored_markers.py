@@ -46,6 +46,12 @@ def validate_markers(markers,races,dealers,width,height):
                 raise ValueError('Invalid marker dealership inventory')
         if type(info.get('enabled',True)) is not bool:
             raise ValueError('Invalid marker enabled flag')
+        if 'garage_requires_purchase' in info and (marker['type']!='garage' or type(info['garage_requires_purchase']) is not bool):
+            raise ValueError('Invalid garage purchase requirement')
+        if 'garage_price' in info:
+            price=info['garage_price']
+            if marker['type']!='garage' or type(price) not in (int,float) or not math.isfinite(price) or price!=int(price) or not 1<=price<=1000000000:
+                raise ValueError('Invalid garage price')
         radius=info.get('radius_m',12)
         weight=info.get('traffic_weight',3)
         if type(radius) not in (int,float) or not math.isfinite(radius) or not 4<=radius<=50:

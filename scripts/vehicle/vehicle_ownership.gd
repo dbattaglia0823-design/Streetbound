@@ -19,6 +19,7 @@ const SETTINGS_PATH := "user://streetbound_pause_settings.cfg"
 
 var balance := STARTING_CASH
 var owned: Dictionary = {STARTER_ID: true}
+var owned_garages: Dictionary = {}
 var active_id := STARTER_ID
 var player_xp := 0
 var car_xp: Dictionary = {}
@@ -99,6 +100,7 @@ func _init(enable_persistence: bool = true) -> void:
 		_load_robbery_cooldowns(file)
 		_load_crew(file)
 		_load_upgrades(file)
+		_load_garages(file)
 		return
 	# Migration: previously all cars could be selected anywhere. Retain the
 	# last driven car for existing players without granting every model.
@@ -141,6 +143,50 @@ func enter_developer_mode(online: bool = false) -> bool:
 			next_part_uid+=1
 	changed.emit()
 	return true
+
+
+# Map-scoped stable marker IDs keep purchases independent between custom maps.
+static func garage_key(world_id: String, marker_id: String) -> String:
+	if world_id.is_empty() or marker_id.is_empty() or world_id.length()>160 or marker_id.length()>160:return ""
+	return JSON.stringify([world_id,marker_id])
+
+
+func _load_garages(file: ConfigFile) -> void:
+	var entries: Variant = file.get_value("properties","owned_garages",[])
+	if not entries is Array:return
+	for key in entries:
+		if key is String and str(key).length()<=1024 and owned_garages.size()<2048:
+			var pair: Variant = JSON.parse_string(str(key))
+			if pair is Array and pair.size()==2 and pair[0] is String and pair[1] is String and garage_key(pair[0],pair[1])==key:
+				owned_garages[key]=true
+
+
+func owns_garage(world_id: String, marker_id: String) -> bool:
+	var key := garage_key(world_id,marker_id)
+	return not key.is_empty() and (developer_mode or owned_garages.has(key))
+
+
+# Future purchase UI must supply the actual validated map garage marker.
+func purchase_garage(world_id: String, marker: Dictionary) -> String:
+	var info: Dictionary = marker.get("properties",{})
+	var key := garage_key(world_id,str(marker.get("id","")))
+	if key.is_empty() or str(marker.get("type",""))!="garage" or not bool(info.get("enabled",true)) or not bool(info.get("garage_requires_purchase",false)):return "unavailable"
+	if owns_garage(world_id,str(marker.get("id",""))):return "owned"
+	var required := str(info.get("required_race",""))
+	if not required.is_empty() and completed_event_count(EventRules.event_key(world_id,required))<=0:return "locked"
+	var raw_price: Variant = info.get("garage_price",0)
+	if typeof(raw_price) not in [TYPE_INT,TYPE_FLOAT] or not is_finite(float(raw_price)) or float(raw_price)!=floorf(float(raw_price)) or float(raw_price)<1 or float(raw_price)>1000000000:return "unavailable"
+	var price := int(raw_price)
+	if balance<price:return "insufficient_funds"
+	if owned_garages.size()>=2048:return "unavailable"
+	balance-=price
+	owned_garages[key]=true
+	if not save():
+		balance+=price
+		owned_garages.erase(key)
+		return "save_failed"
+	changed.emit()
+	return "purchased"
 
 
 func owns(id: String) -> bool:
@@ -854,6 +900,7 @@ func save() -> bool:
 	file.set_value("economy", "balance", balance)
 	file.set_value("economy", "owned_ids", owned.keys())
 	file.set_value("economy", "active_id", active_id)
+	file.set_value("properties","owned_garages",owned_garages.keys())
 	file.set_value("progression","player_xp",player_xp)
 	file.set_value("progression","car_xp",car_xp)
 	file.set_value("progression","best_quarter_mile",best_quarter_mile)

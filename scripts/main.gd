@@ -284,6 +284,7 @@ func _ready() -> void:
 	selector.driving_hud = hud
 	selector.pause_menu = pause_menu
 	selector.garage = player_garage
+	selector.allow_unrestricted_selection = proving_ground or map_test_drive
 	selector.inventory = vehicle_ownership
 	add_child(selector)
 	selector.restore_selection()
@@ -340,7 +341,7 @@ func _ready() -> void:
 		vehicle_damage_service.set("economy", vehicle_ownership)
 		vehicle_damage_service.set("garage", player_garage)
 		vehicle_damage_service.set("authored_markers", authored_map_markers)
-		vehicle_damage_service.set("persist_enabled", not map_test_drive)
+		vehicle_damage_service.set("persist_enabled", not map_test_drive and vehicle_ownership.persist_enabled)
 		add_child(vehicle_damage_service)
 		police_pursuit = Node2D.new()
 		police_pursuit.set_script(PolicePursuitScript)
