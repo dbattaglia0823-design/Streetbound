@@ -677,7 +677,7 @@ export function drawWorld(ctx,doc,options={}){
  * ranges come from the offers that reference them, not the marker icon. */
 export function markerInteractionRanges(marker,markers=[]){
   const kind=marker.type,props=marker.properties??{};
-  if(['player_spawn','home','traffic_spawn'].includes(kind))return [];
+  if(['player_spawn','home','traffic_spawn','arrested_spawn'].includes(kind))return [];
   if(['contract_dropoff','robbery_target'].includes(kind)){
     const field=kind==='contract_dropoff'?'destination_marker_id':'robbery_marker_id';
     const ranges=new Set();

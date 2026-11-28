@@ -149,6 +149,26 @@ func run() -> void:
 		not Tactics.visible(30.0,5,true) and Tactics.visible(30.0,1,false))
 	check("out_of_visual_range_is_not_live_tracking",
 		not Tactics.visible(170.0,5,false))
+	check("solo_arrest_fills_only_when_near_and_stopped",Containment.arrest_progress(0.0,5.0,true,0.0)==Containment.ARREST_SECONDS)
+	check("arrest_progress_drains_when_driving_away",Containment.arrest_progress(3.0,1.0,true,5.0)==1.0)
+	check("arrest_requires_close_visible_officer",Containment.arrest_progress(0.0,5.0,false,0.0)==0.0)
+	var markers: Array = [
+		{"type":"arrested_spawn","id":"hq-a","x":100,"y":100,"rotation":90,"properties":{}},
+		{"type":"arrested_spawn","id":"hq-b","x":10,"y":10,"rotation":0,"properties":{"enabled":false}},
+		{"type":"player_spawn","id":"home","x":0,"y":0,"properties":{}}]
+	check("arrest_spawn_uses_enabled_station_only",Police.arrest_spawn(markers,Vector2.ZERO).get("id")=="hq-a")
+	check("arrest_spawn_fallback_when_absent",Police.arrest_spawn([],Vector2.ZERO).is_empty())
+	var health_patrol := preload("res://scripts/world/traffic_car.gd").new()
+	var health_pool := Police.vehicle_pool(1)
+	if not health_pool.is_empty():
+		health_patrol.patrol_model=health_pool[0]
+		root.add_child(health_patrol)
+		check("patrol_uses_catalog_health",int(health_patrol.patrol_damage.get("max_health_points"))==int(health_pool[0].max_health_points))
+		var before_hp: float=health_patrol.patrol_damage.call("current_health_points")
+		check("patrol_takes_collision_damage",health_patrol.damage_patrol(22.0)>0.0 and float(health_patrol.patrol_damage.call("current_health_points"))<before_hp)
+		health_patrol.patrol_damage.set("integrity",0.0)
+		check("destroyed_patrol_cannot_drive",health_patrol.patrol_disabled() and health_patrol.patrol_drive_fraction()==0.0)
+	health_patrol.free()
 	var ring: Array[Vector2]=[
 		Tactics.containment_target(Vector2.ZERO,Vector2.RIGHT,"pursuer"),
 		Tactics.containment_target(Vector2.ZERO,Vector2.RIGHT,"intercept"),

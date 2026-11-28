@@ -885,6 +885,7 @@ func step_vehicle(dt: float, controls: Vector4) -> void:
 						if other.is_in_group("police_patrol"):
 							var patrol_velocity := Vector2.UP.rotated((other as Node2D).rotation) * float(other.get("motion_speed_mps"))
 							damage_speed = maxf(0.0, -(pre_impact_velocity - patrol_velocity).dot(normal))
+							if other.has_method("damage_patrol"):other.call("damage_patrol",damage_speed)
 						if impact_speed >= POLICE_CRASH_THRESHOLD_MPS and damage_speed >= POLICE_CRASH_THRESHOLD_MPS:
 							police_collision.emit(damage_speed)
 							police_collision_target.emit(damage_speed,other.get_instance_id())

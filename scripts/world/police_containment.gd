@@ -30,3 +30,14 @@ static func progress(previous: float, dt: float, player_m: Vector2,
 
 static func is_busted(progress_seconds: float) -> bool:
 	return progress_seconds >= CAPTURE_SECONDS
+
+# Solo arrest countdown. Separate from the legacy multiplayer containment gate.
+const ARREST_SECONDS := 5.0
+const ARREST_RADIUS_M := 8.0
+const ARREST_MAX_SPEED_MPS := 2.0
+
+static func arrest_progress(previous: float, dt: float, close_and_visible: bool, speed_mps: float, boxed: bool=false) -> float:
+	if dt<=0.0:return previous
+	if not close_and_visible or speed_mps>ARREST_MAX_SPEED_MPS:
+		return maxf(0.0,previous-dt*2.0)
+	return minf(ARREST_SECONDS,previous+dt*(1.25 if boxed else 1.0))

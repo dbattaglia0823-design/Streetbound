@@ -3,7 +3,7 @@ const ObjectiveLayer=preload("res://scripts/world/objective_road_layer.gd")
 ## Canonical map marker schema. Existing saved landmarks with no properties
 ## remain valid; playable marker types acquire typed optional links.
 const TYPES=["player_spawn","home","garage","dealership","mission","fast_travel",
-	"traffic_spawn","fuel","checkpoint","race_start","finish","contract","contract_dropoff","contract_contact","robbery_target","custom"]
+	"traffic_spawn","arrested_spawn","fuel","checkpoint","race_start","finish","contract","contract_dropoff","contract_contact","robbery_target","custom"]
 const EventRules=preload("res://scripts/world/authored_event_rules.gd")
 const Contracts=preload("res://scripts/world/driving_contract_rules.gd")
 
@@ -101,7 +101,7 @@ static func interaction_radius_m(marker: Dictionary) -> float:
 static func interaction_ranges(marker: Dictionary, markers: Array) -> Array[float]:
 	var result: Array[float]=[]
 	var kind:=str(marker.get("type",""))
-	if kind in ["player_spawn","home","traffic_spawn"]:return result
+	if kind in ["player_spawn","home","traffic_spawn","arrested_spawn"]:return result
 	if kind in ["contract_dropoff","robbery_target"]:
 		var field: String="destination_marker_id" if kind=="contract_dropoff" else "robbery_marker_id"
 		for source in markers:
