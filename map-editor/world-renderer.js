@@ -243,6 +243,7 @@ function drawRoads(ctx,roads,bounds,options){
   // A road can be drawn in several passes. Resolve its baked/live path once per frame.
   const pathCache=new Map();
   const resolvePaths=road=>{
+    if(road.roadClass==='railway')return [denseRoadPath(road)];
     const baked=options?.runtimePreview?.roads?.get(road.id);
     // Render the precise Godot-baked centerline until the user changes any
     // control point or surface. Edited roads immediately use the live spline.

@@ -590,7 +590,7 @@ func _update_context_panels() -> void:
 	if road_selected and tool_name!="draw_road":
 		_setting_controls=true
 		var road: Dictionary=authoring.road_at_id(source_id)
-		road_lanes.max_value=2 if str(road.roadClass)=="onramp" else 6
+		road_lanes.max_value=1 if str(road.roadClass)=="railway" else (2 if str(road.roadClass)=="onramp" else 6)
 		road_width.value=float(road.width);road_lanes.value=int(road.lanes)
 		road_sidewalk_width.set_value_no_signal(float(road.get("sidewalkWidth",3.696)))
 		var jump: Dictionary = road.get("jump",{})
