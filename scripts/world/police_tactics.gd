@@ -20,7 +20,7 @@ static func profile(wanted: int) -> Dictionary:
 		"throttle": [0.64, 0.70, 0.76, 0.81, 0.85][tier - 1],
 		"cruise_mps": [18.5, 21.0, 23.0, 24.0, 25.0][tier - 1],
 		"sight_m": [100.0, 110.0, 120.0, 130.0, 140.0][tier - 1],
-		"search_seconds": [20.0, 22.0, 24.0, 26.0, 28.0][tier - 1]
+		"search_seconds": [20.0, 30.0, 45.0, 60.0, 60.0][tier - 1]
 	}
 
 static func role(index: int, wanted: int) -> String:
