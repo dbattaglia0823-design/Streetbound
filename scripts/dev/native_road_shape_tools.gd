@@ -70,7 +70,7 @@ func resize(e,change: float=0) -> void:
 
 func place(e,center: Vector2) -> void:
 	var id: String=e.authoring.add_circle_road(center,radius.value,{"roadClass":e._option_value(e.road_class),
-		"surface":e._option_value(e.road_surface),"width":e.road_width.value,"lanes":int(e.road_lanes.value)})
+		"surface":e._option_value(e.road_surface),"width":e.road_width.value,"lanes":int(e.road_lanes.value),"sidewalkWidth":e.road_sidewalk_width.value})
 	if id.is_empty():e._notice(e.authoring.last_error);return
 	e._choose_tool("move_prop");e.source_id=id;e.source_anchor=-1;e._refresh_authoring()
 	e._notice("Circular road created. Drag to move; set Radius and Apply, or use −/+ 5 m to resize.")

@@ -199,7 +199,7 @@ func _marker_dealer_access(point: Dictionary) -> bool:
 	return player.global_position.distance_to(_point(point)*PPM)<=Rules.interaction_radius_m(point)*PPM
 
 func activate() -> void:
-	if get_tree().paused or _nearby.is_empty() or _is_busy() or not ObjectiveLayer.matches(player,ObjectiveLayer.marker_layer(_nearby)) or \
+	if get_tree().paused or _nearby.is_empty() or not _enabled(_nearby) or _is_busy() or not ObjectiveLayer.matches(player,ObjectiveLayer.marker_layer(_nearby)) or \
 			not InteractionSpeed.allowed(player.linear_velocity.length()):return
 	var kind: String=str(_nearby.type)
 	var properties: Dictionary=_nearby.get("properties",{})

@@ -29,6 +29,10 @@ static func valid(marker: Dictionary) -> bool:
 			if not properties[field] is String or str(properties[field]).length()>100:return false
 	if properties.has("dealer_inventory") and (kind!="dealership" or not str(properties.get("dealer_id","")).is_empty() or not valid_inventory(properties.dealer_inventory)):return false
 	if properties.has("enabled") and typeof(properties.enabled)!=TYPE_BOOL:return false
+	if properties.has("garage_requires_purchase") and (kind!="garage" or typeof(properties.garage_requires_purchase)!=TYPE_BOOL):return false
+	if properties.has("garage_price"):
+		var price: Variant = properties.garage_price
+		if kind!="garage" or typeof(price) not in [TYPE_INT,TYPE_FLOAT] or not is_finite(float(price)) or float(price)!=floorf(float(price)) or float(price)<1 or float(price)>1000000000:return false
 	if properties.has("contract_kind"):
 		if not properties.contract_kind is String or not Contracts.valid_kind(str(properties.contract_kind)):return false
 	if properties.has("contact_style") and str(properties.contact_style) not in ["street","business","mechanic","casual","racing"]:return false
@@ -81,8 +85,10 @@ static func valid_links(markers: Array,races: Array,dealers: Array) -> bool:
 
 static func unlocked(marker: Dictionary,economy: Object,world_id: String) -> bool:
 	var required: String=str(marker.get("properties",{}).get("required_race",""))
-	return required.is_empty() or economy==null or \
-		economy.completed_event_count(EventRules.event_key(world_id,required))>0
+	if not required.is_empty() and economy!=null and economy.completed_event_count(EventRules.event_key(world_id,required))<=0:return false
+	if str(marker.get("type",""))=="garage" and bool(marker.get("properties",{}).get("garage_requires_purchase",false)):
+		return is_instance_valid(economy) and economy.has_method("owns_garage") and bool(economy.call("owns_garage",world_id,str(marker.get("id",""))))
+	return true
 
 
 ## The same radius used by the marker prompt and editor preview.

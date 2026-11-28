@@ -259,13 +259,21 @@ func refresh_grade_visibility() -> void:
 		visible = road_layer == viewed if viewed < 0 else surface_layer >= 0
 
 
-func move_traffic(motion_px: Vector2, dt: float) -> KinematicCollision2D:
+func move_traffic(motion_px: Vector2, dt: float, routed: bool = false) -> KinematicCollision2D:
 	# This is an actual swept CharacterBody collision, not a sprite teleport.
 	# Knockback is consumed gradually so a collision is visible and cars can
 	# rejoin a path without instantly snapping over buildings or sidewalks.
 	var motion := motion_px + recovery_velocity * dt
 	if _grade_road>=0 and absf(elevation_m)>.15 and is_instance_valid(_grade_world):
-		if _grade_world.elevation_at(global_position+motion,_grade_road,elevation_m).is_empty():
+		# The traffic graph already validates connected lane and connector
+		# pavement. Do not re-project its commanded motion onto the OLD
+		# road, whose clipped endpoint may be behind the next lane sample.
+		# Crash/recovery motion retains the strict deck containment check.
+		if routed:
+			if recovery_velocity.length_squared()>.01 and _grade_world.elevation_at(global_position+motion,_grade_road,elevation_m).is_empty():
+				recovery_velocity=Vector2.ZERO
+				motion=motion_px
+		elif _grade_world.elevation_at(global_position+motion,_grade_road,elevation_m).is_empty():
 			# A collision impulse cannot push an ambient car off its deck
 			# and into a road or prop on a different level.
 			motion = Vector2.ZERO

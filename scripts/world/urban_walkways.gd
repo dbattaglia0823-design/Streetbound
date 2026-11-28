@@ -4,9 +4,14 @@ extends RefCounted
 const PATH_WIDTH_SCALE := 1.12
 const SIDEWALK_WIDTH_PX := 66.0 * PATH_WIDTH_SCALE
 const BOARDWALK_WIDTH_PX := 112.0 * PATH_WIDTH_SCALE
-const SIDEWALK_BASE := Color("c8c6bb")
+const SIDEWALK_BASE := Color("d7d4c9")
 const SIDEWALK_EDGE := Color("929b91")
-const SIDEWALK_SEAM := Color("a3a49a")
+const SIDEWALK_SEAM := Color("99988f")
+const DEFAULT_WIDTH_M := SIDEWALK_WIDTH_PX / 20.0
+const MAX_WIDTH_M := 8.0
+
+static func width_px(road: Dictionary) -> float:
+	return clampf(float(road.get("sidewalk_width_m",road.get("sidewalkWidth",DEFAULT_WIDTH_M))),0.0,MAX_WIDTH_M)*20.0
 
 static func offset(path: PackedVector2Array, distance_px: float) -> PackedVector2Array:
 	var result := PackedVector2Array()
@@ -35,9 +40,9 @@ static func offset(path: PackedVector2Array, distance_px: float) -> PackedVector
 	return result
 
 
-static func urban_sidewalk_center(path: PackedVector2Array, road_width_px: float, side: float) -> PackedVector2Array:
-	return offset(path, side * (road_width_px * 0.5 + SIDEWALK_WIDTH_PX * 0.5 - 1.0))
+static func urban_sidewalk_center(path: PackedVector2Array, road_width_px: float, side: float, walk_width: float = SIDEWALK_WIDTH_PX) -> PackedVector2Array:
+	return offset(path, side * (road_width_px * 0.5 + walk_width * 0.5 - 1.0))
 
 
-static func urban_sidewalk_outer(path: PackedVector2Array, road_width_px: float, side: float) -> PackedVector2Array:
-	return offset(path, side * (road_width_px * 0.5 + SIDEWALK_WIDTH_PX - 1.0))
+static func urban_sidewalk_outer(path: PackedVector2Array, road_width_px: float, side: float, walk_width: float = SIDEWALK_WIDTH_PX) -> PackedVector2Array:
+	return offset(path, side * (road_width_px * 0.5 + walk_width - 1.0))

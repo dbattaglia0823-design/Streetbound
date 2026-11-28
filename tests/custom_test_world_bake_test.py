@@ -129,6 +129,18 @@ class CustomTestWorldBaker(unittest.TestCase):
         archive=make_archive(doc)
         self.assertFalse(any(set(j['roads'])=={0,1} for j in archive['junctions']))
 
+    def test_road_sidewalk_width_survives_bake(self):
+        doc=source()
+        doc['roads'][0]['sidewalkWidth']=7.5
+        doc['roads'][1]['sidewalkWidth']=0
+        archive=make_archive(doc)
+        self.assertEqual(archive['roads'][0]['sidewalk_width_m'],7.5)
+        self.assertEqual(archive['roads'][1]['sidewalk_width_m'],0)
+        self.assertNotIn('sidewalk_width_m',archive['roads'][2])
+        doc['roads'][0]['sidewalkWidth']=9
+        with self.assertRaisesRegex(ValueError,'sidewalk width'):
+            make_archive(doc)
+
     def test_full_junction_geometry_and_routing(self):
         archive=make_archive(source())
         self.assertEqual(archive["format"],"streetbound.streamed-world")

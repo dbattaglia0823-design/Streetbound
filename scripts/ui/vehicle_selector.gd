@@ -237,10 +237,11 @@ func _refresh_owned_cars() -> void:
 
 
 var remote_garage_allowed:=false
+var allow_unrestricted_selection:=true
 
 func _can_open_garage() -> bool:
 	# The developer proving ground has no Morrow Coast building.
-	return remote_garage_allowed or not is_instance_valid(garage) or garage.can_switch()
+	return remote_garage_allowed or (allow_unrestricted_selection if not is_instance_valid(garage) else garage.can_switch())
 
 
 func _update_garage_access() -> void:
@@ -252,8 +253,8 @@ func _update_garage_access() -> void:
 		launch_button.text="OPEN GARAGE  [ G ]"
 		return
 	if not is_instance_valid(garage):
-		launch_button.visible = true
-		launch_button.disabled = false
+		launch_button.visible = allow_unrestricted_selection
+		launch_button.disabled = not allow_unrestricted_selection
 		launch_button.text = "VEHICLES  [ G ]"
 		return
 	var prompt_text: String = garage.prompt()

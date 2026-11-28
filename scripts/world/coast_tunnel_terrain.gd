@@ -107,6 +107,48 @@ static func build(road: Dictionary, regions: Array[Dictionary], connected: bool)
 		"bounds":Elevation.polygon_bounds(path).grow(half+BANK_MARGIN+6.0)}
 
 
+# Follow the actual tunnel centerline, from either end, not a guessed
+# rectangle that might expose a crossing surface road.
+static func portal_path(road: Dictionary, mouth: Vector2, limit_m: float = 20.0) -> PackedVector2Array:
+	var source := PackedVector2Array()
+	for raw in road.points:source.append(Vector2(float(raw[0]),float(raw[1])))
+	if source.size()<2:return source
+	if source[-1].distance_to(mouth)<source[0].distance_to(mouth):source.reverse()
+	var result := PackedVector2Array([source[0]])
+	var remaining := limit_m
+	for i in range(1,source.size()):
+		var length := source[i-1].distance_to(source[i])
+		if length<.01:continue
+		result.append(source[i-1].lerp(source[i],minf(1.0,remaining/length)))
+		remaining-=length
+		if remaining<=0.0:break
+	return result
+
+
+static func draw_portal_pavement(canvas: Node2D, plan: Dictionary, origin: Vector2, interior: bool) -> void:
+	var path: PackedVector2Array=plan.get("interior_path",PackedVector2Array())
+	if path.size()<2:return
+	var half := minf(float(plan.half),float(plan.get("interior_width",float(plan.half)*2.0))*.5)
+	var left := Walkways.offset(path,-half)
+	var right := Walkways.offset(path,half)
+	var passed := 0.0
+	var reach := 20.0 if interior else 10.0
+	for i in range(1,path.size()):
+		var length := path[i-1].distance_to(path[i])
+		if length<.001:continue
+		var t := clampf((reach-passed)/length,0.0,1.0)
+		if t<=0.0:break
+		var a := clampf(passed/reach,0.0,1.0)
+		var b := clampf((passed+length*t)/reach,0.0,1.0)
+		var start_color := Color(.88,.90,.83,.24*(1.0-a)) if interior else Color(.28,.31,.33,1.0-a*a)
+		var end_color := Color(.88,.90,.83,.24*(1.0-b)) if interior else Color(.22,.24,.26,1.0-b*b)
+		var poly := PackedVector2Array([left[i-1],right[i-1],right[i-1].lerp(right[i],t),left[i-1].lerp(left[i],t)])
+		for k in poly.size():poly[k]=(poly[k]-origin)*PPM
+		canvas.draw_polygon(poly,PackedColorArray([start_color,start_color,end_color,end_color]))
+		passed+=length
+		if passed>=reach:break
+
+
 func _ready() -> void:
 	var ink := ShaderMaterial.new()
 	ink.shader=preload("res://scripts/world/tunnel_earth.gdshader")
@@ -174,8 +216,8 @@ func _portal(plan: Dictionary) -> void:
 			PackedColorArray([roof.darkened(.16),roof.darkened(.16),roof,roof]))
 	# Depth cue across the descending pavement. The surface-only artwork
 	# stays under the driver and disappears behind the underground blackout.
-	_polygon(PackedVector2Array([m-n*half,m+n*half,m+d*5.0+n*half,m+d*5.0-n*half]),
-		PackedColorArray([Color(.035,.04,.045,.88),Color(.035,.04,.045,.88),Color(.035,.04,.045,0),Color(.035,.04,.045,0)]))
+	_polygon(PackedVector2Array([m-n*half,m+n*half,m+d*14.0+n*half,m+d*14.0-n*half]),
+		PackedColorArray([Color(.035,.04,.045,.55),Color(.035,.04,.045,.55),Color(.035,.04,.045,0),Color(.035,.04,.045,0)]))
 	# Concrete brow, recessed opening and cap with directional lighting.
 	_line(m-n*rim,m+n*rim,Color("292c2d"),1.35)
 	_line(m-d*.62-n*rim,m-d*.62+n*rim,Color("666961"),.95)
@@ -185,3 +227,7 @@ func _portal(plan: Dictionary) -> void:
 		_line(p-d*.9,p+d*2.8,Color("444744"),.85)
 		_line(p-d*.9,p+d*2.8,Color("a09d8d"),.26)
 		_line(p-n*side*.33+d*.5,p-n*side*.33+d*1.25,Color("e8b65d"),.15)
+	# A short fading glimpse of pavement behind the opening. The remainder
+	# stays covered by terrain. Works for entrances at either end.
+	if _surface_clear(m-d*2.0):
+		draw_portal_pavement(self,plan,origin_m,false)

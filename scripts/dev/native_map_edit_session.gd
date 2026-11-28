@@ -114,6 +114,9 @@ func _valid_source(value: Dictionary) -> bool:
 				road.points.size() > 100:
 			return false
 		if road.has("drawOrder") and not _valid_draw_order(road.drawOrder,"road"):return false
+		if road.has("sidewalkWidth"):
+			var walk: Variant=road.sidewalkWidth
+			if typeof(walk) not in [TYPE_INT,TYPE_FLOAT] or not is_finite(float(walk)) or float(walk)<0.0 or float(walk)>8.0:return false
 		var identity := str(road.id)
 		if used.has(identity):
 			return false
@@ -426,6 +429,7 @@ func reconcile_runtime(data: Dictionary) -> bool:
 				"lanes":int(raw.lanes),"shoulder":0.0 if str(raw.kind)=="alley" else 2.0,"smooth":true,"markings":str(raw.kind)!="alley","points":points})
 			for key in ["junctionStyle","junctionStart","junctionEnd"]:
 				if raw.has(key):next.roads[-1][key]=raw[key]
+			if raw.has("sidewalk_width_m"):next.roads[-1].sidewalkWidth=raw.sidewalk_width_m
 			if raw.has("elevation"):next.roads[-1].elevation=raw.elevation.duplicate()
 			if raw.has("jump"):next.roads[-1].jump=raw.jump.duplicate()
 		next.roads.sort_custom(func(a: Dictionary,b: Dictionary)->bool:return int(str(a.id).trim_prefix("road-"))<int(str(b.id).trim_prefix("road-")))
@@ -1079,7 +1083,7 @@ func add_road_path(points_m: Array[Vector2], settings: Dictionary={}) -> String:
 	var id:=next_id("roads","road")
 	var road: Dictionary={"id":id,"name":"Editor road","roadClass":"city",
 		"surface":"asphalt","width":10.0,"lanes":2,"shoulder":2.0,"smooth":true,"markings":true,"points":vertices}
-	for key in ["roadClass","surface","width","lanes"]:
+	for key in ["roadClass","surface","width","lanes","sidewalkWidth"]:
 		if settings.has(key):road[key]=settings[key]
 	if road.roadClass=="onramp":
 		road.name="On-ramp / off-ramp"
@@ -1382,7 +1386,7 @@ func set_road_settings(identity: String, settings: Dictionary) -> bool:
 	var next:=doc.duplicate(true)
 	for road in next.roads:
 		if str(road.id)!=identity:continue
-		for key in ["roadClass","surface","width","lanes","junctionStart","junctionEnd","junctionStyle"]:
+		for key in ["roadClass","surface","width","lanes","sidewalkWidth","junctionStart","junctionEnd","junctionStyle"]:
 			if settings.has(key):
 				if (key in ["junctionStart","junctionEnd"] and settings[key]=="auto") or (key=="junctionStyle" and settings[key]=="rounded"):road.erase(key)
 				else:road[key]=settings[key]

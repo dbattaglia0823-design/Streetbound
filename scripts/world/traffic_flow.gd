@@ -939,7 +939,12 @@ func _tick_agent(index: int,dt: float) -> bool:
 	# Move through the physics server, not by teleporting a sprite. A
 	# collision marks the agent for local lane rejoining next tick.
 	var motion: Vector2 = sample.position - node.global_position
-	var collision: Variant = node.call("move_traffic", motion, dt)
+	var lane: Dictionary = network.edges[int(agent.edge)]
+	# Only the baked graph's ordinary movement gets the route handoff seam.
+	# Keep the current collision mask for the sweep, then commit the new
+	# grade after successful movement. Recovery never uses this exemption.
+	var on_grade := bool(edge.get("grade_road",false)) or bool(lane.get("grade_road",false))
+	var collision: Variant = node.call("move_traffic", motion, dt, on_grade)
 	# Follow the spline's *smoothed* tangent with a rate-limited yaw.
 	# Do not snap heading at each polyline vertex in a corner.
 	var angle_delta := angle_difference(node.rotation, float(sample.angle))
@@ -954,8 +959,11 @@ func _tick_agent(index: int,dt: float) -> bool:
 		agent.recovery_refresh=0.0
 		agent.recovery_goal={}
 	elif node.has_method("set_lane_grade"):
-		var lane: Dictionary = network.edges[int(agent.edge)]
-		node.call("set_lane_grade",world,int(lane.road),float(sample.get("height_m",0.0)),bool(lane.get("grade_road",false)))
+		var contact_road := int(lane.road)
+		var target_lane := int(lane.get("target_lane",-1))
+		if bool(lane.connector) and target_lane>=0 and float(agent.progress)>float(lane.length_px)*.5:
+			contact_road=int(network.edges[target_lane].road)
+		node.call("set_lane_grade",world,contact_road,float(sample.get("height_m",0.0)),bool(lane.get("grade_road",false)))
 	return true
 
 

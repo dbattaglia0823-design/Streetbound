@@ -150,7 +150,7 @@ func build(data: Dictionary, for_navigation: bool=false, for_police: bool=false)
 			"through_side":int(junction.get("through_side",-int(junction.get("merge_side",0)))),
 			"allowed_turns":junction.get("allowed_turns",["left","straight","right"]),"signal_count":int(junction.get("signal_count",0)),
 			"authored_control":bool(junction.get("authored_control",false)),
-			"street_access":bool(junction.get("street_access",false))}
+			"street_access":bool(junction.get("street_access",false)),"tunnel_continuation":bool(junction.get("tunnel_continuation",false))}
 	# Count physical road ends, including roads excluded from ambient routing.
 	# A shared endpoint is not a cul-de-sac just because its other road is filtered.
 	var endpoint_counts: Dictionary={}
@@ -476,8 +476,9 @@ func _link_turns(from_ids: Array,to_ids: Array,junction: int,control: String) ->
 			if path.is_empty():
 				rejected_connector_count+=1
 				continue
-			var approach_control := str(source.control) if junction>=0 else "none"
-			if is_transition:approach_control="yield" if first_lane>=target_count else "none"
+			var portal_continuation := bool(junction_geometry.get(junction,{}).get("tunnel_continuation",false)) and turn=="straight"
+			var approach_control := str(source.control) if junction>=0 and not portal_continuation else "none"
+			if is_transition and not portal_continuation:approach_control="yield" if first_lane>=target_count else "none"
 			var mainline := bool(junction_geometry.get(junction,{}).get("street_access",false)) and approach_control=="none" and turn=="straight"
 			var turn_kph := 90.0 if is_transition or mainline else 50.0 if is_merge else (17.0 if turn in ["left","right"] else 29.0)
 			var id := _add_edge({
@@ -487,8 +488,8 @@ func _link_turns(from_ids: Array,to_ids: Array,junction: int,control: String) ->
 				"start_j":junction,"end_j":junction,"start_side":int(source.end_side),
 				"end_side":int(target.start_side),"start_node":"","end_node":"",
 				"control":approach_control,"junction_control":control,
-				"signal_slot":-1 if is_transition else int(source.get("signal_slot",-1)),"signal_count":0 if is_transition else int(junction_geometry.get(junction,{}).get("signal_count",0)),
-				"kind":"connector","turn":turn,"target_lane":int(to_id),"lane_transition":is_transition,
+				"signal_slot":-1 if is_transition or portal_continuation else int(source.get("signal_slot",-1)),"signal_count":0 if is_transition or portal_continuation else int(junction_geometry.get(junction,{}).get("signal_count",0)),
+				"kind":"connector","turn":turn,"target_lane":int(to_id),"lane_transition":is_transition or portal_continuation,
 				"grade_road":bool(source.grade_road) or bool(target.grade_road),
 				"start_height_m":source.end_height_m,"end_height_m":target.start_height_m
 			})

@@ -1042,7 +1042,7 @@ PROPS.extend(_authoring_props({"props":props_for(ROADS,JUNCTIONS,WIDTH,HEIGHT)},
 # Bake chunk membership once, leaving runtime streaming as cheap index lookups.
 CHUNKS=collections.defaultdict(lambda:dict(segments=[],props=[],walls=[],junctions=[],terrain=[],relief=[],rails=[],mountains=[]))
 for i,s in enumerate(SEGMENTS):
-    r=ROADS[s["road"]]; a,b=s["a"],s["b"];pad=r["width"]/2+5
+    r=ROADS[s["road"]]; a,b=s["a"],s["b"];pad=r["width"]/2+max(5,r.get("sidewalk_width_m",0)+2)
     for key in keys_for((min(a[0],b[0])-pad,min(a[1],b[1])-pad,max(a[0],b[0])+pad,max(a[1],b[1])+pad),CHUNK): CHUNKS[key]["segments"].append(i)
 for i,p in enumerate(PROPS):
     if p['kind'] in ('sidewalk','guardrail'):
@@ -1062,7 +1062,7 @@ for i,(a,b) in enumerate(WALLS):
     key=f"{int((a[0]+b[0])*.5//CHUNK)},{int((a[1]+b[1])*.5//CHUNK)}"
     CHUNKS[key]["walls"].append(i)
 for i,j in enumerate(JUNCTIONS):
-    p=j["p"];radius=j["radius"]+8
+    p=j["p"];radius=j["radius"]+max(8,max((ROADS[k].get("sidewalk_width_m",0)+2 for k in j["roads"]),default=0))
     for key in keys_for((p[0]-radius,p[1]-radius,p[0]+radius,p[1]+radius),CHUNK): CHUNKS[key]["junctions"].append(i)
 
 

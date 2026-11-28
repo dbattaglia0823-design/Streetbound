@@ -66,6 +66,10 @@ var pending_tool := ""
 var source_anchor_mode := false
 var zoom_level := 1.0
 var road_width_scale:=1.0
+var pending_sidewalk_width:=3.7
+var pending_road_width:=10.0
+var pending_road_class:="city"
+const AutoWalkways=preload("res://scripts/world/urban_walkways.gd")
 var layer_flags: Dictionary={"terrain":true,"roads":true,"scenery":true,"markers":true,"grid":false}
 
 func set_draft(source: Dictionary, baseline: Dictionary, preview: Dictionary = {},
@@ -523,7 +527,12 @@ func _draw_draft() -> void:
 		if changed:
 			for bridge in bridge_overrides.get(int(id.trim_prefix("road-")),[]):BridgeArt.draw_span(self,bridge,Vector2.ZERO,0)
 			var alley: bool=str(road.get("roadClass",""))=="alley"
-			draw_polyline(line,Color("#77736b") if alley else Color("#777a70"),road_width+(10.0 if alley else 35.0),true)
+			var sidewalk_px := AutoWalkways.width_px(road)
+			if str(road.get("roadClass",""))=="city" and not road.has("elevation") and sidewalk_px>0.0:
+				for side in [-1.0,1.0]:
+					var walk := AutoWalkways.urban_sidewalk_center(line,road_width,float(side),sidewalk_px)
+					draw_polyline(walk,AutoWalkways.SIDEWALK_BASE,sidewalk_px,true)
+			draw_polyline(line,Color("#77736b") if alley else Color("#777a70"),road_width+(10.0 if alley else (0.0 if str(road.get("roadClass",""))=="city" else 35.0)),true)
 			draw_polyline(line,Color("#a1947d") if str(road.surface) in ["gravel","dirt"] else preload("res://scripts/world/coast_roads.gd").PREVIEW_PAVEMENT,road_width,true)
 			if preload("res://scripts/world/track_kerbs.gd").is_track(road) and str(road.surface) not in ["gravel","dirt"]:
 				preload("res://scripts/world/track_kerbs.gd").paint(self,line,road_width)
@@ -864,6 +873,11 @@ func _draw() -> void:
 			path.append(item*PPM)
 			draw_circle(item*PPM,7,Color("#ffb653"))
 		if path.size() >= 2:
+			if pending_tool=="draw_road" and pending_road_class=="city" and pending_sidewalk_width>0.0:
+				var sidewalk_px := pending_sidewalk_width*PPM
+				for side in [-1.0,1.0]:
+					var walk := AutoWalkways.urban_sidewalk_center(path,pending_road_width*road_width_scale*PPM,float(side),sidewalk_px)
+					draw_polyline(walk,Color(.84,.82,.76,.70),sidewalk_px,true)
 			draw_polyline(path,Color("#c4d8e5") if pending_tool=="draw_guardrail" else Color("#ffb653"),4,true)
 		if pending_tool=="draw_race":
 			for i in path.size():

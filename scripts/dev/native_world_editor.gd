@@ -226,6 +226,7 @@ var _landmark_visibility: Dictionary={}
 var _space_pan:=false
 var road_surface: OptionButton
 var road_width: SpinBox
+var road_sidewalk_width: SpinBox
 var road_lanes: SpinBox
 var road_elevation_controls: VBoxContainer
 var road_structure: OptionButton
@@ -591,6 +592,7 @@ func _update_context_panels() -> void:
 		var road: Dictionary=authoring.road_at_id(source_id)
 		road_lanes.max_value=2 if str(road.roadClass)=="onramp" else 6
 		road_width.value=float(road.width);road_lanes.value=int(road.lanes)
+		road_sidewalk_width.set_value_no_signal(float(road.get("sidewalkWidth",3.696)))
 		var jump: Dictionary = road.get("jump",{})
 		road_jump_enabled.visible=not jump.is_empty()
 		road_jump_apply.visible=not jump.is_empty()
@@ -1067,6 +1069,9 @@ func _refresh_authoring() -> void:
 		gizmos.group_selected_ids=multi_selection.duplicate()
 		gizmos.group_selected_lookup.clear()
 		for id in multi_selection:gizmos.group_selected_lookup[id]=true
+		gizmos.pending_sidewalk_width=road_sidewalk_width.value
+		gizmos.pending_road_width=road_width.value
+		gizmos.pending_road_class=_option_value(road_class)
 		gizmos.set_pending_shape(draft_points,tool_name)
 		if map_switcher.custom:map_switcher.refresh(self)
 		if is_instance_valid(apply_button):
@@ -2759,9 +2764,18 @@ func _open_auto_guardrails() -> void:
 		for side in controls:controls[side][0].button_pressed=false)
 	dialog.popup_centered()
 
+func _change_sidewalk_width(_value: float) -> void:
+	if _setting_controls:return
+	if is_instance_valid(gizmos):
+		gizmos.pending_sidewalk_width=road_sidewalk_width.value
+		gizmos.pending_road_width=road_width.value
+		gizmos.pending_road_class=_option_value(road_class)
+		gizmos.queue_redraw()
+	_change_road_settings()
+
 func _change_road_settings() -> void:
 	if _setting_controls or not source_ready or tool_name in ["draw_road","place_circle_road"] or _editing_locked():return
-	if authoring.set_road_settings(source_id,{"surface":_option_value(road_surface),"width":road_width.value,"lanes":int(road_lanes.value)}):
+	if authoring.set_road_settings(source_id,{"surface":_option_value(road_surface),"width":road_width.value,"lanes":int(road_lanes.value),"sidewalkWidth":road_sidewalk_width.value}):
 		_refresh_authoring()
 		_notice("Road settings updated in the draft.")
 
@@ -3545,7 +3559,7 @@ func _finish_shape() -> void:
 	var identity: String=""
 	if tool_name=="draw_road":
 		identity=authoring.add_road_path(draft_points,{"roadClass":_option_value(road_class),
-			"surface":_option_value(road_surface),"width":road_width.value,"lanes":int(road_lanes.value)})
+			"surface":_option_value(road_surface),"width":road_width.value,"lanes":int(road_lanes.value),"sidewalkWidth":road_sidewalk_width.value})
 	elif tool_name=="draw_terrain":identity=authoring.add_region(draft_points,_option_value(terrain_biome),terrain_barrier.button_pressed,terrain_elevation.value if terrain_barrier.button_pressed else 0)
 	elif tool_name=="draw_sidewalk":identity=authoring.add_sidewalk(draft_points,sidewalk_width.value)
 	elif tool_name=="draw_guardrail":identity=authoring.add_guardrail(draft_points,guardrail_width.value)
