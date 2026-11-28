@@ -38,6 +38,10 @@ func run() -> void:
 	service.authored_markers = marker_node
 	service.resource_save_path = TEST_SAVE
 	root.add_child(service)
+	check("startup_full_health_and_fuel", service.damage.integrity == 100.0
+		and service.damage.current_health_points() == float(player.config.max_health_points)
+		and service.fuel.remaining == service.fuel.capacity
+		and player.damage_drive_fraction == 1.0 and player.fuel_drive_fraction == 1.0)
 	await process_frame
 	service.set_physics_process(false)
 	check("station_detected", service._location_type() == "station")
@@ -132,12 +136,29 @@ func run() -> void:
 	reloaded.economy = inventory
 	reloaded.authored_markers = marker_node
 	reloaded.resource_save_path = TEST_SAVE
+	var persisted := ConfigFile.new()
+	check("resources_saved_during_gameplay", persisted.load(TEST_SAVE) == OK
+		and is_equal_approx(float(persisted.get_value("resources","integrity",{}).get(inventory.active_id,-1.0)), saved_integrity)
+		and is_equal_approx(float(persisted.get_value("resources","fuel",{}).get(inventory.active_id,-1.0)), saved_fuel))
+	var startup_balance: int = inventory.balance
 	root.add_child(reloaded)
-	await process_frame
 	reloaded.set_physics_process(false)
-	check("resources_persist_after_reinstantiation",
-		is_equal_approx(reloaded.damage.integrity, saved_integrity)
-		and is_equal_approx(reloaded.fuel.remaining, saved_fuel))
+	check("new_session_restores_full_resources_for_free",
+		reloaded.damage.integrity == 100.0
+		and reloaded.damage.current_health_points() == float(player.config.max_health_points)
+		and reloaded.fuel.remaining == reloaded.fuel.capacity
+		and player.damage_drive_fraction == 1.0 and player.fuel_drive_fraction == 1.0
+		and inventory.balance == startup_balance)
+	check("startup_clears_smoke_and_updates_gauges",
+		is_equal_approx(float(reloaded.engine_smoke.get("engine_health")),100.0)
+		and is_equal_approx(float(reloaded.gauges.get("engine_fraction")),1.0)
+		and is_equal_approx(float(reloaded.gauges.get("fuel_fraction")),1.0))
+	reloaded.damage.integrity = 43.0
+	reloaded.fuel.remaining = 2.0
+	reloaded._save_resources()
+	reloaded._configure_active_car()
+	check("ordinary_car_configuration_preserves_saved_resources",
+		reloaded.damage.integrity == 43.0 and reloaded.fuel.remaining == 2.0)
 	root.remove_child(reloaded)
 	reloaded.queue_free()
 	await process_frame
