@@ -497,6 +497,46 @@ func _draft_line(road: Dictionary,use_baked: bool=false) -> PackedVector2Array:
 	for i in line.size():line[i]*=PPM
 	return line
 
+# Source documents sometimes retain an explicit all-zero elevation profile.
+# Treat it exactly like an ordinary flat road; ramps/decks remain excluded.
+static func draft_sidewalk_width(road: Dictionary) -> float:
+	var kind := str(road.get("roadClass",road.get("kind","city")))
+	if kind not in ["city","local","arterial"] or str(road.get("surface","asphalt")).to_lower()=="track":return 0.0
+	var profile: Dictionary = road.get("elevation",{})
+	if int(profile.get("start_layer",0))!=0 or int(profile.get("end_layer",0))!=0:return 0.0
+	for layer in profile.get("point_layers",[]):
+		if int(layer)!=0:return 0.0
+	return AutoWalkways.width_px(road)
+
+
+func _draw_preview_sidewalks(line: PackedVector2Array, road_width: float, width: float) -> void:
+	if width<=0.0 or line.size()<2:return
+	for side in [-1.0,1.0]:
+		var walk := AutoWalkways.urban_sidewalk_center(line,road_width,float(side),width)
+		draw_polyline(walk,AutoWalkways.SIDEWALK_EDGE,width+8.0,true)
+		draw_polyline(walk,AutoWalkways.SIDEWALK_BASE,width+2.0,true)
+		var outside := AutoWalkways.urban_sidewalk_outer(line,road_width,float(side),width)
+		draw_polyline(outside,Color("aaa99e"),3.0,true)
+		# At distant zoom the slab seams are subpixel; keep the sidewalk
+		# itself visible and add the actual slab spacing when zoomed in.
+		if zoom_level<.12 or width<8.0:continue
+		var spacing := clampf(width,PPM*1.2,PPM*2.4)
+		var passed := 0.0
+		var seams := PackedVector2Array()
+		for i in range(1,walk.size()):
+			var length := walk[i-1].distance_to(walk[i])
+			if length<.001:continue
+			var tangent := (walk[i]-walk[i-1])/length
+			var normal := tangent.orthogonal()
+			for station in Roads.wear_stations(passed,length,spacing):
+				var p := walk[i-1]+tangent*(station-passed)
+				if not _visible_point(p):continue
+				seams.append(p-normal*(width*.5-3.0))
+				seams.append(p+normal*(width*.5-3.0))
+			passed+=length
+		if not seams.is_empty():draw_multiline(seams,AutoWalkways.SIDEWALK_SEAM,2.4,true)
+
+
 func _draw_draft() -> void:
 	if draft_doc.is_empty():
 		return
@@ -506,6 +546,11 @@ func _draw_draft() -> void:
 		var first:=int(ordered_roads[a].get("drawOrder",0))
 		var second:=int(ordered_roads[b].get("drawOrder",0))
 		return a<b if first==second else first<second)
+	# Each explicit draw-order layer is staged: all sidewalks/foundations,
+	# then pavement, then lane paint. Neighboring sidewalks cannot paint
+	# across a road in the same layer at an intersection.
+	var groups: Dictionary={}
+	var overlays: Array[Dictionary]=[]
 	for road_index in road_indices:
 		var road: Dictionary=ordered_roads[road_index]
 		if not layer_flags.get("roads",true):continue
@@ -515,42 +560,59 @@ func _draw_draft() -> void:
 		var geometry_changed: bool=original.is_empty() or road!=original or str(drag_preview.get("id",""))==id
 		var changed: bool=geometry_changed or bridge_redraw_roads.has(int(id.trim_prefix("road-")))
 		var focused: bool = selected_source_id == id or group_selected_lookup.has(id)
-		if not changed and not focused:
-			continue
+		if not changed and not focused:continue
 		var line := _draft_line(road,not geometry_changed)
-		if line.size()<2:
-			continue
-		if not focused and not _visible_path(line,float(road.get("width",10))*PPM*.5+PPM*30):continue
-		# Immediate road surface preview: only derived junction topology and
-		# traffic connections need the Save to Game rebake.
+		if line.size()<2:continue
 		var road_width := float(road.get("width",10))*road_width_scale*PPM
+		if not focused and not _visible_path(line,road_width*.5+PPM*30):continue
+		var record := {"road":road,"id":id,"line":line,"width":road_width,"focused":focused}
 		if changed:
-			for bridge in bridge_overrides.get(int(id.trim_prefix("road-")),[]):BridgeArt.draw_span(self,bridge,Vector2.ZERO,0)
+			var order := int(road.get("drawOrder",0))
+			if not groups.has(order):groups[order]=[]
+			groups[order].append(record)
+		overlays.append(record)
+	var orders: Array=groups.keys()
+	orders.sort()
+	for order in orders:
+		for entry in groups[order]:
+			var road: Dictionary=entry.road
+			var line: PackedVector2Array=entry.line
+			var road_width: float=entry.width
+			for bridge in bridge_overrides.get(int(str(entry.id).trim_prefix("road-")),[]):BridgeArt.draw_span(self,bridge,Vector2.ZERO,0)
 			var alley: bool=str(road.get("roadClass",""))=="alley"
-			var sidewalk_px := AutoWalkways.width_px(road)
-			if str(road.get("roadClass",""))=="city" and not road.has("elevation") and sidewalk_px>0.0:
-				for side in [-1.0,1.0]:
-					var walk := AutoWalkways.urban_sidewalk_center(line,road_width,float(side),sidewalk_px)
-					draw_polyline(walk,AutoWalkways.SIDEWALK_BASE,sidewalk_px,true)
-			draw_polyline(line,Color("#77736b") if alley else Color("#777a70"),road_width+(10.0 if alley else (0.0 if str(road.get("roadClass",""))=="city" else 35.0)),true)
-			draw_polyline(line,Color("#a1947d") if str(road.surface) in ["gravel","dirt"] else preload("res://scripts/world/coast_roads.gd").PREVIEW_PAVEMENT,road_width,true)
+			var sidewalk_px := draft_sidewalk_width(road)
+			if sidewalk_px>0.0:
+				_draw_preview_sidewalks(line,road_width,sidewalk_px)
+			elif alley:
+				draw_polyline(line,Color("#77736b"),road_width+10.0,true)
+			elif str(road.get("roadClass","city"))!="city":
+				draw_polyline(line,Color("#777a70"),road_width+35.0,true)
+		for entry in groups[order]:
+			var road: Dictionary=entry.road
+			var line: PackedVector2Array=entry.line
+			var road_width: float=entry.width
+			draw_polyline(line,Color("#a1947d") if str(road.surface) in ["gravel","dirt"] else Roads.PREVIEW_PAVEMENT,road_width,true)
+		for entry in groups[order]:
+			var road: Dictionary=entry.road
+			var line: PackedVector2Array=entry.line
+			var road_width: float=entry.width
 			if preload("res://scripts/world/track_kerbs.gd").is_track(road) and str(road.surface) not in ["gravel","dirt"]:
 				preload("res://scripts/world/track_kerbs.gd").paint(self,line,road_width)
-			elif not alley and str(road.surface) not in ["gravel","dirt"]:
-				preload("res://scripts/world/coast_roads.gd").paint_lane_lines(self,line,road,road_width)
-
-			for bridge in bridge_overrides.get(int(id.trim_prefix("road-")),[]):BridgeArt.draw_span(self,bridge,Vector2.ZERO,1,preview_junctions if network_is_draft else world.data.junctions)
-		if not runtime_playtest:
-			if road.has("jump"):
-				var preview := RoadJump.authoring_preview(road)
-				if not preview.is_empty():
-					var spec: Dictionary = road.jump.merged(preview,true)
-					RoadJump.draw_footprint(self,spec,Vector2(preview.lip)*PPM,preview.direction,true)
-			draw_polyline(line,Color("#ffb653") if focused else Color("#91cbba"),
-				3.0,true)
+			elif str(road.get("roadClass",""))!="alley" and str(road.surface) not in ["gravel","dirt"]:
+				Roads.paint_lane_lines(self,line,road,road_width)
+			for bridge in bridge_overrides.get(int(str(entry.id).trim_prefix("road-")),[]):BridgeArt.draw_span(self,bridge,Vector2.ZERO,1,preview_junctions if network_is_draft else world.data.junctions)
 	_draw_draft_junctions(false)
-	if runtime_playtest:
-		return
+	if runtime_playtest:return
+	# Only selected source geometry gets a centerline highlight.
+	for entry in overlays:
+		if not bool(entry.focused):continue
+		var road: Dictionary=entry.road
+		if road.has("jump"):
+			var preview := RoadJump.authoring_preview(road)
+			if not preview.is_empty():
+				var spec: Dictionary = road.jump.merged(preview,true)
+				RoadJump.draw_footprint(self,spec,Vector2(preview.lip)*PPM,preview.direction,true)
+		draw_polyline(entry.line,Color("#ffb653"),3.0,true)
 	for road in draft_doc.get("roads",[]):
 		if not layer_flags.get("roads",true):continue
 		if not EditSession.road_touches_layer(road,int(layer_flags.get("road_isolation_layer",99))):continue
@@ -684,6 +746,7 @@ func _draw_draft() -> void:
 	# path handles and a compact junction marker where two or more meet.
 	if layer_flags.get("scenery",true):
 		for node in Sidewalks.junctions(draft_doc.get("props",[])):
+			if not source_anchor_mode and selected_source_id not in node.get("paths",[]):continue
 			var center: Vector2=Vector2(node.position)*PPM
 			if not _visible_point(center):continue
 			var radius:=maxf(5.0,6.0/maxf(.003,zoom_level))
@@ -781,7 +844,7 @@ func _draw() -> void:
 			for p in path:pixels.append(p*PPM)
 			draw_polyline(pixels,Color("#252f39"),maxf(13.0,4.0/maxf(.003,zoom_level)),true)
 			draw_polyline(pixels,Color("#c6dfef"),maxf(6.0,2.0/maxf(.003,zoom_level)),true)
-	if show_lanes and layer_flags.get("roads",true) and is_instance_valid(network):
+	if not runtime_playtest and show_lanes and layer_flags.get("roads",true) and is_instance_valid(network):
 		for edge in network.edges:
 			var filter_layer:=int(layer_flags.get("road_isolation_layer",99))
 			if filter_layer!=99 and filter_layer not in [roundi(float(edge.get("start_height_m",0))/6.0),roundi(float(edge.get("end_height_m",0))/6.0)]:continue
@@ -809,7 +872,7 @@ func _draw() -> void:
 				var side := tangent.orthogonal()
 				draw_line(middle-tangent*13.0+side*9.0,middle,color,3.0,true)
 				draw_line(middle-tangent*13.0-side*9.0,middle,color,3.0,true)
-	if show_junctions and layer_flags.get("roads",true):
+	if not runtime_playtest and show_junctions and layer_flags.get("roads",true):
 		var junctions: Array=preview_junctions if network_is_draft else world.data.junctions
 		for index in junctions.size():
 			var j: Dictionary = junctions[index]
@@ -834,7 +897,7 @@ func _draw() -> void:
 				draw_line(outline[outline.size()-1],outline[0],color,
 					7.0 if chosen else 2.5,true)
 			draw_circle(center,9.0 if chosen else 4.5,color)
-	if selected.get("kind","")=="road":
+	if selected.get("kind","")=="road" and selected_source_id.is_empty() and not runtime_playtest:
 		var index := int(selected.get("index",-1))
 		if index>=0 and index<world.data.roads.size():
 			var path := PackedVector2Array()
@@ -875,9 +938,8 @@ func _draw() -> void:
 		if path.size() >= 2:
 			if pending_tool=="draw_road" and pending_road_class=="city" and pending_sidewalk_width>0.0:
 				var sidewalk_px := pending_sidewalk_width*PPM
-				for side in [-1.0,1.0]:
-					var walk := AutoWalkways.urban_sidewalk_center(path,pending_road_width*road_width_scale*PPM,float(side),sidewalk_px)
-					draw_polyline(walk,Color(.84,.82,.76,.70),sidewalk_px,true)
+				_draw_preview_sidewalks(path,pending_road_width*road_width_scale*PPM,sidewalk_px)
+				draw_polyline(path,Roads.PREVIEW_PAVEMENT,pending_road_width*road_width_scale*PPM,true)
 			draw_polyline(path,Color("#c4d8e5") if pending_tool=="draw_guardrail" else Color("#ffb653"),4,true)
 		if pending_tool=="draw_race":
 			for i in path.size():

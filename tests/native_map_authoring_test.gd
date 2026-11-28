@@ -22,6 +22,10 @@ func _run() -> void:
 	var contacts: Array=[{"type":"contract_contact","properties":{"offers":[{"robbery_marker_id":"target","arrival_radius_m":20},{"robbery_marker_id":"target","arrival_radius_m":8}]}}]
 	check("linked_robbery_uses_offer_arrival_radius",MarkerRules.interaction_ranges(target,contacts)==[8.0,20.0])
 	check("road_anchor_selection_scoped_to_owner",Gizmos.anchor_style("road-2","road-1",1,1)=="neutral" and Gizmos.anchor_style("road-1","road-1",1,1)=="active" and Gizmos.anchor_style("road-1","",1,1)=="neutral")
+	check("draft_city_sidewalk_default_visible",Gizmos.draft_sidewalk_width({"roadClass":"city"})>0.0)
+	check("draft_flat_elevation_metadata_keeps_sidewalk",is_equal_approx(Gizmos.draft_sidewalk_width({"roadClass":"city","sidewalkWidth":5.0,"elevation":{"start_layer":0,"end_layer":0,"point_layers":[0,0]}}),100.0))
+	check("draft_disabled_and_nonurban_sidewalks_stay_disabled",Gizmos.draft_sidewalk_width({"roadClass":"city","sidewalkWidth":0.0})==0.0 and Gizmos.draft_sidewalk_width({"roadClass":"highway"})==0.0 and Gizmos.draft_sidewalk_width({"roadClass":"city","surface":"track"})==0.0)
+	check("draft_graded_roads_do_not_gain_sidewalks",Gizmos.draft_sidewalk_width({"roadClass":"city","elevation":{"start_layer":0,"end_layer":0,"point_layers":[0,-1,-1,0]}})==0.0)
 	var Elevation=preload("res://scripts/world/road_elevation.gd")
 	var DrivingCamera=preload("res://scripts/camera/driving_camera.gd")
 	var MarkerEditor=preload("res://scripts/dev/native_marker_editor.gd")
