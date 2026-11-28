@@ -1222,7 +1222,7 @@ func _bulk_fields() -> void:
 
 func _bulk_hint() -> void:
 	var field:=_option_value(bulk_property)
-	var examples: Dictionary={"width":"6–160 metres","lanes":"1–6","roadClass":"city / highway / street / track / alley / onramp","surface":"asphalt / concrete / gravel / dirt / track","elevation":"Road layer -2 to +2; region height in metres","markings":"true / false","roadFacing":"true / false","barrier":"true / false","biome":"grass / forest / rock / mountain / beach / lake / ocean / farmland / city / desert","scale":"0.2–5","scaleX":"0.2–5","scaleY":"0.2–5","rotation":"Degrees"}
+	var examples: Dictionary={"width":"6–160 metres","lanes":"1–6","roadClass":"city / highway / street / track / alley / onramp / railway","surface":"asphalt / concrete / gravel / dirt / track","elevation":"Road layer -2 to +2; region height in metres","markings":"true / false","roadFacing":"true / false","barrier":"true / false","biome":"grass / forest / rock / mountain / beach / lake / ocean / farmland / city / desert","scale":"0.2–5","scaleX":"0.2–5","scaleY":"0.2–5","rotation":"Degrees"}
 	bulk_value.placeholder_text=str(examples.get(field,"Value"))
 	bulk_value.text=""
 
@@ -2592,10 +2592,18 @@ func _change_road_type(_index: int) -> void:
 	if _setting_controls:return
 	var kind:=_option_value(road_class)
 	_setting_controls=true
-	road_lanes.max_value=2 if kind=="onramp" else 6
+	road_lanes.max_value=1 if kind=="railway" else (2 if kind=="onramp" else 6)
 	_setting_controls=false
 	# Racing asphalt is a paved track, not a dirt road with painted kerbs.
-	if kind=="alley":
+	if kind=="railway":
+		_setting_controls=true
+		_select_road_option(road_surface,"gravel")
+		road_lanes.value=1
+		road_sidewalk_width.value=0.0
+		if tool_name in ["draw_road","place_circle_road"]:road_width.value=6.0
+		_setting_controls=false
+		_notice("Railway / ground-level track with automatic road crossings")
+	elif kind=="alley":
 		_select_road_option(road_surface,"asphalt")
 		if tool_name in ["draw_road","place_circle_road"]:
 			_setting_controls=true
@@ -2616,6 +2624,9 @@ func _change_road_type(_index: int) -> void:
 func _change_road_surface(_index: int) -> void:
 	if _setting_controls:return
 	var surface:=_option_value(road_surface)
+	if _option_value(road_class)=="railway":
+		_select_road_option(road_surface,"gravel")
+		return
 	if surface=="track":_select_road_option(road_class,"track")
 	elif _option_value(road_class)=="track" and surface in ["gravel","dirt"]:
 		_select_road_option(road_class,"city")

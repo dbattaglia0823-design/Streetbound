@@ -247,7 +247,9 @@ def make_archive(doc):
             raise ValueError("Unknown road surface")
         if kind == "onramp" and (surface not in ("ASPHALT","CONCRETE") or item.get("lanes",2) not in (1,2)):
             raise ValueError("Ramp must be paved and have one or two lanes")
-        if surface == "TRACK":
+        if kind == "railway":
+            surface = "GRAVEL"
+        elif surface == "TRACK":
             kind = "track"
         elif surface == "GRAVEL" and kind != "alley":
             kind = "gravel"

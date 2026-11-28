@@ -9,7 +9,7 @@ import {validateMountainRegion} from './world-mountain-barriers.js';
 export const WORLD_FORMAT='gdt.racing-world';
 export const WORLD_VERSION=2;
 export const SURFACES=Object.freeze(['asphalt','concrete','dirt','gravel','track']);
-export const ROAD_CLASSES=Object.freeze(['city','highway','track','street','alley','onramp']);
+export const ROAD_CLASSES=Object.freeze(['city','highway','track','street','alley','onramp','railway']);
 // Old authored maps keep their historical types until explicitly changed.
 const LEGACY_ROAD_CLASSES=['country','mountain','service'];
 export const displayedRoadClass=kind=>kind==='service'?'street':(['country','mountain'].includes(kind)?'city':kind);
@@ -75,6 +75,10 @@ function validEntity(item,type,w,h){
       ...(item.junctionEnd!==undefined&&item.junctionEnd!=='auto'?{junctionEnd:oneOf(item.junctionEnd,['intersection','square','merge'],'end junction mode')}:{}),
       ...(elevation?{elevation}:{}),
       points};
+    if(road.roadClass==='railway'){
+      if((elevation?.point_layers??[elevation?.start_layer??0,elevation?.end_layer??0]).some(l=>l!==0)||item.jump||item.autoGuardrails||[item.junctionStart,item.junctionEnd].includes('merge'))throw new RangeError('Railway requires a ground-level path without road structures');
+      road.surface='gravel';road.lanes=1;road.shoulder=0;road.markings=false;
+    }
     if(item.autoGuardrails!==undefined){
       const rails=item.autoGuardrails;
       if(!rails||typeof rails!=='object'||Array.isArray(rails)||Object.keys(rails).some(k=>!['left','right'].includes(k)))throw new TypeError('Invalid auto guardrail sides');
@@ -88,7 +92,8 @@ function validEntity(item,type,w,h){
         road.autoGuardrails[side]=[a,b];
       }
     }
-    if(item.sidewalkWidth!==undefined)road.sidewalkWidth=real(item.sidewalkWidth,0,8,"road sidewalk width");
+    if(road.roadClass==="railway")road.sidewalkWidth=0;
+    else if(item.sidewalkWidth!==undefined)road.sidewalkWidth=real(item.sidewalkWidth,0,8,"road sidewalk width");
     if(item.drawOrder!==undefined){const order=integer(item.drawOrder,-5,10,"draw order");if(order)road.drawOrder=order;}
     const jump=normalizeRoadJump(road,item.jump);
     return jump?{...road,jump}:road;

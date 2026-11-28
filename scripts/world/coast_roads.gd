@@ -42,7 +42,7 @@ static func marking_plan(road: Dictionary, width_px: float, include_edges: bool 
 	var result: Array[Dictionary] = []
 	var kind := str(road.get("kind",road.get("roadClass","local")))
 	var surface := str(road.get("surface","ASPHALT")).to_upper()
-	if surface in ["GRAVEL","DIRT"] or kind in ["alley","driveway","street","service","track"] or not bool(road.get("markings",true)):
+	if surface in ["GRAVEL","DIRT"] or kind in ["alley","driveway","street","service","track","railway"] or not bool(road.get("markings",true)):
 		return result
 	var data := {"kind":kind,"lanes":int(road.get("lanes",2)),"width":width_px/PPM}
 	var layout := Lanes.layout(data)
@@ -308,12 +308,59 @@ func _sidewalk_details(path: PackedVector2Array, phase: float, width: float) -> 
 	if not highlights.is_empty():DetailBatch.draw(self,highlights,PackedColorArray([Color(.92,.91,.85,.23)]),1.0)
 
 
+# Railway ballast and timber sleepers are foundations; steel rails are
+# painted after road junctions. Asphalt covers sleepers at level crossings.
+# Standard gauge is fixed; authored width controls the ballast corridor.
+static func paint_railway(canvas: CanvasItem,path: PackedVector2Array,width: float,phase: float,foundation: bool,miniature: bool=false) -> void:
+	if path.size()<2:return
+	if foundation:
+		canvas.draw_polyline(path,Color("625b50"),width,true)
+		canvas.draw_polyline(path,Color("888176"),minf(width,84.0),true)
+		if miniature:return
+		var ties := PackedVector2Array()
+		var cursor := phase
+		for i in range(1,path.size()):
+			var length := path[i-1].distance_to(path[i])
+			if length<.001:continue
+			var direction := (path[i]-path[i-1])/length
+			var normal := direction.orthogonal()
+			for station in wear_stations(cursor,length,12.0):
+				var p := path[i-1]+direction*(station-cursor)
+				ties.append(p-normal*26.0)
+				ties.append(p+normal*26.0)
+			cursor+=length
+		if not ties.is_empty():DetailBatch.draw(canvas,ties,PackedColorArray([Color("51433a")]),5.0)
+		return
+	for side in [-1.0,1.0]:
+		var rail := Walkways.offset(path,float(side)*14.35)
+		canvas.draw_polyline(rail,Color("353b3d"),5.5,true)
+		canvas.draw_polyline(rail,Color("c0c5c4"),2.4,true)
+
+
+func _railway_crossing_signs(road: Dictionary) -> void:
+	if miniature_detail:return
+	for crossing in road.get("rail_crossings",[]):
+		var center := point(crossing.p)
+		# Exactly one streamed tile owns a crossing's static signs.
+		if not Rect2(Vector2.ZERO,extent_px).has_point(center):continue
+		var direction := Vector2(float(crossing.direction[0]),float(crossing.direction[1])).normalized()
+		var side := direction.orthogonal()
+		for sign in [-1.0,1.0]:
+			var at := center+direction*float(sign)*(float(road.width)*PPM*.5+65.0)+side*float(sign)*(float(crossing.width)*PPM*.5+float(crossing.walk)*PPM+15.0)
+			draw_circle(at,6.5,Color("5e625e"))
+			draw_line(at+Vector2(-8,-8),at+Vector2(8,8),Color("f2eee3"),4.0,true)
+			draw_line(at+Vector2(-8,8),at+Vector2(8,-8),Color("f2eee3"),4.0,true)
+
+
 func _roads(stage: int, batches: Array[Dictionary]) -> void:
 	for batch in batches:
 		if editor_hidden.has(int(batch.road.get("id",-1))):continue
 		var path: PackedVector2Array = batch.path
 		var r: Dictionary = batch.road
 		var width := float(r.width) * PPM
+		if str(r.kind)=="railway":
+			if stage==0:paint_railway(self,path,width,float(batch.phase),true,miniature_detail)
+			continue
 		var walk_width := Walkways.width_px(r)
 		var open_cut := Elevation.is_open_cut(r)
 		# Surface approaches use ordinary textured asphalt, not interior material.
@@ -629,6 +676,15 @@ func _draw() -> void:
 			var normal:=Vector2(-direction.y,direction.x)
 			_sign(point(arm.p)+direction*30-normal*(float(arm.width)*PPM*.5+32),direction,str(arm.control)=="yield")
 	draw_set_transform(Vector2.ZERO)
+	# Rails cross even the final junction asphalt, never receive road paint.
+	var drawn_signs: Dictionary={}
+	for batch in road_batches:
+		var rail: Dictionary=batch.road
+		if str(rail.kind)!="railway" or editor_hidden.has(int(rail.id)):continue
+		paint_railway(self,batch.path,float(rail.width)*PPM,float(batch.phase),false,miniature_detail)
+		if not drawn_signs.has(int(rail.id)):
+			drawn_signs[int(rail.id)]=true
+			_railway_crossing_signs(rail)
 	if int(get_meta("road_layer",0))==-1:
 		var bounds := Rect2(origin_m,extent_px/PPM)
 		for plan in world.tunnel_terrain_plans.values():

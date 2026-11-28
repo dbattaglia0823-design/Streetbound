@@ -579,6 +579,9 @@ func _draw_draft() -> void:
 			var line: PackedVector2Array=entry.line
 			var road_width: float=entry.width
 			for bridge in bridge_overrides.get(int(str(entry.id).trim_prefix("road-")),[]):BridgeArt.draw_span(self,bridge,Vector2.ZERO,0)
+			if str(road.get("roadClass",""))=="railway":
+				Roads.paint_railway(self,line,road_width,0.0,true,zoom_level<.10)
+				continue
 			var alley: bool=str(road.get("roadClass",""))=="alley"
 			var sidewalk_px := draft_sidewalk_width(road)
 			if sidewalk_px>0.0:
@@ -591,17 +594,22 @@ func _draw_draft() -> void:
 			var road: Dictionary=entry.road
 			var line: PackedVector2Array=entry.line
 			var road_width: float=entry.width
+			if str(road.get("roadClass",""))=="railway":continue
 			draw_polyline(line,Color("#a1947d") if str(road.surface) in ["gravel","dirt"] else Roads.PREVIEW_PAVEMENT,road_width,true)
 		for entry in groups[order]:
 			var road: Dictionary=entry.road
 			var line: PackedVector2Array=entry.line
 			var road_width: float=entry.width
+			if str(road.get("roadClass",""))=="railway":continue
 			if preload("res://scripts/world/track_kerbs.gd").is_track(road) and str(road.surface) not in ["gravel","dirt"]:
 				preload("res://scripts/world/track_kerbs.gd").paint(self,line,road_width)
 			elif str(road.get("roadClass",""))!="alley" and str(road.surface) not in ["gravel","dirt"]:
 				Roads.paint_lane_lines(self,line,road,road_width)
 			for bridge in bridge_overrides.get(int(str(entry.id).trim_prefix("road-")),[]):BridgeArt.draw_span(self,bridge,Vector2.ZERO,1,preview_junctions if network_is_draft else world.data.junctions)
 	_draw_draft_junctions(false)
+	for order in orders:
+		for entry in groups[order]:
+			if str(entry.road.get("roadClass",""))=="railway":Roads.paint_railway(self,entry.line,float(entry.width),0.0,false)
 	if runtime_playtest:return
 	# Only selected source geometry gets a centerline highlight.
 	for entry in overlays:
@@ -936,6 +944,9 @@ func _draw() -> void:
 			path.append(item*PPM)
 			draw_circle(item*PPM,7,Color("#ffb653"))
 		if path.size() >= 2:
+			if pending_tool=="draw_road" and pending_road_class=="railway":
+				Roads.paint_railway(self,path,pending_road_width*road_width_scale*PPM,0.0,true,zoom_level<.10)
+				Roads.paint_railway(self,path,pending_road_width*road_width_scale*PPM,0.0,false)
 			if pending_tool=="draw_road" and pending_road_class=="city" and pending_sidewalk_width>0.0:
 				var sidewalk_px := pending_sidewalk_width*PPM
 				_draw_preview_sidewalks(path,pending_road_width*road_width_scale*PPM,sidewalk_px)

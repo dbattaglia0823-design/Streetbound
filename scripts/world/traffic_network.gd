@@ -172,6 +172,7 @@ func build(data: Dictionary, for_navigation: bool=false, for_police: bool=false)
 	for road_id in data.roads.size():
 		var road: Dictionary = data.roads[road_id]
 		var kind := str(road.kind)
+		if kind=="railway":continue
 		if kind=="alley" and not for_navigation and not for_police:continue
 		if not SPEEDS.has(kind) and not (for_navigation and kind in ["driveway","track","gravel"]):
 			continue

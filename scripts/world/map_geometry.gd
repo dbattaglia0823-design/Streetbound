@@ -133,6 +133,7 @@ static func nearest_road(world: Node2D, position_px: Vector2,
 				if tangent.length_squared() < 0.5:
 					continue
 				var road: Dictionary = world.data.roads[int(segment.road)]
+				if str(road.kind)=="railway":continue
 				best_sq = distance_sq
 				best = {"found": true, "road_id": int(segment.road),
 					"segment_index": index,
