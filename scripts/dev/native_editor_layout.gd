@@ -118,6 +118,11 @@ static func build(e) -> void:
 	heading(e.road_settings,"Road surface")
 	e.road_surface=e._options(e.road_settings,"Surface",["asphalt","concrete","gravel","dirt","track"])
 	e.road_width=e._number(e.road_settings,"Width (m)",6,160,10)
+	e.road_sidewalk_width=e._number(e.road_settings,"Sidewalk m",0,8,3.696)
+	e.road_sidewalk_width.step=0.1
+	e.road_sidewalk_width.value=3.7
+	e.road_sidewalk_width.tooltip_text="Automatic sidewalk width per side on ground-level city roads. 0 disables sidewalks."
+	e.road_sidewalk_width.value_changed.connect(e._change_sidewalk_width)
 	e.road_lanes=e._number(e.road_settings,"Lanes",1,6,2)
 	e.road_class.item_selected.connect(e._change_road_type)
 	e.road_surface.item_selected.connect(e._change_road_surface)
