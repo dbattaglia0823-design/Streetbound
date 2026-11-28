@@ -1,4 +1,5 @@
 extends Node2D
+const DetailBatch = preload("res://scripts/world/static_detail_batch.gd")
 const Art = preload("res://scripts/world/coast_art.gd")
 const TrafficCar = preload("res://scripts/world/traffic_car.gd")
 const GarageGeometry = preload("res://scripts/world/garage_geometry.gd")
@@ -112,7 +113,7 @@ func _draw_sidewalk_layer(prop: Dictionary, layer_index: int) -> void:
 				var p: Vector2=path[i-1]+d*station
 				joints.append(p-n*(width*.5-3))
 				joints.append(p+n*(width*.5-3))
-		if not joints.is_empty():draw_multiline(joints,Color("#858d85"),1.2,true)
+		if not joints.is_empty():DetailBatch.draw(self,joints,PackedColorArray([Color("#858d85")]),1.2)
 
 func _rounded(rect: Rect2, color: Color, radius := 12.0) -> void:
 	var style := StyleBoxFlat.new()

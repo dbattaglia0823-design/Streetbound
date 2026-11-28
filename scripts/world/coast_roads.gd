@@ -1,4 +1,5 @@
 extends Node2D
+const DetailBatch = preload("res://scripts/world/static_detail_batch.gd")
 const PPM := 20.0
 const RoadJump = preload("res://scripts/world/road_jump.gd")
 const Elevation = preload("res://scripts/world/road_elevation.gd")
@@ -102,7 +103,7 @@ static func paint_lane_lines(canvas: CanvasItem,path: PackedVector2Array,road: D
 				dash_colors.append(weathered)
 			cursor+=length
 		if not dash_points.is_empty():
-			canvas.draw_multiline_colors(dash_points,dash_colors,float(spec.width),true)
+			DetailBatch.draw(canvas,dash_points,dash_colors,float(spec.width))
 
 ## Compact world-stationed road wear. Every position is derived from the
 ## baked road phase, so neighboring streamed chunks produce the same rhythm.
@@ -185,7 +186,7 @@ func _paver_joints(path: PackedVector2Array, width: float, station: float) -> vo
 				lines.append(p+normal*side*(width*.5+35))
 			at+=100
 		cursor+=length
-	if not lines.is_empty():draw_multiline(lines,Color(.48,.49,.44,.24),1.3,true)
+	if not lines.is_empty():DetailBatch.draw(self,lines,PackedColorArray([Color(.48,.49,.44,.24)]),1.3)
 
 ## Common road-relative paint geometry. The paved approach width is supplied
 ## by the junction baker; no assumptions about connecting road classes.
@@ -301,9 +302,9 @@ func _sidewalk_details(path: PackedVector2Array, phase: float, width: float) -> 
 			highlights.append(highlight+normal*(width*.5-3))
 		passed+=length
 	# Submit each material/width as one independent-segment batch.
-	if not seams.is_empty():draw_multiline(seams,Walkways.SIDEWALK_SEAM,2.4,true)
-	if not cracks.is_empty():draw_multiline(cracks,Color(.40,.39,.35,.50),1.2,true)
-	if not highlights.is_empty():draw_multiline(highlights,Color(.92,.91,.85,.23),1.0,true)
+	if not seams.is_empty():DetailBatch.draw(self,seams,PackedColorArray([Walkways.SIDEWALK_SEAM]),2.4)
+	if not cracks.is_empty():DetailBatch.draw(self,cracks,PackedColorArray([Color(.40,.39,.35,.50)]),1.2)
+	if not highlights.is_empty():DetailBatch.draw(self,highlights,PackedColorArray([Color(.92,.91,.85,.23)]),1.0)
 
 
 func _roads(stage: int, batches: Array[Dictionary]) -> void:

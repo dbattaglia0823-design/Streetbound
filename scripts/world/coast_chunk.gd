@@ -1,5 +1,6 @@
 extends Node2D
 ## Cached static illustration and local collision for a 192m square.
+const DetailBatch = preload("res://scripts/world/static_detail_batch.gd")
 const PPM := 20.0
 const Elevation = preload("res://scripts/world/road_elevation.gd")
 ## UV tags identify materials explicitly; authored colors never decide surface type.
@@ -641,5 +642,5 @@ func _draw_ground_foliage() -> void:
 					var offset := Vector2.from_angle(float(f)*TAU/3.0)*5.0
 					draw_circle(p+offset,2.2,Color(.79,.78,.63,.58))
 	# Same seeded strokes, colors and widths, two draw submissions per tile.
-	if not shade_points.is_empty():draw_multiline_colors(shade_points,shade_colors,2.0,true)
-	if not light_points.is_empty():draw_multiline_colors(light_points,light_colors,2.3,true)
+	if not shade_points.is_empty():DetailBatch.draw(self,shade_points,shade_colors,2.0)
+	if not light_points.is_empty():DetailBatch.draw(self,light_points,light_colors,2.3)
