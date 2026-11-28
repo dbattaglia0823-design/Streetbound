@@ -14,7 +14,7 @@ const GAS_PRICE_PER_LITRE := 1.25
 const CHARGE_PRICE_PER_UNIT := 0.3
 
 var resource_save_path := RESOURCE_PATH
-# Test Drive reads the same condition snapshot but keeps later changes in memory.
+# Test Drive starts fresh too, but keeps all resource changes in memory.
 var persist_enabled := true
 var player: VehicleController2D
 var economy: Object
@@ -46,7 +46,10 @@ func _ready() -> void:
 		return
 	_load_resources()
 	current_car_id = str(economy.active_id)
-	_configure_active_car()
+	# A new gameplay session always grants the active car a free full service.
+	# Later car changes still restore their saved per-car condition.
+	_configure_active_car(true)
+	_save_resources()
 	player.damage_contact.connect(_on_impact)
 	player.vehicle_reset.connect(_apply_drive_condition)
 	# The VFX follows the player in world coordinates, not the CanvasLayer.
@@ -107,7 +110,7 @@ func _save_resources() -> bool:
 	file.set_value("resources", "fuel", fuel_by_car)
 	return file.save(resource_save_path) == OK
 
-func _configure_active_car() -> void:
+func _configure_active_car(fresh_session: bool = false) -> void:
 	var entry: Dictionary = Catalog.find_by_id(current_car_id)
 	var vehicle_kind := str(entry.get("kind", "sport"))
 	var powertrain := str(entry.get("reference_powertrain", "")).to_lower()
@@ -119,6 +122,9 @@ func _configure_active_car() -> void:
 	damage.integrity = clampf(float(integrity_by_car.get(current_car_id, 100.0)), 0.0, 100.0)
 	damage.last_impact_at = -INF
 	fuel.remaining = clampf(float(fuel_by_car.get(current_car_id, fuel.capacity)), 0.0, fuel.capacity)
+	if fresh_session:
+		damage.repair()
+		fuel.refill()
 	_low_fuel_warning = fuel.fraction() < 0.15
 	_apply_drive_condition()
 
