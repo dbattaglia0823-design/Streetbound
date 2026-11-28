@@ -311,8 +311,10 @@ func _roads(stage: int, batches: Array[Dictionary]) -> void:
 				# Both sides are real road-relative paths, not disconnected
 				# rectangles. Their mitered offsets follow every road bend.
 				for side in [-1.0, 1.0]:
-					for section in Clip.parts(path, float(batch.phase),
-							_dealer_curb_gaps(r, float(side))):
+					var gaps: Array = r.get("marking_gaps",[]).duplicate()
+					gaps.append_array(_dealer_curb_gaps(r,float(side)))
+					gaps.sort_custom(func(a: Array,b: Array)->bool:return float(a[0])<float(b[0]))
+					for section in Clip.parts(path, float(batch.phase),gaps):
 						var walkway := Walkways.urban_sidewalk_center(
 							section.path, width, float(side))
 						draw_polyline(walkway, Walkways.SIDEWALK_EDGE,
@@ -479,8 +481,38 @@ func _paint(path: PackedVector2Array,r: Dictionary,width: float,station: float) 
 		TrackKerbs.paint(self,path,width,station)
 		return
 	paint_lane_lines(self,path,r,width,station,not urban)
+func _junction_sidewalk_foundations() -> void:
+	for j in junction_list:
+		if int(j.get("road_layer",0))!=0:continue
+		var hidden := false
+		for road_id in j.get("roads",[]):
+			if editor_hidden.has(int(road_id)):
+				hidden=true
+				break
+		if hidden:continue
+		# Foundation-only sidewalk aprons: every pavement pass covers them.
+		for i in j.curbs.size():
+			if j.approaches.is_empty():
+				continue
+			var first: Dictionary = j.approaches[i % j.approaches.size()]
+			var second: Dictionary = j.approaches[(i + 1) % j.approaches.size()]
+			var a_urban: bool = world.data.roads[int(first.road)].kind in ["local", "arterial"]
+			var b_urban: bool = world.data.roads[int(second.road)].kind in ["local", "arterial"]
+			if not (a_urban or b_urban):
+				continue
+			var corner := PackedVector2Array()
+			for p in j.curbs[i]: corner.append(point(p))
+			if corner.size() < 2:
+				continue
+			draw_polyline(corner, Walkways.SIDEWALK_EDGE,
+				Walkways.SIDEWALK_WIDTH_PX * 2.0 + 21.0, true)
+			draw_polyline(corner, Walkways.SIDEWALK_BASE,
+				Walkways.SIDEWALK_WIDTH_PX * 2.0 + 3.0, true)
+
+
 func _draw() -> void:
 	if render_stage < 3:
+		if render_stage==0:_junction_sidewalk_foundations()
 		# Keep the original staged draw for zero-order roads. Explicit layers
 		# are painted as whole roads (foundation, pavement and paint) before
 		# or after that default pass, within the same physical elevation.
@@ -536,26 +568,6 @@ func _draw() -> void:
 				draw_polyline(wall_path,Color("8b8e8f"),16.0,true)
 				draw_polyline(wall_path,Color("d1c8b5"),5.0,true)
 			continue
-		# The baker provides only OUTSIDE corner fillets, never a line across
-		# a street approach. Extend each eligible corner into a sidewalk
-		# apron, then mask the inside with the actual junction asphalt.
-		for i in j.curbs.size():
-			if j.approaches.is_empty():
-				continue
-			var first: Dictionary = j.approaches[i % j.approaches.size()]
-			var second: Dictionary = j.approaches[(i + 1) % j.approaches.size()]
-			var a_urban: bool = world.data.roads[int(first.road)].kind in ["local", "arterial"]
-			var b_urban: bool = world.data.roads[int(second.road)].kind in ["local", "arterial"]
-			if not (a_urban or b_urban):
-				continue
-			var corner := PackedVector2Array()
-			for p in j.curbs[i]: corner.append(point(p))
-			if corner.size() < 2:
-				continue
-			draw_polyline(corner, Walkways.SIDEWALK_EDGE,
-				Walkways.SIDEWALK_WIDTH_PX * 2.0 + 21.0, true)
-			draw_polyline(corner, Walkways.SIDEWALK_BASE,
-				Walkways.SIDEWALK_WIDTH_PX * 2.0 + 3.0, true)
 		draw_colored_polygon(polygon,Color("58656c"))
 		if str(j.get("control",""))=="lane_transition":
 			_paint_lane_transition(j)

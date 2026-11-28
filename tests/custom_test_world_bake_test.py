@@ -109,6 +109,26 @@ class CustomTestWorldBaker(unittest.TestCase):
         self.assertFalse(any(j['kind']=='merge' for j in restored['junctions']))
         self.assertEqual(restored['roads'][2]['points'],before['roads'][2]['points'])
 
+    def test_overlapping_tee_matches_editor_without_mutating_source(self):
+        doc=source()
+        doc['roads'][2]['points'][0]['y']=505
+        before=json.dumps(doc,sort_keys=True)
+        archive=make_archive(doc)
+        junction=next(j for j in archive['junctions'] if set(j['roads'])=={0,2})
+        self.assertEqual(len(junction['approaches']),3)
+        self.assertTrue(archive['roads'][0]['marking_gaps'])
+        self.assertTrue(archive['roads'][2]['marking_gaps'])
+        self.assertTrue(any(set(pair)=={0,2} for pair in archive['road_connections']))
+        self.assertEqual(json.dumps(doc,sort_keys=True),before)
+
+    def test_close_parallel_roads_do_not_join(self):
+        doc=source()
+        doc['roads']=doc['roads'][:1]
+        doc['roads'].append(dict(id='road-parallel',name='Parallel',roadClass='city',surface='asphalt',
+                                 width=12,lanes=2,points=[{'x':200,'y':510},{'x':1000,'y':510}]))
+        archive=make_archive(doc)
+        self.assertFalse(any(set(j['roads'])=={0,1} for j in archive['junctions']))
+
     def test_full_junction_geometry_and_routing(self):
         archive=make_archive(source())
         self.assertEqual(archive["format"],"streetbound.streamed-world")

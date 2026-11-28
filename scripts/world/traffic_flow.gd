@@ -12,6 +12,7 @@ const HARD_BRAKE := PPM * 24.0
 const LOOKAHEAD_SECONDS := 2.25
 const TURN_RESPONSE := 5.2
 const MAX_TURN_RATE := deg_to_rad(95.0)
+const CITY_TURN_RATE := deg_to_rad(125.0)
 # Real-world movement is authoritative: zero waypoint progress or a requested
 # speed is not proof the chassis is actually moving.
 const STUCK_WINDOW_SECONDS := 0.75
@@ -938,7 +939,8 @@ func _tick_agent(index: int,dt: float) -> bool:
 	# Do not snap heading at each polyline vertex in a corner.
 	var angle_delta := angle_difference(node.rotation, float(sample.angle))
 	var eased := angle_delta * (1.0 - exp(-TURN_RESPONSE * dt))
-	node.rotation += clampf(eased, -MAX_TURN_RATE * dt, MAX_TURN_RATE * dt)
+	var turn_rate := lerpf(CITY_TURN_RATE,MAX_TURN_RATE,smoothstep(PPM*8.0,PPM*25.0,float(agent.speed)))
+	node.rotation += clampf(eased, -turn_rate * dt, turn_rate * dt)
 	if collision != null or bool(node.get("recovering")):
 		agent.edge=previous_edge
 		agent.progress=previous_progress
