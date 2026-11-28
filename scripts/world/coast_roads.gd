@@ -11,6 +11,7 @@ const Clip = preload("res://scripts/world/road_marking_clip.gd")
 const Finish=preload("res://scripts/world/environment_finishing_rules.gd")
 const Lanes=preload("res://scripts/world/traffic_lane_geometry.gd")
 var render_stage := 0
+var miniature_detail := false
 var world: Node2D
 var origin_m := Vector2.ZERO
 var extent_px := Vector2.ZERO
@@ -351,7 +352,7 @@ func _roads(stage: int, batches: Array[Dictionary]) -> void:
 						var outside := Walkways.urban_sidewalk_outer(
 							section.path, width, float(side),walk_width)
 						draw_polyline(outside, Color("aaa99e"), 3.0, true)
-						_sidewalk_details(walkway,float(section.phase),walk_width)
+						if not miniature_detail:_sidewalk_details(walkway,float(section.phase),walk_width)
 			elif urban:
 				pass # Width zero: no automatic sidewalk or substitute shoulder.
 			elif r.kind=="alley":
@@ -364,7 +365,7 @@ func _roads(stage: int, batches: Array[Dictionary]) -> void:
 				draw_polyline(path,Color("505960"),width,true)
 				continue
 			draw_polyline(path,Color("8b6946") if r.surface=="DIRT" else Color("a1947d") if gravel else Color("58656c"),width,true)
-			if not gravel:
+			if not gravel and not miniature_detail:
 				_road_wear(path, r, width, float(batch.phase))
 				# Dark lane wear tracks look like painted stripes on narrow alleys.
 				if r.kind=="alley":continue
@@ -498,10 +499,10 @@ func _finish_decals(path: PackedVector2Array,road: Dictionary,width: float,stati
 
 func _paint(path: PackedVector2Array,r: Dictionary,width: float,station: float) -> void:
 	if r.kind=="alley":return
-	_finish_decals(path,r,width,station)
+	if not miniature_detail:_finish_decals(path,r,width,station)
 	var urban: bool = r.kind in ["local","arterial"]
 	var gravel: bool = r.surface in ["GRAVEL","DIRT"]
-	if urban:
+	if urban and not miniature_detail:
 		_paver_joints(path,width,station)
 		_street_surface_details(path,r,width,station)
 	if gravel or r.kind in ["driveway","alley"]:

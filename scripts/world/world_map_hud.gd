@@ -324,7 +324,7 @@ func _active_race_navigation() -> RefCounted:
 	return null
 
 
-var minimap_fps_limit:=0
+var minimap_fps_limit:=60
 var _mini_elapsed:=0.0
 var _mini_was_visible:=false
 var _mini_last_limit:=-1

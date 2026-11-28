@@ -54,6 +54,9 @@ var stream_active := true
 ## True only for the read-only map's duplicate render chunks. Never allocate
 ## physics bodies in a map viewport: the real world already owns collisions.
 var map_render_only := false
+# The 244px minimap preserves road and prop geometry, but subpixel
+# decoration is not worth re-rendering in a second viewport.
+var miniature_detail := false
 ## A single collision-free editor overview reuses this drawing pipeline for
 ## the whole archive. Gameplay chunks keep their normal 192m extent.
 var render_extent_m:=Vector2.ZERO
@@ -167,6 +170,7 @@ func setup(owner_world: Node2D, index: Vector2i, data: Dictionary) -> void:
 			roads.road_batches.assign(batches_by_layer.get(layer,[]))
 			roads.junction_list.assign(junctions_by_layer.get(layer,[]))
 			roads.render_stage=stage
+			roads.miniature_detail=miniature_detail
 			roads.extent_px = (Vector2.ONE*world.chunk_m if render_extent_m == Vector2.ZERO else render_extent_m)*PPM
 			roads.z_index=stage+1+16*maxi(int(layer),0)
 			if int(layer) != 0:
@@ -189,6 +193,7 @@ func setup(owner_world: Node2D, index: Vector2i, data: Dictionary) -> void:
 			interior.origin_m=origin_m
 			interior.road_batches.assign(approaches)
 			interior.render_stage=stage
+			interior.miniature_detail=miniature_detail
 			interior.extent_px=(Vector2.ONE*world.chunk_m if render_extent_m==Vector2.ZERO else render_extent_m)*PPM
 			interior.set_meta("road_layer",-1)
 			tunnel_art.append(interior)
@@ -304,7 +309,7 @@ func setup(owner_world: Node2D, index: Vector2i, data: Dictionary) -> void:
 	# Lamps, benches and signs follow the real spline and avoid junctions;
 	# no per-furnishing sprite or physics nodes are created.
 	var details: Node2D=null
-	if not road_batches.is_empty():
+	if not road_batches.is_empty() and not miniature_detail:
 		details = Node2D.new()
 		details.name = "StreetDetails"
 		details.set_script(preload("res://scripts/world/coast_roadside_details.gd"))
@@ -580,7 +585,7 @@ func _draw() -> void:
 			draw_polygon(terrain.points,PackedColorArray([terrain.color]),terrain.uvs,terrain_texture())
 	# Decorative strokes are cached with the chunk draw list, never spawned as
 	# nodes or moved each frame. Roads are painted in the later stages.
-	if render_extent_m==Vector2.ZERO:_draw_ground_foliage()
+	if render_extent_m==Vector2.ZERO and not miniature_detail:_draw_ground_foliage()
 
 
 func ground_kind_at(local_point: Vector2) -> String:
