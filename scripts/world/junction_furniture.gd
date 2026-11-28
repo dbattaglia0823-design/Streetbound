@@ -18,6 +18,7 @@ static func draw_junction(canvas: CanvasItem,junction: Dictionary,origin:=Vector
 	var merge := junction_control=="merge"
 	var minor := bool(junction.get("street_access",false))
 	var arms: Array=junction.get("approaches",[])
+	if arms.size()<3:return # Ordinary bends are not controlled intersections.
 	for arm in arms:
 		var raw=arm.direction
 		var outward: Vector2=(raw if raw is Vector2 else Vector2(raw[0],raw[1])).normalized()

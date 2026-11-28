@@ -93,24 +93,3 @@ func _draw() -> void:
 		var p: Vector2 = drop.point
 		draw_line(p, p + Vector2(4.0, float(drop.length)),
 			Color(0.65, 0.78, 0.88, fade * wet * 0.20), 1.25, true)
-	var drawn := 0
-	var seen: Dictionary={}
-	for group in ["skidmark_vehicle", "traffic_vehicle"]:
-		for node in get_tree().get_nodes_in_group(group):
-			if drawn >= maxi(1,roundi(MAX_REFLECTION_CARS*effects_scale)):
-				return
-			if not node is Node2D:
-				continue
-			var car: Node2D = node
-			if seen.has(car.get_instance_id()):continue
-			seen[car.get_instance_id()]=true
-			if car.global_position.distance_squared_to(focus_vehicle.global_position) > 					RAIN_VIEW_RADIUS * RAIN_VIEW_RADIUS:
-				continue
-			if car is VehicleController2D and (car as VehicleController2D).surface_provider != world:
-				continue
-			var material: String = str(world.surface_at(car.global_position).get("name", "GRASS"))
-			var alpha := reflection_opacity(Weather.rain_at(world,car.global_position), material)
-			if alpha <= 0.0:
-				continue
-			_draw_reflections(car, alpha / 0.22)
-			drawn += 1

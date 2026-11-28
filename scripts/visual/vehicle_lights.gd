@@ -49,9 +49,10 @@ func _ready() -> void:
 	if not is_instance_valid(vehicle):
 		vehicle=get_parent() as Node2D
 	z_index=3
-	# Run after Art's frame animation, including its airborne lift and scale.
-	process_priority=10
-	_refresh()
+	# Vehicle sprites already include their own lamps. Keep anchor helpers
+	# for compatibility but disable the extra glow and per-frame updates.
+	hide()
+	set_process(false)
 
 func _process(_delta: float) -> void:
 	_refresh()
@@ -84,24 +85,4 @@ func _refresh() -> void:
 	queue_redraw()
 
 func _draw() -> void:
-	for point in front_points:
-		draw_circle(point,5.5,Color(.82,.91,1.0,.13))
-		draw_circle(point,2.4,Color(.95,.97,1.0,.86))
-	if rear_points.size()!=2:
-		return
-	for point in rear_points:
-		# Dim running lamps stay on; braking intensifies without affecting
-		# the underlying car artwork or physics collision.
-		var glow := Color(1.0,.08,.045,.22) if braking else Color(.85,.065,.052,.075)
-		draw_circle(point,11.0 if braking else 7.0,glow)
-		draw_circle(point,5.1 if braking else 3.6,
-			Color(1.0,.12,.09,.42) if braking else Color(.70,.07,.06,.44))
-		draw_circle(point,2.9 if braking else 2.3,
-			Color(1.0,.31,.19,.98) if braking else Color(.91,.13,.08,.76))
-	if reversing:
-		# White reverse lamps sit just inside the red lamp pair.
-		var middle: Vector2=(rear_points[0]+rear_points[1])*.5
-		for point in rear_points:
-			var inside: Vector2=point.lerp(middle,.42)
-			draw_circle(inside,7.0,Color(.8,.92,1.0,.15))
-			draw_circle(inside,2.8,Color(.95,.97,1.0,.94))
+	pass
