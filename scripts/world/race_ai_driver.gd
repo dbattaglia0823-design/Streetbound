@@ -162,7 +162,7 @@ func _drive_pursuit(dt: float, station_px: float, speed: float) -> void:
 	# not full throttle into a 180-degree steering error.
 	if absf(error)>2.2 and speed<2.0 and _pursuit_rear_clear():
 		pursuit_reversing=true
-	if absf(error)<1.25 or not _pursuit_rear_clear():
+	if pursuit_reversing and (absf(error)<1.25 or not _pursuit_rear_clear()):
 		pursuit_reversing=false
 	if pursuit_reversing:
 		var rear_error:=wrapf(error-PI,-PI,PI)
@@ -176,7 +176,8 @@ func _drive_pursuit(dt: float, station_px: float, speed: float) -> void:
 	var desired:=cruise_speed_mps if pursuit_local else _corner_speed(station_px)
 	# Slow down for large heading errors, sharp bends and route ends.
 	desired=minf(desired,lerpf(3.5,cruise_speed_mps,clampf(1.0-absf(error)/1.8,0.0,1.0)))
-	desired=minf(desired,sqrt(maxf(0.0,2.0*grip*5.0*(endpoint_distance-3.0))))
+	var braking_distance:=endpoint_distance if pursuit_local else maxf(remaining_m,endpoint_distance if remaining_m<3.0 else 0.0)
+	desired=minf(desired,sqrt(maxf(0.0,2.0*grip*5.0*(braking_distance-3.0))))
 	if not pursuit_local and remaining_m>lookahead_m:
 		desired=minf(desired,sqrt(pow(_corner_speed(station_px+lookahead_m*PPM),2.0)+2.0*grip*5.0*lookahead_m))
 	var steer:=clampf(error*2.2,-1.0,1.0)

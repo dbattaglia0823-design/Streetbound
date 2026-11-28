@@ -564,7 +564,9 @@ func _refresh_unit_route(index: int) -> void:
 	if route.is_empty():
 		# A transient route failure must not discard an existing usable path.
 		# A new search sweep can recover from an unreachable destination.
-		if not bool(driver.get("active")):
+		if not bool(driver.get("active")) or bool(driver.get("pursuit_local")):
+			# A local corridor may have become blocked. Do not keep following
+			# a now-invalid direct path into a building or another officer.
 			driver.call("stop")
 			car.command=Vector4(0.0,1.0,0.0,1.0)
 		return

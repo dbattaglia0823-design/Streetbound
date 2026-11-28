@@ -196,6 +196,19 @@ func run() -> void:
 	ai_probe.update_pursuit_route(car,PackedVector2Array([car.global_position,car.global_position+Vector2.DOWN*200.0]),true)
 	ai_probe._physics_process(0.016)
 	check("police_reverses_when_target_behind_instead_of_full_throttle",car.command.x==0.0 and car.command.y>0.1)
+	# Exercise real movement over multiple route updates, not only commands.
+	car.set_physics_process(false)
+	car.global_position=Vector2(18000,18000)
+	car.rotation=0.0
+	car.linear_velocity=Vector2.ZERO
+	ai_probe.pursuit_reversing=false
+	var drive_origin:=car.global_position
+	var drive_goal:=drive_origin+Vector2.UP*1000.0
+	for frame in 120:
+		if frame%15==0:ai_probe.update_pursuit_route(car,PackedVector2Array([car.global_position,drive_goal]),true)
+		ai_probe._physics_process(1.0/60.0)
+		car.step_vehicle(1.0/60.0,car.command)
+	check("police_physically_closes_on_local_target_despite_replans",car.global_position.distance_to(drive_goal)<drive_origin.distance_to(drive_goal)-40.0)
 	ai_probe.free()
 	car.command=Vector4.ZERO
 	var corridor_probe:=Police.new()
