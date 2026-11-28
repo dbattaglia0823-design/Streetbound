@@ -1067,7 +1067,7 @@ func surface_at(position_px: Vector2) -> Dictionary:
 		# Urban sidewalks remain drivable, but are lower-priority than an
 		# overlapping full-grip road and must not mask widened lanes.
 		if r.kind in ["local", "arterial"]:
-			var walk_radius := road_radius + WalkwayDimensions.SIDEWALK_WIDTH_PX / PPM
+			var walk_radius := road_radius + WalkwayDimensions.width_px(r) / PPM
 			if distance_sq <= walk_radius * walk_radius:
 				on_sidewalk = true
 	if on_gravel:

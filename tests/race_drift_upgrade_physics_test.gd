@@ -70,6 +70,13 @@ func verify_arcade_controls(id: String, settings: VehicleConfig) -> void:
 		car.linear_velocity.is_finite(),peak_yaw_step)
 
 func run() -> void:
+	var slide := Vector2(12.0,16.0)
+	var grass := VehicleController2D.loose_surface_slide_drag("GRASS",slide,16.0,1.0)
+	var gravel := VehicleController2D.loose_surface_slide_drag("GRAVEL",slide,16.0,1.0)
+	check("loose_ground_sliding_scrubs_speed",grass.length()<gravel.length() and gravel.length()<slide.length()*.5,grass.length())
+	check("asphalt_slide_drag_unchanged",VehicleController2D.loose_surface_slide_drag("ASPHALT",slide,16.0,1.0)==slide,slide)
+	check("straight_grass_driving_unchanged",VehicleController2D.loose_surface_slide_drag("GRASS",slide,0.0,1.0)==slide,slide)
+	check("offroad_drag_cannot_reverse_motion",grass.dot(slide)>0.0,grass)
 	car=Vehicle.instantiate()
 	root.add_child(car)
 	car.set_physics_process(false)
