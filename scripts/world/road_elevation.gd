@@ -114,6 +114,11 @@ static func is_open_cut(road: Dictionary) -> bool:
 
 ## One continuous metre-space trench, including curved approaches. The same
 ## outline is used by artwork masking, mountain subtraction and side walls.
+## Camera visibility is separate from physical collision bands.
+static func view_layer(road: Dictionary, physical_layer: int) -> int:
+	return 0 if is_open_cut(road) else physical_layer
+
+
 static func cutout_polygons(road: Dictionary) -> Array[PackedVector2Array]:
 	var result: Array[PackedVector2Array] = []
 	if not is_open_cut(road):

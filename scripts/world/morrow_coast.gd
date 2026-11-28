@@ -715,6 +715,13 @@ func _predict_chunk() -> Vector2i:
 	if chunks.has(predicted) or failed_chunks.has(predicted) or not data.chunks.has(key):return none
 	return predicted
 
+## Open excavations remain outdoors until the car reaches the covered road.
+func visual_road_layer(road_id: int, physical_layer: int) -> int:
+	if road_id>=0 and road_id<data.roads.size():
+		return Elevation.view_layer(data.roads[road_id],physical_layer)
+	return physical_layer
+
+
 ## A world-space dark rock backdrop above surface artwork, below the underground
 ## road batches and vehicles. No terrain/prop masks or per-frame texture work.
 func _update_underground_backdrop() -> void:
@@ -748,12 +755,13 @@ func _process(dt: float) -> void:
 		if performance_debug_enabled: _update_performance_display()
 		return
 	if vehicle:
-		if has_road_elevation and (vehicle.road_layer != viewed_road_layer or
+		var next_view_layer:=visual_road_layer(vehicle.road_contact_id(),vehicle.road_layer) if has_road_elevation else 0
+		if has_road_elevation and (next_view_layer != viewed_road_layer or
 				vehicle.global_position.distance_squared_to(_last_overhead_check) > pow(PPM*1.5,2)):
 			var overhead := _overhead_layer_at(vehicle.global_position,vehicle.elevation_m)
 			_last_overhead_check = vehicle.global_position
-			if vehicle.road_layer != viewed_road_layer or overhead != overhead_road_layer:
-				viewed_road_layer = vehicle.road_layer
+			if next_view_layer != viewed_road_layer or overhead != overhead_road_layer:
+				viewed_road_layer = next_view_layer
 				overhead_road_layer = overhead
 				for chunk in chunks.values():
 					chunk.update_grade_visibility(viewed_road_layer,overhead_road_layer)

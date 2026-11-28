@@ -108,6 +108,8 @@ func _run() -> void:
 		"A ground-level car cannot enter from the middle of a tunnel or overpass")
 	check(world.surface_at(Vector2(495,580)*20).name == "GRASS",
 		"A deck does not paint a second physical road at ground level")
+	check(world.visual_road_layer(7,-1)==0 and world.visual_road_layer(2,-1)==-1 and world.visual_road_layer(1,1)==1,
+		"Open cut remains outdoors; covered tunnel contact reveals the interior")
 	check(world.tunnel_portals.get(7) == false and world.tunnel_portals.size() == 1,
 		"Only the connected underground ramp end owns a portal")
 	check(world.tunnel_terrain_plans.size()==1 and world.tunnel_terrain_plans.has(7),
@@ -183,9 +185,19 @@ func _run() -> void:
 	car.global_position = Vector2(500,142)*20
 	car.rotation = PI
 	car.command = Vector4(1,0,0,0)
+	var saw_deep_open_cut:=false
+	var covered_hidden_on_approach:=true
 	for i in 1900:
 		await physics_frame
+		if car.road_contact_id()==7 and car.road_layer==-1 and car.position.y<245*20:
+			saw_deep_open_cut=true
+			covered_hidden_on_approach=covered_hidden_on_approach and world.viewed_road_layer==0
+			for tile_node in world.chunks.values():
+				for tunnel_node in tile_node.tunnel_art:
+					covered_hidden_on_approach=covered_hidden_on_approach and not tunnel_node.visible
 		if car.position.y > 410*20:break
+	check(saw_deep_open_cut and covered_hidden_on_approach,
+		"Covered road stays hidden even below the open ramp's physical layer boundary")
 	check(car.position.y > 410*20 and car.road_layer == -1 and is_equal_approx(car.elevation_m,-6.0),
 		"Tunnel supports travel beneath the same ground obstacle")
 	check(world.viewed_road_layer == -1,"The world reveals its tunnel art when the driver descends")

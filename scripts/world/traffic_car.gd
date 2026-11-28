@@ -239,7 +239,8 @@ func set_lane_grade(world: Node2D, road: int, height_m: float, graded: bool) -> 
 func refresh_grade_visibility() -> void:
 	if is_instance_valid(_grade_world):
 		var viewed := int(_grade_world.get("viewed_road_layer"))
-		visible = road_layer == viewed if viewed < 0 else road_layer >= 0
+		var surface_layer: int = _grade_world.call("visual_road_layer",_grade_road,road_layer) if _grade_world.has_method("visual_road_layer") else road_layer
+		visible = road_layer == viewed if viewed < 0 else surface_layer >= 0
 
 
 func move_traffic(motion_px: Vector2, dt: float) -> KinematicCollision2D:
