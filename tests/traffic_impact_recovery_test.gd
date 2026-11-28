@@ -247,6 +247,17 @@ func run() -> void:
 		check("converted_patrol_preserves_crash_location",responder.global_position.distance_to(Vector2(15000,15000))<100.0)
 	else:
 		check("actual_higher_tier_patrol_becomes_first_responder",false)
+	if not pursuit.units.is_empty():
+		# Drive the actual pursuit timeout across its boundary, with the
+		# suspect outside all officers' sight and no intervening new contact.
+		pursuit.set_physics_process(false)
+		player2.global_position=Vector2(30000,30000)
+		pursuit.phase="search"
+		pursuit.search_clock=19.8
+		pursuit._physics_process(0.1)
+		check("one_star_search_does_not_expire_before_twenty_seconds",pursuit.wanted_level==1 and pursuit.phase=="search")
+		pursuit._physics_process(0.2)
+		check("one_star_search_expires_after_twenty_seconds",pursuit.wanted_level==0 and pursuit.phase=="clear")
 	pursuit.queue_free()
 	test_world.queue_free()
 	flow.free()
