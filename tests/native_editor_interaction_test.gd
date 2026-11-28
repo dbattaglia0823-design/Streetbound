@@ -255,13 +255,13 @@ func run() -> void:
 		"race_heat","escape_time_limit","entry_fee","underground_rep_reward","required_underground_rep",
 		"multiplayer_reward_cash","multiplayer_reward_player_xp","multiplayer_reward_car_xp","multiplayer_reward_part_chance"]
 	var probe: Dictionary={"required_player_level":1.5,"required_car_level":true}
-	for key in integer_fields:
-		if not probe.has(key):probe[key]=2.0
+	for race_field in integer_fields:
+		if not probe.has(race_field):probe[race_field]=2.0
 	var normalized: Dictionary=editor.bridge._python_typed_source({"races":[probe]}).races[0]
 	var integers_ok:=true
-	for key in integer_fields:
-		if key not in ["required_player_level","required_car_level"]:
-			integers_ok=integers_ok and typeof(normalized[key])==TYPE_INT and normalized[key]==2
+	for race_field in integer_fields:
+		if race_field not in ["required_player_level","required_car_level"]:
+			integers_ok=integers_ok and typeof(normalized[race_field])==TYPE_INT and normalized[race_field]==2
 	check("all_race_integer_fields_retyped_without_truncating_invalid_data",
 		integers_ok and typeof(normalized.required_player_level)==TYPE_FLOAT and normalized.required_player_level==1.5 and
 		typeof(normalized.required_car_level)==TYPE_BOOL and typeof(probe.laps)==TYPE_FLOAT)
