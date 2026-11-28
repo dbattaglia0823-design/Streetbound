@@ -123,9 +123,9 @@ func run() -> void:
 		regera_config.gear_ratios.size() == 1 and
 		is_equal_approx(regera_config.final_drive,2.73))
 	check("specific_2026_price_and_factory_spec_fixtures",
-		int(mclaren.get("reference_price_usd",0)) == 143000 and int(mclaren.price_usd)==257400 and \
+		int(mclaren.get("reference_price_usd",0)) == 143000 and int(mclaren.price_usd)==334620 and \
 		float(atom.get("mass_kg",0)) < 600.0 and \
-		int(civic.get("reference_price_usd",0)) == 45895 and int(civic.price_usd)==82611 and \
+		int(civic.get("reference_price_usd",0)) == 45895 and int(civic.price_usd)==107394 and \
 		int(gemera.get("reference_gear_count",0)) == 9 and \
 		int(gemera.get("mass_kg",0)) == 2022)
 	print("NEW VEHICLE ADDITIONS: ", "PASS" if failures.is_empty() else "FAIL")

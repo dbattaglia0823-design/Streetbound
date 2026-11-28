@@ -119,23 +119,25 @@ func _run() -> void:
 	for id in expected:
 		var v: Dictionary = Catalog.find_by_id(id)
 		var values: Array = expected[id]
+		var base_price:=roundi(float(values[2])*1.8)
+		var expected_game_price:=roundi(base_price*1.3) if base_price<1000000 else base_price
 		priority_corrections = priority_corrections and not v.is_empty() and \
 			absf(float(v.power_kw)*1.341022-float(values[0]))<0.25 and \
 			str(v.drivetrain)==str(values[1]) and \
 			int(v.reference_price_usd)==int(values[2]) and \
-			int(v.price_usd)==roundi(float(values[2])*1.8)
+			int(v.price_usd)==expected_game_price
 	check("major_added_and_historical_vehicle_errors_are_corrected",
 		priority_corrections)
 	var integra: Dictionary = Catalog.find_by_id("acura-integra")
 	var vanquish: Dictionary = Catalog.find_by_id("aston-martin-vanquish")
 	var m2: Dictionary = Catalog.find_by_id("bmw-m2")
 	check("acura_2025_march_msrs_and_6mt_curb_mass_correct",
-		int(integra.reference_price_usd)==38000 and int(integra.price_usd)==68400 and \
+		int(integra.reference_price_usd)==38000 and int(integra.price_usd)==88920 and \
 		is_equal_approx(float(integra.mass_kg),1394.0) and \
 		str(integra.reference_trim).contains("Technology"))
 	check("manufacturer_crosschecked_trims_reach_real_physics",
 		int(vanquish.mass_kg)==1910 and int(m2.mass_kg)==1730 and \
-		int(m2.reference_price_usd)==64195 and int(m2.price_usd)==115551 and \
+		int(m2.reference_price_usd)==64195 and int(m2.price_usd)==150216 and \
 		str(vanquish.reference_mass_basis)=="manufacturer_eu_unladen")
 	var batur: VehicleConfig = Catalog.make_configuration(
 		Catalog.find_by_id("bentley-batur"))

@@ -36,9 +36,16 @@ func run() -> void:
 	var exact_markup:=true
 	for entry in all_cars:
 		var original: int=int(raw_prices.get(str(entry.id),0))
-		exact_markup=exact_markup and original>0 and int(entry.reference_price_usd)==original and int(entry.price_usd)==roundi(original*1.8)
-	check("all_catalog_vehicles_have_exact_eighty_percent_markup",exact_markup)
-	check("catalog_cache_does_not_compound_vehicle_prices",int(Catalog.find_by_id("ford-fiesta").price_usd)==16200 and int(Catalog.find_by_id("ford-fiesta").reference_price_usd)==9000)
+		var first_price:=roundi(original*1.8)
+		var expected_price:=roundi(first_price*1.3) if first_price<1000000 else first_price
+		exact_markup=exact_markup and original>0 and int(entry.reference_price_usd)==original and int(entry.price_usd)==expected_price
+	check("all_catalog_vehicles_have_correct_two_stage_markup",exact_markup)
+	check("submillion_markup_has_strict_threshold_and_no_price_cap",
+		Catalog.apply_submillion_markup(999999)==1299999 and
+		Catalog.apply_submillion_markup(1000000)==1000000 and
+		Catalog.apply_submillion_markup(1000001)==1000001 and
+		Catalog.game_price_usd(555555)==1299999 and Catalog.game_price_usd(555556)==1000001)
+	check("catalog_cache_does_not_compound_vehicle_prices",int(Catalog.find_by_id("ford-fiesta").price_usd)==21060 and int(Catalog.find_by_id("ford-fiesta").reference_price_usd)==9000)
 	var counted: Dictionary = {}
 	var valid_prices := true
 	var exact_stock := true

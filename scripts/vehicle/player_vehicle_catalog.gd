@@ -11,6 +11,8 @@ const ADDITIONS_PATH := "res://data/player_vehicle_additions.json"
 const PPM := 20.0
 ## Economy balancing is separate from audited source prices.
 const VEHICLE_PRICE_MULTIPLIER := 1.8
+const SUBMILLION_PRICE_THRESHOLD := 1000000
+const SUBMILLION_PRICE_MULTIPLIER := 1.3
 ## Physically modeled gearbox ratios are class-based approximations. The
 ## number of forward speeds matches the specific catalog trim, but these
 ## ratios are not asserted to be exact OEM gear and final-drive tables.
@@ -77,7 +79,16 @@ static func find_by_id(id: String) -> Dictionary:
 ## Applied once at catalog load; every purchase and stock sort sees the
 ## same rounded whole-dollar price. Source JSON remains unmodified.
 static func game_price_usd(reference_usd: int) -> int:
-	return roundi(float(reference_usd)*VEHICLE_PRICE_MULTIPLIER)
+	# Eligibility is determined by the whole-dollar price after the first
+	# increase, not the market reference or the final (possibly $1M+) price.
+	var adjusted := roundi(float(reference_usd)*VEHICLE_PRICE_MULTIPLIER)
+	return apply_submillion_markup(adjusted)
+
+
+static func apply_submillion_markup(adjusted_usd: int) -> int:
+	if adjusted_usd < SUBMILLION_PRICE_THRESHOLD:
+		return roundi(float(adjusted_usd)*SUBMILLION_PRICE_MULTIPLIER)
+	return adjusted_usd
 
 
 static func price_basis_label(entry: Dictionary) -> String:
