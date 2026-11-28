@@ -59,6 +59,7 @@ var viewed_road_layer := 0
 var underground_backdrop: Polygon2D
 var overhead_road_layer := 0
 var tunnel_portals: Dictionary = {}
+var tunnel_portal_roads: Dictionary = {}
 var tunnel_terrain_plans: Dictionary = {}
 var jumps_by_road: Dictionary = {}
 var _jump_cells: Dictionary = {}
@@ -648,6 +649,11 @@ func _build_tunnel_terrain_plans() -> void:
 		if tunnel_terrain_plans.has(road_id):continue
 		var plan:=TunnelTerrainArt.build(data.roads[road_id],regions,tunnel_portals.has(road_id))
 		if plan.is_empty():continue
+		if tunnel_portal_roads.has(road_id):
+			var covered: Dictionary=data.roads[int(tunnel_portal_roads[road_id])]
+			plan["interior_path"]=TunnelTerrainArt.portal_path(covered,plan.mouth)
+			plan["interior_width"]=float(covered.width)
+			plan["bounds"]=plan.bounds.merge(Elevation.polygon_bounds(plan.interior_path).grow(float(covered.width)*.5+4.0))
 		tunnel_terrain_plans[road_id]=plan
 		for key in Mountains.cells(plan.bounds,data):
 			if not data.chunks.has(key):continue
@@ -670,6 +676,7 @@ func _index_tunnel_portal(ramp_id: int, tunnel_id: int) -> void:
 		for endpoint in [tunnel.points[0],tunnel.points[-1]]:
 			if portal.distance_to(Vector2(endpoint[0],endpoint[1])) <= .12:
 				tunnel_portals[ramp_id] = first
+				tunnel_portal_roads[ramp_id] = tunnel_id
 				return
 
 
@@ -736,11 +743,45 @@ func _update_underground_backdrop() -> void:
 		underground_backdrop.z_index=Elevation.UNDERGROUND_BACKDROP_Z
 		underground_backdrop.color=Elevation.UNDERGROUND_BACKDROP_COLOR
 		underground_backdrop.polygon=PackedVector2Array([Vector2(-100000,-100000),Vector2(100000,-100000),Vector2(100000,100000),Vector2(-100000,100000)])
-		var unlit:=CanvasItemMaterial.new()
-		unlit.light_mode=CanvasItemMaterial.LIGHT_MODE_UNSHADED
+		var shader := Shader.new()
+		shader.code = """
+shader_type canvas_item;
+render_mode unshaded;
+uniform vec2 portal;
+uniform vec2 outside = vec2(1.0,0.0);
+uniform float half_width = 10.0;
+uniform float reveal = 0.0;
+varying vec2 world_m;
+void vertex(){world_m=(MODEL_MATRIX*vec4(VERTEX,0.0,1.0)).xy/20.0;}
+void fragment(){
+	vec2 d=world_m-portal;
+	float along=dot(d,outside);
+	float across=abs(dot(d,vec2(-outside.y,outside.x)));
+	float opening=smoothstep(-2.0,4.0,along)*(1.0-smoothstep(36.0,62.0,along));
+	float spread=half_width+max(along,0.0)*0.65;
+	opening*=1.0-smoothstep(spread,spread+10.0,across);
+	COLOR.a*=1.0-reveal*opening;
+}
+"""
+		var unlit := ShaderMaterial.new()
+		unlit.shader=shader
 		underground_backdrop.material=unlit
 		add_child(underground_backdrop)
 	underground_backdrop.global_position=vehicle.global_position
+	var closest := {}
+	var nearest := INF
+	for plan in tunnel_terrain_plans.values():
+		if not bool(plan.connected):continue
+		var distance := (vehicle.global_position/PPM).distance_to(Vector2(plan.mouth))
+		if distance<nearest:
+			nearest=distance
+			closest=plan
+	var ink := underground_backdrop.material as ShaderMaterial
+	ink.set_shader_parameter("reveal",1.0-smoothstep(18.0,65.0,nearest) if not closest.is_empty() else 0.0)
+	if not closest.is_empty():
+		ink.set_shader_parameter("portal",closest.mouth)
+		ink.set_shader_parameter("outside",closest.outside)
+		ink.set_shader_parameter("half_width",closest.half)
 	underground_backdrop.show()
 
 

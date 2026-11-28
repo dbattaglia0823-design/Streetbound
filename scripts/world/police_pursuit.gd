@@ -431,6 +431,11 @@ func _try_recruit_patrol(node: Node2D, direct_contact: bool = false) -> bool:
 	# Maintain the post-impact pose and momentum. Remove the ambient agent
 	# immediately so lane recovery cannot move it or leave a duplicate body.
 	var responder: VehicleController2D=units[-1]["car"]
+	# A patrol promoted while on a ramp must retain its physical road band.
+	var patrol_road := int(patrol.get("_grade_road"))
+	var patrol_height := float(patrol.get_meta("traffic_height_m",0.0))
+	if patrol_road>=0:
+		responder.reconcile_road_contact(patrol_road,patrol_height)
 	responder.linear_velocity=(Vector2.UP.rotated(pose.get_rotation())*speed+recoil/PPM).limit_length(35.0)
 	responder.velocity=responder.linear_velocity*PPM
 	responder.longitudinal_speed=responder.linear_velocity.dot(Vector2.UP.rotated(pose.get_rotation()))
@@ -495,6 +500,10 @@ func _local_corridor_clear(car: VehicleController2D, goal_m: Vector2, goal_layer
 		return false
 	if delta.length_squared()<1.0:
 		return true
+	# Use directed lane routes on graded roads. A direct chase chord can
+	# leave the curved pavement at a portal even when a ray is unobstructed.
+	if car.road_contact_id()>=0 or goal_layer!=0:
+		return false
 	var side:=delta.normalized().orthogonal()*PPM*1.15
 	var excluded: Array[RID]=[car.get_rid()]
 	if is_instance_valid(player):
