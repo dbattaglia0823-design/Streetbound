@@ -156,6 +156,7 @@ def build_junctions(roads,nodes,segments,grid,allow_footprint_joins=False):
         validate_profile(road, stations[-1])
         road['marking_gaps']=[]
         road.pop('rail_crossings',None)
+        road.pop('rail_junctions',None)
     events=[]; cells={}; connections=set(); crossings=[]
     def event(p,ids,layer):
         cell=(int(p[0]//8),int(p[1]//8))
@@ -171,6 +172,23 @@ def build_junctions(roads,nodes,segments,grid,allow_footprint_joins=False):
     def join_layer(road_id,p):
         road=roads[road_id]
         return layer_at_join(road,project(road,p)[1]) if 'elevation' in road else 0
+
+    # Preserve rail-only node metadata for future train routing.
+    def rail_join(a,b,p,kind):
+        for own,other in ((a,b),(b,a)):
+            records=roads[own].setdefault('rail_junctions',[])
+            if not any(x['rail']==other and distance(x['p'],p)<1 for x in records):
+                records.append(dict(p=list(p),rail=other,kind=kind))
+
+    rail_ends={}
+    for road in roads:
+        if road['kind']!='railway':continue
+        for end in ('start','end'):
+            rail_ends.setdefault(road[end],set()).add(road['id'])
+    for node,ids in rail_ends.items():
+        for a in sorted(ids):
+            for b in sorted(ids):
+                if a<b:rail_join(a,b,nodes[node],'endpoint')
 
     # Index endpoints once instead of scanning every road for every node.
     # Preserve original road/node/layer traversal order for legacy archives.
@@ -210,6 +228,8 @@ def build_junctions(roads,nodes,segments,grid,allow_footprint_joins=False):
                     rail_a=roads[ids[0]]['kind']=='railway'
                     rail_b=roads[ids[1]]['kind']=='railway'
                     if rail_a or rail_b:
+                        if rail_a and rail_b and layer==0:
+                            rail_join(ids[0],ids[1],p,'crossing')
                         # A crossing is not a drivable junction. Record the
                         # level crossing and clear road kerbs/paint across it.
                         if rail_a != rail_b and layer==0:

@@ -70,6 +70,7 @@ var pending_sidewalk_width:=3.7
 var pending_road_width:=10.0
 var pending_road_class:="city"
 const AutoWalkways=preload("res://scripts/world/urban_walkways.gd")
+const RailClip=preload("res://scripts/world/road_marking_clip.gd")
 var layer_flags: Dictionary={"terrain":true,"roads":true,"scenery":true,"markers":true,"grid":false}
 
 func set_draft(source: Dictionary, baseline: Dictionary, preview: Dictionary = {},
@@ -537,6 +538,33 @@ func _draw_preview_sidewalks(line: PackedVector2Array, road_width: float, width:
 		if not seams.is_empty():draw_multiline(seams,AutoWalkways.SIDEWALK_SEAM,2.4,true)
 
 
+# Keep rail corridors open through curbs in the live draft.
+static func railway_gaps(path: PackedVector2Array, rails: Array, sidewalk: float) -> Array:
+	var gaps: Array=[]
+	var station := 0.0
+	for i in range(1,path.size()):
+		var a := path[i-1]
+		var b := path[i]
+		var length := a.distance_to(b)
+		if length<.001:continue
+		var tangent := (b-a)/length
+		var bounds := Rect2(a.min(b), (a-b).abs()).grow(1.0)
+		for rail in rails:
+			if not bounds.intersects(rail.bounds):continue
+			var line: PackedVector2Array=rail.line
+			for k in range(1,line.size()):
+				var hit: Variant=Geometry2D.segment_intersects_segment(a,b,line[k-1],line[k])
+				if hit==null:continue
+				var direction := (line[k]-line[k-1]).normalized()
+				var sine := maxf(.2,absf(tangent.cross(direction)))
+				var center := station+a.distance_to(Vector2(hit))
+				var half := (float(rail.width)*.5+sidewalk+PPM)/sine
+				gaps.append([maxf(0.0,center-half)/PPM,(center+half)/PPM])
+		station+=length
+	gaps.sort_custom(func(a: Array,b: Array)->bool:return float(a[0])<float(b[0]))
+	return gaps
+
+
 func _draw_draft() -> void:
 	if draft_doc.is_empty():
 		return
@@ -551,6 +579,14 @@ func _draw_draft() -> void:
 	# across a road in the same layer at an intersection.
 	var groups: Dictionary={}
 	var overlays: Array[Dictionary]=[]
+	var rail_paths: Array=[]
+	for rail in ordered_roads:
+		if str(rail.get("roadClass",""))!="railway":continue
+		var line := _draft_line(rail,false)
+		if line.size()<2:continue
+		var bounds := Rect2(line[0],Vector2.ZERO)
+		for p in line:bounds=bounds.expand(p)
+		rail_paths.append({"line":line,"width":float(rail.get("width",6))*road_width_scale*PPM,"bounds":bounds.grow(1.0)})
 	for road_index in road_indices:
 		var road: Dictionary=ordered_roads[road_index]
 		if not layer_flags.get("roads",true):continue
@@ -565,7 +601,10 @@ func _draw_draft() -> void:
 		if line.size()<2:continue
 		var road_width := float(road.get("width",10))*road_width_scale*PPM
 		if not focused and not _visible_path(line,road_width*.5+PPM*30):continue
-		var record := {"road":road,"id":id,"line":line,"width":road_width,"focused":focused}
+		var gaps: Array=[]
+		if changed and str(road.get("roadClass",""))!="railway" and EditSession.road_touches_layer(road,0) and not road.has("elevation") and not rail_paths.is_empty():
+			gaps=railway_gaps(line,rail_paths,draft_sidewalk_width(road))
+		var record := {"road":road,"id":id,"line":line,"width":road_width,"focused":focused,"rail_gaps":gaps}
 		if changed:
 			var order := int(road.get("drawOrder",0))
 			if not groups.has(order):groups[order]=[]
@@ -585,7 +624,8 @@ func _draw_draft() -> void:
 			var alley: bool=str(road.get("roadClass",""))=="alley"
 			var sidewalk_px := draft_sidewalk_width(road)
 			if sidewalk_px>0.0:
-				_draw_preview_sidewalks(line,road_width,sidewalk_px)
+				for section in RailClip.parts(line,0.0,entry.rail_gaps):
+					_draw_preview_sidewalks(section.path,road_width,sidewalk_px)
 			elif alley:
 				draw_polyline(line,Color("#77736b"),road_width+10.0,true)
 			elif str(road.get("roadClass","city"))!="city":
@@ -604,7 +644,8 @@ func _draw_draft() -> void:
 			if preload("res://scripts/world/track_kerbs.gd").is_track(road) and str(road.surface) not in ["gravel","dirt"]:
 				preload("res://scripts/world/track_kerbs.gd").paint(self,line,road_width)
 			elif str(road.get("roadClass",""))!="alley" and str(road.surface) not in ["gravel","dirt"]:
-				Roads.paint_lane_lines(self,line,road,road_width)
+				for section in RailClip.parts(line,0.0,entry.rail_gaps):
+					Roads.paint_lane_lines(self,section.path,road,road_width,float(section.phase))
 			for bridge in bridge_overrides.get(int(str(entry.id).trim_prefix("road-")),[]):BridgeArt.draw_span(self,bridge,Vector2.ZERO,1,preview_junctions if network_is_draft else world.data.junctions)
 	_draw_draft_junctions(false)
 	for order in orders:

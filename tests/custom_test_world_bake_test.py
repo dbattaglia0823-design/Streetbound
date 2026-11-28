@@ -170,6 +170,7 @@ class CustomTestWorldBaker(unittest.TestCase):
         archive=make_archive(doc)
         self.assertFalse(any(3 in pair or 4 in pair for pair in archive['road_connections']))
         self.assertFalse(any(3 in j['roads'] or 4 in j['roads'] for j in archive['junctions']))
+        self.assertTrue(any(j['rail']==4 and j['kind']=='endpoint' for j in archive['roads'][3]['rail_junctions']))
 
     def test_full_junction_geometry_and_routing(self):
         archive=make_archive(source())
