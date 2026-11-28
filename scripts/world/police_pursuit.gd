@@ -22,6 +22,8 @@ const PATROL_ASSIST_M := 140.0
 const POLICE_CATALOG_PATH := "res://data/police_vehicle_catalog.json"
 static var _police_models: Array[Dictionary] = []
 const ROUTE_INTERVAL := 0.75
+const LOCAL_PURSUIT_M := 65.0
+const LOCAL_SEARCH_M := 40.0
 const SEARCH_SWEEP_INTERVAL := 4.5
 const DISPATCH_RETRY_SECONDS := 3.0
 const DISPATCH_TIMEOUT_SECONDS := 18.0
@@ -377,6 +379,7 @@ func _attach_responder(model: Dictionary, pose: Transform2D, speed_mps: float = 
 	var ai := Node.new()
 	ai.set_script(DriverScript)
 	ai.set("reaction_seconds",0.2)
+	ai.set("pursuit_mode",true)
 	ai.set("throttle_limit",float(profile["throttle"]))
 	ai.set("cruise_speed_mps",float(profile["cruise_mps"]))
 	add_child(ai)
@@ -481,6 +484,28 @@ func _on_officer_impact(speed_mps: float, _contact: Vector2, _normal: Vector2,
 		smoke.call("set_health_percentage", health.call("health_percentage"))
 	DamageState.show_damage_number(car, applied, true)
 
+## A local approach is only allowed on the same elevation and through a
+## car-width clear corridor. Buildings/traffic still collide normally.
+func _local_corridor_clear(car: VehicleController2D, goal_m: Vector2, goal_layer: int) -> bool:
+	if car.road_layer!=goal_layer or not goal_m.is_finite():
+		return false
+	var goal_px:=goal_m*PPM
+	var delta:=goal_px-car.global_position
+	if delta.length()>LOCAL_PURSUIT_M*PPM:
+		return false
+	if delta.length_squared()<1.0:
+		return true
+	var side:=delta.normalized().orthogonal()*PPM*1.15
+	var excluded: Array[RID]=[car.get_rid()]
+	if is_instance_valid(player):
+		excluded.append(player.get_rid())
+	for offset in [Vector2.ZERO,side,-side]:
+		var ray:=PhysicsRayQueryParameters2D.create(car.global_position+offset,goal_px+offset,car.collision_mask,excluded)
+		if not get_world_2d().direct_space_state.intersect_ray(ray).is_empty():
+			return false
+	return true
+
+
 func _refresh_unit_route(index: int) -> void:
 	if planner == null or index < 0 or index >= units.size():
 		return
@@ -524,19 +549,33 @@ func _refresh_unit_route(index: int) -> void:
 	else:
 		goal_m = Tactics.intercept_target(last_seen_position_m,
 			last_seen_velocity_mps,last_seen_heading,str(entry.get("role","pursuer")),wanted_level)
+	# Nearby visible suspects may leave the pavement; use the same physical
+	# car to follow them over clear ground instead of parking at the curb.
+	# During search the goal is still exclusively derived from last sighting.
+	if role_name!="roadblock" and (phase=="chase" or car.global_position.distance_to(goal_m*PPM)<=LOCAL_SEARCH_M*PPM):
+		var local_goal:=goal_m
+		if phase=="chase" and not boxing and not _local_corridor_clear(car,local_goal,goal_layer):
+			local_goal=last_seen_position_m
+		if _local_corridor_clear(car,local_goal,goal_layer):
+			driver.call("update_pursuit_route",car,PackedVector2Array([car.global_position,local_goal*PPM]),true)
+			return
 	var route: Dictionary=planner.call("plan",car.global_position/PPM,goal_m,
 		Vector2.UP.rotated(car.rotation),"","",car.road_layer,goal_layer)
-	if route.is_empty() or float(route.get("access_distance_m",INF))>22.0:
-		# Never use a cross-country straight line when the legal road route fails.
-		driver.call("stop")
-		car.command=Vector4(0.0,1.0,0.0,0.0)
+	if route.is_empty():
+		# A transient route failure must not discard an existing usable path.
+		# A new search sweep can recover from an unreachable destination.
+		if not bool(driver.get("active")):
+			driver.call("stop")
+			car.command=Vector4(0.0,1.0,0.0,1.0)
 		return
 	var points: PackedVector2Array=route.get("points_m",PackedVector2Array())
 	var points_px:=PackedVector2Array()
 	for p in points:
 		points_px.append(p*PPM)
-	driver.call("setup",car,points_px)
-	driver.call("launch")
+	# Road fallback approaches the nearest reachable road destination even
+	# when the suspect is well off-road. Local clearance is checked again
+	# on subsequent updates as the officer closes the distance.
+	driver.call("update_pursuit_route",car,points_px,false)
 
 func _line_of_sight() -> bool:
 	var sight_m: float=float(Tactics.profile(wanted_level)["sight_m"])

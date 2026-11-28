@@ -5,6 +5,7 @@ const Police = preload("res://scripts/world/police_pursuit.gd")
 const Containment = preload("res://scripts/world/police_containment.gd")
 const PlayerScene = preload("res://scenes/vehicle.tscn")
 const Emergency = preload("res://scripts/visual/police_emergency_effects.gd")
+const PursuitDriver = preload("res://scripts/world/race_ai_driver.gd")
 
 class SirenMuteProbe:
 	extends Node
@@ -179,6 +180,41 @@ func run() -> void:
 	car.external_input = true
 	root.add_child(car)
 	await physics_frame
+	# Verify the actual driver with normalized commands, no physics mutation.
+	var ai_probe:=PursuitDriver.new()
+	ai_probe.pursuit_mode=true
+	ai_probe.reaction_seconds=0.2
+	ai_probe.cruise_speed_mps=12.0
+	ai_probe.update_pursuit_route(car,PackedVector2Array([car.global_position,car.global_position+Vector2.UP*600.0]),true)
+	ai_probe.reaction_remaining=0.05
+	car.command=Vector4(0.3,0.0,0.1,0.0)
+	ai_probe.update_pursuit_route(car,PackedVector2Array([car.global_position,car.global_position+Vector2.UP*700.0]),true)
+	check("police_replan_keeps_reaction_and_pedals",is_equal_approx(ai_probe.reaction_remaining,0.05) and is_equal_approx(car.command.x,0.3))
+	ai_probe.reaction_remaining=0.0
+	ai_probe._physics_process(0.016)
+	check("police_local_pursuit_drives_toward_clear_target",car.command.x>0.0 and absf(car.command.z)<0.01)
+	ai_probe.update_pursuit_route(car,PackedVector2Array([car.global_position,car.global_position+Vector2.DOWN*200.0]),true)
+	ai_probe._physics_process(0.016)
+	check("police_reverses_when_target_behind_instead_of_full_throttle",car.command.x==0.0 and car.command.y>0.1)
+	ai_probe.free()
+	car.command=Vector4.ZERO
+	var corridor_probe:=Police.new()
+	root.add_child(corridor_probe)
+	corridor_probe.player=car
+	check("police_local_clear_offroad_approach",corridor_probe._local_corridor_clear(car,car.global_position/20.0+Vector2(0,-40),car.road_layer))
+	var wall:=StaticBody2D.new()
+	var wall_shape:=CollisionShape2D.new()
+	var rectangle:=RectangleShape2D.new()
+	rectangle.size=Vector2(100,30)
+	wall_shape.shape=rectangle
+	wall.add_child(wall_shape)
+	wall.position=car.global_position+Vector2.UP*300.0
+	root.add_child(wall)
+	await physics_frame
+	check("police_local_approach_rejects_wall",not corridor_probe._local_corridor_clear(car,car.global_position/20.0+Vector2(0,-40),car.road_layer))
+	check("police_local_approach_rejects_different_road_layer",not corridor_probe._local_corridor_clear(car,car.global_position/20.0+Vector2(0,-40),car.road_layer+1))
+	wall.queue_free()
+	corridor_probe.queue_free()
 	var police: Node2D=Police.new()
 	police.set("player",car)
 	police.set("wanted_level",2)
