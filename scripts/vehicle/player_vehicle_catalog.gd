@@ -9,6 +9,8 @@ const AppearanceProfileScript = preload("res://scripts/vehicle/vehicle_appearanc
 const CATALOG_PATH := "res://data/player_vehicle_catalog.json"
 const ADDITIONS_PATH := "res://data/player_vehicle_additions.json"
 const PPM := 20.0
+## Economy balancing is separate from audited source prices.
+const VEHICLE_PRICE_MULTIPLIER := 1.8
 ## Physically modeled gearbox ratios are class-based approximations. The
 ## number of forward speeds matches the specific catalog trim, but these
 ## ratios are not asserted to be exact OEM gear and final-drive tables.
@@ -59,6 +61,8 @@ static func all() -> Array[Dictionary]:
 				push_warning("Skipping unavailable vehicle artwork: " + id)
 				continue
 			value["texture"]=resolved
+			value["reference_price_usd"]=int(value.get("price_usd",0))
+			value["price_usd"]=game_price_usd(int(value.reference_price_usd))
 			_vehicles.append(value)
 	return _vehicles
 
@@ -68,6 +72,12 @@ static func find_by_id(id: String) -> Dictionary:
 		if str(entry.id) == id:
 			return entry
 	return {}
+
+
+## Applied once at catalog load; every purchase and stock sort sees the
+## same rounded whole-dollar price. Source JSON remains unmodified.
+static func game_price_usd(reference_usd: int) -> int:
+	return roundi(float(reference_usd)*VEHICLE_PRICE_MULTIPLIER)
 
 
 static func price_basis_label(entry: Dictionary) -> String:

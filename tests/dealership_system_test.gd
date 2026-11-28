@@ -29,6 +29,16 @@ func run() -> void:
 		"res://data/dealerships.json"))
 	check("shop_locations_valid_json", definitions is Dictionary)
 	var all_cars: Array[Dictionary] = Catalog.all()
+	var raw_prices: Dictionary = {}
+	for path in [Catalog.CATALOG_PATH,Catalog.ADDITIONS_PATH]:
+		var raw: Dictionary=JSON.parse_string(FileAccess.get_file_as_string(path))
+		for row in raw.vehicles:raw_prices[str(row.id)]=int(row.price_usd)
+	var exact_markup:=true
+	for entry in all_cars:
+		var original: int=int(raw_prices.get(str(entry.id),0))
+		exact_markup=exact_markup and original>0 and int(entry.reference_price_usd)==original and int(entry.price_usd)==roundi(original*1.8)
+	check("all_catalog_vehicles_have_exact_eighty_percent_markup",exact_markup)
+	check("catalog_cache_does_not_compound_vehicle_prices",int(Catalog.find_by_id("ford-fiesta").price_usd)==16200 and int(Catalog.find_by_id("ford-fiesta").reference_price_usd)==9000)
 	var counted: Dictionary = {}
 	var valid_prices := true
 	var exact_stock := true
@@ -239,8 +249,10 @@ func run() -> void:
 		if trim != null and basis != null:
 			reference_labels = reference_labels and \
 				trim.text == Catalog.reference_label(entry) and \
-				basis.text == Catalog.price_basis_label(entry) and \
-				card.tooltip_text.contains(str(entry.get("reference_price_note","")))
+				basis.text == "REF. " + Catalog.price_basis_label(entry) and \
+				card.tooltip_text.contains(str(entry.get("reference_price_note",""))) and \
+				card.tooltip_text.contains(Ownership.dollars(int(entry.reference_price_usd))) and \
+				card.find_child("PurchasePrice",true,false).text==Ownership.dollars(int(entry.price_usd))
 	check("dealer_cards_show_year_trim_and_honest_price_basis",reference_labels)
 	var first_display_order := true
 	for i in menu.cards.size():
@@ -280,6 +292,9 @@ func run() -> void:
 	var buy_entry := Catalog.find_by_id("ford-fiesta")
 	check("budget_car_has_reachable_price",
 		int(buy_entry.price_usd) <= starter.balance)
+	var price_probe:=Ownership.new(false)
+	price_probe.balance=int(buy_entry.price_usd)-1
+	check("markup_enforced_at_purchase_not_just_in_ui",price_probe.purchase(str(buy_entry.id))=="insufficient_funds" and not price_probe.owns(str(buy_entry.id)))
 	var before := starter.balance
 	menu._purchase(str(buy_entry.id))
 	check("buy_deducts_correct_amount",

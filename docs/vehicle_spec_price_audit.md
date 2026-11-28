@@ -36,11 +36,7 @@ VIN/options-level verification or live appraisal.
 | `collector_estimate_usd` | 7 | Illustrative collector/auction market estimate, not an active quote |
 | `converted_launch_estimate_usd` | 10 | Rough USD equivalent of limited-production overseas launch pricing |
 
-A quoted `price_usd` remains the **in-game purchase price**; it is *not*
-a commitment to real availability. Model condition, mileage, exchange rate,
-delivery fees, regional tax, dealer markup and equipment can materially
-change real prices. Prices are not inflation-adjusted. Future features can
-use separate economy tuning rather than overwriting audited market references.
+The source JSON `price_usd` remains the audited reference estimate, not a commitment to real availability. The runtime catalog exposes it as `reference_price_usd` and sets the canonical in-game `price_usd` to the reference multiplied by **1.8**, rounded to the nearest dollar. This applies uniformly to the base and additions catalogs, including fictional game values. Dealerships display and charge the adjusted price; reference provenance remains separate. Existing ownership, cash balances, reward amounts, upgrade costs and level requirements are unchanged. Model condition, mileage, exchange rate, delivery fees, regional tax and equipment can materially change real prices. The multiplier is applied once per catalog load, not compounded on subsequent lookups.
 
 ## Major corrections
 

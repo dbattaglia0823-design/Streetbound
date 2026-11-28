@@ -326,15 +326,17 @@ func _add_card(entry: Dictionary) -> void:
 	specs.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 	column.add_child(specs)
 	var price := Label.new()
+	price.name = "PurchasePrice"
 	price.text = OwnershipModel.dollars(int(entry.price_usd))
 	price.add_theme_font_size_override("font_size",19)
 	price.add_theme_color_override("font_color",RacingStyle.ACCENT)
 	column.add_child(price)
 	var price_basis := Label.new()
 	price_basis.name = "PriceBasis"
-	price_basis.text = Catalog.price_basis_label(entry)
+	price_basis.text = "REF. " + Catalog.price_basis_label(entry)
 	price_basis.add_theme_font_size_override("font_size",11)
 	price_basis.add_theme_color_override("font_color",RacingStyle.MUTED)
+	price_basis.clip_text=true
 	column.add_child(price_basis)
 	var requirement := Label.new()
 	requirement.name = "RequiredLevel"
@@ -354,6 +356,7 @@ func _add_card(entry: Dictionary) -> void:
 		"Factory source: "+str(entry.get("source_spec_url","")) if
 			not str(entry.get("source_spec_url","")).is_empty() else
 			"Representative trim figures pending individual source check"]
+	panel.tooltip_text += "\nReference value: " + OwnershipModel.dollars(int(entry.reference_price_usd)) + "\nGame purchase price: " + OwnershipModel.dollars(int(entry.price_usd))
 	if not str(entry.get("source_price_url","")).is_empty():
 		panel.tooltip_text += "\nPricing reference: " + str(entry.source_price_url)
 	if bool(entry.source_model_unverified):
