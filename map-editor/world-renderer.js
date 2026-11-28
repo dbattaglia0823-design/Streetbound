@@ -165,6 +165,7 @@ function traceOffset(points,offset){
   return output;
 }
 function drawRoadBase(ctx,road,points,gameSurface=false){
+  if(road.roadClass==="railway")return;
   const w=road.width,s=road.shoulder,cap=isLoose(road)?'butt':'round';
   if(road.roadClass==='alley'&&!isLoose(road)){
     drawRoadStroke(ctx,points,w+.5,'#77736b',[],cap);
@@ -183,7 +184,7 @@ function drawRoadBase(ctx,road,points,gameSurface=false){
   }
 }
 function drawRoadLines(ctx,road,points){
-  if(road.roadClass==='alley'||road.surface==='dirt'||road.surface==='gravel')return;
+  if(['alley','railway'].includes(road.roadClass)||road.surface==='dirt'||road.surface==='gravel')return;
   const w=road.width;
   if(road.roadClass==='track'||road.surface==='track'){
     for(const side of [-1,1]){
@@ -242,6 +243,7 @@ function drawRoads(ctx,roads,bounds,options){
   // A road can be drawn in several passes. Resolve its baked/live path once per frame.
   const pathCache=new Map();
   const resolvePaths=road=>{
+    if(road.roadClass==='railway')return [denseRoadPath(road)];
     const baked=options?.runtimePreview?.roads?.get(road.id);
     // Render the precise Godot-baked centerline until the user changes any
     // control point or surface. Edited roads immediately use the live spline.
@@ -265,6 +267,15 @@ function drawRoads(ctx,roads,bounds,options){
   // shape: asphalt is the real overlap of road strokes rendered above.
   const allJunctions=options?.junctions===false?[]:buildRoadJunctions(roads);
   const junctions=allJunctions.filter(j=>j.kind!=='endpoint'&&j.roads.length>=2);
+  // Railway beds and ties are beneath road pavement at level crossings.
+  for(const road of order){
+    if(road.roadClass!=="railway"||!visible(roadBounds.get(road.id),bounds))continue;
+    for(const path of displayPaths(road)){
+      drawRoadStroke(ctx,path,road.width,"#625b50");
+      drawRoadStroke(ctx,path,Math.min(road.width,4.2),"#888176");
+      drawRoadStroke(ctx,path,2.6,"#51433a",[.25,.35],"butt");
+    }
+  }
   // Within a draw-order group preserve the default pavement/markings passes.
   // Higher groups paint their entire pavement over lower groups' markings.
   for(const group of groups.values()){
@@ -301,6 +312,13 @@ function drawRoads(ctx,roads,bounds,options){
     ctx.restore();
   }
   for(const bridge of bridges)if(visible(expand(boundsOf(bridge.points),bridge.width+8),bounds))drawBridge(ctx,bridge,1,junctions);
+  for(const road of order){
+    if(road.roadClass!=="railway"||!visible(roadBounds.get(road.id),bounds))continue;
+    for(const path of displayPaths(road))for(const side of [-1,1]){
+      drawRoadStroke(ctx,traceOffset(path,side*.7175),.275,"#353b3d");
+      drawRoadStroke(ctx,traceOffset(path,side*.7175),.12,"#c0c5c4");
+    }
+  }
   for(const road of order){
     if(!road.elevation||!visible(roadBounds.get(road.id),bounds))continue;
     const {start_layer,end_layer}=roadElevation(road);

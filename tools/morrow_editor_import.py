@@ -55,11 +55,11 @@ def world_bounds_from_overlay(filename=EDIT_PATH):
 KIND_TO_CLASS = {
     "local": "city", "arterial": "city", "highway": "highway",
     "rural": "country", "mountain": "mountain", "track": "track",
-    "driveway": "service", "gravel": "service", "alley": "alley", "onramp": "onramp",
+    "driveway": "service", "gravel": "service", "alley": "alley", "onramp": "onramp", "railway": "railway",
 }
 CLASS_TO_KIND = {
     "city": "local", "highway": "highway", "country": "rural",
-    "mountain": "mountain", "track": "track", "service": "driveway", "street": "driveway", "alley": "alley", "onramp": "onramp",
+    "mountain": "mountain", "track": "track", "service": "driveway", "street": "driveway", "alley": "alley", "onramp": "onramp", "railway": "railway",
 }
 def set_junction_style(road, entry, existing=False):
     # The optional road-attached sidewalk width is in world metres per side.
@@ -70,6 +70,10 @@ def set_junction_style(road, entry, existing=False):
         road["sidewalk_width_m"] = float(width)
     else:
         road.pop("sidewalk_width_m", None)
+    if entry.get("roadClass") == "railway":
+        profile = entry.get("elevation", {})
+        if any(profile.get("point_layers", [profile.get("start_layer",0),profile.get("end_layer",0)])) or entry.get("jump") or entry.get("autoGuardrails") or any(entry.get(k,"auto")=="merge" for k in ("junctionStart","junctionEnd")):
+            raise ValueError("Railway requires a ground-level path without road structures")
     style = entry.get("junctionStyle", "rounded")
     if style not in ("rounded", "square"):
         raise ValueError("Invalid intersection corner style")
@@ -544,7 +548,9 @@ def apply_edits(roads, nodes, terrain, pois, spawn, props, filename=EDIT_PATH,
             raise ValueError("Unknown road surface " + surf)
         if road["kind"] == "onramp" and (surf not in {"ASPHALT","CONCRETE"} or lanes not in (1,2)):
             raise ValueError("Ramp must be paved and have one or two lanes")
-        if surf == "TRACK":
+        if road["kind"] == "railway":
+            surf = "GRAVEL"
+        elif surf == "TRACK":
             road["kind"] = "track"
         road["surface"] = "ASPHALT" if surf in {"ASPHALT", "CONCRETE", "TRACK"} else surf
     for name, pos in proposed_nodes.items():
@@ -565,7 +571,9 @@ def apply_edits(roads, nodes, terrain, pois, spawn, props, filename=EDIT_PATH,
             raise ValueError("Invalid new-road width")
         if kind == "onramp" and (surf not in {"ASPHALT","CONCRETE"} or entry.get("lanes",2) not in (1,2)):
             raise ValueError("Ramp must be paved and have one or two lanes")
-        if surf == "TRACK":
+        if kind == "railway":
+            surf = "GRAVEL"
+        elif surf == "TRACK":
             kind = "track"
         elif surf == "GRAVEL" and kind != "alley":
             kind = "gravel"

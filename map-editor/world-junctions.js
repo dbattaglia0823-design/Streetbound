@@ -121,6 +121,7 @@ const isStreet=road=>['street','service'].includes(road.roadClass);
 /** Returns a stable, deterministic set of merged intersection nodes. */
 export function buildRoadJunctions(roads){
   if(!Array.isArray(roads)||!roads.length)return [];
+  if(roads.some(r=>r.roadClass==="railway"))return buildRoadJunctions(roads.filter(r=>r.roadClass!=="railway"));
   const cached=junctionCache.get(roads);
   if(cached)return cached;
   const index=roadSegmentIndex(roads),byId=new Map(roads.map(r=>[r.id,r]));

@@ -132,6 +132,11 @@ func _valid_source(value: Dictionary) -> bool:
 			if Vector2(road.points[i].x,road.points[i].y).distance_to(Vector2(road.points[i-1].x,road.points[i-1].y))<1.0:return false
 		if not Elevation.authoring_error(road).is_empty() or not AutoRails.valid(road):return false
 		if str(road.get("roadClass",""))=="onramp" and (int(road.get("lanes",1)) not in [1,2] or str(road.get("surface","")) not in ["asphalt","concrete"]):return false
+		if str(road.get("roadClass",""))=="railway":
+			var profile: Dictionary=road.get("elevation",{})
+			for layer in profile.get("point_layers",[profile.get("start_layer",0),profile.get("end_layer",0)]):
+				if int(layer)!=0:return false
+			if road.has("jump") or road.has("autoGuardrails") or "merge" in [road.get("junctionStart","auto"),road.get("junctionEnd","auto")]:return false
 		if road.has("jump") and RoadJump.authoring_preview(road).is_empty():return false
 		if float(road.get("width",10))<6 or float(road.get("width",10))>160:return false
 	for category in ["regions","markers"]:
@@ -424,9 +429,9 @@ func reconcile_runtime(data: Dictionary) -> bool:
 			var points: Array[Dictionary]=[]
 			for p in raw.get("anchors",raw.points):points.append({"x":float(p[0]),"y":float(p[1])})
 			next.roads.append({"id":"road-%d"%i,"name":str(raw.name),
-				"roadClass":{"highway":"highway","rural":"country","mountain":"mountain","driveway":"street","gravel":"street","track":"track","alley":"alley","onramp":"onramp"}.get(str(raw.kind),"city"),
+				"roadClass":{"highway":"highway","rural":"country","mountain":"mountain","driveway":"street","gravel":"street","track":"track","alley":"alley","onramp":"onramp","railway":"railway"}.get(str(raw.kind),"city"),
 				"surface":str(raw.surface).to_lower(),"width":float(raw.width)/float(data.get("road_width_scale",1))*float(doc.get("morrowRoadWidthScale",1)),
-				"lanes":int(raw.lanes),"shoulder":0.0 if str(raw.kind)=="alley" else 2.0,"smooth":true,"markings":str(raw.kind)!="alley","points":points})
+				"lanes":int(raw.lanes),"shoulder":0.0 if str(raw.kind) in ["alley","railway"] else 2.0,"smooth":true,"markings":str(raw.kind) not in ["alley","railway"],"points":points})
 			for key in ["junctionStyle","junctionStart","junctionEnd"]:
 				if raw.has(key):next.roads[-1][key]=raw[key]
 			if raw.has("sidewalk_width_m"):next.roads[-1].sidewalkWidth=raw.sidewalk_width_m
@@ -645,6 +650,7 @@ func reorder_race_checkpoint(identity: String,index: int,direction: int) -> bool
 	return false
 
 func _same_network(first: Dictionary, second: Dictionary) -> bool:
+	if (first.get("roadClass","")=="railway") != (second.get("roadClass","")=="railway"):return false
 	var loose_a: bool = str(first.get("surface","")) in ["dirt","gravel"]
 	var loose_b: bool = str(second.get("surface","")) in ["dirt","gravel"]
 	return loose_a == loose_b
@@ -1090,6 +1096,10 @@ func add_road_path(points_m: Array[Vector2], settings: Dictionary={}) -> String:
 		road.lanes=clampi(int(settings.get("lanes",1)),1,2)
 		road.surface="asphalt"
 		road.markings=true
+	if road.roadClass=="railway":
+		road.name="Railway"
+		road.surface="gravel";road.lanes=1;road.shoulder=0.0;road.markings=false;road.sidewalkWidth=0.0
+		if not settings.has("width"):road.width=6.0
 	if road.roadClass=="alley":
 		road.name="Alleyway"
 		road.shoulder=0.0
@@ -1408,6 +1418,8 @@ func set_road_settings(identity: String, settings: Dictionary) -> bool:
 		if road.has("jump") and RoadJump.authoring_preview(road).is_empty():
 			last_error="Jump needs a straight ground road with room for the approach and landing at all allowed speeds."
 			return false
+		if road.roadClass=="railway":
+			road.surface="gravel";road.lanes=1;road.shoulder=0.0;road.markings=false;road.sidewalkWidth=0.0
 		if road.roadClass=="alley":
 			road.shoulder=0.0
 			road.markings=false
@@ -1640,7 +1652,7 @@ func bulk_properties(ids: Array[String],category: String,patch: Dictionary) -> b
 		count+=1
 		for key in patch:entry[key]=patch[key]
 		if category=="roads":
-			if str(entry.roadClass) not in ["city","highway","country","mountain","service","street","track","alley","onramp"] or str(entry.surface) not in ["asphalt","concrete","gravel","dirt","track"] or float(entry.width)<6 or float(entry.width)>160 or int(entry.lanes)<1 or int(entry.lanes)>6:
+			if str(entry.roadClass) not in ["city","highway","country","mountain","service","street","track","alley","onramp","railway"] or str(entry.surface) not in ["asphalt","concrete","gravel","dirt","track"] or float(entry.width)<6 or float(entry.width)>160 or int(entry.lanes)<1 or int(entry.lanes)>6:
 				last_error="Invalid road type, surface, width or lanes."
 				return false
 			if entry.roadClass=="onramp":

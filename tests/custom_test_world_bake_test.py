@@ -141,6 +141,37 @@ class CustomTestWorldBaker(unittest.TestCase):
         with self.assertRaisesRegex(ValueError,'sidewalk width'):
             make_archive(doc)
 
+    def test_rail_crossing_is_not_a_vehicle_junction(self):
+        doc=source()
+        doc['roads'].append(dict(id='road-3',name='Railway',roadClass='railway',surface='gravel',
+                                 width=6,lanes=1,points=[{'x':300,'y':100},{'x':300,'y':900}]))
+        archive=make_archive(doc)
+        rail=archive['roads'][3]
+        self.assertEqual(rail['kind'],'railway')
+        self.assertEqual(rail['surface'],'GRAVEL')
+        self.assertTrue(rail.get('rail_crossings'))
+        crossing=rail['rail_crossings'][0]
+        self.assertEqual(crossing['road'],0)
+        self.assertAlmostEqual(crossing['p'][0],300,places=2)
+        self.assertAlmostEqual(crossing['p'][1],500,places=2)
+        self.assertTrue(any(a<=200<=b for a,b in archive['roads'][0]['marking_gaps']))
+        self.assertFalse(any(3 in pair for pair in archive['road_connections']))
+        self.assertFalse(any(3 in j['roads'] for j in archive['junctions']))
+        self.assertTrue(any(set(j['roads'])=={0,1} for j in archive['junctions']))
+        self.assertTrue(any(s['road']==3 for s in archive['segments']))
+
+    def test_railway_endpoints_do_not_join_road_graph(self):
+        doc=source()
+        doc['roads'].extend([
+            dict(id='road-3',name='Rail A',roadClass='railway',surface='gravel',
+                 width=6,lanes=1,points=[{'x':100,'y':100},{'x':100,'y':500}]),
+            dict(id='road-4',name='Rail B',roadClass='railway',surface='gravel',
+                 width=6,lanes=1,points=[{'x':100,'y':500},{'x':100,'y':800}])])
+        archive=make_archive(doc)
+        self.assertFalse(any(3 in pair or 4 in pair for pair in archive['road_connections']))
+        self.assertFalse(any(3 in j['roads'] or 4 in j['roads'] for j in archive['junctions']))
+        self.assertTrue(any(j['rail']==4 and j['kind']=='endpoint' for j in archive['roads'][3]['rail_junctions']))
+
     def test_full_junction_geometry_and_routing(self):
         archive=make_archive(source())
         self.assertEqual(archive["format"],"streetbound.streamed-world")

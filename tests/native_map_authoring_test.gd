@@ -26,6 +26,7 @@ func _run() -> void:
 	check("draft_flat_elevation_metadata_keeps_sidewalk",is_equal_approx(Gizmos.draft_sidewalk_width({"roadClass":"city","sidewalkWidth":5.0,"elevation":{"start_layer":0,"end_layer":0,"point_layers":[0,0]}}),100.0))
 	check("draft_disabled_and_nonurban_sidewalks_stay_disabled",Gizmos.draft_sidewalk_width({"roadClass":"city","sidewalkWidth":0.0})==0.0 and Gizmos.draft_sidewalk_width({"roadClass":"highway"})==0.0 and Gizmos.draft_sidewalk_width({"roadClass":"city","surface":"track"})==0.0)
 	check("draft_graded_roads_do_not_gain_sidewalks",Gizmos.draft_sidewalk_width({"roadClass":"city","elevation":{"start_layer":0,"end_layer":0,"point_layers":[0,-1,-1,0]}})==0.0)
+	check("railway_has_no_automatic_sidewalk",Gizmos.draft_sidewalk_width({"roadClass":"railway"})==0.0)
 	var Elevation=preload("res://scripts/world/road_elevation.gd")
 	var DrivingCamera=preload("res://scripts/camera/driving_camera.gd")
 	var MarkerEditor=preload("res://scripts/dev/native_marker_editor.gd")

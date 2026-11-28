@@ -155,6 +155,8 @@ def build_junctions(roads,nodes,segments,grid,allow_footprint_joins=False):
         road['_stations']=stations
         validate_profile(road, stations[-1])
         road['marking_gaps']=[]
+        road.pop('rail_crossings',None)
+        road.pop('rail_junctions',None)
     events=[]; cells={}; connections=set(); crossings=[]
     def event(p,ids,layer):
         cell=(int(p[0]//8),int(p[1]//8))
@@ -171,10 +173,28 @@ def build_junctions(roads,nodes,segments,grid,allow_footprint_joins=False):
         road=roads[road_id]
         return layer_at_join(road,project(road,p)[1]) if 'elevation' in road else 0
 
+    # Preserve rail-only node metadata for future train routing.
+    def rail_join(a,b,p,kind):
+        for own,other in ((a,b),(b,a)):
+            records=roads[own].setdefault('rail_junctions',[])
+            if not any(x['rail']==other and distance(x['p'],p)<1 for x in records):
+                records.append(dict(p=list(p),rail=other,kind=kind))
+
+    rail_ends={}
+    for road in roads:
+        if road['kind']!='railway':continue
+        for end in ('start','end'):
+            rail_ends.setdefault(road[end],set()).add(road['id'])
+    for node,ids in rail_ends.items():
+        for a in sorted(ids):
+            for b in sorted(ids):
+                if a<b:rail_join(a,b,nodes[node],'endpoint')
+
     # Index endpoints once instead of scanning every road for every node.
     # Preserve original road/node/layer traversal order for legacy archives.
     endpoints={}
     for road in roads:
+        if road['kind']=='railway':continue
         for end,station in [('start',0),('end',road['_stations'][-1])]:
             endpoints.setdefault(road[end],{}).setdefault(layer_at_join(road,station),set()).add(road['id'])
     for name,p in nodes.items():
@@ -205,11 +225,32 @@ def build_junctions(roads,nodes,segments,grid,allow_footprint_joins=False):
                     if layer is None or layer!=other:
                         check_clearance(ids,p)
                         continue
+                    rail_a=roads[ids[0]]['kind']=='railway'
+                    rail_b=roads[ids[1]]['kind']=='railway'
+                    if rail_a or rail_b:
+                        if rail_a and rail_b and layer==0:
+                            rail_join(ids[0],ids[1],p,'crossing')
+                        # A crossing is not a drivable junction. Record the
+                        # level crossing and clear road kerbs/paint across it.
+                        if rail_a != rail_b and layer==0:
+                            rail_id,road_id=(ids[0],ids[1]) if rail_a else (ids[1],ids[0])
+                            rail,street=roads[rail_id],roads[road_id]
+                            rail_dir,road_dir=(unit(a['a'],a['b']),unit(b['a'],b['b'])) if rail_a else (unit(b['a'],b['b']),unit(a['a'],a['b']))
+                            sine=max(.2,abs(rail_dir[0]*road_dir[1]-rail_dir[1]*road_dir[0]))
+                            station=project(street,p)[1]
+                            walk=street.get('sidewalk_width_m',3.696) if street['kind'] in ('local','arterial') else 0
+                            half=(rail['width']*.5+walk+1)/sine
+                            street['marking_gaps'].append([max(0,station-half),min(street['_stations'][-1],station+half)])
+                            records=rail.setdefault('rail_crossings',[])
+                            if not any(x['road']==road_id and distance(x['p'],p)<1 for x in records):
+                                records.append(dict(p=list(p),road=road_id,direction=list(road_dir),width=street['width'],walk=walk))
+                        continue
                     crossings.append(dict(p=p,roads=ids))
                     event(p,ids,layer)
     # Match the editor's overlapping endpoint joins on flat custom roads.
     # Preserve the original exact tolerance for elevated roads.
     for road in roads:
+        if road['kind']=='railway':continue
         for p,station,inner in [(road['points'][0],0,road['points'][1]),
                                 (road['points'][-1],road['_stations'][-1],road['points'][-2])]:
             layer=layer_at_join(road,station)
@@ -220,7 +261,7 @@ def build_junctions(roads,nodes,segments,grid,allow_footprint_joins=False):
             for index in grid.get(key,[]):
                 seg=segments[index]
                 other=roads[seg['road']]
-                if seg['road']==road['id']:continue
+                if seg['road']==road['id'] or other['kind']=='railway':continue
                 gap,t=near(p,seg['a'],seg['b'])
                 if gap<.12 and join_layer(seg['road'],p)==layer:
                     ids.add(seg['road'])

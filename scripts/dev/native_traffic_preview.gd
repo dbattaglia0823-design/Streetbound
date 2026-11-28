@@ -73,7 +73,9 @@ static func build_data(base: Dictionary, source: Array, initial: Array, width_sc
 		for key in ["junctionStart","junctionEnd"]:
 			if item.has(key):road[key]=item[key]
 			else:road.erase(key)
-		if road.get("surface","")=="TRACK":road.kind="track"
+		if str(item.get("roadClass",""))=="railway":
+			road.kind="railway";road.surface="GRAVEL"
+		elif road.get("surface","")=="TRACK":road.kind="track"
 		if road.get("surface","") in ["CONCRETE","TRACK"]:road.surface="ASPHALT"
 		# Endpoint identity follows geometry, including new/reversed road joins.
 		for end in ["start","end"]:
