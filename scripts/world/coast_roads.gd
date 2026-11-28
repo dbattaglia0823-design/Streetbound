@@ -19,7 +19,13 @@ var junction_list: Array[Dictionary] = []
 func point(raw: Array) -> Vector2:
 	return (Vector2(float(raw[0]),float(raw[1]))-origin_m)*PPM
 func _ready() -> void:
-	material=preload("res://scripts/world/road_surface.tres")
+	if has_meta("road_layer") and int(get_meta("road_layer")) < 0:
+		# The tunnel is lit by its own fixtures, independent of daylight.
+		var interior_material := CanvasItemMaterial.new()
+		interior_material.light_mode = CanvasItemMaterial.LIGHT_MODE_UNSHADED
+		material = interior_material
+	else:
+		material=preload("res://scripts/world/road_surface.tres")
 
 func _offset(path: PackedVector2Array, amount: float) -> PackedVector2Array:
 	return Lanes.offset_path(path,amount)
@@ -279,15 +285,20 @@ func _roads(stage: int, batches: Array[Dictionary]) -> void:
 		var path: PackedVector2Array = batch.path
 		var r: Dictionary = batch.road
 		var width := float(r.width) * PPM
-		var layer := Elevation.artwork_layer(r)
-		var urban: bool = layer == 0 and r.kind in ["local", "arterial"] and not TrackKerbs.is_track(r)
+		var open_cut := Elevation.is_open_cut(r)
+		# Surface approaches use ordinary textured asphalt, not interior material.
+		var layer := 0 if open_cut and not has_meta("road_layer") else Elevation.artwork_layer(r)
+		var urban: bool = layer == 0 and not open_cut and r.kind in ["local", "arterial"] and not TrackKerbs.is_track(r)
 		var gravel: bool = r.surface in ["GRAVEL","DIRT"]
 		if stage == 0:
 			if Elevation.is_open_cut(r):
 				# Excavated ground is absent; the wider foundation is the
 				# exposed trench floor, not a painted-over terrain region.
 				draw_polyline(path,Color("625b50"),width+48.0,true)
-			if layer != 0:
+			if open_cut and layer==0:
+				draw_polyline(path,Color("777a70"),width+35,true)
+				draw_polyline(path,Color("96958a"),width+23,true)
+			elif layer != 0:
 				if layer > 0:
 					_deck_supports(path,width,float(batch.phase),layer)
 					var shadow := PackedVector2Array()
@@ -319,7 +330,7 @@ func _roads(stage: int, batches: Array[Dictionary]) -> void:
 				draw_polyline(path,Color("96958a"),width+23,true)
 		elif stage == 1:
 			if layer < 0:
-				draw_polyline(path,Color("333b42"),width,true)
+				draw_polyline(path,Color("505960"),width,true)
 				continue
 			draw_polyline(path,Color("8b6946") if r.surface=="DIRT" else Color("a1947d") if gravel else Color("58656c"),width,true)
 			if not gravel:
@@ -353,7 +364,7 @@ func _roads(stage: int, batches: Array[Dictionary]) -> void:
 							draw_polyline(_offset(section.path,
 								float(side) * (width * .5 - 7.0)),
 								PAINT_WHITE, 3.0 if r.kind=="arterial" else 2.4, true)
-				if Elevation.is_open_cut(r):
+				if open_cut and layer<0:
 					for side in [-1.0,1.0]:
 						var rim := _offset(visible_path,side*(width*.5+24.0))
 						draw_polyline(rim,Color("3d3933"),11.0,true)
@@ -366,8 +377,8 @@ func _roads(stage: int, batches: Array[Dictionary]) -> void:
 							# outer coping, lit inner face and continuous safety stripe.
 							var outer:=_offset(visible_path,side*(width*.5+17.0))
 							draw_polyline(outer,Color("202329"),25.0,true)
-							draw_polyline(outer,Color("77797a"),17.0,true)
-							draw_polyline(wall,Color("b4ada0"),7.0,true)
+							draw_polyline(outer,Color("8b8e8f"),17.0,true)
+							draw_polyline(wall,Color("d1c8b5"),7.0,true)
 						else:
 							draw_polyline(wall,Color("9aa8a8"),7.0,true)
 						if layer < 0 and r.kind!="alley":
@@ -377,6 +388,7 @@ func _roads(stage: int, batches: Array[Dictionary]) -> void:
 								for span in dash_spans(cursor,length,16.0,174.0):
 									var lamp_a:=wall[i-1].lerp(wall[i],float(span.from))
 									var lamp_b:=wall[i-1].lerp(wall[i],float(span.to))
+									draw_line(lamp_a,lamp_b,Color(.92,.71,.39,.22),23.0,true)
 									draw_line(lamp_a,lamp_b,Color("e7ba70"),9.0,true)
 									draw_line(lamp_a,lamp_b,Color("fff0c8"),3.0,true)
 								cursor += length
@@ -513,7 +525,7 @@ func _draw() -> void:
 		for p in j.polygon: polygon.append(point(p))
 		if int(j.get("road_layer",0))<0:
 			# Only the outside corners are walled: junction approaches stay open.
-			draw_colored_polygon(polygon,Color("333b42"))
+			draw_colored_polygon(polygon,Color("505960"))
 			if str(j.get("control",""))=="lane_transition":
 				_paint_lane_transition(j)
 			for curve in j.curbs:
@@ -521,8 +533,8 @@ func _draw() -> void:
 				for p in curve:wall_path.append(point(p))
 				if wall_path.size()<2:continue
 				draw_polyline(wall_path,Color("30343a"),26.0,true)
-				draw_polyline(wall_path,Color("77797a"),16.0,true)
-				draw_polyline(wall_path,Color("b4ada0"),5.0,true)
+				draw_polyline(wall_path,Color("8b8e8f"),16.0,true)
+				draw_polyline(wall_path,Color("d1c8b5"),5.0,true)
 			continue
 		# The baker provides only OUTSIDE corner fillets, never a line across
 		# a street approach. Extend each eligible corner into a sidewalk
@@ -586,11 +598,18 @@ func _paint_lane_transition(j: Dictionary) -> void:
 	var na:=Vector2(-da.y,da.x);var nb:=Vector2(-db.y,db.x)
 	var la:=Lanes.layout(ra);var lb:=Lanes.layout(rb)
 	var pa:=point(a.p);var pb:=point(b.p)
+	if bool(j.get("tunnel_continuation",false)):
+		pa+=da*PPM*.5
+		pb+=db*PPM*.5
 	var divider_a:=float(la.divider)*float(a.side)
 	var divider_b:=float(lb.divider)*float(b.side)
 	var center_a:=pa+na*divider_a*PPM
 	var center_b:=pb+nb*divider_b*PPM
-	draw_line(center_a,center_b,PAINT_YELLOW,3.0,true)
+	if bool(j.get("tunnel_continuation",false)) and ra.kind in ["highway","arterial","mountain"] and rb.kind in ["highway","arterial","mountain"] and int(la.reverse)>0 and int(lb.reverse)>0:
+		for stripe_side in [-1.0,1.0]:
+			draw_line(center_a+na*3.5*stripe_side,center_b-nb*3.5*stripe_side,PAINT_YELLOW,3.0,true)
+	else:
+		draw_line(center_a,center_b,PAINT_YELLOW,3.0,true)
 	for side in [-1,1]:
 		var count_a:=int(la.forward if side*int(a.side)>0 else la.reverse)
 		var count_b:=int(lb.forward if -side*int(b.side)>0 else lb.reverse)

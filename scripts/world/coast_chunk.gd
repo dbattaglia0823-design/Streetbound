@@ -375,7 +375,8 @@ func update_grade_visibility(layer: int, overhead: int) -> void:
 	for node in tunnel_art:
 		node.visible = int(node.get_meta("road_layer")) == layer
 		# Interior is composited above surface pavement but below the car.
-		node.z_index = 42 + int(node.render_stage)
+		node.z_as_relative = false
+		node.z_index = Elevation.UNDERGROUND_ROAD_Z + int(node.render_stage)
 
 
 func redraw_bridges() -> void:

@@ -108,6 +108,8 @@ func _run() -> void:
 		"A ground-level car cannot enter from the middle of a tunnel or overpass")
 	check(world.surface_at(Vector2(495,580)*20).name == "GRASS",
 		"A deck does not paint a second physical road at ground level")
+	check(world.visual_road_layer(7,-1)==0 and world.visual_road_layer(2,-1)==-1 and world.visual_road_layer(1,1)==1,
+		"Open cut remains outdoors; covered tunnel contact reveals the interior")
 	check(world.tunnel_portals.get(7) == false and world.tunnel_portals.size() == 1,
 		"Only the connected underground ramp end owns a portal")
 	check(world.tunnel_terrain_plans.size()==1 and world.tunnel_terrain_plans.has(7),
@@ -183,15 +185,47 @@ func _run() -> void:
 	car.global_position = Vector2(500,142)*20
 	car.rotation = PI
 	car.command = Vector4(1,0,0,0)
+	var saw_deep_open_cut:=false
+	var covered_hidden_on_approach:=true
 	for i in 1900:
 		await physics_frame
+		if car.road_contact_id()==7 and car.road_layer==-1 and car.position.y<245*20:
+			saw_deep_open_cut=true
+			covered_hidden_on_approach=covered_hidden_on_approach and world.viewed_road_layer==0
+			for tile_node in world.chunks.values():
+				for tunnel_node in tile_node.tunnel_art:
+					covered_hidden_on_approach=covered_hidden_on_approach and not tunnel_node.visible
 		if car.position.y > 410*20:break
+	check(saw_deep_open_cut and covered_hidden_on_approach,
+		"Covered road stays hidden even below the open ramp's physical layer boundary")
 	check(car.position.y > 410*20 and car.road_layer == -1 and is_equal_approx(car.elevation_m,-6.0),
 		"Tunnel supports travel beneath the same ground obstacle")
 	check(world.viewed_road_layer == -1,"The world reveals its tunnel art when the driver descends")
 	world.editor_render_only=false
 	world._update_underground_backdrop()
-	check(is_instance_valid(world.underground_backdrop) and world.underground_backdrop.visible and world.underground_backdrop.z_index==41 and world.underground_backdrop.color==Color.BLACK,"Underground backdrop hides the surface below interior art")
+	check(is_instance_valid(world.underground_backdrop) and world.underground_backdrop.visible and world.underground_backdrop.z_index==Elevation.UNDERGROUND_BACKDROP_Z and world.underground_backdrop.color==Elevation.UNDERGROUND_BACKDROP_COLOR,"Underground backdrop hides the surface below interior art")
+	var active_cell := Vector2i((car.global_position / 20.0 / world.chunk_m).floor())
+	var interior_chunk: Node2D = world.chunks.get(active_cell)
+	var visible_stages: Dictionary = {}
+	var ordered := true
+	var lit := true
+	if is_instance_valid(interior_chunk):
+		for item in interior_chunk.get("tunnel_art"):
+			var art := item as Node2D
+			if not art.visible:continue
+			visible_stages[int(art.get("render_stage"))] = true
+			ordered = ordered and not art.z_as_relative and art.z_index > world.underground_backdrop.z_index and art.z_index < car.z_index
+			var ink := art.material as CanvasItemMaterial
+			lit = lit and ink != null and ink.light_mode == CanvasItemMaterial.LIGHT_MODE_UNSHADED
+	check(is_instance_valid(interior_chunk) and interior_chunk.z_index == -6 and visible_stages.has(0) and visible_stages.has(1) and visible_stages.has(2) and visible_stages.has(3) and ordered,
+		"All tunnel passes render above the absolute backdrop and below the car despite chunk offset")
+	check(lit and not visible_stages.is_empty(),"Tunnel pavement and walls stay lit independently of daylight")
+	var tunnel_traffic := TrafficCar.new()
+	root.add_child(tunnel_traffic)
+	tunnel_traffic.set_lane_grade(world,2,-6.0,true)
+	check(tunnel_traffic.visible and tunnel_traffic.z_index > Elevation.UNDERGROUND_ROAD_Z + 3,
+		"Underground traffic bodies render above all tunnel passes")
+	tunnel_traffic.free()
 	world.editor_render_only=true
 	world._update_underground_backdrop()
 	check(not world.underground_backdrop.visible,"Editor overview is never blacked out")

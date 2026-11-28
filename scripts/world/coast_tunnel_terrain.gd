@@ -165,8 +165,13 @@ func _portal(plan: Dictionary) -> void:
 	var b := m-d*.25+n*(rim+.9)
 	var c := m-d*4.8+n*(rim+2.0)
 	var e := m-d*4.8-n*(rim+2.0)
-	if _surface_clear(c) and _surface_clear(e) and _surface_clear((c+e)*.5):
+	if _surface_clear(c) and _surface_clear(e) and _surface_clear((c+e)*.5) and _surface_clear((a+b)*.5):
 		_polygon(PackedVector2Array([a,b,c,e]),PackedColorArray([roof.darkened(.22),roof.darkened(.22),Color(roof,0),Color(roof,0)]))
+		# Solid terrain brow marks the covered side while the ramp stays open.
+		var roof_front:=m-d*1.05
+		var roof_back:=m-d*3.5
+		_polygon(PackedVector2Array([roof_front-n*rim,roof_front+n*rim,roof_back+n*(rim+.7),roof_back-n*(rim+.7)]),
+			PackedColorArray([roof.darkened(.16),roof.darkened(.16),roof,roof]))
 	# Depth cue across the descending pavement. The surface-only artwork
 	# stays under the driver and disappears behind the underground blackout.
 	_polygon(PackedVector2Array([m-n*half,m+n*half,m+d*5.0+n*half,m+d*5.0-n*half]),
