@@ -1,6 +1,7 @@
 extends CanvasLayer
 ## Single-player vehicle condition and fuel. Repairs are location-based:
-## garages restore 100% free; gas stations repair to 50% for a small fee.
+## Accessible garages automatically restore health and fuel for free;
+## gas stations repair to 50% for a small fee.
 ## Real fuel is independent from nitrous. No R-key refuel/repair exploits.
 const DamageState = preload("res://scripts/vehicle/vehicle_damage.gd")
 const FuelState = preload("res://scripts/vehicle/vehicle_fuel.gd")
@@ -9,6 +10,9 @@ const FuelGauges = preload("res://scripts/ui/vehicle_resource_gauges.gd")
 const HudStyle = preload("res://scripts/ui/driving_hud.gd")
 const DamageSmoke = preload("res://scripts/visual/engine_damage_smoke.gd")
 const Catalog = preload("res://scripts/vehicle/player_vehicle_catalog.gd")
+const MarkerRules = preload("res://scripts/world/authored_marker_rules.gd")
+const ObjectiveLayer = preload("res://scripts/world/objective_road_layer.gd")
+const InteractionSpeed = preload("res://scripts/world/interaction_speed.gd")
 const RESOURCE_PATH := "user://streetbound_vehicle_resources.cfg"
 const GAS_PRICE_PER_LITRE := 1.25
 const CHARGE_PRICE_PER_UNIT := 0.3
@@ -38,6 +42,7 @@ var _save_clock := 0.0
 var _low_fuel_warning := false
 var _last_config_hp := -1
 var _last_engine_shield := 1.0
+var _serviced_garage_visit := ""
 
 func _ready() -> void:
 	layer = 4
@@ -185,32 +190,74 @@ func _show_notice(value: String) -> void:
 	notice = value
 	notice_remaining = 3.0
 
+func _accessible_garage_at() -> String:
+	if not is_instance_valid(player) or not InteractionSpeed.allowed(player.linear_velocity.length()):
+		return ""
+	if not ObjectiveLayer.matches(player,0):
+		return ""
+	if is_instance_valid(police) and int(police.get("wanted_level")) > 0:
+		return ""
+	if is_instance_valid(authored_markers) and authored_markers.is_inside_tree() and authored_markers.has_method("_is_busy") and bool(authored_markers.call("_is_busy")):
+		return ""
+	if is_instance_valid(garage) and garage.has_method("can_switch") and bool(garage.call("can_switch")):
+		return "builtin:laurel"
+	if is_instance_valid(authored_markers):
+		var raw: Variant = authored_markers.get("markers")
+		var world_id := str(authored_markers.get("world_id"))
+		if raw is Array:
+			for marker in raw:
+				if not marker is Dictionary or str(marker.get("type","")) != "garage":continue
+				if not bool(marker.get("properties",{}).get("enabled",true)) or not MarkerRules.unlocked(marker,economy,world_id):continue
+				if not marker.has("x") or not marker.has("y"):continue
+				if not ObjectiveLayer.matches(player,ObjectiveLayer.marker_layer(marker)):continue
+				var pos := Vector2(float(marker.x),float(marker.y))*20.0
+				if player.global_position.distance_to(pos) <= MarkerRules.interaction_radius_m(marker)*20.0:
+					return "marker:"+world_id+":"+str(marker.get("id",marker.get("name","garage")))
+	return ""
+
+
 func _location_type() -> String:
+	if not _accessible_garage_at().is_empty():return "garage"
 	if not is_instance_valid(player) or player.linear_velocity.length() > 1.0:
 		return ""
 	if is_instance_valid(police) and int(police.get("wanted_level")) > 0:
 		return ""
-	var at_garage: bool = is_instance_valid(garage) and garage.has_method("can_switch") and bool(garage.call("can_switch"))
-	var at_station := false
 	if is_instance_valid(authored_markers):
 		var raw: Variant = authored_markers.get("markers")
 		if raw is Array:
 			for marker in raw:
-				if not marker is Dictionary or str(marker.get("type", "")) not in ["garage", "fuel"]:
-					continue
-				if authored_markers.has_method("_enabled") and not bool(authored_markers.call("_enabled", marker)):
-					continue
-				if not marker.has("x") or not marker.has("y"):
-					continue
-				var position_m := Vector2(float(marker.x), float(marker.y))
-				var radius_m := clampf(float(marker.get("properties", {}).get("radius_m", 12.0)), 4.0, 50.0)
-				if player.global_position.distance_to(position_m * 20.0) > radius_m * 20.0:
-					continue
-				if str(marker.type) == "garage":
-					at_garage = true
-				elif str(marker.type) == "fuel":
-					at_station = true
-	return ServiceRules.service_type(at_garage, at_station)
+				if not marker is Dictionary or str(marker.get("type","")) != "fuel":continue
+				if authored_markers.has_method("_enabled") and not bool(authored_markers.call("_enabled",marker)):continue
+				if not marker.has("x") or not marker.has("y"):continue
+				if not ObjectiveLayer.matches(player,ObjectiveLayer.marker_layer(marker)):continue
+				var pos := Vector2(float(marker.x),float(marker.y))*20.0
+				if player.global_position.distance_to(pos)<=MarkerRules.interaction_radius_m(marker)*20.0:return "station"
+	return ""
+
+
+func _full_garage_service() -> bool:
+	if damage.integrity >= 100.0 and fuel.fraction() >= 0.9999:
+		return false
+	damage.repair()
+	fuel.refill()
+	_low_fuel_warning = false
+	_apply_drive_condition()
+	_update_gauges()
+	_save_resources()
+	_show_notice("GARAGE / REPAIRED & REFUELLED FREE")
+	return true
+
+
+func _auto_service_garage() -> void:
+	var location := _accessible_garage_at()
+	if location.is_empty():
+		_serviced_garage_visit = ""
+		return
+	var visit := location + ":" + current_car_id
+	if visit == _serviced_garage_visit:return
+	_serviced_garage_visit = visit
+	_full_garage_service()
+
 
 func _can_tow() -> bool:
 	return is_instance_valid(player) and (damage.is_disabled() or fuel.empty()) and (
@@ -268,13 +315,7 @@ func try_repair() -> bool:
 	_sync_car()
 	var service := _location_type()
 	if service == "garage":
-		if damage.integrity >= 100.0:
-			# A full-health car that has run dry at its garage must still
-			# have a recovery route if no fuel pump is available there.
-			return _try_tow() if _can_tow() else false
-		repair_full()
-		_show_notice("GARAGE / FULL REPAIR FREE")
-		return true
+		return _full_garage_service()
 	if service == "station":
 		var provider: Node=player.surface_provider
 		if is_instance_valid(provider) and provider.has_method("business_open") and not bool(provider.call("business_open","workshop")):
@@ -314,7 +355,9 @@ func try_refuel() -> bool:
 	if not is_instance_valid(economy):
 		return false
 	_sync_car()
-	if _location_type() != "station":
+	var location := _location_type()
+	if location == "garage":return _full_garage_service()
+	if location != "station":
 		return false
 	if fuel.fraction() >= 0.9999:
 		_show_notice("TANK ALREADY FULL")
@@ -371,6 +414,7 @@ func _physics_process(dt: float) -> void:
 		if fuel.fraction() < 0.15 and not _low_fuel_warning:
 			_low_fuel_warning = true
 			_show_notice("LOW %s" % ("CHARGE" if fuel.electric else "FUEL"))
+	_auto_service_garage()
 	_save_clock += dt
 	if _save_clock >= 5.0:
 		_save_clock = 0.0
@@ -388,8 +432,8 @@ func _process(dt: float) -> void:
 		messages.append("ENGINE DISABLED")
 	elif fuel.empty():
 		messages.append("OUT OF %s" % ("CHARGE" if fuel.electric else "FUEL"))
-	if service == "garage" and damage.integrity < 100.0:
-		messages.append("[K] FREE FULL REPAIR")
+	if service == "garage" and (damage.integrity < 100.0 or fuel.fraction() < 0.99):
+		messages.append("GARAGE / FREE REPAIR & REFUEL")
 	elif service == "station" and damage.integrity < ServiceRules.STATION_REPAIR_LIMIT:
 		var provider: Node=player.surface_provider
 		if is_instance_valid(provider) and provider.has_method("business_open") and not bool(provider.call("business_open","workshop")):
