@@ -158,17 +158,17 @@ func run() -> void:
 		{"type":"player_spawn","id":"home","x":0,"y":0,"properties":{}}]
 	check("arrest_spawn_uses_enabled_station_only",Police.arrest_spawn(markers,Vector2.ZERO).get("id")=="hq-a")
 	check("arrest_spawn_fallback_when_absent",Police.arrest_spawn([],Vector2.ZERO).is_empty())
-	var patrol := preload("res://scripts/world/traffic_car.gd").new()
-	var pool := Police.vehicle_pool(1)
-	if not pool.is_empty():
-		patrol.patrol_model=pool[0]
-		root.add_child(patrol)
-		check("patrol_uses_catalog_health",int(patrol.patrol_damage.get("max_health_points"))==int(pool[0].max_health_points))
-		var before_hp: float=patrol.patrol_damage.call("current_health_points")
-		check("patrol_takes_collision_damage",patrol.damage_patrol(22.0)>0.0 and float(patrol.patrol_damage.call("current_health_points"))<before_hp)
-		patrol.patrol_damage.set("integrity",0.0)
-		check("destroyed_patrol_cannot_drive",patrol.patrol_disabled() and patrol.patrol_drive_fraction()==0.0)
-	patrol.free()
+	var health_patrol := preload("res://scripts/world/traffic_car.gd").new()
+	var health_pool := Police.vehicle_pool(1)
+	if not health_pool.is_empty():
+		health_patrol.patrol_model=health_pool[0]
+		root.add_child(health_patrol)
+		check("patrol_uses_catalog_health",int(health_patrol.patrol_damage.get("max_health_points"))==int(health_pool[0].max_health_points))
+		var before_hp: float=health_patrol.patrol_damage.call("current_health_points")
+		check("patrol_takes_collision_damage",health_patrol.damage_patrol(22.0)>0.0 and float(health_patrol.patrol_damage.call("current_health_points"))<before_hp)
+		health_patrol.patrol_damage.set("integrity",0.0)
+		check("destroyed_patrol_cannot_drive",health_patrol.patrol_disabled() and health_patrol.patrol_drive_fraction()==0.0)
+	health_patrol.free()
 	var ring: Array[Vector2]=[
 		Tactics.containment_target(Vector2.ZERO,Vector2.RIGHT,"pursuer"),
 		Tactics.containment_target(Vector2.ZERO,Vector2.RIGHT,"intercept"),
