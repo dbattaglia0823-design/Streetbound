@@ -52,6 +52,11 @@ var last_seen_road_layer := 0
 var roadblock_position_m := Vector2.INF
 var roadblock_reference_m := Vector2.INF
 var containment_seconds := 0.0
+var arrest_seconds := 0.0
+var arrest_panel: PanelContainer
+var arrest_label: Label
+var arrest_meter: ProgressBar
+var last_arrest_fee := 0
 var bust_timer := 0.0
 var bust_reason := ""
 var race_active_ids: Dictionary = {}
@@ -102,6 +107,22 @@ func _ready() -> void:
 		wanted_stars = HudStyle.status_text(col,"",22,Color("#ed796c"))
 		readout = HudStyle.status_text(col,"",13,Color("#eaf2e8"))
 		pursuit_meter = HudStyle.status_bar(col,Color("#ed796c"))
+		var arrest_canvas := CanvasLayer.new()
+		arrest_canvas.layer = 9
+		add_child(arrest_canvas)
+		arrest_panel = HudStyle.status_card(arrest_canvas,Color("#ed796c"))
+		arrest_panel.name = "ArrestProgress"
+		arrest_panel.set_anchors_and_offsets_preset(Control.PRESET_CENTER_TOP)
+		arrest_panel.offset_left = -165.0
+		arrest_panel.offset_right = 165.0
+		arrest_panel.offset_top = 84.0
+		arrest_panel.offset_bottom = 150.0
+		var arrest_col := VBoxContainer.new()
+		arrest_panel.add_child(arrest_col)
+		arrest_label = HudStyle.status_text(arrest_col,"ARRESTING",18,Color("#ff8b7a"))
+		arrest_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		arrest_meter = HudStyle.status_bar(arrest_col,Color("#ed796c"))
+		arrest_meter.custom_minimum_size.y = 10.0
 	# Heat originates from race and crime controllers; no player debug shortcut.
 
 func set_shared_target(target: VehicleController2D) -> bool:
@@ -370,11 +391,6 @@ func _attach_responder(model: Dictionary, pose: Transform2D, speed_mps: float = 
 	car.add_child(smoke)
 	car.damage_contact.connect(_on_officer_impact.bind(car, health, smoke))
 	EmergencyEffects.attach(car, model)
-	var identifier := Label.new()
-	identifier.text = "POLICE"
-	identifier.position = Vector2(-27,-61)
-	identifier.add_theme_font_size_override("font_size",12)
-	car.add_child(identifier)
 	var profile: Dictionary = Tactics.profile(wanted_level)
 	var ai := Node.new()
 	ai.set_script(DriverScript)
@@ -394,7 +410,7 @@ func _attach_responder(model: Dictionary, pose: Transform2D, speed_mps: float = 
 		elif role == "roadblock" and has_block:
 			role = "intercept"
 	units.append({"car":car,"driver":ai,"role":role,"blocking":false,
-		"label":identifier,"damage":health,"model_id":model["id"],"serial":_unit_serial})
+		"damage":health,"model_id":model["id"],"serial":_unit_serial})
 	_refresh_unit_route(units.size()-1)
 	return true
 
@@ -407,7 +423,7 @@ func _try_recruit_patrol(node: Node2D, direct_contact: bool = false) -> bool:
 	if patrol == null:
 		return false
 	var model: Dictionary = patrol.get("patrol_model")
-	if model.is_empty():
+	if model.is_empty() or bool(patrol.call("patrol_disabled")):
 		return false
 	# A directly struck officer has witnessed the offence. Neither impact
 	# recovery nor its model's reinforcement tier may prevent it responding.
@@ -431,6 +447,14 @@ func _try_recruit_patrol(node: Node2D, direct_contact: bool = false) -> bool:
 	# Maintain the post-impact pose and momentum. Remove the ambient agent
 	# immediately so lane recovery cannot move it or leave a duplicate body.
 	var responder: VehicleController2D=units[-1]["car"]
+	var state: RefCounted = units[-1]["damage"]
+	var prior: RefCounted = patrol.get("patrol_damage")
+	if prior!=null:
+		state.set("integrity",prior.get("integrity"))
+		state.set("last_impact_at",prior.get("last_impact_at"))
+		responder.damage_drive_fraction = float(state.call("drive_fraction"))
+		var smoke := responder.get_node_or_null("EngineDamageSmoke")
+		if smoke!=null:smoke.call("set_health_percentage",state.call("health_percentage"))
 	responder.linear_velocity=(Vector2.UP.rotated(pose.get_rotation())*speed+recoil/PPM).limit_length(35.0)
 	responder.velocity=responder.linear_velocity*PPM
 	responder.longitudinal_speed=responder.linear_velocity.dot(Vector2.UP.rotated(pose.get_rotation()))
@@ -620,6 +644,7 @@ func start_pursuit(level: int = 1, struck_patrol: Node2D = null) -> bool:
 	dispatch_retry_clock = DISPATCH_RETRY_SECONDS
 	search_round = 0
 	containment_seconds = 0.0
+	arrest_seconds = 0.0
 	route_clock = 0.0
 	next_unit = 0
 	roadblock_position_m = Vector2.INF
@@ -652,6 +677,7 @@ func _escape() -> void:
 	wanted_level = 0
 	phase = "clear"
 	containment_seconds = 0.0
+	arrest_seconds = 0.0
 	search_clock = 0.0
 	lost_sight_clock = 0.0
 	dispatch_clock = 0.0
@@ -677,25 +703,59 @@ func _bust(reason: String) -> void:
 			entry["driver"].call("stop")
 	player.damage_drive_fraction = 0.0
 
+# Nearest enabled authored HQ spawn. Legacy maps fall back to their normal
+# spawn, not a fabricated station position. Rotation is authored in degrees.
+static func arrest_spawn(markers: Array, at_m: Vector2) -> Dictionary:
+	var result: Dictionary = {}
+	var nearest := INF
+	for entry in markers:
+		if not entry is Dictionary:continue
+		var marker: Dictionary=entry.get("marker",entry)
+		if str(marker.get("type",""))!="arrested_spawn":continue
+		var props: Dictionary=marker.get("properties",{})
+		if not bool(props.get("enabled",true)) or int(props.get("road_layer",0))!=0:continue
+		if not marker.has("x") or not marker.has("y"):continue
+		var pos := Vector2(float(marker.x),float(marker.y))
+		if not pos.is_finite():continue
+		var distance := at_m.distance_squared_to(pos)
+		if distance<nearest:
+			nearest=distance
+			result=marker
+	return result
+
 func _recover_busted() -> void:
 	var prior_level := wanted_level
 	wanted_level = 0
 	phase = "clear"
 	_despawn_units()
+	last_arrest_fee=0
 	if is_instance_valid(economy):
 		var fee := mini(int(economy.balance),1500*prior_level)
 		if fee > 0:
 			economy.balance -= fee
 			if economy.save():
+				last_arrest_fee=fee
 				economy.changed.emit()
 			else:
 				economy.balance += fee
+	var station: Dictionary={}
+	if not shared_session and is_instance_valid(world):
+		var archive: Dictionary=world.get("data")
+		station=arrest_spawn(archive.get("editor_markers",[]),player.global_position/PPM)
 	player.reset_vehicle()
+	if not station.is_empty():
+		player.global_position=Vector2(float(station.x),float(station.y))*PPM
+		player.global_rotation=deg_to_rad(float(station.get("rotation",0.0)))
+		if world.has_method("stream_at"):world.call("stream_at",player.global_position)
+		player.reset_physics_interpolation()
+	message="ARRESTED / FINE $%d"%last_arrest_fee
+	message_timer=4.0
 	if shared_session:
 		player.damage_drive_fraction = 1.0
 	if is_instance_valid(damage_service):
 		damage_service.impound_recovery()
 	containment_seconds = 0.0
+	arrest_seconds = 0.0
 	search_clock = 0.0
 	lost_sight_clock = 0.0
 	dispatch_clock = 0.0
@@ -723,6 +783,7 @@ func _update_search_state(dt: float, seen: bool) -> void:
 			search_clock = 0.0
 			search_round = 0
 			containment_seconds = 0.0
+			arrest_seconds = 0.0
 			route_clock = 0.0
 		if phase == "search":
 			search_clock += dt
@@ -744,6 +805,7 @@ func _physics_process(dt: float) -> void:
 		return
 	_advance_replacements(dt)
 	_remove_destroyed_units()
+	if units.is_empty():arrest_seconds=0.0
 	pit_cooldown = maxf(0.0, pit_cooldown-dt)
 	if units.is_empty() and not replacement_timers.is_empty() and available_slots() <= 0:
 		phase = "dispatch"
@@ -792,6 +854,7 @@ func _physics_process(dt: float) -> void:
 		next_unit = (next_unit+1)%units.size()
 	var officers: Array[Vector2] = []
 	var nearest := INF
+	var arrest_near := false
 	for index in units.size():
 		var entry: Dictionary=units[index]
 		var officer: VehicleController2D=entry["car"]
@@ -805,6 +868,9 @@ func _physics_process(dt: float) -> void:
 		if absf(officer.elevation_m-player.elevation_m)<=1.2:
 			nearest = minf(nearest,distance_m)
 			officers.append(officer.global_position/PPM)
+			if distance_m<=Containment.ARREST_RADIUS_M:
+				var ray:=PhysicsRayQueryParameters2D.create(officer.global_position,player.global_position,officer.collision_mask,[officer.get_rid(),player.get_rid()])
+				arrest_near=arrest_near or get_world_2d().direct_space_state.intersect_ray(ray).is_empty()
 		if phase == "chase" and str(entry.get("role",""))=="roadblock" and \
 				roadblock_position_m.is_finite():
 			var to_block:=officer.global_position.distance_to(roadblock_position_m*PPM)/PPM
@@ -824,17 +890,23 @@ func _physics_process(dt: float) -> void:
 			maxf(player.command.x,player.command.y),officers)
 	else:
 		containment_seconds = 0.0
-	if Containment.is_busted(containment_seconds):
-		_bust("BOXED IN")
+	arrest_seconds = 0.0
+	if shared_session:
+		if Containment.is_busted(containment_seconds):_bust("BOXED IN")
 		return
-	# A disabled vehicle is only captured when police physically reach it
-	# and actually see it, rather than through a map-wide psychic arrest.
-	if seen and nearest <= 24.0 and is_instance_valid(damage_service) and \
-			bool(damage_service.get("damage").call("is_disabled")):
-		_bust("VEHICLE DISABLED")
+	# One close, operational officer can arrest a stopped suspect; boxing
+	# in accelerates the same visible countdown. Moving away drains it.
+	arrest_seconds=Containment.arrest_progress(arrest_seconds,dt,phase=="chase" and seen and arrest_near,player.linear_velocity.length(),containment_seconds>0.0)
+	if arrest_seconds>=Containment.ARREST_SECONDS:
+		_bust("ARRESTED")
 
 func _process(dt: float) -> void:
 	message_timer = maxf(0.0,message_timer-dt)
+	if is_instance_valid(arrest_panel):
+		arrest_panel.visible = (wanted_level>0 and (arrest_seconds>0.0 or bust_timer>0.0)) or (wanted_level==0 and message_timer>0.0 and message.begins_with("ARRESTED"))
+		arrest_label.text = message if wanted_level==0 else ("ARRESTED" if bust_timer>0.0 else "ARRESTING")
+		arrest_meter.visible = wanted_level>0
+		arrest_meter.value = 100.0 if bust_timer>0.0 else arrest_seconds/Containment.ARREST_SECONDS*100.0
 	if not is_instance_valid(readout):
 		return
 	pursuit_panel.visible = wanted_level>0
@@ -854,7 +926,7 @@ func _process(dt: float) -> void:
 		pursuit_meter.value = clampf(search_clock/duration*100.0,0.0,100.0)
 	else:
 		readout.text = "PURSUIT ACTIVE  /  %d RESPONDERS" % units.size()
-		if containment_seconds>0.0:
+		if shared_session and containment_seconds>0.0:
 			readout.text += "\nBOXED IN  /  BREAK FREE"
 			pursuit_meter.visible = true
 			pursuit_meter.value = clampf(containment_seconds/Containment.CAPTURE_SECONDS*100.0,0.0,100.0)

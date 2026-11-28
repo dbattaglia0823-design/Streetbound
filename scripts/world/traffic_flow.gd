@@ -837,6 +837,10 @@ func _tick_agent(index: int,dt: float) -> bool:
 	if node.global_position.distance_to(player.global_position) > PPM * 530.0 and \
 			not _visible_to_any_player(node.global_position):
 		return false
+	if node.has_method("patrol_disabled") and bool(node.call("patrol_disabled")):
+		agent.speed=0.0
+		node.set("brake_lights_on",true)
+		return true
 	if bool(node.get("recovering")):
 		if node.has_method("refresh_grade_visibility"): node.call("refresh_grade_visibility")
 		node.set("brake_lights_on",true)
@@ -845,6 +849,7 @@ func _tick_agent(index: int,dt: float) -> bool:
 	var previous_edge := int(agent.edge)
 	var remaining := float(edge.length_px)-float(agent.progress)
 	var desired := minf(float(edge.speed_px),float(agent.cruise))
+	if node.has_method("patrol_drive_fraction"):desired*=float(node.call("patrol_drive_fraction"))
 	if int(edge.road)==event_closed_road:desired=minf(desired,PPM*8.0)
 	var zone_speed:=float(_gameplay_zone(node.global_position).get("speed",0))
 	if zone_speed>0:desired=minf(desired,zone_speed/3.6*PPM)

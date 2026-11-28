@@ -3,7 +3,7 @@ import math
 import re
 
 KINDS={'player_spawn','home','garage','dealership','mission','fast_travel',
-       'traffic_spawn','fuel','checkpoint','race_start','finish','custom',
+       'traffic_spawn','arrested_spawn','fuel','checkpoint','race_start','finish','custom',
        'contract','contract_dropoff','contract_contact','robbery_target'}
 
 def validate_markers(markers,races,dealers,width,height):

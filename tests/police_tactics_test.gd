@@ -149,6 +149,9 @@ func run() -> void:
 		not Tactics.visible(30.0,5,true) and Tactics.visible(30.0,1,false))
 	check("out_of_visual_range_is_not_live_tracking",
 		not Tactics.visible(170.0,5,false))
+	check("solo_arrest_fills_only_when_near_and_stopped",Containment.arrest_progress(0.0,5.0,true,0.0)==Containment.ARREST_SECONDS)
+	check("arrest_progress_drains_when_driving_away",Containment.arrest_progress(3.0,1.0,true,5.0)==1.0)
+	check("arrest_requires_close_visible_officer",Containment.arrest_progress(0.0,5.0,false,0.0)==0.0)
 	var ring: Array[Vector2]=[
 		Tactics.containment_target(Vector2.ZERO,Vector2.RIGHT,"pursuer"),
 		Tactics.containment_target(Vector2.ZERO,Vector2.RIGHT,"intercept"),

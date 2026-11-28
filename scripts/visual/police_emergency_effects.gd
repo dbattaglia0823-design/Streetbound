@@ -1,7 +1,7 @@
 extends Node2D
 ## Local, cosmetic roof strobes and a synthesized positional siren.
 # The siren should cut through the engine mix without drowning it out.
-const SIREN_VOLUME_DB := -12.0
+const SIREN_VOLUME_DB := -13.5
 const SIREN_MUTED_VOLUME_DB := -80.0
 const SIREN_RANGE_PX := 20.0 * 220.0
 const SIREN_ATTENUATION := 0.7

@@ -9,6 +9,7 @@ static var _patrol_models: Array[Dictionary] = []
 static var _patrol_catalog_loaded := false
 const Locator=preload("res://scripts/world/asset_locator.gd")
 const Elevation = preload("res://scripts/world/road_elevation.gd")
+const DamageState = preload("res://scripts/vehicle/vehicle_damage.gd")
 const Lights = preload("res://scripts/visual/vehicle_lights.gd")
 const Slipstream = preload("res://scripts/visual/driving_slipstream.gd")
 # Keep existing model slots stable for seeded parked cars and moving traffic.
@@ -33,6 +34,7 @@ var accent_color := Color("e4d5b9")
 var model_index := 0
 # Separate from civilian slots so parked-car seeding never produces police.
 var patrol_model: Dictionary = {}
+var patrol_damage: RefCounted
 # Moving traffic is 10% larger in world units; the existing sprite-fit,
 # collision capsule, fallback art and ground shadow all follow these dimensions.
 const TRAFFIC_SIZE_MULTIPLIER := 1.10
@@ -74,6 +76,8 @@ func _ready() -> void:
 		length_px = float(patrol_model["length_m"]) * PPM
 		width_px = float(patrol_model["width_m"]) * PPM
 		add_to_group("police_patrol")
+		patrol_damage=DamageState.new()
+		patrol_damage.set("max_health_points",maxi(1,int(patrol_model.get("max_health_points",2000))))
 	# Player layer=2/mask=1; world obstacles layer=1. Traffic collides with
 	# both, and the player can push it instead of driving through a sprite.
 	collision_layer = 1
@@ -209,6 +213,18 @@ static func _visible_alpha_bounds(image: Image) -> Rect2i:
 	return Rect2i(x0,y0,maxi(1,x1-x0),maxi(1,y1-y0))
 
 
+func patrol_disabled() -> bool:
+	return patrol_damage!=null and bool(patrol_damage.call("is_disabled"))
+
+func patrol_drive_fraction() -> float:
+	return float(patrol_damage.call("drive_fraction")) if patrol_damage!=null else 1.0
+
+func damage_patrol(speed_mps: float) -> float:
+	if patrol_damage==null:return 0.0
+	var applied: float=patrol_damage.call("register_impact",speed_mps,Time.get_ticks_msec()/1000.0)
+	if applied>0.0:DamageState.show_damage_number(self,applied,true)
+	return applied
+
 func receive_impact(impulse_px_per_sec: Vector2) -> void:
 	if impulse_px_per_sec.length_squared() < 1.0:
 		return
@@ -262,6 +278,12 @@ func move_traffic(motion_px: Vector2, dt: float) -> KinematicCollision2D:
 		(PPM * maxf(dt,.0001)))
 	if hit:
 		var other: Object = hit.get_collider()
+		if patrol_damage!=null:
+			var other_velocity := Vector2.ZERO
+			if other is VehicleController2D:other_velocity=other.linear_velocity
+			elif other is CharacterBody2D and other.is_in_group("traffic_vehicle"):
+				other_velocity=Vector2.UP.rotated(other.rotation)*float(other.get("motion_speed_mps"))
+			damage_patrol(maxf(0.0,-(motion/(PPM*maxf(dt,.0001))-other_velocity).dot(hit.get_normal())))
 		var dynamic_blocker := false
 		if other is Node:
 			dynamic_blocker = other.is_in_group("traffic_vehicle") or other is VehicleController2D
