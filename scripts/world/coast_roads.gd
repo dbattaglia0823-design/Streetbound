@@ -410,6 +410,11 @@ func _roads(stage: int, batches: Array[Dictionary]) -> void:
 				draw_polyline(path,Color("777a70"),width+35,true)
 				draw_polyline(path,Color("96958a"),width+23,true)
 		elif stage == 1:
+			if r.has("bend_gaps"):
+				for section in Clip.parts(path,float(batch.phase),r.bend_gaps):
+					draw_polyline(section.path,Color("58656c"),width,true)
+					if not miniature_detail:_road_wear(section.path,r,width,float(section.phase))
+				continue
 			if layer < 0:
 				draw_polyline(path,Color("505960"),width,true)
 				continue
@@ -583,10 +588,14 @@ func _junction_sidewalk_foundations() -> void:
 			for p in j.curbs[i]: corner.append(point(p))
 			if corner.size() < 2:
 				continue
-			draw_polyline(corner, Walkways.SIDEWALK_EDGE,
-				corner_width * 2.0 + 21.0, true)
-			draw_polyline(corner, Walkways.SIDEWALK_BASE,
-				corner_width * 2.0 + 3.0, true)
+			# Extend to the clipped straight sidewalks. The pavement pass
+			# masks the inside half, leaving the same width as the road.
+			var lead := (corner[0]-corner[1]).normalized()
+			var trail := (corner[-1]-corner[-2]).normalized()
+			corner.insert(0,corner[0]+lead*16.0)
+			corner.append(corner[-1]+trail*16.0)
+			draw_polyline(corner, Walkways.SIDEWALK_EDGE,corner_width*2.0+8.0,true)
+			draw_polyline(corner, Walkways.SIDEWALK_BASE,corner_width*2.0+2.0,true)
 
 
 func _draw() -> void:
@@ -648,6 +657,11 @@ func _draw() -> void:
 				draw_polyline(wall_path,Color("d1c8b5"),5.0,true)
 			continue
 		draw_colored_polygon(polygon,Color("58656c"))
+		if bool(j.get("continuous_bend",false)):
+			var bend := PackedVector2Array()
+			for p in j.get("bend_path",[]):bend.append(point(p))
+			var main: Dictionary=world.data.roads[int(j.approaches[0].road)]
+			paint_lane_lines(self,bend,main,float(main.width)*PPM,0.0,true)
 		if str(j.get("control",""))=="lane_transition":
 			_paint_lane_transition(j)
 		if str(j.get("control",""))=="merge" or bool(j.get("street_access",false)):

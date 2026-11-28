@@ -70,7 +70,7 @@ static func build_data(base: Dictionary, source: Array, initial: Array, width_sc
 				"width":float(item.width)/width_scale*float(base.get("road_width_scale",1.0)),
 				"lanes":int(item.lanes),"surface":str(item.surface).to_upper(),
 				"kind":{"city":"local","country":"rural","service":"driveway"}.get(str(item.roadClass),str(item.roadClass))}
-		for key in ["junctionStart","junctionEnd"]:
+		for key in ["junctionStart","junctionEnd","junctionStyle","elevation","sidewalkWidth"]:
 			if item.has(key):road[key]=item[key]
 			else:road.erase(key)
 		if str(item.get("roadClass",""))=="railway":
@@ -160,12 +160,16 @@ static func _junctions(roads: Array) -> Array:
 	for event in events:
 		var center: Vector2=event.point
 		var arms: Array=[]
+		var end_join: bool=event.roads.size()==2
+		for identity in event.roads:
+			var candidate: Dictionary=roads[int(identity)]
+			if minf(center.distance_to(_point(candidate.points[0])),center.distance_to(_point(candidate.points[-1])))>maxf(1.0,minf(4.0,float(candidate.width)*.25)):end_join=false
 		for identity in event.roads:
 			var road: Dictionary=roads[int(identity)]
 			var station:=_project(road,center)
 			for side in [-1,1]:
 				var available: float=station if side<0 else float(road._stations[-1])-station
-				if available<.5:continue
+				if available<.5 or (end_join and available<=maxf(1.0,minf(4.0,float(road.width)*.25))):continue
 				arms.append({"road":int(identity),"side":side,"origin":station,"available":available,
 					"direction":(_sample(road,station+side*minf(5,available))-center).normalized(),"width":float(road.width)})
 		var merge: Dictionary={}
@@ -206,9 +210,16 @@ static func _junctions(roads: Array) -> Array:
 			var second: Dictionary=roads[int(arms[1].road)]
 			lane_transition=first.kind in ["highway","arterial","rural","mountain","local"] and second.kind in ["highway","arterial","rural","mountain","local"] and first.surface=="ASPHALT" and second.surface=="ASPHALT" and maxi(2,int(first.lanes))!=maxi(2,int(second.lanes))
 		if arms.size()==2 and Vector2(arms[0].direction).dot(arms[1].direction)<-.94 and absf(float(arms[0].width)-float(arms[1].width))<.1 and not lane_transition:continue
+		var continuous_bend := false
+		if end_join and arms.size()==2 and merge.is_empty() and not lane_transition:
+			var ra: Dictionary=roads[int(arms[0].road)]
+			var rb: Dictionary=roads[int(arms[1].road)]
+			var dot := Vector2(arms[0].direction).dot(Vector2(arms[1].direction))
+			continuous_bend=dot>=-.94 and dot<=.45 and absf(float(ra.width)-float(rb.width))<.1 and int(ra.lanes)==int(rb.lanes) and not ra.has("elevation") and not rb.has("elevation") and ra.get("junctionStyle","rounded")!="square" and rb.get("junctionStyle","rounded")!="square" and minf(float(arms[0].available),float(arms[1].available))>=float(ra.width)*1.7
 		var mouth:=PackedVector2Array()
 		for arm in arms:
 			var clearance:=float(arm.width)*.5+6
+			if continuous_bend:clearance=maxf(clearance,float(arm.width)*1.25+4.0)
 			if lane_transition:clearance=maxf(maxf(float(arms[0].width),float(arms[1].width))*.5+6,18+8*absi(int(roads[int(arms[0].road)].lanes)-int(roads[int(arms[1].road)].lanes)))
 			for other in arms:
 				if other==arm:continue
@@ -229,6 +240,37 @@ static func _junctions(roads: Array) -> Array:
 			arm.direction=[direction.x,direction.y]
 		var polygon: Array=[]
 		for p in Geometry2D.convex_hull(mouth):polygon.append([p.x,p.y])
+		var bend_path: Array=[]
+		var curbs: Array=[]
+		if continuous_bend:
+			var a: Dictionary=arms[0]
+			var b: Dictionary=arms[1]
+			var p0:=_point(a.p)
+			var p1:=_point(b.p)
+			var da:=_point(a.direction)
+			var db:=_point(b.direction)
+			var det:=da.cross(db)
+			if absf(det)>.01:
+				var handle:=p0+da*((p1-p0).cross(db)/det)
+				var left: Array=[]
+				var right: Array=[]
+				for i in 25:
+					var u:=float(i)/24.0
+					var p:=p0.lerp(handle,u).lerp(handle.lerp(p1,u),u)
+					var tangent: Vector2=(handle-p0).lerp(p1-handle,u).normalized()
+					var normal:=Vector2(-tangent.y,tangent.x)*lerpf(float(a.width),float(b.width),u)*.5
+					bend_path.append([p.x,p.y])
+					left.append([p.x+normal.x,p.y+normal.y])
+					right.append([p.x-normal.x,p.y-normal.y])
+				left.reverse()
+				var candidate: Array=right+left
+				var poly:=PackedVector2Array()
+				for raw in candidate:poly.append(_point(raw))
+				if not Geometry2D.triangulate_polygon(poly).is_empty():
+					polygon=candidate
+					curbs=[right,left]
+				else:continuous_bend=false
+			else:continuous_bend=false
 		var control:="lane_transition" if lane_transition else "none"
 		if arms.size()>=3:
 			var ranks: Array=[]
@@ -250,6 +292,11 @@ static func _junctions(roads: Array) -> Array:
 			for arm in arms:arm.control="yield" if int(arm.road)==int(merge.ramp_road) else "none"
 		var junction: Dictionary={"p":[center.x,center.y],"roads":event.roads.keys(),"approaches":arms,
 			"polygon":polygon,"control":control,"kind":"lane_transition" if lane_transition else "merge" if not merge.is_empty() else "draft","curbs":[]}
+		if continuous_bend:
+			junction["kind"]="bend"
+			junction["continuous_bend"]=true
+			junction["bend_path"]=bend_path
+			junction["curbs"]=curbs
 		junction.merge(merge)
 		junctions.append(junction)
 	for road in roads:road.erase("_stations")

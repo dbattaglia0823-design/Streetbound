@@ -604,7 +604,21 @@ func _draw_draft() -> void:
 		var gaps: Array=[]
 		if changed and str(road.get("roadClass",""))!="railway" and EditSession.road_touches_layer(road,0) and not road.has("elevation") and not rail_paths.is_empty():
 			gaps=railway_gaps(line,rail_paths,draft_sidewalk_width(road))
-		var record := {"road":road,"id":id,"line":line,"width":road_width,"focused":focused,"rail_gaps":gaps}
+		var bend_gaps: Array=[]
+		if network_is_draft:
+			var numeric_id := int(id.trim_prefix("road-"))
+			var total := 0.0
+			for i in range(1,line.size()):total+=line[i-1].distance_to(line[i])/PPM
+			for junction in preview_junctions:
+				if not bool(junction.get("continuous_bend",false)):continue
+				for arm in junction.approaches:
+					if int(arm.road)!=numeric_id:continue
+					var station:=float(arm.station)
+					bend_gaps.append([0.0,station] if int(arm.side)>0 else [station,total])
+		bend_gaps.sort_custom(func(a: Array,b: Array)->bool:return float(a[0])<float(b[0]))
+		gaps.append_array(bend_gaps)
+		gaps.sort_custom(func(a: Array,b: Array)->bool:return float(a[0])<float(b[0]))
+		var record := {"road":road,"id":id,"line":line,"width":road_width,"focused":focused,"rail_gaps":gaps,"bend_gaps":bend_gaps}
 		if changed:
 			var order := int(road.get("drawOrder",0))
 			if not groups.has(order):groups[order]=[]
@@ -635,7 +649,8 @@ func _draw_draft() -> void:
 			var line: PackedVector2Array=entry.line
 			var road_width: float=entry.width
 			if str(road.get("roadClass",""))=="railway":continue
-			draw_polyline(line,Color("#a1947d") if str(road.surface) in ["gravel","dirt"] else Roads.PREVIEW_PAVEMENT,road_width,true)
+			for section in RailClip.parts(line,0.0,entry.bend_gaps):
+				draw_polyline(section.path,Color("#a1947d") if str(road.surface) in ["gravel","dirt"] else Roads.PREVIEW_PAVEMENT,road_width,true)
 		for entry in groups[order]:
 			var road: Dictionary=entry.road
 			var line: PackedVector2Array=entry.line
@@ -868,6 +883,19 @@ func _draw_draft_junctions(shoulder: bool) -> void:
 		var polygon:=PackedVector2Array()
 		for p in junction.polygon:polygon.append(Vector2(p[0],p[1])*PPM)
 		if polygon.size()<3:continue
+		if bool(junction.get("continuous_bend",false)):
+			var main: Dictionary={}
+			for road in draft_doc.get("roads",[]):
+				if int(str(road.id).trim_prefix("road-"))==int(junction.approaches[0].road):main=road;break
+			var bend:=PackedVector2Array()
+			for p in junction.bend_path:bend.append(Vector2(p[0],p[1])*PPM)
+			var width:=float(junction.approaches[0].width)*PPM
+			if shoulder:
+				_draw_preview_sidewalks(bend,width,draft_sidewalk_width(main))
+			else:
+				draw_colored_polygon(polygon,Roads.PREVIEW_PAVEMENT)
+				Roads.paint_lane_lines(self,bend,main,width)
+			continue
 		if shoulder:
 			for outline in Geometry2D.offset_polygon(polygon,PPM*1.5,Geometry2D.JOIN_ROUND):
 				draw_colored_polygon(outline,Color("#ccc4ab"))

@@ -155,6 +155,7 @@ def build_junctions(roads,nodes,segments,grid,allow_footprint_joins=False):
         road['_stations']=stations
         validate_profile(road, stations[-1])
         road['marking_gaps']=[]
+        road.pop('bend_gaps',None)
         road.pop('rail_crossings',None)
         road.pop('rail_junctions',None)
     events=[]; cells={}; connections=set(); crossings=[]
@@ -293,11 +294,14 @@ def build_junctions(roads,nodes,segments,grid,allow_footprint_joins=False):
                 if a<b:connections.add((a,b))
         base=max(roads[i]['width'] for i in ids)*.5+6
         arms=[]
+        # Two nearly coincident road ends are one corner, not a four-way
+        # intersection with tiny unusable legs beyond the meeting point.
+        end_join=len(ids)==2 and all(min(distance(center,roads[i]['points'][0]),distance(center,roads[i]['points'][-1]))<=max(1.0,min(4.0,roads[i]['width']*.25)) for i in ids)
         for road_id in ids:
             road=roads[road_id]; _,station=project(road,center)
             for side in [-1,1]:
                 available=station if side<0 else road['_stations'][-1]-station
-                if available<.5:continue
+                if available<.5 or (end_join and available<=max(1.0,min(4.0,road['width']*.25))):continue
                 out=unit(center,sample(road,station+side*min(5,available)))
                 arms.append(dict(road=road_id,side=side,origin_station=station,
                                  direction=out,available=available,width=road['width']))
@@ -329,10 +333,16 @@ def build_junctions(roads,nodes,segments,grid,allow_footprint_joins=False):
                     and roads[a['road']]['surface'] in ('ASPHALT','CONCRETE') for a in arms)
             and max(2,roads[arms[0]['road']].get('lanes',2))!=max(2,roads[arms[1]['road']].get('lanes',2)))
         lane_transition=lane_transition or tunnel_continuation
+        continuous_bend=(end_join and len(arms)==2 and -.94<=dot<=.45 and not minor and not merge and not square and e['layer']==0
+            and all('elevation' not in roads[a['road']] and roads[a['road']]['surface'] in ('ASPHALT','CONCRETE') for a in arms)
+            and roads[arms[0]['road']]['lanes']==roads[arms[1]['road']]['lanes']
+            and abs(arms[0]['width']-arms[1]['width'])<.1
+            and min(a['available'] for a in arms)>=max(a['width'] for a in arms)*1.7)
         if len(arms)==2 and dot<-.94 and abs(arms[0]['width']-arms[1]['width'])<.1 and not lane_transition and not minor:
             continue  # smooth continuation, not a traffic junction
         for arm in arms:
             clearance=1.0 if minor else base
+            if continuous_bend:clearance=max(clearance,arm['width']*1.25+4)
             for other in arms:
                 if other is arm:continue
                 cosine=sum(arm['direction'][k]*other['direction'][k] for k in (0,1))
@@ -416,6 +426,35 @@ def build_junctions(roads,nodes,segments,grid,allow_footprint_joins=False):
             else:corner=[start,end]
             polygon.extend(corner)
             curbs.append(corner)
+        bend_path=[]
+        if continuous_bend:
+            # The same sampled quadratic supplies both road edges and the
+            # continuous lane paint. Tangent directions match the mouths.
+            a,b=arms
+            p0,p1=a['p'],b['p']
+            da,db=a['direction'],b['direction']
+            det=da[0]*db[1]-da[1]*db[0]
+            delta=[p1[k]-p0[k] for k in (0,1)]
+            h=(delta[0]*db[1]-delta[1]*db[0])/det
+            handle=[p0[k]+da[k]*h for k in (0,1)]
+            left=[];right=[]
+            for i in range(25):
+                t=i/24
+                p=[(1-t)**2*p0[k]+2*t*(1-t)*handle[k]+t*t*p1[k] for k in (0,1)]
+                tangent=unit([0,0],[(1-t)*(handle[k]-p0[k])+t*(p1[k]-handle[k]) for k in (0,1)])
+                normal=[-tangent[1],tangent[0]]
+                half=(a['width']*(1-t)+b['width']*t)*.5
+                bend_path.append(p)
+                left.append([p[k]+normal[k]*half for k in (0,1)])
+                right.append([p[k]-normal[k]*half for k in (0,1)])
+            candidate=clean_polygon(right+left[::-1])
+            if simple_polygon(candidate):
+                polygon=candidate
+                # Arm order matches the standard outward curb convention.
+                curbs=[right,left[::-1]]
+            else:
+                continuous_bend=False
+                bend_path=[]
         polygon=clean_polygon(polygon)
         if not simple_polygon(polygon):
             # Curved acute approaches can overlap their own tangent mouths.
@@ -435,11 +474,16 @@ def build_junctions(roads,nodes,segments,grid,allow_footprint_joins=False):
         for arm in arms:
             road=roads[arm['road']]
             s=arm['origin_station']; end=arm['station']
+            if continuous_bend:
+                endpoint=0 if arm['side']==1 else road['_stations'][-1]
+                road.setdefault('bend_gaps',[]).append([min(endpoint,end),max(endpoint,end)])
+                s=endpoint
             road['marking_gaps'].append([max(0,min(s,end)-.5),min(road['_stations'][-1],max(s,end)+.5)])
             for key in ['available','origin_station','angle']:arm.pop(key,None)
         radius=max(distance(center,p) for p in polygon)+2
         junction=dict(p=center,roads=ids,approaches=arms,polygon=polygon,curbs=curbs,
                       radius=radius,control=control,kind='lane_transition' if lane_transition else 'merge' if merge else ('crossroads' if len(arms)>=4 else ('t_junction' if len(arms)==3 else 'bend')),**(merge or {}))
+        if continuous_bend:junction['continuous_bend']=True; junction['bend_path']=bend_path
         if tunnel_continuation:junction['tunnel_continuation']=True
         if minor:junction['street_access']=True
         if square:junction['corner_style']='square'
@@ -456,5 +500,6 @@ def build_junctions(roads,nodes,segments,grid,allow_footprint_joins=False):
             if merged and a<=merged[-1][1]:merged[-1][1]=max(b,merged[-1][1])
             else:merged.append([a,b])
         road['marking_gaps']=merged
+        if 'bend_gaps' in road:road['bend_gaps'].sort()
         road.pop('_stations')
     return result,connections,crossings

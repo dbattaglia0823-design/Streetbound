@@ -150,6 +150,7 @@ func build(data: Dictionary, for_navigation: bool=false, for_police: bool=false)
 			"through_side":int(junction.get("through_side",-int(junction.get("merge_side",0)))),
 			"allowed_turns":junction.get("allowed_turns",["left","straight","right"]),"signal_count":int(junction.get("signal_count",0)),
 			"authored_control":bool(junction.get("authored_control",false)),
+			"continuous_bend":bool(junction.get("continuous_bend",false)),
 			"street_access":bool(junction.get("street_access",false)),"tunnel_continuation":bool(junction.get("tunnel_continuation",false))}
 	# Count physical road ends, including roads excluded from ambient routing.
 	# A shared endpoint is not a cul-de-sac just because its other road is filtered.
@@ -430,6 +431,8 @@ func _link_turns(from_ids: Array,to_ids: Array,junction: int,control: String) ->
 			var target_count := int(target.lanes_in_direction)
 			var is_merge := control=="merge"
 			var is_transition := control=="lane_transition"
+			var is_bend := bool(junction_geometry.get(junction,{}).get("continuous_bend",false))
+			if is_bend and (int(source.road)==int(target.road) or target_lane!=mini(first_lane,target_count-1)):continue
 			if is_transition:
 				# Lane zero is the median-side lane in either direction.
 				# Keep surviving lanes continuous and taper only the outside
@@ -455,11 +458,11 @@ func _link_turns(from_ids: Array,to_ids: Array,junction: int,control: String) ->
 						continue
 			# The outside lane turns right, inside lane turns left; a single
 			# lane accepts all legal approaches.
-			if not is_merge and not is_transition and turn=="left" and (first_lane!=0 or target_lane!=0):
+			if not is_merge and not is_transition and not is_bend and turn=="left" and (first_lane!=0 or target_lane!=0):
 				continue
-			if not is_merge and not is_transition and turn=="right" and (first_lane!=first_count-1 or target_lane!=target_count-1):
+			if not is_merge and not is_transition and not is_bend and turn=="right" and (first_lane!=first_count-1 or target_lane!=target_count-1):
 				continue
-			if not is_merge and not is_transition and turn=="straight" and target_lane!=mini(first_lane,target_count-1):
+			if not is_merge and not is_transition and not is_bend and turn=="straight" and target_lane!=mini(first_lane,target_count-1):
 				continue
 			var from_path: PackedVector2Array=source.points
 			var to_path: PackedVector2Array=target.points
@@ -490,7 +493,7 @@ func _link_turns(from_ids: Array,to_ids: Array,junction: int,control: String) ->
 				"end_side":int(target.start_side),"start_node":"","end_node":"",
 				"control":approach_control,"junction_control":control,
 				"signal_slot":-1 if is_transition or portal_continuation else int(source.get("signal_slot",-1)),"signal_count":0 if is_transition or portal_continuation else int(junction_geometry.get(junction,{}).get("signal_count",0)),
-				"kind":"connector","turn":turn,"target_lane":int(to_id),"lane_transition":is_transition or portal_continuation,
+				"kind":"connector","turn":turn,"target_lane":int(to_id),"lane_transition":is_transition or portal_continuation or is_bend,
 				"grade_road":bool(source.grade_road) or bool(target.grade_road),
 				"start_height_m":source.end_height_m,"end_height_m":target.start_height_m
 			})
