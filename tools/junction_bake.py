@@ -276,10 +276,18 @@ def build_junctions(roads,nodes,segments,grid,allow_footprint_joins=False):
         # A lane change is a continuation, not a controlled intersection.
         # Only two genuinely opposing approaches qualify; crossings and
         # T-junctions retain their ordinary control and turning rules.
+        # Shallow bends at portals need a paved join rather than separate butt ends.
+        tunnel_continuation=(not minor and not merge and len(arms)==2 and dot<-.94
+            and arms[0]['road']!=arms[1]['road']
+            and any({roads[a['road']].get('elevation',{}).get('start_layer',0),
+                     roads[a['road']].get('elevation',{}).get('end_layer',0)}=={-1,0}
+                    for a in arms)
+            and all(roads[a['road']]['surface'] in ('ASPHALT','CONCRETE') for a in arms))
         lane_transition=(not minor and len(arms)==2 and dot<-.94 and arms[0]['road']!=arms[1]['road']
             and all(roads[a['road']]['kind'] in ('highway','arterial','rural','mountain','local')
                     and roads[a['road']]['surface'] in ('ASPHALT','CONCRETE') for a in arms)
             and max(2,roads[arms[0]['road']].get('lanes',2))!=max(2,roads[arms[1]['road']].get('lanes',2)))
+        lane_transition=lane_transition or tunnel_continuation
         if len(arms)==2 and dot<-.94 and abs(arms[0]['width']-arms[1]['width'])<.1 and not lane_transition and not minor:
             continue  # smooth continuation, not a traffic junction
         for arm in arms:
@@ -293,7 +301,7 @@ def build_junctions(roads,nodes,segments,grid,allow_footprint_joins=False):
                     clearance=max(clearance,(other['width']*.5+arm['width']*.5*abs(cosine))/sine+1)
                 elif not minor and cosine>0 and sine>.025:
                     clearance=max(clearance,(other['width']*.5+arm['width']*.5*cosine)/sine+3)
-            if lane_transition:
+            if lane_transition and (not tunnel_continuation or roads[arms[0]['road']]['lanes']!=roads[arms[1]['road']]['lanes']):
                 # Leave a useful lane-change run before/after the join, but
                 # reserve at least 30% of each approach for normal travel.
                 difference=abs(roads[arms[0]['road']]['lanes']-roads[arms[1]['road']]['lanes'])
@@ -391,6 +399,7 @@ def build_junctions(roads,nodes,segments,grid,allow_footprint_joins=False):
         radius=max(distance(center,p) for p in polygon)+2
         junction=dict(p=center,roads=ids,approaches=arms,polygon=polygon,curbs=curbs,
                       radius=radius,control=control,kind='lane_transition' if lane_transition else 'merge' if merge else ('crossroads' if len(arms)>=4 else ('t_junction' if len(arms)==3 else 'bend')),**(merge or {}))
+        if tunnel_continuation:junction['tunnel_continuation']=True
         if minor:junction['street_access']=True
         if square:junction['corner_style']='square'
         if e['layer']:

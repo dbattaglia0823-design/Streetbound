@@ -238,7 +238,7 @@ func _set_elevation_contact(contact: Dictionary) -> void:
 	collision_layer = bits.x
 	collision_mask = bits.y
 	_applied_collision = bits
-	z_index = _ground_z + (36 if road_layer < 0 else road_layer*16)
+	z_index = _ground_z + (Elevation.UNDERGROUND_VEHICLE_OFFSET if road_layer < 0 else road_layer*16)
 
 
 ## Render-only friend replicas use signed host elevation, never contact or
@@ -252,7 +252,7 @@ func apply_remote_grade_visual(height_m: float) -> void:
 		_ground_z = z_index
 	elevation_m = height_m
 	road_layer = Elevation.layer_for_height(height_m)
-	z_index = _ground_z + (36 if road_layer < 0 else road_layer*16)
+	z_index = _ground_z + (Elevation.UNDERGROUND_VEHICLE_OFFSET if road_layer < 0 else road_layer*16)
 
 
 ## Host snapshots use the actual baked road identity, not a guess from XY.
