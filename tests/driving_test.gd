@@ -86,6 +86,11 @@ func run() -> void:
 	await drive(0.25, Vector4.ZERO)
 	check("return_strength_resource", rad_to_deg(car.steering) > 5.0, rad_to_deg(car.steering))
 	car.config.steering_return_strength = 18.0
+	check("highway_bonus_only_on_settled_paved_tires",
+		is_equal_approx(VehicleController2D.highway_turn_bonus(45.0,1.0,1.0,1.0,false),1.0)
+		and VehicleController2D.highway_turn_bonus(10.0,1.0,1.0,1.0,false)==0.0
+		and VehicleController2D.highway_turn_bonus(45.0,1.0,1.0,0.0,false)==0.0
+		and VehicleController2D.highway_turn_bonus(45.0,1.0,1.0,1.0,true)==0.0)
 	fresh(42)
 	await drive(3, Vector4(0.3, 0, 0.5, 0))
 	check("high_speed_turn", car.rotation > 0.1 and absf(car.yaw_rate) < 2.4 and car.linear_velocity.length() > 20, [car.rotation, car.yaw_rate, car.slip_angle])

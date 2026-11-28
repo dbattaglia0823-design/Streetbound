@@ -28,6 +28,7 @@ const GEAR_PROFILES := {
 }
 
 static var _vehicles: Array[Dictionary] = []
+static var _wheel_fits: Dictionary = {}
 
 
 static func all() -> Array[Dictionary]:
@@ -319,6 +320,86 @@ static func _wheel_uv(entry: Dictionary, key: String, fallback: Vector2) -> Vect
 
 
 
+## Read artwork in chassis-facing UV coordinates, after rotation and scale.
+## A bounded search near the physical axles recognizes bilateral dark rubber
+## and wheel-arch changes. Ambiguous silhouettes retain physical axle spacing.
+## No image processing occurs in the per-frame driving path.
+static func fit_wheel_uvs(image: Image, rect: Rect2i, sprite_scale: Vector2, angle: float, body_size: Vector2, axle_fraction: float) -> Array[Vector2]:
+	const COLS := 64
+	const ROWS := 128
+	var left := PackedFloat32Array()
+	var right := PackedFloat32Array()
+	var evidence := PackedFloat32Array()
+	var center := Vector2(rect.get_center())
+	var image_size := image.get_size()
+	for y in ROWS:
+		var lo := COLS
+		var hi := -1
+		var dark_left := 0.0
+		var dark_right := 0.0
+		var row: Array[Color] = []
+		for x in COLS:
+			var uv := Vector2((float(x)+.5)/COLS,(float(y)+.5)/ROWS)
+			var pixel := Vector2i(center+((uv-Vector2(.5,.5))*body_size).rotated(-angle)/sprite_scale)
+			var ink := Color.TRANSPARENT
+			if Rect2i(Vector2i.ZERO,image_size).has_point(pixel):ink=image.get_pixelv(pixel)
+			row.append(ink)
+			if ink.a>=.32:
+				lo=mini(lo,x)
+				hi=maxi(hi,x)
+		if hi-lo<8:
+			left.append(.075)
+			right.append(.925)
+			evidence.append(0.0)
+			continue
+		left.append(float(lo)/COLS)
+		right.append(float(hi+1)/COLS)
+		# Sample a narrow band at each fender. Requiring both sides avoids
+		# treating a single shadow, decal or mirror as an entire axle.
+		var band := maxi(2,mini(8,roundi(float(hi-lo)*.15)))
+		for k in band:
+			var a := row[lo+k]
+			var b := row[hi-k]
+			if a.a>.65:dark_left+=1.0-smoothstep(.10,.32,a.get_luminance())
+			if b.a>.65:dark_right+=1.0-smoothstep(.10,.32,b.get_luminance())
+		evidence.append(minf(dark_left,dark_right)/band)
+	var expected := [0.5-axle_fraction*.5,0.5+axle_fraction*.5]
+	var ys: Array[float] = []
+	for nominal in expected:
+		var base := clampi(roundi(float(nominal)*ROWS),10,ROWS-11)
+		var best := base
+		var best_score := 0.0
+		for y in range(maxi(10,base-7),mini(ROWS-10,base+8)):
+			var near_ink := 0.0
+			var adjacent := 0.0
+			for k in range(-4,5):near_ink+=evidence[y+k]/9.0
+			for k in range(6,10):adjacent+=(evidence[y-k]+evidence[y+k])/8.0
+			var local_width := right[y]-left[y]
+			var shoulder_width := ((right[y-9]-left[y-9])+(right[y+9]-left[y+9]))*.5
+			var outline_change := absf(local_width-shoulder_width)
+			var score := maxf(0.0,near_ink-adjacent)*.75+minf(.18,outline_change)*.7-absf(float(y-base))*.009
+			if score>best_score:
+				best_score=score
+				best=y
+		ys.append(float(best)/ROWS if best_score>.065 else float(nominal))
+	if ys[1]-ys[0]>.80 or ys[1]-ys[0]<.40:
+		ys.assign(expected)
+	var points: Array[Vector2]=[]
+	# Use the actual contour at each axle rather than the widest part of
+	# the sprite (which is often a mirror, spoiler or rear fender).
+	for y in ys:
+		var row_index := clampi(roundi(y*ROWS),3,ROWS-4)
+		var edge_l := 0.0
+		var edge_r := 0.0
+		for k in range(-3,4):
+			edge_l+=left[row_index+k]/7.0
+			edge_r+=right[row_index+k]/7.0
+		var inset := clampf(2.4/maxf(body_size.x,1.0),.045,.095)
+		points.append(Vector2(clampf(edge_l+inset,.04,.43),y))
+		points.append(Vector2(clampf(edge_r-inset,.57,.96),y))
+	return points
+
+
 static func _temporary_unverified_body() -> Texture2D:
 	# A damaged or incomplete installation may be missing art. Draw a
 	# neutral, clearly provisional top-down shape rather than loading an
@@ -382,18 +463,22 @@ static func select(player: VehicleController2D, entry: Dictionary) -> bool:
 	# compact-car UV preset. Keep axle centers slightly inset from body edges.
 	var axle_fraction := clampf(float(entry.wheelbase_m) /
 		maxf(0.1, float(entry.length_m)), 0.45, 0.78)
-	var front_uv := 0.5 - axle_fraction * 0.5
-	var rear_uv := 0.5 + axle_fraction * 0.5
-	# Individual wheel hub positions can be calibrated using normalized
-	# visible-body coordinates, independently of PNG resolution.
-	appearance.front_left_uv = _wheel_uv(entry, "front_left_uv",
-		Vector2(0.075, front_uv))
-	appearance.front_right_uv = _wheel_uv(entry, "front_right_uv",
-		Vector2(0.925, front_uv))
-	appearance.rear_left_uv = _wheel_uv(entry, "rear_left_uv",
-		Vector2(0.075, rear_uv))
-	appearance.rear_right_uv = _wheel_uv(entry, "rear_right_uv",
-		Vector2(0.925, rear_uv))
+	# Cache only the four UVs, not decoded images. Explicit artist hub
+	# overrides always win; all other cars use their own sprite's contour.
+	var body_size := Vector2(float(entry.width_m),float(entry.length_m))*PPM
+	var fit_key := "%s|%s|%s|%s|%s"%[path,rect,angle,body_size,axle_fraction]
+	var fitted: Array[Vector2]=[]
+	if _wheel_fits.has(fit_key):
+		fitted.assign(_wheel_fits[fit_key])
+	else:
+		fitted=fit_wheel_uvs(image,rect,sprite_scale,angle,body_size,axle_fraction)
+		if _wheel_fits.size()>=512:_wheel_fits.clear()
+		_wheel_fits[fit_key]=fitted
+	appearance.exact_wheel_anchors = true
+	appearance.front_left_uv = _wheel_uv(entry,"front_left_uv",fitted[0])
+	appearance.front_right_uv = _wheel_uv(entry,"front_right_uv",fitted[1])
+	appearance.rear_left_uv = _wheel_uv(entry,"rear_left_uv",fitted[2])
+	appearance.rear_right_uv = _wheel_uv(entry,"rear_right_uv",fitted[3])
 	appearance.tire_width_ratio = 0.18
 	appearance.tire_length_ratio = 0.22
 	appearance.minimum_tire_px = Vector2(8.0, 14.0)
@@ -406,6 +491,7 @@ static func select(player: VehicleController2D, entry: Dictionary) -> bool:
 	player.reset_vehicle()
 	player.global_transform = old_position
 	wheels.apply_appearance(appearance)
+	wheels.visible=not bool(entry.get("baked_wheels",false))
 	var collider := player.get_node_or_null("CollisionShape2D") as CollisionShape2D
 	if collider != null:
 		# Avoid changing the shared scene subresource in other instances.

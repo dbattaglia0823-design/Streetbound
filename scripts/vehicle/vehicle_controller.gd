@@ -213,6 +213,13 @@ static func loose_surface_slide_drag(ground: String, motion: Vector2, sideways: 
 	return motion*exp(-strength*blend*dt)
 
 
+## Additional arcade steering authority for settled tires at highway speed.
+## Keep this separate from grip upgrades and intentional drift response.
+static func highway_turn_bonus(speed: float, grip: float, assist: float, settled: float, loose: bool) -> float:
+	if loose:return 0.0
+	return smoothstep(22.0,42.0,speed)*clampf(grip,0.0,1.0)*clampf(assist,0.0,1.0)*clampf(settled,0.0,1.0)
+
+
 func _physics_process(dt: float) -> void:
 	if not external_input and get_node_or_null("/root/MenuNavigation")!=null and bool(get_node("/root/MenuNavigation").call("blocks_driving")):
 		command=Vector4.ZERO
@@ -561,7 +568,8 @@ func step_vehicle(dt: float, controls: Vector4) -> void:
 	else:
 		boost_psi = 0.0
 	var city_turn := 1.0-smoothstep(8.0,25.0,speed)
-	var max_steer := deg_to_rad(lerpf(config.max_steer_degrees * (1.0+0.20*city_turn), config.high_speed_steer_degrees, clampf(speed / 55.0, 0.0, 1.0)))
+	var highway_turn := highway_turn_bonus(speed,surface_grip,config.arcade_steering_assist,settled_tires*(1.0-rear_sliding)*(1.0-wheel_spin),surface!="ASPHALT" and surface!="CONCRETE")
+	var max_steer := deg_to_rad(lerpf(config.max_steer_degrees * (1.0+0.20*city_turn), config.high_speed_steer_degrees*(1.0+.28*highway_turn), clampf(speed / 55.0, 0.0, 1.0)))
 	# Keep high-speed steering requests close to the tire envelope instead of
 	# demanding impossible slip angles. Handbrake deliberately relaxes this aid.
 	var tire_envelope := atan(config.tire_grip * surface_grip * 9.81 * config.wheelbase_m / maxf(speed * speed, 1.0))
@@ -576,7 +584,7 @@ func step_vehicle(dt: float, controls: Vector4) -> void:
 	# Sliding tires are no longer artificially locked to the stable-turn envelope.
 	var slide_request := maxf(handbrake * smoothstep(2.0, 7.0, speed),
 		smoothstep(deg_to_rad(9.0), deg_to_rad(24.0), absf(slip_angle)))
-	safe_steer *= 1.0+0.15*city_turn
+	safe_steer *= 1.0+0.15*city_turn+0.32*highway_turn
 	max_steer = minf(max_steer, lerpf(safe_steer, deg_to_rad(26.0), slide_request))
 	max_steer = minf(max_steer * brake_turn, deg_to_rad(70.0))
 	var drift_engagement := smoothstep(4.0,12.0,speed) * maxf(
@@ -600,7 +608,7 @@ func step_vehicle(dt: float, controls: Vector4) -> void:
 		var assist_limit := absf(requested_steer) * 0.65
 		var slide_assist := lerpf(assist, clampf(assist * 0.55, -assist_limit, assist_limit), drift_engagement)
 		var steer_target := requested_steer + slide_assist * signf(longitudinal_speed)
-		var response := config.steering_response * lerpf(1.18, 0.48, drift_engagement)
+		var response := config.steering_response * lerpf(1.18, 0.48, drift_engagement)*(1.0+.15*highway_turn)
 		steering = lerpf(steering, steer_target, 1.0 - exp(-response * dt))
 	var mass := effective_mass_kg()
 	var grip := config.tire_grip * surface_grip
@@ -786,7 +794,7 @@ func step_vehicle(dt: float, controls: Vector4) -> void:
 	var steering_authority := maxf(arcade, brake_authority * stopping_input * 0.85)
 	if steering_authority > 0.0:
 		var arcade_yaw_limit := minf(1.9+0.30*city_turn, config.arcade_cornering_accel * surface_grip * \
-			brake_turn * (1.0 + race_stability * 0.13) / maxf(speed, 4.0))
+			brake_turn * (1.0 + race_stability * 0.13 + .25*highway_turn) / maxf(speed, 4.0))
 		var desired_yaw := clampf(kinematic_yaw, -arcade_yaw_limit, arcade_yaw_limit)
 		# Faster normal turn-in; blend gently back to grip driving after a slide.
 		var yaw_response := lerpf(15.0, 3.5, breakaway)
@@ -825,7 +833,7 @@ func step_vehicle(dt: float, controls: Vector4) -> void:
 		# Scrub lateral velocity with a bounded, opposing tire force. Unlike
 		# rotating the velocity vector, this costs lateral kinetic energy and
 		# cannot convert a sideways slide into a full-speed launch along the nose.
-		var extra_grip := maxf(0.0, config.arcade_cornering_accel * surface_grip - absf(front_force + rear_force) / mass)
+		var extra_grip := maxf(0.0, config.arcade_cornering_accel * surface_grip*(1.0+.20*highway_turn) - absf(front_force + rear_force) / mass)
 		var correction := absf(new_lateral) * (1.0 - exp(-config.arcade_lateral_grip * \
 			(1.0 + race_stability * 0.15) * arcade * dt))
 		new_lateral = move_toward(new_lateral, 0.0, minf(correction, extra_grip * arcade * dt))

@@ -163,7 +163,8 @@ func _sync_wheels() -> void:
 	var center_x := visible_bounds.get_center().x if visible_bounds.has_area() else _center.x
 	for i in 4:
 		var point: Vector2 = points[i]
-		point.x = center_x + (point.x - center_x) * visual_track_scale * (rear_track_inset if i >= 2 else 1.0)
+		if appearance==null or not appearance.exact_wheel_anchors:
+			point.x = center_x + (point.x - center_x) * visual_track_scale * (rear_track_inset if i >= 2 else 1.0)
 		points[i] = point
 	if not is_instance_valid(front_left):
 		front_left = _make_wheel("FrontLeft", -1)
