@@ -890,9 +890,11 @@ func _physics_process(dt: float) -> void:
 			maxf(player.command.x,player.command.y),officers)
 	else:
 		containment_seconds = 0.0
-	arrest_seconds = 0.0
 	if shared_session:
-		if Containment.is_busted(containment_seconds):_bust("BOXED IN")
+		if Containment.is_busted(containment_seconds):
+			_bust("BOXED IN")
+		elif seen and nearest<=24.0 and is_instance_valid(damage_service) and bool(damage_service.get("damage").call("is_disabled")):
+			_bust("VEHICLE DISABLED")
 		return
 	# One close, operational officer can arrest a stopped suspect; boxing
 	# in accelerates the same visible countdown. Moving away drains it.

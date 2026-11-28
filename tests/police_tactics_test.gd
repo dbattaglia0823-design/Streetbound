@@ -152,6 +152,23 @@ func run() -> void:
 	check("solo_arrest_fills_only_when_near_and_stopped",Containment.arrest_progress(0.0,5.0,true,0.0)==Containment.ARREST_SECONDS)
 	check("arrest_progress_drains_when_driving_away",Containment.arrest_progress(3.0,1.0,true,5.0)==1.0)
 	check("arrest_requires_close_visible_officer",Containment.arrest_progress(0.0,5.0,false,0.0)==0.0)
+	var markers: Array = [
+		{"type":"arrested_spawn","id":"hq-a","x":100,"y":100,"rotation":90,"properties":{}},
+		{"type":"arrested_spawn","id":"hq-b","x":10,"y":10,"rotation":0,"properties":{"enabled":false}},
+		{"type":"player_spawn","id":"home","x":0,"y":0,"properties":{}}]
+	check("arrest_spawn_uses_enabled_station_only",Police.arrest_spawn(markers,Vector2.ZERO).get("id")=="hq-a")
+	check("arrest_spawn_fallback_when_absent",Police.arrest_spawn([],Vector2.ZERO).is_empty())
+	var patrol := preload("res://scripts/world/traffic_car.gd").new()
+	var pool := Police.vehicle_pool(1)
+	if not pool.is_empty():
+		patrol.patrol_model=pool[0]
+		root.add_child(patrol)
+		check("patrol_uses_catalog_health",int(patrol.patrol_damage.get("max_health_points"))==int(pool[0].max_health_points))
+		var before_hp: float=patrol.patrol_damage.call("current_health_points")
+		check("patrol_takes_collision_damage",patrol.damage_patrol(22.0)>0.0 and float(patrol.patrol_damage.call("current_health_points"))<before_hp)
+		patrol.patrol_damage.set("integrity",0.0)
+		check("destroyed_patrol_cannot_drive",patrol.patrol_disabled() and patrol.patrol_drive_fraction()==0.0)
+	patrol.free()
 	var ring: Array[Vector2]=[
 		Tactics.containment_target(Vector2.ZERO,Vector2.RIGHT,"pursuer"),
 		Tactics.containment_target(Vector2.ZERO,Vector2.RIGHT,"intercept"),
