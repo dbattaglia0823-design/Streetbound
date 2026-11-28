@@ -29,6 +29,31 @@ class ElevationBakeTests(unittest.TestCase):
         self.assertTrue(all(arm["setback"]>=30 for arm in j["approaches"]))
         self.assertEqual(j.get("signal_count",0),0)
 
+    def test_shallow_tunnel_approach_and_portal_have_paved_uncontrolled_joins(self):
+        source=fixture()
+        a,b,c=[copy.deepcopy(source["roads"][0]) for _ in range(3)]
+        a.update(id="road-0",name="Surface",roadClass="highway",lanes=4,width=18,
+                 points=[{"x":450,"y":100},{"x":450,"y":250}])
+        b.update(id="road-1",name="Descending",roadClass="highway",lanes=4,width=18,
+                 points=[{"x":450,"y":250},{"x":470,"y":350}],
+                 elevation={"start_layer":0,"end_layer":-1})
+        c.update(id="road-2",name="Covered",roadClass="highway",lanes=4,width=18,
+                 points=[{"x":470,"y":350},{"x":470,"y":550}],
+                 elevation={"start_layer":-1,"end_layer":-1})
+        source["roads"]=[a,b,c]
+        archive=make_archive(source)
+        joins=[j for j in archive["junctions"] if j.get("tunnel_continuation")]
+        self.assertEqual(len(joins),2)
+        self.assertEqual({j.get("road_layer",0) for j in joins},{0,-1})
+        self.assertEqual({tuple(j["roads"]) for j in joins},{(0,1),(1,2)})
+        for j in joins:
+            self.assertEqual(j["control"],"lane_transition")
+            self.assertTrue(all(arm["control"]=="none" for arm in j["approaches"]))
+            self.assertGreaterEqual(len(j["polygon"]),4)
+            self.assertGreater(j["radius"],9)
+        self.assertIn((0,1),{tuple(pair) for pair in archive["road_connections"]})
+        self.assertIn((1,2),{tuple(pair) for pair in archive["road_connections"]})
+
     def test_street_entrance_stops_only_minor_road_and_has_tight_mouths(self):
         source=fixture()
         a,b=copy.deepcopy(source["roads"][0]),copy.deepcopy(source["roads"][0])

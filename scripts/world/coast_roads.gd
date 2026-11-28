@@ -285,15 +285,20 @@ func _roads(stage: int, batches: Array[Dictionary]) -> void:
 		var path: PackedVector2Array = batch.path
 		var r: Dictionary = batch.road
 		var width := float(r.width) * PPM
-		var layer := Elevation.artwork_layer(r)
-		var urban: bool = layer == 0 and r.kind in ["local", "arterial"] and not TrackKerbs.is_track(r)
+		var open_cut := Elevation.is_open_cut(r)
+		# Surface approaches use ordinary textured asphalt, not interior material.
+		var layer := 0 if open_cut and not has_meta("road_layer") else Elevation.artwork_layer(r)
+		var urban: bool = layer == 0 and not open_cut and r.kind in ["local", "arterial"] and not TrackKerbs.is_track(r)
 		var gravel: bool = r.surface in ["GRAVEL","DIRT"]
 		if stage == 0:
 			if Elevation.is_open_cut(r):
 				# Excavated ground is absent; the wider foundation is the
 				# exposed trench floor, not a painted-over terrain region.
 				draw_polyline(path,Color("625b50"),width+48.0,true)
-			if layer != 0:
+			if open_cut and layer==0:
+				draw_polyline(path,Color("777a70"),width+35,true)
+				draw_polyline(path,Color("96958a"),width+23,true)
+			elif layer != 0:
 				if layer > 0:
 					_deck_supports(path,width,float(batch.phase),layer)
 					var shadow := PackedVector2Array()
@@ -359,7 +364,7 @@ func _roads(stage: int, batches: Array[Dictionary]) -> void:
 							draw_polyline(_offset(section.path,
 								float(side) * (width * .5 - 7.0)),
 								PAINT_WHITE, 3.0 if r.kind=="arterial" else 2.4, true)
-				if Elevation.is_open_cut(r):
+				if open_cut and layer<0:
 					for side in [-1.0,1.0]:
 						var rim := _offset(visible_path,side*(width*.5+24.0))
 						draw_polyline(rim,Color("3d3933"),11.0,true)
@@ -593,11 +598,18 @@ func _paint_lane_transition(j: Dictionary) -> void:
 	var na:=Vector2(-da.y,da.x);var nb:=Vector2(-db.y,db.x)
 	var la:=Lanes.layout(ra);var lb:=Lanes.layout(rb)
 	var pa:=point(a.p);var pb:=point(b.p)
+	if bool(j.get("tunnel_continuation",false)):
+		pa+=da*PPM*.5
+		pb+=db*PPM*.5
 	var divider_a:=float(la.divider)*float(a.side)
 	var divider_b:=float(lb.divider)*float(b.side)
 	var center_a:=pa+na*divider_a*PPM
 	var center_b:=pb+nb*divider_b*PPM
-	draw_line(center_a,center_b,PAINT_YELLOW,3.0,true)
+	if bool(j.get("tunnel_continuation",false)) and ra.kind in ["highway","arterial","mountain"] and rb.kind in ["highway","arterial","mountain"] and int(la.reverse)>0 and int(lb.reverse)>0:
+		for stripe_side in [-1.0,1.0]:
+			draw_line(center_a+na*3.5*stripe_side,center_b-nb*3.5*stripe_side,PAINT_YELLOW,3.0,true)
+	else:
+		draw_line(center_a,center_b,PAINT_YELLOW,3.0,true)
 	for side in [-1,1]:
 		var count_a:=int(la.forward if side*int(a.side)>0 else la.reverse)
 		var count_b:=int(lb.forward if -side*int(b.side)>0 else lb.reverse)
