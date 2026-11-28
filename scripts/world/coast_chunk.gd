@@ -593,6 +593,10 @@ func ground_kind_at(local_point: Vector2) -> String:
 
 
 func _draw_ground_foliage() -> void:
+	var shade_points := PackedVector2Array()
+	var shade_colors := PackedColorArray()
+	var light_points := PackedVector2Array()
+	var light_colors := PackedColorArray()
 	var rng := RandomNumberGenerator.new()
 	rng.seed = cell.x * 9387 + cell.y * 14731 + 41
 	# 192m chunks are divisible by 12m, keeping the distribution world-aligned.
@@ -611,9 +615,15 @@ func _draw_ground_foliage() -> void:
 			var extent := rng.randf_range(6.0, 13.0)
 			var shade := Color(.18,.33,.24,.27) if kind == "forest" else 				Color(.44,.42,.30,.24) if kind in ["farmland","field"] else 				Color(.36,.46,.28,.21)
 			var highlight := Color(.54,.66,.43,.27) if kind == "forest" else 				Color(.69,.67,.43,.23)
-			draw_line(p + Vector2(-extent * 0.55, extent * 0.12), p + Vector2(-extent * 0.15, -extent * 0.75), shade, 2.0, true)
-			draw_line(p + Vector2(extent * 0.50, extent * 0.16), p + Vector2(extent * 0.05, -extent), highlight, 2.3, true)
-			draw_line(p + Vector2(-extent * 0.10, extent * 0.32), p + Vector2(extent * 0.06, -extent * 0.63), shade, 2.0, true)
+			shade_points.append(p + Vector2(-extent * 0.55, extent * 0.12))
+			shade_points.append(p + Vector2(-extent * 0.15, -extent * 0.75))
+			shade_colors.append(shade)
+			light_points.append(p + Vector2(extent * 0.50, extent * 0.16))
+			light_points.append(p + Vector2(extent * 0.05, -extent))
+			light_colors.append(highlight)
+			shade_points.append(p + Vector2(-extent * 0.10, extent * 0.32))
+			shade_points.append(p + Vector2(extent * 0.06, -extent * 0.63))
+			shade_colors.append(shade)
 			if rng.randf() < 0.08 and kind not in ["mountain", "highland"]:
 				draw_circle(p + Vector2(3.0, -extent), 2.4,Color(.91,.83,.58,.45))
 			# Small warm soil breaks and wildflowers make open spaces
@@ -625,3 +635,6 @@ func _draw_ground_foliage() -> void:
 				for f in 3:
 					var offset := Vector2.from_angle(float(f)*TAU/3.0)*5.0
 					draw_circle(p+offset,2.2,Color(.79,.78,.63,.58))
+	# Same seeded strokes, colors and widths, two draw submissions per tile.
+	if not shade_points.is_empty():draw_multiline_colors(shade_points,shade_colors,2.0,true)
+	if not light_points.is_empty():draw_multiline_colors(light_points,light_colors,2.3,true)

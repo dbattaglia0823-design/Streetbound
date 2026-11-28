@@ -104,12 +104,15 @@ func _draw_sidewalk_layer(prop: Dictionary, layer_index: int) -> void:
 		for p in path:
 			draw_circle(p,thickness*.5,ink)
 	else:
+		var joints := PackedVector2Array()
 		for i in range(1,path.size()):
 			var d: Vector2=(path[i]-path[i-1]).normalized()
 			var n:=Vector2(-d.y,d.x)
 			for station in range(20,int(path[i].distance_to(path[i-1])),40):
 				var p: Vector2=path[i-1]+d*station
-				draw_line(p-n*(width*.5-3),p+n*(width*.5-3),Color("#858d85"),1.2,true)
+				joints.append(p-n*(width*.5-3))
+				joints.append(p+n*(width*.5-3))
+		if not joints.is_empty():draw_multiline(joints,Color("#858d85"),1.2,true)
 
 func _rounded(rect: Rect2, color: Color, radius := 12.0) -> void:
 	var style := StyleBoxFlat.new()
