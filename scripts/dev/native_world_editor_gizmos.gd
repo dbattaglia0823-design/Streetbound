@@ -1203,7 +1203,10 @@ func _refresh_paved_terrain(source: Dictionary,baseline: Dictionary) -> void:
 	var stamp: int=hash([source.get("regions",[]),baseline.get("regions",[]),custom_terrain])
 	if stamp==_paved_preview_stamp:return
 	_paved_preview_stamp=stamp
-	paved_preview_regions=[] if custom_terrain else paved_preview_records(source,baseline)
+	# Keep the typed array intact when custom maps use their own terrain canvas.
+	paved_preview_regions.clear()
+	if not custom_terrain:
+		paved_preview_regions.assign(paved_preview_records(source,baseline))
 	paved_terrain_preview.queue_redraw()
 
 

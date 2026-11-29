@@ -77,6 +77,23 @@ func run() -> void:
 	check("draft_paving_uses_opaque_world_material_tags_and_order",paving.size()==2 and paving[0].kind=="asphalt" and paving[1].kind=="city" and paving[0].uvs[0].x==16.0 and paving[1].uvs[0].x==11.0 and paving[0].color.a==1.0 and paving[1].color.a==1.0)
 	check("saved_paving_is_not_repainted_as_selection_overlay",Gizmos.paved_preview_records({"regions":[asphalt]},{"regions":[asphalt]}).is_empty())
 	check("paving_canvas_renders_below_roads",is_instance_valid(e.gizmos.paved_terrain_preview) and e.gizmos.paved_terrain_preview.z_index<roads.surface_draw_z(-5,3) and e.gizmos.paved_terrain_preview.material==preload("res://scripts/world/mountain_ground.tres"))
+	# Exercise the actual cached preview, including both map-type transitions.
+	var prior_custom: bool=e.gizmos.custom_terrain
+	var prior_draft: Dictionary=e.gizmos.draft_doc
+	var prior_baseline: Dictionary=e.gizmos.draft_initial
+	var paving_source: Dictionary={"regions":[grass,asphalt,concrete]}
+	var paving_baseline: Dictionary={"regions":[grass]}
+	e.gizmos.custom_terrain=false
+	e.gizmos._refresh_paved_terrain(paving_source,paving_baseline)
+	check("original_map_paving_cache_contains_typed_records",e.gizmos.paved_preview_regions.size()==2 and e.gizmos.paved_preview_regions.is_typed())
+	e.gizmos.custom_terrain=true
+	e.gizmos._refresh_paved_terrain(paving_source,paving_baseline)
+	check("custom_map_clears_paving_cache_without_losing_type",e.gizmos.paved_preview_regions.is_empty() and e.gizmos.paved_preview_regions.is_typed())
+	e.gizmos.custom_terrain=false
+	e.gizmos._refresh_paved_terrain(paving_source,paving_baseline)
+	check("return_to_original_map_restores_paving_cache",e.gizmos.paved_preview_regions.size()==2)
+	e.gizmos.custom_terrain=prior_custom
+	e.gizmos._refresh_paved_terrain(prior_draft,prior_baseline)
 	var categories: Dictionary={}
 	var vehicle_entry: Dictionary={}
 	for entry in e.asset_entries:
