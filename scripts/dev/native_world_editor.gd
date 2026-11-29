@@ -2814,7 +2814,7 @@ func _toggle_saved_rail_entry() -> void:
 func _remove_rail_tunnel() -> void:
 	if not source_ready or _editing_locked() or rail_tunnel_list.selected<0:return
 	var index:=rail_tunnel_list.get_selected_id()
-	var removed:=authoring.set_rail_tunnels(source_id,false,false,false) if index==1000 else authoring.remove_rail_tunnel(source_id,index)
+	var removed: bool=authoring.set_rail_tunnels(source_id,false,false,false) if index==1000 else authoring.remove_rail_tunnel(source_id,index)
 	if removed:
 		_refresh_authoring()
 		_notice("Railway tunnel section removed.")
