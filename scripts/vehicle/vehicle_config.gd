@@ -97,8 +97,13 @@ enum Drivetrain { FWD, RWD, AWD }
 @export_range(0.45, 0.8, 0.01) var brake_bias_front: float = 0.62
 @export var handbrake_force_n: float = 5000.0
 @export_group("Arcade handling")
+## Gameplay personality, independent of dealership class and factory specs.
+@export var handling_profile: String = "sport"
 ## Zero preserves the axle-only model; one gives full steering assistance.
 @export_range(0.0, 1.0) var arcade_steering_assist: float = 0.0
+## Assistance for deliberate short handbrake taps on paved surfaces.
+## Zero keeps the original manual drift model; does not change engine power.
+@export_range(0.0, 1.0) var arcade_drift_assist: float = 0.8
 @export var arcade_lateral_grip: float = 7.0
 @export var arcade_cornering_accel: float = 28.0
 @export_range(0.0, 1.0) var brake_turn_boost: float = 0.4

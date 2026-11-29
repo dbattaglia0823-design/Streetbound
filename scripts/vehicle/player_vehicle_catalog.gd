@@ -186,6 +186,59 @@ static func capacity_label(entry: Dictionary) -> String:
 	var capacity := mission_capacity(entry)
 	return "%d SEATS / %d KG CARGO" % [capacity.x,capacity.y]
 
+## Gameplay profiles refine, rather than replace, catalog vehicle kinds.
+## Explicit model families avoid classifying every powerful sedan as muscle.
+static func handling_profile_for(entry: Dictionary) -> String:
+	var id:=str(entry.get("id",""))
+	var kind:=str(entry.get("kind","sport"))
+	if id.begins_with("police-"):return "police"
+	if kind in ["truck","suv"]:return kind
+	for family in ["ford-mustang","chevrolet-camaro","dodge-charger","dodge-challenger","plymouth-barracuda","plymouth-cuda","pontiac-firebird","pontiac-pontiac-firebird"]:
+		if id==family or id.begins_with(family+"-"):
+			if id!="ford-mustang-gtd":return "muscle"
+	if kind=="hyper":return "hyper"
+	if kind=="compact":return "compact"
+	if kind=="sedan":return "sedan"
+	for family in ["mclaren","ferrari","lamborghini","audi-r8","maserati-mc20","acura-nsx","honda-nsx","chevrolet-corvette-zr1","chevrolet-corvette-z06","dodge-viper"]:
+		if id==family or id.begins_with(family+"-"):return "supercar"
+	return "sport"
+
+
+## Modest arcade personality modifiers after class, mass and drivetrain.
+## No changes to engine, weight, tire grip, braking force or factory specs.
+static func apply_handling_personality(config: VehicleConfig, entry: Dictionary) -> void:
+	config.handling_profile=handling_profile_for(entry)
+	# response, wheel return, normal assist, drift assist, drift control
+	# offset, stability offset, lateral correction, brake-turn offset.
+	var tuning: Array
+	match config.handling_profile:
+		"compact":tuning=[1.06,1.04,.83,.86,.015,.01,1.03,.02]
+		"sedan":tuning=[1.00,1.00,.82,.84,.010,.02,1.02,.02]
+		"muscle":tuning=[1.02,.94,.83,.92,.055,.01,1.02,.02]
+		"supercar":tuning=[1.05,1.02,.83,.85,.010,.025,1.04,.02]
+		"hyper":tuning=[1.04,1.05,.84,.82,.005,.035,1.06,.01]
+		"suv":tuning=[.99,1.00,.85,.87,.015,.02,1.04,.04]
+		"truck":tuning=[.96,1.00,.86,.88,.015,.02,1.04,.04]
+		"police":tuning=[1.06,1.04,.86,.89,.025,.025,1.05,.04]
+		_:tuning=[1.04,1.00,.83,.86,.025,.02,1.03,.02]
+	# Heavy vehicles retain inertia but remain maneuverable.
+	var agility:=clampf(pow(1450.0/maxf(config.mass_kg,650.0),.08),.93,1.07)
+	config.steering_response=clampf(config.steering_response*float(tuning[0])*agility,8.0,17.0)
+	config.steering_return_strength*=float(tuning[1])
+	config.arcade_steering_assist=float(tuning[2])
+	config.arcade_drift_assist=float(tuning[3])
+	config.drift_control=clampf(config.drift_control+float(tuning[4]),0.0,.7)
+	config.high_speed_stability=clampf(config.high_speed_stability+float(tuning[5]),0.0,.65)
+	config.arcade_lateral_grip*=float(tuning[6])
+	config.brake_turn_boost=clampf(config.brake_turn_boost+float(tuning[7]),0.0,1.0)
+	if config.drivetrain==VehicleConfig.Drivetrain.FWD:
+		config.arcade_drift_assist=minf(1.0,config.arcade_drift_assist+.025)
+	elif config.drivetrain==VehicleConfig.Drivetrain.AWD:
+		config.high_speed_stability=minf(.65,config.high_speed_stability+.01)
+	elif config.handling_profile=="muscle":
+		config.drift_control=minf(.7,config.drift_control+.025)
+
+
 static func make_configuration(entry: Dictionary) -> VehicleConfig:
 	# A fresh baseline ensures each model uses its own specs, not values
 	# inherited from the previously equipped vehicle.
@@ -295,6 +348,7 @@ static func make_configuration(entry: Dictionary) -> VehicleConfig:
 	# Keep driven tire size and acceleration consistent with vehicle class.
 	config.wheel_radius_m = 0.37 if str(entry.kind) in ["truck", "suv"] else 0.34
 	config.cornering_stiffness = 68000.0 * config.mass_kg / 1450.0
+	apply_handling_personality(config,entry)
 	# Future dealership entries can omit authored sound settings if their
 	# audio profile was prepared from streetbound_vehicle_list.txt.
 	# These fallbacks are AUDIO ONLY and cannot add cars to the roster.
