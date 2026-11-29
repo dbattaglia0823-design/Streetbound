@@ -71,6 +71,7 @@ var reversing := false
 var reverse_hold := 0.0
 var spawn_transform := Transform2D.IDENTITY
 var external_input := false
+var _local_steer_intent := 0.0
 var command := Vector4.ZERO # throttle, brake, steer, handbrake; AI/test seam
 var _traffic_impact_id := -1
 var _traffic_impact_cooldown := 0.0
@@ -157,6 +158,7 @@ func reset_vehicle() -> void:
 	rear_axle_load_n = 0.0
 	longitudinal_accel_mps2 = 0.0
 	command = Vector4.ZERO
+	_local_steer_intent = 0.0
 	_traffic_impact_id = -1
 	_traffic_impact_cooldown = 0.0
 	reverse_hold = 0.0
@@ -220,13 +222,57 @@ static func highway_turn_bonus(speed: float, grip: float, assist: float, settled
 	return smoothstep(22.0,42.0,speed)*clampf(grip,0.0,1.0)*clampf(assist,0.0,1.0)*clampf(settled,0.0,1.0)
 
 
+## Local input conditioning only. AI/network commands are already normalized
+## and are never passed through a keyboard ramp or controller response curve.
+static func local_steering_intent(raw: float, prior: float, speed: float, dt: float, analog: bool, sliding: bool) -> float:
+	raw=clampf(raw,-1.0,1.0)
+	if absf(raw)<.02:return 0.0 # Existing wheel centering handles release.
+	if sliding:return raw # No extra delay for intentional countersteer.
+	var highway:=smoothstep(8.0,42.0,speed)
+	if analog:
+		return signf(raw)*pow(absf(raw),lerpf(1.10,1.45,highway))
+	var rate:=lerpf(12.0,8.0,highway)
+	return move_toward(clampf(prior,-1.0,1.0),raw,rate*maxf(dt,0.0))
+
+
+## Prevent the yaw ceiling from flattening half-stick and full-stick turns
+## into the same radius. Full lock and the existing drift/zero-assist
+## envelope are unchanged. The additional cap fades in above parking speed.
+static func progressive_yaw_fraction(intent: float, speed: float, assistance: float) -> float:
+	var magnitude:=clampf(absf(intent),0.0,1.0)
+	if magnitude<.02:return 1.0 # Preserve the existing release/centering path.
+	var weight:=smoothstep(8.0,18.0,speed)*smoothstep(0.0,.55,assistance)
+	return lerpf(1.0,pow(magnitude,.65),weight)
+
+
+## One lock budget shared by braking, speed and tire-envelope modifiers.
+## Maintain the previous full-input limit; progression happens at the yaw
+## target instead of multiplying several independent input sensitivity gains.
+static func steering_lock_radians(settings: VehicleConfig, speed: float, grip: float, hand: float, slip: float, race_stability: float, city_turn: float, highway_turn: float, brake_turn: float) -> float:
+	var mechanical:=deg_to_rad(lerpf(settings.max_steer_degrees*(1.0+.20*city_turn),settings.high_speed_steer_degrees*(1.0+.28*highway_turn),clampf(speed/55.0,0.0,1.0)))
+	var tire_envelope:=atan(settings.tire_grip*grip*9.81*settings.wheelbase_m/maxf(speed*speed,1.0))
+	var safe: float=(tire_envelope*lerpf(1.8,3.5,hand)+deg_to_rad(1.5))*settings.high_speed_steer_degrees/9.0
+	var arcade_lock:=clampf(settings.arcade_steering_assist*grip,0.0,1.0)
+	safe*=(1.0+race_stability*.50)*(1.0+arcade_lock*lerpf(.35,.08,smoothstep(22.0,42.0,speed)))
+	safe*=1.0+.15*city_turn+.32*highway_turn
+	var slide_request:=maxf(hand*smoothstep(2.0,7.0,speed),smoothstep(deg_to_rad(9.0),deg_to_rad(24.0),absf(slip)))
+	return minf(minf(mechanical,lerpf(safe,deg_to_rad(26.0),slide_request))*brake_turn,deg_to_rad(70.0))
+
+
 func _physics_process(dt: float) -> void:
 	if not external_input and get_node_or_null("/root/MenuNavigation")!=null and bool(get_node("/root/MenuNavigation").call("blocks_driving")):
 		command=Vector4.ZERO
+		_local_steer_intent=0.0
 		nitrous_requested=false
 	elif not external_input:
 		nitrous_requested = Input.is_action_pressed("nitrous")
-		command = Vector4(Input.get_action_strength("throttle"), Input.get_action_strength("brake"), Input.get_axis("left", "right"), Input.get_action_strength("handbrake"))
+		var raw_steer:=Input.get_axis("left","right")
+		var hand:=Input.get_action_strength("handbrake")
+		var controls_node:=get_node_or_null("/root/Controls")
+		var analog:=bool(controls_node.get("steering_uses_analog")) if controls_node!=null else absf(raw_steer)<.999
+		var sliding:=hand>.05 or handbrake_grip_loss>.10 or absf(slip_angle)>deg_to_rad(10.0)
+		_local_steer_intent=local_steering_intent(raw_steer,_local_steer_intent,linear_velocity.length(),dt,analog,sliding)
+		command=Vector4(Input.get_action_strength("throttle"),Input.get_action_strength("brake"),_local_steer_intent,hand)
 		if Input.is_action_just_pressed("reset") and not is_airborne():
 			reset_vehicle()
 		if Input.is_action_just_pressed("transmission"):
@@ -569,24 +615,7 @@ func step_vehicle(dt: float, controls: Vector4) -> void:
 		boost_psi = 0.0
 	var city_turn := 1.0-smoothstep(8.0,25.0,speed)
 	var highway_turn := highway_turn_bonus(speed,surface_grip,config.arcade_steering_assist,settled_tires*(1.0-rear_sliding)*(1.0-wheel_spin),surface!="ASPHALT" and surface!="CONCRETE")
-	var max_steer := deg_to_rad(lerpf(config.max_steer_degrees * (1.0+0.20*city_turn), config.high_speed_steer_degrees*(1.0+.28*highway_turn), clampf(speed / 55.0, 0.0, 1.0)))
-	# Keep high-speed steering requests close to the tire envelope instead of
-	# demanding impossible slip angles. Handbrake deliberately relaxes this aid.
-	var tire_envelope := atan(config.tire_grip * surface_grip * 9.81 * config.wheelbase_m / maxf(speed * speed, 1.0))
-	var safe_steer := (tire_envelope * lerpf(1.8, 3.5, handbrake) + deg_to_rad(1.5)) * config.high_speed_steer_degrees / 9.0
-	# High-speed grip tuning gently extends usable steer without bypassing
-	# the physical tire envelope or allowing a one-input hairpin at 200 km/h.
-	# More lock is available at city speeds, with a smaller highway bonus.
-	# Keep the original class-dependent steering limits and zero-assist mode.
-	var arcade_lock := clampf(config.arcade_steering_assist * surface_grip, 0.0, 1.0)
-	safe_steer *= (1.0 + race_stability * 0.50) * (1.0 +
-		arcade_lock * lerpf(0.35, 0.08, smoothstep(22.0, 42.0, speed)))
-	# Sliding tires are no longer artificially locked to the stable-turn envelope.
-	var slide_request := maxf(handbrake * smoothstep(2.0, 7.0, speed),
-		smoothstep(deg_to_rad(9.0), deg_to_rad(24.0), absf(slip_angle)))
-	safe_steer *= 1.0+0.15*city_turn+0.32*highway_turn
-	max_steer = minf(max_steer, lerpf(safe_steer, deg_to_rad(26.0), slide_request))
-	max_steer = minf(max_steer * brake_turn, deg_to_rad(70.0))
+	var max_steer:=steering_lock_radians(config,speed,surface_grip,handbrake,slip_angle,race_stability,city_turn,highway_turn,brake_turn)
 	var drift_engagement := smoothstep(4.0,12.0,speed) * maxf(
 		rear_sliding * 0.90, smoothstep(deg_to_rad(9.0),deg_to_rad(25.0),absf(slip_angle)))
 	var drift_aid := clampf(config.drift_control,0.0,0.70) * \
@@ -795,6 +824,11 @@ func step_vehicle(dt: float, controls: Vector4) -> void:
 	if steering_authority > 0.0:
 		var arcade_yaw_limit := minf(1.9+0.30*city_turn, config.arcade_cornering_accel * surface_grip * \
 			brake_turn * (1.0 + race_stability * 0.13 + .15*highway_turn) / maxf(speed, 4.0))
+		# Only settled paved-road driving receives the progressive yaw cap.
+		# Brake authority and deliberate rear-lock rotation retain their
+		# existing physical limits during recovery and on loose ground.
+		var planted_assist:=arcade if surface in ["ASPHALT","CONCRETE"] and rear_sliding<.05 and handbrake<.05 else 0.0
+		arcade_yaw_limit*=progressive_yaw_fraction(steer_input,speed,planted_assist)
 		var desired_yaw := clampf(kinematic_yaw, -arcade_yaw_limit, arcade_yaw_limit)
 		# Faster normal turn-in; blend gently back to grip driving after a slide.
 		var yaw_response := lerpf(15.0, 3.5, breakaway)

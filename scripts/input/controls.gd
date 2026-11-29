@@ -50,6 +50,15 @@ const AXES := {
 	"right":[JOY_AXIS_LEFT_X,1.0]
 }
 
+# Track the source of steering, not the last unrelated button press.
+# Rebound keyboard, mouse, gamepad buttons and stick axes all work.
+var steering_uses_analog := false
+
+func _input(event: InputEvent) -> void:
+	if not (event.is_action_pressed("left") or event.is_action_pressed("right")):return
+	steering_uses_analog=event is InputEventJoypadMotion
+
+
 func _ready() -> void:
 	restore_defaults(false)
 	var saved := ConfigFile.new()
