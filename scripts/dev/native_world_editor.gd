@@ -660,14 +660,17 @@ func _update_context_panels() -> void:
 		regular_structure_controls.visible=not railway
 		if railway:
 			var records: Array=road.get("railTunnels",[])
-			var stamp:=hash([source_id,records])
+			var stamp:=hash([source_id,records,road.get("railTunnel",{})])
 			if stamp!=rail_tunnel_list_stamp:
 				rail_tunnel_list_stamp=stamp
 				rail_tunnel_list.clear()
 				for i in records.size():
 					var record: Dictionary=records[i]
-					rail_tunnel_list.add_item("%s: %.1f%% – %.1f%%"%[str(record.mode).capitalize(),float(record.a)*100.0,float(record.b)*100.0],i)
+					rail_tunnel_list.add_item("%s: %.1f%% – %.1f%% (%s)"%[str(record.mode).capitalize(),float(record.a)*100.0,float(record.b)*100.0,"open" if record.access else "blocked"],i)
 				if not records.is_empty():rail_tunnel_list.select(records.size()-1)
+				elif road.has("railTunnel"):
+					rail_tunnel_list.add_item("Legacy end tunnels",1000)
+					rail_tunnel_list.select(0)
 		var structure: String=EditSession.Elevation.structure_kind(road)
 		for i in road_structure.item_count:
 			if str(road_structure.get_item_metadata(i))==structure:road_structure.select(i);break
@@ -2802,9 +2805,17 @@ func _apply_rail_tunnels() -> void:
 	else:_notice(authoring.last_error)
 
 
+func _toggle_saved_rail_entry() -> void:
+	if not source_ready or _editing_locked() or rail_tunnel_list.selected<0:return
+	if authoring.toggle_rail_tunnel_entry(source_id,rail_tunnel_list.get_selected_id()):_refresh_authoring()
+	else:_notice(authoring.last_error)
+
+
 func _remove_rail_tunnel() -> void:
 	if not source_ready or _editing_locked() or rail_tunnel_list.selected<0:return
-	if authoring.remove_rail_tunnel(source_id,rail_tunnel_list.get_selected_id()):
+	var index:=rail_tunnel_list.get_selected_id()
+	var removed:=authoring.set_rail_tunnels(source_id,false,false,false) if index==1000 else authoring.remove_rail_tunnel(source_id,index)
+	if removed:
 		_refresh_authoring()
 		_notice("Railway tunnel section removed.")
 

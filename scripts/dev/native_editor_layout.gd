@@ -145,6 +145,7 @@ static func build(e) -> void:
 	e._rail_tunnel_mode_changed(0)
 	e._btn("Add tunnel section",e.rail_tunnel_controls,e._apply_rail_tunnels)
 	e.rail_tunnel_list=OptionButton.new();e.rail_tunnel_controls.add_child(e.rail_tunnel_list)
+	e._btn("Toggle selected map-edge access",e.rail_tunnel_controls,e._toggle_saved_rail_entry)
 	e._btn("Remove selected tunnel",e.rail_tunnel_controls,e._remove_rail_tunnel)
 	e.rail_tunnel_controls.hide()
 	e.regular_structure_controls=column(e.road_elevation_controls)

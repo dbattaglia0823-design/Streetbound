@@ -527,7 +527,7 @@ func _build_excavation_walls() -> void:
 
 func _build_rail_terminal_barriers() -> void:
 	var seen: Dictionary={}
-	var extent:=Vector2.ONE*world.chunk_m if render_extent_m==Vector2.ZERO else render_extent_m
+	var extent: Vector2=Vector2.ONE*world.chunk_m if render_extent_m==Vector2.ZERO else render_extent_m
 	var bounds:=Rect2(origin_m,extent)
 	for batch in road_batches:
 		var road: Dictionary=batch.road

@@ -40,6 +40,7 @@ func _run() -> void:
 	check("selected_through_and_edge_sections_can_coexist",section_session.add_rail_tunnel(section_id,"through",.2,.4,true) and section_session.add_rail_tunnel(section_id,"edge",.8,0,false))
 	var section_road: Dictionary=section_session.road_at_id(section_id)
 	check("edge_automatically_finds_boundary_and_defaults_to_blocked",section_road.railTunnels.size()==2 and section_road.railTunnels[1].b==1.0 and not section_road.railTunnels[1].access)
+	check("saved_edge_access_toggle_keeps_portals",section_session.toggle_rail_tunnel_entry(section_id,1) and section_session.road_at_id(section_id).railTunnels[1].access and is_equal_approx(float(section_session.road_at_id(section_id).railTunnels[1].a),.8))
 	check("overlapping_rail_sections_rejected",not section_session.add_rail_tunnel(section_id,"through",.3,.5,true))
 	check("tunnel_removal_keeps_control_points",section_session.remove_rail_tunnel(section_id,1) and section_session.road_at_id(section_id).points.size()==2)
 	var Elevation=preload("res://scripts/world/road_elevation.gd")

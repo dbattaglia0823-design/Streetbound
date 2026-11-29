@@ -1447,7 +1447,8 @@ func add_rail_tunnel(identity: String,mode: String,a: float,b: float,access: boo
 			var low:=minf(a,b);b=maxf(a,b);a=low;access=true
 		elif mode=="decorative":
 			b=0.0 if b<.5 else 1.0;access=false
-		road.erase("railTunnel")
+		if road.has("railTunnel"):
+			last_error="Remove the legacy end tunnels before creating selected tunnel sections.";return false
 		var records: Array=road.get("railTunnels",[])
 		records.append({"mode":mode,"a":a,"b":b,"access":access})
 		road.railTunnels=records
@@ -1455,6 +1456,18 @@ func add_rail_tunnel(identity: String,mode: String,a: float,b: float,access: boo
 			last_error="Tunnel overlaps another section or lacks space. Allow 60 m for each ramp and 12 m of covered track (decorative: 5 m).";return false
 		return _commit(next)
 	last_error="Select a railway first.";return false
+
+
+func toggle_rail_tunnel_entry(identity: String,index: int) -> bool:
+	var next:=doc.duplicate(true)
+	for road in next.roads:
+		if str(road.id)!=identity:continue
+		var records: Array=road.get("railTunnels",[])
+		if index<0 or index>=records.size() or records[index].mode!="edge":
+			last_error="Select a map-edge tunnel to change access.";return false
+		records[index].access=not bool(records[index].access)
+		return _commit(next)
+	return false
 
 
 func remove_rail_tunnel(identity: String,index: int) -> bool:
