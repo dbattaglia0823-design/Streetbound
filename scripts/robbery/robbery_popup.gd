@@ -18,7 +18,7 @@ var refresh_pending:=false
 var title_text: String
 
 class LootTile extends Button:
-	var popup: CanvasLayer
+	var popup
 	var item_id: String
 	func _get_drag_data(_at: Vector2) -> Variant:
 		if not popup.session.item_available(item_id):return null
@@ -29,7 +29,7 @@ class LootTile extends Button:
 		return {"robbery_item":item_id,"source":popup.get_instance_id()}
 
 class BagDrop extends PanelContainer:
-	var popup: CanvasLayer
+	var popup
 	func _can_drop_data(_at: Vector2,data: Variant) -> bool:
 		return data is Dictionary and data.get("source")==popup.get_instance_id() and popup.session.item_available(str(data.get("robbery_item","")))
 	func _drop_data(_at: Vector2,data: Variant) -> void:
@@ -115,7 +115,7 @@ func _build() -> void:
 	var bag_layout:=VBoxContainer.new();drop.add_child(bag_layout)
 	bag_label=_label(bag_layout,"",17,GREEN);bag_label.mouse_filter=Control.MOUSE_FILTER_IGNORE
 	_label(bag_layout,"Drag here, or select an item. Select a bag item to put it back.",13).mouse_filter=Control.MOUSE_FILTER_IGNORE
-	bag_items=FlowContainer.new();bag_layout.add_child(bag_items)
+	bag_items=HFlowContainer.new();bag_layout.add_child(bag_items)
 	_button(layout,"LEAVE WITH CURRENT LOOT",_finish)
 	_refresh()
 
