@@ -115,6 +115,14 @@ static func _event(events: Array, cells: Dictionary, p: Vector2, a: int, b: int)
 	cells[cell].append(events.size())
 	events.append({"point":p,"roads":{a:true,b:true}})
 
+static func flat_surface(road: Dictionary) -> bool:
+	var profile: Dictionary=road.get("elevation",{})
+	if int(profile.get("start_layer",0))!=0 or int(profile.get("end_layer",0))!=0:return false
+	for layer in profile.get("point_layers",[]):
+		if int(layer)!=0:return false
+	return true
+
+
 static func _junctions(roads: Array) -> Array:
 	var grid: Dictionary={}
 	var events: Array=[];var cells: Dictionary={};var tested: Dictionary={}
@@ -215,7 +223,7 @@ static func _junctions(roads: Array) -> Array:
 			var ra: Dictionary=roads[int(arms[0].road)]
 			var rb: Dictionary=roads[int(arms[1].road)]
 			var dot := Vector2(arms[0].direction).dot(Vector2(arms[1].direction))
-			continuous_bend=dot>=-.94 and dot<=.45 and absf(float(ra.width)-float(rb.width))<.1 and int(ra.lanes)==int(rb.lanes) and not ra.has("elevation") and not rb.has("elevation") and ra.get("junctionStyle","rounded")!="square" and rb.get("junctionStyle","rounded")!="square" and minf(float(arms[0].available),float(arms[1].available))>=float(ra.width)*1.7
+			continuous_bend=dot>=-.94 and dot<=.45 and absf(float(ra.width)-float(rb.width))<.1 and int(ra.lanes)==int(rb.lanes) and flat_surface(ra) and flat_surface(rb) and ra.get("junctionStyle","rounded")!="square" and rb.get("junctionStyle","rounded")!="square" and ra.get("junctionStart" if int(arms[0].side)>0 else "junctionEnd","auto")!="square" and rb.get("junctionStart" if int(arms[1].side)>0 else "junctionEnd","auto")!="square" and minf(float(arms[0].available),float(arms[1].available))>=float(ra.width)*1.15
 		var mouth:=PackedVector2Array()
 		for arm in arms:
 			var clearance:=float(arm.width)*.5+6

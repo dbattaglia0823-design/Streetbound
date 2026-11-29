@@ -567,6 +567,7 @@ func _paint(path: PackedVector2Array,r: Dictionary,width: float,station: float) 
 	paint_lane_lines(self,path,r,width,station,not urban)
 func _junction_sidewalk_foundations() -> void:
 	for j in junction_list:
+		if bool(j.get("alley_access",false)):continue
 		if int(j.get("road_layer",0))!=0:continue
 		var hidden := false
 		for road_id in j.get("roads",[]):
@@ -605,6 +606,9 @@ static func surface_draw_z(order: int, default_z: int) -> int:
 
 
 func _draw() -> void:
+	if render_stage==5:
+		_draw_alley_access()
+		return
 	if render_stage == 4:
 		for stage in 3:
 			_roads(stage,road_batches)
@@ -647,6 +651,7 @@ func _draw() -> void:
 			if Rect2(Vector2.ZERO,extent_px).has_point(lip):
 				RoadJump.draw_footprint(self,jump,lip,Vector2(jump.direction[0],jump.direction[1]),false)
 	for j in junction_list:
+		if bool(j.get("alley_access",false)):continue
 		var hidden:=false
 		for road_id in j.get("roads",[]):
 			if editor_hidden.has(int(road_id)):hidden=true;break
@@ -776,3 +781,64 @@ func _sign(p: Vector2,outward: Vector2,yield_sign: bool) -> void:
 	else:
 		draw_string(ThemeDB.fallback_font,Vector2(-11,3),"STOP",HORIZONTAL_ALIGNMENT_LEFT,-1,8,Color("fff4dd"))
 	draw_set_transform(Vector2.ZERO)
+
+## Shared preview/runtime driveway mouth geometry. Clip to sidewalk strips
+## rather than drawing a new junction polygon over the main road. Road lane
+## paint is never part of the clipped area. A small overlap replaces the kerb.
+static func path_bounds(path: PackedVector2Array) -> Rect2:
+	var bounds:=Rect2()
+	if path.is_empty():return bounds
+	bounds=Rect2(path[0],Vector2.ZERO)
+	for point_px in path:bounds=bounds.expand(point_px)
+	return bounds
+
+
+static func alley_access_polygons(line: PackedVector2Array, road_width: float, sidewalk_width: float, alleys: Array) -> Array[PackedVector2Array]:
+	var output: Array[PackedVector2Array]=[]
+	if line.size()<2 or sidewalk_width<=0.0 or alleys.is_empty():return output
+	var bounds:=path_bounds(line).grow(road_width*.5+sidewalk_width+4.0)
+	var candidates: Array=[]
+	for alley in alleys:
+		var path: PackedVector2Array=alley.line
+		var half: float=float(alley.width)*.5
+		if path.size()<2 or not bounds.intersects(path_bounds(path).grow(half)):continue
+		for strip in Geometry2D.offset_polyline(path,half,Geometry2D.JOIN_ROUND,Geometry2D.END_BUTT):
+			candidates.append(strip)
+	if candidates.is_empty():return output
+	for side in [-1.0,1.0]:
+		var walk:=Walkways.urban_sidewalk_center(line,road_width,float(side),sidewalk_width)
+		for band in Geometry2D.offset_polyline(walk,sidewalk_width*.5+3.0,Geometry2D.JOIN_ROUND,Geometry2D.END_BUTT):
+			for strip in candidates:
+				for patch in Geometry2D.intersect_polygons(band,strip):
+					if patch.size()>=3 and not Geometry2D.triangulate_polygon(patch).is_empty():output.append(patch)
+	return output
+
+
+static func paint_alley_access(canvas: CanvasItem, line: PackedVector2Array, road_width: float, sidewalk_width: float, alleys: Array, color: Color=Color("58656c")) -> void:
+	for patch in alley_access_polygons(line,road_width,sidewalk_width,alleys):
+		canvas.draw_colored_polygon(patch,color)
+
+
+func _draw_alley_access() -> void:
+	var alleys: Array=[]
+	for batch in road_batches:
+		if str(batch.road.kind)=="alley" and not editor_hidden.has(int(batch.road.id)):
+			alleys.append({"line":batch.path,"width":float(batch.road.width)*PPM})
+	if alleys.is_empty():return
+	for batch in road_batches:
+		var road: Dictionary=batch.road
+		if str(road.kind) not in ["local","arterial"] or editor_hidden.has(int(road.id)):continue
+		if Elevation.artwork_layer(road)!=0 or Elevation.is_open_cut(road):continue
+		for section in Clip.parts(batch.path,float(batch.phase),road.get("marking_gaps",[])):
+			paint_alley_access(self,section.path,float(road.width)*PPM,Walkways.width_px(road),alleys)
+	for junction in junction_list:
+		if not bool(junction.get("continuous_bend",false)):continue
+		var hidden:=false
+		for id in junction.roads:
+			if editor_hidden.has(int(id)):hidden=true;break
+		if hidden:continue
+		var main: Dictionary=world.data.roads[int(junction.approaches[0].road)]
+		if str(main.kind) not in ["local","arterial"]:continue
+		var bend:=PackedVector2Array()
+		for raw in junction.bend_path:bend.append(point(raw))
+		paint_alley_access(self,bend,float(main.width)*PPM,Walkways.width_px(main),alleys)

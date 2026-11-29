@@ -2540,6 +2540,16 @@ func _sync_road_preview(preview_doc: Dictionary={}) -> void:
 		if road!=original:changed_sources[int(str(original.id).trim_prefix("road-"))]=true
 	if pending_drag.get("kind","") in ["road","road_move"]:
 		changed_sources[int(str(pending_drag.id).trim_prefix("road-"))]=true
+	# Redraw both arms of a changed saved corner, otherwise the untouched
+	# arm continues painting its old butt end across the new rounded bend.
+	var directly_changed:=changed_sources.duplicate()
+	for junction in world.data.get("junctions",[]):
+		if bool(junction.get("alley_access",false)):continue
+		var touches:=false
+		for id in junction.roads:
+			if directly_changed.has(int(id)):touches=true;break
+		if touches:
+			for id in junction.roads:changed_sources[int(id)]=true
 	var hidden: Dictionary={}
 	for road in world.data.roads:
 		var id:=int(road.id)

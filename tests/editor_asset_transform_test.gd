@@ -42,6 +42,14 @@ func run() -> void:
 	check("all_scenery_footprints_match_the_baker",e.gizmos._prop_size({"type":"field"}).is_equal_approx(Vector2(90,70)*20) and e.gizmos._prop_size({"type":"barrier"}).is_equal_approx(Vector2(3,1)*20))
 	var roads=preload("res://scripts/world/coast_roads.gd")
 	check("signed_road_and_scenery_layers_share_a_band",roads.surface_draw_z(-2,6)<roads.surface_draw_z(-1,3) and roads.surface_draw_z(-1,3)<roads.surface_draw_z(0,3) and roads.surface_draw_z(1,3)>roads.surface_draw_z(0,6) and roads.surface_draw_z(2,6)>roads.surface_draw_z(1,3))
+	var line:=PackedVector2Array([Vector2(0,0),Vector2(200,0),Vector2(400,0)])
+	var alleys: Array=[{"line":PackedVector2Array([Vector2(200,180),Vector2(200,0)]),"width":40.0}]
+	var patches: Array=roads.alley_access_polygons(line,100.0,60.0,alleys)
+	var local_cut:=not patches.is_empty()
+	for patch in patches:
+		for point_px in patch:
+			local_cut=local_cut and absf(point_px.x-200.0)<=21.0 and point_px.y>=45.0 and point_px.y<=115.0
+	check("alley_access_cuts_only_near_side_sidewalk_not_road_center",local_cut)
 	var categories: Dictionary={}
 	var vehicle_entry: Dictionary={}
 	for entry in e.asset_entries:

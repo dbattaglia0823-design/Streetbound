@@ -73,6 +73,30 @@ class ProjectAssetTests(unittest.TestCase):
                 doc['props'][0]['assetCollision']='solid'
                 with self.assertRaises(ValueError):_authoring_props(doc)
 
+    def test_alley_crossing_does_not_turn_rounded_corner_into_intersection(self):
+        from junction_bake import build_junctions
+        def fixture(with_alley):
+            rows=[('West', [10,100], [100,100], 'local'), ('North',[100,100],[100,10],'local')]
+            if with_alley:rows.append(('Driveway',[70,130],[130,70],'alley'))
+            roads=[]; nodes={}; segments=[]
+            for i,(name,a,b,kind) in enumerate(rows):
+                start,end=tuple(a),tuple(b)
+                nodes[start]=a; nodes[end]=b
+                roads.append(dict(id=i,name=name,start=start,end=end,points=[a,b],kind=kind,width=12 if kind=='local' else 5,lanes=2 if kind=='local' else 1,surface='ASPHALT'))
+                segments.append(dict(road=i,a=a,b=b))
+            grid={f'{x},{y}':list(range(len(segments))) for x in range(3) for y in range(3)}
+            junctions,connections,_=build_junctions(roads,nodes,segments,grid,True)
+            return roads,junctions,connections
+        original,junctions,_=fixture(False)
+        roads,joined,connections=fixture(True)
+        corner=next(j for j in joined if not j.get('alley_access'))
+        self.assertTrue(corner['continuous_bend'])
+        self.assertEqual(corner['polygon'],junctions[0]['polygon'])
+        self.assertEqual(roads[0]['marking_gaps'],original[0]['marking_gaps'])
+        self.assertEqual(roads[1]['marking_gaps'],original[1]['marking_gaps'])
+        self.assertTrue(any(j.get('alley_access') for j in joined))
+        self.assertIn((0,2),connections)
+
     def test_paths_stay_inside_the_building_library(self):
         for path in ['../secret.png','Buildings/../secret.png','Buildings\\x.png',
             'Buildings/x.txt','Vehicles/car.png','Buildings/http://x.png']:

@@ -172,6 +172,7 @@ func setup(owner_world: Node2D, index: Vector2i, data: Dictionary) -> void:
 		var ordered_roads: Dictionary={}
 		for batch in batches_by_layer.get(layer,[]):
 			var order:=int(batch.road.get("editor_draw_order",0))
+			if int(layer)==0 and str(batch.road.kind)=="alley" and order==0:order=-1
 			if int(layer)==0 and order!=0:
 				if not ordered_roads.has(order):ordered_roads[order]=[]
 				ordered_roads[order].append(batch)
@@ -206,6 +207,16 @@ func setup(owner_world: Node2D, index: Vector2i, data: Dictionary) -> void:
 			ordered.extent_px=(Vector2.ONE*world.chunk_m if render_extent_m==Vector2.ZERO else render_extent_m)*PPM
 			ordered.z_index=Roads.surface_draw_z(int(order),3)
 			add_child(ordered)
+	# A single cached sidewalk-access pass, above kerbs but below scenery.
+	if batches_by_layer.has(0) and batches_by_layer[0].any(func(b: Dictionary)->bool:return str(b.road.kind)=="alley"):
+		var access:=Node2D.new()
+		access.name="AlleySidewalkAccess"
+		access.set_script(Roads)
+		access.world=world;access.origin_m=origin_m;access.render_stage=5
+		access.road_batches.assign(batches_by_layer[0])
+		access.junction_list.assign(junctions_by_layer.get(0,[]))
+		access.z_index=5
+		add_child(access)
 	# Reuse the surface approach geometry in the underground composite so the
 	# route stays visible through the portal as the player's layer changes.
 	var approaches: Array[Dictionary]=[]
