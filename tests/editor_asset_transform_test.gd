@@ -50,6 +50,24 @@ func run() -> void:
 		for point_px in patch:
 			local_cut=local_cut and absf(point_px.x-200.0)<=21.0 and point_px.y>=45.0 and point_px.y<=115.0
 	check("alley_access_cuts_only_near_side_sidewalk_not_road_center",local_cut)
+	var TrafficPreview=preload("res://scripts/dev/native_traffic_preview.gd")
+	var base: Dictionary={"roads":[],"road_width_scale":1.0}
+	var short_roads: Array=[]
+	var vertices: Array=[[Vector2(0,100),Vector2(100,100)],[Vector2(100,100),Vector2(100,125)],[Vector2(100,125),Vector2(200,125)]]
+	for i in vertices.size():
+		short_roads.append({"id":"road-%d"%(i*2),"name":"Corner","roadClass":"city","surface":"asphalt","lanes":2,"width":12.0,"smooth":false,"points":[{"x":vertices[i][0].x,"y":vertices[i][0].y},{"x":vertices[i][1].x,"y":vertices[i][1].y}]})
+	var joins: Array=TrafficPreview.visual_junctions(base,short_roads,[])
+	var cuts: Array[float]=[]
+	for junction in joins:
+		if not bool(junction.get("continuous_bend",false)):continue
+		for arm in junction.approaches:
+			if int(arm.road)==2:cuts.append(float(arm.station))
+	cuts.sort()
+	check("short_connector_retains_pavement_between_rounded_mouths",cuts.size()==2 and cuts[0]<cuts[1] and cuts[1]-cuts[0]>=1.9)
+	var moved: Array=short_roads.duplicate(true)
+	moved[1].points[1].y=145.0;moved[2].points[0].y=145.0;moved[2].points[1].y=145.0
+	var moved_joins: Array=TrafficPreview.visual_junctions(base,moved,[])
+	check("dragged_corner_rebuilds_from_current_endpoints",hash(joins)!=hash(moved_joins) and moved_joins.size()==2)
 	var categories: Dictionary={}
 	var vehicle_entry: Dictionary={}
 	for entry in e.asset_entries:

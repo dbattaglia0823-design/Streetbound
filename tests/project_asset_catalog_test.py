@@ -97,6 +97,22 @@ class ProjectAssetTests(unittest.TestCase):
         self.assertTrue(any(j.get('alley_access') for j in joined))
         self.assertIn((0,2),connections)
 
+    def test_short_connector_corner_setbacks_do_not_overlap(self):
+        from junction_bake import build_junctions
+        points=[([10,100],[110,100]),([110,100],[110,125]),([110,125],[210,125])]
+        roads=[]; nodes={}; segments=[]
+        for i,(a,b) in enumerate(points):
+            start,end=tuple(a),tuple(b)
+            nodes[start]=a; nodes[end]=b
+            roads.append(dict(id=i,name='Corner',start=start,end=end,points=[a,b],kind='local',width=12,lanes=2,surface='ASPHALT'))
+            segments.append(dict(road=i,a=a,b=b))
+        grid={f'{x},{y}':list(range(len(segments))) for x in range(5) for y in range(5)}
+        junctions,_,_=build_junctions(roads,nodes,segments,grid,True)
+        self.assertEqual(sum(bool(j.get('continuous_bend')) for j in junctions),2)
+        gaps=roads[1]['bend_gaps']
+        self.assertEqual(len(gaps),2)
+        self.assertGreater(gaps[1][0]-gaps[0][1],1.9)
+
     def test_paths_stay_inside_the_building_library(self):
         for path in ['../secret.png','Buildings/../secret.png','Buildings\\x.png',
             'Buildings/x.txt','Vehicles/../secret.png','Buildings/http://x.png']:

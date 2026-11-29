@@ -2594,7 +2594,8 @@ func _update_traffic_preview() -> void:
 	gizmos.network=graph
 	gizmos.network_is_draft=fresh
 	gizmos.preview_junctions=traffic_preview.data.get("junctions",[]) if fresh else []
-	if not map_switcher.custom:_sync_road_preview()
+	gizmos.preview_network_stamp=hash(authoring.doc.get("roads",[])) if fresh else -1
+	if not map_switcher.custom:_sync_road_preview(authoring.road_preview_source(pending_drag))
 	gizmos.queue_redraw()
 
 func _update_overview_mask() -> void:
