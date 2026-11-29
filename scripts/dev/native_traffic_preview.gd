@@ -84,6 +84,19 @@ static func build_data(base: Dictionary, source: Array, initial: Array, width_sc
 		roads.append(road)
 	return {"roads":roads,"junctions":_junctions(roads)}
 
+## Geometry-only preview for compact maps. The traffic graph still builds
+## asynchronously. Map source IDs are not necessarily dense after layer
+## filtering, so translate internal topology indices back to source IDs.
+static func visual_junctions(base: Dictionary, source: Array, initial: Array, width_scale: float=1.0) -> Array:
+	var built:=build_data(base,source,initial,width_scale)
+	for junction in built.junctions:
+		for i in junction.roads.size():junction.roads[i]=int(built.roads[int(junction.roads[i])].id)
+		for arm in junction.approaches:arm.road=int(built.roads[int(arm.road)].id)
+		for key in ["ramp_road","through_road"]:
+			if junction.has(key):junction[key]=int(built.roads[int(junction[key])].id)
+	return built.junctions
+
+
 static func _project(road: Dictionary, p: Vector2) -> float:
 	var best:=INF
 	var station:=0.0
@@ -181,7 +194,7 @@ static func _junctions(roads: Array) -> Array:
 				var available: float=station if side<0 else float(road._stations[-1])-station
 				if available<.5 or (end_join and available<=maxf(1.0,minf(4.0,float(road.width)*.25))):continue
 				arms.append({"road":int(identity),"side":side,"origin":station,"available":available,
-					"direction":(_sample(road,station+side*minf(5,available))-center).normalized(),"width":float(road.width)})
+					"direction":(_sample(road,station+side*minf(5,available))-_sample(road,station)).normalized(),"width":float(road.width)})
 		var merge: Dictionary={}
 		if arms.size()==3:
 			for ramp in arms:
@@ -219,7 +232,9 @@ static func _junctions(roads: Array) -> Array:
 			var first: Dictionary=roads[int(arms[0].road)]
 			var second: Dictionary=roads[int(arms[1].road)]
 			lane_transition=first.kind in ["highway","arterial","rural","mountain","local"] and second.kind in ["highway","arterial","rural","mountain","local"] and first.surface=="ASPHALT" and second.surface=="ASPHALT" and maxi(2,int(first.lanes))!=maxi(2,int(second.lanes))
-		if arms.size()==2 and Vector2(arms[0].direction).dot(arms[1].direction)<-.94 and absf(float(arms[0].width)-float(arms[1].width))<.1 and not lane_transition:continue
+		if arms.size()==2 and Vector2(arms[0].direction).dot(arms[1].direction)<-.94 and absf(float(arms[0].width)-float(arms[1].width))<.1 and not lane_transition:
+			var separation:=_sample(roads[int(arms[0].road)],float(arms[0].origin)).distance_to(_sample(roads[int(arms[1].road)],float(arms[1].origin)))
+			if separation<.12:continue
 		var continuous_bend := false
 		if end_join and arms.size()==2 and merge.is_empty() and not lane_transition:
 			var ra: Dictionary=roads[int(arms[0].road)]
@@ -237,7 +252,10 @@ static func _junctions(roads: Array) -> Array:
 				var sine:=absf(Vector2(arm.direction).cross(other.direction))
 				if cosine>0 and sine>.025:clearance=maxf(clearance,(float(other.width)*.5+float(arm.width)*.5*cosine)/sine+3)
 			var road: Dictionary=roads[int(arm.road)]
-			arm.station=float(arm.origin)+int(arm.side)*minf(60 if lane_transition else 40,minf(clearance,float(arm.available)*.7))
+			var setback:=minf(60 if lane_transition else 40,minf(clearance,float(arm.available)*.7))
+			# Opposite bends on a short connector must never consume the same pavement.
+			if continuous_bend:setback=minf(setback,float(road._stations[-1])*.46)
+			arm.station=float(arm.origin)+int(arm.side)*setback
 			var p:=_sample(road,float(arm.station))
 			var direction:=(_sample(road,float(arm.station)+int(arm.side)*.4)-_sample(road,float(arm.station)-int(arm.side)*.4)).normalized()
 			var normal:=Vector2(-direction.y,direction.x)*float(arm.width)*.5
@@ -260,8 +278,9 @@ static func _junctions(roads: Array) -> Array:
 			var da:=_point(a.direction)
 			var db:=_point(b.direction)
 			var det:=da.cross(db)
-			if absf(det)>.01:
-				var handle:=p0+da*((p1-p0).cross(db)/det)
+			var handle:=p0+da*((p1-p0).cross(db)/det) if absf(det)>.01 else p0
+			var chord:=p0.distance_to(p1)
+			if absf(det)>.01 and (handle-p0).dot(da)<0.0 and (p1-handle).dot(db)>0.0 and maxf(handle.distance_to(p0),handle.distance_to(p1))<=chord*1.5:
 				var left: Array=[]
 				var right: Array=[]
 				for i in 25:

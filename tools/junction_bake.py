@@ -322,7 +322,7 @@ def build_junctions(roads,nodes,segments,grid,allow_footprint_joins=False):
             for side in [-1,1]:
                 available=station if side<0 else road['_stations'][-1]-station
                 if available<.5 or (end_join and available<=max(1.0,min(4.0,road['width']*.25))):continue
-                out=unit(center,sample(road,station+side*min(5,available)))
+                out=unit(sample(road,station),sample(road,station+side*min(5,available)))
                 arms.append(dict(road=road_id,side=side,origin_station=station,
                                  direction=out,available=available,width=road['width']))
         merge=None if alley_access else ramp_merge(roads,arms)
@@ -359,7 +359,8 @@ def build_junctions(roads,nodes,segments,grid,allow_footprint_joins=False):
             and abs(arms[0]['width']-arms[1]['width'])<.1
             and min(a['available'] for a in arms)>=max(a['width'] for a in arms)*1.15)
         if len(arms)==2 and dot<-.94 and abs(arms[0]['width']-arms[1]['width'])<.1 and not lane_transition and not minor:
-            continue  # smooth continuation, not a traffic junction
+            if distance(sample(roads[arms[0]['road']],arms[0]['origin_station']),sample(roads[arms[1]['road']],arms[1]['origin_station']))<.12:
+                continue  # genuinely coincident straight ends need no patch
         for arm in arms:
             clearance=1.0 if minor else base
             if continuous_bend:clearance=max(clearance,arm['width']*1.25+4)
@@ -379,6 +380,7 @@ def build_junctions(roads,nodes,segments,grid,allow_footprint_joins=False):
                 clearance=max(clearance,18+8*difference)
             arm['setback']=min(60 if lane_transition else 40,clearance,arm['available']*.70)
             road=roads[arm['road']]
+            if continuous_bend:arm['setback']=min(arm['setback'],road['_stations'][-1]*.46)
             arm['station']=max(0,min(road['_stations'][-1],arm['origin_station']+arm['side']*arm['setback']))
             arm['p']=sample(road,arm['station'])
             arm['direction']=unit(sample(road,arm['station']-arm['side']*.4),sample(road,arm['station']+arm['side']*.4))
@@ -455,8 +457,9 @@ def build_junctions(roads,nodes,segments,grid,allow_footprint_joins=False):
             da,db=a['direction'],b['direction']
             det=da[0]*db[1]-da[1]*db[0]
             delta=[p1[k]-p0[k] for k in (0,1)]
-            h=(delta[0]*db[1]-delta[1]*db[0])/det
+            h=(delta[0]*db[1]-delta[1]*db[0])/det if abs(det)>.01 else 0.0
             handle=[p0[k]+da[k]*h for k in (0,1)]
+            tangent_valid=(abs(det)>.01 and h<0 and sum((p1[k]-handle[k])*db[k] for k in (0,1))>0 and max(distance(handle,p0),distance(handle,p1))<=distance(p0,p1)*1.5)
             left=[];right=[]
             for i in range(25):
                 t=i/24
@@ -468,7 +471,7 @@ def build_junctions(roads,nodes,segments,grid,allow_footprint_joins=False):
                 left.append([p[k]+normal[k]*half for k in (0,1)])
                 right.append([p[k]-normal[k]*half for k in (0,1)])
             candidate=clean_polygon(right+left[::-1])
-            if simple_polygon(candidate):
+            if tangent_valid and simple_polygon(candidate):
                 polygon=candidate
                 # Arm order matches the standard outward curb convention.
                 curbs=[right,left[::-1]]

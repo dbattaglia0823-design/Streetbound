@@ -8,6 +8,7 @@ const MarkerRules=preload("res://scripts/world/authored_marker_rules.gd")
 const DealerPavement=preload("res://scripts/world/dealership_pavement.gd")
 const RoadJump=preload("res://scripts/world/road_jump.gd")
 const Roads=preload("res://scripts/world/coast_roads.gd")
+const TrafficPreviewGeometry=preload("res://scripts/dev/native_traffic_preview.gd")
 const Lanes=preload("res://scripts/world/traffic_lane_geometry.gd")
 const JunctionFurniture=preload("res://scripts/world/junction_furniture.gd")
 const Sidewalks=preload("res://scripts/dev/sidewalk_topology.gd")
@@ -37,6 +38,22 @@ var world
 var network
 var network_is_draft:=false
 var preview_junctions: Array=[]
+var preview_network_stamp: int=-1
+var _visual_road_stamp: int=-1
+var _visual_context_stamp: int=-1
+var _local_visual_junctions: Array=[]
+var _local_visual_valid:=false
+# Geometry only, bounded so huge maps keep the existing asynchronous path.
+const LOCAL_JUNCTION_ROAD_LIMIT:=80
+const LOCAL_JUNCTION_POINT_LIMIT:=600
+
+func visual_junctions() -> Array:
+	if _local_visual_valid:return _local_visual_junctions
+	if network_is_draft and preview_network_stamp==_visual_road_stamp:return preview_junctions
+	return []
+
+func has_visual_topology() -> bool:
+	return _local_visual_valid or (network_is_draft and preview_network_stamp==_visual_road_stamp)
 var selected: Dictionary = {}
 var draft_doc: Dictionary = {}
 var dealership_records: Array = []
@@ -81,6 +98,20 @@ func set_draft(source: Dictionary, baseline: Dictionary, preview: Dictionary = {
 		source_id: String = "", point_index: int = -1) -> void:
 	draft_doc = source
 	draft_initial = baseline
+	var source_roads: Array=source.get("roads",[])
+	var visual_stamp: int=hash(source_roads)
+	# Include world/width context to avoid reusing a different map's geometry.
+	var context_stamp: int=hash([visual_stamp,world.get_instance_id() if is_instance_valid(world) else 0,baseline.get("roads",[]),road_width_scale])
+	if context_stamp!=_visual_context_stamp:
+		_visual_context_stamp=context_stamp
+		_visual_road_stamp=visual_stamp
+		_local_visual_valid=false
+		_local_visual_junctions=[]
+		var points:=0
+		for road in source_roads:points+=road.get("points",[]).size()
+		if is_instance_valid(world) and source_roads.size()<=LOCAL_JUNCTION_ROAD_LIMIT and points<=LOCAL_JUNCTION_POINT_LIMIT and (custom_terrain or source_roads!=baseline.get("roads",[])):
+			_local_visual_junctions=TrafficPreviewGeometry.visual_junctions(world.data,source_roads,baseline.get("roads",[]),float(source.get("morrowRoadWidthScale",1.0)))
+			_local_visual_valid=true
 	var rail_stamp: int=hash([source.get("roads",[]),source.get("world",{}),road_width_scale])
 	if rail_stamp!=_auto_rail_stamp:
 		_auto_rail_stamp=rail_stamp
@@ -615,11 +646,11 @@ func _draw_draft() -> void:
 		if changed and str(road.get("roadClass",""))!="railway" and EditSession.road_touches_layer(road,0) and not road.has("elevation") and not rail_paths.is_empty():
 			gaps=railway_gaps(line,rail_paths,draft_sidewalk_width(road))
 		var bend_gaps: Array=[]
-		if network_is_draft:
+		if has_visual_topology():
 			var numeric_id := int(id.trim_prefix("road-"))
 			var total := 0.0
 			for i in range(1,line.size()):total+=line[i-1].distance_to(line[i])/PPM
-			for junction in preview_junctions:
+			for junction in visual_junctions():
 				if not bool(junction.get("continuous_bend",false)):continue
 				for arm in junction.approaches:
 					if int(arm.road)!=numeric_id:continue
@@ -863,8 +894,8 @@ func _visible_point(p: Vector2) -> bool:
 		absf(p.y-camera_center.y) < viewport_extents.y + PPM*75.0
 
 func _draw_draft_junctions(shoulder: bool, canvas: Node2D) -> void:
-	if not network_is_draft or not layer_flags.get("roads",true):return
-	for junction in preview_junctions:
+	if not has_visual_topology() or not layer_flags.get("roads",true):return
+	for junction in visual_junctions():
 		if bool(junction.get("alley_access",false)):continue
 		var filter_layer:=int(layer_flags.get("road_isolation_layer",99))
 		if filter_layer!=99 and int(junction.get("road_layer",0))!=filter_layer:continue
@@ -914,7 +945,7 @@ func _draw() -> void:
 			for p in path:pixels.append(p*PPM)
 			draw_polyline(pixels,Color("#252f39"),maxf(13.0,4.0/maxf(.003,zoom_level)),true)
 			draw_polyline(pixels,Color("#c6dfef"),maxf(6.0,2.0/maxf(.003,zoom_level)),true)
-	if not runtime_playtest and show_lanes and layer_flags.get("roads",true) and is_instance_valid(network):
+	if not runtime_playtest and show_lanes and layer_flags.get("roads",true) and is_instance_valid(network) and (not network_is_draft or preview_network_stamp==_visual_road_stamp):
 		for edge in network.edges:
 			var filter_layer:=int(layer_flags.get("road_isolation_layer",99))
 			if filter_layer!=99 and filter_layer not in [roundi(float(edge.get("start_height_m",0))/6.0),roundi(float(edge.get("end_height_m",0))/6.0)]:continue
@@ -943,14 +974,14 @@ func _draw() -> void:
 				draw_line(middle-tangent*13.0+side*9.0,middle,color,3.0,true)
 				draw_line(middle-tangent*13.0-side*9.0,middle,color,3.0,true)
 	if not runtime_playtest and show_junctions and layer_flags.get("roads",true):
-		var junctions: Array=preview_junctions if network_is_draft else world.data.junctions
+		var junctions: Array=visual_junctions() if has_visual_topology() else ([] if _visual_road_stamp!=hash(draft_initial.get("roads",[])) else world.data.junctions)
 		for index in junctions.size():
 			var j: Dictionary = junctions[index]
 			var filter_layer:=int(layer_flags.get("road_isolation_layer",99))
 			if filter_layer!=99 and int(j.get("road_layer",0))!=filter_layer:continue
 			var hidden:=false
 			for road_id in j.get("roads",[]):
-				if not network_is_draft and Roads.editor_hidden.has(int(road_id)):hidden=true;break
+				if not has_visual_topology() and Roads.editor_hidden.has(int(road_id)):hidden=true;break
 			if hidden:continue
 			var center := Vector2(float(j.p[0]),float(j.p[1]))*PPM
 			if not _visible_point(center):
@@ -1100,7 +1131,7 @@ func _paint_draft_alley_access() -> void:
 		var width:=float(road.width)*road_width_scale*PPM
 		if line.size()>=2 and _visible_path(line,width*.5+PPM*15):alleys.append({"line":line,"width":width})
 	if alleys.is_empty():return
-	var bends: Array=preview_junctions if network_is_draft else world.data.get("junctions",[])
+	var bends: Array=visual_junctions() if has_visual_topology() else ([] if _visual_road_stamp!=hash(draft_initial.get("roads",[])) else world.data.get("junctions",[]))
 	var gaps_by_road: Dictionary={}
 	for junction in bends:
 		if not bool(junction.get("continuous_bend",false)):continue
