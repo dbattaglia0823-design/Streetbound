@@ -301,6 +301,7 @@ func set_driving_style(style: String) -> void:
 	_style_stability=factors.w
 	_clear_arcade_drift()
 	_pavement_reentry_seconds=0.0
+	_prior_drive_surface=surface
 	_local_steer_intent=0.0
 
 
@@ -722,7 +723,9 @@ func step_vehicle(dt: float, controls: Vector4) -> void:
 	# Brake-only reverse is intentional, but holding the handbrake must
 	# never turn a parked car into a reversing car by itself.
 	if brake > 0.1 and throttle < 0.1 and handbrake < 0.1 and \
-			absf(longitudinal_speed) < 0.8:
+			absf(longitudinal_speed) < 0.8 and linear_velocity.length_squared() < 1.0:
+		# A sideways slide can have almost zero forward speed while the
+		# car is still travelling quickly. Brake until actual motion stops.
 		reverse_hold += dt
 	else:
 		reverse_hold = 0.0

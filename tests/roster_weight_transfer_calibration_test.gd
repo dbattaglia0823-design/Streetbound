@@ -25,6 +25,7 @@ func _run() -> void:
 	var bad_specs: Array[String] = []
 	var bad_load: Array[String] = []
 	var bad_brakes: Array[String] = []
+	var bad_turns: Array[String] = []
 	var unique_profiles := {}
 	var personalities: Dictionary={}
 	var bad_personalities: Array[String]=[]
@@ -68,10 +69,20 @@ func _run() -> void:
 			car.linear_velocity.is_finite()
 		if not physically_valid:
 			bad_brakes.append(id)
+		# Every stock car must produce real lateral travel in both directions.
+		# Short, moderate city steering traces are independent of track layout.
+		for side in [-1.0, 1.0]:
+			car.reset_vehicle()
+			car.linear_velocity = Vector2.UP * 18.0
+			for tick in 42:
+				car.step_vehicle(1.0 / 120.0, Vector4(0.2, 0.0, side * 0.65, 0.0))
+			if not car.linear_velocity.is_finite() or car.linear_velocity.x * side <= 0.01 or car.rotation * side <= 0.001 or absf(car.yaw_rate) > 3.001:
+				bad_turns.append(id + "/" + str(side))
 	check("unchanged_real_world_factory_specs",bad_specs.is_empty(),bad_specs)
 	check("all_cars_have_bounded_calibration",bad_load.is_empty(),bad_load)
 	check("distinct_per_model_handling_profiles",unique_profiles.size() > 100,unique_profiles.size())
 	check("all_256_cars_brake_with_forward_transfer",bad_brakes.is_empty(),bad_brakes)
+	check("all_256_cars_turn_both_directions",bad_turns.is_empty(),bad_turns)
 	check("all_stock_cars_have_accessible_handling",bad_personalities.is_empty(),bad_personalities)
 	check("eight_player_handling_personalities",personalities.size()==8,personalities)
 	car.queue_free()
