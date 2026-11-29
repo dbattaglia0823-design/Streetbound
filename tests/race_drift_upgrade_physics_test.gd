@@ -125,6 +125,52 @@ func verify_assisted_drift() -> void:
 	check("reset_clears_assisted_drift",car.arcade_drift_phase==VehicleController2D.DriftPhase.GRIP and car.arcade_drift_weight==0.0,car.arcade_drift_phase)
 
 
+func verify_drift_momentum_and_exit() -> void:
+	var retained:=VehicleController2D.drift_momentum_lateral(-10.0,-8.0,1.0,deg_to_rad(-35),deg_to_rad(-35))
+	check("moderate_drift_retains_some_lateral_momentum",retained<-8.0 and retained>=-10.0,retained)
+	check("deep_slide_is_not_given_extra_momentum",VehicleController2D.drift_momentum_lateral(-10.0,-8.0,1.0,deg_to_rad(-70),deg_to_rad(-35))==-8.0,0)
+	check("momentum_helper_cannot_reverse_or_create_speed",VehicleController2D.drift_momentum_lateral(-10.0,1.0,1.0,deg_to_rad(-35),deg_to_rad(-35))==1.0 and VehicleController2D.drift_momentum_lateral(5.0,7.0,1.0,deg_to_rad(35),deg_to_rad(35))==7.0,0)
+	var contact:=VehicleController2D.drift_drive_contact(.75,1.0,deg_to_rad(20))
+	check("exit_contact_restores_only_available_traction",contact>.75 and contact<=1.0 and VehicleController2D.drift_drive_contact(.75,1.0,deg_to_rad(70))==.75,contact)
+	check("recovery_friction_cannot_reverse_lateral_motion",VehicleController2D.drift_recovery_lateral(-.1,1.0,.5)==0.0,0)
+	car.config=Catalog.make_configuration(Catalog.find_by_id("mclaren-570s"))
+	fresh(23.0)
+	car.longitudinal_speed=23.0
+	car.slip_angle=deg_to_rad(-30)
+	car.surface="GRASS"
+	car._update_drift_exit_contact(.1,23.0,0.0,0.0)
+	check("grass_has_no_exit_assistance",car.drift_exit_contact==0.0,car.drift_exit_contact)
+	car.surface="ASPHALT"
+	car.surface_grip=1.0
+	car._update_drift_exit_contact(1.0/120.0,23.0,0.0,0.0)
+	check("pavement_reentry_ramps_contact",car.drift_exit_contact>0.0 and car.drift_exit_contact<=.0251,car.drift_exit_contact)
+	car.handbrake=1.0
+	car._update_drift_exit_contact(.01,23.0,0.0,0.0)
+	check("explicit_handbrake_cancels_exit_assistance",car.drift_exit_contact==0.0,car.drift_exit_contact)
+	car.reset_vehicle()
+	check("reset_clears_exit_assistance",car.drift_exit_contact==0.0 and car._pavement_reentry_seconds==0.0,car.drift_exit_contact)
+	# Use identical short-tap, sustained-turn and neutral-exit traces on
+	# the actual controller. Existing manual drift timing guards remain.
+	for id in MODELS:
+		car.config=Catalog.make_configuration(Catalog.find_by_id(id))
+		fresh(23.0)
+		for i in 30:car.step_vehicle(1.0/120.0,Vector4(.35,0,.85,1))
+		var peak_contact:=0.0
+		for i in 90:
+			car.step_vehicle(1.0/120.0,Vector4(.44,0,.58,0))
+			peak_contact=maxf(peak_contact,car.drift_exit_contact)
+		var entry_speed:=car.linear_velocity.length()
+		var entry_slip:=absf(car.slip_angle)
+		var peak_direction_step:=0.0
+		for i in 180:
+			var prior:=car.linear_velocity
+			car.step_vehicle(1.0/120.0,Vector4(.35,0,0,0))
+			if prior.length()>5.0 and car.linear_velocity.length()>5.0:
+				peak_direction_step=maxf(peak_direction_step,absf(prior.angle_to(car.linear_velocity)))
+		check(id+"_assisted_exit_finite_and_bounded",car.linear_velocity.is_finite() and peak_contact>=0.0 and peak_contact<=1.0 and peak_direction_step<.15,[peak_contact,entry_speed,car.linear_velocity.length(),rad_to_deg(entry_slip),rad_to_deg(absf(car.slip_angle)),peak_direction_step])
+		car.reset_vehicle()
+
+
 func run() -> void:
 	var slide := Vector2(12.0,16.0)
 	var grass := VehicleController2D.loose_surface_slide_drag("GRASS",slide,16.0,1.0)
@@ -138,6 +184,7 @@ func run() -> void:
 	car.set_physics_process(false)
 	await physics_frame
 	verify_assisted_drift()
+	verify_drift_momentum_and_exit()
 	var all=Parts.all()
 	check("catalog_keeps_120_parts",all.size()==120,all.size())
 	for id in MODELS:

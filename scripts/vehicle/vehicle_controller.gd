@@ -56,6 +56,10 @@ var arcade_drift_target_rad := 0.0
 var arcade_drift_weight := 0.0
 var _drift_phase_seconds := 0.0
 var _drift_direction := 0.0
+var drift_exit_contact := 0.0
+var _assisted_slide_committed := false
+var _pavement_reentry_seconds := 0.0
+var _prior_drive_surface := ""
 var wheel_spin := 0.0 # Driven-wheel overspeed estimate, independent of lateral slip
 var engine_wheel_force_n := 0.0 # Unclipped driven wheel force, telemetry
 var traction_limit_n := 0.0 # Road and tire delivery limit, telemetry
@@ -147,6 +151,8 @@ func reset_vehicle() -> void:
 	handbrake_grip_loss = 0.0
 	_previous_handbrake = 0.0
 	_clear_arcade_drift()
+	_pavement_reentry_seconds=0.0
+	_prior_drive_surface=""
 	wheel_spin = 0.0
 	engine_wheel_force_n = 0.0
 	traction_limit_n = 0.0
@@ -273,12 +279,15 @@ func _clear_arcade_drift() -> void:
 	arcade_drift_weight=0.0
 	_drift_phase_seconds=0.0
 	_drift_direction=0.0
+	_assisted_slide_committed=false
+	drift_exit_contact=0.0
 
 
 func _set_arcade_drift_phase(next: DriftPhase) -> void:
 	if arcade_drift_phase==next:return
 	arcade_drift_phase=next
 	_drift_phase_seconds=0.0
+	if next==DriftPhase.SUSTAIN:_assisted_slide_committed=true
 
 
 ## Signed angle between the travel direction and chassis. More steering and
@@ -343,6 +352,55 @@ func _update_arcade_drift(dt: float, speed: float, intent: float, pedal: float, 
 		if absf(intent)>=.08:arcade_drift_weight=0.0
 		if _drift_phase_seconds>2.5 or (absf(slip_angle)<deg_to_rad(4.0) and handbrake_grip_loss<.05 and _drift_phase_seconds>.15):
 			_clear_arcade_drift()
+
+
+## Recover only a fraction of the available drive contact. Never exceed the
+## normal no-slide traction budget, including on highly upgraded cars.
+static func drift_drive_contact(base: float, weight: float, slip: float) -> float:
+	var aligned:=1.0-smoothstep(deg_to_rad(25.0),deg_to_rad(65.0),absf(slip))
+	return lerpf(clampf(base,0.0,1.0),1.0,.35*clampf(weight,0.0,1.0)*aligned)
+
+
+## Preserve part of the speed that ordinary lateral friction would otherwise
+## scrub during a moderate intentional drift. Cannot increase either the
+## old lateral speed or reverse it; tire forces still set the travel path.
+static func drift_momentum_lateral(before: float, after: float, weight: float, slip: float, target: float) -> float:
+	if before*after<=0.0 or absf(after)>=absf(before):return after
+	var angle:=absf(slip)
+	var band:=smoothstep(deg_to_rad(12.0),deg_to_rad(24.0),angle)*(1.0-smoothstep(absf(target)+deg_to_rad(5.0),absf(target)+deg_to_rad(22.0),angle))
+	return lerpf(after,before,.18*clampf(weight,0.0,1.0)*band)
+
+
+## Gradual dissipative correction during recovery. Never crosses zero or
+## rotates travel velocity directly. Leave moderate sustained slides alone.
+static func drift_recovery_lateral(lateral: float, weight: float, dt: float) -> float:
+	return move_toward(lateral,0.0,1.8*clampf(weight,0.0,1.0)*maxf(dt,0.0))
+
+
+func _update_drift_exit_contact(dt: float, speed: float, intent: float, stop: float) -> void:
+	var paved:=surface in ["ASPHALT","CONCRETE"]
+	var was_loose:=_prior_drive_surface in ["GRASS","DIRT","GRAVEL","SAND","MUD","DESERT"]
+	_prior_drive_surface=surface
+	if not paved or speed<5.0 or reversing or longitudinal_speed<=0.0 or handbrake>.05 or stop>.10 or config.arcade_drift_assist<=0.0 or config.arcade_steering_assist<=0.0:
+		drift_exit_contact=0.0
+		_pavement_reentry_seconds=0.0
+		return
+	if was_loose and absf(slip_angle)>deg_to_rad(14.0):
+		_pavement_reentry_seconds=.7
+	else:
+		_pavement_reentry_seconds=maxf(0.0,_pavement_reentry_seconds-dt)
+	# Preserve explicit manual countersteer and legacy long handbrake spins.
+	var neutral:=absf(intent)<.08
+	var correcting:=intent*slip_angle>0.0
+	var exit_requested:=neutral or correcting
+	var target:=0.0
+	if _assisted_slide_committed and arcade_drift_phase==DriftPhase.SUSTAIN:
+		target=arcade_drift_weight
+	elif _assisted_slide_committed and arcade_drift_phase==DriftPhase.RECOVERY and exit_requested:
+		target=.8*config.arcade_drift_assist*config.arcade_steering_assist*surface_grip
+	if exit_requested and _pavement_reentry_seconds>0.0:
+		target=maxf(target,.55*config.arcade_drift_assist*config.arcade_steering_assist*surface_grip*smoothstep(0.0,.25,_pavement_reentry_seconds))
+	drift_exit_contact=move_toward(drift_exit_contact,clampf(target,0.0,1.0),3.0*maxf(dt,0.0))
 
 
 func _physics_process(dt: float) -> void:
@@ -565,6 +623,8 @@ func _step_jump(dt: float) -> void:
 func step_vehicle(dt: float, controls: Vector4) -> void:
 	if is_airborne():
 		_clear_arcade_drift()
+		_pavement_reentry_seconds=0.0
+		_prior_drive_surface=""
 		_step_jump(dt)
 		return
 	_traffic_impact_cooldown = maxf(0.0, _traffic_impact_cooldown - dt)
@@ -648,7 +708,10 @@ func step_vehicle(dt: float, controls: Vector4) -> void:
 			1.0-exp(-12.0*Drafting.SAMPLE_SECONDS))
 	# Preserve tire slip after a moving rear-wheel lock. This is contact recovery,
 	# not a launch cooldown: lifting and higher surface grip help it settle.
+	_update_drift_exit_contact(dt,speed,steer_input,stopping_input)
 	var recovery_rate := maxf(surface_grip, 0.2) * (1.0 - wheel_spin * 0.15) / maxf(config.handbrake_grip_recovery_seconds, 0.05)
+	var contact_alignment:=1.0-smoothstep(deg_to_rad(25.0),deg_to_rad(65.0),absf(slip_angle))
+	recovery_rate*=1.0+.30*drift_exit_contact*contact_alignment
 	handbrake_grip_loss = maxf(handbrake * smoothstep(1.0, 5.0, speed), move_toward(handbrake_grip_loss, 0.0, recovery_rate * dt))
 	var rear_sliding := maxf(handbrake, handbrake_grip_loss)
 	_update_arcade_drift(dt,speed,steer_input,drive_input,stopping_input,handbrake_edge)
@@ -770,6 +833,7 @@ func step_vehicle(dt: float, controls: Vector4) -> void:
 	# Braking, steering grip and off-road contact are deliberately unaffected.
 	var drive_grip := lerpf(1.0,config.handbrake_drive_grip,
 		rear_sliding * rear_drive_share)
+	drive_grip=drift_drive_contact(drive_grip,drift_exit_contact,slip_angle) if drift_exit_contact>0.0 else drive_grip
 	var traction_capacity := Powertrain.traction_force_n(
 		config,traction_load,surface_grip,drive_grip,surface,speed)
 	traction_limit_n = traction_capacity
@@ -779,7 +843,7 @@ func step_vehicle(dt: float, controls: Vector4) -> void:
 	var spin_target := Powertrain.drive_wheelspin(requested_force,
 		traction_capacity,rear_drive_share,rear_sliding,drive_input)
 	var spin_rate := 12.0 if spin_target > wheel_spin else \
-		config.wheel_spin_recovery_rate * (2.0 - drive_input)
+		config.wheel_spin_recovery_rate * (2.0 - drive_input) * (1.0+.45*drift_exit_contact*contact_alignment)
 	wheel_spin = lerpf(wheel_spin,spin_target,1.0 - exp(-spin_rate * dt))
 	if wheel_spin < 0.001 and spin_target == 0.0:
 		wheel_spin = 0.0
@@ -963,6 +1027,10 @@ func step_vehicle(dt: float, controls: Vector4) -> void:
 		var correction := absf(new_lateral) * (1.0 - exp(-config.arcade_lateral_grip * \
 			(1.0 + race_stability * 0.15 + .45*highway_turn) * arcade * dt))
 		new_lateral = move_toward(new_lateral, 0.0, minf(correction, extra_grip * arcade * dt))
+	if arcade_drift_phase==DriftPhase.SUSTAIN and handbrake<.05 and stopping_input<.10:
+		new_lateral=drift_momentum_lateral(lateral_speed,new_lateral,arcade_drift_weight,slip_angle,arcade_drift_target_rad)
+	elif drift_exit_contact>0.0 and (absf(steer_input)<.08 or steer_input*slip_angle>0.0):
+		new_lateral=drift_recovery_lateral(new_lateral,drift_exit_contact,dt)
 	var prior_motion:=linear_velocity
 	linear_velocity = loose_surface_slide_drag(surface,forward * new_long + right * new_lateral,maxf(absf(lateral_speed),absf(new_lateral)),dt)
 	if arcade_drift_weight>0.0 and handbrake<.05 and stopping_input<.10 and linear_velocity.length()>5.0 and new_long>0.0:
@@ -975,10 +1043,13 @@ func step_vehicle(dt: float, controls: Vector4) -> void:
 	var launch_from := global_position
 	var collision := move_and_collide(allowed_motion)
 	if allowed_motion != desired_motion and collision == null:
+		_clear_arcade_drift()
+		_pavement_reentry_seconds=0.0
 		linear_velocity = Vector2.ZERO
 		velocity = Vector2.ZERO
 	if collision:
 		_clear_arcade_drift()
+		_pavement_reentry_seconds=0.0
 		var normal := collision.get_normal()
 		var impact_speed := -linear_velocity.dot(normal)
 		var pre_impact_velocity: Vector2 = linear_velocity
