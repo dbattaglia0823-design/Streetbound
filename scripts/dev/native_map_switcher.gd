@@ -341,10 +341,69 @@ func select(e,index: int) -> void:
 	if file==current_file:return
 	if not ready_to_switch(e):reload_list();return
 	if file.is_empty():restore(e);e._refresh_authoring();e._fit_map();return
+	if not open_saved(e,file):reload_list()
+
+## A recovery is a draft, never an automatic overwrite of the saved file.
+## Prefer the latest source with targeted repair, then a valid journal or
+## automatic backup. All non-road entities are retained during repair.
+static func recover_source(file: String) -> Dictionary:
 	var doc:=Library.load_map(file)
 	var probe:=Session.new()
-	if not probe._valid_source(doc):e._notice("Saved map is invalid; the current map was kept.");reload_list();return
-	activate(e,doc,file)
+	if not doc.is_empty() and probe._valid_source(doc):return {"doc":doc,"message":""}
+	if bool(doc.get("customMap",false)) and doc.get("world") is Dictionary and doc.get("roads") is Array:
+		var trial:=doc.duplicate(true)
+		var extent:=Vector2(float(trial.world.get("width",0)),float(trial.world.get("height",0)))
+		var repaired: Array[String]=[]
+		if extent.is_finite() and extent.x>=600.0 and extent.y>=600.0 and extent.x<=24000.0 and extent.y<=24000.0:
+			for i in trial.roads.size():
+				var road: Variant=trial.roads[i]
+				if not road is Dictionary or not road.get("points") is Array or road.points.size()<2:continue
+				var profile: Variant=road.get("elevation",{})
+				if not profile is Dictionary:continue
+				var layers: Array=[profile.get("start_layer",0),profile.get("end_layer",0)]
+				if profile.get("point_layers") is Array:layers.append_array(profile.point_layers)
+				if not layers.any(func(layer: Variant)->bool:return (layer is int or layer is float) and (float(layer)==-1.0 or float(layer)==-2.0)):continue
+				var safe:=true
+				var outside:=false
+				for point in road.points:
+					if not point is Dictionary or not point.has("x") or not point.has("y"):
+						safe=false;break
+					var at:=Vector2(float(point.x),float(point.y))
+					if not at.is_finite():safe=false;break
+					if at!=at.clamp(Vector2.ZERO,extent):outside=true
+				if not safe or not outside:continue
+				var fix:=Session.edge_tunnel_profile(road,extent,true)
+				if fix.has("road"):
+					trial.roads[i]=fix.road
+					repaired.append(str(road.id))
+			if not repaired.is_empty() and probe._valid_source(trial):
+				return {"doc":trial,"message":"Recovered edge tunnel(s): "+", ".join(repaired)+". Review the adjusted entrance and underground end. Original save is unchanged until Save."}
+	if Library._safe_filename(file):
+		var journal:=Library.folder().path_join(file+".draft.json")
+		if FileAccess.file_exists(journal):
+			var parsed: Variant=JSON.parse_string(FileAccess.get_file_as_string(journal))
+			if parsed is Dictionary and probe._valid_source(parsed):
+				return {"doc":parsed,"message":"Saved map is invalid. Opened the valid recovery journal as a draft; original save retained."}
+		for name in Library.backups(file):
+			var backup:=Library.load_backup(file,name)
+			if not backup.is_empty() and probe._valid_source(backup):
+				return {"doc":backup,"message":"Saved map could not be repaired. Opened the newest valid automatic backup as a draft; later edits may be missing. Original save retained."}
+	return {"doc":{},"message":"Saved map is invalid and no valid recovery was found. Original file retained: "+Library.folder().path_join(file)}
+
+
+func open_saved(e,file: String) -> bool:
+	var recovery:=recover_source(file)
+	if recovery.doc.is_empty():
+		e._notice(str(recovery.message));return false
+	var recovering:=not str(recovery.message).is_empty()
+	activate(e,recovery.doc,file,not recovering)
+	if recovering:
+		e.authoring.dirty=true
+		e.authoring.edit_revision+=1
+		e._notice(str(recovery.message))
+	reload_list()
+	return true
+
 const StandaloneArt=preload("res://scripts/world/coast_art.gd")
 
 ## Remove invalid project props from the working draft, never from the saved
@@ -394,7 +453,7 @@ static func clean_stale_art(doc: Dictionary) -> Array[String]:
 	doc["assets"]=assets
 	return issues
 
-func activate(e,doc: Dictionary,file: String) -> void:
+func activate(e,doc: Dictionary,file: String,load_journal: bool=true) -> void:
 	if not custom:
 		original_session=e.authoring;original_world=e.world.data;original_world_node=e.world
 	custom=true;current_file=file
@@ -404,7 +463,7 @@ func activate(e,doc: Dictionary,file: String) -> void:
 	e.authoring.unlocked_road_layer=e.road_selection_layer if e.lock_other_roads else 99
 	e.authoring.baseline_hash=e.authoring._fingerprint(doc);e.authoring.draft_baseline_hash=e.authoring.baseline_hash;e.authoring.edit_revision+=1
 	var journal:=Library.folder().path_join(file+".draft.json")
-	if FileAccess.file_exists(journal):
+	if load_journal and FileAccess.file_exists(journal):
 		var recovered=JSON.parse_string(FileAccess.get_file_as_string(journal))
 		if recovered is Dictionary and e.authoring._valid_source(recovered):
 			e.authoring.doc=recovered;e.authoring.history.append(doc.duplicate(true));e.authoring.dirty=e.authoring._fingerprint(recovered)!=e.authoring.baseline_hash
@@ -437,6 +496,11 @@ func activate(e,doc: Dictionary,file: String) -> void:
 func save_current(e) -> bool:
 	if not custom:return true
 	if not e.authoring._valid_source(e.authoring.doc):e._notice("Map validation failed; saved version was kept.");return false
+	# Validate the exact JSON representation the next editor/Test Drive will
+	# read. This prevents a successful Save followed by an invalid-map lockout.
+	var roundtrip: Variant=JSON.parse_string(JSON.stringify(e.authoring.doc,"\t",true,true))
+	if not roundtrip is Dictionary or not e.authoring._valid_source(roundtrip):
+		e._notice("Map failed saved-format validation; previous file kept. Review road bounds and tunnel grades.");return false
 	var file:=Library.save(e.authoring.doc,current_file)
 	if file.is_empty():e._notice("Could not save map; your unsaved draft is still open.");return false
 	current_file=file;e.authoring.accepted_remote(e.authoring.doc.duplicate(true));save_recovery(e);reload_list();e._notice("Saved "+str(e.authoring.doc.name)+".");return true

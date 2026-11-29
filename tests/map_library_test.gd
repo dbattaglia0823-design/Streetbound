@@ -35,6 +35,8 @@ func run() -> void:
 		switcher.publish_dialog.dialog_text.contains("Player Spawn"))
 	switcher.publish_dialog.hide()
 	var first: String=switcher.current_file
+	var Session=preload("res://scripts/dev/native_map_edit_session.gd")
+	var Switcher=preload("res://scripts/dev/native_map_switcher.gd")
 	var lake_points: Array[Vector2]=[Vector2.ZERO,Vector2(1200,0),Vector2(1200,900),Vector2(0,900)]
 	var island_points: Array[Vector2]=[Vector2(450,300),Vector2(650,300),Vector2(650,500),Vector2(450,500)]
 	var lake: String=e.authoring.add_region(lake_points,"lake")
@@ -69,6 +71,31 @@ func run() -> void:
 	check("switching_maps_restores_weather_control",
 		is_equal_approx(float(e.authoring.doc.get("rain_intensity",0.0)),0.65) and
 		switcher.weather_option.selected==2)
+	# Reproduce a legacy out-of-bounds tunnel saved before stricter validation.
+	var valid_doc: Dictionary=Library.load_map(first)
+	var invalid_doc:=valid_doc.duplicate(true)
+	var road: Dictionary={"id":"road-1","name":"Edge tunnel","roadClass":"city","surface":"asphalt","width":10.0,"lanes":2,"shoulder":2.0,"smooth":true,"markings":true,"points":[{"x":1170.0,"y":300.0},{"x":1245.0,"y":300.0},{"x":1290.0,"y":300.0},{"x":1365.0,"y":300.0}],"elevation":{"start_layer":0,"end_layer":0,"point_layers":[0,-1,-1,0]}}
+	invalid_doc.roads.append(road)
+	check("outside_tunnel_rejected_by_normal_validation",not Session.new()._valid_source(invalid_doc))
+	var recovery_file: String=Library.folder().path_join("edge-recovery-fixture.world.json")
+	var stream:=FileAccess.open(recovery_file,FileAccess.WRITE)
+	stream.store_string(JSON.stringify(invalid_doc));stream.close()
+	var before_sha:=FileAccess.get_sha256(recovery_file)
+	var recovery: Dictionary=Switcher.recover_source("edge-recovery-fixture.world.json")
+	check("edge_tunnel_recovery_keeps_other_entities_and_original_bytes",not recovery.doc.is_empty() and Session.new()._valid_source(recovery.doc) and recovery.doc.regions==invalid_doc.regions and FileAccess.get_sha256(recovery_file)==before_sha and not str(recovery.message).is_empty())
+	if not recovery.doc.is_empty():
+		var recovered_road: Dictionary=recovery.doc.roads[-1]
+		check("recovered_tunnel_ends_underground_at_boundary",float(recovered_road.points[-1].x)==1200.0 and int(recovered_road.elevation.end_layer)==-1 and float(recovered_road.points[0].x)<=1149.9+.001)
+		var reverse: Dictionary=road.duplicate(true)
+		reverse.points.reverse()
+		var reverse_fix: Dictionary=Session.edge_tunnel_profile(reverse,Vector2(1200,900),true)
+		check("edge_recovery_preserves_reversed_direction",reverse_fix.has("road") and int(reverse_fix.road.elevation.start_layer)==-1 and float(reverse_fix.road.points[0].x)==1200.0)
+	var normal: Dictionary=road.duplicate(true)
+	normal.erase("elevation")
+	normal.points=[{"x":1100.0,"y":200.0},{"x":1200.0,"y":200.0}]
+	var edge: Dictionary=Session.edge_tunnel_profile(normal,Vector2(1200,900))
+	check("new_edge_tunnel_uses_one_approach",edge.has("road") and int(edge.road.elevation.end_layer)==-1 and Session.new()._valid_source({"format":"gdt.racing-world","version":2,"customMap":true,"name":"Edge","world":{"width":1200,"height":900,"base":"grass"},"roads":[edge.road],"regions":[],"props":[],"markers":[],"assets":[]}))
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(recovery_file))
 	check("saved_custom_terrain_can_be_deleted",e.authoring.delete_entity(lake))
 	e._undo();check("terrain_deletion_supports_undo",e.authoring.doc.regions.size()==2)
 	switcher.select(e,0)

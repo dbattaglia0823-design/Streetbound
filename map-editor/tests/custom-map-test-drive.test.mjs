@@ -37,6 +37,8 @@ test('F6 and the return button restore the selected map without modifying career
   assert.match(game,/set_meta\("streetbound_editor_resume_map",test_drive_file\)/);
   assert.match(game,/vehicle_ownership\.persist_enabled=false/);
   assert.match(standalone,/func _resume_custom_map\(file: String\)/);
-  assert.match(standalone,/map_switcher\.activate\(native_world_editor,doc,file\)/);
+  assert.match(standalone,/map_switcher\.recover_source\(file\)/);
+  assert.match(standalone,/map_switcher\.open_saved\(native_world_editor,file\)/);
+  assert.match(standalone,/native_world_editor\.authoring\.doc/);
   assert.doesNotMatch(builder,/worlds\/morrow-coast\.world\.json[\s\S]*write_text/);
 });

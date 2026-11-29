@@ -23,7 +23,7 @@ func _ready() -> void:
 		return
 	var source: Dictionary=Library.load_map(file)
 	if not bool(source.get("customMap",false)) or not Session.new()._valid_source(source):
-		_fail(file,"Save a valid custom map before Test Drive.")
+		_fail(file,"Saved custom map failed validation. Returning to the editor for recovery; your source file was retained.")
 		return
 	# These files stay in user://; the shipped Morrow Coast archive, source
 	# overlays and player career data are NEVER rebuilt or replaced.
