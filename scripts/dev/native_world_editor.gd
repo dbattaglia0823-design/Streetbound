@@ -665,8 +665,8 @@ func _update_context_panels() -> void:
 				rail_tunnel_list_stamp=stamp
 				rail_tunnel_list.clear()
 				for i in records.size():
-					var record: Dictionary=records[i]
-					rail_tunnel_list.add_item("%s: %.1f%% – %.1f%% (%s)"%[str(record.mode).capitalize(),float(record.a)*100.0,float(record.b)*100.0,"open" if record.access else "blocked"],i)
+					var tunnel_record: Dictionary=records[i]
+					rail_tunnel_list.add_item("%s: %.1f%% – %.1f%% (%s)"%[str(tunnel_record.mode).capitalize(),float(tunnel_record.a)*100.0,float(tunnel_record.b)*100.0,"open" if tunnel_record.access else "blocked"],i)
 				if not records.is_empty():rail_tunnel_list.select(records.size()-1)
 				elif road.has("railTunnel"):
 					rail_tunnel_list.add_item("Legacy end tunnels",1000)
