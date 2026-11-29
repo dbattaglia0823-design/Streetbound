@@ -195,7 +195,10 @@ func _valid_source(value: Dictionary) -> bool:
 			return false
 		if prop.has("drawOrder") and not _valid_draw_order(prop.drawOrder,str(prop.get("type",""))):return false
 		if prop.has("roadFacing") and not prop.roadFacing is bool:return false
-		if prop.has("roadFront") and prop.roadFront not in [0,90,180,270]:return false
+		if prop.has("roadFront"):
+			# JSON parses numeric fields as floats; accept only exact cardinal angles.
+			var front: Variant=prop.roadFront
+			if not (front is int or front is float) or not is_finite(float(front)) or float(front)!=floorf(float(front)) or int(front) not in [0,90,180,270]:return false
 		used[str(prop.id)] = true
 		if not _in_bounds(Vector2(float(prop.get("x",-1)),
 				float(prop.get("y",-1))),value):
