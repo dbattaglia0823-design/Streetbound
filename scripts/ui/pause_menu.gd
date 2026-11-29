@@ -43,6 +43,7 @@ var gameplay_tab_button: Button
 var gameplay_page: Control
 var driving_style_select: OptionButton
 var driving_style_description: Label
+var drift_feedback_toggle: CheckButton
 var graphics_page: ScrollContainer
 var general_decoration: Control
 var developer_toggle: CheckBox
@@ -98,7 +99,8 @@ func _ready() -> void:
 		"minimap_shape": "square",
 		"display_mode": "windowed",
 		"developer_mode": false,
-		"driving_style": "arcade"
+		"driving_style": "arcade",
+		"show_drift_feedback": true
 	}.merged(GRAPHICS_DEFAULTS))
 	overlay = Control.new()
 	overlay.name = "PauseOverlay"
@@ -493,10 +495,17 @@ func _build_gameplay_page() -> void:
 	_button_skin(driving_style_select)
 	driving_style_select.item_selected.connect(_select_driving_style)
 	gameplay_page.add_child(driving_style_select)
-	driving_style_description=_settings_label(gameplay_page,"",Vector2(204,196),Vector2(546,116),14)
+	driving_style_description=_settings_label(gameplay_page,"",Vector2(204,196),Vector2(546,90),14)
 	driving_style_description.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
-	var note:=_settings_label(gameplay_page,"Vehicle stats and installed upgrades remain unchanged. Applies to your local primary vehicle; AI and remote cars retain their own tuning.",Vector2(204,326),Vector2(546,80),12)
+	var note:=_settings_label(gameplay_page,"Vehicle stats and installed upgrades remain unchanged. Applies to your local primary vehicle; AI and remote cars retain their own tuning.",Vector2(204,290),Vector2(546,60),12)
 	note.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
+	drift_feedback_toggle = CheckButton.new()
+	drift_feedback_toggle.name = "DriftFeedbackToggle"
+	drift_feedback_toggle.text = "Drift angle, combo and traction feedback"
+	drift_feedback_toggle.position = Vector2(204,365)
+	drift_feedback_toggle.size = Vector2(546,40)
+	drift_feedback_toggle.toggled.connect(_toggle_drift_feedback)
+	gameplay_page.add_child(drift_feedback_toggle)
 	_sync_driving_style()
 
 
@@ -508,6 +517,8 @@ func _selected_driving_style() -> String:
 func _sync_driving_style() -> void:
 	if not is_instance_valid(driving_style_select):return
 	var style:=_selected_driving_style()
+	if is_instance_valid(drift_feedback_toggle):
+		drift_feedback_toggle.set_pressed_no_signal(bool(settings_store.get_setting("show_drift_feedback")))
 	driving_style_select.select(["arcade","sport","simulation"].find(style))
 	match style:
 		"arcade":driving_style_description.text="ARCADE (recommended)\nFull steering, drift, countersteer and recovery assistance. Easy to drive and easy to drift."
@@ -518,6 +529,15 @@ func _sync_driving_style() -> void:
 func _apply_driving_style() -> void:
 	if is_instance_valid(player_vehicle) and player_vehicle.has_method("set_driving_style"):
 		player_vehicle.call("set_driving_style",_selected_driving_style())
+		player_vehicle.set("show_drift_feedback", bool(settings_store.get_setting("show_drift_feedback")))
+
+
+func _toggle_drift_feedback(enabled: bool) -> void:
+	var previous := bool(settings_store.get_setting("show_drift_feedback"))
+	if not settings_store.set_setting("show_drift_feedback", enabled):
+		settings_store.values["show_drift_feedback"] = previous
+	_apply_driving_style()
+	_sync_driving_style()
 
 
 func _select_driving_style(index: int) -> void:

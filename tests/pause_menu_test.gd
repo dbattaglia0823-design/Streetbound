@@ -147,6 +147,10 @@ func _run() -> void:
 	check("sport_preference_applied",player.driving_style=="sport")
 	pause.driving_style_select.item_selected.emit(["arcade","sport","simulation"].find(prior_style))
 	check("style_switch_restores_original",player.driving_style==prior_style)
+	var prior_feedback := bool(pause.settings_store.get_setting("show_drift_feedback"))
+	pause.drift_feedback_toggle.toggled.emit(not prior_feedback)
+	check("drift_feedback_applies_and_persists",player.show_drift_feedback==not prior_feedback and style_file.load(pause.settings_store.path)==OK and bool(style_file.get_value("settings","show_drift_feedback",prior_feedback))==not prior_feedback)
+	pause.drift_feedback_toggle.toggled.emit(prior_feedback)
 	pause._set_settings_tab("controls")
 	check("display_options_hidden_on_controls_tab",
 		not display.visible and not pause.display_mode_label.visible)

@@ -85,6 +85,8 @@ var spawn_transform := Transform2D.IDENTITY
 # vehicle resource. AI and remote cars keep their default calibration.
 const DRIVING_STYLES := ["arcade","sport","simulation"]
 var driving_style := "arcade"
+# Local HUD preference only; never changes physics or scoring eligibility.
+var show_drift_feedback := true
 var _style_steering := 1.0
 var _style_drift := 1.0
 var _style_countersteer := 1.0
@@ -545,6 +547,21 @@ func _elevation_motion(motion: Vector2) -> Vector2:
 		contact = next
 		safe = offset
 	return safe
+
+
+## Physical slip telemetry shared by the player HUD and existing tire audio.
+## No squeal from an input press alone, stationary steering or airborne tires.
+static func tire_slip_feedback(speed: float, angle: float, spin: float, grip_loss: float, airborne: bool) -> float:
+	if airborne:
+		return 0.0
+	var lateral := smoothstep(deg_to_rad(6.0), deg_to_rad(28.0), absf(angle)) * smoothstep(2.0, 10.0, speed)
+	var longitudinal := smoothstep(0.08, 0.85, clampf(spin, 0.0, 1.0))
+	var locked := clampf(grip_loss, 0.0, 1.0) * smoothstep(3.0, 12.0, speed) * 0.75
+	return clampf(maxf(lateral, maxf(longitudinal, locked)), 0.0, 1.0)
+
+
+func tire_feedback_strength() -> float:
+	return tire_slip_feedback(linear_velocity.length(), slip_angle, wheel_spin, handbrake_grip_loss, is_airborne())
 
 
 func is_airborne() -> bool:

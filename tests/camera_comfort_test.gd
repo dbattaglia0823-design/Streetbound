@@ -207,5 +207,11 @@ func run() -> void:
 		absf(wrapf(camera.rotation - before_wrap, -PI, PI)) < deg_to_rad(0.1),
 		rad_to_deg(camera.rotation))
 
+	var sideways_lead: Vector2 = camera.travel_lead_for(Vector2(40.0, 0.0))
+	check("travel_lead_is_velocity_aligned_and_bounded", sideways_lead.x > 200.0 and sideways_lead.length() <= camera.TRAVEL_LEAD_MAX and absf(sideways_lead.y) < 0.01, sideways_lead)
+	check("stationary_lead_is_zero", camera.travel_lead_for(Vector2.ZERO) == Vector2.ZERO, 0)
+	var drift_heading: float = camera.drift_camera_heading(0.0, Vector2(20.0, -20.0), deg_to_rad(45.0), 20.0)
+	check("drift_heading_follows_travel_without_snap", drift_heading > 0.1 and drift_heading < PI / 4.0, drift_heading)
+	check("reverse_heading_does_not_flip", is_zero_approx(camera.drift_camera_heading(0.0, Vector2.DOWN * 20.0, 0.0, -20.0)), 0)
 	print("CAMERA COMFORT TESTS: ", "PASS" if failures.is_empty() else "FAIL")
 	quit(0 if failures.is_empty() else 1)
