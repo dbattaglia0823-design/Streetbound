@@ -11,6 +11,15 @@ LAYERS = range(-2, 3)
 def set_profile(road, source):
     """Apply an authored profile. Absence and explicit 0-to-0 mean ground."""
     road.pop("elevation", None)
+    road.pop("railTunnel", None)
+    if "railTunnel" in source:
+        settings = source["railTunnel"]
+        if (source.get("roadClass") != "railway" or "elevation" in source or
+            not isinstance(settings, dict) or set(settings) != {"start","end","blocked"} or
+            any(type(value) is not bool for value in settings.values()) or
+            not (settings["start"] or settings["end"])):
+            raise ValueError("Invalid railway tunnel settings")
+        road["railTunnel"] = dict(settings)
     if "elevation" not in source:
         return
     profile = source["elevation"]
@@ -80,6 +89,52 @@ def validate_profile(road, length_m):
         raise ValueError(f"{road['name']}: ramp needs at least {rise / MAX_SLOPE:g} m for its rise")
 
 
+def expand_rail_tunnel(road, roads, nodes):
+    """Split the flattened track by station without modifying source anchors."""
+    from copy import deepcopy
+    original=deepcopy(road)
+    cfg=original["railTunnel"]
+    path=original["points"]
+    stations=[0.0]
+    for a,b in zip(path,path[1:]):
+        stations.append(stations[-1]+math.dist(a,b))
+    length=stations[-1]
+    if math.dist(path[0],path[-1])<1 or length<72*(int(cfg["start"])+int(cfg["end"]))+5:
+        raise ValueError("Railway tunnel needs 72 m per end plus 5 m of open track")
+    cuts=[(0.0,-1 if cfg["start"] else 0)]
+    if cfg["start"]:cuts.extend([(12.0,-1),(72.0,0)])
+    if cfg["end"]:cuts.extend([(length-72.0,0),(length-12.0,-1)])
+    cuts.append((length,-1 if cfg["end"] else 0))
+    def at(s):
+        for i in range(1,len(path)):
+            if stations[i]>=s:
+                d=stations[i]-stations[i-1]
+                t=(s-stations[i-1])/d if d else 0
+                return [path[i-1][k]+t*(path[i][k]-path[i-1][k]) for k in (0,1)]
+        return list(path[-1])
+    if len(roads)+len(cuts)-2>1800:
+        raise ValueError("Runtime grade-section safety limit exceeded")
+    for n,((a,first),(b,last)) in enumerate(zip(cuts,cuts[1:])):
+        section=deepcopy(original)
+        section["id"]=original["id"] if n==0 else len(roads)
+        section["points"]=[at(a)]+[p for p,s in zip(path,stations) if a+1e-5<s<b-1e-5]+[at(b)]
+        section["anchors"]=[section["points"][0],section["points"][-1]]
+        section["start"]=original["start"] if n==0 else f"rail-grade-{original['id']}-{n}"
+        section["end"]=original["end"] if n==len(cuts)-2 else f"rail-grade-{original['id']}-{n+1}"
+        nodes[section["start"]]=section["points"][0]
+        nodes[section["end"]]=section["points"][-1]
+        section.pop("elevation",None)
+        if first or last:section["elevation"]={"start_layer":first,"end_layer":last}
+        if first!=last:
+            section["grade_smooth"]=.35
+            section["rail_portal_blocked"]=cfg["blocked"]
+        section["editor_grade_source_id"]=original["id"]
+        if n==0:
+            section["editor_grade_source"]={"anchors":original["anchors"],"railTunnel":cfg}
+            road.clear();road.update(section)
+        else:roads.append(section)
+
+
 def expand_point_profiles(roads,nodes):
     """Keep stable source IDs, append derived sections only in the runtime archive.
     Slice the already flattened full spline, preserving its horizontal tangents.
@@ -88,6 +143,9 @@ def expand_point_profiles(roads,nodes):
     from copy import deepcopy
     original_count=len(roads)
     for road in roads[:original_count]:
+        if road.get("railTunnel"):
+            expand_rail_tunnel(road,roads,nodes)
+            continue
         profile=road.get("elevation",{})
         values=profile.get("point_layers")
         if values is None:

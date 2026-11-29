@@ -230,6 +230,11 @@ var road_sidewalk_width: SpinBox
 var road_lanes: SpinBox
 var road_elevation_controls: VBoxContainer
 var road_structure: OptionButton
+var rail_tunnel_controls: VBoxContainer
+var rail_tunnel_start: CheckButton
+var rail_tunnel_end: CheckButton
+var rail_tunnel_blocked: CheckButton
+var regular_structure_controls: VBoxContainer
 var road_start_layer: SpinBox
 var road_jump_apply: Button
 var road_jump_enabled: CheckBox
@@ -647,6 +652,13 @@ func _update_context_panels() -> void:
 		for key in road_jump_fields:
 			road_jump_fields[key].value = float(jump.get(key,fields[key][2]))
 		var elevation: Dictionary=road.get("elevation",{})
+		var railway:=str(road.roadClass)=="railway"
+		rail_tunnel_controls.visible=railway
+		regular_structure_controls.visible=not railway
+		var rail_config: Dictionary=road.get("railTunnel",{})
+		rail_tunnel_start.set_pressed_no_signal(bool(rail_config.get("start",false)))
+		rail_tunnel_end.set_pressed_no_signal(bool(rail_config.get("end",false)))
+		rail_tunnel_blocked.set_pressed_no_signal(bool(rail_config.get("blocked",false)))
 		var structure: String=EditSession.Elevation.structure_kind(road)
 		for i in road_structure.item_count:
 			if str(road_structure.get_item_metadata(i))==structure:road_structure.select(i);break
@@ -2670,7 +2682,7 @@ func _change_road_type(_index: int) -> void:
 		road_sidewalk_width.value=0.0
 		if tool_name in ["draw_road","place_circle_road"]:road_width.value=6.0
 		_setting_controls=false
-		_notice("Railway / ground-level track with automatic road crossings")
+		_notice("Railway / automatic level crossings and optional end tunnels")
 	elif kind=="alley":
 		_select_road_option(road_surface,"asphalt")
 		if tool_name in ["draw_road","place_circle_road"]:
@@ -2752,6 +2764,14 @@ func _apply_point_elevations() -> void:
 		road_point_profile_key=""
 		_refresh_authoring()
 		_notice("Saved individual elevations on the selected road.")
+	else:_notice(authoring.last_error)
+
+
+func _apply_rail_tunnels() -> void:
+	if not source_ready or _editing_locked():return
+	if authoring.set_rail_tunnels(source_id,rail_tunnel_start.button_pressed,rail_tunnel_end.button_pressed,rail_tunnel_blocked.button_pressed):
+		_refresh_authoring()
+		_notice("Railway tunnel entrances updated.")
 	else:_notice(authoring.last_error)
 
 

@@ -46,6 +46,8 @@ var excavation_walls: Array[PackedVector2Array] = []
 var excavation_body: StaticBody2D
 var excavation_caps: Array[PackedVector2Array] = []
 var excavation_cap_body: StaticBody2D
+var rail_blocked_caps: Array[PackedVector2Array]=[]
+var rail_portal_body: StaticBody2D
 var excavation_mask: ImageTexture
 var excavation_bounds: Rect2
 var excavation_collision_bits := 0
@@ -431,6 +433,7 @@ func setup(owner_world: Node2D, index: Vector2i, data: Dictionary) -> void:
 		_build_collisions()
 		_build_excavation_walls()
 		_build_excavation_caps()
+		_build_rail_portal_barriers()
 	build_microseconds = Time.get_ticks_usec() - started
 	setup_complete=true
 
@@ -474,6 +477,8 @@ func set_stream_active(active: bool) -> void:
 		excavation_body.collision_layer = excavation_collision_bits if active else 0
 	if is_instance_valid(excavation_cap_body):
 		excavation_cap_body.collision_layer = 1 if active else 0
+	if is_instance_valid(rail_portal_body):
+		rail_portal_body.collision_layer=(1|Elevation.collision_bits(1,-6.0)) if active else 0
 
 
 func _setup_excavation() -> void:
@@ -491,6 +496,7 @@ func _setup_excavation() -> void:
 			excavation_polygons.append(polygon)
 			excavation_walls.append_array(cut.walls)
 			excavation_caps.append(cut.cap)
+			if bool(cut.get("blocked",false)):rail_blocked_caps.append(cut.cap)
 	if not excavation_polygons.is_empty():
 		excavation_mask = Elevation.cutout_mask(excavation_polygons,excavation_bounds)
 
@@ -514,6 +520,22 @@ func _build_excavation_walls() -> void:
 		return
 	excavation_body = body
 	collision_shape_count += made
+
+
+func _build_rail_portal_barriers() -> void:
+	if rail_blocked_caps.is_empty():return
+	var body:=StaticBody2D.new()
+	body.name="BlockedRailTunnelEntrances"
+	body.collision_layer=1|Elevation.collision_bits(1,-6.0)
+	body.collision_mask=0
+	add_child(body)
+	var made:=0
+	for cap in rail_blocked_caps:made+=Guardrails.collision_shapes(body,cap,.55,origin_m,excavation_bounds)
+	if made==0:
+		body.queue_free()
+		return
+	rail_portal_body=body
+	collision_shape_count+=made
 
 
 func _build_excavation_caps() -> void:

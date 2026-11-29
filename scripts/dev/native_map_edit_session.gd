@@ -133,6 +133,7 @@ func _valid_source(value: Dictionary) -> bool:
 			if Vector2(road.points[i].x,road.points[i].y).distance_to(Vector2(road.points[i-1].x,road.points[i-1].y))<1.0:return false
 		if not Elevation.authoring_error(road).is_empty() or not AutoRails.valid(road):return false
 		if str(road.get("roadClass",""))=="onramp" and (int(road.get("lanes",1)) not in [1,2] or str(road.get("surface","")) not in ["asphalt","concrete"]):return false
+		if road.has("railTunnel") and not valid_rail_tunnel(road):return false
 		if str(road.get("roadClass",""))=="railway":
 			var profile: Dictionary=road.get("elevation",{})
 			for layer in profile.get("point_layers",[profile.get("start_layer",0),profile.get("end_layer",0)]):
@@ -1338,6 +1339,42 @@ func apply_point_elevations(identity: String, layers: Array) -> bool:
 	return false
 
 
+# Each enabled end reserves 12 m of covered track and a 60 m approach.
+# The source path never changes, so toggling tunnels is fully reversible.
+const RAIL_COVER_M:=12.0
+const RAIL_RAMP_M:=60.0
+
+static func valid_rail_tunnel(road: Dictionary) -> bool:
+	if not road.has("railTunnel"):return true
+	if str(road.get("roadClass",""))!="railway" or road.has("elevation"):return false
+	var config: Variant=road.railTunnel
+	if not config is Dictionary or config.size()!=3:return false
+	for key in ["start","end","blocked"]:
+		if not config.get(key) is bool:return false
+	var count:=int(config.start)+int(config.end)
+	if count==0:return false
+	var points: Array=road.points
+	if points.size()<2 or Vector2(points[0].x,points[0].y).distance_to(Vector2(points[-1].x,points[-1].y))<1.0:return false
+	var path:=road_path(road)
+	var length:=0.0
+	for i in range(1,path.size()):length+=path[i-1].distance_to(path[i])
+	return length>=float(count)*(RAIL_COVER_M+RAIL_RAMP_M)+5.0
+
+
+func set_rail_tunnels(identity: String, first: bool,last: bool,blocked: bool) -> bool:
+	var next:=doc.duplicate(true)
+	for road in next.roads:
+		if str(road.id)!=identity or str(road.roadClass)!="railway":continue
+		road.erase("railTunnel")
+		if first or last:road.railTunnel={"start":first,"end":last,"blocked":blocked}
+		if not valid_rail_tunnel(road):
+			last_error="Railway tunnels need 72 m per enabled end, plus 5 m of open track. Use an open, longer railway."
+			return false
+		return _commit(next)
+	last_error="Select a railway first."
+	return false
+
+
 func set_road_structure(identity: String, kind: String) -> bool:
 	var next:=doc.duplicate(true)
 	for i in next.roads.size():
@@ -1423,6 +1460,7 @@ func set_road_settings(identity: String, settings: Dictionary) -> bool:
 			return false
 		if road.roadClass=="railway":
 			road.surface="gravel";road.lanes=1;road.shoulder=0.0;road.markings=false;road.sidewalkWidth=0.0
+		else:road.erase("railTunnel")
 		if road.roadClass=="alley":
 			road.shoulder=0.0
 			road.markings=false

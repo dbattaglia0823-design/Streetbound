@@ -15,6 +15,40 @@ def fixture():
 
 
 class ElevationBakeTests(unittest.TestCase):
+    def test_railway_end_tunnels_preserve_tracks_and_optional_barriers(self):
+        for start,end in ((True,False),(False,True),(True,True)):
+            for blocked in (False,True):
+                source=fixture()
+                track=copy.deepcopy(source["roads"][0])
+                track.pop("elevation",None)
+                track.update(id="road-0",name="Railway",roadClass="railway",surface="gravel",width=6,lanes=1,shoulder=0,sidewalkWidth=0,markings=False,
+                             points=[{"x":100,"y":400},{"x":900,"y":400}],
+                             railTunnel=dict(start=start,end=end,blocked=blocked))
+                source["roads"]=[track]
+                archive=make_archive(source)
+                sections=archive["roads"]
+                self.assertTrue(all(r["kind"]=="railway" and r["surface"]=="GRAVEL" for r in sections))
+                ramps=[r for r in sections if set(r.get("elevation",{}).values())=={-1,0}]
+                covered=[r for r in sections if r.get("elevation")=={"start_layer":-1,"end_layer":-1}]
+                self.assertEqual(len(ramps),int(start)+int(end))
+                self.assertEqual(len(covered),len(ramps))
+                self.assertTrue(all(r["rail_portal_blocked"]==blocked for r in ramps))
+                self.assertFalse(archive["junctions"])
+                self.assertEqual(sections[0]["editor_grade_source"]["anchors"],[[100,400],[900,400]])
+                self.assertTrue(all(r.get("rail_junctions") for r in ramps))
+
+    def test_railway_tunnel_validation_rejects_short_or_nonrail_paths(self):
+        source=fixture()
+        track=copy.deepcopy(source["roads"][0])
+        track.pop("elevation",None)
+        track.update(id="road-0",roadClass="railway",surface="gravel",lanes=1,
+                     points=[{"x":100,"y":400},{"x":150,"y":400}],
+                     railTunnel=dict(start=True,end=False,blocked=False))
+        source["roads"]=[track]
+        with self.assertRaises(ValueError):make_archive(source)
+        track["roadClass"]="city"
+        with self.assertRaises(ValueError):make_archive(source)
+
     def test_lane_transition_is_uncontrolled_even_with_equal_width(self):
         source=fixture()
         a,b=copy.deepcopy(source["roads"][0]),copy.deepcopy(source["roads"][0])

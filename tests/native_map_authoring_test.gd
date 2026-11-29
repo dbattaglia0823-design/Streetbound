@@ -27,6 +27,13 @@ func _run() -> void:
 	check("draft_disabled_and_nonurban_sidewalks_stay_disabled",Gizmos.draft_sidewalk_width({"roadClass":"city","sidewalkWidth":0.0})==0.0 and Gizmos.draft_sidewalk_width({"roadClass":"highway"})==0.0 and Gizmos.draft_sidewalk_width({"roadClass":"city","surface":"track"})==0.0)
 	check("draft_graded_roads_do_not_gain_sidewalks",Gizmos.draft_sidewalk_width({"roadClass":"city","elevation":{"start_layer":0,"end_layer":0,"point_layers":[0,-1,-1,0]}})==0.0)
 	check("railway_has_no_automatic_sidewalk",Gizmos.draft_sidewalk_width({"roadClass":"railway"})==0.0)
+	var rail_doc: Dictionary={"format":"gdt.racing-world","version":2,"customMap":true,"name":"Rail portal","world":{"width":1200,"height":900,"base":"grass"},"roads":[],"regions":[],"props":[],"markers":[],"assets":[]}
+	var rail_session:=Session.new()
+	rail_session.doc=rail_doc
+	var rail_id:=rail_session.add_road_path([Vector2(100,300),Vector2(500,300)],{"roadClass":"railway"})
+	check("railway_end_toggles_keep_original_control_points",not rail_id.is_empty() and rail_session.set_rail_tunnels(rail_id,true,true,true) and rail_session.doc.roads[0].points.size()==2 and rail_session.doc.roads[0].railTunnel.blocked)
+	check("railway_toggle_off_restores_flat_track",rail_session.set_rail_tunnels(rail_id,false,false,false) and not rail_session.doc.roads[0].has("railTunnel"))
+	check("railway_tunnel_undo_restores_barrier",rail_session.undo() and rail_session.doc.roads[0].railTunnel.blocked)
 	var Elevation=preload("res://scripts/world/road_elevation.gd")
 	var DrivingCamera=preload("res://scripts/camera/driving_camera.gd")
 	var MarkerEditor=preload("res://scripts/dev/native_marker_editor.gd")
