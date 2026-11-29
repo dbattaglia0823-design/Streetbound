@@ -87,7 +87,7 @@ jobs:
           timeout --signal=SIGINT --kill-after=5s 180s ./Godot_v${{ matrix.godot }}-stable_linux.x86_64 --headless --path . --fixed-fps 60 --script res://tests/handbrake_input_conflict_test.gd 2>&1 | tee /tmp/race-drift-park.log
           grep -q 'HANDBRAKE INPUT PHYSICS: PASS' /tmp/race-drift-park.log
           ! grep -E 'SCRIPT ERROR:|ERROR: Failed to load script|Parse Error:|^FAIL ' /tmp/race-drift-park.log
-      - name: Verify final driving calibration matrix (all styles, surfaces and handling profiles)
+      - name: Verify final driving calibration matrix (driver priority, surfaces and handling profiles)
         shell: bash
         run: |
           set -o pipefail

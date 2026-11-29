@@ -41,8 +41,6 @@ var controls_tab_button: Button
 var graphics_tab_button: Button
 var gameplay_tab_button: Button
 var gameplay_page: Control
-var driving_style_select: OptionButton
-var driving_style_description: Label
 var drift_feedback_toggle: CheckButton
 var graphics_page: ScrollContainer
 var general_decoration: Control
@@ -67,7 +65,7 @@ var quit_race_button: Button
 var player_vehicle: Node2D:
 	set(value):
 		player_vehicle=value
-		if settings_store!=null:_apply_driving_style()
+		if settings_store!=null:_apply_gameplay_settings()
 var vehicle_ownership
 var quick_upgrades: CanvasLayer
 var dashboard: Control
@@ -99,7 +97,6 @@ func _ready() -> void:
 		"minimap_shape": "square",
 		"display_mode": "windowed",
 		"developer_mode": false,
-		"driving_style": "arcade",
 		"show_drift_feedback": true
 	}.merged(GRAPHICS_DEFAULTS))
 	overlay = Control.new()
@@ -468,7 +465,7 @@ func _set_settings_tab(tab: String) -> void:
 	if tab=="controls":
 		_refresh_binding_buttons()
 	elif tab=="graphics":_sync_graphics_controls()
-	elif tab=="gameplay":_sync_driving_style()
+	elif tab=="gameplay":_sync_gameplay_settings()
 
 
 func _build_gameplay_page() -> void:
@@ -483,52 +480,27 @@ func _build_gameplay_page() -> void:
 	gameplay_page.name="GameplaySettings"
 	gameplay_page.mouse_filter=Control.MOUSE_FILTER_IGNORE
 	settings_screen.add_child(gameplay_page)
-	_settings_label(gameplay_page,"DRIVING  /  ASSISTANCE",Vector2(204,100),Vector2(530,26),15)
-	_settings_label(gameplay_page,"Driving style",Vector2(204,144),Vector2(200,34),14)
-	driving_style_select=OptionButton.new()
-	driving_style_select.name="DrivingStyle"
-	driving_style_select.position=Vector2(430,144)
-	driving_style_select.size=Vector2(320,38)
-	for style in ["arcade","sport","simulation"]:
-		driving_style_select.add_item(style.capitalize())
-		driving_style_select.set_item_metadata(driving_style_select.item_count-1,style)
-	_button_skin(driving_style_select)
-	driving_style_select.item_selected.connect(_select_driving_style)
-	gameplay_page.add_child(driving_style_select)
-	driving_style_description=_settings_label(gameplay_page,"",Vector2(204,196),Vector2(546,90),14)
-	driving_style_description.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
-	var note:=_settings_label(gameplay_page,"Vehicle stats and installed upgrades remain unchanged. Applies to your local primary vehicle; AI and remote cars retain their own tuning.",Vector2(204,290),Vector2(546,60),12)
+	_settings_label(gameplay_page,"DRIVING  /  FEEDBACK",Vector2(204,100),Vector2(530,26),15)
+	var note:=_settings_label(gameplay_page,"Responsive arcade handling is standard for every vehicle. Steering and countersteering take priority during slides. Vehicle stats and upgrades still affect handling.",Vector2(204,144),Vector2(546,100),14)
 	note.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
 	drift_feedback_toggle = CheckButton.new()
 	drift_feedback_toggle.name = "DriftFeedbackToggle"
 	drift_feedback_toggle.text = "Drift angle, combo and traction feedback"
-	drift_feedback_toggle.position = Vector2(204,365)
+	drift_feedback_toggle.position = Vector2(204,268)
 	drift_feedback_toggle.size = Vector2(546,40)
 	drift_feedback_toggle.toggled.connect(_toggle_drift_feedback)
 	gameplay_page.add_child(drift_feedback_toggle)
-	_sync_driving_style()
+	_sync_gameplay_settings()
 
 
-func _selected_driving_style() -> String:
-	var style:=str(settings_store.get_setting("driving_style"))
-	return style if style in ["arcade","sport","simulation"] else "arcade"
-
-
-func _sync_driving_style() -> void:
-	if not is_instance_valid(driving_style_select):return
-	var style:=_selected_driving_style()
+func _sync_gameplay_settings() -> void:
 	if is_instance_valid(drift_feedback_toggle):
 		drift_feedback_toggle.set_pressed_no_signal(bool(settings_store.get_setting("show_drift_feedback")))
-	driving_style_select.select(["arcade","sport","simulation"].find(style))
-	match style:
-		"arcade":driving_style_description.text="ARCADE (recommended)\nFull steering, drift, countersteer and recovery assistance. Easy to drive and easy to drift."
-		"sport":driving_style_description.text="SPORT\nReduced steering and stability assistance. More manual drift control while retaining a helpful recovery aid."
-		_:driving_style_description.text="SIMULATION\nMinimal steering and stability aids. Tap-to-drift and assisted drift recovery disabled. Manual tire control; the same underlying arcade physics."
 
 
-func _apply_driving_style() -> void:
-	if is_instance_valid(player_vehicle) and player_vehicle.has_method("set_driving_style"):
-		player_vehicle.call("set_driving_style",_selected_driving_style())
+func _apply_gameplay_settings() -> void:
+	# Retired driving_style keys in older configs are ignored by the settings store.
+	if is_instance_valid(player_vehicle) and player_vehicle is VehicleController2D:
 		player_vehicle.set("show_drift_feedback", bool(settings_store.get_setting("show_drift_feedback")))
 
 
@@ -536,19 +508,8 @@ func _toggle_drift_feedback(enabled: bool) -> void:
 	var previous := bool(settings_store.get_setting("show_drift_feedback"))
 	if not settings_store.set_setting("show_drift_feedback", enabled):
 		settings_store.values["show_drift_feedback"] = previous
-	_apply_driving_style()
-	_sync_driving_style()
-
-
-func _select_driving_style(index: int) -> void:
-	if index<0 or index>=driving_style_select.item_count:return
-	var style:=str(driving_style_select.get_item_metadata(index))
-	if style not in ["arcade","sport","simulation"]:return
-	var previous:=_selected_driving_style()
-	if not settings_store.set_setting("driving_style",style):
-		settings_store.values["driving_style"]=previous
-	_apply_driving_style()
-	_sync_driving_style()
+	_apply_gameplay_settings()
+	_sync_gameplay_settings()
 
 
 func _build_graphics_page() -> void:
@@ -988,7 +949,7 @@ func _apply_saved_settings() -> void:
 		driving_camera.follow_heading = bool(settings_store.get_setting("camera_follow"))
 	_apply_minimap_shape()
 	_apply_display_mode()
-	_apply_driving_style()
+	_apply_gameplay_settings()
 
 func _apply_minimap_shape() -> void:
 	var map_hud: Node = get_tree().get_first_node_in_group("streetbound_world_map_hud")
@@ -1044,7 +1005,7 @@ func _apply_display_mode() -> void:
 
 func _sync_settings() -> void:
 	_sync_developer_mode()
-	_sync_driving_style()
+	_sync_gameplay_settings()
 	var sound: bool = bool(settings_store.get_setting("sound"))
 	var camera_follow: bool = bool(settings_store.get_setting("camera_follow"))
 	if is_instance_valid(vehicle_audio):
