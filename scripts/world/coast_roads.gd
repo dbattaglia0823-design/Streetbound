@@ -361,7 +361,14 @@ func _roads(stage: int, batches: Array[Dictionary]) -> void:
 		if str(r.kind)=="railway":
 			if stage==0:paint_railway(self,path,width,float(batch.phase),true,miniature_detail)
 			# Underground approach composite uses stages 0–2, not the final junction pass.
-			if stage==2 and has_meta("road_layer") and Elevation.is_open_cut(r):paint_railway(self,path,width,float(batch.phase),false,miniature_detail)
+			if stage==2 and has_meta("road_layer") and Elevation.is_open_cut(r):
+				paint_railway(self,path,width,float(batch.phase),false,miniature_detail)
+				if bool(r.get("rail_portal_blocked",false)):
+					var first:=Elevation.endpoint_layer(r,true)<0
+					var mouth:=point(r.points[0 if first else -1])
+					var inside:=point(r.points[1 if first else -2])
+					if Rect2(Vector2.ZERO,extent_px).has_point(mouth):
+						PortalArt.draw_rail_barrier(self,mouth,(inside-mouth).normalized().orthogonal(),width*.5)
 			continue
 		var walk_width := Walkways.width_px(r)
 		var open_cut := Elevation.is_open_cut(r)

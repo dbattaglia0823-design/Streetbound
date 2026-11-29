@@ -311,6 +311,7 @@ func _in_bounds(p: Vector2, source: Dictionary = {}) -> bool:
 
 static func road_touches_layer(road: Dictionary,layer: int) -> bool:
 	if layer==99:return true
+	if road.has("railTunnel"):return layer in [0,-1]
 	var profile: Dictionary=road.get("elevation",{})
 	return layer in profile.get("point_layers",[int(profile.get("start_layer",0)),int(profile.get("end_layer",0))])
 
