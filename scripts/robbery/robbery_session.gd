@@ -1,0 +1,141 @@
+extends RefCounted
+## Pure, deterministic minigame state. No access to the economy or world.
+const PROFILES = {
+	"jewelry":{"seconds":35.0,"capacity":12,"stations":["Diamond display","Watch display","Gold display","Luxury collection"],"gate":"glass","tool":"Hammer","items":[["Diamond ring",8,1,"diamond"],["Gold necklace",6,2,"necklace"],["Luxury watch",9,2,"watch"],["Gemstone",5,1,"diamond"]]},
+	"convenience":{"seconds":20.0,"capacity":10,"stations":["Checkout A","Checkout B","Counter display"],"gate":"drawer","tool":"Interact","items":[["Cash bundle",6,1,"cash"],["Cash roll",3,1,"cash"],["Collectible pack",4,2,"box"]]},
+	"pawn":{"seconds":35.0,"capacity":15,"stations":["Front display","Collectibles","Electronics","Premium display"],"gate":"display","tool":"Interact","items":[["Vintage watch",8,2,"watch"],["Camera",6,3,"box"],["Gold chain",7,1,"necklace"],["Console",9,5,"box"],["Collectible",5,2,"diamond"]]},
+	"bank":{"seconds":55.0,"capacity":18,"stations":["Vault rack A","Vault rack B","Gold display","Reserve rack"],"gate":"open","tool":"Hands","items":[["Cash bundle",6,2,"cash"],["Cash brick",10,4,"cash"],["Gold bar",12,5,"gold"],["Valuable envelope",5,1,"box"]]}
+}
+var stations: Array[Dictionary]=[]
+var bag: Array[Dictionary]=[]
+var capacity:=0
+var seconds:=0.0
+var remaining:=0.0
+var max_cash:=0
+var max_points:=0
+var index:=0
+var tier:=""
+var tool:=""
+var selected_tool:="Hands"
+var circuit: Array[int]=[]
+var targets: Array[int]=[]
+var unlocked:=false
+var ended:=false
+var rng:=RandomNumberGenerator.new()
+
+static func supports(offer: Dictionary) -> bool:
+	return PROFILES.has(str(offer.get("robbery_tier","")))
+
+static func duration(offer: Dictionary, crew_factor: float=1.0) -> float:
+	var profile: Dictionary=PROFILES.get(str(offer.get("robbery_tier","")),{})
+	var risk_factor:=float({"quick":0.8,"standard":1.0,"maximum":1.2}.get(str(offer.get("robbery_risk","standard")),1.0))
+	return clampf(float(profile.get("seconds",25.0))*risk_factor/clampf(crew_factor,0.65,1.0),8.0,90.0)
+
+func begin(offer: Dictionary, maximum_cash: int, seed_value: int, crew_factor: float=1.0) -> bool:
+	if not supports(offer) or maximum_cash<=0:return false
+	tier=str(offer.robbery_tier)
+	var profile: Dictionary=PROFILES[tier]
+	rng.seed=seed_value
+	stations.clear();bag.clear();circuit.clear();targets.clear()
+	index=0;ended=false;unlocked=tier!="bank"
+	seconds=duration(offer,crew_factor);remaining=seconds;max_cash=maximum_cash
+	capacity=int(profile.capacity);tool=str(profile.tool);selected_tool=tool
+	for i in profile.stations.size():
+		var items: Array[Dictionary]=[]
+		for j in range(5 if tier=="convenience" else 6):
+			var item: Array=profile.items[rng.randi_range(0,profile.items.size()-1)]
+			items.append({"id":"%d:%d"%[i,j],"name":item[0],"points":int(item[1])+rng.randi_range(0,3),"size":item[2],"art":item[3]})
+		var gate: String=profile.gate
+		if tier=="pawn" and i%2==1:gate="open"
+		var hits:=2+(i%2) if gate=="glass" else 1 if gate!="open" else 0
+		stations.append({"name":profile.stations[i],"gate":gate,"hits":hits,"initial_hits":hits,"items":items})
+	if not unlocked:
+		for i in 6:
+			var target:=rng.randi_range(0,3)
+			targets.append(target);circuit.append((target+rng.randi_range(1,3))%4)
+	max_points=_best_points()
+	return max_points>0
+
+## Exact achievable maximum for the generated bag puzzle.
+func _best_points() -> int:
+	var dp: Array[int]=[]
+	dp.resize(capacity+1);dp.fill(0)
+	for station in stations:
+		for item in station.items:
+			var cost:=int(item.size)
+			for c in range(capacity,cost-1,-1):
+				dp[c]=maxi(dp[c],dp[c-cost]+int(item.points))
+	return dp[capacity]
+
+func points() -> int:
+	var total:=0
+	for item in bag:total+=int(item.points)
+	return total
+
+func used() -> int:
+	var total:=0
+	for item in bag:total+=int(item.size)
+	return total
+
+func fraction() -> float:
+	return clampf(float(points())/float(maxi(1,max_points)),0.0,1.0)
+
+func cash() -> int:
+	return floori(float(max_cash)*fraction())
+
+func live() -> bool:
+	return not ended and remaining>0.0
+
+func tick(dt: float) -> bool:
+	if ended:return false
+	remaining=maxf(0.0,remaining-maxf(0.0,dt))
+	return remaining<=0.0
+
+func navigate(delta: int) -> bool:
+	if not live() or not unlocked:return false
+	var next:=clampi(index+delta,0,stations.size()-1)
+	if next==index:return false
+	index=next;return true
+
+func interact() -> bool:
+	if not live() or not unlocked or selected_tool!=tool or int(stations[index].hits)<=0:return false
+	stations[index].hits=int(stations[index].hits)-1
+	return true
+
+func rotate_tile(tile: int) -> bool:
+	if not live() or unlocked or tile<0 or tile>=circuit.size():return false
+	circuit[tile]=(circuit[tile]+1)%4
+	unlocked=circuit==targets
+	return true
+
+func item_available(id: String) -> bool:
+	if not live() or not unlocked or int(stations[index].hits)>0:return false
+	for item in stations[index].items:
+		if str(item.id)==id:return true
+	return false
+
+func collect(id: String) -> bool:
+	if not item_available(id):return false
+	var items: Array=stations[index].items
+	for i in items.size():
+		var item: Dictionary=items[i]
+		if str(item.id)!=id:continue
+		if used()+int(item.size)>capacity:return false
+		bag.append(item);items.remove_at(i)
+		return true
+	return false
+
+func discard(id: String) -> bool:
+	if not live():return false
+	for i in bag.size():
+		if str(bag[i].id)!=id:continue
+		var item: Dictionary=bag[i]
+		var origin:=int(id.get_slice(":",0))
+		stations[origin].items.append(item)
+		bag.remove_at(i);return true
+	return false
+
+func finish() -> float:
+	if ended:return 0.0
+	ended=true
+	return fraction()
