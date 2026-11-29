@@ -1,6 +1,20 @@
 extends "res://tests/driving_test.gd"
 ## Compare the stock racing tune to the previous setup at the same speed/input.
 func run() -> void:
+	# Local device curves do not change the normalized external AI command.
+	var analog_small:=VehicleController2D.local_steering_intent(.25,0.0,42.0,1.0/120.0,true,false)
+	var analog_half:=VehicleController2D.local_steering_intent(.5,0.0,42.0,1.0/120.0,true,false)
+	check("analog_has_progressive_center",analog_small>0.0 and analog_small<.25 and analog_half>analog_small and analog_half<.5,[analog_small,analog_half])
+	check("analog_full_lock_preserved",VehicleController2D.local_steering_intent(-1.0,0.0,42.0,1.0/120.0,true,false)==-1.0,1.0)
+	var digital:=VehicleController2D.local_steering_intent(1.0,0.0,42.0,1.0/120.0,false,false)
+	var reverse:=VehicleController2D.local_steering_intent(-1.0,1.0,42.0,1.0/120.0,false,false)
+	check("digital_ramp_and_reversal",digital>0.0 and digital<.15 and reverse>.85 and reverse<1.0,[digital,reverse])
+	for i in 20:digital=VehicleController2D.local_steering_intent(1.0,digital,42.0,1.0/120.0,false,false)
+	check("digital_reaches_full_lock",digital==1.0,digital)
+	check("release_and_drift_inputs_are_immediate",VehicleController2D.local_steering_intent(0.0,1.0,42.0,.01,false,false)==0.0 and VehicleController2D.local_steering_intent(-1.0,1.0,42.0,.01,false,true)==-1.0,0.0)
+	var caps:=Vector3(VehicleController2D.progressive_yaw_fraction(.25,42.0,1.0),VehicleController2D.progressive_yaw_fraction(.5,42.0,1.0),VehicleController2D.progressive_yaw_fraction(1.0,42.0,1.0))
+	check("progressive_highway_yaw_budget",caps.x>0.0 and caps.x<caps.y and caps.y<.8 and caps.z==1.0,caps)
+	check("no_added_yaw_cap_while_sliding_or_parking",VehicleController2D.progressive_yaw_fraction(.5,42.0,0.0)==1.0 and VehicleController2D.progressive_yaw_fraction(.5,3.0,1.0)==1.0,1.0)
 	# Candidate-specific checks belong here, not in the shared harness used
 	# to compare handbrake behavior against an older controller from main.
 	var highway_cases := Vector4(
@@ -50,6 +64,17 @@ func run() -> void:
 					# that the old setup could complete without a large slide.
 					if old.x < deg_to_rad(10):
 						check("tighter_turn_" + key, radius < old.y * 0.9, [old.y, radius])
+	# Measure actual heading response, not just the mathematical cap.
+	car.config=racing.duplicate(true)
+	for speed in [20.0,35.0,42.0]:
+		var response: Array[float]=[]
+		for intent in [.25,.5,1.0]:
+			fresh(speed)
+			for i in 72:
+				await physics_frame
+				car.step_vehicle(1.0/120.0,Vector4(.3,0,intent,0))
+			response.append(absf(car.rotation))
+		check("progressive_turn_response_"+str(speed),response[0]>0.0 and response[1]>response[0]*1.05 and response[2]>response[1]*1.05,response)
 	# Fast alternating inputs should not produce an unintended drift or spin.
 	car.config = racing.duplicate(true)
 	fresh(35)
