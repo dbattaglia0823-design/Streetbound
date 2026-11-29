@@ -639,10 +639,19 @@ func _rounded(rect: Rect2, color: Color, radius := 12.0) -> void:
 	style.set_corner_radius_all(int(radius))
 	draw_style_box(style, rect)
 
+## The last streamed chunk may only partly belong to the map. Never paint
+## its default grass rectangle across the exterior ocean/background.
+static func playable_ground_rect(origin: Vector2, extent: Vector2, map_size: Vector2) -> Rect2:
+	var clipped := Rect2(origin,extent).intersection(Rect2(Vector2.ZERO,map_size))
+	return Rect2((clipped.position-origin)*PPM,clipped.size*PPM)
+
+
 func _draw_terrain() -> void:
 	if not show_terrain:return
-	var extent: Vector2=(Vector2.ONE*world.chunk_m if render_extent_m==Vector2.ZERO else render_extent_m)*PPM
-	var base := PackedVector2Array([Vector2.ZERO,Vector2(extent.x,0),extent,Vector2(0,extent.y)])
+	var extent: Vector2=Vector2.ONE*world.chunk_m if render_extent_m==Vector2.ZERO else render_extent_m
+	var bounds:=playable_ground_rect(origin_m,extent,Vector2(world.data.size[0],world.data.size[1]))
+	if not bounds.has_area():return
+	var base := PackedVector2Array([bounds.position,Vector2(bounds.end.x,bounds.position.y),bounds.end,Vector2(bounds.position.x,bounds.end.y)])
 	terrain_canvas.draw_polygon(base,PackedColorArray([Color("a3b789")]),terrain_uvs(4,"grass"),terrain_texture())
 	for terrain in ground_polys:
 		if terrain.points.size()>=3:
@@ -676,6 +685,9 @@ func _draw_ground_foliage() -> void:
 				continue
 			var p := Vector2(float(x) * 12.0 + rng.randf_range(1.0, 11.0),
 				float(y) * 12.0 + rng.randf_range(1.0, 11.0)) * PPM
+			# Keep the largest foliage stroke inside the playable border too.
+			var map_size:=Vector2(world.data.size[0],world.data.size[1])*PPM
+			if not Rect2(Vector2.ZERO,map_size).grow(-35.0).has_point(origin_m*PPM+p):continue
 			var kind := ground_kind_at(p)
 			if kind not in ["grass","meadow","forest","farmland","field","highland"]:
 				continue

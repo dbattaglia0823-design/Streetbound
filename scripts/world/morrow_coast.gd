@@ -5,6 +5,7 @@ const RoadJump = preload("res://scripts/world/road_jump.gd")
 const Elevation = preload("res://scripts/world/road_elevation.gd")
 const TunnelTerrainArt = preload("res://scripts/world/coast_tunnel_terrain.gd")
 const Chunk = preload("res://scripts/world/coast_chunk.gd")
+const ExteriorTerrain = preload("res://scripts/world/map_edge_terrain.gd")
 const TireMarks = preload("res://scripts/world/tire_marks.gd")
 const TireTrailSampler = preload("res://scripts/world/vehicle_tire_trails.gd")
 const MapGeometry = preload("res://scripts/world/map_geometry.gd")
@@ -27,6 +28,7 @@ var data: Dictionary
 var archive_override_path: String=""
 const AuthoredHeight=preload("res://scripts/world/authored_height_field.gd")
 var authored_height_texture: ImageTexture
+var exterior_terrain: Node2D
 var _custom_terrain_polygons: Array[PackedVector2Array]=[]
 var player_garage_prop: Dictionary = {}
 var dealerships: Node2D
@@ -314,6 +316,12 @@ func _initialize_archive(parsed: Variant, testing: bool, published: bool, prepar
 	# Standalone map editing uses render-only tiles managed by the camera.
 	if editor_render_only:
 		return
+	# A purely visual extension uses the same world-space material and the
+	# visible boundary biomes. No extra streamed chunks or collision bodies.
+	exterior_terrain=ExteriorTerrain.new()
+	exterior_terrain.name="MapEdgeTerrain"
+	exterior_terrain.configure(data,authored_height_texture)
+	add_child(exterior_terrain)
 	# Spawn collision is built synchronously; neighbor loading is incremental.
 	var spawn := spawn_position()
 	var first := Vector2i((spawn/PPM/chunk_m).floor())

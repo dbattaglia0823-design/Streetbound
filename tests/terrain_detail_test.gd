@@ -11,7 +11,41 @@ func check(name: String, passed: bool, detail: Variant = "") -> void:
 	if not passed:
 		failures.append(name)
 
+func edge_style_at(patches: Array,point: Vector2) -> String:
+	for patch in patches:
+		if Rect2(patch.rect).has_point(point):return str(patch.kind)
+	return ""
+
+
+func check_edge_extension() -> void:
+	var Edge=preload("res://scripts/world/map_edge_terrain.gd")
+	var Chunk=preload("res://scripts/world/coast_chunk.gd")
+	var extent:=Vector2(250,370) # deliberately not a multiple of 192
+	var regions: Array=[
+		{"kind":"forest","color":"658768","points":[[0,0],[250,0],[250,370],[0,370]]},
+		{"kind":"ocean","color":"82b5b5","points":[[160,0],[250,0],[250,370],[160,370]],"editor_draw_order":-2},
+		{"kind":"beach","color":"d7c89b","points":[[160,140],[250,140],[250,180],[160,180]],"editor_draw_order":1}]
+	var patches: Array=Edge.build_patches(extent,regions,true,100.0)
+	check("ocean_continues_at_east_and_north_edges",edge_style_at(patches,Vector2(280,100))=="ocean" and edge_style_at(patches,Vector2(200,-20))=="ocean")
+	check("beach_and_land_continue_without_water_override",edge_style_at(patches,Vector2(280,160))=="beach" and edge_style_at(patches,Vector2(-50,100))=="forest" and edge_style_at(patches,Vector2(80,400))=="forest")
+	check("corner_water_and_land_remain_consistent",edge_style_at(patches,Vector2(280,400))=="ocean" and edge_style_at(patches,Vector2(-50,-50))=="forest")
+	var sum_area:=0.0
+	var no_overlap:=true
+	for i in patches.size():
+		var rect: Rect2=patches[i].rect
+		sum_area+=rect.get_area()
+		no_overlap=no_overlap and not rect.intersects(Rect2(Vector2.ZERO,extent))
+		for j in range(i+1,patches.size()):
+			no_overlap=no_overlap and not rect.intersects(patches[j].rect)
+	check("exterior_ring_has_no_gaps_or_interior_overdraw",no_overlap and is_equal_approx(sum_area,(extent+Vector2.ONE*200.0).x*(extent+Vector2.ONE*200.0).y-extent.x*extent.y),sum_area)
+	check("partial_boundary_chunk_grass_stops_at_map_edge",Chunk.playable_ground_rect(Vector2(192,192),Vector2(192,192),extent)==Rect2(0,0,58*20,178*20))
+	check("entirely_outside_chunk_has_no_default_grass",not Chunk.playable_ground_rect(Vector2(384,0),Vector2(192,192),extent).has_area())
+	var blank: Array=Edge.build_patches(extent,[],false,100.0)
+	check("unpainted_map_edges_default_to_grass",edge_style_at(blank,Vector2(-20,100))=="grass")
+
+
 func run() -> void:
+	check_edge_extension()
 	var main: Node = load("res://scenes/main.tscn").instantiate()
 	root.add_child(main)
 	var world: MorrowCoast = main.ground
@@ -35,6 +69,8 @@ func run() -> void:
 	check("multiple_biomes", types.has("forest") and types.has("farmland") and
 		types.has("beach") and types.has("water") and types.has("ocean"), types.keys())
 
+	var exterior: Node2D=world.get_node_or_null("MapEdgeTerrain")
+	check("gameplay_uses_static_exterior_terrain",is_instance_valid(exterior) and not exterior.patches.is_empty() and exterior.material==ground_material and exterior.get_child_count()==0)
 	var first_chunk: Variant = world.chunks.values()[0]
 	check("chunk_uses_ground_material", first_chunk.material == ground_material)
 	check("cached_foliage_method", first_chunk.has_method("_draw_ground_foliage"))
