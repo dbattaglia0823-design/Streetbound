@@ -8,6 +8,7 @@ const MarkerRules=preload("res://scripts/world/authored_marker_rules.gd")
 const DealerPavement=preload("res://scripts/world/dealership_pavement.gd")
 const RoadJump=preload("res://scripts/world/road_jump.gd")
 const Roads=preload("res://scripts/world/coast_roads.gd")
+const GroundMaterial=preload("res://scripts/world/coast_chunk.gd")
 const TrafficPreviewGeometry=preload("res://scripts/dev/native_traffic_preview.gd")
 const Lanes=preload("res://scripts/world/traffic_lane_geometry.gd")
 const JunctionFurniture=preload("res://scripts/world/junction_furniture.gd")
@@ -27,6 +28,9 @@ var preview_road_canvases: Dictionary={}
 var preview_road_groups: Dictionary={}
 var preview_junction_canvases: Array[Node2D]=[]
 var preview_alley_access: Node2D
+var paved_terrain_preview: Node2D
+var paved_preview_regions: Array[Dictionary]=[]
+var _paved_preview_stamp: int=-1
 var original_by_id: Dictionary = {}
 var _original_roads: Dictionary={}
 var _original_regions: Dictionary={}
@@ -131,6 +135,7 @@ func set_draft(source: Dictionary, baseline: Dictionary, preview: Dictionary = {
 		for original in baseline.get("regions",[]):_original_regions[str(original.id)]=original
 		for original in baseline.get("markers",[]):_original_markers[str(original.id)]=original
 	drag_preview = preview
+	_refresh_paved_terrain(source,baseline)
 	var props_stamp: int=hash([source.get("props",[]),baseline.get("props",[]),str(preview.get("id",""))])
 	if props_stamp!=_props_stamp:
 		_props_stamp=props_stamp;_refresh_preview_scenery()
@@ -723,7 +728,9 @@ func _draw_draft() -> void:
 				"beach":color=Color("#d7c89b")
 				"forest":color=Color("#658768")
 				"mountain","rock":color=Color("#8b9992")
-			if not MountainGeometry.solid(region) and not custom_terrain:draw_colored_polygon(vertices,Color(color.r,color.g,color.b,0.68))
+			# Paved regions are opaque, textured ground artwork beneath roads.
+			# Never draw the old translucent grass-colored selection fill.
+			if not MountainGeometry.solid(region) and not custom_terrain and not GroundMaterial.is_paved_terrain(str(region.get("biome","grass"))):draw_colored_polygon(vertices,Color(color.r,color.g,color.b,0.68))
 			vertices.append(vertices[0])
 			var focused: bool=str(region.get("id",""))==selected_source_id
 			draw_polyline(vertices,Color("#ffe3a3") if focused else Color("#ffb653"),
@@ -869,6 +876,14 @@ func _ready() -> void:
 	preview_alley_access.z_as_relative=false;preview_alley_access.z_index=5
 	preview_alley_access.draw.connect(_paint_draft_alley_access)
 	add_child(preview_alley_access)
+	paved_terrain_preview=Node2D.new()
+	paved_terrain_preview.name="DraftPavedTerrain"
+	paved_terrain_preview.z_as_relative=false
+	# Above the cached overview/terrain, below even the lowest road band.
+	paved_terrain_preview.z_index=-6
+	paved_terrain_preview.material=preload("res://scripts/world/mountain_ground.tres")
+	paved_terrain_preview.draw.connect(_paint_paved_terrain)
+	add_child(paved_terrain_preview)
 
 func set_view(center: Vector2, screen_size: Vector2, zoom_level: float) -> void:
 	var extents:=screen_size*.5/maxf(.003,zoom_level)
@@ -929,6 +944,7 @@ func _draw() -> void:
 	static_redraw_count+=1
 	if not is_instance_valid(world) or world.data.is_empty():
 		return
+	if is_instance_valid(paved_terrain_preview):paved_terrain_preview.visible=bool(layer_flags.get("terrain",true)) and not custom_terrain
 	if layer_flags.get("grid",false):_draw_grid()
 	if not measurement_points.is_empty():
 		var measuring:=PackedVector2Array()
@@ -1157,3 +1173,40 @@ func _paint_draft_alley_access() -> void:
 		gaps.sort_custom(func(a: Array,b: Array)->bool:return float(a[0])<float(b[0]))
 		for section in RailClip.parts(line,0.0,gaps):
 			Roads.paint_alley_access(preview_alley_access,section.path,width,walk,alleys,Roads.PREVIEW_PAVEMENT)
+
+## Build a cached ground-only draw list from current draft polygons.
+## Existing saved paved regions already use the shared shader in chunks.
+## Selecting a saved region must not repaint it above roads or buildings.
+static func paved_preview_records(source: Dictionary,baseline: Dictionary) -> Array[Dictionary]:
+	var originals: Dictionary={}
+	for original in baseline.get("regions",[]):originals[str(original.id)]=original
+	var regions: Array=source.get("regions",[])
+	var indices: Array=range(regions.size())
+	indices.sort_custom(func(a: int,b: int)->bool:
+		var first:=int(regions[a].get("drawOrder",0))
+		var second:=int(regions[b].get("drawOrder",0))
+		return a<b if first==second else first<second)
+	var records: Array[Dictionary]=[]
+	for index in indices:
+		var region: Dictionary=regions[index]
+		var kind:=str(region.get("biome","grass"))
+		if not GroundMaterial.is_paved_terrain(kind) or originals.get(str(region.id),{})==region:continue
+		var points:=PackedVector2Array()
+		for raw in region.get("points",[]):points.append(Vector2(float(raw.x),float(raw.y))*PPM)
+		if points.size()<3 or Geometry2D.triangulate_polygon(points).is_empty():continue
+		records.append({"id":str(region.id),"points":points,"kind":kind,"color":GroundMaterial.PAVED_COLORS[kind],"uvs":GroundMaterial.terrain_uvs(points.size(),kind)})
+	return records
+
+
+func _refresh_paved_terrain(source: Dictionary,baseline: Dictionary) -> void:
+	if not is_instance_valid(paved_terrain_preview):return
+	var stamp: int=hash([source.get("regions",[]),baseline.get("regions",[]),custom_terrain])
+	if stamp==_paved_preview_stamp:return
+	_paved_preview_stamp=stamp
+	paved_preview_regions=[] if custom_terrain else paved_preview_records(source,baseline)
+	paved_terrain_preview.queue_redraw()
+
+
+func _paint_paved_terrain() -> void:
+	for record in paved_preview_regions:
+		paved_terrain_preview.draw_polygon(record.points,PackedColorArray([record.color]),record.uvs,GroundMaterial.terrain_texture())
