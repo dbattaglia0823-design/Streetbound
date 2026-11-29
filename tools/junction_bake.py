@@ -202,7 +202,7 @@ def build_junctions(roads,nodes,segments,grid,allow_footprint_joins=False):
 
     rail_ends={}
     for road in roads:
-        if road['kind']!='railway':continue
+        if road['kind']!='railway' or road.get('rail_hidden'):continue
         for end in ('start','end'):
             rail_ends.setdefault(road[end],set()).add(road['id'])
     for node,ids in rail_ends.items():
@@ -236,7 +236,7 @@ def build_junctions(roads,nodes,segments,grid,allow_footprint_joins=False):
                 if j<=i or (i,j) in tested:continue
                 tested.add((i,j))
                 a,b=segments[i],segments[j]
-                if a['road']==b['road']:continue
+                if a['road']==b['road'] or roads[a['road']].get('rail_hidden') or roads[b['road']].get('rail_hidden'):continue
                 p=crossing(a['a'],a['b'],b['a'],b['b'])
                 if p is not None:
                     ids=[a['road'],b['road']]

@@ -226,7 +226,7 @@ func _initialize_archive(parsed: Variant, testing: bool, published: bool, prepar
 		# Rail-only joins deliberately do not enter the ordinary traffic graph.
 		# Register same-source grade sections for player contact and portal art.
 		for rail in data.roads:
-			if str(rail.kind)!="railway" or not rail.has("railTunnel"):continue
+			if str(rail.kind)!="railway" or not (rail.has("railTunnel") or rail.has("railTunnels")):continue
 			for join in rail.get("rail_junctions",[]):
 				var first:=int(rail.id)
 				var last:=int(join.rail)
@@ -1076,7 +1076,7 @@ func surface_at(position_px: Vector2) -> Dictionary:
 		var a := Vector2(float(segment.a[0]),float(segment.a[1]))
 		var b := Vector2(float(segment.b[0]),float(segment.b[1]))
 		var r: Dictionary = data.roads[int(segment.road)]
-		if r.has("elevation"):
+		if r.has("elevation") or bool(r.get("rail_hidden",false)):
 			continue
 		var distance_sq := Geometry2D.get_closest_point_to_segment(point,a,b).distance_squared_to(point)
 		var road_radius := float(r.width) * 0.5

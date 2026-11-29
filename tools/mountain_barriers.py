@@ -37,6 +37,7 @@ def validate_barriers(roads,terrain,pois,spawn,width_scale=1.0):
         for poi in pois:
             if inside(poi['position'],points):raise ValueError(f"{title} covers {poi['name']}")
         for road in roads:
+            if road.get('rail_hidden'):continue
             # Negative roads have their own collision band. Surface-to-tunnel
             # ramps excavate the finalized footprint at runtime; covered
             # tunnels leave the surface mountain intact.

@@ -231,9 +231,12 @@ var road_lanes: SpinBox
 var road_elevation_controls: VBoxContainer
 var road_structure: OptionButton
 var rail_tunnel_controls: VBoxContainer
-var rail_tunnel_start: CheckButton
-var rail_tunnel_end: CheckButton
-var rail_tunnel_blocked: CheckButton
+var rail_tunnel_type: OptionButton
+var rail_tunnel_start: SpinBox
+var rail_tunnel_end: SpinBox
+var rail_tunnel_access: CheckButton
+var rail_tunnel_list: OptionButton
+var rail_tunnel_list_stamp: int=-1
 var regular_structure_controls: VBoxContainer
 var road_start_layer: SpinBox
 var road_jump_apply: Button
@@ -655,10 +658,16 @@ func _update_context_panels() -> void:
 		var railway:=str(road.roadClass)=="railway"
 		rail_tunnel_controls.visible=railway
 		regular_structure_controls.visible=not railway
-		var rail_config: Dictionary=road.get("railTunnel",{})
-		rail_tunnel_start.set_pressed_no_signal(bool(rail_config.get("start",false)))
-		rail_tunnel_end.set_pressed_no_signal(bool(rail_config.get("end",false)))
-		rail_tunnel_blocked.set_pressed_no_signal(bool(rail_config.get("blocked",false)))
+		if railway:
+			var records: Array=road.get("railTunnels",[])
+			var stamp:=hash([source_id,records])
+			if stamp!=rail_tunnel_list_stamp:
+				rail_tunnel_list_stamp=stamp
+				rail_tunnel_list.clear()
+				for i in records.size():
+					var record: Dictionary=records[i]
+					rail_tunnel_list.add_item("%s: %.1f%% – %.1f%%"%[str(record.mode).capitalize(),float(record.a)*100.0,float(record.b)*100.0],i)
+				if not records.is_empty():rail_tunnel_list.select(records.size()-1)
 		var structure: String=EditSession.Elevation.structure_kind(road)
 		for i in road_structure.item_count:
 			if str(road_structure.get_item_metadata(i))==structure:road_structure.select(i);break
@@ -2767,12 +2776,37 @@ func _apply_point_elevations() -> void:
 	else:_notice(authoring.last_error)
 
 
+func _rail_tunnel_mode_changed(_index: int) -> void:
+	var mode:=_option_value(rail_tunnel_type)
+	rail_tunnel_access.set_pressed_no_signal(mode=="through")
+	rail_tunnel_access.disabled=mode!="edge"
+	rail_tunnel_end.editable=mode!="edge"
+	rail_tunnel_end.tooltip_text="Exit station (%) for through tunnels; 0 or 100 for decorative direction. Map-edge endpoint is automatic."
+
+
+func _rail_use_selected_point(first: bool) -> void:
+	var road: Dictionary=authoring.road_at_id(source_id)
+	if road.is_empty() or source_anchor<0:
+		_notice("Select a railway control point with the Point tool first.");return
+	var at:=EditSession.rail_point_fraction(road,source_anchor)*100.0
+	if first:rail_tunnel_start.value=at
+	else:rail_tunnel_end.value=at
+
+
 func _apply_rail_tunnels() -> void:
 	if not source_ready or _editing_locked():return
-	if authoring.set_rail_tunnels(source_id,rail_tunnel_start.button_pressed,rail_tunnel_end.button_pressed,rail_tunnel_blocked.button_pressed):
+	var mode:=_option_value(rail_tunnel_type)
+	if authoring.add_rail_tunnel(source_id,mode,rail_tunnel_start.value/100.0,rail_tunnel_end.value/100.0,rail_tunnel_access.button_pressed):
 		_refresh_authoring()
-		_notice("Railway tunnel entrances updated.")
+		_notice("Railway tunnel section added.")
 	else:_notice(authoring.last_error)
+
+
+func _remove_rail_tunnel() -> void:
+	if not source_ready or _editing_locked() or rail_tunnel_list.selected<0:return
+	if authoring.remove_rail_tunnel(source_id,rail_tunnel_list.get_selected_id()):
+		_refresh_authoring()
+		_notice("Railway tunnel section removed.")
 
 
 func _apply_road_structure() -> void:

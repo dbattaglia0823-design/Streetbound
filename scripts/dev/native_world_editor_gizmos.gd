@@ -638,6 +638,15 @@ func _draw_draft() -> void:
 		var gaps: Array=[]
 		if bool(config.get("start",false)):gaps.append([0.0,72.0])
 		if bool(config.get("end",false)):gaps.append([total-72.0,total])
+		for record in rail.get("railTunnels",[]):
+			var a:=float(record.a)*total;var b:=float(record.b)*total
+			var low:=minf(a,b);var high:=maxf(a,b)
+			if record.mode=="through":low-=60.0;high+=60.0
+			elif record.mode=="edge":
+				if b<a:high+=60.0
+				else:low-=60.0
+			gaps.append([low,high])
+		gaps.sort_custom(func(a: Array,b: Array)->bool:return float(a[0])<float(b[0]))
 		for section in RailClip.parts(line,0.0,gaps):
 			rail_paths.append({"line":section.path,"width":float(rail.get("width",6))*road_width_scale*PPM,"bounds":bounds.grow(1.0)})
 	for road_index in road_indices:
@@ -1235,13 +1244,20 @@ static func _visible_rail_parts(road: Dictionary,line: PackedVector2Array) -> Ar
 	var total:=_rail_length(line)
 	if bool(config.get("start",false)):gaps.append([0.0,12.0])
 	if bool(config.get("end",false)):gaps.append([total-12.0,total])
+	for record in road.get("railTunnels",[]):gaps.append([minf(float(record.a),float(record.b))*total,maxf(float(record.a),float(record.b))*total])
+	gaps.sort_custom(func(a: Array,b: Array)->bool:return float(a[0])<float(b[0]))
 	return RailClip.parts(line,0.0,gaps)
 
 
 func _paint_rail_portals(canvas: CanvasItem,road: Dictionary,line: PackedVector2Array,width: float) -> void:
 	var config: Dictionary=road.get("railTunnel",{})
-	if config.is_empty() or line.size()<2:return
+	if line.size()<2:return
 	var art=preload("res://scripts/world/coast_tunnel_terrain.gd")
+	for record in road.get("railTunnels",[]):
+		var forward: bool=float(record.b)>float(record.a)
+		_rail_portal_at(canvas,line,float(record.a),not forward,width,not bool(record.access))
+		if record.mode=="through":_rail_portal_at(canvas,line,float(record.b),forward,width,false)
+	if config.is_empty():return
 	for first in [true,false]:
 		if not bool(config.get("start" if first else "end",false)):continue
 		var path:=line.duplicate()
@@ -1256,3 +1272,15 @@ func _paint_rail_portals(canvas: CanvasItem,road: Dictionary,line: PackedVector2
 				art.draw_rail_preview_portal(canvas,mouth,direction,width*.5,bool(config.get("blocked",false)))
 				break
 			remain-=span
+
+func _rail_portal_at(canvas: CanvasItem,line: PackedVector2Array,fraction: float,outside_forward: bool,width: float,blocked: bool) -> void:
+	var remaining:=_rail_length(line)*PPM*fraction
+	for i in range(1,line.size()):
+		var span:=line[i-1].distance_to(line[i])
+		if span<.001:continue
+		if span>=remaining or i==line.size()-1:
+			var direction: Vector2=(line[i]-line[i-1]).normalized()
+			var at: Vector2=line[i-1]+direction*clampf(remaining,0.0,span)
+			preload("res://scripts/world/coast_tunnel_terrain.gd").draw_rail_preview_portal(canvas,at,direction if outside_forward else -direction,width*.5,blocked)
+			return
+		remaining-=span

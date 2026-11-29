@@ -48,6 +48,7 @@ var excavation_caps: Array[PackedVector2Array] = []
 var excavation_cap_body: StaticBody2D
 var rail_blocked_caps: Array[PackedVector2Array]=[]
 var rail_portal_body: StaticBody2D
+var rail_terminal_bodies: Array[StaticBody2D]=[]
 var excavation_mask: ImageTexture
 var excavation_bounds: Rect2
 var excavation_collision_bits := 0
@@ -434,6 +435,7 @@ func setup(owner_world: Node2D, index: Vector2i, data: Dictionary) -> void:
 		_build_excavation_walls()
 		_build_excavation_caps()
 		_build_rail_portal_barriers()
+		_build_rail_terminal_barriers()
 	build_microseconds = Time.get_ticks_usec() - started
 	setup_complete=true
 
@@ -479,6 +481,7 @@ func set_stream_active(active: bool) -> void:
 		excavation_cap_body.collision_layer = 1 if active else 0
 	if is_instance_valid(rail_portal_body):
 		rail_portal_body.collision_layer=(1|Elevation.collision_bits(1,-6.0)) if active else 0
+	for body in rail_terminal_bodies:body.collision_layer=int(body.get_meta("active_bits")) if active else 0
 
 
 func _setup_excavation() -> void:
@@ -520,6 +523,30 @@ func _build_excavation_walls() -> void:
 		return
 	excavation_body = body
 	collision_shape_count += made
+
+
+func _build_rail_terminal_barriers() -> void:
+	var seen: Dictionary={}
+	var extent:=Vector2.ONE*world.chunk_m if render_extent_m==Vector2.ZERO else render_extent_m
+	var bounds:=Rect2(origin_m,extent)
+	for batch in road_batches:
+		var road: Dictionary=batch.road
+		if not road.has("rail_terminal") or seen.has(int(road.id)):continue
+		seen[int(road.id)]=true
+		var terminal: Dictionary=road.rail_terminal
+		var at:=Vector2(float(terminal.p[0]),float(terminal.p[1]))
+		var direction:=Vector2(float(terminal.toward[0]),float(terminal.toward[1])).normalized()
+		var normal:=direction.orthogonal()*(float(road.width)*.5+1.2)
+		var cap:=PackedVector2Array([at-normal,at+normal])
+		if not bounds.grow(float(road.width)+3.0).has_point(at):continue
+		var body:=StaticBody2D.new()
+		body.name="RailTunnelTerminal_%d"%int(road.id)
+		var bits:=1 if int(terminal.layer)==0 else Elevation.collision_bits(1,-6.0)
+		body.set_meta("active_bits",bits);body.collision_layer=bits;body.collision_mask=0
+		add_child(body)
+		var made:=Guardrails.collision_shapes(body,cap,.55,origin_m,bounds)
+		if made==0:body.queue_free();continue
+		rail_terminal_bodies.append(body);collision_shape_count+=made
 
 
 func _build_rail_portal_barriers() -> void:

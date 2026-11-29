@@ -15,6 +15,33 @@ def fixture():
 
 
 class ElevationBakeTests(unittest.TestCase):
+    def test_selected_railway_sections_and_boundary_terminal(self):
+        source=fixture()
+        track=copy.deepcopy(source["roads"][0])
+        track.pop("elevation",None)
+        track.update(id="road-0",name="Railway",roadClass="railway",surface="gravel",width=6,lanes=1,shoulder=0,sidewalkWidth=0,markings=False,
+                     points=[{"x":50,"y":400},{"x":1000,"y":400}],
+                     railTunnels=[dict(mode="through",a=.2,b=.4,access=True),dict(mode="edge",a=.8,b=1,access=True)])
+        source["roads"]=[track]
+        archive=make_archive(source)
+        roads=archive["roads"]
+        self.assertEqual(sum(r.get("elevation")=={"start_layer":-1,"end_layer":-1} for r in roads),2)
+        ends=[r["rail_terminal"] for r in roads if "rail_terminal" in r]
+        self.assertEqual(len(ends),1)
+        self.assertEqual(ends[0]["layer"],-1)
+        self.assertAlmostEqual(ends[0]["p"][0],997)
+        self.assertTrue(all(not r.get("rail_portal_blocked") for r in roads))
+        track["railTunnels"][-1]["access"]=False
+        self.assertEqual(sum(r.get("rail_portal_blocked",False) for r in make_archive(source)["roads"]),1)
+        track["railTunnels"]=[dict(mode="decorative",a=.8,b=1,access=False)]
+        roads=make_archive(source)["roads"]
+        self.assertEqual(sum(bool(r.get("rail_hidden")) for r in roads),1)
+        self.assertTrue(all("elevation" not in r for r in roads))
+        self.assertEqual(roads[-1]["rail_terminal"]["layer"],0)
+        track["railTunnels"]=[dict(mode="through",a=.2,b=.4,access=True),dict(mode="through",a=.35,b=.5,access=True)]
+        with self.assertRaises(ValueError):make_archive(source)
+
+
     def test_railway_end_tunnels_preserve_tracks_and_optional_barriers(self):
         for start,end in ((True,False),(False,True),(True,True)):
             for blocked in (False,True):

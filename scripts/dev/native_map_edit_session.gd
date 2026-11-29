@@ -134,6 +134,7 @@ func _valid_source(value: Dictionary) -> bool:
 		if not Elevation.authoring_error(road).is_empty() or not AutoRails.valid(road):return false
 		if str(road.get("roadClass",""))=="onramp" and (int(road.get("lanes",1)) not in [1,2] or str(road.get("surface","")) not in ["asphalt","concrete"]):return false
 		if road.has("railTunnel") and not valid_rail_tunnel(road):return false
+		if road.has("railTunnels") and not rail_sections_valid(road,Vector2(float(value.world.width),float(value.world.height))):return false
 		if str(road.get("roadClass",""))=="railway":
 			var profile: Dictionary=road.get("elevation",{})
 			for layer in profile.get("point_layers",[profile.get("start_layer",0),profile.get("end_layer",0)]):
@@ -311,7 +312,7 @@ func _in_bounds(p: Vector2, source: Dictionary = {}) -> bool:
 
 static func road_touches_layer(road: Dictionary,layer: int) -> bool:
 	if layer==99:return true
-	if road.has("railTunnel"):return layer in [0,-1]
+	if road.has("railTunnel") or road.has("railTunnels"):return layer in [0,-1]
 	var profile: Dictionary=road.get("elevation",{})
 	return layer in profile.get("point_layers",[int(profile.get("start_layer",0)),int(profile.get("end_layer",0))])
 
@@ -1362,6 +1363,113 @@ static func valid_rail_tunnel(road: Dictionary) -> bool:
 	return length>=float(count)*(RAIL_COVER_M+RAIL_RAMP_M)+5.0
 
 
+## Station fractions survive control-point insertion and track reshaping.
+static func rail_path_length(path: PackedVector2Array) -> float:
+	var total:=0.0
+	for i in range(1,path.size()):total+=path[i-1].distance_to(path[i])
+	return total
+
+
+static func rail_point_fraction(road: Dictionary,index: int) -> float:
+	var path:=road_path(road)
+	var raw: Dictionary=road.points[clampi(index,0,road.points.size()-1)]
+	var target:=Vector2(float(raw.x),float(raw.y))
+	var nearest:=INF
+	var station:=0.0
+	var chosen:=0.0
+	for i in range(1,path.size()):
+		var at:=Geometry2D.get_closest_point_to_segment(target,path[i-1],path[i])
+		if at.distance_squared_to(target)<nearest:
+			nearest=at.distance_squared_to(target)
+			chosen=station+path[i-1].distance_to(at)
+		station+=path[i-1].distance_to(path[i])
+	return chosen/maxf(station,.001)
+
+
+static func rail_edge_endpoint(road: Dictionary,extent: Vector2,entrance: float) -> int:
+	var eligible: Array[int]=[]
+	for side in [0,1]:
+		var raw: Dictionary=road.points[0 if side==0 else -1]
+		var at:=Vector2(float(raw.x),float(raw.y))
+		if minf(minf(at.x,at.y),minf(extent.x-at.x,extent.y-at.y))<=1.0:eligible.append(side)
+	if eligible.is_empty():return -1
+	if eligible.size()==1:return eligible[0]
+	return 0 if entrance<=.5 else 1
+
+
+## Records are selected portal stations, not full-railway properties.
+## Through: two portals; edge/decorative: one portal and a terminal end.
+static func rail_sections_valid(road: Dictionary,extent: Vector2) -> bool:
+	if not road.has("railTunnels"):return true
+	if str(road.get("roadClass",""))!="railway" or road.has("elevation") or road.has("railTunnel"):return false
+	var records: Variant=road.railTunnels
+	if not records is Array or records.is_empty() or records.size()>16:return false
+	var length:=rail_path_length(road_path(road))
+	if length<1.0:return false
+	var spans: Array=[]
+	for record in records:
+		if not record is Dictionary or record.size()!=4 or str(record.get("mode","")) not in ["through","edge","decorative"] or not record.get("access") is bool:return false
+		for key in ["a","b"]:
+			if typeof(record.get(key)) not in [TYPE_INT,TYPE_FLOAT] or not is_finite(float(record[key])) or float(record[key])<0.0 or float(record[key])>1.0:return false
+		var a:=float(record.a)*length
+		var b:=float(record.b)*length
+		var low:=minf(a,b)
+		var high:=maxf(a,b)
+		if record.mode=="through":
+			if not record.access or b-a<12.0 or a<60.0 or length-b<60.0:return false
+			low-=60.0;high+=60.0
+		else:
+			if float(record.b) not in [0.0,1.0]:return false
+			if record.mode=="edge":
+				if rail_edge_endpoint(road,extent,float(record.a))!=int(record.b) or high-low<12.0:return false
+				if b<a:high+=60.0
+				else:low-=60.0
+			else:
+				if record.access or high-low<5.0:return false
+		if low<-.001 or high>length+.001:return false
+		for span in spans:
+			if low<float(span[1])+1.0 and high>float(span[0])-1.0:return false
+		spans.append([low,high])
+	return true
+
+
+func add_rail_tunnel(identity: String,mode: String,a: float,b: float,access: bool) -> bool:
+	var next:=doc.duplicate(true)
+	var extent:=Vector2(float(next.world.width),float(next.world.height))
+	for road in next.roads:
+		if str(road.id)!=identity or str(road.roadClass)!="railway":continue
+		if mode=="edge":
+			var edge:=rail_edge_endpoint(road,extent,a)
+			if edge<0:
+				last_error="Extend or snap a railway endpoint to the map boundary first.";return false
+			b=float(edge)
+		elif mode=="through":
+			var low:=minf(a,b);b=maxf(a,b);a=low;access=true
+		elif mode=="decorative":
+			b=0.0 if b<.5 else 1.0;access=false
+		road.erase("railTunnel")
+		var records: Array=road.get("railTunnels",[])
+		records.append({"mode":mode,"a":a,"b":b,"access":access})
+		road.railTunnels=records
+		if not rail_sections_valid(road,extent):
+			last_error="Tunnel overlaps another section or lacks space. Allow 60 m for each ramp and 12 m of covered track (decorative: 5 m).";return false
+		return _commit(next)
+	last_error="Select a railway first.";return false
+
+
+func remove_rail_tunnel(identity: String,index: int) -> bool:
+	var next:=doc.duplicate(true)
+	for road in next.roads:
+		if str(road.id)!=identity:continue
+		var records: Array=road.get("railTunnels",[])
+		if index<0 or index>=records.size():return false
+		records.remove_at(index)
+		if records.is_empty():road.erase("railTunnels")
+		else:road.railTunnels=records
+		return _commit(next)
+	return false
+
+
 func set_rail_tunnels(identity: String, first: bool,last: bool,blocked: bool) -> bool:
 	var next:=doc.duplicate(true)
 	for road in next.roads:
@@ -1461,7 +1569,9 @@ func set_road_settings(identity: String, settings: Dictionary) -> bool:
 			return false
 		if road.roadClass=="railway":
 			road.surface="gravel";road.lanes=1;road.shoulder=0.0;road.markings=false;road.sidewalkWidth=0.0
-		else:road.erase("railTunnel")
+		else:
+			road.erase("railTunnel")
+			road.erase("railTunnels")
 		if road.roadClass=="alley":
 			road.shoulder=0.0
 			road.markings=false
