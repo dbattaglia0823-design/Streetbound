@@ -4,7 +4,7 @@ extends "res://tests/driving_test.gd"
 const Catalog = preload("res://scripts/vehicle/player_vehicle_catalog.gd")
 const Parts = preload("res://scripts/vehicle/upgrade_parts.gd")
 const MODELS := ["acura-integra", "acura-tlx", "ford-mustang", "mazda-mx-5-miata", "mclaren-570s", "bugatti-chiron", "cadillac-escalade", "ford-f150"]
-const STYLES := ["arcade", "sport", "simulation"]
+const STYLES := ["arcade"]
 const DT := 1.0 / 120.0
 var samples: Array[Dictionary] = []
 
@@ -22,9 +22,8 @@ class CalibrationSurface extends Node:
 var road := CalibrationSurface.new()
 
 
-func setup_trace(cfg: VehicleConfig, style: String, speed: float, kind: String, grip: float, rain: float) -> void:
+func setup_trace(cfg: VehicleConfig, _style: String, speed: float, kind: String, grip: float, rain: float) -> void:
 	car.config = cfg
-	car.set_driving_style(style)
 	fresh(speed)
 	road.kind = kind
 	road.grip = grip
@@ -60,7 +59,7 @@ func trace(id: String, style: String, scenario: String, surface_name: String, co
 	samples.append(result)
 	var key := "%s/%s/%s/%s" % [id, style, surface_name, scenario]
 	check(key + "/bounded_dynamics", finite and max_yaw <= 3.001 and not false_reverse, result)
-	if style == "simulation" or surface_name == "grass" or surface_name == "gravel":
+	if surface_name == "grass" or surface_name == "gravel":
 		check(key + "/no_tap_drift_assist", assist_frames == 0, assist_frames)
 	return result
 
@@ -95,7 +94,7 @@ func run() -> void:
 			car.step_vehicle(DT, Vector4(0, 1, 0, 0))
 		check(style + "/intentional_reverse_still_works", car.reversing and car.longitudinal_speed < -0.5, car.longitudinal_speed)
 
-	# Eight distinct stock profiles, three assistance modes, four conditions.
+	# Eight distinct stock profiles, one arcade model, four conditions.
 	# Evaluate actual travel, not merely steering animation or catalog stats.
 	for id in MODELS:
 		var entry: Dictionary = Catalog.find_by_id(id)
@@ -126,12 +125,14 @@ func run() -> void:
 			setup_trace(cfg, style, 0.0, "ASPHALT", 1.0, 0.0)
 			var parked := trace(id, style, "parked_triple_pedal", "dry", held(Vector4(1, 1, 1, 1), 72), 0.0)
 			check(id + "/" + style + "/parked_no_creep", float(parked.travel_m) < 0.02 and absf(float(parked.heading_deg)) < 0.1 and not car.reversing, parked)
-		# Style changes cannot retain the old assisted slide, or change factory stats.
+		# Actual input reversal must cancel the old drift yaw and recovery aid.
 		setup_trace(cfg, "arcade", 23.0, "ASPHALT", 1.0, 0.0)
 		for command_value in held(Vector4(0.35, 0, 0.85, 1), 30):
 			car.step_vehicle(DT, command_value)
-		car.set_driving_style("simulation")
-		check(id + "/style_change_clears_assist", car.arcade_drift_phase == VehicleController2D.DriftPhase.GRIP and car.arcade_drift_weight == 0.0 and car.drift_exit_contact == 0.0 and car.config == cfg, car.driving_style)
+		for command_value in held(Vector4(0.44, 0, 0.58, 0), 30):
+			car.step_vehicle(DT, command_value)
+		car.step_vehicle(DT,Vector4(0.30,0,-0.85,0))
+		check(id+"/manual_countersteer_clears_target_and_contact",car.arcade_drift_weight==0.0 and car.drift_exit_contact==0.0 and car.config==cfg,car.arcade_drift_phase)
 
 	# Preserve grip/drift upgrade identity at the highest existing tiers.
 	for id in ["acura-integra", "mclaren-570s", "cadillac-escalade"]:

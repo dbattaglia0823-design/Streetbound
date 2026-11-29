@@ -81,18 +81,11 @@ var longitudinal_accel_mps2 := 0.0 # Filtered signed acceleration from the prior
 var reversing := false
 var reverse_hold := 0.0
 var spawn_transform := Transform2D.IDENTITY
-# Local preference is per controller, not an installed part or shared
-# vehicle resource. AI and remote cars keep their default calibration.
-const DRIVING_STYLES := ["arcade","sport","simulation"]
-var driving_style := "arcade"
 # Local HUD preference only; never changes physics or scoring eligibility.
 var show_drift_feedback := true
-var _style_steering := 1.0
-var _style_drift := 1.0
-var _style_countersteer := 1.0
-var _style_stability := 1.0
 var external_input := false
 var _local_steer_intent := 0.0
+const MANUAL_STEER_DEADZONE := 0.02
 var command := Vector4.ZERO # throttle, brake, steer, handbrake; AI/test seam
 var _traffic_impact_id := -1
 var _traffic_impact_cooldown := 0.0
@@ -251,7 +244,7 @@ static func highway_turn_bonus(speed: float, grip: float, assist: float, settled
 static func local_steering_intent(raw: float, prior: float, speed: float, dt: float, analog: bool, sliding: bool) -> float:
 	raw=clampf(raw,-1.0,1.0)
 	if absf(raw)<.02:return 0.0 # Existing wheel centering handles release.
-	if sliding:return raw # No extra delay for intentional countersteer.
+	if sliding:return raw # Instant countersteer during a slide; retain planted-road input ramp.
 	var highway:=smoothstep(8.0,42.0,speed)
 	if analog:
 		return signf(raw)*pow(absf(raw),lerpf(1.10,1.45,highway))
@@ -283,28 +276,6 @@ static func steering_lock_radians(settings: VehicleConfig, speed: float, grip: f
 	return minf(minf(mechanical,lerpf(safe,deg_to_rad(26.0),slide_request))*brake_turn,deg_to_rad(70.0))
 
 
-static func style_factors(style: String) -> Vector4:
-	match style:
-		"sport":return Vector4(.72,.60,.65,.70)
-		"simulation":return Vector4(.12,0.0,.15,.10)
-		_:return Vector4.ONE
-
-
-func set_driving_style(style: String) -> void:
-	var selected:=style if style in DRIVING_STYLES else "arcade"
-	if selected==driving_style:return
-	driving_style=selected
-	var factors:=style_factors(selected)
-	_style_steering=factors.x
-	_style_drift=factors.y
-	_style_countersteer=factors.z
-	_style_stability=factors.w
-	_clear_arcade_drift()
-	_pavement_reentry_seconds=0.0
-	_prior_drive_surface=surface
-	_local_steer_intent=0.0
-
-
 func _clear_arcade_drift() -> void:
 	arcade_drift_phase=DriftPhase.GRIP
 	arcade_drift_target_rad=0.0
@@ -331,18 +302,26 @@ static func assisted_drift_target(direction: float, intent: float, pedal: float,
 
 ## A bounded angular correction only. Never rotate the velocity vector,
 ## inject speed, or bypass the existing yaw acceleration limit.
-static func assisted_drift_yaw(current: float, prior: float, travel_rate: float, slip: float, target: float, weight: float, dt: float) -> float:
+static func assisted_drift_yaw(current: float, prior: float, travel_rate: float, slip: float, target: float, weight: float, dt: float, intent: float=0.0) -> float:
 	if weight<=0.0 or dt<=0.0:return current
-	var desired:=clampf(travel_rate+clampf((slip-target)*3.0,-1.8,1.8),-2.4,2.4)
-	var corrected:=move_toward(current,desired,4.5*clampf(weight,0.0,1.0)*dt)
-	return move_toward(prior,corrected,7.0*dt)
+	# The tire/driver solution is authoritative. A correction may not oppose input.
+	var desired:=clampf(travel_rate+clampf((slip-target)*2.0,-1.8,1.8),-2.4,2.4)
+	var active:=absf(intent)>=MANUAL_STEER_DEADZONE
+	var rate:=1.0 if active else 2.0
+	var corrected:=move_toward(current,desired,rate*clampf(weight,0.0,1.0)*dt)
+	corrected=move_toward(prior,corrected,7.0*dt)
+	if active:
+		var delta:=corrected-current
+		if delta*intent<=0.0:return current
+		return clampf(current+signf(intent)*minf(absf(delta),rate*weight*absf(intent)*dt),-3.0,3.0)
+	return move_toward(current,corrected,rate*clampf(weight,0.0,1.0)*dt)
 
 
 ## Only a deliberate short handbrake tap arms assistance. A long hold
 ## keeps the original handbrake U-turn/spin behavior. Another tap in the
 ## opposite direction starts a transition; countersteer alone is recovery.
 func _update_arcade_drift(dt: float, speed: float, intent: float, pedal: float, stop: float, edge: float) -> void:
-	var strength:=clampf(config.arcade_drift_assist*_style_drift*config.arcade_steering_assist*_style_steering*surface_grip,0.0,1.0)
+	var strength:=clampf(config.arcade_drift_assist*config.arcade_steering_assist*surface_grip,0.0,1.0)
 	if strength<.01 or surface not in ["ASPHALT","CONCRETE"] or speed<5.0 or reversing or longitudinal_speed<0.0 or stop>.10:
 		_clear_arcade_drift()
 		return
@@ -370,18 +349,19 @@ func _update_arcade_drift(dt: float, speed: float, intent: float, pedal: float, 
 	if arcade_drift_phase==DriftPhase.SUSTAIN:
 		if intent*_drift_direction<.08 or pedal<.08:
 			_set_arcade_drift_phase(DriftPhase.RECOVERY)
+			arcade_drift_weight=0.0 # Cancel the old target immediately.
 		else:
 			var target:=assisted_drift_target(_drift_direction,intent,pedal,config.drift_control)
-			arcade_drift_target_rad=move_toward(arcade_drift_target_rad,target,deg_to_rad(150.0)*dt)
-			arcade_drift_weight=move_toward(arcade_drift_weight,strength,4.0*dt)
+			arcade_drift_target_rad=move_toward(arcade_drift_target_rad,target,deg_to_rad(90.0)*dt)
+			arcade_drift_weight=move_toward(arcade_drift_weight,strength,3.0*dt)
 			return
 	if arcade_drift_phase==DriftPhase.RECOVERY:
 		# Give deliberate countersteer priority and do not snap the car on
 		# the release frame. Neutral steering gradually aims at zero slip.
-		arcade_drift_target_rad=move_toward(arcade_drift_target_rad,0.0,deg_to_rad(110.0)*dt)
-		var weight:=strength*.70 if absf(intent)<.08 and _drift_phase_seconds>.12 else 0.0
-		arcade_drift_weight=move_toward(arcade_drift_weight,weight,5.0*dt)
-		if absf(intent)>=.08:arcade_drift_weight=0.0
+		arcade_drift_target_rad=move_toward(arcade_drift_target_rad,0.0,deg_to_rad(55.0)*dt)
+		var weight:=strength*.35 if absf(intent)<MANUAL_STEER_DEADZONE and _drift_phase_seconds>.30 else 0.0
+		arcade_drift_weight=move_toward(arcade_drift_weight,weight,2.0*dt)
+		if absf(intent)>=MANUAL_STEER_DEADZONE:arcade_drift_weight=0.0
 		if _drift_phase_seconds>2.5 or (absf(slip_angle)<deg_to_rad(4.0) and handbrake_grip_loss<.05 and _drift_phase_seconds>.15):
 			_clear_arcade_drift()
 
@@ -413,7 +393,7 @@ func _update_drift_exit_contact(dt: float, speed: float, intent: float, stop: fl
 	var paved:=surface in ["ASPHALT","CONCRETE"]
 	var was_loose:=_prior_drive_surface in ["GRASS","DIRT","GRAVEL","SAND","MUD","DESERT"]
 	_prior_drive_surface=surface
-	if not paved or speed<5.0 or reversing or longitudinal_speed<=0.0 or handbrake>.05 or stop>.10 or config.arcade_drift_assist*_style_drift<=0.0 or config.arcade_steering_assist*_style_steering<=0.0:
+	if not paved or speed<5.0 or reversing or longitudinal_speed<=0.0 or handbrake>.05 or stop>.10 or config.arcade_drift_assist<=0.0 or config.arcade_steering_assist<=0.0:
 		drift_exit_contact=0.0
 		_pavement_reentry_seconds=0.0
 		return
@@ -422,17 +402,30 @@ func _update_drift_exit_contact(dt: float, speed: float, intent: float, stop: fl
 	else:
 		_pavement_reentry_seconds=maxf(0.0,_pavement_reentry_seconds-dt)
 	# Preserve explicit manual countersteer and legacy long handbrake spins.
-	var neutral:=absf(intent)<.08
-	var correcting:=intent*slip_angle>0.0
-	var exit_requested:=neutral or correcting
+	var neutral:=absf(intent)<MANUAL_STEER_DEADZONE
+	# Never accelerate grip recovery while the driver is actively steering.
+	if not neutral:
+		drift_exit_contact=0.0
+		return
+	var exit_requested:=neutral
 	var target:=0.0
 	if _assisted_slide_committed and arcade_drift_phase==DriftPhase.SUSTAIN:
 		target=arcade_drift_weight
 	elif _assisted_slide_committed and arcade_drift_phase==DriftPhase.RECOVERY and exit_requested:
-		target=.8*config.arcade_drift_assist*_style_drift*config.arcade_steering_assist*_style_steering*surface_grip
+		target=.40*config.arcade_drift_assist*config.arcade_steering_assist*surface_grip
 	if exit_requested and _pavement_reentry_seconds>0.0:
-		target=maxf(target,.55*config.arcade_drift_assist*_style_drift*config.arcade_steering_assist*_style_steering*surface_grip*smoothstep(0.0,.25,_pavement_reentry_seconds))
-	drift_exit_contact=move_toward(drift_exit_contact,clampf(target,0.0,1.0),3.0*maxf(dt,0.0))
+		target=maxf(target,.35*config.arcade_drift_assist*config.arcade_steering_assist*surface_grip*smoothstep(0.0,.25,_pavement_reentry_seconds))
+	drift_exit_contact=move_toward(drift_exit_contact,clampf(target,0.0,1.0),1.5*maxf(dt,0.0))
+
+
+## Preserve planted-road steering; during breakaway do not oppose manual lock.
+static func player_steering_target(requested: float, assist: float, slide: float) -> float:
+	var engagement:=clampf(slide,0.0,1.0)
+	var support:=0.0
+	if requested*assist>0.0:support=signf(requested)*minf(absf(assist)*.25,absf(requested)*.15)
+	var normal:=requested+assist
+	if normal*requested<=0.0:normal=requested
+	return lerpf(normal,requested+support,smoothstep(0.0,.35,engagement))
 
 
 func _physics_process(dt: float) -> void:
@@ -447,7 +440,7 @@ func _physics_process(dt: float) -> void:
 		var controls_node:=get_node_or_null("/root/Controls")
 		var analog:=bool(controls_node.get("steering_uses_analog")) if controls_node!=null else absf(raw_steer)<.999
 		var sliding:=hand>.05 or handbrake_grip_loss>.10 or absf(slip_angle)>deg_to_rad(10.0)
-		_local_steer_intent=local_steering_intent(raw_steer,_local_steer_intent,linear_velocity.length(),dt,analog,sliding or driving_style=="simulation")
+		_local_steer_intent=local_steering_intent(raw_steer,_local_steer_intent,linear_velocity.length(),dt,analog,sliding)
 		command=Vector4(Input.get_action_strength("throttle"),Input.get_action_strength("brake"),_local_steer_intent,hand)
 		if Input.is_action_just_pressed("reset") and not is_airborne():
 			reset_vehicle()
@@ -770,17 +763,17 @@ func step_vehicle(dt: float, controls: Vector4) -> void:
 	# Road/race builds get a limited high-speed contact aid. It is absent on
 	# low-grip surfaces and *disengages* as soon as the rear slides, so a grip
 	# tune never auto-corrects the driver's deliberate drift.
-	var race_stability := clampf(config.high_speed_stability*_style_stability,0.0,0.65) * \
+	var race_stability := clampf(config.high_speed_stability,0.0,0.65) * \
 		smoothstep(12.0,32.0,speed) * pow(clampf(surface_grip,0.0,1.0),2.0) * \
 		(1.0-rear_sliding) * (1.0-wheel_spin) * settled_tires
-	var arcade := clampf(config.arcade_steering_assist * _style_steering * surface_grip * \
+	var arcade := clampf(config.arcade_steering_assist * surface_grip * \
 		(1.0-rear_sliding) * (1.0-wheel_spin) * settled_tires + \
 		race_stability * 0.16,0.0,1.0)
 	arcade_assist_fraction = arcade
 	# Service braking should not disable arcade steering just because an axle
 	# is near its longitudinal limit. Keep the aid separate from handbrake
 	# drifting and fade it on loose surfaces, at rest and in deep slides.
-	var brake_authority := clampf(config.arcade_steering_assist * _style_steering * surface_grip *
+	var brake_authority := clampf(config.arcade_steering_assist * surface_grip *
 		(1.0 - rear_sliding) * (1.0 - smoothstep(deg_to_rad(18.0),
 		deg_to_rad(40.0), absf(slip_angle))), 0.0, 1.0)
 	var brake_turn := 1.0 + (config.brake_turn_boost + 0.20) * stopping_input * brake_authority
@@ -814,13 +807,13 @@ func step_vehicle(dt: float, controls: Vector4) -> void:
 	else:
 		boost_psi = 0.0
 	var city_turn := 1.0-smoothstep(8.0,25.0,speed)
-	var highway_turn := highway_turn_bonus(speed,surface_grip,config.arcade_steering_assist*_style_steering,settled_tires*(1.0-rear_sliding)*(1.0-wheel_spin),surface!="ASPHALT" and surface!="CONCRETE")
-	var max_steer:=steering_lock_radians(config,speed,surface_grip,handbrake,slip_angle,race_stability,city_turn,highway_turn,brake_turn,_style_steering)
+	var highway_turn := highway_turn_bonus(speed,surface_grip,config.arcade_steering_assist,settled_tires*(1.0-rear_sliding)*(1.0-wheel_spin),surface!="ASPHALT" and surface!="CONCRETE")
+	var max_steer:=steering_lock_radians(config,speed,surface_grip,handbrake,slip_angle,race_stability,city_turn,highway_turn,brake_turn)
 	var drift_engagement := smoothstep(4.0,12.0,speed) * maxf(
 		rear_sliding * 0.90, smoothstep(deg_to_rad(9.0),deg_to_rad(25.0),absf(slip_angle)))
-	var drift_aid := clampf(config.drift_control,0.0,0.70) * _style_drift * \
+	var drift_aid := clampf(config.drift_control,0.0,0.70) * \
 		drift_engagement * clampf(surface_grip,0.0,1.0)
-	var assist := clampf(slip_angle * config.countersteer_assist * _style_countersteer * \
+	var assist := clampf(slip_angle * config.countersteer_assist * \
 		(1.0 + drift_aid * 0.65), -0.24, 0.24) * clampf(speed / 8.0, 0.0, 1.0)
 	if absf(steer_input) < 0.02:
 		# Overdamped self-aligning spring: restoring torque is proportional to
@@ -834,10 +827,10 @@ func step_vehicle(dt: float, controls: Vector4) -> void:
 		# During a slide, assist must not overpower the driver's countersteer.
 		# Ease in opposite lock rather than flipping the chassis in one tick.
 		var requested_steer := steer_input * max_steer
-		var assist_limit := absf(requested_steer) * 0.65
-		var slide_assist := lerpf(assist, clampf(assist * 0.55, -assist_limit, assist_limit), drift_engagement)
-		var steer_target := requested_steer + slide_assist * signf(longitudinal_speed)
-		var response := config.steering_response * lerpf(1.18, 0.48, drift_engagement)*(1.0+.15*highway_turn)
+		var steer_target := player_steering_target(requested_steer,assist*signf(longitudinal_speed),drift_engagement)
+		var response := config.steering_response * lerpf(1.18, 0.85, drift_engagement)*(1.0+.15*highway_turn)
+		if drift_engagement>.05 and steering*requested_steer<0.0:
+			response=maxf(response,config.steering_response*1.25)
 		steering = lerpf(steering, steer_target, 1.0 - exp(-response * dt))
 	var mass := effective_mass_kg()
 	var grip := config.tire_grip * surface_grip
@@ -1022,6 +1015,8 @@ func step_vehicle(dt: float, controls: Vector4) -> void:
 	if absf(steer_input) < 0.05 and breakaway < 0.25:
 		yaw_rate = move_toward(yaw_rate, kinematic_yaw, 0.5 * dt)
 	var steering_authority := maxf(arcade, brake_authority * stopping_input * 0.85)
+	if absf(steer_input)>=MANUAL_STEER_DEADZONE and (arcade_drift_phase!=DriftPhase.GRIP or breakaway>.20):
+		steering_authority*=1.0-smoothstep(.10,.35,maxf(breakaway,drift_engagement))
 	if steering_authority > 0.0:
 		var arcade_yaw_limit := minf(1.9+0.30*city_turn, config.arcade_cornering_accel * surface_grip * \
 			brake_turn * (1.0 + race_stability * 0.13 + .15*highway_turn) / maxf(speed, 4.0))
@@ -1077,14 +1072,14 @@ func step_vehicle(dt: float, controls: Vector4) -> void:
 			(1.0 + race_stability * 0.15 + .45*highway_turn) * arcade * dt))
 		new_lateral = move_toward(new_lateral, 0.0, minf(correction, extra_grip * arcade * dt))
 	if arcade_drift_phase==DriftPhase.SUSTAIN and handbrake<.05 and stopping_input<.10:
-		new_lateral=drift_momentum_lateral(lateral_speed,new_lateral,arcade_drift_weight,slip_angle,arcade_drift_target_rad)
-	elif drift_exit_contact>0.0 and (absf(steer_input)<.08 or steer_input*slip_angle>0.0):
+		new_lateral=drift_momentum_lateral(lateral_speed,new_lateral,arcade_drift_weight*.65,slip_angle,arcade_drift_target_rad)
+	elif drift_exit_contact>0.0 and absf(steer_input)<MANUAL_STEER_DEADZONE:
 		new_lateral=drift_recovery_lateral(new_lateral,drift_exit_contact,dt)
 	var prior_motion:=linear_velocity
 	linear_velocity = loose_surface_slide_drag(surface,forward * new_long + right * new_lateral,maxf(absf(lateral_speed),absf(new_lateral)),dt)
 	if arcade_drift_weight>0.0 and handbrake<.05 and stopping_input<.10 and linear_velocity.length()>5.0 and new_long>0.0:
 		var travel_rate:=clampf(prior_motion.angle_to(linear_velocity)/maxf(dt,.0001),-2.4,2.4)
-		yaw_rate=assisted_drift_yaw(yaw_rate,previous_yaw,travel_rate,slip_angle,arcade_drift_target_rad,arcade_drift_weight,dt)
+		yaw_rate=assisted_drift_yaw(yaw_rate,previous_yaw,travel_rate,slip_angle,arcade_drift_target_rad,arcade_drift_weight,dt,steer_input)
 	rotation += yaw_rate * dt
 	velocity = linear_velocity * PIXELS_PER_METER
 	var desired_motion := velocity * dt
