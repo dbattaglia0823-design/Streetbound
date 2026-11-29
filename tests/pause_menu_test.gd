@@ -134,6 +134,19 @@ func _run() -> void:
 		str(pause.settings_store.get_setting("display_mode"))=="fullscreen" and
 		video_config.load(pause.settings_store.path)==OK and
 		str(video_config.get_value("settings","display_mode",""))=="fullscreen")
+	var prior_style: String=pause._selected_driving_style()
+	pause._set_settings_tab("gameplay")
+	check("gameplay_settings_has_three_styles",pause.gameplay_page.visible and not pause.graphics_page.visible and pause.driving_style_select.item_count==3)
+	var player: VehicleController2D=pause.player_vehicle
+	var stock_assist:=player.config.arcade_steering_assist
+	pause.driving_style_select.item_selected.emit(2)
+	var style_file:=ConfigFile.new()
+	check("simulation_preference_applied_and_saved",player.driving_style=="simulation" and style_file.load(pause.settings_store.path)==OK and style_file.get_value("settings","driving_style","")=="simulation")
+	check("driving_style_does_not_modify_vehicle_config",is_equal_approx(stock_assist,player.config.arcade_steering_assist))
+	pause.driving_style_select.item_selected.emit(1)
+	check("sport_preference_applied",player.driving_style=="sport")
+	pause.driving_style_select.item_selected.emit(["arcade","sport","simulation"].find(prior_style))
+	check("style_switch_restores_original",player.driving_style==prior_style)
 	pause._set_settings_tab("controls")
 	check("display_options_hidden_on_controls_tab",
 		not display.visible and not pause.display_mode_label.visible)

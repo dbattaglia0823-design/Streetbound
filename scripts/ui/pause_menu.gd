@@ -39,6 +39,10 @@ var settings_tab := "general"
 var general_tab_button: Button
 var controls_tab_button: Button
 var graphics_tab_button: Button
+var gameplay_tab_button: Button
+var gameplay_page: Control
+var driving_style_select: OptionButton
+var driving_style_description: Label
 var graphics_page: ScrollContainer
 var general_decoration: Control
 var developer_toggle: CheckBox
@@ -59,7 +63,10 @@ var capture_device := ""
 var binding_feedback: Label
 var reset_bindings_button: Button
 var quit_race_button: Button
-var player_vehicle: Node2D
+var player_vehicle: Node2D:
+	set(value):
+		player_vehicle=value
+		if settings_store!=null:_apply_driving_style()
 var vehicle_ownership
 var quick_upgrades: CanvasLayer
 var dashboard: Control
@@ -90,7 +97,8 @@ func _ready() -> void:
 		"camera_follow": false,
 		"minimap_shape": "square",
 		"display_mode": "windowed",
-		"developer_mode": false
+		"developer_mode": false,
+		"driving_style": "arcade"
 	}.merged(GRAPHICS_DEFAULTS))
 	overlay = Control.new()
 	overlay.name = "PauseOverlay"
@@ -299,6 +307,7 @@ func _build_settings_tabs() -> void:
 	display_mode_select.item_selected.connect(_select_display_mode)
 	settings_screen.add_child(display_mode_select)
 	_build_graphics_page()
+	_build_gameplay_page()
 	_build_settings_presentation()
 	_set_settings_tab("general")
 
@@ -425,7 +434,7 @@ func _show_settings_context(title_value: String,copy_value: String) -> void:
 	context_copy.text=copy_value
 
 func _set_settings_tab(tab: String) -> void:
-	if tab not in ["general","controls","graphics"]:
+	if tab not in ["general","controls","graphics","gameplay"]:
 		return
 	_cancel_capture(false)
 	settings_tab = tab
@@ -437,13 +446,15 @@ func _set_settings_tab(tab: String) -> void:
 			element.visible = general
 	controls_page.visible = tab=="controls"
 	graphics_page.visible = tab=="graphics"
+	gameplay_page.visible=tab=="gameplay"
 	display_mode_label.visible = general
 	display_mode_select.visible = general
 	developer_toggle.visible=general
 	_button_skin(general_tab_button,general)
 	_button_skin(controls_tab_button,tab=="controls")
 	_button_skin(graphics_tab_button,tab=="graphics")
-	for tab_button in [general_tab_button,controls_tab_button,graphics_tab_button]:
+	_button_skin(gameplay_tab_button,tab=="gameplay")
+	for tab_button in [general_tab_button,controls_tab_button,graphics_tab_button,gameplay_tab_button]:
 		tab_button.alignment=HORIZONTAL_ALIGNMENT_LEFT
 		tab_button.add_theme_font_size_override("font_size",16)
 	var back: Button = settings_screen.controls.get("back")
@@ -455,6 +466,69 @@ func _set_settings_tab(tab: String) -> void:
 	if tab=="controls":
 		_refresh_binding_buttons()
 	elif tab=="graphics":_sync_graphics_controls()
+	elif tab=="gameplay":_sync_driving_style()
+
+
+func _build_gameplay_page() -> void:
+	gameplay_tab_button=Button.new()
+	gameplay_tab_button.name="GameplayTab"
+	gameplay_tab_button.text="GAMEPLAY"
+	gameplay_tab_button.position=Vector2(28,253)
+	gameplay_tab_button.size=Vector2(145,43)
+	gameplay_tab_button.pressed.connect(_set_settings_tab.bind("gameplay"))
+	settings_screen.add_child(gameplay_tab_button)
+	gameplay_page=Control.new()
+	gameplay_page.name="GameplaySettings"
+	gameplay_page.mouse_filter=Control.MOUSE_FILTER_IGNORE
+	settings_screen.add_child(gameplay_page)
+	_settings_label(gameplay_page,"DRIVING  /  ASSISTANCE",Vector2(204,100),Vector2(530,26),15)
+	_settings_label(gameplay_page,"Driving style",Vector2(204,144),Vector2(200,34),14)
+	driving_style_select=OptionButton.new()
+	driving_style_select.name="DrivingStyle"
+	driving_style_select.position=Vector2(430,144)
+	driving_style_select.size=Vector2(320,38)
+	for style in ["arcade","sport","simulation"]:
+		driving_style_select.add_item(style.capitalize())
+		driving_style_select.set_item_metadata(driving_style_select.item_count-1,style)
+	_button_skin(driving_style_select)
+	driving_style_select.item_selected.connect(_select_driving_style)
+	gameplay_page.add_child(driving_style_select)
+	driving_style_description=_settings_label(gameplay_page,"",Vector2(204,196),Vector2(546,116),14)
+	driving_style_description.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
+	var note:=_settings_label(gameplay_page,"Vehicle stats and installed upgrades remain unchanged. Applies to your local primary vehicle; AI and remote cars retain their own tuning.",Vector2(204,326),Vector2(546,80),12)
+	note.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
+	_sync_driving_style()
+
+
+func _selected_driving_style() -> String:
+	var style:=str(settings_store.get_setting("driving_style"))
+	return style if style in ["arcade","sport","simulation"] else "arcade"
+
+
+func _sync_driving_style() -> void:
+	if not is_instance_valid(driving_style_select):return
+	var style:=_selected_driving_style()
+	driving_style_select.select(["arcade","sport","simulation"].find(style))
+	match style:
+		"arcade":driving_style_description.text="ARCADE (recommended)\nFull steering, drift, countersteer and recovery assistance. Easy to drive and easy to drift."
+		"sport":driving_style_description.text="SPORT\nReduced steering and stability assistance. More manual drift control while retaining a helpful recovery aid."
+		_:driving_style_description.text="SIMULATION\nMinimal steering and stability aids. Tap-to-drift and assisted drift recovery disabled. Manual tire control; the same underlying arcade physics."
+
+
+func _apply_driving_style() -> void:
+	if is_instance_valid(player_vehicle) and player_vehicle.has_method("set_driving_style"):
+		player_vehicle.call("set_driving_style",_selected_driving_style())
+
+
+func _select_driving_style(index: int) -> void:
+	if index<0 or index>=driving_style_select.item_count:return
+	var style:=str(driving_style_select.get_item_metadata(index))
+	if style not in ["arcade","sport","simulation"]:return
+	var previous:=_selected_driving_style()
+	if not settings_store.set_setting("driving_style",style):
+		settings_store.values["driving_style"]=previous
+	_apply_driving_style()
+	_sync_driving_style()
 
 
 func _build_graphics_page() -> void:
@@ -894,6 +968,7 @@ func _apply_saved_settings() -> void:
 		driving_camera.follow_heading = bool(settings_store.get_setting("camera_follow"))
 	_apply_minimap_shape()
 	_apply_display_mode()
+	_apply_driving_style()
 
 func _apply_minimap_shape() -> void:
 	var map_hud: Node = get_tree().get_first_node_in_group("streetbound_world_map_hud")
@@ -949,6 +1024,7 @@ func _apply_display_mode() -> void:
 
 func _sync_settings() -> void:
 	_sync_developer_mode()
+	_sync_driving_style()
 	var sound: bool = bool(settings_store.get_setting("sound"))
 	var camera_follow: bool = bool(settings_store.get_setting("camera_follow"))
 	if is_instance_valid(vehicle_audio):
@@ -1169,7 +1245,7 @@ func _handle_action(action_id: String, payload: Dictionary) -> void:
 			_sync_settings()
 
 func _controller_back() -> void:
-	if menu_state=="settings" and settings_tab in ["controls","graphics"]:
+	if menu_state=="settings" and settings_tab in ["controls","graphics","gameplay"]:
 		_set_settings_tab("general")
 	elif menu_state in ["settings","multiplayer","confirm"]:
 		back_to_pause()
@@ -1194,7 +1270,7 @@ func _unhandled_input(event: InputEvent) -> void:
 		return
 	if not menu_open:
 		pause_game()
-	elif menu_state == "settings" and settings_tab == "controls":
+	elif menu_state == "settings" and settings_tab in ["controls","gameplay"]:
 		_set_settings_tab("general")
 	elif menu_state in ["settings", "multiplayer", "confirm"]:
 		back_to_pause()

@@ -1,5 +1,5 @@
 extends SceneTree
-## Real 148-car roster physics, without changing published specifications.
+## Real 256-car roster physics, without changing published specifications.
 const Catalog = preload("res://scripts/vehicle/player_vehicle_catalog.gd")
 const Vehicle = preload("res://scenes/vehicle.tscn")
 var failures: Array[String] = []
@@ -26,9 +26,13 @@ func _run() -> void:
 	var bad_load: Array[String] = []
 	var bad_brakes: Array[String] = []
 	var unique_profiles := {}
+	var personalities: Dictionary={}
+	var bad_personalities: Array[String]=[]
 	for entry in roster:
 		var id := str(entry.id)
 		var cfg: VehicleConfig = Catalog.make_configuration(entry)
+		personalities[cfg.handling_profile]=int(personalities.get(cfg.handling_profile,0))+1
+		if cfg.arcade_steering_assist<.8 or cfg.arcade_drift_assist<.8 or cfg.steering_response<8.0 or cfg.steering_response>17.0 or cfg.handling_profile!=Catalog.handling_profile_for(entry):bad_personalities.append(id)
 		# The preexisting hypercar preset deliberately multiplies brake force
 		# by 1.12; preserve that authored gameplay modifier rather than
 		# comparing adjusted config directly against the raw catalog value.
@@ -68,6 +72,8 @@ func _run() -> void:
 	check("all_cars_have_bounded_calibration",bad_load.is_empty(),bad_load)
 	check("distinct_per_model_handling_profiles",unique_profiles.size() > 100,unique_profiles.size())
 	check("all_256_cars_brake_with_forward_transfer",bad_brakes.is_empty(),bad_brakes)
+	check("all_stock_cars_have_accessible_handling",bad_personalities.is_empty(),bad_personalities)
+	check("eight_player_handling_personalities",personalities.size()==8,personalities)
 	car.queue_free()
-	print("148 VEHICLE AXLE CALIBRATION: ", "PASS" if failures.is_empty() else "FAIL")
+	print("256 VEHICLE AXLE CALIBRATION: ", "PASS" if failures.is_empty() else "FAIL")
 	quit(0 if failures.is_empty() else 1)
