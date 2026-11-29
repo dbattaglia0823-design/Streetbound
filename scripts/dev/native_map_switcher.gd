@@ -362,7 +362,7 @@ static func recover_source(file: String) -> Dictionary:
 				if not profile is Dictionary:continue
 				var layers: Array=[profile.get("start_layer",0),profile.get("end_layer",0)]
 				if profile.get("point_layers") is Array:layers.append_array(profile.point_layers)
-				if not (-1 in layers or -2 in layers):continue
+				if not layers.any(func(layer: Variant)->bool:return (layer is int or layer is float) and (float(layer)==-1.0 or float(layer)==-2.0)):continue
 				var safe:=true
 				var outside:=false
 				for point in road.points:
