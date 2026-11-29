@@ -49,6 +49,13 @@ var brake := 0.0
 var handbrake := 0.0
 var handbrake_grip_loss := 0.0 # Persistent rear tire slip after a moving wheel lock
 var _previous_handbrake := 0.0 # Rising edge causes a physical moving handbrake rotation pulse
+enum DriftPhase { GRIP, ENTRY, SUSTAIN, TRANSITION, RECOVERY }
+const DRIFT_TAP_MAX_SECONDS := .48
+var arcade_drift_phase: DriftPhase = DriftPhase.GRIP
+var arcade_drift_target_rad := 0.0
+var arcade_drift_weight := 0.0
+var _drift_phase_seconds := 0.0
+var _drift_direction := 0.0
 var wheel_spin := 0.0 # Driven-wheel overspeed estimate, independent of lateral slip
 var engine_wheel_force_n := 0.0 # Unclipped driven wheel force, telemetry
 var traction_limit_n := 0.0 # Road and tire delivery limit, telemetry
@@ -139,6 +146,7 @@ func reset_vehicle() -> void:
 	handbrake = 0.0
 	handbrake_grip_loss = 0.0
 	_previous_handbrake = 0.0
+	_clear_arcade_drift()
 	wheel_spin = 0.0
 	engine_wheel_force_n = 0.0
 	traction_limit_n = 0.0
@@ -257,6 +265,84 @@ static func steering_lock_radians(settings: VehicleConfig, speed: float, grip: f
 	safe*=1.0+.15*city_turn+.32*highway_turn
 	var slide_request:=maxf(hand*smoothstep(2.0,7.0,speed),smoothstep(deg_to_rad(9.0),deg_to_rad(24.0),absf(slip)))
 	return minf(minf(mechanical,lerpf(safe,deg_to_rad(26.0),slide_request))*brake_turn,deg_to_rad(70.0))
+
+
+func _clear_arcade_drift() -> void:
+	arcade_drift_phase=DriftPhase.GRIP
+	arcade_drift_target_rad=0.0
+	arcade_drift_weight=0.0
+	_drift_phase_seconds=0.0
+	_drift_direction=0.0
+
+
+func _set_arcade_drift_phase(next: DriftPhase) -> void:
+	if arcade_drift_phase==next:return
+	arcade_drift_phase=next
+	_drift_phase_seconds=0.0
+
+
+## Signed angle between the travel direction and chassis. More steering and
+## throttle invite a deeper slide; drift parts retain a wider usable angle.
+static func assisted_drift_target(direction: float, intent: float, pedal: float, tune: float) -> float:
+	var depth:=clampf(absf(intent)*.60+clampf(pedal,0.0,1.0)*.40,0.0,1.0)
+	return -signf(direction)*deg_to_rad(lerpf(25.0,43.0,depth)+clampf(tune,0.0,.7)*5.0)
+
+
+## A bounded angular correction only. Never rotate the velocity vector,
+## inject speed, or bypass the existing yaw acceleration limit.
+static func assisted_drift_yaw(current: float, prior: float, travel_rate: float, slip: float, target: float, weight: float, dt: float) -> float:
+	if weight<=0.0 or dt<=0.0:return current
+	var desired:=clampf(travel_rate+clampf((slip-target)*3.0,-1.8,1.8),-2.4,2.4)
+	var corrected:=move_toward(current,desired,4.5*clampf(weight,0.0,1.0)*dt)
+	return move_toward(prior,corrected,7.0*dt)
+
+
+## Only a deliberate short handbrake tap arms assistance. A long hold
+## keeps the original handbrake U-turn/spin behavior. Another tap in the
+## opposite direction starts a transition; countersteer alone is recovery.
+func _update_arcade_drift(dt: float, speed: float, intent: float, pedal: float, stop: float, edge: float) -> void:
+	var strength:=clampf(config.arcade_drift_assist*config.arcade_steering_assist*surface_grip,0.0,1.0)
+	if strength<.01 or surface not in ["ASPHALT","CONCRETE"] or speed<5.0 or reversing or longitudinal_speed<0.0 or stop>.10:
+		_clear_arcade_drift()
+		return
+	_drift_phase_seconds+=dt
+	if edge>.05 and handbrake>.15 and absf(intent)>.12 and speed>=8.0:
+		var transition:=arcade_drift_phase!=DriftPhase.GRIP and intent*_drift_direction<0.0
+		_drift_direction=signf(intent)
+		_set_arcade_drift_phase(DriftPhase.TRANSITION if transition else DriftPhase.ENTRY)
+		_drift_phase_seconds=0.0
+		arcade_drift_weight=0.0
+		arcade_drift_target_rad=slip_angle
+	if arcade_drift_phase==DriftPhase.ENTRY or arcade_drift_phase==DriftPhase.TRANSITION:
+		if handbrake>.05:
+			if _drift_phase_seconds>DRIFT_TAP_MAX_SECONDS:_clear_arcade_drift()
+			return
+		if _drift_phase_seconds>=.04 and _drift_phase_seconds<=DRIFT_TAP_MAX_SECONDS and intent*_drift_direction>.12 and pedal>.12:
+			_set_arcade_drift_phase(DriftPhase.SUSTAIN)
+		else:
+			_set_arcade_drift_phase(DriftPhase.RECOVERY)
+	elif arcade_drift_phase==DriftPhase.GRIP:
+		return
+	if handbrake>.05:
+		arcade_drift_weight=0.0
+		return
+	if arcade_drift_phase==DriftPhase.SUSTAIN:
+		if intent*_drift_direction<.08 or pedal<.08:
+			_set_arcade_drift_phase(DriftPhase.RECOVERY)
+		else:
+			var target:=assisted_drift_target(_drift_direction,intent,pedal,config.drift_control)
+			arcade_drift_target_rad=move_toward(arcade_drift_target_rad,target,deg_to_rad(150.0)*dt)
+			arcade_drift_weight=move_toward(arcade_drift_weight,strength,4.0*dt)
+			return
+	if arcade_drift_phase==DriftPhase.RECOVERY:
+		# Give deliberate countersteer priority and do not snap the car on
+		# the release frame. Neutral steering gradually aims at zero slip.
+		arcade_drift_target_rad=move_toward(arcade_drift_target_rad,0.0,deg_to_rad(110.0)*dt)
+		var weight:=strength*.70 if absf(intent)<.08 and _drift_phase_seconds>.12 else 0.0
+		arcade_drift_weight=move_toward(arcade_drift_weight,weight,5.0*dt)
+		if absf(intent)>=.08:arcade_drift_weight=0.0
+		if _drift_phase_seconds>2.5 or (absf(slip_angle)<deg_to_rad(4.0) and handbrake_grip_loss<.05 and _drift_phase_seconds>.15):
+			_clear_arcade_drift()
 
 
 func _physics_process(dt: float) -> void:
@@ -478,6 +564,7 @@ func _step_jump(dt: float) -> void:
 
 func step_vehicle(dt: float, controls: Vector4) -> void:
 	if is_airborne():
+		_clear_arcade_drift()
 		_step_jump(dt)
 		return
 	_traffic_impact_cooldown = maxf(0.0, _traffic_impact_cooldown - dt)
@@ -564,6 +651,7 @@ func step_vehicle(dt: float, controls: Vector4) -> void:
 	var recovery_rate := maxf(surface_grip, 0.2) * (1.0 - wheel_spin * 0.15) / maxf(config.handbrake_grip_recovery_seconds, 0.05)
 	handbrake_grip_loss = maxf(handbrake * smoothstep(1.0, 5.0, speed), move_toward(handbrake_grip_loss, 0.0, recovery_rate * dt))
 	var rear_sliding := maxf(handbrake, handbrake_grip_loss)
+	_update_arcade_drift(dt,speed,steer_input,drive_input,stopping_input,handbrake_edge)
 	# Steering aids only help settled tires. Releasing Space must not instantly
 	# redirect momentum while the rear is still sliding or spinning under power.
 	var settled_tires := 1.0 - smoothstep(deg_to_rad(6.0), deg_to_rad(18.0), absf(slip_angle))
@@ -875,7 +963,11 @@ func step_vehicle(dt: float, controls: Vector4) -> void:
 		var correction := absf(new_lateral) * (1.0 - exp(-config.arcade_lateral_grip * \
 			(1.0 + race_stability * 0.15 + .45*highway_turn) * arcade * dt))
 		new_lateral = move_toward(new_lateral, 0.0, minf(correction, extra_grip * arcade * dt))
+	var prior_motion:=linear_velocity
 	linear_velocity = loose_surface_slide_drag(surface,forward * new_long + right * new_lateral,maxf(absf(lateral_speed),absf(new_lateral)),dt)
+	if arcade_drift_weight>0.0 and handbrake<.05 and stopping_input<.10 and linear_velocity.length()>5.0 and new_long>0.0:
+		var travel_rate:=clampf(prior_motion.angle_to(linear_velocity)/maxf(dt,.0001),-2.4,2.4)
+		yaw_rate=assisted_drift_yaw(yaw_rate,previous_yaw,travel_rate,slip_angle,arcade_drift_target_rad,arcade_drift_weight,dt)
 	rotation += yaw_rate * dt
 	velocity = linear_velocity * PIXELS_PER_METER
 	var desired_motion := velocity * dt
@@ -886,6 +978,7 @@ func step_vehicle(dt: float, controls: Vector4) -> void:
 		linear_velocity = Vector2.ZERO
 		velocity = Vector2.ZERO
 	if collision:
+		_clear_arcade_drift()
 		var normal := collision.get_normal()
 		var impact_speed := -linear_velocity.dot(normal)
 		var pre_impact_velocity: Vector2 = linear_velocity

@@ -69,6 +69,62 @@ func verify_arcade_controls(id: String, settings: VehicleConfig) -> void:
 	check(id+"_smooth_handbrake_direction_change",peak_yaw_step<0.12 and
 		car.linear_velocity.is_finite(),peak_yaw_step)
 
+# State/angle contract uses the real controller; no old baseline harness
+# references these new methods. Retain the existing full-handbrake tests.
+func verify_assisted_drift() -> void:
+	car.config=Catalog.make_configuration(Catalog.find_by_id("mclaren-570s"))
+	fresh(23.0)
+	car.longitudinal_speed=23.0
+	car.surface="ASPHALT"
+	car.surface_grip=1.0
+	car.handbrake=1.0
+	car._update_arcade_drift(.01,23.0,.8,.5,0.0,1.0)
+	check("short_handbrake_arms_entry",car.arcade_drift_phase==VehicleController2D.DriftPhase.ENTRY,car.arcade_drift_phase)
+	car._update_arcade_drift(.19,23.0,.8,.5,0.0,0.0)
+	car.handbrake=0.0
+	car.slip_angle=deg_to_rad(-30)
+	car._update_arcade_drift(.01,23.0,.8,.5,0.0,0.0)
+	check("short_tap_enters_sustain",car.arcade_drift_phase==VehicleController2D.DriftPhase.SUSTAIN and car.arcade_drift_target_rad<0.0 and car.arcade_drift_weight>0.0,car.arcade_drift_target_rad)
+	car.handbrake=1.0
+	car._update_arcade_drift(.01,23.0,-.8,.5,0.0,1.0)
+	check("opposite_tap_starts_transition",car.arcade_drift_phase==VehicleController2D.DriftPhase.TRANSITION and car.arcade_drift_weight==0.0,car.arcade_drift_phase)
+	car._update_arcade_drift(.19,23.0,-.8,.5,0.0,0.0)
+	car.handbrake=0.0
+	for i in 60:car._update_arcade_drift(1.0/120.0,23.0,-.8,.5,0.0,0.0)
+	check("transition_changes_target_gradually",car.arcade_drift_phase==VehicleController2D.DriftPhase.SUSTAIN and car.arcade_drift_target_rad>0.0,car.arcade_drift_target_rad)
+	car._update_arcade_drift(.01,23.0,0.0,.3,0.0,0.0)
+	check("neutral_input_starts_recovery",car.arcade_drift_phase==VehicleController2D.DriftPhase.RECOVERY,car.arcade_drift_phase)
+	car.surface="GRASS"
+	car._update_arcade_drift(.01,23.0,.8,.5,0.0,0.0)
+	check("loose_surface_cancels_drift_assistance",car.arcade_drift_phase==VehicleController2D.DriftPhase.GRIP and car.arcade_drift_weight==0.0,car.arcade_drift_phase)
+	car.surface="ASPHALT"
+	car.handbrake=1.0
+	car._update_arcade_drift(.01,23.0,.8,.5,0.0,1.0)
+	car._update_arcade_drift(.5,23.0,.8,.5,0.0,0.0)
+	check("long_handbrake_retains_manual_spin",car.arcade_drift_phase==VehicleController2D.DriftPhase.GRIP,car.arcade_drift_phase)
+	var shallow:=VehicleController2D.assisted_drift_target(1.0,.25,.25,.15)
+	var deep:=VehicleController2D.assisted_drift_target(1.0,1.0,1.0,.6)
+	check("drift_target_respects_input_and_tune",shallow<0.0 and deep<shallow and absf(deep)<deg_to_rad(50.0),[shallow,deep])
+	var yaw:=VehicleController2D.assisted_drift_yaw(1.0,1.0,.2,deg_to_rad(-70),deg_to_rad(-35),1.0,1.0/120.0)
+	check("deep_slide_correction_is_bounded",yaw<1.0 and yaw>=1.0-7.0/120.0,yaw)
+	# Actual driving: tap, hold a turn under throttle, then let the wheel
+	# center. Record the real slip/heading and verify the state is used.
+	fresh(23.0)
+	for i in 30:car.step_vehicle(1.0/120.0,Vector4(.35,0,.85,1))
+	var sustained_frames:=0
+	var peak_step:=0.0
+	var total_slip:=0.0
+	for i in 120:
+		var prior:=car.yaw_rate
+		car.step_vehicle(1.0/120.0,Vector4(.44,0,.58,0))
+		if car.arcade_drift_phase==VehicleController2D.DriftPhase.SUSTAIN:sustained_frames+=1
+		peak_step=maxf(peak_step,absf(car.yaw_rate-prior))
+		total_slip+=absf(car.slip_angle)
+	check("live_tap_drift_uses_assist",sustained_frames>30 and car.linear_velocity.is_finite() and peak_step<.3,[sustained_frames,peak_step,rad_to_deg(total_slip/120.0)])
+	car.reset_vehicle()
+	check("reset_clears_assisted_drift",car.arcade_drift_phase==VehicleController2D.DriftPhase.GRIP and car.arcade_drift_weight==0.0,car.arcade_drift_phase)
+
+
 func run() -> void:
 	var slide := Vector2(12.0,16.0)
 	var grass := VehicleController2D.loose_surface_slide_drag("GRASS",slide,16.0,1.0)
@@ -81,6 +137,7 @@ func run() -> void:
 	root.add_child(car)
 	car.set_physics_process(false)
 	await physics_frame
+	verify_assisted_drift()
 	var all=Parts.all()
 	check("catalog_keeps_120_parts",all.size()==120,all.size())
 	for id in MODELS:
