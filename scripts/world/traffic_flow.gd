@@ -505,9 +505,14 @@ func _visible_to_any_player(position_px: Vector2) -> bool:
 	for person in _player_vehicles():
 		if person.global_position.distance_to(position_px) <= VIEWER_PROXIMITY_PX:
 			return true
+	# Standalone traffic/pursuit harnesses have an assigned player but no
+	# viewport or scene tree yet. Proximity above remains authoritative.
+	if not is_inside_tree():return false
+	var active_viewport := get_viewport()
+	if active_viewport == null:return false
 	var seen_cameras := {}
 	var camera_list: Array[Camera2D] = []
-	var local_camera := get_viewport().get_camera_2d()
+	var local_camera := active_viewport.get_camera_2d()
 	if is_instance_valid(local_camera):
 		camera_list.append(local_camera)
 	for camera_node in get_tree().get_nodes_in_group("player_camera"):

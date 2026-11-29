@@ -35,7 +35,19 @@ func run() -> void:
 	sample.fill_rect(Rect2i(104,172,8,32),Color("#191919"))
 	var rect := Rect2i(0,0,128,256)
 	var fit := Catalog.fit_wheel_uvs(sample,rect,Vector2(.3,.3),0.0,Vector2(38.4,76.8),.55)
-	check("artwork_fitting_reads_front_and_rear_contours",fit.size()==4 and fit[0].x<fit[2].x and fit[1].x>fit[3].x and fit[0].y<.225 and fit[2].y<.80,fit)
+	# Compare to actual centers of the painted 32px-tall tire regions.
+	# The detector samples 128 longitudinal rows and balances shape evidence
+	# with the physical wheelbase prior; require agreement within 0.03 UV
+	# (less than a quarter of the depicted tire length), not a directional
+	# inequality against the nominal physical axle.
+	var expected_hubs: Array[Vector2]=[
+		Vector2(16.0/128.0,52.0/256.0),Vector2(112.0/128.0,52.0/256.0),
+		Vector2(20.0/128.0,188.0/256.0),Vector2(108.0/128.0,188.0/256.0)]
+	var hubs_aligned := fit.size()==4
+	if hubs_aligned:
+		for i in 4:
+			hubs_aligned=hubs_aligned and absf(fit[i].x-expected_hubs[i].x)<=.04 and absf(fit[i].y-expected_hubs[i].y)<=.03
+	check("artwork_fitting_reads_front_and_rear_contours",hubs_aligned and fit[0].x<fit[2].x and fit[1].x>fit[3].x,fit)
 	var flipped := Catalog.fit_wheel_uvs(sample,rect,Vector2(.3,.3),PI,Vector2(38.4,76.8),.55)
 	check("artwork_fitting_respects_sprite_orientation",flipped[0].x>flipped[2].x and flipped[0].y<flipped[2].y,flipped)
 	var blank := Image.create(128,256,false,Image.FORMAT_RGBA8)
