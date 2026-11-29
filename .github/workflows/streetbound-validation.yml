@@ -107,6 +107,13 @@ jobs:
           timeout --signal=SIGINT --kill-after=5s 60s ./Godot_v4.6.3-stable_linux.x86_64 --headless --path . --script res://tests/driving_contracts_test.gd 2>&1 | tee /tmp/driving-contracts-463.log
           grep -q 'DRIVING CONTRACTS: 0 failures' /tmp/driving-contracts-463.log
           ! grep -E 'SCRIPT ERROR:|ERROR: Failed to load script|Parse Error:|^FAIL ' /tmp/driving-contracts-463.log
+      - name: Verify timed interactive robbery minigames (4.6.3)
+        if: ${{ !cancelled() && steps.cold_import.outcome == 'success' }}
+        run: |
+          set -o pipefail
+          timeout --signal=SIGINT --kill-after=5s 60s ./Godot_v4.6.3-stable_linux.x86_64 --headless --path . --script res://tests/robbery_minigames_test.gd 2>&1 | tee /tmp/robbery-minigames-463.log
+          grep -q 'ROBBERY MINIGAMES: PASS' /tmp/robbery-minigames-463.log
+          ! grep -E 'SCRIPT ERROR:|ERROR: Failed to load script|Parse Error:|^FAIL ' /tmp/robbery-minigames-463.log
       - name: Verify realistic wanted response, off-screen police spawns and last-seen searches (4.6.3)
         if: ${{ !cancelled() && steps.cold_import.outcome == 'success' }}
         run: |
