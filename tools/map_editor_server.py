@@ -54,7 +54,7 @@ def allowed_file(route: str) -> Path | None:
         if target.is_relative_to(parent) and target.suffix.lower() in {".png", ".webp", ".svg"}:
             if target.is_file():
                 return target
-            if relative.startswith(("Buildings/", "Map Building Assets/")):
+            if relative.startswith(("Buildings/", "Map Building Assets/", "Vehicles/")):
                 try:
                     return building_file(relative, ROOT)
                 except (ValueError, OSError):

@@ -1,7 +1,9 @@
 """Validated, recursive project map-art catalog shared by both editors and world baker.
 
 Legacy assets/Buildings paths remain valid. New artwork lives under
-assets/Map Building Assets/<category>/ and may use sidecar *.asset.json metadata. Sprite sheets are not supported. Paths are never accepted outside these roots.
+assets/Map Building Assets/<category>/ and may use sidecar *.asset.json metadata.
+Individual assets/Vehicles artwork is exposed only as non-colliding scenery.
+Sprite sheets are not supported. Paths are never accepted outside these roots.
 """
 import hashlib
 import json

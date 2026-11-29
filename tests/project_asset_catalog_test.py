@@ -99,7 +99,7 @@ class ProjectAssetTests(unittest.TestCase):
 
     def test_paths_stay_inside_the_building_library(self):
         for path in ['../secret.png','Buildings/../secret.png','Buildings\\x.png',
-            'Buildings/x.txt','Vehicles/car.png','Buildings/http://x.png']:
+            'Buildings/x.txt','Vehicles/../secret.png','Buildings/http://x.png']:
             with self.assertRaises(ValueError):building_file(path)
 
 

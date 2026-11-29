@@ -7,6 +7,7 @@ import unittest
 from pathlib import Path
 from unittest.mock import patch
 from urllib.error import HTTPError
+from urllib.parse import quote
 from urllib.request import Request, urlopen
 
 sys.path.insert(0,str(Path(__file__).resolve().parents[1]/"tools"))
@@ -18,6 +19,9 @@ class LocalMapEditorTests(unittest.TestCase):
         self.assertEqual(server.allowed_file("/worlds/morrow-coast.world.json"),server.BAKED)
         self.assertIsNone(server.allowed_file("/../../.git/config"))
         self.assertIsNone(server.allowed_file("/game-assets/../../.git/config"))
+        self.assertIsNone(server.allowed_file("/game-assets/Vehicles/../../.git/config"))
+        self.assertIsNone(server.allowed_file("/game-assets/Vehicles/%2e%2e/%2e%2e/.git/config"))
+        self.assertIsNone(server.allowed_file("/game-assets/Vehicles/car.png.import"))
         self.assertIsNone(server.allowed_file("/worlds/other-map.json"))
         self.assertIsNone(server.allowed_file("/tools/build_morrow_coast.py"))
         self.assertIsNotNone(server.allowed_file("/game-assets/scenery/morrow-atlas-v1.png"))
@@ -34,7 +38,16 @@ class LocalMapEditorTests(unittest.TestCase):
                 assets=json.load(response)["assets"]
                 self.assertTrue(assets)
                 self.assertEqual(len({a['id'] for a in assets}),len(assets))
-                self.assertTrue(all(a['path'].startswith(('Buildings/', 'Map Building Assets/')) for a in assets))
+                self.assertTrue(all(a['path'].startswith(('Buildings/', 'Map Building Assets/', 'Vehicles/')) for a in assets))
+                vehicles=[a for a in assets if a['path'].startswith('Vehicles/')]
+                self.assertTrue(vehicles, 'Decorative vehicle catalog must not be empty')
+                self.assertTrue(all(a['type']=='decorative_vehicle' and a['collision']=='none' for a in vehicles))
+                self.assertTrue({'Player vehicles','Police vehicles','Traffic vehicles'} <= {a['category'] for a in vehicles})
+                for category in ('Player vehicles','Police vehicles','Traffic vehicles'):
+                    sample=next(a for a in vehicles if a['category']==category)
+                    with urlopen(url+'/game-assets/'+quote(sample['path'])) as art:
+                        self.assertEqual(art.status,200)
+                        self.assertTrue(art.read(16))
                 self.assertFalse(any(a['path'].endswith('.import') for a in assets))
             # A page at another origin must not initiate a local file write,
             # even if it somehow supplies the private session token.
