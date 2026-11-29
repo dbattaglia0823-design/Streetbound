@@ -156,12 +156,14 @@ static func _junctions(roads: Array) -> Array:
 		if not RANK.has(str(road.kind)) or road.surface in ["GRAVEL","DIRT"]:continue
 		for raw in [road.points[0],road.points[-1]]:
 			var p:=_point(raw)
-			var key:=Vector2i((p/.12).floor())
+			var key:=Vector2i((p/4.0).floor())
 			for x in range(key.x-1,key.x+2):
 				for y in range(key.y-1,key.y+2):
 					for other in endpoints.get(Vector2i(x,y),[]):
-						if int(other.road)!=id and p.distance_to(other.point)<=.12:
-							_event(events,cells,p,id,int(other.road))
+						var other_road: Dictionary=roads[int(other.road)]
+						var tolerance:=maxf(.12,minf(4.0,minf(float(road.width),float(other_road.width))*.25)) if flat_surface(road) and flat_surface(other_road) else .12
+						if int(other.road)!=id and p.distance_to(other.point)<=tolerance:
+							_event(events,cells,p.lerp(other.point,.5),id,int(other.road))
 			if not endpoints.has(key):endpoints[key]=[]
 			endpoints[key].append({"road":id,"point":p})
 	var junctions: Array=[]

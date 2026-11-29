@@ -802,6 +802,19 @@ static func alley_access_polygons(line: PackedVector2Array, road_width: float, s
 		var path: PackedVector2Array=alley.line
 		var half: float=float(alley.width)*.5
 		if path.size()<2 or not bounds.intersects(path_bounds(path).grow(half)):continue
+		# Parallel decorative alleys must not erase the entire sidewalk.
+		# Require an angled approach whose actual strip reaches the road edge.
+		var connects:=false
+		for i in range(1,path.size()):
+			var direction: Vector2=(path[i]-path[i-1]).normalized()
+			for j in range(1,line.size()):
+				var tangent: Vector2=(line[j]-line[j-1]).normalized()
+				if absf(direction.cross(tangent))<.25:continue
+				var pair:=Geometry2D.get_closest_points_between_segments(path[i-1],path[i],line[j-1],line[j])
+				if pair.size()==2 and pair[0].distance_to(pair[1])<=road_width*.5+half:
+					connects=true;break
+			if connects:break
+		if not connects:continue
 		for strip in Geometry2D.offset_polyline(path,half,Geometry2D.JOIN_ROUND,Geometry2D.END_BUTT):
 			candidates.append(strip)
 	if candidates.is_empty():return output

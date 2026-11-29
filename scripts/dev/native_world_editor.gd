@@ -2534,7 +2534,11 @@ func _sync_road_preview(preview_doc: Dictionary={}) -> void:
 	var document: Dictionary=authoring.doc if preview_doc.is_empty() else preview_doc
 	var changed_sources: Dictionary={}
 	var current: Dictionary={}
-	for item in document.roads:current[str(item.id)]=item
+	var initial_ids: Dictionary={}
+	for original in authoring.initial.get("roads",[]):initial_ids[str(original.id)]=true
+	for item in document.roads:
+		current[str(item.id)]=item
+		if not initial_ids.has(str(item.id)):changed_sources[int(str(item.id).trim_prefix("road-"))]=true
 	for original in authoring.initial.get("roads",[]):
 		var road: Dictionary=current.get(str(original.id),{})
 		if road!=original:changed_sources[int(str(original.id).trim_prefix("road-"))]=true
@@ -2543,7 +2547,9 @@ func _sync_road_preview(preview_doc: Dictionary={}) -> void:
 	# Redraw both arms of a changed saved corner, otherwise the untouched
 	# arm continues painting its old butt end across the new rounded bend.
 	var directly_changed:=changed_sources.duplicate()
-	for junction in world.data.get("junctions",[]):
+	var affected_junctions: Array=world.data.get("junctions",[]).duplicate()
+	if traffic_preview.is_current():affected_junctions.append_array(traffic_preview.data.get("junctions",[]))
+	for junction in affected_junctions:
 		if bool(junction.get("alley_access",false)):continue
 		var touches:=false
 		for id in junction.roads:
@@ -2588,6 +2594,7 @@ func _update_traffic_preview() -> void:
 	gizmos.network=graph
 	gizmos.network_is_draft=fresh
 	gizmos.preview_junctions=traffic_preview.data.get("junctions",[]) if fresh else []
+	if not map_switcher.custom:_sync_road_preview()
 	gizmos.queue_redraw()
 
 func _update_overview_mask() -> void:
