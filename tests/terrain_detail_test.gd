@@ -27,8 +27,11 @@ func check_edge_extension() -> void:
 		{"kind":"beach","color":"d7c89b","points":[[160,140],[250,140],[250,180],[160,180]],"editor_draw_order":1}]
 	var patches: Array=Edge.build_patches(extent,regions,true,100.0)
 	check("ocean_continues_at_east_and_north_edges",edge_style_at(patches,Vector2(280,100))=="ocean" and edge_style_at(patches,Vector2(200,-20))=="ocean")
-	check("beach_and_land_continue_without_water_override",edge_style_at(patches,Vector2(280,160))=="beach" and edge_style_at(patches,Vector2(-50,100))=="forest" and edge_style_at(patches,Vector2(80,400))=="forest")
-	check("corner_water_and_land_remain_consistent",edge_style_at(patches,Vector2(280,400))=="ocean" and edge_style_at(patches,Vector2(-50,-50))=="forest")
+	check("beach_and_land_continue_without_water_override",edge_style_at(patches,Vector2(280,160))=="beach" and edge_style_at(patches,Vector2(-50,100))=="forest" and edge_style_at(patches,Vector2(80,400))=="forest",[edge_style_at(patches,Vector2(280,160)),edge_style_at(patches,Vector2(-50,100)),edge_style_at(patches,Vector2(80,400))])
+	check("corner_water_and_land_remain_consistent",edge_style_at(patches,Vector2(280,400))=="ocean" and edge_style_at(patches,Vector2(-50,-50))=="forest",[edge_style_at(patches,Vector2(280,400)),edge_style_at(patches,Vector2(-50,-50))])
+	var ordered: Array=Edge._ordered_regions(regions,true)
+	check("edge_base_precedes_negative_and_positive_regions",ordered.size()==3 and ordered[0].kind=="forest" and ordered[1].kind=="ocean" and ordered[2].kind=="beach")
+	check("edge_inset_classifies_land_and_water",Edge._material_at(Vector2(.001,.001),ordered).kind=="forest" and Edge._material_at(Vector2(249.999,160),ordered).kind=="beach")
 	var sum_area:=0.0
 	var no_overlap:=true
 	for i in patches.size():

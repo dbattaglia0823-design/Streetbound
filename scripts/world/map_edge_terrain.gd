@@ -27,12 +27,14 @@ func configure(data: Dictionary,height_tex: Texture2D=null) -> void:
 ## Match the terrain order used by both Python bakers. In custom maps the
 ## base is always below authored regions, including negative draw orders.
 static func _ordered_regions(source: Array,custom_base: bool) -> Array[Dictionary]:
-	var order: Array=range(source.size())
+	# Keep the custom base out of the sort entirely, so negative authored
+	# layers remain on top of the base regardless of comparison order.
+	var order: Array=range(1 if custom_base else 0,source.size())
 	order.sort_custom(func(a: int,b: int)->bool:
-		if custom_base and (a==0 or b==0):return a==0 and b!=0
 		var first:=int(source[a].get("editor_draw_order",0))
 		var second:=int(source[b].get("editor_draw_order",0))
 		return a<b if first==second else first<second)
+	if custom_base and not source.is_empty():order.push_front(0)
 	var regions: Array[Dictionary]=[]
 	for index in order:
 		var raw: Dictionary=source[index]
@@ -43,9 +45,22 @@ static func _ordered_regions(source: Array,custom_base: bool) -> Array[Dictionar
 	return regions
 
 
+## Half-open ray crossing uses the same axis-intersection rule as the
+## boundary scan. Avoid approximate edge intersections for tiny insets.
+static func _inside(at: Vector2,polygon: PackedVector2Array) -> bool:
+	var inside:=false
+	for i in polygon.size():
+		var a:=polygon[i]
+		var b:=polygon[(i+1)%polygon.size()]
+		if (a.y>at.y)==(b.y>at.y):continue
+		var x: float=a.x+(float(at.y)-a.y)*(float(b.x)-a.x)/(float(b.y)-a.y)
+		if at.x<x:inside=not inside
+	return inside
+
+
 static func _material_at(at: Vector2,regions: Array[Dictionary]) -> Dictionary:
 	for i in range(regions.size()-1,-1,-1):
-		if Geometry2D.is_point_in_polygon(at,regions[i].shape):return regions[i]
+		if _inside(at,regions[i].shape):return regions[i]
 	return {"kind":"grass","color":Color("a3b789")}
 
 
