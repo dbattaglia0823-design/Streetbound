@@ -17,6 +17,7 @@ var turnaround_count:=0
 var rejected_connector_count:=0
 var junction_geometry: Dictionary={}
 var road_geometry: Dictionary={}
+var _include_alley_access:=false
 
 
 func _raw_point(p: Array) -> Vector2:
@@ -83,6 +84,7 @@ func _road_cuts(data: Dictionary, road: Dictionary, road_id: int, total: float) 
 		# Leaving the centre as a second endpoint built short lanes INSIDE the
 		# junction, then connected them again: turns cut diagonally over kerbs.
 		var junction: Dictionary=data.junctions[j]
+		if bool(junction.get("alley_access",false)) and not _include_alley_access:continue
 		var includes_road:=false
 		for identity in junction.get("roads",[]):
 			if int(identity)==road_id:includes_road=true;break
@@ -118,6 +120,7 @@ func _road_cuts(data: Dictionary, road: Dictionary, road_id: int, total: float) 
 
 ## Ambient traffic excludes alleys. Player navigation and police routes may use them.
 func build(data: Dictionary, for_navigation: bool=false, for_police: bool=false) -> void:
+	_include_alley_access=for_navigation or for_police
 	edges.clear()
 	candidate_grid.clear()
 	connector_count=0

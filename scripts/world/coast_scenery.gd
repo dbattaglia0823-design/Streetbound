@@ -32,14 +32,14 @@ func _draw() -> void:
 	# an artificial stripe across T and X junctions.
 	var walks: Array[Dictionary]=[]
 	for prop in prop_list:
-		if filter_default_draw_order and int(prop.get("editor_draw_order",0))!=0:continue
+		if filter_default_draw_order and (int(prop.get("editor_draw_order",0))!=0 or str(prop.kind) in ["lot","forecourt"]):continue
 		if str(prop.get("kind",""))=="sidewalk":
 			walks.append(prop)
 	for layer_index in 4:
 		for prop in walks:
 			_draw_sidewalk_layer(prop,layer_index)
 	for prop in prop_list:
-		if filter_default_draw_order and int(prop.get("editor_draw_order",0))!=0:continue
+		if filter_default_draw_order and (int(prop.get("editor_draw_order",0))!=0 or str(prop.kind) in ["lot","forecourt"]):continue
 		if str(prop.get("kind",""))=="guardrail":
 			_draw_guardrail(prop)
 		elif str(prop.get("kind",""))!="sidewalk":
@@ -130,6 +130,10 @@ static func parked_art_for(seed_value: int) -> Dictionary:
 func _asphalt_apron(size: Vector2, seed_value: int, parking: bool,
 		stall_width_m := 0.0, entrance_width_m := 0.0,
 		prop: Dictionary = {}) -> void:
+	# Tiny scaled-down aprons cannot fit full-sized parking markings or curbs.
+	if minf(size.x,size.y)<100.0:
+		draw_rect(Rect2(-size*.5,size),Color("464f52"))
+		return
 	# Warm rounded concrete curb and actual weathered charcoal asphalt.
 	var bounds := Rect2(-size*.5,size)
 	var curb := 16.0 if parking else 9.0

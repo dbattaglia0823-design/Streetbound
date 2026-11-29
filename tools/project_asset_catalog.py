@@ -1,7 +1,9 @@
 """Validated, recursive project map-art catalog shared by both editors and world baker.
 
 Legacy assets/Buildings paths remain valid. New artwork lives under
-assets/Map Building Assets/<category>/ and may use sidecar *.asset.json metadata. Sprite sheets are not supported. Paths are never accepted outside these roots.
+assets/Map Building Assets/<category>/ and may use sidecar *.asset.json metadata.
+Individual assets/Vehicles artwork is exposed only as non-colliding scenery.
+Sprite sheets are not supported. Paths are never accepted outside these roots.
 """
 import hashlib
 import json
@@ -15,9 +17,10 @@ ROOT = Path(__file__).resolve().parents[1]
 EXTENSIONS = {'.png', '.webp', '.svg'}
 LEGACY = 'Buildings'
 LIBRARY = 'Map Building Assets'
+VEHICLES = 'Vehicles'
 ALLOWED_KINDS = {'house', 'building', 'warehouse', 'garage', 'gas_station',
                  'industrial_prop', 'road_prop', 'ground_decal',
-                 'oak', 'pine', 'palm', 'bush', 'rock', 'boulder'}
+                 'oak', 'pine', 'palm', 'bush', 'rock', 'boulder', 'decorative_vehicle'}
 
 
 def asset_id(path):
@@ -29,7 +32,7 @@ def building_file(relative, root=ROOT):
     if not isinstance(relative, str) or '\\' in relative or ':' in relative:
         raise ValueError('Invalid project artwork path')
     parts = relative.split('/')
-    if len(parts) < 2 or parts[0] not in {LEGACY, LIBRARY} or any(
+    if len(parts) < 2 or parts[0] not in {LEGACY, LIBRARY, VEHICLES} or any(
             p in ('', '..', '.') for p in parts):
         raise ValueError('Project artwork must be inside an approved asset folder')
     target = (root / 'assets' / relative).resolve()
@@ -41,7 +44,7 @@ def building_file(relative, root=ROOT):
     if not target.is_file():
         matches = []
         assets = (root / 'assets').resolve()
-        for base in (LEGACY, LIBRARY):
+        for base in ((VEHICLES,) if parts[0] == VEHICLES else (LEGACY, LIBRARY)):
             folder = assets / base
             if not folder.is_dir():
                 continue
@@ -101,6 +104,8 @@ def _read_meta(path):
 
 
 def _default_type(relative):
+    if relative.startswith(VEHICLES + '/'):
+        return 'decorative_vehicle'
     folders = relative.lower().replace('\\', '/')
     filename = Path(relative).stem.lower()
     if 'ground decal' in folders or 'decal' in folders:
@@ -134,10 +139,13 @@ def _size(meta):
 
 
 def _entry(relative, width, height, mtime, meta, label=None, region=None):
-    kind = meta.get('type', _default_type(relative))
+    vehicle = relative.startswith(VEHICLES + '/')
+    kind = 'decorative_vehicle' if vehicle else meta.get('type', _default_type(relative))
+    if kind == 'decorative_vehicle' and not vehicle:
+        raise ValueError('Vehicle art must be in Vehicles')
     if kind not in ALLOWED_KINDS:
         raise ValueError('Unsupported asset type')
-    collision = meta.get('collision', 'none' if kind == 'ground_decal' else 'solid')
+    collision = 'none' if vehicle else meta.get('collision', 'none' if kind == 'ground_decal' else 'solid')
     if collision not in ('solid', 'none'):
         raise ValueError('Asset collision must be solid or none')
     name = label or meta.get('name') or Path(relative).stem
@@ -147,7 +155,7 @@ def _entry(relative, width, height, mtime, meta, label=None, region=None):
     name = re.sub(r'(?<=[a-z])(?=[A-Z])', ' ', name).replace('_', ' ').replace('-', ' ')
     source_id = relative + ('#' + source_name if region else '')
     result = dict(id=asset_id(source_id), path=relative, name=name, type=kind,
-                  category=relative.split('/')[1] if relative.startswith(LIBRARY + '/') else 'Buildings',
+                  category=('Police vehicles' if relative.startswith('Vehicles/Police/') else 'Traffic vehicles' if relative.startswith('Vehicles/Traffic Vehicles/') else 'Player vehicles') if vehicle else (relative.split('/')[1] if relative.startswith(LIBRARY + '/') else 'Buildings'),
                   width=width, height=height, collision=collision,
                   src='/game-assets/' + quote(relative, safe='/') + '?v=' + str(mtime))
     size = _size(meta)
@@ -160,7 +168,7 @@ def _entry(relative, width, height, mtime, meta, label=None, region=None):
 
 def catalog(root=ROOT):
     result = []
-    for base in (LEGACY, LIBRARY):
+    for base in (LEGACY, LIBRARY, VEHICLES):
         folder = root / 'assets' / base
         if not folder.exists():
             continue

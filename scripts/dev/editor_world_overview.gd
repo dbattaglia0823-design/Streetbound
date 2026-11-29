@@ -87,7 +87,7 @@ static func apply_layers(chunk: Node2D, flags: Dictionary) -> void:
 	for child in chunk.get_children():
 		var script: Script=child.get_script()
 		if script==Roads or child.name in ["StreetDetails","BeachBoardwalk","BridgeDeckClip","BridgeRailsClip"]:child.visible=bool(flags.get("roads",true))
-		elif script==Scenery or script==preload("res://scripts/world/coast_shadows.gd"):child.visible=bool(flags.get("scenery",true))
+		elif script==Scenery or script==preload("res://scripts/world/coast_shadows.gd") or str(child.name).begins_with("AuthoredParkingClip_"):child.visible=bool(flags.get("scenery",true))
 		elif child.name=="MountainArtworkClip":child.visible=bool(flags.get("terrain",true))
 		elif script==preload("res://scripts/world/coast_relief.gd"):
 			child.visible=bool(flags.get("terrain",true)) if child.render_stage==0 else bool(flags.get("roads",true))

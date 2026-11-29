@@ -24,6 +24,7 @@ const CUSTOM_MAX_ROADS := 360
 const CUSTOM_MAX_PROPS := 8000
 const MAX_DRAG_M := 350.0
 const ART: Dictionary = {
+	"parking":{"type":"parking","assetId":"","size":Vector2(38,28)},
 	"stunt_ramp":{"type":"stunt_ramp","assetId":"","size":Vector2(5,8)},
 	"house":{"type":"house","assetId":"game-house","size":Vector2(12,17)},
 	"coastal_house":{"type":"house","assetId":"game-coastal_house","size":Vector2(12,17)},
@@ -730,16 +731,18 @@ func add_prop(art_kind: String, position_m: Vector2) -> String:
 func add_project_prop(relative_path: String, art_type: String, position_m: Vector2,
 		footprint: Vector2, sprite_id: String = "", sprite_region: Array = [],
 		collision_mode: String = "solid", asset_name: String = "") -> String:
-	if not (relative_path.begins_with("Buildings/") or relative_path.begins_with("Map Building Assets/")) or \
+	if not (relative_path.begins_with("Buildings/") or relative_path.begins_with("Map Building Assets/") or relative_path.begins_with("Vehicles/")) or \
 			"\\" in relative_path or ":" in relative_path or ".." in relative_path or \
 			art_type not in ["house","building","warehouse","garage","gas_station",
-				"industrial_prop","road_prop","ground_decal","oak","pine","palm","bush","rock","boulder"] or \
+				"industrial_prop","road_prop","ground_decal","oak","pine","palm","bush","rock","boulder","decorative_vehicle"] or \
 			collision_mode not in ["solid","none"] or \
 			not _in_bounds(position_m) or doc.props.size() >= prop_limit() or \
 			footprint.x <= 0.0 or footprint.y <= 0.0 or \
 			footprint.x > 100.0 or footprint.y > 100.0:
 		last_error = "Invalid project asset or placement."
 		return ""
+	if relative_path.begins_with("Vehicles/") != (art_type=="decorative_vehicle") or (art_type=="decorative_vehicle" and collision_mode!="none"):
+		last_error="Vehicle artwork must be decorative and non-colliding.";return ""
 	var resolved:=preload("res://scripts/world/coast_art.gd").standalone_path(relative_path)
 	if resolved.is_empty() or not sprite_region.is_empty():
 		last_error = "Project artwork missing, ambiguous or retired: "+relative_path

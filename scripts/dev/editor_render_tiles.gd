@@ -109,7 +109,7 @@ func _process(_dt: float) -> void:
 			push_error("Editor render tile failed: "+id+" "+node.setup_error)
 			node.free()
 			continue
-		node.z_index = -6
+		node.z_index = 0
 		Overview.apply_layers(node,layer_flags)
 		add_child(node)
 		tiles[cell] = node

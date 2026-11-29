@@ -17,10 +17,49 @@ const BUILDING_ART := {
 }
 const Locator=preload("res://scripts/world/asset_locator.gd")
 static var project_textures: Dictionary = {}
+static var _vehicle_metadata: Dictionary={}
+static var _vehicle_metadata_loaded:=false
+static var _vehicle_thumbnails: Dictionary={}
+
+static func vehicle_metadata(relative: String) -> Dictionary:
+ if not _vehicle_metadata_loaded:
+  _vehicle_metadata_loaded=true
+  for source in ["res://data/player_vehicle_catalog.json","res://data/player_vehicle_additions.json","res://data/police_vehicle_catalog.json"]:
+   var parsed: Variant=JSON.parse_string(FileAccess.get_file_as_string(source))
+   if parsed is Dictionary:
+    for entry in parsed.get("vehicles",[]):
+     if entry is Dictionary:_vehicle_metadata[str(entry.get("texture","")).trim_prefix("res://assets/")]=entry
+ return _vehicle_metadata.get(relative,{})
+
+static func _vehicle_image(relative: String, source: Texture2D, max_side: int) -> Texture2D:
+ var pixels:=source.get_image()
+ if pixels==null:return source
+ if pixels.is_compressed() and pixels.decompress()!=OK:return source
+ var used:=pixels.get_used_rect()
+ if used.size.x<2 or used.size.y<2:return source
+ var image:=pixels.get_region(used)
+ var metadata:=vehicle_metadata(relative)
+ var sideways:=bool(metadata.get("sprite_sideways",image.get_width()>image.get_height()*1.08))
+ var default_rotation:=(-90 if sideways else 0) if relative.begins_with("Vehicles/Traffic Vehicles/") else (90 if sideways else 180)
+ var turns:=posmod(roundi(float(metadata.get("sprite_rotation_degrees",default_rotation))/90.0),4)
+ for i in turns:image.rotate_90(CLOCKWISE)
+ var factor:=minf(1.0,float(max_side)/maxf(image.get_width(),image.get_height()))
+ if factor<1.0:image.resize(maxi(1,roundi(image.get_width()*factor)),maxi(1,roundi(image.get_height()*factor)),Image.INTERPOLATE_LANCZOS)
+ return ImageTexture.create_from_image(image)
+
+static func vehicle_thumbnail(relative: String) -> Texture2D:
+ if _vehicle_thumbnails.has(relative):return _vehicle_thumbnails[relative]
+ var path:=standalone_path(relative)
+ if path.is_empty():return null
+ var original:=ResourceLoader.load(path,"Texture2D",ResourceLoader.CACHE_MODE_IGNORE) as Texture2D
+ if original==null:return null
+ var thumbnail:=_vehicle_image(relative,original,128)
+ _vehicle_thumbnails[relative]=thumbnail
+ return thumbnail
 
 ## Map artwork must be a complete, individual file. Never load sheet regions.
 static func standalone_path(relative: String) -> String:
- if not (relative.begins_with("Buildings/") or relative.begins_with("Map Building Assets/")) or ".." in relative or "\\" in relative or ":" in relative:
+ if not (relative.begins_with("Buildings/") or relative.begins_with("Map Building Assets/") or relative.begins_with("Vehicles/")) or ".." in relative or "\\" in relative or ":" in relative:
   return ""
  if "sprite sheets" in relative.to_lower() or relative.get_extension().to_lower() not in ["png","webp","svg"]:
   return ""
@@ -34,8 +73,9 @@ static func project_sprite(relative: String, region: Array = []) -> Texture2D:
  if ResourceLoader.exists(path,"Texture2D"):
   var imported := load(path) as Texture2D
   if imported!=null:
-   project_textures[path]=imported
-   return imported
+   var texture:=_vehicle_image(relative,imported,512) if relative.begins_with("Vehicles/") else imported
+   project_textures[path]=texture
+   return texture
  if not FileAccess.file_exists(path):return null
  var image := Image.new()
  var result: Error = ERR_FILE_UNRECOGNIZED
