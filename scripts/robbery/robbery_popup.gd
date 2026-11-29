@@ -220,8 +220,8 @@ func _input(event: InputEvent) -> void:
 
 func _finish() -> void:
 	if session.ended:return
-	var elapsed:=session.seconds-session.remaining
-	var result:=session.finish()
+	var elapsed: float=session.seconds-session.remaining
+	var result: float=session.finish()
 	_release_pause()
 	finished.emit(result,elapsed)
 	queue_free()

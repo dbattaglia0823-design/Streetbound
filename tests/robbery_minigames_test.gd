@@ -1,6 +1,6 @@
 extends SceneTree
 const Session=preload("res://scripts/robbery/robbery_session.gd")
-const Popup=preload("res://scripts/robbery/robbery_popup.gd")
+const RobberyPopup=preload("res://scripts/robbery/robbery_popup.gd")
 var failures:=0
 func check(label: String,ok: bool) -> void:
 	print("PASS " if ok else "FAIL ",label)
@@ -39,7 +39,7 @@ func run() -> void:
 		check(tier+" capacity and payout bounded",s.used()<=s.capacity and s.cash()<=10000 and s.fraction()<=1.0)
 		check(tier+" timeout",s.tick(s.seconds+1.0) and not s.collect("0:1"))
 		check(tier+" finish single use",s.finish()>0.0 and s.finish()==0.0)
-	var popup=Popup.new()
+	var popup=RobberyPopup.new()
 	root.add_child(popup)
 	check("popup opens and pauses world",popup.start({"robbery_tier":"jewelry"},10000,42,1.0,"Test") and paused)
 	await process_frame

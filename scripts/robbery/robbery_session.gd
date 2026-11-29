@@ -47,7 +47,7 @@ func begin(offer: Dictionary, maximum_cash: int, seed_value: int, crew_factor: f
 			items.append({"id":"%d:%d"%[i,j],"name":item[0],"points":int(item[1])+rng.randi_range(0,3),"size":item[2],"art":item[3]})
 		var gate: String=profile.gate
 		if tier=="pawn" and i%2==1:gate="open"
-		var hits:=2+(i%2) if gate=="glass" else 1 if gate!="open" else 0
+		var hits: int=2+(int(i)%2) if gate=="glass" else (1 if gate!="open" else 0)
 		stations.append({"name":profile.stations[i],"gate":gate,"hits":hits,"initial_hits":hits,"items":items})
 	if not unlocked:
 		for i in 6:
