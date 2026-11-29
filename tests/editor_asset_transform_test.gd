@@ -40,6 +40,27 @@ func run() -> void:
 	check("size_reset_is_one_undo_step",is_equal_approx(float(e.authoring.prop_at_id(id).scale),.783) and is_equal_approx(float(e.authoring.prop_at_id(id).scaleX),.8) and is_equal_approx(float(e.authoring.prop_at_id(id).scaleY),.6))
 	check("small_fractional_sizes_are_not_rounded_in_inspector",is_equal_approx(e.inspector_scale.value,.783))
 	check("all_scenery_footprints_match_the_baker",e.gizmos._prop_size({"type":"field"}).is_equal_approx(Vector2(90,70)*20) and e.gizmos._prop_size({"type":"barrier"}).is_equal_approx(Vector2(3,1)*20))
+	var roads=preload("res://scripts/world/coast_roads.gd")
+	check("signed_road_and_scenery_layers_share_a_band",roads.surface_draw_z(-2,6)<roads.surface_draw_z(-1,3) and roads.surface_draw_z(-1,3)<roads.surface_draw_z(0,3) and roads.surface_draw_z(1,3)>roads.surface_draw_z(0,6) and roads.surface_draw_z(2,6)>roads.surface_draw_z(1,3))
+	var categories: Dictionary={}
+	var vehicle_entry: Dictionary={}
+	for entry in e.asset_entries:
+		categories[str(entry.category)]=true
+		if str(entry.category)=="police_vehicles" and vehicle_entry.is_empty():vehicle_entry=entry
+	check("parking_and_three_vehicle_categories_exist",categories.has("parking") and categories.has("player_vehicles") and categories.has("traffic_vehicles") and categories.has("police_vehicles"))
+	var at:=Vector2(float(e.authoring.doc.world.width)*.5,float(e.authoring.doc.world.height)*.5)
+	var parking_id: String=e.authoring.add_prop("parking",at)
+	check("parking_is_individually_placeable",not parking_id.is_empty())
+	if not parking_id.is_empty():
+		e.authoring.edit_entity(parking_id,{"scale":2.0,"scaleX":1.5,"scaleY":.5},at)
+		e.authoring.set_prop_draw_order(parking_id,-2)
+		e._refresh_authoring()
+		check("parking_axes_and_order_persist",e.gizmos._prop_size(e.authoring.prop_at_id(parking_id)).is_equal_approx(Vector2(114,28)*20) and int(e.authoring.prop_at_id(parking_id).drawOrder)==-2)
+	if not vehicle_entry.is_empty():
+		var size_m: Array=vehicle_entry.world_size
+		var car_id: String=e.authoring.add_project_prop(str(vehicle_entry.path),"decorative_vehicle",at+Vector2(3,0),Vector2(size_m[0],size_m[1]),str(vehicle_entry.project_id),[],"none",str(vehicle_entry.name))
+		check("individual_police_car_places_as_non_colliding_scenery",not car_id.is_empty() and str(e.authoring.prop_at_id(car_id).get("assetCollision",""))=="none")
+		check("vehicle_project_texture_is_available",preload("res://scripts/world/coast_art.gd").project_sprite(str(vehicle_entry.path))!=null)
 	e._discard_draft();scene.queue_free();await process_frame;await process_frame
 	print("EDITOR ASSET TRANSFORMS: ","PASS" if failures.is_empty() else str(failures))
 	quit(0 if failures.is_empty() else 1)

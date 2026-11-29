@@ -24,6 +24,7 @@ var preview_scenery: Node2D
 var preview_order_batches: Array[Node2D]=[]
 var preview_road_canvases: Dictionary={}
 var preview_road_groups: Dictionary={}
+var preview_junction_canvases: Array[Node2D]=[]
 var original_by_id: Dictionary = {}
 var _original_roads: Dictionary={}
 var _original_regions: Dictionary={}
@@ -246,6 +247,10 @@ func _refresh_drag_canvases() -> void:
 	var moving: Array[Dictionary]=[]
 	if preview_indices.has(id):moving.append(preview_scenery.prop_list[int(preview_indices[id])])
 	drag_scenery.prop_list=moving
+	if not moving.is_empty():
+		drag_scenery.z_as_relative=false
+		var instance: Dictionary=moving[0]
+		drag_scenery.z_index=Roads.surface_draw_z(int(instance.get("editor_draw_order",0)),1 if str(instance.kind) in ["lot","forecourt"] else 6)
 	drag_scenery.visible=bool(layer_flags.get("scenery",true)) and not drag_scenery.prop_list.is_empty()
 	drag_scenery.queue_redraw();drag_outline.queue_redraw()
 
@@ -631,7 +636,6 @@ func _draw_draft() -> void:
 	preview_road_groups=groups
 	for order in preview_road_canvases:
 		preview_road_canvases[order].queue_redraw()
-	_draw_draft_junctions(false)
 	if runtime_playtest:return
 	# Only selected source geometry gets a centerline highlight.
 	for entry in overlays:
@@ -821,6 +825,13 @@ func _ready() -> void:
 		canvas.draw.connect(_paint_draft_road_band.bind(order,canvas))
 		add_child(canvas)
 		preview_road_canvases[order]=canvas
+	for shoulder in [true,false]:
+		var canvas:=Node2D.new()
+		canvas.z_as_relative=false
+		canvas.z_index=1 if shoulder else 4
+		canvas.draw.connect(_draw_draft_junctions.bind(shoulder,canvas))
+		add_child(canvas)
+		preview_junction_canvases.append(canvas)
 
 func set_view(center: Vector2, screen_size: Vector2, zoom_level: float) -> void:
 	var extents:=screen_size*.5/maxf(.003,zoom_level)
@@ -845,7 +856,7 @@ func _visible_point(p: Vector2) -> bool:
 	return absf(p.x-camera_center.x) < viewport_extents.x + PPM*75.0 and \
 		absf(p.y-camera_center.y) < viewport_extents.y + PPM*75.0
 
-func _draw_draft_junctions(shoulder: bool) -> void:
+func _draw_draft_junctions(shoulder: bool, canvas: Node2D) -> void:
 	if not network_is_draft or not layer_flags.get("roads",true):return
 	for junction in preview_junctions:
 		var filter_layer:=int(layer_flags.get("road_isolation_layer",99))
@@ -865,16 +876,16 @@ func _draw_draft_junctions(shoulder: bool) -> void:
 			for p in junction.bend_path:bend.append(Vector2(p[0],p[1])*PPM)
 			var width:=float(junction.approaches[0].width)*PPM
 			if shoulder:
-				_draw_preview_sidewalks(bend,width,draft_sidewalk_width(main))
+				_draw_preview_sidewalks(bend,width,draft_sidewalk_width(main),canvas)
 			else:
-				draw_colored_polygon(polygon,Roads.PREVIEW_PAVEMENT)
-				Roads.paint_lane_lines(self,bend,main,width)
+				canvas.draw_colored_polygon(polygon,Roads.PREVIEW_PAVEMENT)
+				Roads.paint_lane_lines(canvas,bend,main,width)
 			continue
 		if shoulder:
 			for outline in Geometry2D.offset_polygon(polygon,PPM*1.5,Geometry2D.JOIN_ROUND):
-				draw_colored_polygon(outline,Color("#ccc4ab"))
-		else:draw_colored_polygon(polygon,Color("#58656c"))
-		if not shoulder:JunctionFurniture.draw_junction(self,junction)
+				canvas.draw_colored_polygon(outline,Color("#ccc4ab"))
+		else:canvas.draw_colored_polygon(polygon,Color("#58656c"))
+		if not shoulder:JunctionFurniture.draw_junction(canvas,junction)
 
 func _draw() -> void:
 	static_redraw_count+=1
@@ -887,7 +898,7 @@ func _draw() -> void:
 		if measuring.size()>1:draw_polyline(measuring,Color("#ffd266"),2.0/maxf(.003,zoom_level),true)
 		for point in measuring:draw_circle(point,4.0/maxf(.003,zoom_level),Color("#ffd266"))
 	if layer_flags.get("markers",true):_draw_races()
-	_draw_draft_junctions(true)
+	for canvas in preview_junction_canvases:canvas.queue_redraw()
 	_draw_draft()
 	if not runtime_playtest and layer_flags.get("roads",true):
 		for path in _auto_rail_preview:

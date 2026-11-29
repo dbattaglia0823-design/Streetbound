@@ -258,14 +258,20 @@ func setup(owner_world: Node2D, index: Vector2i, data: Dictionary) -> void:
 		var rail_props: Array[Dictionary] = []
 		var ordered_props: Dictionary = {}
 		var shadow_props: Array[Dictionary] = []
+		var clipped_parking: Dictionary={}
 		for prop in prop_list:
 			if str(prop.kind)=="sidewalk":continue
 			if str(prop.kind)=="guardrail":
 				rail_props.append(prop)
 				continue
 			var is_pavement: bool = str(prop.kind) in ["lot", "forecourt"]
-			if not is_pavement:shadow_props.append(prop)
 			var order:=int(prop.get("editor_draw_order",0))
+			if not is_pavement and order>=0:shadow_props.append(prop)
+			if is_pavement and bool(prop.get("editor_clip_pavement",false)):
+				var z:=Roads.surface_draw_z(order,1)
+				if not clipped_parking.has(z):clipped_parking[z]=[]
+				clipped_parking[z].append(prop)
+				continue
 			if order!=0:
 				if not ordered_props.has(order):
 					var batch: Array[Dictionary]=[]
@@ -292,6 +298,19 @@ func setup(owner_world: Node2D, index: Vector2i, data: Dictionary) -> void:
 			pavement.origin_m = origin_m
 			pavement.z_index = 1
 			add_child(pavement)
+		for z in clipped_parking:
+			var clip:=Control.new()
+			clip.name="AuthoredParkingClip_%s"%str(z)
+			clip.clip_contents=true
+			clip.mouse_filter=Control.MOUSE_FILTER_IGNORE
+			clip.z_index=int(z)
+			clip.size=(Vector2.ONE*world.chunk_m if render_extent_m==Vector2.ZERO else render_extent_m)*PPM
+			add_child(clip)
+			var pavement:=Node2D.new()
+			pavement.set_script(Scenery)
+			pavement.prop_list.assign(clipped_parking[z])
+			pavement.origin_m=origin_m
+			clip.add_child(pavement)
 		if not rail_props.is_empty():
 			# Clip continuous authored paths to their tile. Neighboring chunks
 			# share the same artwork without drawing the entire long path twice.

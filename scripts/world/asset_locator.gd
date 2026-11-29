@@ -59,14 +59,14 @@ static func resolve(path: String,type_hint: String="",map_only: bool=false,repor
 	_load_aliases()
 	var key:=path+"|"+type_hint+"|"+str(map_only)
 	var cached:=str(_aliases.get(key,""))
-	if not cached.is_empty() and cached.get_file()==path.get_file() and _allowed(cached,map_only) and _exists(cached,type_hint):return cached
+	if not cached.is_empty() and cached.get_file()==path.get_file() and _allowed(cached,map_only) and (not map_only or cached.begins_with(ROOT+"Vehicles/")==path.begins_with(ROOT+"Vehicles/")) and _exists(cached,type_hint):return cached
 	if not cached.is_empty():
 		_aliases.erase(key);invalidate_index()
 	if not _scanned:
 		_scan(ROOT);_scanned=true
 	var matches: Array[String]=[]
 	for candidate in _index.get(path.get_file(),[]):
-		if _allowed(candidate,map_only) and _exists(candidate,type_hint):matches.append(candidate)
+		if _allowed(candidate,map_only) and (not map_only or candidate.begins_with(ROOT+"Vehicles/")==path.begins_with(ROOT+"Vehicles/")) and _exists(candidate,type_hint):matches.append(candidate)
 	if matches.size()==1:
 		_aliases[key]=matches[0];_save_aliases()
 		print("Asset relocated: ",path," -> ",matches[0])

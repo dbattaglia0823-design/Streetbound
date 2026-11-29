@@ -391,6 +391,7 @@ def _authoring_props(doc, width=BASE_WIDTH, height=BASE_HEIGHT):
                 raise ValueError("Invalid scenery visibility")
             entry["hidden"] = raw.get("hidden", False)
         if type_name == "parking":
+            entry["editor_clip_pavement"] = True
             for field, raw_field, minimum, maximum, default in (
                 ("stall_width", "stallWidth", 2.6, 5.2, 3.2),
                 ("occupancy", "occupancy", 0.0, 1.0, .4),

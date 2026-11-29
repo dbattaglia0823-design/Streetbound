@@ -381,7 +381,7 @@ func _scan_asset_library() -> void:
 	_walk_building_assets("res://assets/Buildings")
 	_walk_building_assets("res://assets/Map Building Assets")
 	_walk_vehicle_assets("res://assets/Vehicles")
-	asset_entries.append({"name":"Parking lot","kind":"parking","category":"parking","texture":null,"project":false})
+	asset_entries.append({"name":"Parking lot","kind":"parking","category":"parking","texture":_parking_thumbnail(),"project":false})
 	# Built-in art aliases are kept for old source maps, but their previews
 	# now resolve the same individual files as runtime.
 	for item in [["House roof","house","house"],["Coastal house","coastal_house","house"],["Shop / cafe","shop","building"],["Garage / showroom","garage","garage"],["Tree","tree","nature"],["Pine","pine","nature"],["Palm","palm","nature"],["Rock","rock","nature"]]:
@@ -415,6 +415,18 @@ func _walk_building_assets(folder: String) -> void:
 
 ## Vehicle artwork is indexed by the existing individual files. Only the
 ## selected vehicle category loads thumbnails, keeping ordinary map editing light.
+func _parking_thumbnail() -> Texture2D:
+	var image:=Image.create(96,72,false,Image.FORMAT_RGBA8)
+	image.fill(Color.TRANSPARENT)
+	image.fill_rect(Rect2i(4,5,88,62),Color("#c2c0ad"))
+	image.fill_rect(Rect2i(7,8,82,56),Color("#464f52"))
+	for x in range(12,86,12):
+		image.fill_rect(Rect2i(x,11,1,17),Color("#e4dfcb"))
+		image.fill_rect(Rect2i(x,44,1,17),Color("#e4dfcb"))
+	image.fill_rect(Rect2i(4,29,4,14),Color("#464f52"))
+	return ImageTexture.create_from_image(image)
+
+
 func _walk_vehicle_assets(folder: String) -> void:
 	var directory:=DirAccess.open(folder)
 	if directory==null:return
@@ -668,7 +680,10 @@ func _redraw_visible_scenery() -> void:
 	for chunk in loaded:
 		if not is_instance_valid(chunk):
 			continue
-		for canvas in chunk.get_children():
+		var canvases: Array=chunk.get_children()
+		for child in chunk.get_children():
+			if str(child.name).begins_with("AuthoredParkingClip_"):canvases.append_array(child.get_children())
+		for canvas in canvases:
 			if canvas is Node2D and (canvas.get_script() == \
 					preload("res://scripts/world/coast_scenery.gd") or \
 					canvas.get_script() == preload("res://scripts/world/coast_shadows.gd")):

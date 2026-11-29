@@ -68,6 +68,7 @@ class ProjectAssetTests(unittest.TestCase):
                 self.assertEqual(vehicle['editor_draw_order'],3)
                 self.assertEqual(lot['size'],[114,28])
                 self.assertFalse(lot['solid'])
+                self.assertTrue(lot['editor_clip_pavement'])
                 self.assertEqual(lot['editor_draw_order'],-2)
                 doc['props'][0]['assetCollision']='solid'
                 with self.assertRaises(ValueError):_authoring_props(doc)
