@@ -90,5 +90,22 @@ func run() -> void:
 	check("speed_fx_fades_at_rest", overlay.intensity < 0.01, overlay.intensity)
 	check("smoke_clears_when_stationary", dust.puffs.is_empty(), dust.puffs.size())
 	check("camera_shake_resolves", camera.impact_strength < 0.01, camera.impact_strength)
+	check("no_tire_squeal_without_actual_slip", car.tire_slip_feedback(30.0, 0.0, 0.0, 0.0, false) == 0.0, 0)
+	check("moving_slip_and_burnout_audible", car.tire_slip_feedback(30.0, 0.5, 0.0, 0.0, false) > 0.8 and car.tire_slip_feedback(0.0, 0.0, 0.9, 0.0, false) > 0.8, 0)
+	check("airborne_tire_squeal_disabled", car.tire_slip_feedback(30.0, 0.5, 0.9, 1.0, true) == 0.0, 0)
+	var combo = preload("res://scripts/ui/driving_hud.gd").DriftCombo.new()
+	for i in 60:
+		combo.step(1.0 / 60.0, 25.0, deg_to_rad(35.0), 20.0, true)
+	check("sustained_drift_accumulates_score", combo.points > 40.0 and combo.multiplier == 1, combo.points)
+	for i in 18:
+		combo.step(1.0 / 60.0, 25.0, deg_to_rad(-35.0), 20.0, true)
+	check("sustained_transition_increases_multiplier", combo.multiplier == 2, combo.multiplier)
+	for i in 45:
+		combo.step(1.0 / 60.0, 25.0, 0.0, 25.0, true)
+	check("clean_recovery_banks_combo", combo.last_score > 0 and combo.points == 0.0 and combo.display_time > 0.0, combo.last_score)
+	combo.step(0.1, 30.0, deg_to_rad(45.0), 20.0, false)
+	check("loose_surface_cancels_combo", combo.last_score == 0 and combo.points == 0.0, combo.last_score)
+	combo.step(0.1, 30.0, deg_to_rad(80.0), 5.0, true)
+	check("spinout_not_rewarded", combo.points == 0.0, combo.points)
 	print("SPEED FEEDBACK TESTS: ", "PASS" if failures.is_empty() else "FAIL")
 	quit(0 if failures.is_empty() else 1)

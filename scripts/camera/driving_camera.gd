@@ -49,6 +49,9 @@ var _previous_longitudinal := 0.0
 # Limits screen rotation during hairpins, spins and rapid opposite-lock steering.
 @export_range(20.0, 140.0, 5.0) var heading_max_turn_degrees_per_second := 70.0
 var _heading_turn_velocity := 0.0
+var _travel_lead := Vector2.ZERO
+const TRAVEL_LEAD_MAX := 340.0
+const TRAVEL_LEAD_RESPONSE := 4.0
 
 func _ready() -> void:
 	ignore_rotation = false
@@ -64,6 +67,7 @@ func _ready() -> void:
 		_neighborhood_view_active else 1.06 * world_zoom_multiplier)
 	_previous_longitudinal = target.longitudinal_speed
 	target.impacted.connect(_on_impact)
+	target.vehicle_reset.connect(_on_vehicle_reset)
 	target.transmission.shifted.connect(_on_shift)
 
 ## Wheel up brings the camera closer; wheel down pulls it back. This is
@@ -137,6 +141,29 @@ func _on_impact(strength: float) -> void:
 	impact_strength = maxf(impact_strength, clampf((strength - 2.0) / 18.0, 0.0, 1.0))
 	_impact_time = 0.0
 
+## Velocity is in metres/second; lead is in world pixels. Reverse and
+## sideways movement naturally lead in the actual travel direction.
+static func travel_lead_for(velocity_mps: Vector2) -> Vector2:
+	var speed := velocity_mps.length()
+	return (velocity_mps * lerpf(3.8, 8.0, smoothstep(8.0, 45.0, speed))).limit_length(TRAVEL_LEAD_MAX) * smoothstep(1.0, 6.0, speed)
+
+
+static func drift_camera_heading(car_heading: float, velocity_mps: Vector2, slip: float, forward_speed: float) -> float:
+	if forward_speed <= 2.0 or velocity_mps.length_squared() < 36.0:
+		return car_heading
+	var travel_heading := velocity_mps.angle() + PI * 0.5
+	var difference := clampf(wrapf(travel_heading - car_heading, -PI, PI), -PI * 0.5, PI * 0.5)
+	var drift_mix := smoothstep(deg_to_rad(12.0), deg_to_rad(48.0), absf(slip)) * 0.8
+	return car_heading + difference * drift_mix
+
+
+func _on_vehicle_reset() -> void:
+	_travel_lead = Vector2.ZERO
+	_heading_turn_velocity = 0.0
+	global_position = target.global_position
+	reset_physics_interpolation()
+
+
 func _physics_process(dt: float) -> void:
 	# Continuous input handles remapped keys, held mouse buttons, and the
 	# default right-stick Y axis. Wheel notches stay discrete above.
@@ -168,8 +195,11 @@ func _physics_process(dt: float) -> void:
 		if target.has_method("drafting_effect_strength") else 0.0
 	_draft_pulse = lerpf(_draft_pulse,clampf(drafting,0.0,1.0),
 		1.0-exp(-5.0*dt))
-	var lead := target.linear_velocity * 3.8
-	var desired := transform_now.origin + lead.limit_length(230.0)
+	var lead := travel_lead_for(target.linear_velocity)
+	if _neighborhood_view_active:
+		lead = Vector2.ZERO
+	_travel_lead = _travel_lead.lerp(lead, 1.0 - exp(-TRAVEL_LEAD_RESPONSE * dt))
+	var desired := transform_now.origin + _travel_lead
 	global_position = global_position.lerp(desired, 1.0 - exp(-POSITION_RESPONSE * dt))
 	# A soft follow still needs a firm distance budget during fast movement.
 	# Bound against the CAR, not the forward lead point, so the player cannot
@@ -177,7 +207,8 @@ func _physics_process(dt: float) -> void:
 	var from_car := global_position - transform_now.origin
 	if from_car.length_squared() > MAX_FOLLOW_DISTANCE_PX * MAX_FOLLOW_DISTANCE_PX:
 		global_position = transform_now.origin + from_car.limit_length(MAX_FOLLOW_DISTANCE_PX)
-	_update_heading_rotation(dt, transform_now.get_rotation(), speed)
+	var travel_heading := drift_camera_heading(transform_now.get_rotation(), target.linear_velocity, target.slip_angle, target.longitudinal_speed)
+	_update_heading_rotation(dt, travel_heading, speed)
 	# Manual zoom eases independently from speed-based framing. The speed
 	# response is tempered by the player's chosen distance, and the total
 	# remains bounded even during hard acceleration or an impact.

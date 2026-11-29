@@ -575,20 +575,19 @@ func _process(dt: float) -> void:
 	if is_instance_valid(generic_recorded_engine):
 		generic_recorded_engine.update_mix(rpm,throttle,normalized_boost,muted,delta)
 	# Surface-reactive tyres remain quiet unless actual loss of grip occurs.
-	var speed_gate := smoothstep(2.0,12.0,speed)
-	var slip_sound := smoothstep(deg_to_rad(5.0),
-		deg_to_rad(25.0),absf(vehicle.slip_angle))
-	var skid := maxf(slip_sound,maxf(vehicle.handbrake*0.65,
-		vehicle.wheel_spin*0.8))*speed_gate
+	var skid := vehicle.tire_feedback_strength()
 	var envelope_rate := 14.0 if skid > tire_intensity else 4.5
 	tire_intensity = lerpf(tire_intensity,skid,
 		1.0-exp(-envelope_rate*delta))
 	asphalt_mix = lerpf(asphalt_mix,
-		1.0 if vehicle.surface == "ASPHALT" else 0.0,
+		1.0 if vehicle.surface in ["ASPHALT", "CONCRETE"] else 0.0,
 		1.0-exp(-10.0*delta))
 	var tire_gain := db_to_linear(tire_volume_db)*pow(tire_intensity,1.4)*asphalt_mix
 	var loose_gain := db_to_linear(tire_volume_db-3.0)*maxf(tire_intensity*0.6,
 		smoothstep(3.0,30.0,speed)*0.35)*(1.0-asphalt_mix)
+	if vehicle.is_airborne():
+		tire_gain = 0.0
+		loose_gain = 0.0
 	tires.volume_db = -80.0 if muted else linear_to_db(maxf(tire_gain,0.0001))
 	scrub.volume_db = -80.0 if muted else linear_to_db(maxf(loose_gain,0.0001))
 	var tire_pitch := 0.93+0.10*clampf(speed/45.0,0.0,1.0)+ \
