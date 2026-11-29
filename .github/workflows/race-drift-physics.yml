@@ -90,7 +90,7 @@ jobs:
         run: |
           set -o pipefail
           timeout --signal=SIGINT --kill-after=5s 150s ./Godot_v${{ matrix.godot }}-stable_linux.x86_64 --headless --path . --fixed-fps 60 --script res://tests/roster_weight_transfer_calibration_test.gd 2>&1 | tee /tmp/roster-transfer-test.log
-          grep -q '148 VEHICLE AXLE CALIBRATION: PASS' /tmp/roster-transfer-test.log
+          grep -q '256 VEHICLE AXLE CALIBRATION: PASS' /tmp/roster-transfer-test.log
           ! grep -E 'SCRIPT ERROR:|ERROR: Failed to load script|Parse Error:|^FAIL ' /tmp/roster-transfer-test.log
       - name: Validate existing 120 part upgrade catalog
         shell: bash

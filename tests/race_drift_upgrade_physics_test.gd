@@ -192,6 +192,26 @@ func verify_handling_personalities() -> void:
 	check("distinct_handling_personalities",muscle.drift_control>hyper.drift_control and hyper.high_speed_stability>muscle.high_speed_stability and compact.steering_response>truck.steering_response,[muscle.drift_control,hyper.drift_control,compact.steering_response,truck.steering_response])
 
 
+func verify_driving_styles() -> void:
+	var base: VehicleConfig=Catalog.make_configuration(Catalog.find_by_id("mclaren-570s"))
+	car.config=base
+	fresh(23.0)
+	var arcade:=VehicleController2D.style_factors("arcade")
+	var sport:=VehicleController2D.style_factors("sport")
+	var sim:=VehicleController2D.style_factors("simulation")
+	check("driving_styles_progressively_reduce_assistance",arcade==Vector4.ONE and sport.x<arcade.x and sport.y<arcade.y and sim.x<sport.x and sim.y==0.0,[arcade,sport,sim])
+	car.set_driving_style("simulation")
+	for i in 30:car.step_vehicle(1.0/120.0,Vector4(.35,0,.85,1))
+	for i in 30:car.step_vehicle(1.0/120.0,Vector4(.44,0,.58,0))
+	check("simulation_disables_tap_drift_and_recovery",car.arcade_drift_phase==VehicleController2D.DriftPhase.GRIP and car.drift_exit_contact==0.0,car.arcade_drift_phase)
+	check("style_does_not_mutate_factory_config",car.config==base and is_equal_approx(base.arcade_drift_assist,Catalog.make_configuration(Catalog.find_by_id("mclaren-570s")).arcade_drift_assist),base.arcade_drift_assist)
+	car.set_driving_style("sport")
+	check("sport_mode_retains_some_drift_assistance",car.driving_style=="sport" and car._style_drift>0.0 and car._style_drift<1.0,car._style_drift)
+	car.set_driving_style("invalid")
+	check("unknown_style_falls_back_to_arcade",car.driving_style=="arcade" and car._style_steering==1.0,car.driving_style)
+	car.reset_vehicle()
+
+
 func run() -> void:
 	var slide := Vector2(12.0,16.0)
 	var grass := VehicleController2D.loose_surface_slide_drag("GRASS",slide,16.0,1.0)
@@ -204,6 +224,7 @@ func run() -> void:
 	root.add_child(car)
 	car.set_physics_process(false)
 	await physics_frame
+	verify_driving_styles()
 	verify_handling_personalities()
 	verify_assisted_drift()
 	verify_drift_momentum_and_exit()
