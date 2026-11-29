@@ -359,7 +359,24 @@ func _roads(stage: int, batches: Array[Dictionary]) -> void:
 		var r: Dictionary = batch.road
 		var width := float(r.width) * PPM
 		if str(r.kind)=="railway":
+			if stage==2 and r.has("rail_terminal"):
+				var terminal: Dictionary=r.rail_terminal
+				var mouth:=point(terminal.p)
+				var direction:=Vector2(float(terminal.toward[0]),float(terminal.toward[1])).normalized()
+				if Rect2(Vector2.ZERO,extent_px).has_point(mouth):
+					if bool(terminal.get("decorative",false)):PortalArt.draw_rail_preview_portal(self,mouth,direction,width*.5,true)
+					else:PortalArt.draw_rail_barrier(self,mouth,direction.orthogonal(),width*.5+24.0)
+			if bool(r.get("rail_hidden",false)):continue
 			if stage==0:paint_railway(self,path,width,float(batch.phase),true,miniature_detail)
+			# Underground approach composite uses stages 0–2, not the final junction pass.
+			if stage==2 and has_meta("road_layer") and Elevation.is_open_cut(r):
+				paint_railway(self,path,width,float(batch.phase),false,miniature_detail)
+				if bool(r.get("rail_portal_blocked",false)):
+					var first:=Elevation.endpoint_layer(r,true)<0
+					var mouth:=point(r.points[0 if first else -1])
+					var inside:=point(r.points[1 if first else -2])
+					if Rect2(Vector2.ZERO,extent_px).has_point(mouth):
+						PortalArt.draw_rail_barrier(self,mouth,(inside-mouth).normalized().orthogonal(),width*.5)
 			continue
 		var walk_width := Walkways.width_px(r)
 		var open_cut := Elevation.is_open_cut(r)

@@ -223,6 +223,16 @@ func _initialize_archive(parsed: Variant, testing: bool, published: bool, prepar
 			_elevation_connections[Vector2i(first,last)] = true
 			_index_tunnel_portal(first,last)
 			_index_tunnel_portal(last,first)
+		# Rail-only joins deliberately do not enter the ordinary traffic graph.
+		# Register same-source grade sections for player contact and portal art.
+		for rail in data.roads:
+			if str(rail.kind)!="railway" or not (rail.has("railTunnel") or rail.has("railTunnels")):continue
+			for join in rail.get("rail_junctions",[]):
+				var first:=int(rail.id)
+				var last:=int(join.rail)
+				if int(rail.get("editor_grade_source_id",first))!=int(data.roads[last].get("editor_grade_source_id",last)):continue
+				_elevation_connections[Vector2i(mini(first,last),maxi(first,last))]=true
+				_index_tunnel_portal(first,last)
 		_build_tunnel_terrain_plans()
 	var station := 0.0
 	var last_road := -1
@@ -639,6 +649,7 @@ func _index_terrain_cutouts() -> void:
 			continue
 		for outline in Elevation.cutout_polygons(road):
 			var cut := {"road":int(road.id),"polygon":outline,"walls":Elevation.cutout_walls(road,outline),"cap":Elevation.cutout_portal_cap(road)}
+			if bool(road.get("rail_portal_blocked",false)):cut["blocked"]=true
 			var index := cuts.size()
 			cuts.append(cut)
 			for key in Mountains.cells(Elevation.polygon_bounds(outline).grow(5.0),data):
@@ -663,6 +674,8 @@ func _build_tunnel_terrain_plans() -> void:
 		if tunnel_terrain_plans.has(road_id):continue
 		var plan:=TunnelTerrainArt.build(data.roads[road_id],regions,tunnel_portals.has(road_id))
 		if plan.is_empty():continue
+		plan["railway"]=str(data.roads[road_id].kind)=="railway"
+		plan["blocked"]=bool(data.roads[road_id].get("rail_portal_blocked",false))
 		if tunnel_portal_roads.has(road_id):
 			var covered: Dictionary=data.roads[int(tunnel_portal_roads[road_id])]
 			plan["interior_path"]=TunnelTerrainArt.portal_path(covered,plan.mouth)
@@ -1063,7 +1076,7 @@ func surface_at(position_px: Vector2) -> Dictionary:
 		var a := Vector2(float(segment.a[0]),float(segment.a[1]))
 		var b := Vector2(float(segment.b[0]),float(segment.b[1]))
 		var r: Dictionary = data.roads[int(segment.road)]
-		if r.has("elevation"):
+		if r.has("elevation") or bool(r.get("rail_hidden",false)):
 			continue
 		var distance_sq := Geometry2D.get_closest_point_to_segment(point,a,b).distance_squared_to(point)
 		var road_radius := float(r.width) * 0.5

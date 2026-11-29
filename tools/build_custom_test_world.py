@@ -270,7 +270,7 @@ def make_archive(doc):
         set_profile(roads[-1], item)
         set_auto_guardrails(roads[-1], item)
         set_jump(roads[-1], item)
-    expand_point_profiles(roads,nodes)
+    expand_point_profiles(roads,nodes,(width,height))
     for road in roads:
         index=road["id"];road_width=road["width"];road_points=road["points"]
         for a,b in zip(road_points,road_points[1:]):

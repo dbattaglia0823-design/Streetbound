@@ -461,7 +461,7 @@ for r in ROADS:
             limit=shore_x(p[1])-18
             blend=max(0,4-abs(p[0]-limit))
             p[0]=round(min(p[0],limit)-blend*blend/16,3)
-expand_point_profiles(ROADS,NODES)
+expand_point_profiles(ROADS,NODES,(WIDTH,HEIGHT))
 for r in ROADS:
     r["visual_elevation_m"]=[round(height_m(*p),1) for p in r["points"]]
 SEGMENTS, GRID = [], collections.defaultdict(list)

@@ -129,6 +129,22 @@ static func draw_portal_pavement(canvas: Node2D, plan: Dictionary, origin: Vecto
 	var path: PackedVector2Array=plan.get("interior_path",PackedVector2Array())
 	if path.size()<2:return
 	var half := minf(float(plan.half),float(plan.get("interior_width",float(plan.half)*2.0))*.5)
+	if bool(plan.get("railway",false)):
+		if not interior:
+			var glimpse:=PackedVector2Array()
+			var remaining:=8.0
+			glimpse.append((path[0]-origin)*PPM)
+			for i in range(1,path.size()):
+				var span:=path[i-1].distance_to(path[i])
+				if span<.001:continue
+				glimpse.append((path[i-1].lerp(path[i],minf(1.0,remaining/span))-origin)*PPM)
+				remaining-=span
+				if remaining<=0.0:break
+			if glimpse.size()>=2:
+				canvas.draw_polyline(glimpse,Color("49453e"),half*2.0*PPM,true)
+				for side in [-1.0,1.0]:
+					canvas.draw_polyline(Walkways.offset(glimpse,float(side)*14.35),Color("878b89"),2.4,true)
+		return
 	var left := Walkways.offset(path,-half)
 	var right := Walkways.offset(path,half)
 	var passed := 0.0
@@ -231,3 +247,31 @@ func _portal(plan: Dictionary) -> void:
 	# stays covered by terrain. Works for entrances at either end.
 	if _surface_clear(m-d*2.0):
 		draw_portal_pavement(self,plan,origin_m,false)
+	if bool(plan.get("blocked",false)):
+		draw_rail_barrier(self,_local(m),n,half*PPM)
+
+## Shared barrier artwork at the physical mouth. A concrete infill and
+## striped edge communicate a solid wall rather than a usable opening.
+static func draw_rail_barrier(canvas: CanvasItem,mouth_px: Vector2,normal: Vector2,half_px: float) -> void:
+	var a:=mouth_px-normal*half_px
+	var b:=mouth_px+normal*half_px
+	canvas.draw_line(a,b,Color("333a3c"),23.0,true)
+	canvas.draw_line(a,b,Color("a09e92"),15.0,true)
+	var count:=maxi(1,ceili(a.distance_to(b)/15.0))
+	for i in range(count):
+		if i%2==0:
+			canvas.draw_line(a.lerp(b,float(i)/count),a.lerp(b,float(i+1)/count),Color("d4b05b"),5.0,true)
+
+
+static func draw_rail_preview_portal(canvas: CanvasItem,mouth_px: Vector2,outside: Vector2,half_px: float,blocked: bool) -> void:
+	var n:=outside.orthogonal()
+	var rim:=half_px+24.0
+	canvas.draw_colored_polygon(PackedVector2Array([mouth_px-n*rim,mouth_px+n*rim,mouth_px-outside*55+n*(rim+18),mouth_px-outside*55-n*(rim+18)]),Color("68745a"))
+	canvas.draw_line(mouth_px-n*rim,mouth_px+n*rim,Color("292c2d"),27.0,true)
+	canvas.draw_line(mouth_px-outside*12-n*rim,mouth_px-outside*12+n*rim,Color("999a90"),19.0,true)
+	canvas.draw_line(mouth_px-outside*21-n*rim,mouth_px-outside*21+n*rim,Color("b1b1a3"),4.0,true)
+	for side in [-1.0,1.0]:
+		var at:=mouth_px+n*rim*float(side)
+		canvas.draw_line(at-outside*18,at+outside*56,Color("555851"),17.0,true)
+		canvas.draw_line(at-outside*18,at+outside*56,Color("a09d8d"),5.0,true)
+	if blocked:draw_rail_barrier(canvas,mouth_px,n,half_px)

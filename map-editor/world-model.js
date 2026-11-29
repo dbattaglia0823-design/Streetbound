@@ -79,6 +79,22 @@ function validEntity(item,type,w,h){
       if((elevation?.point_layers??[elevation?.start_layer??0,elevation?.end_layer??0]).some(l=>l!==0)||item.jump||item.autoGuardrails||[item.junctionStart,item.junctionEnd].includes('merge'))throw new RangeError('Railway requires a ground-level path without road structures');
       road.surface='gravel';road.lanes=1;road.shoulder=0;road.markings=false;
     }
+    if(item.railTunnel!==undefined){
+      const cfg=item.railTunnel;
+      if(road.roadClass!=='railway'||elevation||!cfg||typeof cfg!=='object'||Array.isArray(cfg)||Object.keys(cfg).length!==3||['start','end','blocked'].some(k=>typeof cfg[k]!=='boolean')||!(cfg.start||cfg.end))throw new RangeError('Invalid railway tunnel settings');
+      const length=points.slice(1).reduce((sum,p,i)=>sum+distance(points[i],p),0);
+      if(distance(points[0],points.at(-1))<1||length<72*(Number(cfg.start)+Number(cfg.end))+5)throw new RangeError('Railway tunnels need 72 m per end plus 5 m of open track');
+      road.railTunnel={start:cfg.start,end:cfg.end,blocked:cfg.blocked};
+    }
+    if(item.railTunnels!==undefined){
+      if(road.roadClass!=='railway'||elevation||item.railTunnel!==undefined||!Array.isArray(item.railTunnels)||item.railTunnels.length<1||item.railTunnels.length>16)throw new RangeError('Invalid railway tunnel sections');
+      road.railTunnels=item.railTunnels.map(r=>{
+        if(!r||typeof r!=='object'||Object.keys(r).length!==4||!['through','edge','decorative'].includes(r.mode)||typeof r.access!=='boolean')throw new RangeError('Invalid railway tunnel section');
+        const a=real(r.a,0,1,'portal station'),b=real(r.b,0,1,'exit station');
+        if(r.mode==='through'&&(!r.access||b<=a)||r.mode!=='through'&&![0,1].includes(b)||r.mode==='decorative'&&r.access)throw new RangeError('Invalid railway tunnel direction/access');
+        return {mode:r.mode,a,b,access:r.access};
+      });
+    }
     if(item.autoGuardrails!==undefined){
       const rails=item.autoGuardrails;
       if(!rails||typeof rails!=='object'||Array.isArray(rails)||Object.keys(rails).some(k=>!['left','right'].includes(k)))throw new TypeError('Invalid auto guardrail sides');

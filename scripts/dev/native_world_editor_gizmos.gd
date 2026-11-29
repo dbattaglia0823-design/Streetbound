@@ -632,7 +632,23 @@ func _draw_draft() -> void:
 		if line.size()<2:continue
 		var bounds := Rect2(line[0],Vector2.ZERO)
 		for p in line:bounds=bounds.expand(p)
-		rail_paths.append({"line":line,"width":float(rail.get("width",6))*road_width_scale*PPM,"bounds":bounds.grow(1.0)})
+		# Only open, level sections interrupt road sidewalks at crossings.
+		var config: Dictionary=rail.get("railTunnel",{})
+		var total:=_rail_length(line)
+		var gaps: Array=[]
+		if bool(config.get("start",false)):gaps.append([0.0,72.0])
+		if bool(config.get("end",false)):gaps.append([total-72.0,total])
+		for record in rail.get("railTunnels",[]):
+			var a:=float(record.a)*total;var b:=float(record.b)*total
+			var low:=minf(a,b);var high:=maxf(a,b)
+			if record.mode=="through":low-=60.0;high+=60.0
+			elif record.mode=="edge":
+				if b<a:high+=60.0
+				else:low-=60.0
+			gaps.append([low,high])
+		gaps.sort_custom(func(a: Array,b: Array)->bool:return float(a[0])<float(b[0]))
+		for section in RailClip.parts(line,0.0,gaps):
+			rail_paths.append({"line":section.path,"width":float(rail.get("width",6))*road_width_scale*PPM,"bounds":bounds.grow(1.0)})
 	for road_index in road_indices:
 		var road: Dictionary=ordered_roads[road_index]
 		if not layer_flags.get("roads",true):continue
@@ -1104,7 +1120,7 @@ func _paint_draft_road_band(order: int, canvas: Node2D) -> void:
 		var road_width: float=entry.width
 		for bridge in bridge_overrides.get(int(str(entry.id).trim_prefix("road-")),[]):BridgeArt.draw_span(canvas,bridge,Vector2.ZERO,0)
 		if str(road.get("roadClass",""))=="railway":
-			Roads.paint_railway(canvas,line,road_width,0.0,true,zoom_level<.10)
+			for section in _visible_rail_parts(road,line):Roads.paint_railway(canvas,section.path,road_width,float(section.phase),true,zoom_level<.10)
 			continue
 		var alley: bool=str(road.get("roadClass",""))=="alley"
 		var sidewalk_px := draft_sidewalk_width(road)
@@ -1134,7 +1150,9 @@ func _paint_draft_road_band(order: int, canvas: Node2D) -> void:
 				Roads.paint_lane_lines(canvas,section.path,road,road_width,float(section.phase))
 		for bridge in bridge_overrides.get(int(str(entry.id).trim_prefix("road-")),[]):BridgeArt.draw_span(canvas,bridge,Vector2.ZERO,1,preview_junctions if network_is_draft else world.data.junctions)
 	for entry in entries:
-		if str(entry.road.get("roadClass",""))=="railway":Roads.paint_railway(canvas,entry.line,float(entry.width),0.0,false)
+		if str(entry.road.get("roadClass",""))=="railway":
+			for section in _visible_rail_parts(entry.road,entry.line):Roads.paint_railway(canvas,section.path,float(entry.width),float(section.phase),false)
+			_paint_rail_portals(canvas,entry.road,entry.line,float(entry.width))
 
 
 func _paint_draft_alley_access() -> void:
@@ -1213,3 +1231,56 @@ func _refresh_paved_terrain(source: Dictionary,baseline: Dictionary) -> void:
 func _paint_paved_terrain() -> void:
 	for record in paved_preview_regions:
 		paved_terrain_preview.draw_polygon(record.points,PackedColorArray([record.color]),record.uvs,GroundMaterial.terrain_texture())
+
+static func _rail_length(line: PackedVector2Array) -> float:
+	var length:=0.0
+	for i in range(1,line.size()):length+=line[i-1].distance_to(line[i])/PPM
+	return length
+
+
+static func _visible_rail_parts(road: Dictionary,line: PackedVector2Array) -> Array[Dictionary]:
+	var config: Dictionary=road.get("railTunnel",{})
+	var gaps: Array=[]
+	var total:=_rail_length(line)
+	if bool(config.get("start",false)):gaps.append([0.0,12.0])
+	if bool(config.get("end",false)):gaps.append([total-12.0,total])
+	for record in road.get("railTunnels",[]):gaps.append([minf(float(record.a),float(record.b))*total,maxf(float(record.a),float(record.b))*total])
+	gaps.sort_custom(func(a: Array,b: Array)->bool:return float(a[0])<float(b[0]))
+	return RailClip.parts(line,0.0,gaps)
+
+
+func _paint_rail_portals(canvas: CanvasItem,road: Dictionary,line: PackedVector2Array,width: float) -> void:
+	var config: Dictionary=road.get("railTunnel",{})
+	if line.size()<2:return
+	var art=preload("res://scripts/world/coast_tunnel_terrain.gd")
+	for record in road.get("railTunnels",[]):
+		var forward: bool=float(record.b)>float(record.a)
+		_rail_portal_at(canvas,line,float(record.a),not forward,width,not bool(record.access))
+		if record.mode=="through":_rail_portal_at(canvas,line,float(record.b),forward,width,false)
+	if config.is_empty():return
+	for first in [true,false]:
+		if not bool(config.get("start" if first else "end",false)):continue
+		var path:=line.duplicate()
+		if not first:path.reverse()
+		var remain:=12.0*PPM
+		for i in range(1,path.size()):
+			var span:=path[i-1].distance_to(path[i])
+			if span<.001:continue
+			if span>=remain:
+				var direction: Vector2=(path[i]-path[i-1]).normalized()
+				var mouth: Vector2=path[i-1]+direction*remain
+				art.draw_rail_preview_portal(canvas,mouth,direction,width*.5,bool(config.get("blocked",false)))
+				break
+			remain-=span
+
+func _rail_portal_at(canvas: CanvasItem,line: PackedVector2Array,fraction: float,outside_forward: bool,width: float,blocked: bool) -> void:
+	var remaining:=_rail_length(line)*PPM*fraction
+	for i in range(1,line.size()):
+		var span:=line[i-1].distance_to(line[i])
+		if span<.001:continue
+		if span>=remaining or i==line.size()-1:
+			var direction: Vector2=(line[i]-line[i-1]).normalized()
+			var at: Vector2=line[i-1]+direction*clampf(remaining,0.0,span)
+			preload("res://scripts/world/coast_tunnel_terrain.gd").draw_rail_preview_portal(canvas,at,direction if outside_forward else -direction,width*.5,blocked)
+			return
+		remaining-=span
