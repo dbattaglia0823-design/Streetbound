@@ -5,6 +5,10 @@ const ObjectiveLayer=preload("res://scripts/world/objective_road_layer.gd")
 ## collection and real road-route planner, rather than custom teleport jobs.
 const Rules = preload("res://scripts/world/driving_contract_rules.gd")
 const PPM := 20.0
+const RobberySession=preload("res://scripts/robbery/robbery_session.gd")
+const RobberyPopup=preload("res://scripts/robbery/robbery_popup.gd")
+var robbery_popup: CanvasLayer
+var loot_fraction:=1.0
 const HudStyle = preload("res://scripts/ui/driving_hud.gd")
 var player: VehicleController2D
 var world: Node2D
@@ -302,6 +306,7 @@ func try_start(source: Dictionary, authored_offer: Dictionary = {}, crew_ids: Ar
 	offer_settings = authored_offer.duplicate(true)
 	mission_crew = crew_ids.duplicate()
 	stage = "robbery" if kind == "robbery" else "delivery"
+	loot_fraction=1.0
 	robbery_progress = 0.0
 	early_finish_requested = false
 	started_car_id = str(economy.active_id)
@@ -321,6 +326,10 @@ func _clear_route() -> void:
 		guide.call("clear_destination")
 
 func _end(message: String) -> void:
+	if is_instance_valid(robbery_popup):
+		robbery_popup.call("cancel")
+		robbery_popup=null
+	loot_fraction=1.0
 	if is_instance_valid(player):
 		player.clear_mission_payload()
 	_clear_route()
@@ -352,6 +361,7 @@ func abandon() -> void:
 		_end("CONTRACT ABANDONED")
 
 func _exit_tree() -> void:
+	if is_instance_valid(robbery_popup):robbery_popup.call("cancel")
 	if is_instance_valid(player) and not active.is_empty():
 		player.clear_mission_payload()
 
@@ -364,7 +374,7 @@ func _complete() -> void:
 		return
 	var kind := str(active.get("properties",{}).get("contract_kind","courier"))
 	var event_key := str(marker_source.get("world_id")) + "::" + str(active.get("id",""))
-	var payout: Dictionary = economy.call("record_driving_contract",run_token, event_key, kind, offer_settings,mission_crew)
+	var payout: Dictionary = economy.call("record_driving_contract",run_token, event_key, kind, offer_settings,mission_crew,1,loot_fraction)
 	if str(payout.get("result","")) == "completed":
 		var result_text := "JOB COMPLETE / +%s / +%d DRIVER XP / +%d STREET REP" % [
 			economy.dollars(int(payout.get("cash",0))), int(payout.get("player_xp",0)),
@@ -377,6 +387,48 @@ func _complete() -> void:
 		_end(result_text)
 	else:
 		_end("JOB NOT PAID / " + str(payout.get("result","save_failed")))
+
+func _open_robbery() -> void:
+	if is_instance_valid(robbery_popup):return
+	var popup: CanvasLayer=RobberyPopup.new()
+	robbery_popup=popup
+	add_child(popup)
+	popup.connect("finished",Callable(self,"_finish_robbery"))
+	var crew_factor:=float(_crew_quote(offer_settings).get("hold_factor",1.0))
+	if not bool(popup.call("start",offer_settings,_robbery_cash(offer_settings),hash(run_token),crew_factor,str(robbery_target.get("name","Robbery")))):
+		_end("ROBBERY FAILED / MINIGAME UNAVAILABLE")
+		return
+	stage="minigame"
+
+func _finish_robbery(fraction: float, elapsed: float) -> void:
+	robbery_popup=null
+	if active.is_empty() or stage!="minigame":return
+	remaining_seconds-=maxf(0.0,elapsed)
+	if remaining_seconds<=0.0:
+		_end("CONTRACT FAILED / TIME EXPIRED")
+		return
+	if fraction<=0.0:
+		_end("ROBBERY FAILED / NO LOOT")
+		return
+	loot_fraction=clampf(fraction,0.0,1.0)
+	_begin_robbery_delivery()
+
+func _begin_robbery_delivery() -> void:
+	var payload:=Rules.robbery_payload(offer_settings)
+	if payload!=Vector2i.ZERO and not player.load_mission_payload(payload.x,float(payload.y)):
+		_end("ROBBERY FAILED / VEHICLE CAPACITY")
+		return
+	var next_heat:=Rules.configured_wanted("robbery",offer_settings)
+	if next_heat>0 and not bool(police.call("start_pursuit",next_heat)):
+		_end("ROBBERY FAILED / NO POLICE ROUTE")
+		return
+	stage="delivery"
+	var guide:=_waypoints()
+	if is_instance_valid(guide):
+		guide.call("set_destination",Vector2(float(destination.x),float(destination.y)),
+			str(destination.get("name","Getaway dropoff")),ObjectiveLayer.marker_layer(destination))
+	notice="LOOT %s / EVADE POLICE"%economy.dollars(floori(float(_robbery_cash(offer_settings))*loot_fraction))
+	notice_seconds=4.0
 
 func _physics_process(dt: float) -> void:
 	if active.is_empty() or not is_instance_valid(player):
@@ -406,6 +458,9 @@ func _physics_process(dt: float) -> void:
 		var robbery_distance := player.global_position.distance_to(robbery_pos) / PPM
 		if ObjectiveLayer.matches(player,ObjectiveLayer.marker_layer(robbery_target)) and Rules.arrived(robbery_distance,player.linear_velocity.length(),
 				Rules.configured_arrival_radius(offer_settings)):
+			if RobberySession.supports(offer_settings):
+				_open_robbery()
+				return
 			robbery_progress += dt
 		else:
 			robbery_progress = 0.0
@@ -415,23 +470,7 @@ func _physics_process(dt: float) -> void:
 			if not lower.is_empty():
 				offer_settings = Rules.with_robbery_risk(offer_settings,lower)
 		if robbery_progress >= _robbery_hold(offer_settings):
-			# Crew action happens inside the building; the player remains
-			# inside the getaway vehicle throughout the timed handoff.
-			var payload := Rules.robbery_payload(offer_settings)
-			if payload != Vector2i.ZERO and not player.load_mission_payload(payload.x,float(payload.y)):
-				_end("ROBBERY FAILED / VEHICLE CAPACITY")
-				return
-			var next_heat := Rules.configured_wanted("robbery",offer_settings)
-			if next_heat > 0 and not bool(police.call("start_pursuit",next_heat)):
-				_end("ROBBERY FAILED / NO POLICE ROUTE")
-				return
-			stage = "delivery"
-			var guide := _waypoints()
-			if is_instance_valid(guide):
-				guide.call("set_destination",Vector2(float(destination.x),float(destination.y)),
-					str(destination.get("name","Getaway dropoff")),ObjectiveLayer.marker_layer(destination))
-			notice = "CREW ON BOARD / EVADE POLICE"
-			notice_seconds = 4.0
+			_begin_robbery_delivery()
 		return
 	var dist_m := player.global_position.distance_to(
 		Vector2(float(destination.x),float(destination.y)) * PPM) / PPM
@@ -454,7 +493,10 @@ func _process(dt: float) -> void:
 	robbery_meter.visible = show_robbery
 	robbery_status.visible = show_robbery
 	early_finish_button.visible = false
-	if show_robbery:
+	if show_robbery and RobberySession.supports(offer_settings):
+		robbery_meter.visible=false
+		robbery_status.text="STOP AT TARGET TO START INTERACTIVE ROBBERY"
+	elif show_robbery:
 		var required := _robbery_hold(offer_settings)
 		robbery_meter.value = clampf(robbery_progress / required * 100.0,0.0,100.0)
 		robbery_status.text = "CREW PROGRESS / %.1fs of %.0fs" % [robbery_progress,required]
@@ -480,13 +522,15 @@ func _process(dt: float) -> void:
 	var kind := str(active.get("properties",{}).get("contract_kind","courier"))
 	var dist_m := player.global_position.distance_to(
 		Vector2(float(destination.x),float(destination.y)) * PPM) / PPM
-	var objective := "WAIT FOR CREW %ds" % maxi(0,ceili(_robbery_hold(offer_settings)-robbery_progress)) if stage=="robbery" else \
+	var objective := ("STOP TO BEGIN ROBBERY" if RobberySession.supports(offer_settings) else "WAIT FOR CREW %ds" % maxi(0,ceili(_robbery_hold(offer_settings)-robbery_progress))) if stage=="robbery" else \
 		("EVADE POLICE & DELIVER" if Rules.configured_wanted(kind,offer_settings) > 0 else "DELIVER")
 	if stage=="robbery":
 		dist_m = player.global_position.distance_to(
 			Vector2(float(robbery_target.x),float(robbery_target.y)) * PPM) / PPM
 	var distance := "%.1f MI" % (dist_m/1609.344) if dist_m>=160.9344 else "%d FT" % roundi(dist_m*3.28084)
 	readout.text = "%s\n%s  /  %s LEFT" % [objective,distance,Rules.timer_text(ceili(remaining_seconds))]
+	if stage=="delivery" and kind=="robbery" and RobberySession.supports(offer_settings):
+		readout.text += "\nUNSECURED LOOT %s / %d%%"%[economy.dollars(floori(float(_robbery_cash(offer_settings))*loot_fraction)),roundi(loot_fraction*100.0)]
 	if stage == "delivery" and player.mission_payload_mass_kg() > 0.0:
 		readout.text += "\nCREW %d / CARGO %.0f KG / +%.0f KG LOAD" % [player.mission_passengers,player.mission_cargo_kg,player.mission_payload_mass_kg()]
 	if notice_seconds > 0.0:
