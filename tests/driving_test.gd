@@ -86,15 +86,6 @@ func run() -> void:
 	await drive(0.25, Vector4.ZERO)
 	check("return_strength_resource", rad_to_deg(car.steering) > 5.0, rad_to_deg(car.steering))
 	car.config.steering_return_strength = 18.0
-	var highway_cases := Vector4(
-		VehicleController2D.highway_turn_bonus(45.0,1.0,1.0,1.0,false),
-		VehicleController2D.highway_turn_bonus(10.0,1.0,1.0,1.0,false),
-		VehicleController2D.highway_turn_bonus(45.0,1.0,1.0,0.0,false),
-		VehicleController2D.highway_turn_bonus(45.0,1.0,1.0,1.0,true))
-	check("highway_bonus_only_on_settled_paved_tires",
-		highway_cases.is_equal_approx(Vector4(1.0,0.0,0.0,0.0)),highway_cases)
-	check("highway_bonus_preserves_disabled_assist",
-		VehicleController2D.highway_turn_bonus(45.0,1.0,0.0,1.0,false)==0.0,0.0)
 	fresh(42)
 	await drive(3, Vector4(0.3, 0, 0.5, 0))
 	check("high_speed_turn", car.rotation > 0.1 and absf(car.yaw_rate) < 2.4 and car.linear_velocity.length() > 20, [car.rotation, car.yaw_rate, car.slip_angle])

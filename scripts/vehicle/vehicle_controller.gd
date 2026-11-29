@@ -794,7 +794,7 @@ func step_vehicle(dt: float, controls: Vector4) -> void:
 	var steering_authority := maxf(arcade, brake_authority * stopping_input * 0.85)
 	if steering_authority > 0.0:
 		var arcade_yaw_limit := minf(1.9+0.30*city_turn, config.arcade_cornering_accel * surface_grip * \
-			brake_turn * (1.0 + race_stability * 0.13 + .25*highway_turn) / maxf(speed, 4.0))
+			brake_turn * (1.0 + race_stability * 0.13 + .15*highway_turn) / maxf(speed, 4.0))
 		var desired_yaw := clampf(kinematic_yaw, -arcade_yaw_limit, arcade_yaw_limit)
 		# Faster normal turn-in; blend gently back to grip driving after a slide.
 		var yaw_response := lerpf(15.0, 3.5, breakaway)
@@ -833,9 +833,13 @@ func step_vehicle(dt: float, controls: Vector4) -> void:
 		# Scrub lateral velocity with a bounded, opposing tire force. Unlike
 		# rotating the velocity vector, this costs lateral kinetic energy and
 		# cannot convert a sideways slide into a full-speed launch along the nose.
-		var extra_grip := maxf(0.0, config.arcade_cornering_accel * surface_grip*(1.0+.20*highway_turn) - absf(front_force + rear_force) / mass)
+		# Match the increased highway yaw authority with sufficient lateral
+		# tire correction. Otherwise sustained partial steering builds slip
+		# even when the rear tires remain planted. This is dissipative only
+		# and the highway term fades out during slides or on loose surfaces.
+		var extra_grip := maxf(0.0, config.arcade_cornering_accel * surface_grip*(1.0+.40*highway_turn) - absf(front_force + rear_force) / mass)
 		var correction := absf(new_lateral) * (1.0 - exp(-config.arcade_lateral_grip * \
-			(1.0 + race_stability * 0.15) * arcade * dt))
+			(1.0 + race_stability * 0.15 + .45*highway_turn) * arcade * dt))
 		new_lateral = move_toward(new_lateral, 0.0, minf(correction, extra_grip * arcade * dt))
 	linear_velocity = loose_surface_slide_drag(surface,forward * new_long + right * new_lateral,maxf(absf(lateral_speed),absf(new_lateral)),dt)
 	rotation += yaw_rate * dt
