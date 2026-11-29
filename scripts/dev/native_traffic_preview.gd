@@ -241,6 +241,10 @@ static func _junctions(roads: Array) -> Array:
 			var rb: Dictionary=roads[int(arms[1].road)]
 			var dot := Vector2(arms[0].direction).dot(Vector2(arms[1].direction))
 			continuous_bend=dot>=-.94 and dot<=.45 and absf(float(ra.width)-float(rb.width))<.1 and int(ra.lanes)==int(rb.lanes) and flat_surface(ra) and flat_surface(rb) and ra.get("junctionStyle","rounded")!="square" and rb.get("junctionStyle","rounded")!="square" and ra.get("junctionStart" if int(arms[0].side)>0 else "junctionEnd","auto")!="square" and rb.get("junctionStart" if int(arms[1].side)>0 else "junctionEnd","auto")!="square" and minf(float(arms[0].available),float(arms[1].available))>=float(ra.width)*1.15
+		var common_bend_cap:=INF
+		if continuous_bend:
+			for arm in arms:
+				common_bend_cap=minf(common_bend_cap,minf(float(arm.available)*.70,float(roads[int(arm.road)]._stations[-1])*.46))
 		var mouth:=PackedVector2Array()
 		for arm in arms:
 			var clearance:=float(arm.width)*.5+6
@@ -254,7 +258,7 @@ static func _junctions(roads: Array) -> Array:
 			var road: Dictionary=roads[int(arm.road)]
 			var setback:=minf(60 if lane_transition else 40,minf(clearance,float(arm.available)*.7))
 			# Opposite bends on a short connector must never consume the same pavement.
-			if continuous_bend:setback=minf(setback,float(road._stations[-1])*.46)
+			if continuous_bend:setback=minf(setback,common_bend_cap)
 			arm.station=float(arm.origin)+int(arm.side)*setback
 			var p:=_sample(road,float(arm.station))
 			var direction:=(_sample(road,float(arm.station)+int(arm.side)*.4)-_sample(road,float(arm.station)-int(arm.side)*.4)).normalized()

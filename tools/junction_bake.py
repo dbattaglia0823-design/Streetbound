@@ -361,6 +361,7 @@ def build_junctions(roads,nodes,segments,grid,allow_footprint_joins=False):
         if len(arms)==2 and dot<-.94 and abs(arms[0]['width']-arms[1]['width'])<.1 and not lane_transition and not minor:
             if distance(sample(roads[arms[0]['road']],arms[0]['origin_station']),sample(roads[arms[1]['road']],arms[1]['origin_station']))<.12:
                 continue  # genuinely coincident straight ends need no patch
+        common_bend_cap=min((min(a['available']*.70,roads[a['road']]['_stations'][-1]*.46) for a in arms),default=0.0) if continuous_bend else 0.0
         for arm in arms:
             clearance=1.0 if minor else base
             if continuous_bend:clearance=max(clearance,arm['width']*1.25+4)
@@ -380,7 +381,7 @@ def build_junctions(roads,nodes,segments,grid,allow_footprint_joins=False):
                 clearance=max(clearance,18+8*difference)
             arm['setback']=min(60 if lane_transition else 40,clearance,arm['available']*.70)
             road=roads[arm['road']]
-            if continuous_bend:arm['setback']=min(arm['setback'],road['_stations'][-1]*.46)
+            if continuous_bend:arm['setback']=min(arm['setback'],common_bend_cap)
             arm['station']=max(0,min(road['_stations'][-1],arm['origin_station']+arm['side']*arm['setback']))
             arm['p']=sample(road,arm['station'])
             arm['direction']=unit(sample(road,arm['station']-arm['side']*.4),sample(road,arm['station']+arm['side']*.4))
