@@ -1,6 +1,17 @@
 extends "res://tests/driving_test.gd"
 ## Compare the stock racing tune to the previous setup at the same speed/input.
 func run() -> void:
+	# Candidate-specific checks belong here, not in the shared harness used
+	# to compare handbrake behavior against an older controller from main.
+	var highway_cases := Vector4(
+		VehicleController2D.highway_turn_bonus(45.0,1.0,1.0,1.0,false),
+		VehicleController2D.highway_turn_bonus(10.0,1.0,1.0,1.0,false),
+		VehicleController2D.highway_turn_bonus(45.0,1.0,1.0,0.0,false),
+		VehicleController2D.highway_turn_bonus(45.0,1.0,1.0,1.0,true))
+	check("highway_bonus_only_on_settled_paved_tires",
+		highway_cases.is_equal_approx(Vector4(1.0,0.0,0.0,0.0)),highway_cases)
+	check("highway_bonus_preserves_disabled_assist",
+		VehicleController2D.highway_turn_bonus(45.0,1.0,0.0,1.0,false)==0.0,0.0)
 	car = Vehicle.instantiate()
 	root.add_child(car)
 	car.set_physics_process(false)

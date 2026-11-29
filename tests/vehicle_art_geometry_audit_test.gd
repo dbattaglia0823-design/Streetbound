@@ -39,19 +39,21 @@ func run() -> void:
 		var alpha_bounds: Rect2i = Catalog.alpha_bounds(image)
 		var body: Rect2 = rig.visible_bounds
 		var points: Array[Vector2] = rig._base_points
+		var profile: VehicleAppearanceProfile = rig.appearance
 		var expected := Vector2(float(entry.width_m), float(entry.length_m)) * Catalog.PPM
 		var valid: bool = body.has_area() and \
 			absf(body.size.x - expected.x) < expected.x * 0.17 and \
 			absf(body.size.y - expected.y) < expected.y * 0.17 and \
 			alpha_bounds.size.x > 10 and alpha_bounds.size.y > 10 and \
-			points.size() == 4 and rig.tire_size.x > 4.0 and rig.tire_size.y > 8.0
+			points.size() == 4 and rig.tire_size.x > 4.0 and rig.tire_size.y > 8.0 and profile.exact_wheel_anchors
 		if points.size() == 4 and body.has_area():
 			var axle_gap := (points[2].y + points[3].y - points[0].y - points[1].y) * 0.5
 			valid = valid and axle_gap > expected.y * 0.35 and \
 				axle_gap < expected.y * 0.85 and \
 				points[0].x < points[1].x and points[2].x < points[3].x
-			for hub in points:
-				valid = valid and body.grow(2.0).has_point(hub)
+			var uv: Array[Vector2]=[profile.front_left_uv,profile.front_right_uv,profile.rear_left_uv,profile.rear_right_uv]
+			for i in 4:
+				valid = valid and body.grow(2.0).has_point(points[i]) and points[i].distance_to(body.position+body.size*uv[i])<.01
 		if not valid:
 			shape_alerts.append(id + " silhouette=" + str(body.size) +
 				" expected=" + str(expected) + " hubs=" + str(points))

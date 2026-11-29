@@ -10,6 +10,9 @@ extends Resource
 @export var sprite_offset := Vector2.ZERO
 
 @export_group("Axle centers in silhouette UV")
+## Catalog-calibrated centers are already inset; legacy profiles keep their
+## original track scaling for manually authored vehicle scenes.
+@export var exact_wheel_anchors := false
 @export var front_left_uv := Vector2(0.04, 0.255)
 @export var front_right_uv := Vector2(0.96, 0.255)
 @export var rear_left_uv := Vector2(0.04, 0.755)
