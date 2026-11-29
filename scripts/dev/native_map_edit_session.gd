@@ -300,6 +300,49 @@ func _terrain_point_allowed(p: Vector2, source: Dictionary = {}) -> bool:
 	if record.is_empty() or not p.is_finite():return false
 	return p.x>=-TERRAIN_OVERHANG_M and p.y>=-TERRAIN_OVERHANG_M and p.x<=float(record.world.width)+TERRAIN_OVERHANG_M and p.y<=float(record.world.height)+TERRAIN_OVERHANG_M
 
+## Boundary tunnels have an entrance inside the map and end underground
+## at its edge. The compiler still receives only in-bounds road points.
+static func edge_tunnel_profile(road: Dictionary, extent: Vector2, repair: bool=false) -> Dictionary:
+	var points: Array=road.get("points",[])
+	if points.size()<2 or road.get("roadClass","") in ["railway","onramp"] or str(road.get("surface","")) not in ["asphalt","concrete"] or road.has("jump") or road.has("autoGuardrails"):return {}
+	var first:=Vector2(float(points[0].x),float(points[0].y))
+	var last:=Vector2(float(points[-1].x),float(points[-1].y))
+	if not first.is_finite() or not last.is_finite():return {}
+	var first_inside:=first==first.clamp(Vector2.ZERO,extent)
+	var last_inside:=last==last.clamp(Vector2.ZERO,extent)
+	var first_edge:=first_inside and (first.x<=.01 or first.y<=.01 or extent.x-first.x<=.01 or extent.y-first.y<=.01)
+	var last_edge:=last_inside and (last.x<=.01 or last.y<=.01 or extent.x-last.x<=.01 or extent.y-last.y<=.01)
+	var reverse:=((not first_inside and last_inside) if repair else (first_edge and last_inside and not last_edge))
+	if repair:
+		if first_inside==last_inside:return {}
+	else:
+		if not (first_inside and last_inside) or first_edge==last_edge:return {}
+		# Ordinary curved roads should not silently lose their control points.
+		if points.size()!=2:return {}
+	var entrance:=last if reverse else first
+	var exterior:=first if reverse else last
+	var delta:=exterior-entrance
+	if delta.length_squared()<1.0:return {}
+	var t:=1.0
+	for axis in 2:
+		if delta[axis]>0.0:t=minf(t,(extent[axis]-entrance[axis])/delta[axis])
+		elif delta[axis]<0.0:t=minf(t,-entrance[axis]/delta[axis])
+	var edge: Vector2=(entrance+delta*clampf(t,0.0,1.0)).clamp(Vector2.ZERO,extent)
+	# Reserve 0.1 m against float/JSON roundoff at the 50 m grade limit.
+	# Recovery may move the entrance inward; ordinary authoring never does.
+	if entrance.distance_to(edge)<50.1:
+		if not repair:return {"error":"An edge tunnel needs at least 50.1 m of approach inside the map."}
+		entrance=edge-delta.normalized()*50.1
+		if entrance!=entrance.clamp(Vector2.ZERO,extent):return {}
+	var result:=road.duplicate(true)
+	var a:=edge if reverse else entrance
+	var b:=entrance if reverse else edge
+	result.points=[{"x":a.x,"y":a.y},{"x":b.x,"y":b.y}]
+	result.elevation={"start_layer":-1 if reverse else 0,"end_layer":0 if reverse else -1}
+	if not Elevation.authoring_error(result).is_empty():return {}
+	return {"road":result}
+
+
 func _in_bounds(p: Vector2, source: Dictionary = {}) -> bool:
 	var record: Dictionary = source if not source.is_empty() else doc
 	if record.is_empty():
@@ -1343,7 +1386,7 @@ func set_road_structure(identity: String, kind: String) -> bool:
 	for i in next.roads.size():
 		var road: Dictionary=next.roads[i]
 		if str(road.id)!=identity:continue
-		var result: Dictionary
+		var result: Dictionary={}
 		# A road ending at an already-authored underground area or deck is
 		# an automatic approach rather than a second isolated full tunnel.
 		var target_layer:= -1 if kind=="tunnel" else 1
@@ -1359,7 +1402,10 @@ func set_road_structure(identity: String, kind: String) -> bool:
 						if Vector2(p.x,p.y).distance_to(Vector2(q.x,q.y))<=.12:endpoints[end]=target_layer
 		if endpoints[0]!=0 or endpoints[1]!=0:
 			result=Elevation.connected_structure_profile(road,endpoints[0],endpoints[1])
-		else:result=Elevation.structure_profile(road,kind)
+		else:
+			if kind=="tunnel" and not road.has("elevation") and doc.get("customMap",false):
+				result=edge_tunnel_profile(road,Vector2(float(doc.world.width),float(doc.world.height)))
+			if result.is_empty():result=Elevation.structure_profile(road,kind)
 		if result.has("error"):
 			last_error=str(result.error)
 			return false

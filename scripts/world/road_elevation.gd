@@ -349,6 +349,8 @@ static func whole_grade_profile(road: Dictionary, deck_layer: int) -> Dictionary
 		if first_length<110.0:
 			return {"error":"A tunnel or overpass needs at least 110 m for both ramps and the interior road."}
 		first_ramp=minf(75.0,(first_length-10.0)*.5)
+		# Reserve a small numerical margin where the 4 m covered minimum allows it.
+		first_ramp=minf((first_length-4.1)*.5,maxf(50.02,first_ramp))
 		last_ramp=first_ramp
 	var entry:=start.lerp(Vector2(points[1].x,points[1].y),first_ramp/first_length)
 	var exit:=finish.lerp(Vector2(points[-2].x,points[-2].y),last_ramp/last_length)

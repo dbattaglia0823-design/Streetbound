@@ -71,13 +71,13 @@ func _ready() -> void:
 func _resume_custom_map(file: String) -> void:
 	if not is_instance_valid(native_world_editor) or not native_world_editor.active:
 		return
-	var doc := Library.load_map(file) if file.get_file()==file and file.ends_with(".world.json") else {}
-	var validator := Session.new()
-	if not bool(doc.get("customMap",false)) or not validator._valid_source(doc):
-		native_world_editor._notice("Previous custom map is missing or invalid. Morrow Coast remains open.")
-		return
 	var where: Vector2 = native_world_editor.editor_camera.global_position
-	native_world_editor.map_switcher.activate(native_world_editor,doc,file)
+	var recovery: Dictionary=native_world_editor.map_switcher.recover_source(file)
+	if recovery.doc.is_empty():
+		native_world_editor._notice(str(recovery.message))
+		return
+	if not native_world_editor.map_switcher.open_saved(native_world_editor,file):return
+	var doc: Dictionary=native_world_editor.authoring.doc
 	# Map activation fits the entire map; restore the user's pre-drive editor view.
 	native_world_editor.editor_camera.global_position = where
 	native_world_editor._update_view(true)
@@ -85,6 +85,9 @@ func _resume_custom_map(file: String) -> void:
 	var reason: String=str(get_tree().get_meta("streetbound_test_drive_error",""))
 	if not reason.is_empty():
 		get_tree().remove_meta("streetbound_test_drive_error")
+	if not str(recovery.message).is_empty():
+		native_world_editor._notice(str(recovery.message))
+	elif not reason.is_empty():
 		native_world_editor._notice("Test Drive could not start: "+reason)
 	else:
 		native_world_editor._notice("Returned from full-game Test Drive. Continue editing "+str(doc.name)+".")
