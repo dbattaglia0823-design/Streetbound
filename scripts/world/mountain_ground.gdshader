@@ -82,6 +82,45 @@ float grass_tuft(vec2 point_m) {
 	return step(0.48, hash21(index + vec2(29.0, 13.0))) * max(left_blade, right_blade);
 }
 
+// Paving is a separate flat material, not a color tint over organic relief.
+// World-space aggregate, surface wear and expansion joints are independent
+// of both the procedural hill noise and the authored/baked height fields.
+vec3 paved_surface(vec2 at, int kind, vec3 paint) {
+    bool asphalt = kind==16;
+    vec3 base = asphalt ? vec3(.265,.281,.295) : vec3(.655,.651,.620);
+    // Low-amplitude changes in binder/cement and aggregate distribution.
+    float wear = field_noise(at*.12+vec2(43.7,11.2));
+    float mottling = field_noise(at*.72+vec2(6.1,39.7));
+    vec2 grain_coord = at*15.0;
+    vec2 micro_coord = at*32.0;
+    float aggregate = (field_noise(grain_coord)-.5)*detail_fade(grain_coord);
+    float micro_grain = (hash21(floor(micro_coord))-.5)*detail_fade(micro_coord);
+    float repair = smoothstep(.78,.92,field_noise(at*.055+vec2(29.1,5.9)));
+    vec3 pavement = base*(1.0+(wear-.5)*.12+(mottling-.5)*.075);
+    pavement += vec3(aggregate*(asphalt?.105:.065)+micro_grain*(asphalt?.055:.035));
+    pavement *= 1.0-repair*(asphalt?.10:.045);
+    if (!asphalt) {
+        // Four-metre concrete slabs, narrow expansion joints and restrained
+        // slab-to-slab color variation. Screen-filter the seams at low zoom.
+        vec2 slabs = at/4.0;
+        vec2 edge = min(fract(slabs),1.0-fract(slabs));
+        float seam_distance = min(edge.x,edge.y)*4.0;
+        float aa = max(.006,length(fwidth(at))*.65);
+        float seam = (1.0-smoothstep(.010,.027+aa,seam_distance))*detail_fade(slabs);
+        float slab_tone = (hash21(floor(slabs)+vec2(19.0,4.0))-.5)*.055;
+        pavement += vec3(slab_tone*detail_fade(slabs));
+        pavement *= 1.0-seam*.30;
+        float edge_light = (1.0-smoothstep(.015,.052+aa,abs(seam_distance-.055)))*detail_fade(slabs);
+        pavement += vec3(edge_light*.013);
+    }
+    // Preserve minor authored brightness variation, but never inherit green
+    // grass chroma or procedural terrain shadows. Building shadows are a
+    // separate world-art pass and remain unchanged.
+    float luma = dot(paint,vec3(.2126,.7152,.0722));
+    float tint = clamp(luma/(asphalt?.45:.66),.80,1.20);
+    return clamp(pavement*mix(1.0,tint,.16),vec3(0.0),vec3(1.0));
+}
+
 void vertex() {
 	world_m = (MODEL_MATRIX * vec4(VERTEX, 0.0, 1.0)).xy / 20.0;
 }
@@ -97,6 +136,12 @@ void fragment() {
     if (UV.x >= 1.5) {
         int kind = int(round(UV.x));
         vec3 paint = COLOR.rgb;
+        if (kind==11 || kind==16) {
+            vec3 pavement = paved_surface(world_m,kind,paint);
+            vec3 flat_base = kind==16 ? vec3(.265,.281,.295) : vec3(.655,.651,.620);
+            COLOR.rgb = mix(flat_base,pavement,clamp(terrain_detail,0.0,1.0));
+            COLOR.a = 1.0;
+        } else {
         float broad = field_noise(world_m * 0.027);
         float medium = field_noise(world_m * 0.16);
         float fine_visibility = 1.0-smoothstep(0.45,1.25,length(fwidth(world_m*4.0)));
@@ -188,10 +233,6 @@ void fragment() {
             ground = mix(ground,vec3(.28,.37,.17),rows*.48);
             ground += grit*.07+micro*.035;
             ground += vec3(.045,.06,.025)*relief_grain*rows;
-        } else if (kind==11) {
-            // Concrete/compacted urban ground; roads keep their own material.
-            ground = mix(vec3(.47,.47,.41),vec3(.59,.58,.51),broad);
-            ground += (medium-.5)*.065+grit*.10+micro*.05+relief_grain*.04;
         } else if (kind==13 || kind==14) {
             ground = kind==13 ? mix(vec3(.35,.25,.16),vec3(.52,.39,.25),broad)
                              : mix(vec3(.39,.39,.35),vec3(.57,.55,.47),broad);
@@ -235,11 +276,6 @@ void fragment() {
         } else if (kind==10) {
             ground += vec3(.037,.048,.016)*relief_light;
             ground -= vec3(.035,.025,.012)*patches;
-        } else if (kind==11) {
-            float hairline = (1.0-smoothstep(.013,.045,abs(relief_value-.5)))*surface_visible;
-            ground += vec3(.041,.042,.037)*relief_light;
-            ground -= vec3(.047,.046,.039)*hairline*smoothstep(.61,.86,medium);
-            ground -= vec3(.038,.034,.025)*patches;
         } else if (kind==13 || kind==14) {
             ground += vec3(.076,.062,.045)*relief_light;
             ground -= vec3(.052,.044,.032)*patches;
@@ -252,7 +288,6 @@ void fragment() {
         else if(water) reference=vec3(.51,.71,.71);
         else if(foam) reference=vec3(.78,.85,.79);
         else if(kind==10) reference=vec3(.71,.74,.54);
-        else if(kind==11) reference=vec3(.69,.71,.63);
         vec3 tint = clamp(paint/max(reference,vec3(.1)),vec3(.75),vec3(1.25));
         ground *= mix(vec3(1.0),tint,.25);
         // Preserve relief lighting without painting every upland region the same green.
@@ -274,13 +309,12 @@ void fragment() {
         }
         ground *= mix(1.0,.65+field.r*.63+ridge_shade,relief_mask);
         if (!water && !foam && terrain_shadow_strength>0.0) {
-            // Urban paving is mostly flat; fields and beaches remain subtle.
+            // Paving bypasses this natural-terrain branch entirely.
             float amplitude=.70;
             if(kind==4 || kind==5 || kind==15) amplitude=1.45;
             else if(kind==3) amplitude=.96;
             else if(kind==6 || kind==10) amplitude=.24;
             else if(kind==12) amplitude=.58;
-            else if(kind==11) amplitude=.10;
             float local_light=local_hill_light(world_m,amplitude);
             // Keep regional mountain shadows grounded in the baked elevation.
             // Custom maps use a transparent relief texture: local hills still work.
@@ -316,5 +350,6 @@ void fragment() {
             ground*=mix(1.0,lighting,terrain_shadow_strength);
         }
         COLOR.rgb = clamp(mix(paint,ground,clamp(terrain_detail,0.0,1.0)),vec3(0.0),vec3(1.0));
+        }
     }
 }

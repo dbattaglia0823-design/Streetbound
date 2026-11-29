@@ -58,6 +58,13 @@ func run() -> void:
 	check("multiple_terrain_scales", code.contains("0.027") and code.contains("0.16"))
 	check("water_and_beach_materials", code.contains("bool water = kind==7 || kind==8") and
 		code.contains("bool foam = kind==9") and code.contains("kind==6 || kind==12"))
+	var Ground=preload("res://scripts/world/coast_chunk.gd")
+	check("asphalt_and_city_have_distinct_material_tags",Ground.terrain_uvs(4,"asphalt")[0].x==16.0 and Ground.terrain_uvs(4,"city")[0].x==11.0 and Ground.terrain_uvs(4,"grass")[0].x==2.0)
+	var paved_start:=code.find("vec3 paved_surface(")
+	var paved_end:=code.find("void vertex()",paved_start)
+	var paved_code:=code.substr(paved_start,paved_end-paved_start)
+	check("pavement_has_independent_aggregate_and_concrete_joints",paved_start>=0 and paved_end>paved_start and paved_code.contains("grain_coord") and paved_code.contains("slabs = at/4.0") and paved_code.contains("bool asphalt = kind==16"))
+	check("paving_bypasses_organic_height_and_shadows",code.contains("if (kind==11 || kind==16)") and code.contains("COLOR.a = 1.0;\n        } else {") and not paved_code.contains("texture(relief") and not paved_code.contains("authored_height") and not paved_code.contains("local_hill_light") and not paved_code.contains("grass_tuft"))
 	check("mountain_relief_preserved", code.contains("texture(relief") and code.contains("relief_mask"))
 	check("blade_shading_present", code.contains("grass_tuft"))
 	check("terrain_directional_hills_and_horizon_shadows",code.contains("hill_gradient") and code.contains("local_hill_light") and code.contains("horizon_occlusion") and code.contains("SUN_DIRECTION") and code.contains("if (!water && !foam"))

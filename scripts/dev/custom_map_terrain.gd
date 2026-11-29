@@ -64,7 +64,7 @@ func update_map(source: Dictionary) -> void:
    canvas.draw.connect(func():canvas.draw_colored_polygon(points,Color.WHITE))
   else:
    var biome: String=region.biome
-   canvas.draw.connect(func():canvas.draw_polygon(points,PackedColorArray([Color(COLORS.get(biome,"#a3b789"))]),Ground.terrain_uvs(points.size(),biome),Ground.terrain_texture()))
+   canvas.draw.connect(func():canvas.draw_polygon(points,PackedColorArray([Ground.PAVED_COLORS.get(biome,Color(COLORS.get(biome,"#a3b789")))]),Ground.terrain_uvs(points.size(),biome),Ground.terrain_texture()))
 
 func shore_field(points: Array,holes: Array) -> Dictionary:
  var bounds:=Rect2(Vector2(points[0].x,points[0].y),Vector2.ZERO)
