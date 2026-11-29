@@ -148,6 +148,9 @@ func _run() -> void:
 	check("legacy_style_ignored_and_factory_config_preserved",not pause.settings_store.values.has("driving_style") and is_equal_approx(stock_assist,player.config.arcade_steering_assist))
 	var prior_feedback := bool(pause.settings_store.get_setting("show_drift_feedback"))
 	pause.drift_feedback_toggle.toggled.emit(not prior_feedback)
+	# ConfigFile.load may retain keys already present in a reused instance.
+	# Inspect a fresh on-disk snapshot, not the legacy fixture object.
+	style_file=ConfigFile.new()
 	check("drift_feedback_applies_and_persists",player.show_drift_feedback==not prior_feedback and style_file.load(pause.settings_store.path)==OK and bool(style_file.get_value("settings","show_drift_feedback",prior_feedback))==not prior_feedback and not style_file.has_section_key("settings","driving_style"))
 	pause.drift_feedback_toggle.toggled.emit(prior_feedback)
 	pause._set_settings_tab("controls")

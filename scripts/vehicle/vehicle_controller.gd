@@ -244,7 +244,7 @@ static func highway_turn_bonus(speed: float, grip: float, assist: float, settled
 static func local_steering_intent(raw: float, prior: float, speed: float, dt: float, analog: bool, sliding: bool) -> float:
 	raw=clampf(raw,-1.0,1.0)
 	if absf(raw)<.02:return 0.0 # Existing wheel centering handles release.
-	if sliding or raw*prior<0.0:return raw # No keyboard ramp across a deliberate reversal.
+	if sliding:return raw # Instant countersteer during a slide; retain planted-road input ramp.
 	var highway:=smoothstep(8.0,42.0,speed)
 	if analog:
 		return signf(raw)*pow(absf(raw),lerpf(1.10,1.45,highway))
