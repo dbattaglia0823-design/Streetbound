@@ -26,6 +26,7 @@ static func terrain_uvs(count: int, kind: String) -> PackedVector2Array:
 	return result
 const GarageGeometry = preload("res://scripts/world/garage_geometry.gd")
 const Scenery = preload("res://scripts/world/coast_scenery.gd")
+const Roads = preload("res://scripts/world/coast_roads.gd")
 const Bridges=preload("res://scripts/world/coast_bridges.gd")
 const MountainGeometry=preload("res://scripts/world/mountain_barrier_geometry.gd")
 const MountainArt=preload("res://scripts/world/coast_mountain_barriers.gd")
@@ -61,7 +62,11 @@ var miniature_detail := false
 ## A single collision-free editor overview reuses this drawing pipeline for
 ## the whole archive. Gameplay chunks keep their normal 192m extent.
 var render_extent_m:=Vector2.ZERO
-var show_terrain:=true
+var terrain_canvas: Node2D
+var show_terrain:=true:
+	set(value):
+		show_terrain=value
+		if is_instance_valid(terrain_canvas):terrain_canvas.visible=value
 var collider_body: StaticBody2D
 var collision_shape_count := 0
 var setup_complete := false
@@ -163,12 +168,20 @@ func setup(owner_world: Node2D, index: Vector2i, data: Dictionary) -> void:
 	for layer in junctions_by_layer:
 		if not layers.has(layer):layers.append(layer)
 	for layer in layers:
+		var default_batches: Array[Dictionary]=[]
+		var ordered_roads: Dictionary={}
+		for batch in batches_by_layer.get(layer,[]):
+			var order:=int(batch.road.get("editor_draw_order",0))
+			if int(layer)==0 and order!=0:
+				if not ordered_roads.has(order):ordered_roads[order]=[]
+				ordered_roads[order].append(batch)
+			else:default_batches.append(batch)
 		for stage in 4:
 			var roads := Node2D.new()
 			roads.set_script(preload("res://scripts/world/coast_roads.gd"))
 			roads.world=world
 			roads.origin_m=origin_m
-			roads.road_batches.assign(batches_by_layer.get(layer,[]))
+			roads.road_batches.assign(batches_by_layer.get(layer,[]) if stage==3 else default_batches)
 			roads.junction_list.assign(junctions_by_layer.get(layer,[]))
 			roads.render_stage=stage
 			roads.miniature_detail=miniature_detail
@@ -181,6 +194,18 @@ func setup(owner_world: Node2D, index: Vector2i, data: Dictionary) -> void:
 				else:
 					deck_art.append(roads)
 			add_child(roads)
+		for order in ordered_roads:
+			var ordered:=Node2D.new()
+			ordered.name="RoadDrawOrder_%s"%str(order)
+			ordered.set_script(Roads)
+			ordered.world=world
+			ordered.origin_m=origin_m
+			ordered.road_batches.assign(ordered_roads[order])
+			ordered.render_stage=4
+			ordered.miniature_detail=miniature_detail
+			ordered.extent_px=(Vector2.ONE*world.chunk_m if render_extent_m==Vector2.ZERO else render_extent_m)*PPM
+			ordered.z_index=Roads.surface_draw_z(int(order),3)
+			add_child(ordered)
 	# Reuse the surface approach geometry in the underground composite so the
 	# route stays visible through the portal as the player's layer changes.
 	var approaches: Array[Dictionary]=[]
@@ -304,7 +329,7 @@ func setup(owner_world: Node2D, index: Vector2i, data: Dictionary) -> void:
 			layer_art.set_script(Scenery)
 			layer_art.prop_list=ordered_props[order]
 			layer_art.origin_m=origin_m
-			layer_art.z_index=6+int(order)
+			layer_art.z_index=Roads.surface_draw_z(int(order),6)
 			add_child(layer_art)
 	# Furnish curb edges in one static draw node per road-bearing chunk.
 	# Lamps, benches and signs follow the real spline and avoid junctions;
@@ -482,6 +507,14 @@ func _ready() -> void:
 		base=base.duplicate() as ShaderMaterial
 		preload("res://scripts/world/authored_height_field.gd").bind_material(base,height_tex,Vector2(world.data.size[0],world.data.size[1]))
 	material = Elevation.masked_material(base,excavation_mask,excavation_bounds) if excavation_mask != null else base
+	# Separate terrain draw list so signed surface layers never disappear behind ground.
+	terrain_canvas=Node2D.new()
+	terrain_canvas.name="TerrainArtwork"
+	terrain_canvas.z_index=-12
+	terrain_canvas.use_parent_material=true
+	terrain_canvas.visible=show_terrain
+	terrain_canvas.draw.connect(_draw_terrain)
+	add_child(terrain_canvas)
 
 func _prop_order(prop: Dictionary) -> int:
 	if prop.kind in ["field","garden","lot","forecourt","start_line","finish_line"]:
@@ -576,14 +609,14 @@ func _rounded(rect: Rect2, color: Color, radius := 12.0) -> void:
 	style.set_corner_radius_all(int(radius))
 	draw_style_box(style, rect)
 
-func _draw() -> void:
+func _draw_terrain() -> void:
 	if not show_terrain:return
 	var extent: Vector2=(Vector2.ONE*world.chunk_m if render_extent_m==Vector2.ZERO else render_extent_m)*PPM
 	var base := PackedVector2Array([Vector2.ZERO,Vector2(extent.x,0),extent,Vector2(0,extent.y)])
-	draw_polygon(base,PackedColorArray([Color("a3b789")]),terrain_uvs(4,"grass"),terrain_texture())
+	terrain_canvas.draw_polygon(base,PackedColorArray([Color("a3b789")]),terrain_uvs(4,"grass"),terrain_texture())
 	for terrain in ground_polys:
 		if terrain.points.size()>=3:
-			draw_polygon(terrain.points,PackedColorArray([terrain.color]),terrain.uvs,terrain_texture())
+			terrain_canvas.draw_polygon(terrain.points,PackedColorArray([terrain.color]),terrain.uvs,terrain_texture())
 	# Decorative strokes are cached with the chunk draw list, never spawned as
 	# nodes or moved each frame. Roads are painted in the later stages.
 	if render_extent_m==Vector2.ZERO and not miniature_detail:_draw_ground_foliage()
@@ -631,16 +664,16 @@ func _draw_ground_foliage() -> void:
 			shade_points.append(p + Vector2(extent * 0.06, -extent * 0.63))
 			shade_colors.append(shade)
 			if rng.randf() < 0.08 and kind not in ["mountain", "highland"]:
-				draw_circle(p + Vector2(3.0, -extent), 2.4,Color(.91,.83,.58,.45))
+				terrain_canvas.draw_circle(p + Vector2(3.0, -extent), 2.4,Color(.91,.83,.58,.45))
 			# Small warm soil breaks and wildflowers make open spaces
 			# legible without additional foliage nodes or collisions.
 			if rng.randf() < (0.23 if kind in ["farmland","field"] else 0.12):
-				draw_circle(p+Vector2(13,14),rng.randf_range(3.0,12.0),
+				terrain_canvas.draw_circle(p+Vector2(13,14),rng.randf_range(3.0,12.0),
 					Color(.43,.34,.23,.10 if kind=="forest" else .19))
 			elif rng.randf() < .045 and kind in ["grass","forest","meadow","city"]:
 				for f in 3:
 					var offset := Vector2.from_angle(float(f)*TAU/3.0)*5.0
-					draw_circle(p+offset,2.2,Color(.79,.78,.63,.58))
+					terrain_canvas.draw_circle(p+offset,2.2,Color(.79,.78,.63,.58))
 	# Same seeded strokes, colors and widths, two draw submissions per tile.
-	if not shade_points.is_empty():DetailBatch.draw(self,shade_points,shade_colors,2.0)
-	if not light_points.is_empty():DetailBatch.draw(self,light_points,light_colors,2.3)
+	if not shade_points.is_empty():DetailBatch.draw(terrain_canvas,shade_points,shade_colors,2.0)
+	if not light_points.is_empty():DetailBatch.draw(terrain_canvas,light_points,light_colors,2.3)

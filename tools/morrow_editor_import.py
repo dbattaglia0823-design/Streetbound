@@ -180,6 +180,7 @@ EDITOR_PROP_STYLES = {
     "parking": ("lot", (38.0, 28.0), False),
     "dock": ("dock", (3.0, 11.0), False),
     "parked_car": ("parked_car", (1.9, 4.6), True),
+    "decorative_vehicle": ("decorative_vehicle", (1.9, 4.6), False),
     "planter": ("planter", (2.8, 2.8), False),
     "garden": ("garden", (8.0, 2.4), False),
     "field": ("field", (90.0, 70.0), False),
@@ -252,6 +253,8 @@ def _authoring_props(doc, width=BASE_WIDTH, height=BASE_HEIGHT):
             asset_size=raw.get("assetSize")
             if not isinstance(asset_size,list) or len(asset_size)!=2 or any(type(v) not in (int,float) or not math.isfinite(v) or not 0<v<=100 for v in asset_size):
                 raise ValueError("Invalid project building footprint")
+        elif type_name == "decorative_vehicle":
+            raise ValueError("Decorative vehicle requires individual vehicle artwork")
         elif game_art:
             if (not isinstance(game_art, str) or not game_art.startswith("game-")
                     or game_art[5:] not in available.get(type_name, set())):

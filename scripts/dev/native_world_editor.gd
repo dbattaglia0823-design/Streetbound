@@ -347,6 +347,7 @@ func _current_asset_library_signature() -> String:
 	var found: Array[String] = []
 	_collect_asset_files("res://assets/Buildings",found)
 	_collect_asset_files("res://assets/Map Building Assets",found)
+	_collect_asset_files("res://assets/Vehicles",found)
 	found.sort()
 	return "|".join(found).sha256_text()
 
@@ -379,6 +380,8 @@ func _scan_asset_library() -> void:
 	# asset catalog and Python source importer.
 	_walk_building_assets("res://assets/Buildings")
 	_walk_building_assets("res://assets/Map Building Assets")
+	_walk_vehicle_assets("res://assets/Vehicles")
+	asset_entries.append({"name":"Parking lot","kind":"parking","category":"parking","texture":null,"project":false})
 	# Built-in art aliases are kept for old source maps, but their previews
 	# now resolve the same individual files as runtime.
 	for item in [["House roof","house","house"],["Coastal house","coastal_house","house"],["Shop / cafe","shop","building"],["Garage / showroom","garage","garage"],["Tree","tree","nature"],["Pine","pine","nature"],["Palm","palm","nature"],["Rock","rock","nature"]]:
@@ -408,6 +411,29 @@ func _walk_building_assets(folder: String) -> void:
 					_register_project_asset(relative,entry.get_basename(),texture,meta,[])
 		entry = directory.get_next()
 	directory.list_dir_end()
+
+
+## Vehicle artwork is indexed by the existing individual files. Only the
+## selected vehicle category loads thumbnails, keeping ordinary map editing light.
+func _walk_vehicle_assets(folder: String) -> void:
+	var directory:=DirAccess.open(folder)
+	if directory==null:return
+	for name in directory.get_directories():
+		if not name.begins_with(".") and name.to_lower()!="sprite sheets" and not directory.is_link(name):
+			_walk_vehicle_assets(folder.path_join(name))
+	for name in directory.get_files():
+		if name.get_extension().to_lower() not in ["png","webp","svg"] or directory.is_link(name):continue
+		var relative:=folder.path_join(name).trim_prefix("res://assets/")
+		if Art.standalone_path(relative).is_empty():continue
+		var category: String="player_vehicles"
+		if relative.begins_with("Vehicles/Police/"):category="police_vehicles"
+		elif relative.begins_with("Vehicles/Traffic Vehicles/"):category="traffic_vehicles"
+		var meta:=Art.vehicle_metadata(relative)
+		var label:=str(meta.get("display_name",folder.get_file()+" "+name.get_basename())) if category=="player_vehicles" else name.get_basename()
+		var size: Array=[float(meta.get("width_m",1.9)),float(meta.get("length_m",4.6))]
+		if category=="traffic_vehicles" and "truck" in name.to_lower():size=[2.5,7.0]
+		asset_entries.append({"name":label,"kind":"decorative_vehicle","category":category,"texture":null,
+			"path":relative,"project":true,"project_id":"project-"+relative.sha256_text().substr(0,24),"region":[],"collision":"none","world_size":size})
 
 
 func _read_asset_metadata(path: String) -> Dictionary:
@@ -511,6 +537,12 @@ func _filter_assets() -> void:
 		if category == 8 and entry.get("region",[]).size()!=4:
 			continue
 		if category == 9 and not workspace_tools.favorite(entry):continue
+		var vehicle_asset: bool=str(entry.category).ends_with("_vehicles")
+		if category==0 and vehicle_asset and keyword.is_empty():continue
+		if category==10 and entry.category!="parking":continue
+		if category==11 and entry.category!="player_vehicles":continue
+		if category==12 and entry.category!="traffic_vehicles":continue
+		if category==13 and entry.category!="police_vehicles":continue
 		var button := Button.new()
 		button.name = "Asset_"+str(count)
 		button.custom_minimum_size = Vector2(98,106)
@@ -526,7 +558,7 @@ func _filter_assets() -> void:
 		tile.offset_right = -5
 		tile.offset_bottom = -5
 		var photo := TextureRect.new()
-		photo.texture = entry.texture
+		photo.texture = Art.vehicle_thumbnail(str(entry.path)) if vehicle_asset else entry.texture
 		photo.custom_minimum_size = Vector2(86,68)
 		photo.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 		photo.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
@@ -1639,6 +1671,9 @@ func _source_click(world_px: Vector2) -> void:
 		var id := ""
 		if kind == "project" and not active_project_asset.is_empty():
 			var texture: Texture2D = active_project_asset.texture
+			if texture==null:texture=Art.project_sprite(str(active_project_asset.path))
+			if texture==null:
+				_notice("Asset artwork could not be loaded.");return
 			var base := Vector2(12,17)
 			match str(active_project_asset.kind):
 				"building": base = Vector2(22,29)
@@ -2836,7 +2871,7 @@ func _refresh_inspector() -> void:
 	var can_layer:=exists and (layer_category in ["regions","roads"] or (layer_category=="props" and layer_kind not in ["sidewalk","guardrail"]))
 	inspector_draw_order.editable=can_layer and not _editing_locked()
 	inspector_draw_order.set_value_no_signal(int(record.get("item",{}).get("drawOrder",0)) if can_layer else 0)
-	draw_order_hint.text=("Higher values draw above roads on the same elevation." if layer_category=="roads" else ("Higher values draw above other terrain." if layer_category=="regions" else "Higher values draw above other scenery.")) if can_layer else "Select one road, scenery asset or terrain region with Select / Edit."
+	draw_order_hint.text=("Higher values draw above roads and scenery on the surface." if layer_category=="roads" else ("Higher values draw above other terrain." if layer_category=="regions" else "Higher values draw above roads and scenery on the surface.")) if can_layer else "Select one road, scenery asset or terrain region with Select / Edit."
 	terrain_transforms.visible=exists and record.category=="regions"
 	# Other objects retain their normal coordinate bounds; only terrain may
 	# have a centre outside the world. Inspector writes still use source validation.

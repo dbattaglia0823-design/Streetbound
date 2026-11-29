@@ -51,6 +51,27 @@ class ProjectAssetTests(unittest.TestCase):
                 image.unlink()
                 with self.assertRaisesRegex(ValueError,'(?i)missing'):_authoring_props(doc)
 
+    def test_vehicle_art_is_non_colliding_and_parking_scales(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root=Path(tmp)
+            image=root/'assets/Vehicles/Police/Patrol.svg'
+            image.parent.mkdir(parents=True)
+            image.write_text('<svg viewBox="0 0 100 200"/>')
+            relative='Vehicles/Police/Patrol.svg'
+            self.assertEqual(catalog(root)[0]['collision'],'none')
+            self.assertEqual(catalog(root)[0]['type'],'decorative_vehicle')
+            doc={'props':[dict(id='prop-car',type='decorative_vehicle',x=500,y=500,scale=1,rotation=90,assetId=asset_id(relative),assetPath=relative,assetSize=[2,5],assetCollision='none',drawOrder=3),dict(id='prop-lot',type='parking',x=520,y=520,scale=2,scaleX=1.5,scaleY=.5,rotation=0,drawOrder=-2)]}
+            with patch.object(importer,'ROOT',root):
+                vehicle,lot=_authoring_props(doc)
+                self.assertFalse(vehicle['solid'])
+                self.assertEqual(vehicle['asset_path'],relative)
+                self.assertEqual(vehicle['editor_draw_order'],3)
+                self.assertEqual(lot['size'],[114,28])
+                self.assertFalse(lot['solid'])
+                self.assertEqual(lot['editor_draw_order'],-2)
+                doc['props'][0]['assetCollision']='solid'
+                with self.assertRaises(ValueError):_authoring_props(doc)
+
     def test_paths_stay_inside_the_building_library(self):
         for path in ['../secret.png','Buildings/../secret.png','Buildings\\x.png',
             'Buildings/x.txt','Vehicles/car.png','Buildings/http://x.png']:

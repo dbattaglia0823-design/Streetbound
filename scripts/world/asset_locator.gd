@@ -19,7 +19,7 @@ static func _exists(path: String,type_hint: String) -> bool:
 	return _safe(path) and (ResourceLoader.exists(path,type_hint) or FileAccess.file_exists(path))
 
 static func _allowed(path: String,map_only: bool) -> bool:
-	return not map_only or path.begins_with(ROOT+"Buildings/") or path.begins_with(ROOT+"Map Building Assets/")
+	return not map_only or path.begins_with(ROOT+"Buildings/") or path.begins_with(ROOT+"Map Building Assets/") or path.begins_with(ROOT+"Vehicles/")
 
 static func _load_aliases() -> void:
 	if _loaded:return

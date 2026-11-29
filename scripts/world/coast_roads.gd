@@ -598,7 +598,17 @@ func _junction_sidewalk_foundations() -> void:
 			draw_polyline(corner, Walkways.SIDEWALK_BASE,corner_width*2.0+2.0,true)
 
 
+## Shared signed visual bands for roads and scenery on the surface.
+## Zero retains the legacy defaults (parking below road, roofs above it).
+static func surface_draw_z(order: int, default_z: int) -> int:
+	return order if order < 0 else (6 + order if order > 0 else default_z)
+
+
 func _draw() -> void:
+	if render_stage == 4:
+		for stage in 3:
+			_roads(stage,road_batches)
+		return
 	if render_stage < 3:
 		if render_stage==0:_junction_sidewalk_foundations()
 		# Keep the original staged draw for zero-order roads. Explicit layers

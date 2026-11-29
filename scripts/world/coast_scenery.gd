@@ -32,14 +32,14 @@ func _draw() -> void:
 	# an artificial stripe across T and X junctions.
 	var walks: Array[Dictionary]=[]
 	for prop in prop_list:
-		if filter_default_draw_order and int(prop.get("editor_draw_order",0))!=0:continue
+		if filter_default_draw_order and (int(prop.get("editor_draw_order",0))!=0 or str(prop.kind) in ["lot","forecourt"]):continue
 		if str(prop.get("kind",""))=="sidewalk":
 			walks.append(prop)
 	for layer_index in 4:
 		for prop in walks:
 			_draw_sidewalk_layer(prop,layer_index)
 	for prop in prop_list:
-		if filter_default_draw_order and int(prop.get("editor_draw_order",0))!=0:continue
+		if filter_default_draw_order and (int(prop.get("editor_draw_order",0))!=0 or str(prop.kind) in ["lot","forecourt"]):continue
 		if str(prop.get("kind",""))=="guardrail":
 			_draw_guardrail(prop)
 		elif str(prop.get("kind",""))!="sidewalk":
