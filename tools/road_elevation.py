@@ -6,6 +6,8 @@ LAYER_HEIGHT_M = 6.0
 MAX_SLOPE = .12
 MIN_CROSSING_CLEARANCE_M = 4.5
 LAYERS = range(-2, 3)
+RAIL_EDGE_MIN_M = 10.0
+RAIL_EDGE_RAMP_M = 5.0
 
 
 def set_profile(road, source):
@@ -93,6 +95,12 @@ def validate_profile(road, length_m):
     if math.dist(road["points"][0], road["points"][-1]) < .12:
         if profile["start_layer"] != profile["end_layer"]:
             raise ValueError("An elevation ramp must have distinct endpoints")
+    # Only generated compact railway edge transitions use this arcade grade.
+    # Ordinary roads and saved legacy/through railway ramps retain their limits.
+    if road.get("kind")=="railway" and road.get("rail_compact_edge") is True and set(profile.values())=={-1,0}:
+        if length_m < RAIL_EDGE_RAMP_M-1e-4:
+            raise ValueError("Compact railway edge transition needs 5 m")
+        return
     rise = abs(profile["start_layer"] - profile["end_layer"]) * LAYER_HEIGHT_M
     if length_m < 4 or rise*(1+.5*road.get("grade_smooth",0.0)) > MAX_SLOPE * length_m+1e-6:
         raise ValueError(f"{road['name']}: ramp needs at least {rise / MAX_SLOPE:g} m for its rise")
@@ -175,12 +183,13 @@ def expand_rail_sections(road,roads,nodes,extent):
                 if extent is None:raise ValueError("Map extent required for edge tunnel")
                 eligible=[i for i,p in enumerate((path[0],path[-1])) if min(p[0],p[1],extent[0]-p[0],extent[1]-p[1])<=1]
                 selected=(0 if cfg["a"]<=.5 else 1) if len(eligible)==2 else eligible[0] if eligible else -1
-                if selected!=cfg["b"] or high-low<12:raise ValueError("Map-edge tunnel needs a boundary endpoint and 12 m covered track")
+                if selected!=cfg["b"] or high-low<RAIL_EDGE_MIN_M-1e-4:raise ValueError("Map-edge railway tunnel needs 10 m total to the boundary")
+                mouth=a+RAIL_EDGE_RAMP_M*toward
                 terminal_station=b-3*toward
                 t=at(terminal_station);q=at(terminal_station+toward)
                 extras={"rail_terminal":{"p":t,"toward":[q[k]-t[k] for k in (0,1)],"layer":-1}}
-                ramp={"rail_portal_blocked":not cfg["access"]}
-                pieces=[(a-60,a,0,-1,ramp),(a,b,-1,-1,extras)] if toward==1 else [(b,a,-1,-1,extras),(a,a+60,-1,0,ramp)]
+                ramp={"rail_portal_blocked":not cfg["access"],"rail_compact_edge":True}
+                pieces=[(a,mouth,0,-1,ramp),(mouth,b,-1,-1,extras)] if toward==1 else [(b,mouth,-1,-1,extras),(mouth,a,-1,0,ramp)]
             else:
                 if cfg["access"] or high-low<5:raise ValueError("Decorative portal must block entry and have 5 m of hidden track")
                 t=at(a);q=at(a-toward)

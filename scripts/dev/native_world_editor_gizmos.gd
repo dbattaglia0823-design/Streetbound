@@ -642,9 +642,6 @@ func _draw_draft() -> void:
 			var a:=float(record.a)*total;var b:=float(record.b)*total
 			var low:=minf(a,b);var high:=maxf(a,b)
 			if record.mode=="through":low-=60.0;high+=60.0
-			elif record.mode=="edge":
-				if b<a:high+=60.0
-				else:low-=60.0
 			gaps.append([low,high])
 		gaps.sort_custom(func(a: Array,b: Array)->bool:return float(a[0])<float(b[0]))
 		for section in RailClip.parts(line,0.0,gaps):
@@ -1244,7 +1241,11 @@ static func _visible_rail_parts(road: Dictionary,line: PackedVector2Array) -> Ar
 	var total:=_rail_length(line)
 	if bool(config.get("start",false)):gaps.append([0.0,12.0])
 	if bool(config.get("end",false)):gaps.append([total-12.0,total])
-	for record in road.get("railTunnels",[]):gaps.append([minf(float(record.a),float(record.b))*total,maxf(float(record.a),float(record.b))*total])
+	for record in road.get("railTunnels",[]):
+		var a:=float(record.a)*total
+		var b:=float(record.b)*total
+		if record.mode=="edge":a+=signf(b-a)*EditSession.RAIL_EDGE_RAMP_M
+		gaps.append([minf(a,b),maxf(a,b)])
 	gaps.sort_custom(func(a: Array,b: Array)->bool:return float(a[0])<float(b[0]))
 	return RailClip.parts(line,0.0,gaps)
 
@@ -1255,7 +1256,9 @@ func _paint_rail_portals(canvas: CanvasItem,road: Dictionary,line: PackedVector2
 	var art=preload("res://scripts/world/coast_tunnel_terrain.gd")
 	for record in road.get("railTunnels",[]):
 		var forward: bool=float(record.b)>float(record.a)
-		_rail_portal_at(canvas,line,float(record.a),not forward,width,not bool(record.access))
+		var entrance:=float(record.a)
+		if record.mode=="edge":entrance+= (1.0 if forward else -1.0)*EditSession.RAIL_EDGE_RAMP_M/maxf(_rail_length(line),.001)
+		_rail_portal_at(canvas,line,entrance,not forward,width,not bool(record.access))
 		if record.mode=="through":_rail_portal_at(canvas,line,float(record.b),forward,width,false)
 	if config.is_empty():return
 	for first in [true,false]:

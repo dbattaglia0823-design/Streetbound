@@ -1391,6 +1391,9 @@ func apply_point_elevations(identity: String, layers: Array) -> bool:
 # The source path never changes, so toggling tunnels is fully reversible.
 const RAIL_COVER_M:=12.0
 const RAIL_RAMP_M:=60.0
+# Compact railway edge tunnels fit the approach and cover in one interval.
+const RAIL_EDGE_MIN_M:=10.0
+const RAIL_EDGE_RAMP_M:=5.0
 
 static func valid_rail_tunnel(road: Dictionary) -> bool:
 	if not road.has("railTunnel"):return true
@@ -1467,9 +1470,7 @@ static func rail_sections_valid(road: Dictionary,extent: Vector2) -> bool:
 		else:
 			if float(record.b) not in [0.0,1.0]:return false
 			if record.mode=="edge":
-				if rail_edge_endpoint(road,extent,float(record.a))!=int(record.b) or high-low<12.0:return false
-				if b<a:high+=60.0
-				else:low-=60.0
+				if rail_edge_endpoint(road,extent,float(record.a))!=int(record.b) or high-low<RAIL_EDGE_MIN_M-.0001:return false
 			else:
 				if record.access or high-low<5.0:return false
 		if low<-.001 or high>length+.001:return false
@@ -1480,6 +1481,9 @@ static func rail_sections_valid(road: Dictionary,extent: Vector2) -> bool:
 
 
 func add_rail_tunnel(identity: String,mode: String,a: float,b: float,access: bool) -> bool:
+	# Older authored sections remain readable/removable, but new portals are edge-only.
+	if mode!="edge":
+		last_error="Only map-edge railway tunnels can be added.";return false
 	var next:=doc.duplicate(true)
 	var extent:=Vector2(float(next.world.width),float(next.world.height))
 	for road in next.roads:
@@ -1489,17 +1493,13 @@ func add_rail_tunnel(identity: String,mode: String,a: float,b: float,access: boo
 			if edge<0:
 				last_error="Extend or snap a railway endpoint to the map boundary first.";return false
 			b=float(edge)
-		elif mode=="through":
-			var low:=minf(a,b);b=maxf(a,b);a=low;access=true
-		elif mode=="decorative":
-			b=0.0 if b<.5 else 1.0;access=false
 		if road.has("railTunnel"):
 			last_error="Remove the legacy end tunnels before creating selected tunnel sections.";return false
 		var records: Array=road.get("railTunnels",[])
 		records.append({"mode":mode,"a":a,"b":b,"access":access})
 		road.railTunnels=records
 		if not rail_sections_valid(road,extent):
-			last_error="Tunnel overlaps another section or lacks space. Allow 60 m for each ramp and 12 m of covered track (decorative: 5 m).";return false
+			last_error="Edge tunnel needs 10 m total to the map boundary, with no overlap.";return false
 		return _commit(next)
 	last_error="Select a railway first.";return false
 
