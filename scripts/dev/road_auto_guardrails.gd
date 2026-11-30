@@ -3,6 +3,8 @@ extends RefCounted
 ## The production compiler recomputes actual collision paths from baked splines.
 const WIDTH:=.65
 const CLEARANCE:=3.0
+const DEFAULT_GAP_M:=1.5-WIDTH*.5
+const MAX_GAP_M:=100.0
 
 static func ground(road: Dictionary) -> bool:
 	var elevation: Dictionary=road.get("elevation",{})
@@ -17,11 +19,14 @@ static func valid(road: Dictionary) -> bool:
 	for side in settings:
 		if side not in ["left","right"]:return false
 		var interval: Variant=settings[side]
-		if not interval is Array or interval.size()!=2:return false
+		if not interval is Array or interval.size() not in [2,3]:return false
 		for n in interval:
 			if not (n is int or n is float) or not is_finite(float(n)) or float(n)<0 or float(n)>100:return false
 		if float(interval[1])<=float(interval[0]):return false
 	return true
+
+static func gap_m(interval: Array) -> float:
+	return float(interval[2]) if interval.size()==3 else DEFAULT_GAP_M
 
 static func point_at(path: PackedVector2Array, stations: PackedFloat64Array, at: float) -> Vector2:
 	var lo:=0
@@ -70,12 +75,12 @@ static func preview(roads: Array, paths: Dictionary, bounds: Rect2, width_scale:
 				var at:=lerpf(start,end,float(i)/count)
 				var center:=point_at(path,stations,at)
 				var tangent:=(point_at(path,stations,minf(length,at+.5))-point_at(path,stations,maxf(0,at-.5))).normalized()
-				var offset:=float(road.width)*width_scale*.5+1.5
+				var offset:=float(road.width)*width_scale*.5+WIDTH*.5+gap_m(interval)
 				var p:=center+Vector2(tangent.y,-tangent.x)*offset*(1.0 if side=="left" else -1.0)
 				var safe:=bounds.has_point(p)
 				for segment in grid.get(Vector2i(floori(p.x/CELL),floori(p.y/CELL)),[]):
-					if segment[0]==id:continue
-					if p.distance_to(Geometry2D.get_closest_point_to_segment(p,segment[1],segment[2]))<float(segment[3])+1.0:
+					var clearance: float=float(road.width)*width_scale*.5+WIDTH*.5-.0001 if segment[0]==id else float(segment[3])+1.0
+					if p.distance_to(Geometry2D.get_closest_point_to_segment(p,segment[1],segment[2]))<clearance:
 						safe=false;break
 				if safe:
 					if not run.is_empty() and p.distance_to(run[-1])>4:

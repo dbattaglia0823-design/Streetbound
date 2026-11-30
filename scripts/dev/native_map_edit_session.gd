@@ -1700,7 +1700,7 @@ func set_auto_guardrails(identity: String, settings: Dictionary) -> bool:
 		if settings.is_empty():road.erase("autoGuardrails")
 		else:road["autoGuardrails"]=settings.duplicate(true)
 		if not AutoRails.valid(road):
-			last_error="Choose a ground-level road and a start percentage smaller than the end.";return false
+			last_error="Choose a ground-level road, start before end, and a gap from 0 to 100 m.";return false
 		return _commit(next)
 	return false
 
