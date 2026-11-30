@@ -231,9 +231,7 @@ var road_lanes: SpinBox
 var road_elevation_controls: VBoxContainer
 var road_structure: OptionButton
 var rail_tunnel_controls: VBoxContainer
-var rail_tunnel_type: OptionButton
 var rail_tunnel_start: SpinBox
-var rail_tunnel_end: SpinBox
 var rail_tunnel_access: CheckButton
 var rail_tunnel_list: OptionButton
 var rail_tunnel_list_stamp: int=-1
@@ -2779,29 +2777,32 @@ func _apply_point_elevations() -> void:
 	else:_notice(authoring.last_error)
 
 
-func _rail_tunnel_mode_changed(_index: int) -> void:
-	var mode:=_option_value(rail_tunnel_type)
-	rail_tunnel_access.set_pressed_no_signal(mode=="through")
-	rail_tunnel_access.disabled=mode!="edge"
-	rail_tunnel_end.editable=mode!="edge"
-	rail_tunnel_end.tooltip_text="Exit station (%) for through tunnels; 0 or 100 for decorative direction. Map-edge endpoint is automatic."
-
-
-func _rail_use_selected_point(first: bool) -> void:
+func _rail_use_selected_point() -> void:
 	var road: Dictionary=authoring.road_at_id(source_id)
 	if road.is_empty() or source_anchor<0:
 		_notice("Select a railway control point with the Point tool first.");return
-	var at:=EditSession.rail_point_fraction(road,source_anchor)*100.0
-	if first:rail_tunnel_start.value=at
-	else:rail_tunnel_end.value=at
+	rail_tunnel_start.value=EditSession.rail_point_fraction(road,source_anchor)*100.0
+
+
+func _rail_set_minimum_edge() -> void:
+	var road: Dictionary=authoring.road_at_id(source_id)
+	if road.is_empty():return
+	var extent:=Vector2(float(authoring.doc.world.width),float(authoring.doc.world.height))
+	var edge:=EditSession.rail_edge_endpoint(road,extent,rail_tunnel_start.value/100.0)
+	var length:=EditSession.rail_path_length(EditSession.road_path(road))
+	if edge<0 or length<EditSession.RAIL_EDGE_MIN_M:
+		_notice("Railway needs 10 m and an endpoint at the map boundary.");return
+	# Round inward (away from the edge) to avoid losing the exact minimum to the spinbox step.
+	var percentage:=EditSession.RAIL_EDGE_MIN_M/length*100.0
+	percentage=ceilf(percentage*10000.0)/10000.0
+	rail_tunnel_start.value=percentage if edge==0 else 100.0-percentage
 
 
 func _apply_rail_tunnels() -> void:
 	if not source_ready or _editing_locked():return
-	var mode:=_option_value(rail_tunnel_type)
-	if authoring.add_rail_tunnel(source_id,mode,rail_tunnel_start.value/100.0,rail_tunnel_end.value/100.0,rail_tunnel_access.button_pressed):
+	if authoring.add_rail_tunnel(source_id,"edge",rail_tunnel_start.value/100.0,0.0,rail_tunnel_access.button_pressed):
 		_refresh_authoring()
-		_notice("Railway tunnel section added.")
+		_notice("Railway edge tunnel added.")
 	else:_notice(authoring.last_error)
 
 

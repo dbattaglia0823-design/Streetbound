@@ -42,6 +42,27 @@ class ElevationBakeTests(unittest.TestCase):
         with self.assertRaises(ValueError):make_archive(source)
 
 
+    def test_compact_edge_tunnels_use_ten_metres_in_both_directions(self):
+        for reverse in (False, True):
+            for access in (False, True):
+                source=fixture()
+                track=copy.deepcopy(source["roads"][0])
+                track.pop("elevation",None)
+                points=[{"x":950,"y":400},{"x":1000,"y":400}]
+                if reverse:points.reverse()
+                track.update(id="road-0",name="Compact edge",roadClass="railway",surface="gravel",width=6,lanes=1,shoulder=0,markings=False,
+                             points=points,railTunnels=[dict(mode="edge",a=.2 if reverse else .8,b=0 if reverse else 1,access=access)])
+                source["roads"]=[track]
+                roads=make_archive(source)["roads"]
+                ramp,=[r for r in roads if r.get("rail_compact_edge")]
+                cover,=[r for r in roads if r.get("elevation")=={"start_layer":-1,"end_layer":-1}]
+                self.assertAlmostEqual(abs(ramp["points"][-1][0]-ramp["points"][0][0]),5)
+                self.assertAlmostEqual(abs(cover["points"][-1][0]-cover["points"][0][0]),5)
+                self.assertEqual(ramp["rail_portal_blocked"],not access)
+                self.assertAlmostEqual(cover["rail_terminal"]["p"][0],997)
+                track["railTunnels"][0]["a"]=.18 if reverse else .82
+                with self.assertRaises(ValueError):make_archive(source)
+
     def test_railway_end_tunnels_preserve_tracks_and_optional_barriers(self):
         for start,end in ((True,False),(False,True),(True,True)):
             for blocked in (False,True):

@@ -129,21 +129,14 @@ static func build(e) -> void:
 	for spin in [e.road_width,e.road_lanes]:spin.value_changed.connect(func(_value: float)->void:e._change_road_settings())
 	e.road_elevation_controls=column(e.road_settings)
 	e.rail_tunnel_controls=column(e.road_elevation_controls)
-	heading(e.rail_tunnel_controls,"RAILWAY TUNNEL SECTIONS")
-	e.rail_tunnel_type=OptionButton.new()
-	for choice in [["Through tunnel","through"],["Map-edge tunnel","edge"],["Decorative portal","decorative"]]:
-		e.rail_tunnel_type.add_item(choice[0]);e.rail_tunnel_type.set_item_metadata(e.rail_tunnel_type.item_count-1,choice[1])
-	e.rail_tunnel_controls.add_child(e.rail_tunnel_type)
-	e.rail_tunnel_start=e._number(e.rail_tunnel_controls,"Entrance %",0,100,25)
-	e.rail_tunnel_start.step=.01
-	e._btn("Use selected point as entrance",e.rail_tunnel_controls,func()->void:e._rail_use_selected_point(true))
-	e.rail_tunnel_end=e._number(e.rail_tunnel_controls,"Exit / direction %",0,100,75)
-	e.rail_tunnel_end.step=.01
-	e._btn("Use selected point as exit",e.rail_tunnel_controls,func()->void:e._rail_use_selected_point(false))
+	heading(e.rail_tunnel_controls,"RAILWAY EDGE TUNNEL")
+	e.rail_tunnel_start=e._number(e.rail_tunnel_controls,"Tunnel start %",0,100,25)
+	e.rail_tunnel_start.step=.0001
+	e.rail_tunnel_start.tooltip_text="Select the start of the final tunnel section. Only 10 m total to the map edge is required."
+	e._btn("Use selected point as tunnel start",e.rail_tunnel_controls,e._rail_use_selected_point)
+	e._btn("Set 10 m from nearest edge",e.rail_tunnel_controls,e._rail_set_minimum_edge)
 	e.rail_tunnel_access=CheckButton.new();e.rail_tunnel_access.text="Allow player entry";e.rail_tunnel_controls.add_child(e.rail_tunnel_access)
-	e.rail_tunnel_type.item_selected.connect(e._rail_tunnel_mode_changed)
-	e._rail_tunnel_mode_changed(0)
-	e._btn("Add tunnel section",e.rail_tunnel_controls,e._apply_rail_tunnels)
+	e._btn("Add edge tunnel",e.rail_tunnel_controls,e._apply_rail_tunnels)
 	e.rail_tunnel_list=OptionButton.new();e.rail_tunnel_controls.add_child(e.rail_tunnel_list)
 	e._btn("Toggle selected map-edge access",e.rail_tunnel_controls,e._toggle_saved_rail_entry)
 	e._btn("Remove selected tunnel",e.rail_tunnel_controls,e._remove_rail_tunnel)
