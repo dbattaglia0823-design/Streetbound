@@ -65,6 +65,12 @@ func run() -> void:
 	check("ground road available",not ground_id.is_empty())
 	if not ground_id.is_empty():
 		check("road linked left and right ranges",session.set_auto_guardrails(ground_id,{"left":[10,70],"right":[0,100]}),session.last_error)
+		check("independent guardrail gaps",session.set_auto_guardrails(ground_id,{"left":[10,70,0],"right":[0,100,25]}) and float(session.road_at_id(ground_id).autoGuardrails.right[2])==25.0)
+		check("reject invalid gaps",not session.set_auto_guardrails(ground_id,{"left":[0,100,-1]}) and not session.set_auto_guardrails(ground_id,{"right":[0,100,101]}))
+		var preview_road: Dictionary={"id":"test","width":10.0,"autoGuardrails":{"left":[0,100,0],"right":[0,100,25]}}
+		var preview_paths: Dictionary={"test":PackedVector2Array([Vector2(100,300),Vector2(200,300)])}
+		var runs: Array[PackedVector2Array]=Session.AutoRails.preview([preview_road],preview_paths,Rect2(0,0,800,800),1.0)
+		check("preview uses independent physical gaps",runs.size()==2 and is_equal_approx(runs[0][0].y,294.675) and is_equal_approx(runs[1][0].y,330.325))
 		check("reject reversed range",not session.set_auto_guardrails(ground_id,{"left":[80,20]}))
 		check("remove road linked rails",session.set_auto_guardrails(ground_id,{}))
 		check("undo restores ranges",session.undo() and session.road_at_id(ground_id).has("autoGuardrails"))

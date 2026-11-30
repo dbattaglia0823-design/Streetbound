@@ -102,10 +102,10 @@ function validEntity(item,type,w,h){
       if(layers.some(l=>l!==0))throw new RangeError('Auto guardrails require a ground-level road');
       road.autoGuardrails={};
       for(const [side,range] of Object.entries(rails)){
-        if(!Array.isArray(range)||range.length!==2)throw new RangeError('Invalid auto guardrail interval');
+        if(!Array.isArray(range)||![2,3].includes(range.length))throw new RangeError('Invalid auto guardrail interval');
         const a=real(range[0],0,100,'guardrail start'),b=real(range[1],0,100,'guardrail end');
         if(b<=a)throw new RangeError('Guardrail end must follow start');
-        road.autoGuardrails[side]=[a,b];
+        road.autoGuardrails[side]=range.length===3?[a,b,real(range[2],0,100,'guardrail gap metres')]:[a,b];
       }
     }
     if(road.roadClass==="railway")road.sidewalkWidth=0;

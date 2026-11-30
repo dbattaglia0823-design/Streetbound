@@ -2868,13 +2868,13 @@ func _open_auto_guardrails() -> void:
 	dialog.process_mode=Node.PROCESS_MODE_ALWAYS
 	add_child(dialog)
 	var panel:=VBoxContainer.new()
-	panel.custom_minimum_size=Vector2(370,260)
+	panel.custom_minimum_size=Vector2(470,340)
 	dialog.add_child(panel)
 	var info:=Label.new()
 	var length:=0.0
 	var path:=EditSession.road_path(road)
 	for i in range(1,path.size()):length+=path[i-1].distance_to(path[i])
-	info.text="Road length ≈ %.0f m. Left/right follow first → last control point. Junctions and merges leave automatic gaps."%length
+	info.text="Road length ≈ %.0f m. Left/right follow first → last control point. Gap is measured from the pavement edge to the rail. Junctions leave automatic openings."%length
 	info.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
 	panel.add_child(info)
 	var controls: Dictionary={}
@@ -2889,25 +2889,32 @@ func _open_auto_guardrails() -> void:
 		var start:=_number(row,"Start %",0,100,float(interval[0]))
 		var end:=_number(row,"End %",0,100,float(interval[1]))
 		start.step=.1;end.step=.1
-		controls[side]=[enabled,start,end]
+		var gap:=_number(panel,"Gap from road (m)",0,EditSession.AutoRails.MAX_GAP_M,EditSession.AutoRails.gap_m(interval))
+		gap.step=.025
+		gap.tooltip_text="Clear space between the road pavement and this rail. Zero places it against the edge."
+		controls[side]=[enabled,start,end,gap]
 	var status:=Label.new();status.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART;panel.add_child(status)
-	dialog.confirmed.connect(func():
+	var apply: Callable=func():
 		if _editing_locked() or authoring!=session or authoring.edit_revision!=revision or source_id!=identity:
 			_notice("Road changed. Reopen Auto guardrails.");dialog.queue_free();return
 		var settings: Dictionary={}
 		for side in controls:
 			var row: Array=controls[side]
-			if row[0].button_pressed:settings[side]=[row[1].value,row[2].value]
+			if row[0].button_pressed:settings[side]=[row[1].value,row[2].value,row[3].value]
 		if authoring.set_auto_guardrails(identity,settings):
 			_refresh_authoring();_notice("Road-linked guardrails updated. Undo restores previous ranges.")
 			dialog.queue_free()
 		else:
 			status.text=authoring.last_error
-			dialog.call_deferred("popup_centered"))
+			dialog.call_deferred("popup_centered")
+	var apply_button_local:=_btn("Apply guardrails",panel,apply)
+	panel.move_child(apply_button_local,1)
+	dialog.confirmed.connect(apply)
+	dialog.dialog_hide_on_ok=false
 	dialog.canceled.connect(dialog.queue_free)
 	_btn("Remove both sides",panel,func():
 		for side in controls:controls[side][0].button_pressed=false)
-	dialog.popup_centered()
+	dialog.popup_centered(Vector2i(510,410))
 
 func _change_sidewalk_width(_value: float) -> void:
 	if _setting_controls:return

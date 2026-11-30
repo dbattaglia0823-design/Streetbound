@@ -85,6 +85,23 @@ def main():
     assert len(props_for([dict(road,autoGuardrails={})],[j],800,800))==0
     elevated=dict(crossing,elevation={"start_layer":1,"end_layer":1})
     assert any(abs(p["x"]+x-400)<2 for p in props_for([road,elevated],[],800,800) for x,y in p["guardrailPoints"])
+    # Legacy two-element intervals retain the original 1.5 m center offset.
+    old=dict(road,autoGuardrails={"left":[10,90]})
+    assert all(math.isclose(p["y"]+y,293.0,abs_tol=.001) for p in props_for([old],[],800,800) for x,y in p["guardrailPoints"])
+    custom=dict(road)
+    set_auto_guardrails(custom,{"autoGuardrails":{"left":[10,90,0],"right":[10,90,25]}})
+    rails=props_for([custom],[],800,800)
+    assert any("-left-" in p["id"] for p in rails) and any("-right-" in p["id"] for p in rails)
+    for p in rails:
+        expected=300-5.5-.325 if "-left-" in p["id"] else 300+5.5+.325+25
+        assert all(math.isclose(p["y"]+y,expected,abs_tol=.001) for x,y in p["guardrailPoints"])
+    for gap in (-1,101,float("nan")):
+        try:
+            set_auto_guardrails({},{"autoGuardrails":{"left":[0,100,gap]}})
+        except ValueError:
+            pass
+        else:
+            raise AssertionError("Invalid gap accepted")
     print("GUARDRAIL PRODUCTION BAKE: PASS (geometry, scale, independent collision, invalid paths)")
 
 

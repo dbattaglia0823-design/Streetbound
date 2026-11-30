@@ -10,6 +10,8 @@ import math
 WIDTH = .65
 CELL = 64
 CLEARANCE = 3.0
+DEFAULT_GAP_M = 1.5 - WIDTH/2
+MAX_GAP_M = 100.0
 
 
 def ground(road):
@@ -25,7 +27,7 @@ def set_auto_guardrails(road, source):
     if not isinstance(settings, dict) or set(settings) - {"left", "right"} or not ground(source):
         raise ValueError("Invalid road-linked guardrail sides or elevation")
     for side, interval in settings.items():
-        if (not isinstance(interval, list) or len(interval) != 2 or
+        if (not isinstance(interval, list) or len(interval) not in (2, 3) or
                 any(type(v) not in (int, float) or not math.isfinite(v) or not 0 <= v <= 100 for v in interval)
                 or interval[0] >= interval[1]):
             raise ValueError("Invalid road-linked guardrail range")
@@ -87,7 +89,8 @@ def props_for(roads, junctions, width, height, width_scale=1.1):
             t=max(0,min(1,(s-stations[i])/(stations[i+1]-stations[i])))
             return tuple(a+(b-a)*t for a,b in zip(path[i],path[i+1]))
         for side,interval in settings.items():
-            start,end=(length*v/100 for v in interval)
+            start,end=(length*v/100 for v in interval[:2])
+            gap = interval[2] if len(interval)==3 else DEFAULT_GAP_M
             count=max(1, math.ceil((end-start)/1.5))
             run=[]
             serial=0
@@ -112,7 +115,7 @@ def props_for(roads, junctions, width, height, width_scale=1.1):
                     flush()
                     continue
                 center=at(s)
-                offset=(road["width"]*width_scale/2+1.5)*(1 if side=="left" else -1)
+                offset=(road["width"]*width_scale/2+WIDTH/2+gap)*(1 if side=="left" else -1)
                 p=(center[0]+dy/magnitude*offset,center[1]-dx/magnitude*offset)
                 cell=(math.floor(p[0]/CELL),math.floor(p[1]/CELL))
                 safe=3<=p[0]<=width-3 and 3<=p[1]<=height-3
@@ -124,14 +127,14 @@ def props_for(roads, junctions, width, height, width_scale=1.1):
                     safe=not any(point_segment(p,a,b)<pad+1 for rid,a,b,pad in grid[cell] if rid!=road["id"])
                 # Avoid cutting across the selected pavement on tight inside bends.
                 if safe:
-                    safe=not any(point_segment(p,a,b)<road["width"]*width_scale/2+WIDTH/2 for rid,a,b,pad in grid[cell] if rid==road["id"])
+                    safe=not any(point_segment(p,a,b)<road["width"]*width_scale/2+WIDTH/2-1e-4 for rid,a,b,pad in grid[cell] if rid==road["id"])
                 if safe and run:
                     # Guard against offset curves jumping across a junction or
                     # pavement between consecutive sampled stations.
                     mid=((run[-1][0]+p[0])/2,(run[-1][1]+p[1])/2)
                     mid_cell=(math.floor(mid[0]/CELL),math.floor(mid[1]/CELL))
                     if (any(math.dist(mid,c)<pad for c,pad in junction_grid[mid_cell]) or
-                        any(point_segment(mid,a,b)<(road["width"]*width_scale/2+WIDTH/2 if rid==road["id"] else pad)
+                        any(point_segment(mid,a,b)<(road["width"]*width_scale/2+WIDTH/2-1e-4 if rid==road["id"] else pad)
                             for rid,a,b,pad in grid[mid_cell])):
                         flush()
                 if not safe:

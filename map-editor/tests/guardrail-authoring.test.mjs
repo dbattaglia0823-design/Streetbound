@@ -38,7 +38,9 @@ test('Road-linked guardrail side intervals round-trip, reject invalid ranges',()
   const saved=parseWorld(serializeWorld(doc));
   assert.deepEqual(saved.roads[0].autoGuardrails,doc.roads[0].autoGuardrails);
   assert.equal(saved.props.length,0);
-  for(const rails of [{left:[80,10]},{right:[0,101]},{middle:[0,100]}]){
+  doc.roads[0].autoGuardrails={left:[10,80,0],right:[0,25,25]};
+  assert.deepEqual(parseWorld(serializeWorld(doc)).roads[0].autoGuardrails,doc.roads[0].autoGuardrails);
+  for(const rails of [{left:[80,10]},{right:[0,101]},{middle:[0,100]},{left:[0,100,-1]},{right:[0,100,101]}]){
     const invalid=structuredClone(doc);invalid.roads[0].autoGuardrails=rails;
     assert.throws(()=>parseWorld(JSON.stringify(invalid)));
   }
