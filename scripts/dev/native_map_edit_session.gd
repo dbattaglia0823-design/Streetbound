@@ -1367,7 +1367,8 @@ func transform_group(ids: Array[String],degrees: float,factor: float,delta: Vect
 func add_parking_lot(points_m: Array[Vector2]) -> String:
 	if points_m.size()==2:
 		var rect:=Rect2(points_m[0],points_m[1]-points_m[0]).abs()
-		points_m=[rect.position,Vector2(rect.end.x,rect.position.y),rect.end,Vector2(rect.position.x,rect.end.y)]
+		var corners: Array[Vector2]=[rect.position,Vector2(rect.end.x,rect.position.y),rect.end,Vector2(rect.position.x,rect.end.y)]
+		points_m=corners
 	if points_m.size()<3 or points_m.size()>180:return ""
 	var polygon:=PackedVector2Array(points_m)
 	if Geometry2D.triangulate_polygon(polygon).is_empty():

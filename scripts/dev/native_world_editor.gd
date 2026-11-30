@@ -1149,7 +1149,7 @@ func _refresh_authoring() -> void:
 		gizmos.pending_sidewalk_width=road_sidewalk_width.value
 		gizmos.pending_road_width=road_width.value
 		gizmos.pending_road_class=_option_value(road_class)
-		gizmos.set_pending_shape(draft_points,tool_name)
+		gizmos.set_pending_shape(_pending_preview_points(),tool_name)
 		if map_switcher.custom:map_switcher.refresh(self)
 		if is_instance_valid(apply_button):
 			apply_button.disabled = not authoring.dirty or bridge.phase != ""
@@ -1634,6 +1634,10 @@ func _pick_source_prop(world_px: Vector2) -> Dictionary:
 		var half: Vector2=gizmos._prop_size(prop)/PPM*.5
 		var distance := Vector2(maxf(0,absf(local.x)-half.x),
 			maxf(0,absf(local.y)-half.y)).length()
+		if prop.has("parkingOutline"):
+			var lot_polygon:=PackedVector2Array()
+			for p in prop.parkingOutline:lot_polygon.append(Vector2(float(p[0]),float(p[1]))*half*2.0)
+			if not Geometry2D.is_point_in_polygon(local,lot_polygon):continue
 		# Preserve guardrail centerline picks above; only tighten sprite roofs.
 		if distance<=best and BuildingSelection.is_building_kind(str(prop.get("type",""))):
 			distance=BuildingSelection.hit_gap(at,center,
@@ -1726,7 +1730,7 @@ func _source_click(world_px: Vector2) -> void:
 		draft_points.append(_snap_point(world_px/PPM))
 		_update_context_panels()
 		gizmos.set_pending_shape(draft_points,tool_name)
-		_notice("Terrain: click vertices, then press Enter to finish.")
+		_notice("Parking: two opposite corners or 3+ vertices; press Enter to finish." if _option_value(terrain_biome)=="parking lot" else "Terrain: click vertices, then press Enter to finish.")
 		return
 	if tool_name == "place_marker":
 		var marker_type:=_option_value(marker_kind)
@@ -3739,6 +3743,12 @@ func _update_source_details() -> void:
 				details.text="%s / %s\n%s\n\nDrag its %s to move. New objects can be deleted; Undo restores edits."%[
 					category.to_upper(),source_id,str(item.get("name","")),"interior" if category=="regions" else "center"]
 				return
+
+func _pending_preview_points() -> Array[Vector2]:
+	if tool_name=="draw_terrain" and _option_value(terrain_biome)=="parking lot" and draft_points.size()==2:
+		var rect:=Rect2(draft_points[0],draft_points[1]-draft_points[0]).abs()
+		return [rect.position,Vector2(rect.end.x,rect.position.y),rect.end,Vector2(rect.position.x,rect.end.y)]
+	return draft_points
 
 func _finish_shape() -> void:
 	if _editing_locked() or not source_ready:return

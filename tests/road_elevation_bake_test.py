@@ -15,6 +15,16 @@ def fixture():
 
 
 class ElevationBakeTests(unittest.TestCase):
+    def test_drawn_parking_outline_and_building_snap_survive_bake(self):
+        source=fixture()
+        source['props']=[dict(id='prop-parking',name='Parking',type='parking',assetId='',x=100,y=100,rotation=0,scale=1.5,scaleX=1,scaleY=1,assetSize=[40,30],parkingOutline=[[-.5,-.5],[.5,-.5],[.5,.5],[-.5,.5]],stallWidth=3,entranceWidth=8,occupancy=0),dict(id='prop-building',name='House',type='house',assetId='',x=160,y=100,rotation=0,scale=1,buildingSnap=False)]
+        props={p['authoring_id']:p for p in make_archive(source)['props'] if p.get('authoring_id')}
+        lot=props['prop-parking']
+        self.assertEqual(lot['size'],[60,45])
+        self.assertEqual(lot['stall_width'],3)
+        self.assertEqual(lot['parking_outline'],source['props'][0]['parkingOutline'])
+        self.assertFalse(props['prop-building']['editor_building_snap'])
+
     def test_selected_railway_sections_and_boundary_terminal(self):
         source=fixture()
         track=copy.deepcopy(source["roads"][0])

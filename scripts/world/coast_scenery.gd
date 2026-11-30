@@ -131,7 +131,9 @@ static func parked_art_for(seed_value: int) -> Dictionary:
 ## the polygon and reserve a six-metre aisle between each pair of rows.
 func _draw_polygon_parking(prop: Dictionary) -> void:
 	var outline:=ParkingAccess.lot_outline(prop)
-	if outline.size()<3:return
+	if outline.size()<3:
+		var half_size:=ParkingAccess.v(prop.size)*.5
+		outline=PackedVector2Array([-half_size,Vector2(half_size.x,-half_size.y),half_size,Vector2(-half_size.x,half_size.y)])
 	var pixels:=PackedVector2Array()
 	for p in outline:pixels.append(p*PPM)
 	draw_colored_polygon(pixels,Color("#464f52"))
@@ -619,7 +621,7 @@ func _draw_prop(prop: Dictionary) -> void:
 		_asphalt_apron(size,seed_value,false)
 		return
 	if kind == "lot":
-		if prop.has("parking_outline"):
+		if prop.has("parking_outline") or bool(prop.get("editor_clip_pavement",false)):
 			_draw_polygon_parking(prop);return
 		_asphalt_apron(size,seed_value,true,
 			float(prop.get("stall_width",0.0)),
