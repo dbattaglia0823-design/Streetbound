@@ -102,7 +102,7 @@ func run() -> void:
 	check("parking_and_three_vehicle_categories_exist",categories.has("parking") and categories.has("player_vehicles") and categories.has("traffic_vehicles") and categories.has("police_vehicles"))
 	var at:=Vector2(float(e.authoring.doc.world.width)*.5,float(e.authoring.doc.world.height)*.5)
 	var parking_id: String=e.authoring.add_prop("parking",at)
-	check("parking_is_individually_placeable",not parking_id.is_empty())
+	check("parking_is_individually_placeable",not parking_id.is_empty() and is_equal_approx(float(e.authoring.prop_at_id(parking_id).scale),2.0))
 	if not parking_id.is_empty():
 		e.authoring.edit_entity(parking_id,{"scale":2.0,"scaleX":1.5,"scaleY":.5},at)
 		e.authoring.set_prop_draw_order(parking_id,-2)
@@ -111,7 +111,7 @@ func run() -> void:
 	if not vehicle_entry.is_empty():
 		var size_m: Array=vehicle_entry.world_size
 		var car_id: String=e.authoring.add_project_prop(str(vehicle_entry.path),"decorative_vehicle",at+Vector2(3,0),Vector2(size_m[0],size_m[1]),str(vehicle_entry.project_id),[],"none",str(vehicle_entry.name))
-		check("individual_police_car_places_as_non_colliding_scenery",not car_id.is_empty() and str(e.authoring.prop_at_id(car_id).get("assetCollision",""))=="none")
+		check("individual_police_car_places_as_non_colliding_scenery",not car_id.is_empty() and str(e.authoring.prop_at_id(car_id).get("assetCollision",""))=="none" and is_equal_approx(float(e.authoring.prop_at_id(car_id).scale),2.0))
 		check("vehicle_project_texture_is_available",preload("res://scripts/world/coast_art.gd").project_sprite(str(vehicle_entry.path))!=null)
 	e._discard_draft();scene.queue_free();await process_frame;await process_frame
 	print("EDITOR ASSET TRANSFORMS: ","PASS" if failures.is_empty() else str(failures))

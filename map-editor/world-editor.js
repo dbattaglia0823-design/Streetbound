@@ -190,7 +190,7 @@ function render(){
   if(tool==='prop'&&hover&&!$('scenery-paint').checked&&!$('scenery-erase').checked){
     try{
       const proposed={type:$('prop-type').value,assetId:$('prop-asset').value,
-        x:hover.x,y:hover.y,rotation:0,scale:1};
+        x:hover.x,y:hover.y,rotation:0,scale:2};
       // Preview the exact cursor position; there is no automatic move.
       roadsidePreview={...proposed,radius:placementFootprint(doc,proposed)};
     }catch{/* Invalid placements do not render a misleading ghost. */}
@@ -1275,7 +1275,7 @@ canvas.addEventListener('pointerdown',event=>{
     if($('scenery-paint').checked||$('scenery-erase').checked){beginSpray(event,p);return;}
     const type=$('prop-type').value;
     const before=doc;
-    if(change(d=>createEntity(d,'props',{type,name:projectAssets().find(a=>a.id===$('prop-asset').value)?.name||type.replace(/_/g,' '),x:p.x,y:p.y,scale:1,rotation:0,assetId:$('prop-asset').value}),
+    if(change(d=>createEntity(d,'props',{type,name:projectAssets().find(a=>a.id===$('prop-asset').value)?.name||type.replace(/_/g,' '),x:p.x,y:p.y,scale:2,rotation:0,assetId:$('prop-asset').value}),
       'Placed '+type.replace(/_/g,' ')+' beside the nearest road (if nearby).')&&doc!==before)
       setSelection(doc.props.at(-1)?.id);
     return;

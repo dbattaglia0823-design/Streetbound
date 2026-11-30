@@ -41,11 +41,11 @@ func _run() -> void:
 	check("group_transform_is_atomic",transform_session.transform_group(group,90.0,1.5,Vector2(5,10)))
 	var first: Dictionary=transform_session.prop_at_id(first_id)
 	var second: Dictionary=transform_session.prop_at_id(second_id)
-	check("group_rotation_and_scale_preserve_relative_layout",Vector2(first.x,first.y).is_equal_approx(Vector2(415,395)) and Vector2(second.x,second.y).is_equal_approx(Vector2(415,425)) and is_equal_approx(float(first.rotation),90.0) and is_equal_approx(float(second.scale),1.5))
+	check("group_rotation_and_scale_preserve_relative_layout",Vector2(first.x,first.y).is_equal_approx(Vector2(415,395)) and Vector2(second.x,second.y).is_equal_approx(Vector2(415,425)) and is_equal_approx(float(first.rotation),90.0) and is_equal_approx(float(second.scale),3.0))
 	check("individual_building_snap_preference",transform_session.edit_entity(first_id,{"buildingSnap":false},Vector2(first.x,first.y)) and not transform_session.prop_at_id(first_id).buildingSnap)
 	var rectangle_id:=transform_session.add_parking_lot([Vector2(50,50),Vector2(110,90)])
 	var lot: Dictionary=transform_session.prop_at_id(rectangle_id)
-	check("drawn_rectangular_parking_lot",not rectangle_id.is_empty() and lot.parkingOutline.size()==4 and Vector2(lot.assetSize[0],lot.assetSize[1]).is_equal_approx(Vector2(60,40)))
+	check("drawn_rectangular_parking_lot",not rectangle_id.is_empty() and lot.parkingOutline.size()==4 and is_equal_approx(float(lot.scale),1.0) and Vector2(lot.assetSize[0],lot.assetSize[1]).is_equal_approx(Vector2(60,40)))
 	var irregular_id:=transform_session.add_parking_lot([Vector2(50,120),Vector2(100,120),Vector2(100,150),Vector2(75,150),Vector2(75,170),Vector2(50,170)])
 	check("drawn_polygon_parking_lot",not irregular_id.is_empty() and transform_session.prop_at_id(irregular_id).parkingOutline.size()==6)
 	var marker_id:=transform_session.add_marker(Vector2(300,300),"fuel")
@@ -289,7 +289,8 @@ func _run() -> void:
 	check("new_game_asset_has_stable_source_id",
 		id.begins_with("prop-native-") and
 		session.doc.props.size()==before_count+1 and
-		session.prop_at_id(id).assetId=="game-house")
+		session.prop_at_id(id).assetId=="game-house" and
+		is_equal_approx(float(session.prop_at_id(id).scale),2.0))
 	var locator=preload("res://scripts/world/asset_locator.gd")
 	var canonical: String="Map Building Assets/Buildings/Rural Building-Houses/House.png"
 	var old_path: String="res://assets/Map Building Assets/Old Folder/House.png"
@@ -302,7 +303,8 @@ func _run() -> void:
 		project_id.begins_with("prop-native-") and
 		session.prop_at_id(project_id).assetId==
 			"project-"+canonical.sha256_text().substr(0,24) and
-		session.prop_at_id(project_id).assetPath==canonical)
+		session.prop_at_id(project_id).assetPath==canonical and
+		is_equal_approx(float(session.prop_at_id(project_id).scale),2.0))
 	check("native_project_asset_is_undoable",session.undo() and
 		session.prop_at_id(project_id).is_empty())
 	check("native_rejects_untrusted_asset_paths",
@@ -316,7 +318,7 @@ func _run() -> void:
 		session.rotate_prop(id,15) and
 		session.resize_prop(id,1.15) and
 		absf(float(session.prop_at_id(id).rotation)-15)<0.01 and
-		absf(float(session.prop_at_id(id).scale)-1.15)<0.01)
+		absf(float(session.prop_at_id(id).scale)-2.30)<0.01)
 	check("authored_asset_deletion_undo_and_redo",
 		session.delete_prop(id) and session.prop_at_id(id).is_empty() and
 		session.undo() and not session.prop_at_id(id).is_empty() and
