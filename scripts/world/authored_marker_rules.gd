@@ -21,6 +21,7 @@ static func valid(marker: Dictionary) -> bool:
 	if str(marker.get("name","")).length()>120:return false
 	var properties: Variant=marker.get("properties",{})
 	if not properties is Dictionary:return false
+	if str(properties.get("editor_shape","circle")) not in ["circle","square","diamond","triangle","cross"]:return false
 	if not ObjectiveLayer.valid_layer(properties.get("road_layer",0)):return false
 	if int(properties.get("road_layer",0))!=0 and kind not in ObjectiveLayer.MARKER_TYPES:return false
 	if properties.has("description") and (not properties.description is String or str(properties.description).length()>500):return false

@@ -186,7 +186,8 @@ static func build(e) -> void:
 	e.road_jump_apply=e._btn("Apply / remove legacy jump",e.road_elevation_controls,e._change_road_jump)
 	e.road_shapes.build(e,e.road_settings)
 	e.terrain_settings=column(e.tool_options);heading(e.terrain_settings,"TERRAIN MATERIAL")
-	e.terrain_biome=e._options(e.terrain_settings,"Biome",["grass","forest","rock","mountain","beach","lake","ocean","farmland","city","desert","dirt","asphalt"])
+	e.terrain_biome=e._options(e.terrain_settings,"Biome",["grass","forest","rock","mountain","beach","lake","ocean","farmland","city","desert","dirt","asphalt","parking lot"])
+	e.terrain_biome.tooltip_text="Parking lot: click two opposite corners for a rectangle, or three or more vertices for a polygon, then Finish."
 	e.terrain_biome.item_selected.connect(func(_index: int)->void:e._change_terrain_settings())
 	e._btn("Draw mountain barrier",e.terrain_settings,e._mountain_tool)
 	e.terrain_barrier=CheckBox.new();e.terrain_barrier.text="Block vehicles";e.terrain_barrier.focus_mode=Control.FOCUS_ALL
@@ -330,6 +331,8 @@ static func build(e) -> void:
 	e.inspector_junction_style=e._options(e.inspector_road_type_fields,"Intersection corners along road",["rounded","square"])
 	e.inspector_junction_style.item_selected.connect(e._change_junction_style)
 	e._btn("Auto guardrails...",e.inspector_road_type_fields,e._open_auto_guardrails)
+	e.road_rotation_step=e._number(e.inspector_road_type_fields,"Rotate whole road °",-360,360,180)
+	e._btn("Apply road rotation",e.inspector_road_type_fields,e._rotate_whole_road)
 	e.inspector_junction_start.item_selected.connect(e._change_junction_mode.bind(false))
 	e.inspector_junction_end.item_selected.connect(e._change_junction_mode.bind(true))
 	var xy:=HBoxContainer.new();e.selection_fields.add_child(xy)
@@ -339,6 +342,9 @@ static func build(e) -> void:
 	e.inspector_x.value_changed.connect(func(_value: float)->void:e._commit_inspector("x"))
 	e.inspector_y.value_changed.connect(func(_value: float)->void:e._commit_inspector("y"))
 	e.prop_transforms=VBoxContainer.new();inspector.add_child(e.prop_transforms)
+	e.inspector_building_snap=CheckBox.new();e.inspector_building_snap.text="Snap to other buildings";e.prop_transforms.add_child(e.inspector_building_snap)
+	e.inspector_building_snap.tooltip_text="This asset only. Disable wall/corner snapping; road-facing and grid remain independent."
+	e.inspector_building_snap.toggled.connect(func(_enabled: bool)->void:e._commit_inspector("buildingSnap"))
 	e.inspector_road_facing=CheckBox.new();e.inspector_road_facing.text="Face nearby road";e.prop_transforms.add_child(e.inspector_road_facing)
 	e.inspector_road_facing.tooltip_text="This asset only. Align its front and curb clearance while placing or moving beside a road. Building-edge snapping still works. Alt temporarily bypasses both."
 	e.inspector_road_facing.toggled.connect(func(_enabled: bool)->void:e._commit_inspector("roadFacing"))
@@ -392,6 +398,16 @@ static func build(e) -> void:
 	e.reconnect_road_button.tooltip_text="Connect an endpoint to a compatible road end or any point along another road within 12 meters. Drag endpoints onto roads to make junctions; Alt bypasses snapping."
 	e.connection_label=heading(inspector,"")
 	e.connection_label.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
+	e.inspector_marker_shape=e._options(inspector,"Marker symbol",["circle","square","diamond","triangle","cross"])
+	e.inspector_marker_shape.item_selected.connect(e._change_marker_shape)
+	e.group_transform_panel=column(inspector)
+	heading(e.group_transform_panel,"GROUP TRANSFORM")
+	e.group_angle=e._number(e.group_transform_panel,"Rotate °",-360,360,0)
+	e.group_scale=e._number(e.group_transform_panel,"Size multiplier",.2,5,1);e.group_scale.step=.05
+	e.group_move_x=e._number(e.group_transform_panel,"Move X m",-350,350,0)
+	e.group_move_y=e._number(e.group_transform_panel,"Move Y m",-350,350,0)
+	e._btn("Apply group transform",e.group_transform_panel,e._commit_group_transform)
+	e.group_transform_panel.hide()
 	e.edit_actions=HFlowContainer.new();inspector.add_child(e.edit_actions)
 	e._btn("Duplicate  Ctrl+D",e.edit_actions,e._duplicate_selected)
 	e._btn("Delete",e.edit_actions,e._delete_selected)

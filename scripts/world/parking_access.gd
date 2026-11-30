@@ -16,7 +16,39 @@ static func _road_local(prop: Dictionary, road_position_px: Vector2) -> Vector2:
 
 ## Side 0=-X, 1=+X, 2=-Y, 3=+Y. Choose the nearest actual side of the
 ## rotated rectangle, rather than assuming every lot has an entrance on -X.
+static func lot_outline(prop: Dictionary) -> PackedVector2Array:
+	var size:=v(prop.size)
+	var polygon:=PackedVector2Array()
+	for p in prop.get("parking_outline",[]):polygon.append(v(p)*size)
+	return polygon
+
+static func lot_contains(prop: Dictionary, local: Vector2) -> bool:
+	var outline:=lot_outline(prop)
+	if not outline.is_empty():return Geometry2D.is_point_in_polygon(local,outline)
+	var half:=v(prop.size)*.5
+	return absf(local.x)<=half.x and absf(local.y)<=half.y
+
 static func access_for(prop: Dictionary, road_position_px: Vector2) -> Dictionary:
+	var outline:=lot_outline(prop)
+	if not outline.is_empty():
+		var target:=_road_local(prop,road_position_px)
+		var best:=INF
+		var entry:=Vector2.ZERO
+		var outward:=Vector2.ZERO
+		for i in outline.size():
+			var a:=outline[i]
+			var b:=outline[(i+1)%outline.size()]
+			var at:=Geometry2D.get_closest_point_to_segment(target,a,b)
+			var gap:=target.distance_to(at)
+			if gap>=best:continue
+			var normal: Vector2=(b-a).normalized().orthogonal()
+			if Geometry2D.is_point_in_polygon(at+normal*.05,outline):normal=-normal
+			best=gap;entry=at;outward=normal
+		if best>MAX_CONNECTION_M or outward==Vector2.ZERO:return {}
+		var side:=0 if outward.x<0 else 1
+		if absf(outward.y)>absf(outward.x):side=2 if outward.y<0 else 3
+		return {"side":side,"entry":[entry.x,entry.y],"road":[target.x,target.y],"gap_m":best,"outward":[outward.x,outward.y]}
+
 	var half := v(prop.size) * 0.5
 	var target := _road_local(prop, road_position_px)
 	var edges := [

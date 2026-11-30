@@ -263,7 +263,7 @@ def _authoring_props(doc, width=BASE_WIDTH, height=BASE_HEIGHT):
         if project_path is not None:
             base_size = asset_size
             solid = project_asset["collision"] == "solid"
-        elif (raw.get('replaces') or type_name in {'sidewalk','guardrail'}) and raw.get('assetSize') is not None:
+        elif (raw.get('replaces') or type_name in {'sidewalk','guardrail'} or (type_name=='parking' and 'parkingOutline' in raw)) and raw.get('assetSize') is not None:
             base_size=raw['assetSize']
             if not isinstance(base_size,list) or len(base_size)!=2 or any(type(v) not in (int,float) or not math.isfinite(v) or not 0<v<=12000 for v in base_size):
                 raise ValueError('Invalid original scenery footprint')
@@ -287,6 +287,9 @@ def _authoring_props(doc, width=BASE_WIDTH, height=BASE_HEIGHT):
             raise ValueError("Path assets keep their normal draw order")
         if order:
             entry["editor_draw_order"] = int(order)
+        if 'buildingSnap' in raw:
+            if type(raw['buildingSnap']) is not bool:raise ValueError('Invalid building snap preference')
+            entry['editor_building_snap']=raw['buildingSnap']
         if 'roadFacing' in raw:
             if type(raw['roadFacing']) is not bool:raise ValueError('Road-facing preference must be true or false')
             entry['editor_road_facing']=raw['roadFacing']
@@ -392,6 +395,13 @@ def _authoring_props(doc, width=BASE_WIDTH, height=BASE_HEIGHT):
             entry["hidden"] = raw.get("hidden", False)
         if type_name == "parking":
             entry["editor_clip_pavement"] = True
+            if "parkingOutline" in raw:
+                outline=raw["parkingOutline"]
+                if not isinstance(outline,list) or not 3<=len(outline)<=180 or any(not isinstance(p,list) or len(p)!=2 or any(type(v) not in (int,float) or not math.isfinite(v) or abs(v)>.501 for v in p) for p in outline):
+                    raise ValueError("Invalid drawn parking outline")
+                if any(not 6<=v<=300 for v in size):
+                    raise ValueError("Parking dimensions must be 6–300 metres")
+                entry["parking_outline"]=outline
             for field, raw_field, minimum, maximum, default in (
                 ("stall_width", "stallWidth", 2.6, 5.2, 3.2),
                 ("occupancy", "occupancy", 0.0, 1.0, .4),
