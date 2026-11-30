@@ -198,6 +198,14 @@ var inspector_x: SpinBox
 var inspector_y: SpinBox
 var inspector_rotation: SpinBox
 var inspector_road_facing: CheckBox
+var inspector_building_snap: CheckBox
+var inspector_marker_shape: OptionButton
+var group_transform_panel: VBoxContainer
+var group_angle: SpinBox
+var group_scale: SpinBox
+var group_move_x: SpinBox
+var group_move_y: SpinBox
+var road_rotation_step: SpinBox
 var inspector_road_front: OptionButton
 var inspector_scale: SpinBox
 var inspector_scale_x: SpinBox
@@ -632,7 +640,7 @@ func _update_context_panels() -> void:
 	finish_button.visible=bool(context.shape_actions) or tool_name=="draw_river"
 	cancel_button.visible=bool(context.shape_actions) or tool_name=="draw_river" or not pending_drag.is_empty()
 	var road_selected: bool=bool(context.road) and record.get("category","")=="roads"
-	finish_button.disabled=draft_points.size()<(2 if tool_name in ["draw_road","draw_sidewalk","draw_guardrail","draw_river"] else 3)
+	finish_button.disabled=draft_points.size()<(2 if tool_name in ["draw_road","draw_sidewalk","draw_guardrail","draw_river"] or (tool_name=="draw_terrain" and _option_value(terrain_biome)=="parking lot") else 3)
 	finish_button.text="Save race route" if tool_name=="draw_race" else "Finish  Enter"
 	if tool_name=="draw_race":finish_button.disabled=draft_points.size()<race_editor.minimum_points(self)
 	cancel_button.disabled=draft_points.is_empty() and pending_drag.is_empty()
@@ -1141,7 +1149,7 @@ func _refresh_authoring() -> void:
 		gizmos.pending_sidewalk_width=road_sidewalk_width.value
 		gizmos.pending_road_width=road_width.value
 		gizmos.pending_road_class=_option_value(road_class)
-		gizmos.set_pending_shape(draft_points,tool_name)
+		gizmos.set_pending_shape(_pending_preview_points(),tool_name)
 		if map_switcher.custom:map_switcher.refresh(self)
 		if is_instance_valid(apply_button):
 			apply_button.disabled = not authoring.dirty or bridge.phase != ""
@@ -1191,8 +1199,10 @@ func _discard_draft() -> void:
 		_notice("All unsaved edits discarded; original authoring source restored.")
 
 func _resize_selected(factor: float) -> void:
-	if _editing_locked() or not source_ready or source_id.is_empty():
-		return
+	if _editing_locked() or not source_ready:return
+	if multi_selection.size()>1:
+		_apply_group_transform(0.0,factor,Vector2.ZERO);return
+	if source_id.is_empty():return
 	if authoring.resize_prop(source_id,factor):
 		_refresh_authoring()
 		_notice("Asset size and draft collision updated. Save to Game when ready.")
@@ -1241,7 +1251,13 @@ func _commit_terrain_size(axis: String) -> void:
 func _rotate_selected(degrees: float) -> void:
 	if _editing_locked():
 		return
-	if not source_ready or source_id.is_empty():
+	if not source_ready:return
+	if multi_selection.size()>1:
+		_apply_group_transform(degrees,1.0,Vector2.ZERO);return
+	if source_id.is_empty():return
+	if not authoring.road_at_id(source_id).is_empty():
+		if authoring.rotate_road(source_id,degrees):_refresh_authoring()
+		else:_notice(authoring.last_error)
 		return
 	if angle_snap_degrees>0.0 and not Input.is_physical_key_pressed(KEY_ALT):
 		var prop: Dictionary=authoring.prop_at_id(source_id)
@@ -1249,6 +1265,28 @@ func _rotate_selected(degrees: float) -> void:
 	if authoring.rotate_prop(source_id,degrees):
 		_refresh_authoring()
 		_notice("Asset and collision rotated %.0f° in editor. Save to Game when ready." % degrees)
+
+func _apply_group_transform(degrees: float,factor: float,delta: Vector2) -> void:
+	if _editing_locked() or not source_ready or multi_selection.size()<2:return
+	var ids: Array[String]=multi_selection.duplicate()
+	if authoring.transform_group(ids,degrees,factor,delta):
+		_refresh_authoring();_set_multi(ids)
+		_notice("Transformed selection in one undo step.")
+	else:_notice(authoring.last_error)
+
+func _commit_group_transform() -> void:
+	_apply_group_transform(group_angle.value,group_scale.value,Vector2(group_move_x.value,group_move_y.value))
+
+func _rotate_whole_road() -> void:
+	_rotate_selected(road_rotation_step.value)
+
+func _change_marker_shape(_index: int) -> void:
+	if _updating_inspector or _editing_locked():return
+	var marker: Dictionary=authoring.marker_at_id(source_id)
+	if marker.is_empty():return
+	var properties: Dictionary=marker.get("properties",{}).duplicate(true)
+	properties["editor_shape"]=_option_value(inspector_marker_shape)
+	if authoring.update_marker(source_id,{"properties":properties}):_refresh_authoring()
 
 func _set_angle_spacing(value: float) -> void:
 	angle_snap_degrees=value
@@ -1283,7 +1321,7 @@ func _toggle_snap() -> void:
 func _bulk_fields() -> void:
 	bulk_property.clear()
 	var category:=_option_value(bulk_category)
-	var fields: Array={"roads":["width","lanes","roadClass","surface","elevation","markings"],"props":["scale","scaleX","scaleY","rotation","roadFacing"],"regions":["biome","elevation","barrier"]}[category]
+	var fields: Array={"roads":["width","lanes","roadClass","surface","elevation","markings"],"props":["scale","scaleX","scaleY","rotation","roadFacing","buildingSnap"],"regions":["biome","elevation","barrier"]}[category]
 	for field in fields:
 		bulk_property.add_item(str(field));bulk_property.set_item_metadata(bulk_property.item_count-1,field)
 	bulk_property.select(0)
@@ -1324,7 +1362,7 @@ func _apply_bulk_edit() -> void:
 	var key:=_option_value(bulk_property)
 	var raw:=bulk_value.text.strip_edges().to_lower()
 	var value: Variant=raw
-	if key in ["markings","roadFacing","barrier"]:
+	if key in ["markings","roadFacing","buildingSnap","barrier"]:
 		if raw not in ["true","false"]:_notice("Enter true or false.");return
 		value=raw=="true"
 	elif key=="elevation" and category=="roads":
@@ -1596,6 +1634,10 @@ func _pick_source_prop(world_px: Vector2) -> Dictionary:
 		var half: Vector2=gizmos._prop_size(prop)/PPM*.5
 		var distance := Vector2(maxf(0,absf(local.x)-half.x),
 			maxf(0,absf(local.y)-half.y)).length()
+		if prop.has("parkingOutline"):
+			var lot_polygon:=PackedVector2Array()
+			for p in prop.parkingOutline:lot_polygon.append(Vector2(float(p[0]),float(p[1]))*half*2.0)
+			if not Geometry2D.is_point_in_polygon(local,lot_polygon):continue
 		# Preserve guardrail centerline picks above; only tighten sprite roofs.
 		if distance<=best and BuildingSelection.is_building_kind(str(prop.get("type",""))):
 			distance=BuildingSelection.hit_gap(at,center,
@@ -1688,7 +1730,7 @@ func _source_click(world_px: Vector2) -> void:
 		draft_points.append(_snap_point(world_px/PPM))
 		_update_context_panels()
 		gizmos.set_pending_shape(draft_points,tool_name)
-		_notice("Terrain: click vertices, then press Enter to finish.")
+		_notice("Parking: two opposite corners or 3+ vertices; press Enter to finish." if _option_value(terrain_biome)=="parking lot" else "Terrain: click vertices, then press Enter to finish.")
 		return
 	if tool_name == "place_marker":
 		var marker_type:=_option_value(marker_kind)
@@ -2950,6 +2992,10 @@ func _refresh_inspector() -> void:
 	var record:=_selected_record()
 	var context:=EditorContext.resolve(tool_name,str(record.get("category","")),str(record.get("item",{}).get("type","")),multi_selection.size())
 	var exists:=bool(context.selected_fields)
+	group_transform_panel.visible=multi_selection.size()>1
+	inspector_marker_shape.visible=exists and record.get("category","")=="markers"
+	if inspector_marker_shape.visible:
+		_select_road_option(inspector_marker_shape,str(record.item.get("properties",{}).get("editor_shape","circle")))
 	selection_fields.visible=exists
 	inspector_road_type_fields.visible=exists and record.get("category","")=="roads"
 	if inspector_road_type_fields.visible:
@@ -3013,6 +3059,8 @@ func _refresh_inspector() -> void:
 			prop_transforms.visible=not path_prop
 			var building:=RoadBuildingSnap.supports(item)
 			inspector_road_facing.visible=building;inspector_road_front.visible=building
+			inspector_building_snap.visible=building
+			inspector_building_snap.set_pressed_no_signal(bool(item.get("buildingSnap",true)))
 			inspector_road_facing.set_pressed_no_signal(RoadBuildingSnap.enabled(item))
 			inspector_road_front.disabled=not RoadBuildingSnap.enabled(item)
 			for i in inspector_road_front.item_count:
@@ -3058,6 +3106,7 @@ func _commit_inspector(field: String="name") -> void:
 		var controls: Dictionary={"rotation":inspector_rotation,"scale":inspector_scale,"scaleX":inspector_scale_x,"scaleY":inspector_scale_y,"drawOrder":inspector_draw_order}
 		if controls.has(field):values[field]=controls[field].value
 		if field=="roadFacing":values[field]=inspector_road_facing.button_pressed
+		if field=="buildingSnap":values[field]=inspector_building_snap.button_pressed
 		if field=="roadFront":values[field]=int(inspector_road_front.get_item_metadata(inspector_road_front.selected))
 		if field in ["x","y","roadFacing","roadFront"]:
 			var adjusted: Dictionary=record.item.duplicate();adjusted.merge(values,true)
@@ -3082,6 +3131,8 @@ func _change_terrain_settings() -> void:
 	terrain_elevation.visible=terrain_barrier.button_pressed
 	mountain_help.visible=terrain_barrier.button_pressed
 	if tool_name=="draw_terrain" or _editing_locked():return
+	if _option_value(terrain_biome)=="parking lot":
+		_notice("Choose Terrain region, draw a new parking lot, then Finish.");return
 	var record:=_selected_record()
 	if record.get("category","")!="regions":return
 	if authoring.edit_entity(source_id,{"biome":_option_value(terrain_biome),"barrier":terrain_barrier.button_pressed,"elevation":terrain_elevation.value},_record_position(record)):_refresh_authoring()
@@ -3693,6 +3744,12 @@ func _update_source_details() -> void:
 					category.to_upper(),source_id,str(item.get("name","")),"interior" if category=="regions" else "center"]
 				return
 
+func _pending_preview_points() -> Array[Vector2]:
+	if tool_name=="draw_terrain" and _option_value(terrain_biome)=="parking lot" and draft_points.size()==2:
+		var rect:=Rect2(draft_points[0],draft_points[1]-draft_points[0]).abs()
+		return [rect.position,Vector2(rect.end.x,rect.position.y),rect.end,Vector2(rect.position.x,rect.end.y)]
+	return draft_points
+
 func _finish_shape() -> void:
 	if _editing_locked() or not source_ready:return
 	if tool_name=="draw_river":
@@ -3705,7 +3762,9 @@ func _finish_shape() -> void:
 	if tool_name=="draw_road":
 		identity=authoring.add_road_path(draft_points,{"roadClass":_option_value(road_class),
 			"surface":_option_value(road_surface),"width":road_width.value,"lanes":int(road_lanes.value),"sidewalkWidth":road_sidewalk_width.value})
-	elif tool_name=="draw_terrain":identity=authoring.add_region(draft_points,_option_value(terrain_biome),terrain_barrier.button_pressed,terrain_elevation.value if terrain_barrier.button_pressed else 0)
+	elif tool_name=="draw_terrain":
+		if _option_value(terrain_biome)=="parking lot":identity=authoring.add_parking_lot(draft_points)
+		else:identity=authoring.add_region(draft_points,_option_value(terrain_biome),terrain_barrier.button_pressed,terrain_elevation.value if terrain_barrier.button_pressed else 0)
 	elif tool_name=="draw_sidewalk":identity=authoring.add_sidewalk(draft_points,sidewalk_width.value)
 	elif tool_name=="draw_guardrail":identity=authoring.add_guardrail(draft_points,guardrail_width.value)
 	elif tool_name=="draw_race":identity=race_editor.finish(self)
@@ -4021,11 +4080,11 @@ func _building_snap_neighbors(prop: Dictionary,at: Vector2) -> Array:
 	var cache_key: String="%s/%s/%d/%s/%s"%[map_switcher.current_file,str(authoring.doc.name),authoring.edit_revision,str(prop.id),str(Vector2i((at/100.0).floor()))]
 	if cache_key==_snap_neighbors_key:return _snap_neighbors
 	for other in authoring.doc.props:
-		if str(other.id)==str(prop.id) or other.get("hidden",false) or str(other.type) not in ["house","building","warehouse","garage","gas_station"]:continue
+		if str(other.id)==str(prop.id) or other.get("hidden",false) or not bool(other.get("buildingSnap",true)) or str(other.type) not in ["house","building","warehouse","garage","gas_station"]:continue
 		if Vector2(other.x,other.y).distance_to(at)>150:continue
 		neighbors.append({"id":str(other.id),"p":Vector2(other.x,other.y),"size":gizmos._prop_size(other)/PPM,"angle":deg_to_rad(float(other.rotation))})
 	for other in world.data.props:
-		if other.has("authoring_id") or str(other.kind) not in ["house","building","warehouse","garage","shop","coastal_house","lodge","office","hotel","cafe","showroom","fuel"]:continue
+		if other.has("authoring_id") or not bool(other.get("editor_building_snap",true)) or str(other.kind) not in ["house","building","warehouse","garage","shop","coastal_house","lodge","office","hotel","cafe","showroom","fuel"]:continue
 		if preload("res://scripts/world/coast_scenery.gd").editor_hidden.has(preload("res://scripts/world/coast_scenery.gd").editor_key(other)):continue
 		var p:=Vector2(other.p[0],other.p[1])
 		if p.distance_to(at)<150:neighbors.append({"p":p,"size":Vector2(other.size[0],other.size[1]),"angle":float(other.angle)})
@@ -4047,9 +4106,10 @@ func _snap_building_transform(prop: Dictionary,at: Vector2) -> Dictionary:
 		hit=road_building_snap.snap(prop,at,size)
 	var road_position: Vector2=Vector2(hit.get("position",at))
 	var road_angle: float=float(hit.get("angle",deg_to_rad(base_angle)))
-	var neighbors: Array=_building_snap_neighbors(prop,at) if building_snap_enabled else []
+	var snap_edges: bool=building_snap_enabled and bool(prop.get("buildingSnap",true))
+	var neighbors: Array=_building_snap_neighbors(prop,at) if snap_edges else []
 	var angles: Array[float]=[road_angle]
-	if building_snap_enabled:
+	if snap_edges:
 		for other in neighbors:
 			var reach: float=(size.length()+Vector2(other.size).length())*.5+BuildingSnap.EDGE_SNAP_RADIUS_M
 			if Vector2(other.p).distance_to(at)>reach:continue

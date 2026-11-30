@@ -127,6 +127,54 @@ static func parked_art_for(seed_value: int) -> Dictionary:
 	return TrafficCar.appearance_for(seed_value)
 
 
+## Fixed metre-sized bays, not a scaled sprite. Keep stalls entirely inside
+## the polygon and reserve a six-metre aisle between each pair of rows.
+func _draw_polygon_parking(prop: Dictionary) -> void:
+	var outline:=ParkingAccess.lot_outline(prop)
+	if outline.size()<3:
+		var half_size:=ParkingAccess.v(prop.size)*.5
+		outline=PackedVector2Array([-half_size,Vector2(half_size.x,-half_size.y),half_size,Vector2(-half_size.x,half_size.y)])
+	var pixels:=PackedVector2Array()
+	for p in outline:pixels.append(p*PPM)
+	draw_colored_polygon(pixels,Color("#464f52"))
+	var border:=pixels.duplicate();border.append(pixels[0])
+	draw_polyline(border,Color("#b9b6a6"),12.0,true)
+	var access: Dictionary=prop.get("road_access",{})
+	if not access.is_empty():
+		var throat:=PackedVector2Array()
+		for p in ParkingAccess.polygon(prop):throat.append(p*PPM)
+		draw_colored_polygon(throat,Color("#464f52"))
+	var half:=ParkingAccess.v(prop.size)*.5
+	var width:=clampf(float(prop.get("stall_width",3.0)),2.6,5.2)
+	var depth:=5.5
+	var vertical: bool=int(access.get("side",2))>=2
+	var along:=Vector2.DOWN if vertical else Vector2.RIGHT
+	var across:=along.orthogonal()
+	var length:=half.y*2 if vertical else half.x*2
+	var breadth:=half.x*2 if vertical else half.y*2
+	# Offset from the border and preserve the aisle even on irregular lots.
+	for row in range(floori((breadth-2.0)/17.0)):
+		for column in range(floori((length-2.0)/width)):
+			var x: float=-length*.5+1.0+column*width
+			for bank in [0.0,11.5]:
+				var y: float=-breadth*.5+1.0+row*17.0+float(bank)
+				var a:=along*x+across*y
+				var b:=a+along*width
+				var c:=b+across*depth
+				var d:=a+across*depth
+				var valid:=true
+				for p in [a,b,c,d,(a+c)*.5]:
+					if not Geometry2D.is_point_in_polygon(p,outline):valid=false;break
+				if not valid:continue
+				# Don't paint stalls through a concave boundary or entrance.
+				for i in outline.size():
+					for edge in [[a,b],[b,c],[c,d],[d,a]]:
+						if Geometry2D.segment_intersects_segment(edge[0],edge[1],outline[i],outline[(i+1)%outline.size()])!=null:valid=false;break
+					if not valid:break
+				if not valid:continue
+				if not access.is_empty() and (a+c).distance_to(ParkingAccess.v(access.entry)*2)<13.0:continue
+				draw_polyline(PackedVector2Array([d*PPM,a*PPM,b*PPM,c*PPM]),Color("#d0cec2"),3.0,true)
+
 func _asphalt_apron(size: Vector2, seed_value: int, parking: bool,
 		stall_width_m := 0.0, entrance_width_m := 0.0,
 		prop: Dictionary = {}) -> void:
@@ -573,6 +621,8 @@ func _draw_prop(prop: Dictionary) -> void:
 		_asphalt_apron(size,seed_value,false)
 		return
 	if kind == "lot":
+		if prop.has("parking_outline") or bool(prop.get("editor_clip_pavement",false)):
+			_draw_polygon_parking(prop);return
 		_asphalt_apron(size,seed_value,true,
 			float(prop.get("stall_width",0.0)),
 			float(prop.get("entrance_width",0.0)), prop)

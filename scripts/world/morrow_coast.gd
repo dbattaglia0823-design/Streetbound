@@ -258,7 +258,7 @@ func _initialize_archive(parsed: Variant, testing: bool, published: bool, prepar
 		# Resolve the nearest real road once at world load: a source-authored
 		# parking lot may face any of four sides, not always -X.
 		if str(prop.kind) == "lot":
-			var road: Dictionary = nearest_road_at(p * PPM, 90.0)
+			var road: Dictionary = nearest_road_at(p * PPM, maxf(90.0,Vector2(float(prop.size[0]),float(prop.size[1])).length()*.5+30.0))
 			if not road.is_empty():
 				var access: Dictionary = ParkingAccess.access_for(
 					prop, road.closest_point_px)
@@ -1055,7 +1055,7 @@ func surface_at(position_px: Vector2) -> Dictionary:
 	for prop in _apron_grid.get(key,[]):
 		var center := Vector2(float(prop.p[0]),float(prop.p[1]))
 		var local := (point-center).rotated(-float(prop.angle))
-		if absf(local.x)<=float(prop.size[0])*.5 and absf(local.y)<=float(prop.size[1])*.5:
+		if ParkingAccess.lot_contains(prop,local):
 			return {"name":"ASPHALT","grip":1.0}
 		# The parking entrance is drawn outside the lot rectangle, so query
 		# the same polygon instead of treating the connector as grass.

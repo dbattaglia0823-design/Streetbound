@@ -140,6 +140,10 @@ function validEntity(item,type,w,h){
       if(order&&['sidewalk','guardrail'].includes(entity.type))throw new RangeError('Path assets keep their normal draw order');
       if(order)entity.drawOrder=order;
     }
+    if(item.buildingSnap!==undefined){
+      if(typeof item.buildingSnap!=='boolean')throw new TypeError('Invalid building snap preference');
+      entity.buildingSnap=item.buildingSnap;
+    }
     if(item.roadFacing!==undefined){
       if(typeof item.roadFacing!=='boolean')throw new TypeError('Invalid road-facing preference');
       entity.roadFacing=item.roadFacing;
@@ -194,6 +198,11 @@ function validEntity(item,type,w,h){
       entity.hidden=item.hidden===true;
     }
     if(entity.type==='parking'){
+      if(item.parkingOutline!==undefined){
+        if(!Array.isArray(item.parkingOutline)||item.parkingOutline.length<3||item.parkingOutline.length>180||!Array.isArray(item.assetSize)||item.assetSize.length!==2)throw new RangeError('Invalid drawn parking lot');
+        entity.assetSize=item.assetSize.map(v=>real(v,6,300,'parking footprint'));
+        entity.parkingOutline=item.parkingOutline.map(p=>{if(!Array.isArray(p)||p.length!==2)throw new RangeError('Invalid parking vertex');return p.map(v=>real(v,-.501,.501,'parking vertex'));});
+      }
       entity.stallWidth=real(item.stallWidth??3.2,2.6,5.2,'parking stall width');
       entity.occupancy=real(item.occupancy??.4,0,1,'parking occupancy');
       entity.entranceWidth=real(item.entranceWidth??8,6,10,'parking entrance width');
@@ -202,6 +211,7 @@ function validEntity(item,type,w,h){
   }
   if(type==='markers'){
     const properties=validateMetadata(item.properties??{});
+    if(!['circle','square','diamond','triangle','cross'].includes(properties.editor_shape??'circle'))throw new RangeError('Invalid marker symbol');
     if(properties.dealer_inventory!==undefined&&(item.type!=='dealership'||properties.dealer_id))throw new TypeError('Stock requires an unlinked dealership marker');
     const layer=properties.road_layer??0;
     if(!Number.isInteger(layer)||Math.abs(layer)>2)throw new RangeError('Invalid marker road layer');

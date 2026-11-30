@@ -197,6 +197,21 @@ func _valid_source(value: Dictionary) -> bool:
 			return false
 		if prop.has("drawOrder") and not _valid_draw_order(prop.drawOrder,str(prop.get("type",""))):return false
 		if prop.has("roadFacing") and not prop.roadFacing is bool:return false
+		if prop.has("buildingSnap") and not prop.buildingSnap is bool:return false
+		if prop.has("parkingOutline"):
+			if str(prop.get("type",""))!="parking" or not prop.parkingOutline is Array or prop.parkingOutline.size()<3 or prop.parkingOutline.size()>180:return false
+			var lot_polygon:=PackedVector2Array()
+			for vertex in prop.parkingOutline:
+				if not vertex is Array or vertex.size()!=2:return false
+				var at:=Vector2(float(vertex[0]),float(vertex[1]))
+				if not at.is_finite() or absf(at.x)>.501 or absf(at.y)>.501:return false
+				lot_polygon.append(at)
+			if Geometry2D.triangulate_polygon(lot_polygon).is_empty():return false
+			var dimensions: Variant=prop.get("assetSize",[])
+			if not dimensions is Array or dimensions.size()!=2:return false
+			for axis in range(2):
+				var extent:=float(dimensions[axis])*float(prop.get("scale",1))*float(prop.get("scaleX" if axis==0 else "scaleY",1))
+				if not is_finite(extent) or extent<6.0 or extent>300.0:return false
 		if prop.has("roadFront"):
 			# JSON parses numeric fields as floats; accept only exact cardinal angles.
 			var front: Variant=prop.roadFront
@@ -1289,6 +1304,92 @@ func _replace_road_points(identity: String,vertices: Array,old_points: Array,mov
 		last_error="The shape would leave the map or put road points less than 1 metre apart. Use a smaller change.";return false
 	return _commit(next)
 
+## Rotate every control point around the path bounds center. Attached endpoints
+## follow the existing connection policy, and the entire edit is undoable.
+func rotate_road(identity: String,degrees: float) -> bool:
+	var road:=road_at_id(identity)
+	if road.is_empty() or not is_finite(degrees):return false
+	var old: Array=road.points
+	var bounds:=Rect2(Vector2(old[0].x,old[0].y),Vector2.ZERO)
+	for p in old:bounds=bounds.expand(Vector2(p.x,p.y))
+	var center:=bounds.get_center()
+	var vertices: Array=[]
+	for p in old:
+		var at:=center+(Vector2(p.x,p.y)-center).rotated(deg_to_rad(degrees))
+		vertices.append({"x":at.x,"y":at.y})
+	return _replace_road_points(identity,vertices,old,vertices)
+
+
+## Transform the selection around its shared center; preserve relative spacing.
+func transform_group(ids: Array[String],degrees: float,factor: float,delta: Vector2=Vector2.ZERO) -> bool:
+	if ids.is_empty() or not is_finite(degrees) or not is_finite(factor) or factor<=0.0 or not delta.is_finite():return false
+	var next:=doc.duplicate(true)
+	var entries: Array[Dictionary]=[]
+	var center:=Vector2.ZERO
+	for category in ["props","roads","regions","markers"]:
+		for item in next.get(category,[]):
+			if str(item.id) not in ids or bool(item.get("hidden",false)):continue
+			var at:=Vector2.ZERO
+			if item.has("points"):
+				for p in item.points:at+=Vector2(p.x,p.y)
+				at/=item.points.size()
+			else:at=Vector2(item.x,item.y)
+			center+=at
+			entries.append({"category":category,"item":item})
+	if entries.size()!=ids.size():return false
+	center/=entries.size()
+	var angle:=deg_to_rad(degrees)
+	for record in entries:
+		var item: Dictionary=record.item
+		var category: String=record.category
+		if category=="props" and str(item.type) in ["sidewalk","guardrail"]:
+			var path: Array[Vector2]=[]
+			for p in Sidewalks.world_points(item):path.append(center+(p-center).rotated(angle)*factor+delta)
+			Sidewalks.write_world_points(item,path)
+		elif item.has("points"):
+			for p in item.points:
+				var at:=center+(Vector2(p.x,p.y)-center).rotated(angle)*factor+delta
+				p.x=at.x;p.y=at.y
+		else:
+			var at:=center+(Vector2(item.x,item.y)-center).rotated(angle)*factor+delta
+			item.x=at.x;item.y=at.y
+			item.rotation=wrapf(float(item.get("rotation",0))+degrees,-180.0,180.0)
+			if category=="props":
+				var scale:=float(item.get("scale",1))*factor
+				if scale<.2 or scale>5.0:
+					last_error="Group scale would exceed an asset's limits.";return false
+				item.scale=scale
+	return _commit(next)
+
+
+## A drawn lot is procedural pavement, not a stretched texture. Normalized
+## vertices keep its outline editable using the standard size/rotation controls.
+func add_parking_lot(points_m: Array[Vector2]) -> String:
+	if points_m.size()==2:
+		var rect:=Rect2(points_m[0],points_m[1]-points_m[0]).abs()
+		var corners: Array[Vector2]=[rect.position,Vector2(rect.end.x,rect.position.y),rect.end,Vector2(rect.position.x,rect.end.y)]
+		points_m=corners
+	if points_m.size()<3 or points_m.size()>180:return ""
+	var polygon:=PackedVector2Array(points_m)
+	if Geometry2D.triangulate_polygon(polygon).is_empty():
+		last_error="Parking lot needs a simple polygon.";return ""
+	var bounds:=Rect2(points_m[0],Vector2.ZERO)
+	for p in points_m:
+		if not _in_bounds(p):return ""
+		bounds=bounds.expand(p)
+	if minf(bounds.size.x,bounds.size.y)<6.0 or maxf(bounds.size.x,bounds.size.y)>300.0:
+		last_error="Parking lot dimensions must be 6–300 metres.";return ""
+	var center:=bounds.get_center()
+	var outline: Array=[]
+	for p in points_m:
+		var at: Vector2=(p-center)/bounds.size
+		outline.append([at.x,at.y])
+	var id:=next_id("props","prop")
+	var next:=doc.duplicate(true)
+	next.props.append({"id":id,"name":"Drawn parking lot","type":"parking","assetId":"","x":center.x,"y":center.y,"rotation":0.0,"scale":1.0,"scaleX":1.0,"scaleY":1.0,"assetSize":[bounds.size.x,bounds.size.y],"parkingOutline":outline,"stallWidth":3.0,"entranceWidth":8.0,"occupancy":0.0})
+	return id if _commit(next) else ""
+
+
 func resize_circle_road(identity: String,radius: float) -> bool:
 	var road:=road_at_id(identity)
 	var shape:=RoadShapes.circle(road.get("points",[]))
@@ -1837,6 +1938,7 @@ func edit_entity(identity: String, values: Dictionary, destination: Vector2, poi
 		if category=="props":
 			if values.has("rotation"):target.rotation=float(values.rotation)
 			if values.has("roadFacing"):target["roadFacing"]=bool(values.roadFacing)
+			if values.has("buildingSnap"):target["buildingSnap"]=bool(values.buildingSnap)
 			if values.has("roadFront"):target["roadFront"]=int(values.roadFront)
 			if values.has("scale"):target.scale=clampf(float(values.scale),.2,5.0)
 			for axis in ["scaleX","scaleY"]:
@@ -1854,7 +1956,7 @@ func edit_entity(identity: String, values: Dictionary, destination: Vector2, poi
 ## edit only the chosen category; incompatible values reject the whole edit.
 func bulk_properties(ids: Array[String],category: String,patch: Dictionary) -> bool:
 	if ids.is_empty() or patch.is_empty() or category not in ["roads","props","regions"]:return false
-	var allowed: Array={"roads":["roadClass","surface","width","lanes","elevation","markings"],"props":["rotation","scale","scaleX","scaleY","roadFacing"],"regions":["biome","elevation","barrier"]}[category]
+	var allowed: Array={"roads":["roadClass","surface","width","lanes","elevation","markings"],"props":["rotation","scale","scaleX","scaleY","roadFacing","buildingSnap"],"regions":["biome","elevation","barrier"]}[category]
 	for key in patch:
 		if key not in allowed:
 			last_error="Unsupported bulk property."

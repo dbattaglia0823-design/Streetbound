@@ -241,6 +241,23 @@ func _refresh_preview_scenery() -> void:
 			instance["guardrail_points"]=prop.guardrailPoints
 			instance["guardrail_width"]=prop.guardrailWidth
 			instance["guardrail_scale"]=[float(prop.get("scale",1))*float(prop.get("scaleX",1)),float(prop.get("scale",1))*float(prop.get("scaleY",1))]
+		if kind=="lot":
+			instance["editor_clip_pavement"]=true
+			instance["stall_width"]=float(prop.get("stallWidth",3.0))
+			instance["entrance_width"]=float(prop.get("entranceWidth",8.0))
+			if prop.has("parkingOutline"):
+				instance["parking_outline"]=prop.parkingOutline
+				var nearest:=INF
+				var road_at:=Vector2.ZERO
+				for road in draft_doc.get("roads",[]):
+					if str(road.get("roadClass",""))=="railway" or road.has("elevation"):continue
+					var line:=EditSession.road_path(road)
+					for i in range(1,line.size()):
+						var at:=Geometry2D.get_closest_point_to_segment(pos,line[i-1],line[i])
+						if at.distance_squared_to(pos)<nearest:nearest=at.distance_squared_to(pos);road_at=at
+				if nearest<INF:
+					var access:=preload("res://scripts/world/parking_access.gd").access_for(instance,road_at*PPM)
+					if not access.is_empty():instance["road_access"]=access
 		instance["editor_draw_order"]=int(prop.get("drawOrder",0))
 		instance["editor_source_id"]=str(prop.id)
 		preview_indices[str(prop.id)]=rendered.size();rendered.append(instance)
@@ -763,7 +780,7 @@ func _draw_draft() -> void:
 				var label: String="ARRIVAL" if str(marker.type) in ["contract_dropoff","robbery_target"] else "INTERACT"
 				for radius in MarkerRules.interaction_ranges(marker,draft_doc.get("markers",[])):
 					_interaction_circle(at,radius,label,bool(marker.get("properties",{}).get("enabled",true)))
-			draw_circle(at,5/maxf(.003,zoom_level),Color("#ffe38a") if focused else Color("#ffb653"))
+			_draw_marker_symbol(at,5/maxf(.003,zoom_level),Color("#ffe38a") if focused else Color("#ffb653"),str(marker.get("properties",{}).get("editor_shape","circle")))
 	# Forecourt footprints use the same local road-facing frame as the real
 	# pavement. They are preview-only: collision and driving stay baked.
 	if layer_flags.get("scenery",true):
@@ -1249,6 +1266,16 @@ static func _visible_rail_parts(road: Dictionary,line: PackedVector2Array) -> Ar
 	gaps.sort_custom(func(a: Array,b: Array)->bool:return float(a[0])<float(b[0]))
 	return RailClip.parts(line,0.0,gaps)
 
+
+func _draw_marker_symbol(at: Vector2,radius: float,color: Color,shape: String) -> void:
+	match shape:
+		"square":draw_rect(Rect2(at-Vector2.ONE*radius,Vector2.ONE*radius*2),color)
+		"diamond":draw_colored_polygon(PackedVector2Array([at+Vector2.UP*radius,at+Vector2.RIGHT*radius,at+Vector2.DOWN*radius,at+Vector2.LEFT*radius]),color)
+		"triangle":draw_colored_polygon(PackedVector2Array([at+Vector2.UP*radius,at+Vector2(.9,.7)*radius,at+Vector2(-.9,.7)*radius]),color)
+		"cross":
+			draw_line(at-Vector2.RIGHT*radius,at+Vector2.RIGHT*radius,color,radius*.6,true)
+			draw_line(at-Vector2.DOWN*radius,at+Vector2.DOWN*radius,color,radius*.6,true)
+		_:draw_circle(at,radius,color)
 
 func _paint_rail_portals(canvas: CanvasItem,road: Dictionary,line: PackedVector2Array,width: float) -> void:
 	var config: Dictionary=road.get("railTunnel",{})

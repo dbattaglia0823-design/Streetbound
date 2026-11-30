@@ -32,6 +32,7 @@ def validate_markers(markers,races,dealers,width,height):
         if type(layer) not in (int,float) or layer not in range(-2,3):raise ValueError('Invalid marker road layer')
         if layer and marker['type'] not in ('contract','contract_contact','contract_dropoff','robbery_target','race_start','checkpoint','finish','mission','custom'):raise ValueError('Marker type requires ground level')
         if not isinstance(info,dict):raise ValueError('Marker properties must be an object')
+        if info.get('editor_shape','circle') not in ('circle','square','diamond','triangle','cross'):raise ValueError('Invalid marker symbol')
         if not isinstance(info.get('description',''),str) or len(info.get('description',''))>500:
             raise ValueError('Invalid marker help text')
         for key,collection in (('race_id',races),('required_race',races),('dealer_id',dealers)):
