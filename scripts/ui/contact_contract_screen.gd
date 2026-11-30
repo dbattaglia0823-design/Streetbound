@@ -5,6 +5,7 @@ signal closed
 signal accepted(job_id: String)
 
 const ViewData = preload("res://scripts/ui/contact_contract_view_data.gd")
+const RobberySession=preload("res://scripts/robbery/robbery_session.gd")
 const Rules = preload("res://scripts/world/driving_contract_rules.gd")
 const RacingStyle = preload("res://scripts/ui/racing_menu_style.gd")
 const DESIGN := Vector2(1120.0, 690.0)
@@ -407,14 +408,17 @@ func _select_job(index: int) -> void:
 		description_label.text += "\nVehicle: %d seats including driver / %d kg cargo / +%.0f kg loaded mass." % [payload.x+1,payload.y,added_mass]
 	if not quote.is_empty():
 		description_label.text += "\nCrew: %s / %d default / cut %s" % [str(quote.names),payload.x-crew.size(),economy.call("dollars",int(quote.cut))]
-	payout_label.text = "%s CASH%s" % [economy.call("dollars", int(rewards.get("cash", 0)))," NET" if not quote.is_empty() else ""]
+	payout_label.text = "%s%s CASH%s" % ["UP TO " if RobberySession.supports(offer) else "",economy.call("dollars", int(rewards.get("cash", 0)))," NET" if not quote.is_empty() else ""]
 	xp_label.text = "+%d DRIVER XP   /   +%d CAR XP\n+%d UNDERGROUND REP" % [
 		int(rewards.get("player_xp", 0)),
 		int(rewards.get("car_xp", 0)),
 		int(rewards.get("underground_rep", 0))]
 	timing_label.text = "TIME LIMIT: %dm %02ds   /   POLICE HEAT: %d / 5" % [
 		int(time_seconds) / 60, int(time_seconds) % 60, wanted]
-	if not profile.is_empty():
+	if RobberySession.supports(offer):
+		timing_label.text += "   /   ROBBERY: %.0fs" % RobberySession.duration(offer,float(quote.get("hold_factor",1.0)))
+		description_label.text += "\nCollect loot in a timed interactive minigame. Cash depends on your performance; escape and deliver to secure it."
+	elif not profile.is_empty():
 		timing_label.text += "   /   CREW: %.1fs" % maxf(3.0,Rules.configured_robbery_hold(offer)*float(quote.get("hold_factor",1.0)))
 	requirements_label.text = "REQUIRES LEVEL %d   /   REP %d   /   %s" % [
 		int(offer.get("required_player_level", 1)),

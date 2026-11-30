@@ -792,7 +792,9 @@ func record_coop_robbery(session_id: String, job_id: int, tier: String, risk: St
 		return {"result":"invalid"}
 	return record_driving_contract("coop-"+session_id+"-"+str(job_id),"morrow-coast::coop_"+tier,"robbery",offer,[],team_size)
 
-func record_driving_contract(run_id: String, event_key: String, kind: String, offer: Dictionary = {}, crew_ids: Array = [], team_size: int = 1) -> Dictionary:
+func record_driving_contract(run_id: String, event_key: String, kind: String, offer: Dictionary = {}, crew_ids: Array = [], team_size: int = 1, loot_fraction: float = 1.0) -> Dictionary:
+	if not is_finite(loot_fraction) or loot_fraction<=0.0 or loot_fraction>1.0 or (kind!="robbery" and loot_fraction!=1.0):
+		return {"result":"invalid_reward"}
 	if run_id.length() < 12 or run_id.length() > 150:
 		return {"result":"invalid_or_duplicate"}
 	if event_key.length() < 5 or event_key.length() > 160:
@@ -837,6 +839,10 @@ func record_driving_contract(run_id: String, event_key: String, kind: String, of
 		crew_cut = int(quote.cut)
 		reputation = int(quote.underground_rep)
 		crew_xp = DrivingContracts.crew_xp_reward(offer)
+	# Apply the earned fraction after the normal risk, team and crew quote.
+	# Default 1.0 preserves all other contract and multiplayer callers.
+	cash = floori(float(cash)*loot_fraction)
+	crew_cut = floori(float(crew_cut)*loot_fraction)
 	var prior_balance := balance
 	var prior_player_xp := player_xp
 	var prior_car_xp := int(car_xp.get(active_id,0))
