@@ -44,25 +44,25 @@ func _run() -> void:
 	e.map_switcher.height.value=1000
 	e.map_switcher.create_map(e)
 	var first: String=place(e,Vector2(300,200))
-	check("first_building_is_created",not first.is_empty())
+	check("first_building_is_created_at_double_scale",not first.is_empty() and is_equal_approx(float(e.authoring.prop_at_id(first).scale),2.0))
 	# Existing assets may be placed with fractional coordinates through the
 	# inspector. A matching wall must retain those exact values despite grid on.
 	e.authoring.edit_entity(first,{},Vector2(300.25,200.35))
 	e._refresh_authoring()
-	var second: String=place(e,Vector2(312.65,200.75))
+	var second: String=place(e,Vector2(324.65,200.75))
 	var first_prop: Dictionary=e.authoring.prop_at_id(first)
 	var second_prop: Dictionary=e.authoring.prop_at_id(second)
 	check("neighbor_snaps_exactly_despite_enabled_grid",not second_prop.is_empty() and
-		at(second_prop).distance_to(Vector2(312.25,200.35))<.001,
+		at(second_prop).distance_to(Vector2(324.25,200.35))<.001,
 		[at(first_prop),at(second_prop),e.snap_m])
 	var size: Vector2=e.gizmos._prop_size(first_prop)/20.0
 	check("new_buildings_touch_wall_without_forced_clearance",
 		is_equal_approx(at(second_prop).distance_to(at(first_prop)),size.x),
 		[at(first_prop),at(second_prop)])
 	# Nearby but non-exact placement should pull to both corner coordinates.
-	var candidate: Dictionary=e._snap_building_transform(first_prop,Vector2(324.7,217.65))
+	var candidate: Dictionary=e._snap_building_transform(first_prop,Vector2(348.7,234.65))
 	check("corner_snap_bypasses_grid_rounding",bool(candidate.valid) and
-		Vector2(candidate.position).distance_to(Vector2(324.25,217.35))<.01,candidate)
+		Vector2(candidate.position).distance_to(Vector2(348.25,234.35))<.01,candidate)
 	# Explicitly overlapping buildings can be created, resized and rotated.
 	var overlap_id: String=place(e,Vector2(300.25,200.35))
 	var overlapped: Dictionary=e.authoring.prop_at_id(overlap_id)
@@ -72,7 +72,7 @@ func _run() -> void:
 	var previous_history: int=e.authoring.history.size()
 	e._resize_selected(1.2)
 	check("resizing_through_another_building_is_allowed",
-		is_equal_approx(float(e.authoring.prop_at_id(first).scale),1.2) and
+		is_equal_approx(float(e.authoring.prop_at_id(first).scale),2.4) and
 		e.authoring.history.size()==previous_history+1)
 	e._rotate_selected(45)
 	check("rotation_through_other_buildings_is_allowed",
