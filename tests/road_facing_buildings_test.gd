@@ -26,13 +26,14 @@ func run() -> void:
 	switcher.map_name.text="Road-facing blocks";switcher.width.value=1800;switcher.height.value=1200;switcher.create_map(e)
 	var straight: Array[Vector2]=[Vector2(200,450),Vector2(1100,450)]
 	e.authoring.add_road_path(straight,{"width":12.0})
-	var first: String=place(e,Vector2(450,431))
+	var first: String=place(e,Vector2(450,423))
 	var house: Dictionary=e.authoring.prop_at_id(first)
-	check("north_curb_front_faces_road_with_half_metre_clearance",pos(house).distance_to(Vector2(450,433))<.01 and absf(float(house.rotation))<.01)
+	check("new_house_has_double_scale_and_full_footprint",is_equal_approx(float(house.scale),2.0) and Vector2(e.gizmos._prop_size(house)/20.0).is_equal_approx(Vector2(24,34)))
+	check("north_curb_front_faces_road_with_half_metre_clearance",pos(house).distance_to(Vector2(450,424.5))<.01 and absf(float(house.rotation))<.01)
 	e._undo();check("placement_and_alignment_are_one_undo_step",e.authoring.prop_at_id(first).is_empty());e._redo()
-	var second: String=place(e,Vector2(463,431))
+	var second: String=place(e,Vector2(475,423))
 	house=e.authoring.prop_at_id(second)
-	check("road_alignment_and_building_walls_form_a_city_row",pos(house).distance_to(Vector2(462,433))<.01 and absf(float(house.rotation))<.01)
+	check("road_alignment_and_building_walls_form_a_city_row",pos(house).distance_to(Vector2(474,424.5))<.01 and absf(float(house.rotation))<.01)
 	# Placement mode deliberately hides the selected-object inspector. Use
 	# Select/Edit just as a player would before changing the placed house.
 	select(e,second)
@@ -45,25 +46,25 @@ func run() -> void:
 	house=e.authoring.prop_at_id(second)
 	check("adjacent_house_rotation_may_overlap",
 		not Snap.enabled(house) and absf(float(house.rotation)-37)<.01 and
-		pos(house).distance_to(Vector2(462,433))<.01)
+		pos(house).distance_to(Vector2(474,424.5))<.01)
 	# Moving the house into open space retains the same manual rotation.
-	drag(e,second,Vector2(500,431))
+	drag(e,second,Vector2(520,423))
 	e.inspector_rotation.value=37
 	house=e.authoring.prop_at_id(second)
 	check("disabled_asset_retains_manual_rotation_and_position",
 		not Snap.enabled(house) and absf(float(house.rotation)-37)<.01 and
-		pos(house).distance_to(Vector2(500,431))<.01)
+		pos(house).distance_to(Vector2(520,423))<.01)
 	check("disabling_one_asset_keeps_others_enabled",Snap.enabled(e.authoring.prop_at_id(first)))
 	e.inspector_road_facing.button_pressed=true
-	check("enabling_near_road_aligns_in_one_edit",Snap.enabled(e.authoring.prop_at_id(second)) and pos(e.authoring.prop_at_id(second)).distance_to(Vector2(500,433))<.01 and absf(float(e.authoring.prop_at_id(second).rotation))<.01)
+	check("enabling_near_road_aligns_in_one_edit",Snap.enabled(e.authoring.prop_at_id(second)) and pos(e.authoring.prop_at_id(second)).distance_to(Vector2(520,424.5))<.01 and absf(float(e.authoring.prop_at_id(second).rotation))<.01)
 	e._undo();house=e.authoring.prop_at_id(second)
-	check("toggle_undo_restores_preference_and_transform",not Snap.enabled(house) and absf(float(house.rotation)-37)<.01 and pos(house).distance_to(Vector2(500,431))<.01)
+	check("toggle_undo_restores_preference_and_transform",not Snap.enabled(house) and absf(float(house.rotation)-37)<.01 and pos(house).distance_to(Vector2(520,423))<.01)
 	# Edge snapping remains available when road-facing is off.
-	e.authoring.edit_entity(second,{"rotation":0.0},Vector2(500,431));e._refresh_authoring()
-	drag(e,second,Vector2(463,433))
-	check("disabled_road_facing_still_allows_building_edge_snap",not Snap.enabled(e.authoring.prop_at_id(second)) and pos(e.authoring.prop_at_id(second)).distance_to(Vector2(462,433))<.01)
-	var south: String=place(e,Vector2(700,468));house=e.authoring.prop_at_id(south)
-	check("opposite_side_faces_back_toward_road",pos(house).distance_to(Vector2(700,467))<.01 and Vector2.DOWN.rotated(deg_to_rad(float(house.rotation))).dot(Vector2.UP)>.999)
+	e.authoring.edit_entity(second,{"rotation":0.0},Vector2(520,423));e._refresh_authoring()
+	drag(e,second,Vector2(475,425))
+	check("disabled_road_facing_still_allows_building_edge_snap",not Snap.enabled(e.authoring.prop_at_id(second)) and pos(e.authoring.prop_at_id(second)).distance_to(Vector2(474,424.5))<.01)
+	var south: String=place(e,Vector2(700,477));house=e.authoring.prop_at_id(south)
+	check("opposite_side_faces_back_toward_road",pos(house).distance_to(Vector2(700,475.5))<.01 and Vector2.DOWN.rotated(deg_to_rad(float(house.rotation))).dot(Vector2.UP)>.999)
 	select(e,south)
 	e.inspector_road_front.select(2);e.inspector_road_front.item_selected.emit(2)
 	house=e.authoring.prop_at_id(south)
@@ -71,17 +72,17 @@ func run() -> void:
 	var diagonal: Array[Vector2]=[Vector2(300,700),Vector2(900,850)]
 	e.authoring.add_road_path(diagonal,{"width":12.0});e._refresh_authoring()
 	var tangent:=Vector2(600,150).normalized();var outward:=Vector2(tangent.y,-tangent.x)
-	var diagonal_first: String=place(e,Vector2(600,775)+outward*18)
-	var diagonal_second: String=place(e,pos(e.authoring.prop_at_id(diagonal_first))+tangent*13)
+	var diagonal_first: String=place(e,Vector2(600,775)+outward*26)
+	var diagonal_second: String=place(e,pos(e.authoring.prop_at_id(diagonal_first))+tangent*25)
 	var p: Dictionary=e.authoring.prop_at_id(diagonal_first);var q: Dictionary=e.authoring.prop_at_id(diagonal_second)
-	check("diagonal_street_aligns_facades_and_shared_walls",absf(wrapf(deg_to_rad(float(p.rotation))-tangent.angle(),-PI,PI))<.001 and (pos(q)-pos(p)).distance_to(tangent*12.0)<.03)
+	check("diagonal_street_aligns_facades_and_shared_walls",absf(wrapf(deg_to_rad(float(p.rotation))-tangent.angle(),-PI,PI))<.001 and (pos(q)-pos(p)).distance_to(tangent*24.0)<.03)
 	# Scaled footprints, not a fixed house radius, determine curb clearance.
 	select(e,south);e.authoring.edit_entity(south,{"scaleX":2.0,"scaleY":.7},pos(house));e._refresh_authoring()
-	var scaled: Dictionary=e._snap_building_transform(e.authoring.prop_at_id(south),Vector2(700,467))
-	check("nonuniform_size_uses_actual_facade_clearance",Vector2(scaled.position).distance_to(Vector2(700,464.45))<.02)
+	var scaled: Dictionary=e._snap_building_transform(e.authoring.prop_at_id(south),Vector2(700,470.4))
+	check("nonuniform_size_uses_actual_facade_clearance",Vector2(scaled.position).distance_to(Vector2(700,470.4))<.02)
 	# New circles use their rendered path for frontage, including seam-adjacent queries.
 	e.authoring.add_circle_road(Vector2(1400,300),85);e._refresh_authoring()
-	var curved: String=place(e,Vector2(1400,300)+Vector2.from_angle(.42)*101)
+	var curved: String=place(e,Vector2(1400,300)+Vector2.from_angle(.42)*111)
 	house=e.authoring.prop_at_id(curved)
 	var inward: Vector2=(Vector2(1400,300)-pos(house)).normalized()
 	check("curved_road_front_follows_local_tangent",Vector2.DOWN.rotated(deg_to_rad(float(house.rotation))).dot(inward)>.998 and pos(house).distance_to(Vector2(1400,300))>100)
@@ -97,7 +98,7 @@ func run() -> void:
 	select(e,curved)
 	var origin: Vector2=pos(house)*20
 	e.pending_drag={"kind":"prop","id":curved,"from":origin,"to":origin,"grab":origin};e._refresh_authoring()
-	e._update_drag_preview((Vector2(1400,300)+Vector2.from_angle(.65)*101)*20)
+	e._update_drag_preview((Vector2(1400,300)+Vector2.from_angle(.65)*111)*20)
 	var index: int=e.gizmos.preview_indices[curved]
 	var shown: Dictionary=e.gizmos.preview_scenery.prop_list[index]
 	var collider: CollisionShape2D
@@ -111,12 +112,12 @@ func run() -> void:
 	var times: Array[float]=[]
 	for i in 100:
 		var start:=Time.get_ticks_usec()
-		e._update_drag_preview((Vector2(1400,300)+Vector2.from_angle(.65+i*.001)*101)*20)
+		e._update_drag_preview((Vector2(1400,300)+Vector2.from_angle(.65+i*.001)*111)*20)
 		if DisplayServer.get_name()!="headless":
 			await RenderingServer.frame_post_draw;times.append((Time.get_ticks_usec()-start)/1000.0);await process_frame
 	check("drag_reuses_road_index_and_single_house_canvas",e.road_building_snap.rebuild_count==rebuilds and (DisplayServer.get_name()=="headless" or e.gizmos.static_redraw_count==canvas_redraws))
 	if not times.is_empty():times.sort();print("ROAD-FACING RENDERED DRAG ms median=",times[50]," p95=",times[95])
-	e._finish_source_drag((Vector2(1400,300)+Vector2.from_angle(.75)*101)*20)
+	e._finish_source_drag((Vector2(1400,300)+Vector2.from_angle(.75)*111)*20)
 	check("custom_map_persists_per_asset_road_facing_settings",switcher.save_current(e) and Library.load_map(switcher.current_file).props.any(func(item):return item.id==second and item.get("roadFacing",true)==false))
 	var duplicate: String=e.authoring.duplicate_entity(second)
 	check("duplicate_keeps_its_own_alignment_preference",not duplicate.is_empty() and e.authoring.prop_at_id(duplicate).get("roadFacing",true)==false)
