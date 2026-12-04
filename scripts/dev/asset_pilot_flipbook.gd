@@ -31,9 +31,11 @@ func load_bank(folder: String) -> bool:
 		if size not in [64, 128, 256] or count < 4 or count > 32 or cols != 4 or rows != ceili(float(count)/4.0) or not is_finite(fps) or fps <= 0.0 or fps > 240.0:
 			return false
 		var image_path := folder.path_join(file)
-		if not ResourceLoader.exists(image_path, "Texture2D"):
+		# Local review package is intentionally ignored by editor import.
+		var image := Image.new()
+		if image.load(image_path) != OK or image.is_empty():
 			return false
-		var texture := load(image_path) as Texture2D
+		var texture := ImageTexture.create_from_image(image)
 		if texture == null or texture.get_size() != Vector2(cols*size, rows*size):
 			return false
 		var frames := SpriteFrames.new()
