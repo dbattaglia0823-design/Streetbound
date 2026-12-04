@@ -17,7 +17,7 @@ Streetbound is an existing Godot driving game. Work from **this repository's cur
 - Do not replace the real Morrow Coast world with Atlas Coast sample content or bypass the map author's explicit rebake pipeline.
 - No fake AI movement, position teleportation or synthetic performance boosts to make benchmarks pass. Record failures and measurable behavior instead.
 - Do not auto-import external repositories, MCP plugins or game assets without inspecting license, code and compatibility.
-- Work on a reviewable branch; add or update focused tests; report actual commands and CI outcomes. Headless parse success is not visual or driving validation.
+- Direct commits to `main` are permitted by the owner (2026-12-04); keep changes small, reviewable and reversible. Add or update focused tests; report actual commands and CI outcomes. Do not disable validation gates. Headless parse success is not visual or driving validation.
 - After **verified** changes, update the appropriate project-specific page and [docs/HANDOFF.md](docs/HANDOFF.md). Shared generalizable knowledge belongs in the toolkit, not a copy of game internals.
 
 Existing documentation and gameplay take precedence over these routing conventions where more specific.
