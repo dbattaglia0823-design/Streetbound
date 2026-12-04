@@ -20,6 +20,7 @@ Use this as a **routing index**, not a replacement for existing detailed guides.
 | Map Editor Phases 6–10 integration | [MAP_EDITOR_INTEGRATION.md](MAP_EDITOR_INTEGRATION.md) | Focused tests and release checklist |
 | Map release, backups and compatibility | [WORLD_RELEASE.md](WORLD_RELEASE.md) | `tools/world_release.py`, `scripts/dev/native_map_switcher.gd` |
 | World rendering/performance | [performance-maintenance.md](performance-maintenance.md), [PERFORMANCE_MAP_QUALITY.md](PERFORMANCE_MAP_QUALITY.md) | `scripts/world/`, related tests |
+| Toolkit asset review pilot | [ASSET_PILOT.md](ASSET_PILOT.md) | `tools/prepare_asset_pilot.py`, `scenes/dev/asset_pilot.tscn` |
 | Vehicle additions, wheel alignment, art | [new_vehicle_2026_expansion.md](new_vehicle_2026_expansion.md), [STEERABLE_WHEELS.md](STEERABLE_WHEELS.md) | `scripts/vehicle/`, `assets/`, `tests/multi_model_wheels_test.gd` |
 | Criminal career, robbery and crew | [DRIVING_CRIME_ROADMAP.md](DRIVING_CRIME_ROADMAP.md) | `scripts/world/driving_contracts.gd`, `scripts/world/driving_contract_rules.gd` |
 | Garage, upgrades, audio | [upgrades.md](upgrades.md), [VEHICLE_AUDIO_REFERENCES.md](VEHICLE_AUDIO_REFERENCES.md) | `scripts/ui/`, `scripts/audio/` |
