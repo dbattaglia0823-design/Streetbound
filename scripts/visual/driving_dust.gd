@@ -2,6 +2,7 @@ extends Node2D
 ## Bounded tire smoke and surface dust from the car's actual wheel hubs.
 ## Existing TireMarks2D owns the continuous drivable-world rubber trails.
 const MAX_PUFFS := 48
+const ToolkitFX = preload("res://scripts/visual/toolkit_particle_art.gd")
 const Weather = preload("res://scripts/world/weather_conditions.gd")
 var vehicle: VehicleController2D
 var puffs: Array[Dictionary] = []
@@ -133,6 +134,11 @@ func _draw() -> void:
 		var radius := float(puff["radius"]) * (1.0 + progress * 1.8)
 		var tint: Color = puff["color"]
 		if str(puff.get("kind","dust")) == "water":
+			if ToolkitFX.enabled:
+				var drift: Vector2 = puff["drift"]
+				var angle := drift.angle()-PI*.5 if drift.length_squared()>.01 else 0.0
+				ToolkitFX.paint(self,ToolkitFX.SPRAY,point,radius,progress,angle,Color(1.0,1.0,1.0,.75*fade))
+				continue
 			tint.a = 0.40 * fade
 			draw_arc(point, radius * (1.0 + progress),0.0,PI,9,tint,1.3,true)
 			draw_line(point+Vector2(-radius*.6,0),point+Vector2(radius*.6,-radius*.35),
@@ -142,10 +148,17 @@ func _draw() -> void:
 			tint.a = 0.75 * fade
 			draw_circle(point, radius,tint)
 			continue
-		tint.a = 0.24 * fade
-		draw_circle(point, radius, tint)
-		tint.a = 0.15 * fade
-		draw_circle(point + Vector2(radius * 0.28, -radius * 0.20), radius * 0.62, tint)
+		if ToolkitFX.enabled:
+			var drift: Vector2 = puff["drift"]
+			var angle := drift.angle()-PI*.5 if drift.length_squared()>.01 else 0.0
+			var ink := tint.lerp(Color.WHITE,.4)
+			ink.a = .65*fade
+			ToolkitFX.paint(self,ToolkitFX.SMOKE,point,radius,progress,angle,ink)
+		else:
+			tint.a = 0.24 * fade
+			draw_circle(point, radius, tint)
+			tint.a = 0.15 * fade
+			draw_circle(point + Vector2(radius * 0.28, -radius * 0.20), radius * 0.62, tint)
 		if str(puff["surface"]) == "GRASS":
 			# A few quick-fading grass blades curl off the moving rear tires.
 			var blade := Color(.34, .47, .25, .23 * fade)
