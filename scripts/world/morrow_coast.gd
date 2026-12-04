@@ -20,6 +20,7 @@ const RenderHealth = preload("res://scripts/world/world_render_health.gd")
 const ArchivePreparation=preload("res://scripts/world/world_archive_preparation.gd")
 const WorldPublication=preload("res://scripts/world/world_publication.gd")
 const DiagnosticsDock = preload("res://scripts/ui/diagnostics_dock.gd")
+const QAReport = preload("res://scripts/dev/qa_report.gd")
 const FinishRules=preload("res://scripts/world/environment_finishing_rules.gd")
 const PPM := 20.0
 var data: Dictionary
@@ -415,6 +416,13 @@ func _unhandled_input(event: InputEvent) -> void:
 			else:
 				_finish_preview=CanvasModulate.new();_finish_preview.color=Color(.48,.54,.72);add_child(_finish_preview)
 			get_viewport().set_input_as_handled()
+		elif key.pressed and not key.echo and key.shift_pressed and (key.keycode == KEY_F7 or key.physical_keycode == KEY_F7) and performance_debug_enabled:
+			var result: Dictionary = QAReport.export_report(self)
+			if result.ok:
+				print("QA report saved: ", result.path)
+			else:
+				push_warning("QA report export failed: "+str(result.error))
+			get_viewport().set_input_as_handled()
 		elif key.pressed and not key.echo and (key.keycode == KEY_F7 or key.physical_keycode == KEY_F7):
 			set_performance_debug(not performance_debug_enabled)
 			get_viewport().set_input_as_handled()
@@ -516,6 +524,7 @@ func _update_performance_display() -> void:
 		performance_label.text+="\n"+str(archive_audit.errors[0]).left(78)
 	elif not failed_chunks.is_empty():
 		performance_label.text+="\n"+str(failed_chunks.values()[0]).left(78)
+	performance_label.text+="\nShift+F7: export QA report (see Output)"
 	performance_panel.reset_size()
 	DiagnosticsDock.place(performance_panel,performance_hud,get_tree().root)
 
