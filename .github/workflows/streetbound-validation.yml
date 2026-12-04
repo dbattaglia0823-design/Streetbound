@@ -56,6 +56,13 @@ jobs:
         with:
           path: .godot/imported
           key: ${{ steps.asset_cache.outputs.cache-primary-key }}
+      - name: Verify local QA report snapshot and export
+        if: ${{ !cancelled() && steps.cold_import.outcome == 'success' }}
+        run: |
+          set -o pipefail
+          timeout 30s ./Godot_v4.6.3-stable_linux.x86_64 --headless --path . --script res://tests/qa_report_test.gd 2>&1 | tee /tmp/qa-report.log
+          grep -q 'QA report test passed' /tmp/qa-report.log
+          ! grep -E 'SCRIPT ERROR:|ERROR: Failed to load script|Parse Error:' /tmp/qa-report.log
       - name: Verify road elevation bake, routing and physical crossings (4.6.3)
         if: ${{ !cancelled() && steps.cold_import.outcome == 'success' }}
         run: |
