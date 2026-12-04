@@ -1,6 +1,7 @@
 extends Node2D
 ## Bounded world-space exhaust sparks, turbo lift-off puffs and nitrous
 ## plumes. Existing engine audio remains authoritative; this is visual-only.
+const ToolkitFX = preload("res://scripts/visual/toolkit_particle_art.gd")
 const MAX_PARTICLES := 32
 const MAX_BURST := 3
 var vehicle: VehicleController2D
@@ -152,6 +153,12 @@ func _draw() -> void:
 		var fade := pow(1.0-age,1.6)
 		var point: Vector2=puff.point
 		var size: float=float(puff.radius)*(1.0+age*.6)
+		if ToolkitFX.enabled and str(puff.kind) in ["nitrous","flame"]:
+			var drift: Vector2 = puff.drift
+			var angle := drift.angle()-PI*.5 if drift.length_squared()>.01 else 0.0
+			var atlas: Texture2D = ToolkitFX.NITROUS if str(puff.kind)=="nitrous" else ToolkitFX.FLAME
+			ToolkitFX.paint(self,atlas,point,size,age,angle,Color(1.0,1.0,1.0,fade))
+			continue
 		match str(puff.kind):
 			"nitrous":
 				draw_circle(point,size*1.5,Color(.20,.60,1.0,.22*fade))

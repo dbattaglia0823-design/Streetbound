@@ -70,4 +70,6 @@
 
 - Toolkit asset pilot review branch: isolated generated materials, scenery, flipbooks and optional calibration body swap using the actual wheel rig. See [ASSET_PILOT.md](ASSET_PILOT.md). Shared toolkit CI and manual visual review required; no production roster or map changes.
 
+- Phase 12: PR #283 integrates nine original generated PNGs into existing road/sidewalk/parking shader, selected warehouse/tree scenery and shadow passes, and bounded tire/exhaust particle drawing. Toolkit pack generation and hash transfer verified; dedicated graphical comparison and full Godot/macOS PR checks require actual run results. No archive, roster, physics or save modifications. See [ASSET_PILOT.md](ASSET_PILOT.md).
+
 - Phase 11 vehicle art: six reviewed PNG repairs committed on `phase-11-vehicle-art-repairs`; hash-checked staging and exact sampled-bound preservation for five padding repairs passed in run 47413829239. No catalog or physics modifications. Added actual roster selection tests to `tests/multi_model_wheels_test.gd`; check PR CI before merge. F-150 needs a more accurate source model/sprite; its existing orientation is correct.

@@ -1,7 +1,10 @@
 shader_type canvas_item;
 varying vec2 world_pixel;
-// No additional road decals or textures: all wear is chunk-seam-free.
+// Shared bounded tile detail; no decals or additional canvas nodes.
 uniform float road_detail : hint_range(0.0, 1.5) = 1.0;
+uniform sampler2D toolkit_asphalt : repeat_enable, filter_linear;
+uniform sampler2D toolkit_concrete : repeat_enable, filter_linear;
+uniform float toolkit_detail_strength : hint_range(0.0, 1.0) = 0.65;
 float hash21(vec2 p) {
 	vec3 h=fract(vec3(p.xyx)*0.1031);
 	h+=dot(h,h.yzx+33.33);
@@ -18,6 +21,17 @@ void vertex() {
 void fragment() {
 	vec3 asphalt=vec3(0.345098,0.396078,0.423529);
 	float paved=1.0-smoothstep(0.008,0.026,distance(COLOR.rgb,asphalt));
+	float concrete=1.0-smoothstep(.006,.016,distance(COLOR.rgb,vec3(215.0,212.0,201.0)/255.0));
+	// Texture data is centered on 128/255; preserve paint and base palette.
+	float toolkit_delta=0.0;
+	if (toolkit_detail_strength > 0.0 && max(paved,concrete) > .01) {
+		vec2 uv=world_pixel/320.0;
+		float zoom_fade=1.0-smoothstep(.7,2.0,length(fwidth(world_pixel*.8)));
+		float detail=0.0;
+		if (paved>.01) { detail+=(texture(toolkit_asphalt,uv).r-128.0/255.0)*paved; }
+		if (concrete>.01) { detail+=(texture(toolkit_concrete,uv).r-128.0/255.0)*concrete; }
+		toolkit_delta=detail*zoom_fade*toolkit_detail_strength*road_detail;
+	}
 	float gravel=1.0-smoothstep(0.008,0.026,distance(COLOR.rgb,vec3(0.63137,0.58039,0.49020)));
 	float dirt=1.0-smoothstep(0.008,0.026,distance(COLOR.rgb,vec3(0.54510,0.41176,0.27451)));
 	// Sidewalks, paint, concrete, walls and props need no asphalt noise.
@@ -60,4 +74,5 @@ void fragment() {
 		COLOR.rgb=mix(COLOR.rgb,mix(aggregate_color,soil,dirt),clamp(max(gravel,dirt)*road_detail,0.0,1.0));
 	}
 	}
+	COLOR.rgb += vec3(toolkit_delta);
 }

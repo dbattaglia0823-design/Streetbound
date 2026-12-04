@@ -98,3 +98,27 @@ static func sprite(kind: String, seed_value: int) -> Texture2D:
  var nature: String={"tree":"Oak.svg","pine":"Pine.svg","palm":"Palm.svg","rock":"Rock.svg"}.get(kind,"")
  if nature.is_empty():return null
  return project_sprite("Map Building Assets/Nature/"+nature)
+
+## Limited generated-art production trial. The same resolver is used by the
+## scenery and shadow passes. Never alter authored art, landmarks or footprints.
+const TOOLKIT_WAREHOUSE = preload("res://assets/ToolkitArt/warehouse_01.png")
+const TOOLKIT_TREES = [preload("res://assets/ToolkitArt/tree_01.png"),preload("res://assets/ToolkitArt/tree_02.png")]
+static var toolkit_art_enabled := true
+
+static func toolkit_sprite(prop: Dictionary) -> Texture2D:
+ if not toolkit_art_enabled or prop.has("asset_path") or prop.has("authoring_id") or prop.has("editor_source_id") or prop.has("poi") or prop.has("downtown_pilot_style"):return null
+ var kind:=str(prop.get("kind",""))
+ if str(prop.get("asset_kind",kind))!=kind:return null
+ var size: Array=prop.get("size",[])
+ if size.size()!=2 or float(size[0])<=0.0 or float(size[1])<=0.0:return null
+ var ratio:=float(size[0])/float(size[1])
+ var seed_value:=int(prop.get("seed",0))
+ if posmod(seed_value,4)!=0:return null
+ if kind=="warehouse" and ratio>=1.1 and ratio<=1.65:return TOOLKIT_WAREHOUSE
+ if kind=="tree" and ratio>=.8 and ratio<=1.3:return TOOLKIT_TREES[posmod(floori(float(seed_value)/4.0),TOOLKIT_TREES.size())]
+ return null
+
+static func sprite_for_prop(prop: Dictionary) -> Texture2D:
+ var candidate:=toolkit_sprite(prop)
+ if candidate!=null:return candidate
+ return sprite(str(prop.get("asset_kind",prop.get("kind",""))),int(prop.get("seed",0)))
