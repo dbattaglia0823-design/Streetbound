@@ -69,3 +69,5 @@
 - Directional terrain lighting and shadows: world-aligned hill normals, regional elevation horizon occlusion, soft mountain/cliff shadows and matching browser direction; all visual only. Added shader and editor regression coverage, GPU verification pending.
 
 - Toolkit asset pilot review branch: isolated generated materials, scenery, flipbooks and optional calibration body swap using the actual wheel rig. See [ASSET_PILOT.md](ASSET_PILOT.md). Shared toolkit CI and manual visual review required; no production roster or map changes.
+
+- Phase 12: PR #283 integrates nine original generated PNGs into existing road/sidewalk/parking shader, selected warehouse/tree scenery and shadow passes, and bounded tire/exhaust particle drawing. Toolkit pack generation and hash transfer verified; dedicated graphical comparison and full Godot/macOS PR checks require actual run results. No archive, roster, physics or save modifications. See [ASSET_PILOT.md](ASSET_PILOT.md).
