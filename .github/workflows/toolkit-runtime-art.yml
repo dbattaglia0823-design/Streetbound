@@ -1,0 +1,82 @@
+name: Toolkit runtime art comparison
+on:
+  pull_request:
+    paths:
+      - 'assets/ToolkitArt/**'
+      - 'scripts/world/coast_art.gd'
+      - 'scripts/world/coast_scenery.gd'
+      - 'scripts/world/coast_shadows.gd'
+      - 'scripts/world/road_surface.*'
+      - 'scripts/world/scenery_cutout.*'
+      - 'scripts/visual/driving_dust.gd'
+      - 'scripts/visual/driving_exhaust.gd'
+      - 'scripts/visual/toolkit_particle_art.gd'
+      - 'tests/toolkit_runtime_art_test.gd'
+      - '.github/workflows/toolkit-runtime-art.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  compare:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Check pack hashes and persistent identifiers
+        run: |
+          python3 tests/resource_uid_test.py
+          python3 - <<'PY'
+          import hashlib,json
+          from pathlib import Path
+          p=Path("assets/ToolkitArt")
+          d=json.loads((p/"pack.json").read_text())
+          assert len(d["assets"])==9 and d["decoded_rgba_bytes"]<=3200000
+          for name,record in d["assets"].items():
+              assert hashlib.sha256((p/name).read_bytes()).hexdigest()==record["sha256"],name
+          print("PASS: all nine original pack hashes")
+          PY
+      - uses: actions/cache@v4
+        with:
+          path: Godot_v4.6.3-stable_linux.x86_64
+          key: godot-linux-4.6.3-${{ runner.arch }}-v1
+      - name: Install Godot and software GL display
+        run: |
+          if ! test -x ./Godot_v4.6.3-stable_linux.x86_64; then
+            curl -fL --retry 3 -o godot.zip https://github.com/godotengine/godot/releases/download/4.6.3-stable/Godot_v4.6.3-stable_linux.x86_64.zip
+            unzip -q godot.zip
+            chmod +x Godot_v4.6.3-stable_linux.x86_64
+          fi
+          if ! command -v xvfb-run >/dev/null; then
+            sudo apt-get update -qq
+            sudo apt-get install -y -qq xvfb xauth
+          fi
+      - name: Import and check actual game resources
+        run: |
+          set -o pipefail
+          mkdir -p "$RUNNER_TEMP/art-review"
+          ./Godot_v4.6.3-stable_linux.x86_64 --headless --path . --editor --import --quit 2>&1 | tee "$RUNNER_TEMP/art-review/import.log"
+          ! grep -E 'SCRIPT ERROR:|ERROR: Failed to load script|Parse Error:' "$RUNNER_TEMP/art-review/import.log"
+      - name: Compare real Morrow Coast frames
+        env:
+          LIBGL_ALWAYS_SOFTWARE: '1'
+          TOOLKIT_ART_OUTPUT: ${{ runner.temp }}/art-review
+        run: |
+          set -o pipefail
+          timeout 180s xvfb-run -a -s "-screen 0 1280x800x24" ./Godot_v4.6.3-stable_linux.x86_64 --audio-driver Dummy --rendering-method gl_compatibility --resolution 1280x800 --windowed --path . --script res://tests/toolkit_runtime_art_test.gd 2>&1 | tee "$TOOLKIT_ART_OUTPUT/comparison.log"
+          grep -q 'TOOLKIT RUNTIME ART: PASS' "$TOOLKIT_ART_OUTPUT/comparison.log"
+          ! grep -E 'SCRIPT ERROR:|Shader compilation failed|Parse Error:|^FAIL ' "$TOOLKIT_ART_OUTPUT/comparison.log"
+          test -s "$TOOLKIT_ART_OUTPUT/baseline.png" && test -s "$TOOLKIT_ART_OUTPUT/enhanced.png" && test -s "$TOOLKIT_ART_OUTPUT/metrics.json"
+      - name: Verify original tire emission and surface contracts
+        run: |
+          set -o pipefail
+          timeout 60s ./Godot_v4.6.3-stable_linux.x86_64 --headless --path . --script res://tests/driving_phase_three_effects_test.gd 2>&1 | tee "$RUNNER_TEMP/art-review/effects.log"
+          grep -q 'DRIVING PHASE 3 FX: PASS' "$RUNNER_TEMP/art-review/effects.log"
+          ! grep -E 'SCRIPT ERROR:|Parse Error:|^FAIL ' "$RUNNER_TEMP/art-review/effects.log"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: toolkit-runtime-art-comparison
+          path: ${{ runner.temp }}/art-review
+          if-no-files-found: warn
