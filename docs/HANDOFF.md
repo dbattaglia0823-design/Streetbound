@@ -67,3 +67,5 @@
 - Terrain fidelity: higher-frequency filtered biome materials, slope-aware regional relief, denser bounded mountain meshes with smooth vertex lighting, sharper cliffs, detailed custom water, and 1024² editor material tiles. Original map and collision data untouched; CI and GPU review pending.
 
 - Directional terrain lighting and shadows: world-aligned hill normals, regional elevation horizon occlusion, soft mountain/cliff shadows and matching browser direction; all visual only. Added shader and editor regression coverage, GPU verification pending.
+
+- Toolkit asset pilot review branch: isolated generated materials, scenery, flipbooks and optional calibration body swap using the actual wheel rig. See [ASSET_PILOT.md](ASSET_PILOT.md). Shared toolkit CI and manual visual review required; no production roster or map changes.
