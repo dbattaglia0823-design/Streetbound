@@ -69,3 +69,5 @@
 - Directional terrain lighting and shadows: world-aligned hill normals, regional elevation horizon occlusion, soft mountain/cliff shadows and matching browser direction; all visual only. Added shader and editor regression coverage, GPU verification pending.
 
 - Toolkit asset pilot review branch: isolated generated materials, scenery, flipbooks and optional calibration body swap using the actual wheel rig. See [ASSET_PILOT.md](ASSET_PILOT.md). Shared toolkit CI and manual visual review required; no production roster or map changes.
+
+- Phase 11 vehicle art: six reviewed PNG repairs committed on `phase-11-vehicle-art-repairs`; hash-checked staging and exact sampled-bound preservation for five padding repairs passed in run 47413829239. No catalog or physics modifications. Added actual roster selection tests to `tests/multi_model_wheels_test.gd`; check PR CI before merge. F-150 needs a more accurate source model/sprite; its existing orientation is correct.
