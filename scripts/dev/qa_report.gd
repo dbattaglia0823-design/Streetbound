@@ -1,10 +1,11 @@
 extends RefCounted
 ## Explicit, local, read-only gameplay snapshot. No save data or network identifiers.
-static func snapshot(world: Node) -> Dictionary:
+static func snapshot(world: Node, pixels_per_metre: float = 20.0) -> Dictionary:
 	var player: Node2D = world.vehicle if is_instance_valid(world.vehicle) else null
 	var position_m := Vector2.ZERO
+	# Morrow Coast uses 20 pixels per metre; passed by caller below.
 	if is_instance_valid(player):
-		position_m = player.global_position / float(world.PPM)
+		position_m = player.global_position / pixels_per_metre
 	var errors: Array = []
 	for key in world.failed_chunks:
 		if errors.size() >= 20:
@@ -42,7 +43,7 @@ static func snapshot(world: Node) -> Dictionary:
 		}
 	}
 
-static func export_report(world: Node, directory: String = "user://qa-reports") -> Dictionary:
+static func export_report(world: Node, directory: String = "user://qa-reports", pixels_per_metre: float = 20.0) -> Dictionary:
 	var absolute_dir := ProjectSettings.globalize_path(directory)
 	var err := DirAccess.make_dir_recursive_absolute(absolute_dir)
 	if err != OK:
@@ -52,7 +53,7 @@ static func export_report(world: Node, directory: String = "user://qa-reports") 
 	var file := FileAccess.open(path, FileAccess.WRITE)
 	if file == null:
 		return {"ok": false, "error": error_string(FileAccess.get_open_error())}
-	file.store_string(JSON.stringify(snapshot(world), "\t"))
+	file.store_string(JSON.stringify(snapshot(world, pixels_per_metre), "\t"))
 	file.flush()
 	err = file.get_error()
 	file.close()
