@@ -1,4 +1,9 @@
-[gd_resource type="ShaderMaterial" load_steps=2 format=3]
+[gd_resource type="ShaderMaterial" load_steps=4 format=3]
 [ext_resource type="Shader" path="res://scripts/world/road_surface.gdshader" id="1"]
+[ext_resource type="Texture2D" path="res://assets/ToolkitArt/asphalt_detail.png" id="2"]
+[ext_resource type="Texture2D" path="res://assets/ToolkitArt/concrete_detail.png" id="3"]
 [resource]
 shader = ExtResource("1")
+shader_parameter/toolkit_asphalt = ExtResource("2")
+shader_parameter/toolkit_concrete = ExtResource("3")
+shader_parameter/toolkit_detail_strength = 0.65

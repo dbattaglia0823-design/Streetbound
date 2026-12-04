@@ -534,7 +534,7 @@ func _draw_prop(prop: Dictionary) -> void:
 		if pilot_texture != null:
 			draw_texture_rect(pilot_texture, Rect2(-size * .5, size), false)
 			return
-	var sprite: Texture2D = Art.sprite(str(prop.get("asset_kind",kind)),seed_value)
+	var sprite: Texture2D = Art.sprite_for_prop(prop)
 	if sprite!=null:
 		var tint := Color.WHITE
 		if kind in ["house","building","warehouse"]:

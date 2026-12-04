@@ -32,7 +32,7 @@ func _draw() -> void:
 		# the new office/hotel/retail roofs in the selected block.
 		var artwork: Texture2D = DowntownPilot.sprite(
 			int(prop.downtown_pilot_style)) if prop.has("downtown_pilot_style") else \
-			Art.sprite(kind, int(prop.seed))
+			Art.sprite_for_prop(prop)
 		if prop.has("asset_path"):artwork=Art.project_sprite(str(prop.asset_path),prop.get("asset_region",[]))
 		draw_set_transform(center+projection,angle)
 		if artwork != null:

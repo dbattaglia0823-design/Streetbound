@@ -1,0 +1,161 @@
+{
+  "version": 1,
+  "source": "original Game-Dev-Toolkit procedural output",
+  "toolkit_revision": "4985f3acabfaf52c4f226a9fc5bd71cece30edb1",
+  "assets": {
+    "asphalt_detail.png": {
+      "generator": "material revision 3",
+      "seed": 42,
+      "neutral": 128,
+      "tile_world_px": 320,
+      "size_px": [
+        256,
+        256
+      ],
+      "sha256": "98641ed1628c7895e727fe9988504b60e6e161801db690695e8c37edbdfeda2b"
+    },
+    "concrete_detail.png": {
+      "generator": "material revision 3",
+      "seed": 42,
+      "neutral": 128,
+      "tile_world_px": 320,
+      "size_px": [
+        256,
+        256
+      ],
+      "sha256": "4fa99d8246724a670dbe6e13cc627834f4ccc270237df358f0c376a6575e7bca"
+    },
+    "warehouse_01.png": {
+      "generator": "scenery revision 2",
+      "seed": 1632715383,
+      "kind": "warehouse",
+      "original_geometry_bounds_m": [
+        [
+          -12.675,
+          -9.195,
+          0.0
+        ],
+        [
+          12.675,
+          9.195,
+          9.905000000000001
+        ]
+      ],
+      "pivot_px": [
+        259.0,
+        189.0
+      ],
+      "size_px": [
+        518,
+        378
+      ],
+      "sha256": "51b049b41325ff0a1fdb1ec14266aa5ef0963ae9a91568980471b1d050ba4c48"
+    },
+    "tree_01.png": {
+      "generator": "scenery revision 2",
+      "seed": 320348766,
+      "kind": "tree",
+      "original_geometry_bounds_m": [
+        [
+          -2.383394594474815,
+          -2.2045491184657626,
+          0.0
+        ],
+        [
+          2.29912016692726,
+          2.2063242175251787,
+          4.2664800000000005
+        ]
+      ],
+      "pivot_px": [
+        52.0,
+        49.0
+      ],
+      "size_px": [
+        104,
+        98
+      ],
+      "sha256": "4681fba4e57fc8b700cacfdacf2bebcd68c2e9cf8e0285163bac66cd9cd72fb8"
+    },
+    "tree_02.png": {
+      "generator": "scenery revision 2",
+      "seed": 1513852411,
+      "kind": "tree",
+      "original_geometry_bounds_m": [
+        [
+          -2.253420364679667,
+          -2.062633985519702,
+          0.0
+        ],
+        [
+          1.976370774065923,
+          1.867048791979497,
+          4.18415376
+        ]
+      ],
+      "pivot_px": [
+        50.0,
+        47.0
+      ],
+      "size_px": [
+        100,
+        94
+      ],
+      "sha256": "d957357059005ce542658929e4276a72f14fc3e334f2dae377d68f85cafcb5fa"
+    },
+    "tire_smoke.png": {
+      "generator": "VFX revision 3",
+      "seed": 42,
+      "frame_px": 64,
+      "frames": 16,
+      "columns": 4,
+      "duration_seconds": 0.85,
+      "size_px": [
+        256,
+        256
+      ],
+      "sha256": "fce44cccd850bc3e7081794a5420d65b2e3fe8cf6d5160ae9f00d15b421568bd"
+    },
+    "rain_spray.png": {
+      "generator": "VFX revision 3",
+      "seed": 42,
+      "frame_px": 64,
+      "frames": 16,
+      "columns": 4,
+      "duration_seconds": 0.45,
+      "size_px": [
+        256,
+        256
+      ],
+      "sha256": "a44e9e84c928624f1000b5fb527fa110a2eb0cd72b176136d5836c7b80b266d9"
+    },
+    "nitrous.png": {
+      "generator": "VFX revision 3",
+      "seed": 42,
+      "frame_px": 64,
+      "frames": 16,
+      "columns": 4,
+      "duration_seconds": 0.35,
+      "size_px": [
+        256,
+        256
+      ],
+      "sha256": "80ad10038dc29148f9ef7c09fc857b0300277769240d23b94f8a6ee6e42adf86"
+    },
+    "exhaust_flame.png": {
+      "generator": "VFX revision 3",
+      "seed": 42,
+      "frame_px": 64,
+      "frames": 16,
+      "columns": 4,
+      "duration_seconds": 0.28,
+      "size_px": [
+        256,
+        256
+      ],
+      "sha256": "0dcdc2f655435181be89a38967b551c81d9b59fb32626000cd6cea2cc17f0bcf"
+    }
+  },
+  "decoded_rgba_bytes": 2434448,
+  "status": "review candidate; target engine and visual approval required"
+}
