@@ -417,7 +417,7 @@ func _unhandled_input(event: InputEvent) -> void:
 				_finish_preview=CanvasModulate.new();_finish_preview.color=Color(.48,.54,.72);add_child(_finish_preview)
 			get_viewport().set_input_as_handled()
 		elif key.pressed and not key.echo and key.shift_pressed and (key.keycode == KEY_F7 or key.physical_keycode == KEY_F7) and performance_debug_enabled:
-			var result: Dictionary = QAReport.export_report(self)
+			var result: Dictionary = QAReport.export_report(self, "user://qa-reports", PPM)
 			if result.ok:
 				print("QA report saved: ", result.path)
 			else:
