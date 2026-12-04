@@ -1,0 +1,46 @@
+name: Prepare reviewed vehicle art repair commit
+on:
+  push:
+    branches: [phase-11-vehicle-art-repairs]
+    paths: ['.github/workflows/prepare-reviewed-art-repairs.yml']
+permissions:
+  contents: write
+jobs:
+  prepare:
+    if: github.ref == 'refs/heads/phase-11-vehicle-art-repairs'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m pip install Pillow numpy scipy
+      - name: Generate only hash-approved repairs
+        run: python tools/repair_reviewed_vehicle_art.py --apply --out "${{ runner.temp }}/vehicle-repairs"
+      - name: Verify exactly six intended asset modifications
+        run: |
+          python - <<'PY'
+          import subprocess,sys
+          sys.path.insert(0,"tools")
+          from repair_reviewed_vehicle_art import SOURCES
+          expected={"assets/Vehicles/"+p for p in SOURCES}
+          changed=set(subprocess.check_output(["git","diff","--name-only","-z"]).decode().strip("\0").split("\0"))
+          assert changed==expected,(changed,expected)
+          subprocess.run(["git","add","--",*sorted(expected)],check=True)
+          PY
+      - uses: actions/upload-artifact@v4
+        with:
+          name: reviewed-vehicle-repairs
+          path: ${{ runner.temp }}/vehicle-repairs
+      - name: Commit only reviewed PNGs on the repair branch
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git commit -m "Repair six reviewed vehicle PNGs without changing gameplay data"
+          auth=$(printf 'x-access-token:%s' "$GH_TOKEN" | base64 -w0)
+          git -c "http.https://github.com/.extraheader=AUTHORIZATION: basic $auth" push origin HEAD:refs/heads/phase-11-vehicle-art-repairs
