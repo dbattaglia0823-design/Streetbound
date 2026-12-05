@@ -9,7 +9,12 @@ Full local AI baseline and candidate both completed 10/10, with identical
 non-wall-time metrics. Invalid routes now clear stale AI commands; failed
 reward saves preserve absent XP records. Payouts and physics are unchanged.
 Windows OpenGL capture verified export feedback. See [GAMEPLAY_QA.md](GAMEPLAY_QA.md)
-for exact commands, coverage and limits. Main CI after this change is pending.
+for exact commands, coverage and limits. Implementation commit
+`525973b62c4b4b754fc8f456365cae3dd0addad5` passed
+[full regression](https://github.com/dbattaglia0823-design/Streetbound/actions/runs/47525862605),
+[full AI benchmark](https://github.com/dbattaglia0823-design/Streetbound/actions/runs/47525862600),
+and [macOS build](https://github.com/dbattaglia0823-design/Streetbound/actions/runs/47525862557).
+PR #284 is merged. The working tree was clean after pushing the implementation.
 An ObjectDB exit warning remains in the candidate benchmark; live driving,
 mobile, audio and multiplayer checks are not certified by these runs.
 

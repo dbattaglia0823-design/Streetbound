@@ -94,5 +94,14 @@ export feedback at 1280×800. This is layout evidence, not a driving-feel test
 or GPU performance benchmark. The candidate benchmark emitted an ObjectDB
 cleanup warning at exit; measurements and report validation still passed.
 Manual driving, small/mobile screens, audio, controller input, multiplayer and
-macOS runtime remain separate checks. Current main CI outcomes are recorded
-in the handoff after pushing; local success does not imply CI success.
+macOS runtime remain separate checks. Implementation commit
+`525973b62c4b4b754fc8f456365cae3dd0addad5` passed main regression run
+`47525862605` (including both aggregate gates), full AI run `47525862600`,
+and macOS build run `47525862557`. CI uploaded artifact
+`streetbound-gameplay-qa-47525862605`. Linux AI completed all ten cases;
+its blocked case took 110.508 seconds rather than the Windows run's 113.108.
+Treat cross-platform collision outcomes separately from the matched local
+A/B comparison. The toolkit verification lessons were committed as
+`df7385dd76a7cf71fb02fa482747a2b2f986e132`; knowledge/scaffold run
+`47525837175` passed. These run outcomes certify the implementation commit,
+not any later documentation-only commit's workflow state.
