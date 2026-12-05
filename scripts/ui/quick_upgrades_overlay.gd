@@ -136,18 +136,18 @@ func _part_icon(slot: String) -> Texture2D:
 	if _icon_cache.has(slot):
 		return _icon_cache[slot] as Texture2D
 	var shapes: Dictionary = {
-		"engine": '<path d="M15 26h9l6-9h29l7 9h12v33H65l-7 10H27l-8-10H9V38h6z" fill="#60727b"/><path d="M29 27h29v12H29zM29 44h29v13H29z" fill="#a9b9bf"/><path d="M35 18v-7h19v7M8 39v17M73 32h10v18H73" stroke="#d9e3e5" stroke-width="4"/>',
-		"turbo": '<path d="M48 13h28v19H62a26 26 0 1 1-14-19z" fill="#768b94"/><circle cx="43" cy="44" r="19" fill="#26343c"/><circle cx="43" cy="44" r="12" fill="#a7c1c8"/><path d="M43 32v24M31 44h24M35 36l16 16m0-16L35 52" stroke="#44535e" stroke-width="3"/>',
-		"transmission": '<path d="M10 25l19-11 17 8 12 13 21 5v12l-21 5-12 13-17 8-19-11z" fill="#73838c"/><path d="M24 17v56M35 19v52M47 27v36M58 35v22M80 40h8v12h-8" stroke="#c7d3d6" stroke-width="4"/>',
-		"tires": '<circle cx="44" cy="44" r="33" fill="#283138"/><circle cx="44" cy="44" r="23" fill="#81919a"/><circle cx="44" cy="44" r="16" fill="#293842"/><path d="M44 28v32M28 44h32M33 33l22 22m0-22L33 55" stroke="#ccd8de" stroke-width="4"/><circle cx="44" cy="44" r="5" fill="#b3c5c9"/>',
-		"suspension": '<path d="M40 8h8v13h-8zm-7 56h22v15H33z" fill="#acbcc4"/><path d="M44 20v45" stroke="#8298a4" stroke-width="12"/><path d="M29 20h30L29 29l30 9-30 9 30 9-30 9h30" fill="none" stroke="#df9e50" stroke-width="5" stroke-linejoin="round"/>',
-		"nitrous": '<rect x="26" y="17" width="36" height="64" rx="17" fill="#387cab"/><path d="M38 17V8h12v9M36 7h22" stroke="#d3dfe3" stroke-width="5"/><path d="M29 36h30v21H29z" fill="#b8dce9"/><path d="M33 47h22" stroke="#32617d" stroke-width="4"/>',
-		"chassis": '<path d="M18 13h52l10 16-10 46H18L8 29zM18 13l52 62M70 13L18 75M12 31h64M14 58h60" fill="none" stroke="#adbdc3" stroke-width="6" stroke-linejoin="round"/>',
-		"bumpers": '<path d="M9 27q35-13 70 0l-4 28-14 8H27l-14-8z" fill="#899ca5"/><path d="M21 37h46l-5 14H26z" fill="#293944"/><path d="M11 28q33-9 66 0" fill="none" stroke="#d3dfe2" stroke-width="4"/>',
-		"protection": '<path d="M44 9l31 12v22q0 22-31 36Q13 65 13 43V21z" fill="#6a8593"/><path d="M44 20l20 8v15q0 15-20 26Q24 58 24 43V28z" fill="#b5c6cb"/><path d="M44 20v49" stroke="#6a8593" stroke-width="4"/>',
-		"cargo": '<rect x="9" y="24" width="70" height="48" rx="7" fill="#657780"/><path d="M30 24v-9h28v9M9 43h70" fill="none" stroke="#c3d1d5" stroke-width="5"/><path d="M23 35h8v20h-8zm34 0h8v20h-8z" fill="#e4a252"/>'
+		"engine": '<path d="M13 30h10l9-12h33l10 12v31L62 72H28L18 61h-5z" fill="#647b89"/><path d="M31 18V10h26v8M12 38H6v18h7M75 37h7v17h-7" fill="none" stroke="#dce8ee" stroke-width="4"/><path d="M29 31h35v12H29zM29 49h35v12H29z" fill="#c4d4db"/><path d="M36 32v10m10-10v10m10-10v10M36 50v10m10-10v10m10-10v10" stroke="#536978" stroke-width="2"/>',
+		"turbo": '<path d="M47 11h28v19H60a29 29 0 1 1-13-19z" fill="#8196a3"/><circle cx="40" cy="44" r="22" fill="#344955"/><circle cx="40" cy="44" r="16" fill="#a8bdc7"/><path d="M40 30q10 4 5 12l9 5q-10 7-16 2l-7 9q-6-11 1-15l-6-9q11-2 14 7z" fill="#526977"/><circle cx="40" cy="44" r="4" fill="#e5eef1"/>',
+		"transmission": '<path d="M9 24l20-10 17 8 13 12 16 6v9l-16 6-13 13-17 6L9 64z" fill="#738b98"/><path d="M75 40h9v9h-9M14 24v40M26 16v56M39 20v49M51 28v34M62 36v17" fill="none" stroke="#ccdbe2" stroke-width="4"/><path d="M14 32h25M14 56h25" stroke="#354c5a" stroke-width="3"/>',
+		"tires": '<circle cx="44" cy="44" r="35" fill="#34434d"/><circle cx="44" cy="44" r="26" fill="#a4b9c4"/><circle cx="44" cy="44" r="20" fill="#233741"/><path d="M44 23v42M24 37l40 14M32 61l24-34M24 51l40-14M32 27l24 34" stroke="#b7cbd5" stroke-width="3.5"/><circle cx="44" cy="44" r="7" fill="#e3edf0"/><path d="M23 16l5 6M65 16l-5 6M17 65l7-5M71 65l-7-5" stroke="#728892" stroke-width="3"/>',
+		"suspension": '<path d="M38 7h12v10H38zm-5 65h22v10H33z" fill="#d5e3e9"/><path d="M44 15v58" stroke="#a6bbc5" stroke-width="9"/><rect x="36" y="42" width="16" height="30" rx="3" fill="#68828f"/><path d="M30 19h28L30 28l28 9-28 9 28 9-28 9h28" fill="none" stroke="#e8ae61" stroke-width="5" stroke-linecap="round"/>',
+		"nitrous": '<rect x="25" y="20" width="38" height="61" rx="17" fill="#437eaa"/><path d="M37 20V9h14v11M37 9h25" stroke="#cfe1e9" stroke-width="4" fill="none"/><rect x="30" y="36" width="28" height="25" rx="3" fill="#c6e1ed"/><path d="M46 39l-9 12h8l-3 8 11-13h-8z" fill="#315d79"/><path d="M31 29v36" stroke="#80bad9" stroke-width="3" stroke-linecap="round"/>',
+		"chassis": '<path d="M20 10h48l12 19-11 49H19L8 29zM20 10l49 68M68 10L19 78M12 32h64M15 57h58" fill="none" stroke="#b8ccd5" stroke-width="5" stroke-linejoin="round"/><path d="M20 10h48M19 78h50" stroke="#e6a95d" stroke-width="4"/>',
+		"bumpers": '<path d="M8 30q36-17 72 0l-5 27-14 10H27L13 57z" fill="#8ca4b1"/><path d="M19 39h50l-7 16H26z" fill="#2a414e"/><path d="M10 31q34-14 68 0M18 58h10m32 0h10" stroke="#d3e4eb" stroke-width="4" fill="none"/>',
+		"protection": '<path d="M44 8l31 12v23q0 23-31 38Q13 66 13 43V20z" fill="#7292a3"/><path d="M44 19l20 8v16q0 15-20 26Q24 58 24 43V27z" fill="#c4d8e0"/><path d="M33 43l8 8 15-19" fill="none" stroke="#416b80" stroke-width="5" stroke-linecap="round"/>',
+		"cargo": '<rect x="9" y="24" width="70" height="49" rx="6" fill="#77909f"/><path d="M30 24V14h28v10M9 43h70" fill="none" stroke="#ccdde4" stroke-width="4"/><path d="M23 35h8v19h-8zm34 0h8v19h-8z" fill="#e8ae61"/><path d="M17 63h54" stroke="#526b79" stroke-width="3"/>'
 	}
-	var svg := '<svg xmlns="http://www.w3.org/2000/svg" width="88" height="88" viewBox="0 0 88 88"><g stroke="#18232a" stroke-width="2" stroke-linejoin="round">'+str(shapes.get(slot,shapes["engine"]))+'</g></svg>'
+	var svg := '<svg xmlns="http://www.w3.org/2000/svg" width="176" height="176" viewBox="0 0 88 88"><g stroke="#18232a" stroke-width="2" stroke-linejoin="round">'+str(shapes.get(slot,shapes["engine"]))+'</g></svg>'
 	var image := Image.new()
 	if image.load_svg_from_string(svg) != OK:
 		return null
