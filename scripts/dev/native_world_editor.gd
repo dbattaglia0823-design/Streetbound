@@ -166,6 +166,8 @@ var mode_label: Label
 var mode_buttons: Dictionary = {}
 var asset_grid: GridContainer
 var asset_search: LineEdit
+var asset_search_revision:=0
+var asset_result_limit:=60
 var asset_category: OptionButton
 var asset_count: Label
 var asset_entries: Array[Dictionary] = []
@@ -531,6 +533,18 @@ func _open_workspace_commands() -> void:
 func _toggle_asset_favorite() -> void:
 	workspace_tools.setup(self);workspace_tools.toggle_favorite(last_asset_entry)
 
+func _queue_asset_search() -> void:
+	asset_search_revision+=1
+	var revision:=asset_search_revision
+	await get_tree().create_timer(.18,true).timeout
+	if revision!=asset_search_revision:return
+	asset_result_limit=60
+	_filter_assets()
+
+func _show_more_assets() -> void:
+	asset_result_limit+=60
+	_filter_assets()
+
 func _filter_assets() -> void:
 	workspace_tools.setup(self)
 	if not is_instance_valid(asset_grid):
@@ -546,6 +560,7 @@ func _filter_assets() -> void:
 	if not has_sheet_regions and asset_category.selected==8:asset_category.select(0)
 	var category := asset_category.selected
 	var count := 0
+	var matched := 0
 	for entry in asset_entries:
 		if not keyword.is_empty() and keyword not in str(entry.name).to_lower():
 			continue
@@ -567,11 +582,13 @@ func _filter_assets() -> void:
 			continue
 		if category == 9 and not workspace_tools.favorite(entry):continue
 		var vehicle_asset: bool=str(entry.category).ends_with("_vehicles")
-		if category==0 and vehicle_asset and keyword.is_empty():continue
+		if category==0 and vehicle_asset:continue
 		if category==10 and entry.category!="parking":continue
 		if category==11 and entry.category!="player_vehicles":continue
 		if category==12 and entry.category!="traffic_vehicles":continue
 		if category==13 and entry.category!="police_vehicles":continue
+		matched+=1
+		if count>=asset_result_limit:continue
 		var button := Button.new()
 		button.name = "Asset_"+str(count)
 		button.custom_minimum_size = Vector2(98,106)
@@ -587,7 +604,10 @@ func _filter_assets() -> void:
 		tile.offset_right = -5
 		tile.offset_bottom = -5
 		var photo := TextureRect.new()
-		photo.texture = Art.vehicle_thumbnail(str(entry.path)) if vehicle_asset else entry.texture
+		if vehicle_asset:
+			photo.texture=Art.cached_vehicle_thumbnail(str(entry.path))
+			if photo.texture==null:_load_asset_thumbnail.call_deferred(photo.get_instance_id(),str(entry.path),asset_search_revision)
+		else:photo.texture=entry.texture
 		photo.custom_minimum_size = Vector2(86,68)
 		photo.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 		photo.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
@@ -602,8 +622,14 @@ func _filter_assets() -> void:
 		tile.add_child(label)
 		asset_grid.add_child(button)
 		count += 1
-	asset_count.text = "%d assets  /  click to place" % count
+	asset_count.text = "%d of %d assets  /  click to place" % [count,matched]
+	if count<matched:_btn("Show more assets",asset_grid,_show_more_assets)
 
+
+func _load_asset_thumbnail(photo_id: int,path: String,revision: int) -> void:
+	var photo:=instance_from_id(photo_id) as TextureRect
+	if not is_instance_valid(photo) or not photo.is_inside_tree() or revision!=asset_search_revision:return
+	photo.texture=Art.vehicle_thumbnail(path)
 
 func _select_asset(entry: Dictionary) -> void:
 	last_asset_entry=entry
