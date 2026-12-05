@@ -210,10 +210,13 @@ static func build(e) -> void:
 	e.asset_dock.add_theme_stylebox_override("panel",StyleBoxEmpty.new());settings.add_child(e.asset_dock)
 	var assets:=column(e.asset_dock);heading(assets,"SCENERY LIBRARY")
 	e.asset_search=LineEdit.new();e.asset_search.name="AssetSearch";e.asset_search.placeholder_text="Search game assets..."
-	e.asset_search.text_changed.connect(func(_value: String)->void:e._filter_assets());assets.add_child(e.asset_search)
+	e.asset_search.text_changed.connect(func(_value: String)->void:e._queue_asset_search());assets.add_child(e.asset_search)
 	e.asset_category=OptionButton.new()
 	for title_text in ["All assets","Houses","Buildings","Garages","Nature","Industrial","Roadside","Ground decals","Sprite sheets","Favorites","Parking lots","Player vehicles","Traffic vehicles","Police vehicles"]:e.asset_category.add_item(title_text)
-	e.asset_category.item_selected.connect(func(_index: int)->void:e._filter_assets());assets.add_child(e.asset_category)
+	e.asset_category.item_selected.connect(func(_index: int)->void:
+		e.asset_search_revision+=1
+		e.asset_result_limit=60
+		e._filter_assets());assets.add_child(e.asset_category)
 	e.asset_count=heading(assets,"")
 	e.asset_grid=GridContainer.new();e.asset_grid.columns=2
 	e.asset_grid.add_theme_constant_override("h_separation",6);e.asset_grid.add_theme_constant_override("v_separation",6)
