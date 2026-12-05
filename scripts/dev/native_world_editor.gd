@@ -395,7 +395,7 @@ func _scan_asset_library() -> void:
 	_walk_building_assets("res://assets/Buildings")
 	_walk_building_assets("res://assets/Map Building Assets")
 	_walk_vehicle_assets("res://assets/Vehicles")
-	asset_entries.append({"name":"Parking lot","kind":"parking","category":"parking","texture":_parking_thumbnail(),"project":false})
+	# Parking lots are drawn as procedural surfaces, not placed as scenery.
 	# Built-in art aliases are kept for old source maps, but their previews
 	# now resolve the same individual files as runtime.
 	for item in [["House roof","house","house"],["Coastal house","coastal_house","house"],["Shop / cafe","shop","building"],["Garage / showroom","garage","garage"],["Tree","tree","nature"],["Pine","pine","nature"],["Palm","palm","nature"],["Rock","rock","nature"]]:
@@ -475,6 +475,7 @@ func _read_asset_metadata(path: String) -> Dictionary:
 func _register_project_asset(relative: String, label: String, texture: Texture2D,
 		meta: Dictionary, region: Array) -> void:
 	var lower := (relative+"/"+label).to_lower()
+	if "parking" in lower and ("lot" in lower or str(meta.get("type",""))=="parking"):return
 	var kind := "industrial_prop"
 	var category := "industrial"
 	if "ground decal" in lower or "decal" in lower:
@@ -540,6 +541,8 @@ func _filter_assets() -> void:
 	var keyword := asset_search.text.strip_edges().to_lower()
 	var has_sheet_regions: bool=asset_entries.any(func(entry: Dictionary)->bool:return entry.get("region",[]).size()==4)
 	asset_category.set_item_disabled(8,not has_sheet_regions)
+	asset_category.set_item_disabled(10,true)
+	if asset_category.selected==10:asset_category.select(0)
 	if not has_sheet_regions and asset_category.selected==8:asset_category.select(0)
 	var category := asset_category.selected
 	var count := 0
@@ -3143,6 +3146,16 @@ func _change_terrain_settings() -> void:
 	var record:=_selected_record()
 	if record.get("category","")!="regions":return
 	if authoring.edit_entity(source_id,{"biome":_option_value(terrain_biome),"barrier":terrain_barrier.button_pressed,"elevation":terrain_elevation.value},_record_position(record)):_refresh_authoring()
+
+func _parking_tool() -> void:
+	_choose_tool("draw_terrain")
+	if tool_name!="draw_terrain":return
+	_setting_controls=true
+	_select_road_option(terrain_biome,"parking lot")
+	terrain_barrier.set_pressed_no_signal(false)
+	_setting_controls=false
+	_change_terrain_settings()
+	_notice("Parking lot: click two opposite corners or three or more polygon vertices, then Finish / Enter.")
 
 func _mountain_tool() -> void:
 	_choose_tool("draw_terrain");_setting_controls=true
