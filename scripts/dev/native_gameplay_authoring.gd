@@ -86,7 +86,8 @@ func open(e) -> void:
 	e._btn("Traffic / police districts",panel,func():open_controls(e,false))
 	e._btn("Intersection controls",panel,func():open_controls(e,true))
 	e._btn("Generate time trial",panel,func():open_race(e))
-	e._btn("Contract creation wizard",panel,func():open_contract(e))
+	e._btn("Activity Builder / Contracts",panel,func():open_contract(e))
+	e._btn("Manage activities and locations",panel,func():open_activity_list(e))
 	e._btn("Gameplay coverage / performance heatmap",panel,func():open_analysis(e))
 	e._btn("Measured Test Drive performance",panel,func():open_measured(e))
 	_label(panel,"Test Drive from cursor: hover over the map and press Ctrl+F6. Use the road selection layer for elevated pavement.")
@@ -191,16 +192,18 @@ func _resolve_location(fields: Dictionary,draft: Dictionary) -> Dictionary:
 
 func open_contract(e) -> void:
 	if not _ready(e):return
-	var panel:=_panel(e,"Contract creation wizard")
+	var panel:=_panel(e,"Activity Builder / Contracts")
 	_label(panel,"Choose existing markers or create locations directly. Select scenery before opening this wizard to copy its position. Confirm legal pavement access in Test Drive.")
 	var center: Vector2=e.editor_camera.global_position/20.0
 	var contact:=_location_fields(e,panel,"contract_contact","Contact",center)
 	var destination:=_location_fields(e,panel,"contract_dropoff","Destination",center+Vector2(200,0))
-	var kind:=OptionButton.new();kind.add_item("Courier");kind.add_item("Robbery");panel.add_child(kind)
+	var kind:=_control_choice(panel,"Activity type",["Courier","Smuggling","Getaway","Robbery"])
+	var difficulty:=_control_choice(panel,"Difficulty",Rules.DIFFICULTIES)
+	var repeatable:=CheckBox.new();repeatable.text="Repeatable activity";repeatable.button_pressed=true;panel.add_child(repeatable)
 	var target_container:=VBoxContainer.new();panel.add_child(target_container)
 	var target:=_location_fields(e,target_container,"robbery_target","Robbery target",center+Vector2(100,100))
 	target_container.visible=false
-	kind.item_selected.connect(func(index: int):target_container.visible=index==1)
+	kind.item_selected.connect(func(index: int):target_container.visible=index==3)
 	var title:=LineEdit.new();title.text="New driving contract";title.max_length=80;panel.add_child(title)
 	var status:=_label(panel,"")
 	e._btn("Create contract and locations",panel,func():
@@ -208,7 +211,7 @@ func open_contract(e) -> void:
 		var draft: Dictionary=e.authoring.doc.duplicate(true)
 		var marker:=_resolve_location(contact,draft)
 		var dropoff:=_resolve_location(destination,draft)
-		var robbery:=kind.selected==1
+		var robbery:=kind.selected==3
 		var robbery_target:=_resolve_location(target,draft) if robbery else {}
 		if marker.is_empty() or dropoff.is_empty() or (robbery and robbery_target.is_empty()):
 			status.text="Select or name each required location.";return
@@ -219,9 +222,9 @@ func open_contract(e) -> void:
 		for offer in offers:used[str(offer.id)]=true
 		var number:=1
 		while used.has("job_%d"%number):number+=1
-		var job_kind: String="robbery" if robbery else "courier"
+		var job_kind: String=kind.get_item_text(kind.selected).to_lower()
 		var job:=Rules.configured_reward(job_kind,{})
-		job.merge({"id":"job_%d"%number,"title":title.text.strip_edges(),"kind":job_kind,"difficulty":"rookie","destination_marker_id":str(dropoff.id),"repeatable":true},true)
+		job.merge({"id":"job_%d"%number,"title":title.text.strip_edges(),"kind":job_kind,"difficulty":difficulty.get_item_text(difficulty.selected),"destination_marker_id":str(dropoff.id),"repeatable":repeatable.button_pressed},true)
 		if robbery:job["robbery_marker_id"]=str(robbery_target.id)
 		var markers: Dictionary={}
 		for item in draft.markers:markers[str(item.id)]=item
@@ -233,6 +236,65 @@ func open_contract(e) -> void:
 		dialog.hide()
 		e._choose_tool("move_prop");e.source_id=str(marker.id);e.source_anchor=-1;e._refresh_authoring()
 		e._notice("Contract and locations created as one undoable edit."))
+	dialog.popup_centered()
+
+## Read-only grouping of existing IDs; selecting an entry opens its existing inspector.
+func open_activity_list(e) -> void:
+	if not _ready(e):return
+	var panel:=_panel(e,"Activities and locations")
+	_label(panel,"Select a race or contract hub to edit it. Shared locations stay independent so other activities retain their links.")
+	var tree:=Tree.new()
+	tree.hide_root=true
+	tree.custom_minimum_size=Vector2(530,340)
+	panel.add_child(tree)
+	var root:=tree.create_item()
+	var races:=tree.create_item(root)
+	races.set_text(0,"Racing")
+	var contracts:=tree.create_item(root)
+	contracts.set_text(0,"Contracts")
+	var locations:=tree.create_item(root)
+	locations.set_text(0,"Reusable locations")
+	var by_id: Dictionary={}
+	for marker in e.authoring.doc.get("markers",[]):by_id[str(marker.id)]=marker
+	for race in e.authoring.doc.get("races",[]):
+		var row:=tree.create_item(races)
+		row.set_text(0,str(race.get("name",race.id)))
+		row.set_metadata(0,{"category":"races","id":str(race.id)})
+	for marker in by_id.values():
+		var kind:=str(marker.get("type",""))
+		var info: Dictionary=marker.get("properties",{})
+		if kind in ["contract","contract_contact"]:
+			var hub:=tree.create_item(contracts)
+			hub.set_text(0,str(marker.get("name",marker.id)))
+			hub.set_metadata(0,{"category":"markers","id":str(marker.id)})
+			var offers: Array=info.get("offers",[]) if kind=="contract_contact" else [info]
+			for offer in offers:
+				var job:=tree.create_item(hub)
+				job.set_text(0,str(offer.get("title",offer.get("contract_kind","Contract"))))
+				job.set_metadata(0,{"category":"markers","id":str(marker.id)})
+				for field in ["robbery_marker_id","destination_marker_id"]:
+					var id:=str(offer.get(field,""))
+					if id.is_empty():continue
+					var point:=tree.create_item(job)
+					point.set_text(0,str(by_id.get(id,{}).get("name","Missing location: "+id)))
+					if by_id.has(id):point.set_metadata(0,{"category":"markers","id":id})
+		else:
+			var row:=tree.create_item(locations)
+			row.set_text(0,"%s / %s"%[kind.capitalize(),str(marker.get("name",marker.id))])
+			row.set_metadata(0,{"category":"markers","id":str(marker.id)})
+	var activate:=func():
+		var row:=tree.get_selected()
+		if row==null:return
+		var data: Variant=row.get_metadata(0)
+		if not data is Dictionary:return
+		dialog.hide()
+		e._choose_tool("move_prop")
+		e.source_id=str(data.id);e.source_anchor=-1;e._refresh_authoring()
+		if str(data.category)=="markers":e.marker_editor.open_for(e,str(data.id))
+	e._btn("Edit selected activity / location",panel,activate)
+	tree.item_activated.connect(activate)
+	e._btn("Create contract",panel,func():open_contract(e))
+	e._btn("Create race",panel,func():dialog.hide();e.race_editor.begin_route(e))
 	dialog.popup_centered()
 
 func open_measured(e) -> void:
