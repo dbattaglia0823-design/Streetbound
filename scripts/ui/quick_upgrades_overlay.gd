@@ -178,11 +178,11 @@ func _part_tile(button: Button, template: Dictionary, state: String, detail: Str
 	button.custom_minimum_size = Vector2.ONE*TILE_SIZE
 	button.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 	button.text = ""
-	_style_button(button,state == "INSTALLED")
+	_style_button(button,state.begins_with("INSTALLED"))
 	var rarity := str(template.get("rarity","Common"))
 	var tint := Parts.rarity_color(rarity)
 	var normal := button.get_theme_stylebox("normal").duplicate() as StyleBoxFlat
-	normal.border_color = ORANGE if state == "INSTALLED" else tint
+	normal.border_color = ORANGE if state.begins_with("INSTALLED") else tint
 	button.add_theme_stylebox_override("normal",normal)
 	var disabled_style := normal.duplicate() as StyleBoxFlat
 	disabled_style.bg_color = Color(0.065,0.085,0.095,0.96)
@@ -190,9 +190,12 @@ func _part_tile(button: Button, template: Dictionary, state: String, detail: Str
 	_tile_icon(button,selected_slot,Vector2(47,5),56)
 	var title := _center_label(button,str(template.get("name","PART")),12,INK,Vector2(5,62),Vector2(140,34))
 	title.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	title.clip_text = false
+	title.text_overrun_behavior = TextServer.OVERRUN_NO_TRIMMING
+	title.max_lines_visible = 2
 	_center_label(button,rarity.to_upper(),10,tint,Vector2(5,96),Vector2(140,15))
 	_center_label(button,detail,10,SUBTLE,Vector2(5,111),Vector2(140,15))
-	_center_label(button,state,10,ORANGE if state == "INSTALLED" or state == "BUY" else SUBTLE,Vector2(5,128),Vector2(140,17))
+	_center_label(button,state,10,ORANGE if state.begins_with("INSTALLED") or state == "BUY" else SUBTLE,Vector2(5,128),Vector2(140,17))
 	picker_parts.add_child(button)
 
 
@@ -265,6 +268,18 @@ func _build_layout() -> void:
 		bar.color = ORANGE
 		slot_button.add_child(bar)
 		slot_bars[slot] = bar
+	# Explicit horizontal links cross the car, not the Black Market header.
+	for row in 3:
+		var left: Button = slot_buttons[QUICK_SLOTS[row]]
+		var right: Button = slot_buttons[QUICK_SLOTS[row+3]]
+		left.focus_neighbor_right = left.get_path_to(right)
+		right.focus_neighbor_left = right.get_path_to(left)
+		if row > 0:
+			left.focus_neighbor_top = left.get_path_to(slot_buttons[QUICK_SLOTS[row-1]])
+			right.focus_neighbor_top = right.get_path_to(slot_buttons[QUICK_SLOTS[row+2]])
+		if row < 2:
+			left.focus_neighbor_bottom = left.get_path_to(slot_buttons[QUICK_SLOTS[row+1]])
+			right.focus_neighbor_bottom = right.get_path_to(slot_buttons[QUICK_SLOTS[row+4]])
 	car_name = _label(frame,"CURRENT VEHICLE",15,INK,
 		Vector2(415,536),Vector2(350,36))
 	car_name.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -290,7 +305,7 @@ func _build_picker() -> void:
 	frame.add_child(picker)
 	picker_title = _label(picker,"EQUIPPED PARTS",21,INK,
 		Vector2(24,15),Vector2(415,41))
-	_make_button(picker,"✕",Vector2(485,18),Vector2(43,38),_close_picker)
+	_make_button(picker,"✕",Vector2(485,18),Vector2(43,38),_controller_close_picker)
 	picker_status = _label(picker,"SELECT AN OWNED PART",12,SUBTLE,
 		Vector2(24,64),Vector2(490,38))
 	var scroll := ScrollContainer.new()
@@ -450,6 +465,7 @@ func _open_slot(slot: String) -> void:
 func _controller_close_picker() -> void:
 	_close_picker()
 	var selected: Button=slot_buttons.get(selected_slot) as Button
+	if not is_instance_valid(selected):selected=frame.get_node_or_null("BlackMarket_"+selected_slot) as Button
 	if is_instance_valid(selected):selected.grab_focus()
 
 func _close_picker() -> void:
@@ -500,17 +516,28 @@ func _refresh_picker() -> void:
 				preview.disabled = true
 				_part_tile(preview,template,source,short_summary)
 				continue
+		# One card per template; prefer installed UID, then an available spare.
+		# Copies remain in inventory for other cars and are never deleted.
+		if owned_items.is_empty():continue
+		var equipped := economy.equipped_uid(car_id,selected_slot)
+		var chosen: Dictionary = owned_items[0]
 		for item in owned_items:
+			var candidate := str(item.get("uid",""))
+			if candidate == equipped:
+				chosen = item
+				break
+			if economy.can_install_part(car_id,candidate) == "ready":chosen = item
+		for item in [chosen]:
 			var uid := str(item.get("uid",""))
 			var status := economy.can_install_part(car_id,uid)
 			var currently := economy.equipped_uid(car_id,selected_slot)==uid
 			var state := "INSTALLED" if currently else ("OWNED" if status=="ready" else status.to_upper().replace("_"," "))
 			var option := Button.new()
 			option.name = "Part_"+uid.replace("-","_")
-			option.tooltip_text = "%s\n%s\n%s" % [str(template.name),summary,state]
+			option.tooltip_text = "%s\n%s\n%s · %d owned" % [str(template.name),summary,state,owned_items.size()]
 			option.disabled = currently or status!="ready" or (market and not _market_service_allowed())
 			option.pressed.connect(_install_uid.bind(uid))
-			_part_tile(option,template,state,short_summary)
+			_part_tile(option,template,state+" ×"+str(owned_items.size()) if owned_items.size()>1 else state,short_summary)
 
 func _market_service_allowed() -> bool:
 	if not is_instance_valid(vehicle) or vehicle.linear_velocity.length() > 1.5:
