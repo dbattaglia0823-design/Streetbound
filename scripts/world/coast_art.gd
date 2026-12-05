@@ -47,6 +47,9 @@ static func _vehicle_image(relative: String, source: Texture2D, max_side: int) -
  if factor<1.0:image.resize(maxi(1,roundi(image.get_width()*factor)),maxi(1,roundi(image.get_height()*factor)),Image.INTERPOLATE_LANCZOS)
  return ImageTexture.create_from_image(image)
 
+static func cached_vehicle_thumbnail(relative: String) -> Texture2D:
+ return _vehicle_thumbnails.get(relative) as Texture2D
+
 static func vehicle_thumbnail(relative: String) -> Texture2D:
  if _vehicle_thumbnails.has(relative):return _vehicle_thumbnails[relative]
  var path:=standalone_path(relative)
