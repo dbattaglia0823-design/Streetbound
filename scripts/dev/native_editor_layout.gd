@@ -53,6 +53,7 @@ static func build(e) -> void:
 		var button: Button=e._btn(item[0],tools,e._choose_tool.bind(item[1]))
 		button.size_flags_horizontal=Control.SIZE_EXPAND_FILL;e.mode_buttons[item[1]]=button
 	e.mode_buttons["anchor"]=e._btn("Road points",tools,e._choose_tool.bind("anchor"))
+	e._btn("Draw Parking Lot",tools,e._parking_tool)
 	e.settings_panel=e._panel(Vector2.ZERO,Vector2.ZERO);e.settings_panel.name="ToolSettings"
 	var left_tabs:=TabContainer.new();left_tabs.name="ToolAndWorldTabs";e.settings_tabs=left_tabs
 	e.settings_panel.add_child(left_tabs)
@@ -190,6 +191,7 @@ static func build(e) -> void:
 	e.terrain_biome.tooltip_text="Parking lot: click two opposite corners for a rectangle, or three or more vertices for a polygon, then Finish."
 	e.terrain_biome.item_selected.connect(func(_index: int)->void:e._change_terrain_settings())
 	e._btn("Draw mountain barrier",e.terrain_settings,e._mountain_tool)
+	e._btn("Draw Parking Lot",e.terrain_settings,e._parking_tool)
 	e.terrain_barrier=CheckBox.new();e.terrain_barrier.text="Block vehicles";e.terrain_barrier.focus_mode=Control.FOCUS_ALL
 	e.terrain_barrier.toggled.connect(e._terrain_barrier_toggled);e.terrain_settings.add_child(e.terrain_barrier)
 	e.terrain_elevation=e._number(e.terrain_settings,"Height m",0,2000,80)
