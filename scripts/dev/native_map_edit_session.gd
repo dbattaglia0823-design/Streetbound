@@ -1366,7 +1366,46 @@ func transform_group(ids: Array[String],degrees: float,factor: float,delta: Vect
 
 ## A drawn lot is procedural pavement, not a stretched texture. Normalized
 ## vertices keep its outline editable using the standard size/rotation controls.
-func add_parking_lot(points_m: Array[Vector2]) -> String:
+## Fit horizontal/vertical edges as a closed loop. Coordinates on each
+## connected run share their mean, avoiding drift at the closing edge.
+## Deliberately diagonal boundaries can opt out at creation.
+static func squared_parking_points(points_m: Array[Vector2]) -> Array[Vector2]:
+	var result: Array[Vector2]=points_m.duplicate()
+	var count:=result.size()
+	if count<3:return result
+	var horizontal: Array[bool]=[]
+	for i in count:
+		var delta:=points_m[(i+1)%count]-points_m[i]
+		horizontal.append(absf(delta.x)>=absf(delta.y))
+	for axis in 2:
+		var seen: Dictionary={}
+		for start in count:
+			if seen.has(start):continue
+			var group: Array[int]=[start]
+			seen[start]=true
+			var cursor:=0
+			while cursor<group.size():
+				var current:=group[cursor]
+				cursor+=1
+				var previous:=posmod(current-1,count)
+				var following:=(current+1)%count
+				for edge in [previous,current]:
+					if horizontal[edge]!=(axis==1):continue
+					var neighbor: int=previous if edge==previous else following
+					if not seen.has(neighbor):
+						seen[neighbor]=true
+						group.append(neighbor)
+			var average:=0.0
+			for index in group:average+=points_m[index][axis]
+			average/=float(group.size())
+			for index in group:
+				var point:=result[index]
+				point[axis]=average
+				result[index]=point
+	return result
+
+func add_parking_lot(points_m: Array[Vector2],square_edges: bool=true) -> String:
+	if square_edges and points_m.size()>=3:points_m=squared_parking_points(points_m)
 	if points_m.size()==2:
 		var rect:=Rect2(points_m[0],points_m[1]-points_m[0]).abs()
 		var corners: Array[Vector2]=[rect.position,Vector2(rect.end.x,rect.position.y),rect.end,Vector2(rect.position.x,rect.end.y)]
