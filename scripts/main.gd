@@ -197,11 +197,18 @@ func _ready() -> void:
 				event.world=ground;event.player=vehicle;event.network=traffic.network;event.traffic=traffic
 				ground.add_child(event)
 				extra_races.append(event)
-		for definition in ground.data.get("editor_races",[]):
+		# Authored races must use the navigation graph, not the ambient-only graph.
+		# Dedicated track roads remain excluded from civilian traffic.
+		var authored_definitions: Array = ground.data.get("editor_races",[])
+		var race_network: RefCounted = null
+		if not authored_definitions.is_empty():
+			race_network = preload("res://scripts/world/traffic_network.gd").new()
+			race_network.build(ground.data,true)
+		for definition in authored_definitions:
 			var event:=Node2D.new()
 			event.set_script(AuthoredRaceScript)
 			event.definition=definition;event.world=ground;event.player=vehicle
-			event.network=traffic.network;event.economy=vehicle_ownership
+			event.network=race_network;event.economy=vehicle_ownership
 			ground.add_child(event)
 			extra_races.append(event)
 	var camera := Camera2D.new()
