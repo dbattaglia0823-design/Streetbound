@@ -1,0 +1,188 @@
+{
+	"results": [
+		{
+			"affordable_unlocked_catalog_entries": 92,
+			"assumed_finish_s": 12.0,
+			"car_level": 46,
+			"cash": 118700,
+			"driver_level": 60,
+			"first_common_upgrade_race": 6,
+			"level_unlocked_catalog_entries": 167,
+			"reputation": 500,
+			"scenario": "100 quarter-mile settlements"
+		},
+		{
+			"affordable_unlocked_catalog_entries": 75,
+			"assumed_finish_s": 18.0,
+			"car_level": 41,
+			"cash": 98700,
+			"driver_level": 53,
+			"first_common_upgrade_race": 7,
+			"level_unlocked_catalog_entries": 155,
+			"reputation": 500,
+			"scenario": "100 quarter-mile settlements"
+		},
+		{
+			"affordable_unlocked_catalog_entries": 47,
+			"assumed_finish_s": 26.0,
+			"car_level": 33,
+			"cash": 72000,
+			"driver_level": 44,
+			"first_common_upgrade_race": 10,
+			"level_unlocked_catalog_entries": 144,
+			"reputation": 500,
+			"scenario": "100 quarter-mile settlements"
+		},
+		{
+			"car_level": 8,
+			"cash": 43000,
+			"driver_level": 11,
+			"reputation": 0,
+			"scenario": "20 legacy courier settlements"
+		},
+		{
+			"car_level": 11,
+			"cash": 59000,
+			"driver_level": 14,
+			"reputation": 100,
+			"scenario": "20 legacy getaway settlements"
+		},
+		{
+			"car_level": 10,
+			"cash": 51000,
+			"driver_level": 12,
+			"reputation": 60,
+			"scenario": "20 legacy smuggling settlements"
+		},
+		{
+			"car_level": 14,
+			"cash": 82000,
+			"driver_level": 18,
+			"reputation": 160,
+			"scenario": "20 legacy robbery settlements"
+		},
+		{
+			"cash_reward": 1500,
+			"cooldown_s": 360,
+			"player_xp": 450,
+			"reputation_reward": 6,
+			"scenario": "one unlocked convenience quick settlement",
+			"wanted_level": 1
+		},
+		{
+			"cash_reward": 2500,
+			"cooldown_s": 360,
+			"player_xp": 450,
+			"reputation_reward": 8,
+			"scenario": "one unlocked convenience standard settlement",
+			"wanted_level": 1
+		},
+		{
+			"cash_reward": 3625,
+			"cooldown_s": 360,
+			"player_xp": 450,
+			"reputation_reward": 10,
+			"scenario": "one unlocked convenience maximum settlement",
+			"wanted_level": 2
+		},
+		{
+			"cash_reward": 5100,
+			"cooldown_s": 480,
+			"player_xp": 650,
+			"reputation_reward": 9,
+			"scenario": "one unlocked pawn quick settlement",
+			"wanted_level": 1
+		},
+		{
+			"cash_reward": 8500,
+			"cooldown_s": 480,
+			"player_xp": 650,
+			"reputation_reward": 12,
+			"scenario": "one unlocked pawn standard settlement",
+			"wanted_level": 2
+		},
+		{
+			"cash_reward": 12325,
+			"cooldown_s": 480,
+			"player_xp": 650,
+			"reputation_reward": 15,
+			"scenario": "one unlocked pawn maximum settlement",
+			"wanted_level": 3
+		},
+		{
+			"cash_reward": 15000,
+			"cooldown_s": 600,
+			"player_xp": 900,
+			"reputation_reward": 14,
+			"scenario": "one unlocked jewelry quick settlement",
+			"wanted_level": 2
+		},
+		{
+			"cash_reward": 25000,
+			"cooldown_s": 600,
+			"player_xp": 900,
+			"reputation_reward": 18,
+			"scenario": "one unlocked jewelry standard settlement",
+			"wanted_level": 3
+		},
+		{
+			"cash_reward": 36250,
+			"cooldown_s": 600,
+			"player_xp": 900,
+			"reputation_reward": 23,
+			"scenario": "one unlocked jewelry maximum settlement",
+			"wanted_level": 4
+		},
+		{
+			"cash_reward": 36000,
+			"cooldown_s": 840,
+			"player_xp": 1200,
+			"reputation_reward": 18,
+			"scenario": "one unlocked warehouse quick settlement",
+			"wanted_level": 3
+		},
+		{
+			"cash_reward": 60000,
+			"cooldown_s": 840,
+			"player_xp": 1200,
+			"reputation_reward": 24,
+			"scenario": "one unlocked warehouse standard settlement",
+			"wanted_level": 4
+		},
+		{
+			"cash_reward": 87000,
+			"cooldown_s": 840,
+			"player_xp": 1200,
+			"reputation_reward": 30,
+			"scenario": "one unlocked warehouse maximum settlement",
+			"wanted_level": 5
+		},
+		{
+			"cash_reward": 105000,
+			"cooldown_s": 1200,
+			"player_xp": 1500,
+			"reputation_reward": 23,
+			"scenario": "one unlocked bank quick settlement",
+			"wanted_level": 4
+		},
+		{
+			"cash_reward": 175000,
+			"cooldown_s": 1200,
+			"player_xp": 1500,
+			"reputation_reward": 30,
+			"scenario": "one unlocked bank standard settlement",
+			"wanted_level": 5
+		},
+		{
+			"cash_reward": 250000,
+			"cooldown_s": 1200,
+			"player_xp": 1500,
+			"reputation_reward": 30,
+			"scenario": "one unlocked bank maximum settlement",
+			"wanted_level": 5
+		}
+	],
+	"schema_version": 1,
+	"scope": "production settlement simulation; no travel, losses, fuel or repair time modeled",
+	"seed": 20261118
+}

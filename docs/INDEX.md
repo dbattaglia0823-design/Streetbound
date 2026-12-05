@@ -26,6 +26,7 @@ Use this as a **routing index**, not a replacement for existing detailed guides.
 | Garage, upgrades, audio | [upgrades.md](upgrades.md), [VEHICLE_AUDIO_REFERENCES.md](VEHICLE_AUDIO_REFERENCES.md) | `scripts/ui/`, `scripts/audio/` |
 | Historical milestones and older handoffs | [WORK_LOG.md](WORK_LOG.md) | Verify old PR/CI status before relying on notes |
 | Validation, CI and handoff | [TESTING.md](TESTING.md), [HANDOFF.md](HANDOFF.md) | `.github/workflows/`, `tests/` |
+| Unified gameplay QA, economy baselines and reports | [GAMEPLAY_QA.md](GAMEPLAY_QA.md) | `tools/gameplay_qa.py`, `.runtime/qa/` |
 | Technical choices and risks | [DECISIONS.md](DECISIONS.md), [KNOWN_ISSUES.md](KNOWN_ISSUES.md) | Actual issue/PR and code evidence |
 
 [Shared Game-Dev-Toolkit knowledge](https://github.com/dbattaglia0823-design/Game-Dev-Toolkit/tree/main/knowledge) and its `.agents/skills/` are optional. Don't automatically load them all.

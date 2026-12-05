@@ -43,6 +43,10 @@ func setup(target: VehicleController2D, waypoints: PackedVector2Array) -> void:
 	loop_route = false
 	route = waypoints.duplicate()
 	stations.clear()
+	# Invalid replacement routes must release the previous driver's pedals.
+	active = false
+	if is_instance_valid(car):
+		car.command = Vector4.ZERO
 	if route.size() < 2:
 		return
 	stations.append(0.0)
@@ -270,7 +274,10 @@ func _corner_speed(station_px: float) -> float:
 
 
 func _physics_process(dt: float) -> void:
-	if not active or not is_instance_valid(car) or route.size() < 2:
+	if not active or not is_instance_valid(car):
+		return
+	if route.size() < 2:
+		stop()
 		return
 	if reaction_remaining > 0.0:
 		reaction_remaining -= dt

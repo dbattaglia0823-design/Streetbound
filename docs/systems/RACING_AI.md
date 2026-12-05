@@ -28,6 +28,12 @@ Check that graph paths, lookahead, speed envelopes, recovery and overtaking are 
 
 ## Constraints
 
+2026-12-05: empty replacement/lost routes release the previous normalized
+commands and deactivate the driver (`ai_command_safety_test.gd`). A failing
+fixture reproduced stale 80% throttle before the fix. Matched full driving
+benchmarks retained identical simulated metrics across all ten cases; see
+[gameplay QA](../GAMEPLAY_QA.md). No handling or speed-envelope tuning changed.
+
 No synthetic speed/traction multipliers, target teleporting or side effects that bypass player-equivalent vehicle physics. CI uses Godot 4.6.3 for the race benchmark; the physics project tick rate is 120 Hz. A benchmark result describes these scenarios, **not** the quality of every world race. Distinguish tests actually executed from tests merely listed here.
 
 

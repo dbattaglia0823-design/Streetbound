@@ -248,6 +248,8 @@ func _csv_field(value: Variant) -> String:
 
 func _write_reports(report: Dictionary, rows: Array[Dictionary]) -> bool:
 	var folder := ProjectSettings.globalize_path(OUTPUT_DIR)
+	if not OS.get_environment("STREETBOUND_QA_OUTPUT").is_empty():
+		folder = OS.get_environment("STREETBOUND_QA_OUTPUT").path_join("ai")
 	if DirAccess.make_dir_recursive_absolute(folder) != OK:
 		return false
 	var json_path := folder.path_join("ai_driving_benchmark.json")

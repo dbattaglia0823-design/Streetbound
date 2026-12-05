@@ -56,6 +56,30 @@ jobs:
         with:
           path: .godot/imported
           key: ${{ steps.asset_cache.outputs.cache-primary-key }}
+      - name: Verify local QA report snapshot and export
+        if: ${{ !cancelled() && steps.cold_import.outcome == 'success' }}
+        run: |
+          set -o pipefail
+          timeout 30s ./Godot_v4.6.3-stable_linux.x86_64 --headless --path . --script res://tests/qa_report_test.gd 2>&1 | tee /tmp/qa-report.log
+          grep -q 'QA report test passed' /tmp/qa-report.log
+          ! grep -E 'SCRIPT ERROR:|ERROR: Failed to load script|Parse Error:' /tmp/qa-report.log
+      - name: Unified isolated gameplay QA and measured baseline
+        if: ${{ !cancelled() && steps.cold_import.outcome == 'success' }}
+        run: |
+          python3 tests/gameplay_qa_runner_test.py
+          python3 tools/gameplay_qa.py --godot ./Godot_v4.6.3-stable_linux.x86_64 --ai smoke --output .runtime/qa/ci
+      - name: Upload unified gameplay QA evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: streetbound-gameplay-qa-${{ github.run_id }}
+          path: |
+            .runtime/qa/ci/*.json
+            .runtime/qa/ci/*.html
+            .runtime/qa/ci/*.log
+            .runtime/qa/ci/ai/
+          if-no-files-found: warn
+          retention-days: 30
       - name: Verify road elevation bake, routing and physical crossings (4.6.3)
         if: ${{ !cancelled() && steps.cold_import.outcome == 'success' }}
         run: |

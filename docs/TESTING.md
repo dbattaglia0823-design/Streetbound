@@ -38,3 +38,9 @@ Dealership UI regressions verify that the finance and class labels are separate,
 ### Recovery-to-bake validation and failure diagnostics
 
 Recovered native race JSON is retyped at the Godot/Python boundary for all integer-only race settings, including career locks and multiplayer prizes. The interaction fixture tests the recovered document and the production bake pre-validates its race schema before building. Malformed fractional and boolean values are not coerced into valid levels. CI names the race fixture, production bake and pause behavior separately; dependent bakes require a successful producer, while independent checks continue after failure. Failed Godot shards upload their known test logs for seven days; aggregate gates publish a shard summary and failure annotations. Test invocations and existing required job identities are unchanged. Full CI re-run pending.
+
+## Local QA snapshot
+
+In Morrow Coast, press F7 to enable the existing performance panel, then Shift+F7 to write a timestamped JSON report under `user://qa-reports`. The Godot Output console reports the absolute location or an error. Reports include world/archive counters, player position, bounded chunk failure samples, and frame/CPU/physics/render/memory monitors. They do not capture the full engine log, save contents, account details or network identifiers. Headless values are not GPU benchmarks. No reports are uploaded automatically.
+
+Focused regression (Godot 4.6.3 after import): `godot --headless --path . --script res://tests/qa_report_test.gd`. Local snapshot/export, error handling and real-world dashboard tests passed on 2026-12-05. See [unified gameplay QA](GAMEPLAY_QA.md) for isolated runs, economy and AI evidence, CI integration and verification limits.

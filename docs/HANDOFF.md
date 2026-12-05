@@ -1,5 +1,18 @@
 # Streetbound — current development handoff
 
+## Gameplay QA — 2026-12-05
+
+Unified runner, bounded HTML/JSON reports, F7 export feedback, deterministic
+economy integration and AI input safety are implemented. PR #284's latest
+regression and macOS checks passed before its clean local integration.
+Full local AI baseline and candidate both completed 10/10, with identical
+non-wall-time metrics. Invalid routes now clear stale AI commands; failed
+reward saves preserve absent XP records. Payouts and physics are unchanged.
+Windows OpenGL capture verified export feedback. See [GAMEPLAY_QA.md](GAMEPLAY_QA.md)
+for exact commands, coverage and limits. Main CI after this change is pending.
+An ObjectDB exit warning remains in the candidate benchmark; live driving,
+mobile, audio and multiplayer checks are not certified by these runs.
+
 - **Current source snapshot:** `main` at `78100d5e524b132242a6048c5fbf1690f9f45052`, surveyed 2026-11-24.
 - **Purpose:** Short routing and risk summary, not an append-only release log. Prior detailed milestones were preserved in [WORK_LOG.md](WORK_LOG.md).
 - **Document status:** Source and merged-PR history checked; no Godot runtime, interactive drive, device, network/WAN or complete CI regression suite was executed in this documentation pass.

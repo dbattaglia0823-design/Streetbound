@@ -601,6 +601,7 @@ func record_completed_race(race_id: String, elapsed_seconds: float) -> Dictionar
 	var old_player_level := player_level()
 	var old_car_level := active_car_level()
 	var prior_player_xp := player_xp
+	var had_car_xp := car_xp.has(active_id)
 	var prior_car_xp := int(car_xp.get(active_id,0))
 	var prior_balance := balance
 	var prior_rep := underground_reputation
@@ -624,6 +625,8 @@ func record_completed_race(race_id: String, elapsed_seconds: float) -> Dictionar
 	if not save():
 		player_xp = prior_player_xp
 		car_xp[active_id] = prior_car_xp
+		if not had_car_xp:
+			car_xp.erase(active_id)
 		balance = prior_balance
 		underground_reputation = prior_rep
 		best_quarter_mile = prior_best
@@ -678,6 +681,7 @@ func record_authored_race(run_id: String,elapsed_seconds: float,awards: Dictiona
 	var vehicle_xp:=values[2]
 	var previous_balance:=balance
 	var previous_player_xp:=player_xp
+	var had_car_xp := car_xp.has(active_id)
 	var previous_car_xp:=int(car_xp.get(active_id,0))
 	var previous_claims: Array[String]=_claimed_races.duplicate()
 	var previous_events: Dictionary=completed_events.duplicate()
@@ -696,6 +700,8 @@ func record_authored_race(run_id: String,elapsed_seconds: float,awards: Dictiona
 		balance=previous_balance
 		player_xp=previous_player_xp
 		car_xp[active_id]=previous_car_xp
+		if not had_car_xp:
+			car_xp.erase(active_id)
 		_claimed_races=previous_claims
 		completed_events=previous_events
 		underground_reputation=previous_rep
@@ -845,6 +851,7 @@ func record_driving_contract(run_id: String, event_key: String, kind: String, of
 	crew_cut = floori(float(crew_cut)*loot_fraction)
 	var prior_balance := balance
 	var prior_player_xp := player_xp
+	var had_car_xp := car_xp.has(active_id)
 	var prior_car_xp := int(car_xp.get(active_id,0))
 	var prior_rep := underground_reputation
 	var prior_completed := int(completed_driving_contracts.get(event_key,0))
@@ -860,6 +867,8 @@ func record_driving_contract(run_id: String, event_key: String, kind: String, of
 		balance = prior_balance
 		player_xp = prior_player_xp
 		car_xp[active_id] = prior_car_xp
+		if not had_car_xp:
+			car_xp.erase(active_id)
 		underground_reputation = prior_rep
 		hired_crew = previous_crew
 		driving_contract_claims.erase(run_id)
