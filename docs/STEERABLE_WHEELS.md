@@ -88,3 +88,9 @@ already in the game.
 
 Reference on reusable custom Resources:
 https://docs.godotengine.org/en/stable/tutorials/scripting/resources.html
+
+## Phase 11 reviewed artwork repairs
+
+Six existing production PNGs were repaired in place, retaining their paths and IDs. Alfa Romeo 33 Stradale had a baked-in checkerboard; the source-specific boundary-connected mask preserves original RGB and clears the exterior alpha. Bentley Bacalar, Hennessey Venom GT, Honda Civic Type R, Infiniti G35 and Rolls-Royce Spectre receive transparent padding aligned to the catalog sampling stride. Each source pixel is preserved, and the sampled body bounds are translated by exactly the margin. No catalog, price, physics or collision changes were made. `tools/repair_reviewed_vehicle_art.py` records the exact reviewed source hashes; the one-time preparation job completed successfully (run 47413829239). The production multi-model wheel test now selects all six repaired cars. Full PR checks and gameplay visual inspection are separate gates.
+
+Ford F-150 remains unchanged: the actual sprite faces down, consistent with the existing orientation fallback. The measured visible aspect is about 1.98 (catalog length/width 2.90); mirrors widen the bounds, but even the 90th-percentile occupied row width gives only about 2.29. Resizing the source alone would be canceled by the catalog's independent width/length scaling. Obtain a better matched source rather than changing physical specs or distorting the artwork.

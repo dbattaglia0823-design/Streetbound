@@ -183,5 +183,20 @@ func run() -> void:
 	exact.exact_wheel_anchors=true
 	rig.apply_appearance(exact)
 	check("calibrated_hubs_are_not_inset_twice",fl.position.distance_to(rig.visible_bounds.position+rig.visible_bounds.size*exact.front_left_uv)<.01 and rr.position.distance_to(rig.visible_bounds.position+rig.visible_bounds.size*exact.rear_right_uv)<.01)
+	# Real repaired assets must still use the catalog, not a test-only rig.
+	for id: String in ["alfa-romeo-33-stradale", "bentley-bacalar", "hennessey-venom-gt", "honda-civic-type-r", "infiniti-g35", "rolls-royce-spectre"]:
+		var entry := Catalog.find_by_id(id)
+		if entry.is_empty() or not Catalog.select(car, entry):
+			check("reviewed_asset_select_" + id, false)
+			continue
+		var profile: VehicleAppearanceProfile = rig.appearance
+		var image := profile.body_texture.get_image()
+		var bounds := Catalog.alpha_bounds(image)
+		var size := image.get_size()
+		check("reviewed_asset_isolated_" + id, bounds.position.x > 0 and bounds.position.y > 0 and bounds.end.x < size.x and bounds.end.y < size.y and image.get_pixel(0, 0).a < 0.01)
+		check("reviewed_asset_wheel_layout_" + id, rig.get_child_count() == 4 and profile.exact_wheel_anchors and profile.front_left_uv.x < profile.front_right_uv.x and profile.rear_left_uv.x < profile.rear_right_uv.x and profile.front_left_uv.y < profile.rear_left_uv.y and profile.front_right_uv.y < profile.rear_right_uv.y)
+		var collider := car.get_node("CollisionShape2D") as CollisionShape2D
+		var shape := collider.shape as CapsuleShape2D
+		check("reviewed_asset_physical_footprint_" + id, shape != null and is_equal_approx(shape.radius, float(entry.width_m) * Catalog.PPM * 0.425) and is_equal_approx(shape.height, maxf(shape.radius * 2.05, float(entry.length_m) * Catalog.PPM * 0.88)))
 	print("MULTI-MODEL WHEEL TESTS: ", "PASS" if failures.is_empty() else "FAIL")
 	quit(0 if failures.is_empty() else 1)
