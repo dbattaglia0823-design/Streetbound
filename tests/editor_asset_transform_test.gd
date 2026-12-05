@@ -99,10 +99,25 @@ func run() -> void:
 	for entry in e.asset_entries:
 		categories[str(entry.category)]=true
 		if str(entry.category)=="police_vehicles" and vehicle_entry.is_empty():vehicle_entry=entry
-	check("parking_and_three_vehicle_categories_exist",categories.has("parking") and categories.has("player_vehicles") and categories.has("traffic_vehicles") and categories.has("police_vehicles"))
+	check("parking_scenery_is_hidden_and_three_vehicle_categories_remain",not categories.has("parking") and categories.has("player_vehicles") and categories.has("traffic_vehicles") and categories.has("police_vehicles"))
+	var legacy_parking_visible: bool=e.asset_entries.any(func(entry: Dictionary)->bool:
+		var label: String=(str(entry.get("path",""))+"/"+str(entry.get("name",""))).to_lower()
+		return "parking" in label and "lot" in label)
+	check("legacy_parking_lot_art_is_not_placeable_from_library",not legacy_parking_visible and e.asset_category.is_item_disabled(10))
 	var at:=Vector2(float(e.authoring.doc.world.width)*.5,float(e.authoring.doc.world.height)*.5)
+	# The dedicated tool delegates to the existing validated procedural drawing path.
+	e._parking_tool()
+	check("draw_parking_tool_selects_parking_terrain",e.tool_name=="draw_terrain" and e._option_value(e.terrain_biome)=="parking lot")
+	e.draft_points.append(at+Vector2(20,20))
+	e.draft_points.append(at+Vector2(60,50))
+	e._finish_shape()
+	var drawn_id: String=e.source_id
+	var drawn: Dictionary=e.authoring.prop_at_id(drawn_id)
+	check("dedicated_tool_creates_procedural_parking_rectangle",not drawn.is_empty() and str(drawn.get("type",""))=="parking" and str(drawn.get("assetId","")).is_empty() and drawn.get("parkingOutline",[]).size()==4 and is_equal_approx(float(drawn.get("stallWidth",0)),3.0))
+	e._choose_tool("move_prop")
+	# Retain direct legacy source support; existing maps must still load and resize.
 	var parking_id: String=e.authoring.add_prop("parking",at)
-	check("parking_is_individually_placeable",not parking_id.is_empty() and is_equal_approx(float(e.authoring.prop_at_id(parking_id).scale),2.0))
+	check("legacy_parking_source_is_still_supported",not parking_id.is_empty() and is_equal_approx(float(e.authoring.prop_at_id(parking_id).scale),2.0))
 	if not parking_id.is_empty():
 		e.authoring.edit_entity(parking_id,{"scale":2.0,"scaleX":1.5,"scaleY":.5},at)
 		e.authoring.set_prop_draw_order(parking_id,-2)
