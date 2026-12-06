@@ -221,8 +221,7 @@ func _valid_source(value: Dictionary) -> bool:
 			var front: Variant=prop.roadFront
 			if not (front is int or front is float) or not is_finite(float(front)) or float(front)!=floorf(float(front)) or int(front) not in [0,90,180,270]:return false
 		used[str(prop.id)] = true
-		if not _scenery_point_allowed(Vector2(float(prop.get("x",-1)),
-				float(prop.get("y",-1))),value):
+		if not prop.has("x") or not prop.has("y") or not _scenery_point_allowed(Vector2(float(prop.x),float(prop.y)),value):
 			return false
 		var path_kind:=str(prop.get("type",""))
 		if path_kind in ["sidewalk","guardrail"]:
@@ -1570,10 +1569,10 @@ func transform_group(ids: Array[String],degrees: float,factor: float,delta: Vect
 			Sidewalks.write_world_points(item,path)
 		elif item.has("points"):
 			for p in item.points:
-				var at:=center+(Vector2(p.x,p.y)-center).rotated(angle)*factor+delta
+				var at:=Vector2(p.x,p.y)+delta if is_zero_approx(angle) and is_equal_approx(factor,1.0) else center+(Vector2(p.x,p.y)-center).rotated(angle)*factor+delta
 				p.x=at.x;p.y=at.y
 		else:
-			var at:=center+(Vector2(item.x,item.y)-center).rotated(angle)*factor+delta
+			var at:=Vector2(item.x,item.y)+delta if is_zero_approx(angle) and is_equal_approx(factor,1.0) else center+(Vector2(item.x,item.y)-center).rotated(angle)*factor+delta
 			item.x=at.x;item.y=at.y
 			item.rotation=wrapf(float(item.get("rotation",0))+degrees,-180.0,180.0)
 			if category=="props":
