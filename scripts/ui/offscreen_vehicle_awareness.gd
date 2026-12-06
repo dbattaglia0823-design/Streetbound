@@ -4,8 +4,8 @@ extends Control
 ## camera canvas transform, so zoom, follow rotation and split views work.
 ## This is an informational HUD only: it never modifies vehicle movement.
 const PPM := 20.0
-const MAX_RANGE_M := 182.88  # 600 ft hard cap at 100 mph and faster
-const MIN_SPEED_RANGE_M := 91.44  # 300 ft just above 40 mph
+const MAX_RANGE_M := 228.60  # 750 ft at 100 mph and faster
+const MIN_SPEED_RANGE_M := 106.68  # 350 ft just above 40 mph
 const FULL_RANGE_SPEED_MPH := 100.0
 const MIN_RANGE_M := 8.0
 const MIN_CLOSING_MPS := 1.25
@@ -19,20 +19,24 @@ const MAX_MARKERS := 3
 const REFRESH_SECONDS := 0.10
 # Once a tracked vehicle enters view, let its edge chip fade out smoothly.
 # Faster player speeds need a shorter reminder because the car passes sooner.
-const MAX_ONSCREEN_HOLD_S := 1.0
-const MIN_ONSCREEN_HOLD_S := 0.25
+const MAX_ONSCREEN_HOLD_S := 3.0
+const MIN_ONSCREEN_HOLD_S := 1.3
+const FORECAST_STEP_S := .25
+const FORECAST_STEPS := 24
+const MAX_FORECAST_YAW := .65
 const VISIBLE_MARGIN_PX := 45.0
 const EDGE_MARGIN := Vector2(58.0, 76.0)
 # Measure each distance caption instead of reserving a fixed-width box.
 const CHIP_FONT_SIZE := 10
-const CHIP_PAD_X := 4.0
-const CHIP_PAD_Y := 2.0
-const CHIP_ARROW_RADIUS := 5.5
-const CHIP_ARROW_GAP := 3.0
-const CHIP_MAX_SIZE := Vector2(80.0, 22.0)
-const INK := Color("#e8f0e9")
-const ROAD := Color("#ffa85e")
-const RIVAL := Color("#83cefd")
+const CHIP_PAD_X := 3.0
+const CHIP_PAD_Y := 1.5
+const CHIP_ARROW_RADIUS := 4.5
+const CHIP_ARROW_GAP := 2.5
+const CHIP_MAX_SIZE := Vector2(70.0, 19.0)
+const INK := Color("#ff646b")
+const ARROW := Color("#afb3b7")
+const BACKGROUND := Color(.15,.16,.17,.40)
+const OUTLINE := Color(.55,.56,.58,.44)
 
 var player: VehicleController2D
 var camera: Camera2D
@@ -56,8 +60,7 @@ static func player_is_fast_enough(velocity_mps: Vector2) -> bool:
 
 
 static func detection_range_m(player_velocity_mps: Vector2) -> float:
-	# At just above 40 mph warn within 300 ft; grow linearly to 600 ft at
-	# 100 mph, and never exceed the 600 ft cap. The separate speed gate
+	# At just above 40 mph warn within 350 ft; grow to 750 ft at 100 mph. The separate speed gate
 	# prevents any warning at 40 mph or below.
 	var speed_mph := player_velocity_mps.length() * MPS_TO_MPH
 	var fraction := clampf((speed_mph - MIN_PLAYER_SPEED_MPH) /
@@ -66,30 +69,82 @@ static func detection_range_m(player_velocity_mps: Vector2) -> float:
 
 
 static func onscreen_hold_seconds(player_velocity_mps: Vector2) -> float:
-	# Same 40–100 mph envelope as detection distance: 1 second at 40 mph,
-	# 0.625 seconds at 70 mph, 0.25 seconds at 100 mph and beyond.
+	# Same 40–100 mph envelope as detection distance: 3 seconds at 40 mph,
+	# 2.15 seconds at 70 mph, 1.3 seconds at 100 mph and beyond.
 	var speed_mph := player_velocity_mps.length() * MPS_TO_MPH
 	var fraction := clampf((speed_mph - MIN_PLAYER_SPEED_MPH) /
 		(FULL_RANGE_SPEED_MPH - MIN_PLAYER_SPEED_MPH), 0.0, 1.0)
 	return lerpf(MAX_ONSCREEN_HOLD_S, MIN_ONSCREEN_HOLD_S, fraction)
 
 
+## Integrate the direction of travel (not the sprite's heading) in metres.
+## Decay the turn rate so a brief steering input doesn't predict endless circles.
+static func forecast_path(velocity_mps: Vector2, yaw_rad_s: float) -> PackedVector2Array:
+	var points:=PackedVector2Array([Vector2.ZERO])
+	var motion:=velocity_mps
+	var yaw:=clampf(yaw_rad_s,-MAX_FORECAST_YAW,MAX_FORECAST_YAW)
+	var turn:=0.0
+	var position_m:=Vector2.ZERO
+	for i in range(FORECAST_STEPS):
+		var time:=float(i)*FORECAST_STEP_S
+		var step_yaw:=clampf(yaw*exp(-time/1.7)*FORECAST_STEP_S,-1.65-turn,1.65-turn)
+		position_m+=motion.rotated(step_yaw*.5)*FORECAST_STEP_S
+		motion=motion.rotated(step_yaw)
+		turn+=step_yaw
+		points.append(position_m)
+	return points
+
+
 static func approach_info(player_position: Vector2, player_velocity: Vector2,
 		forward: Vector2, other_position: Vector2,
-		other_velocity: Vector2) -> Dictionary:
+		other_velocity: Vector2, yaw_rad_s: float=0.0,
+		path: PackedVector2Array=PackedVector2Array()) -> Dictionary:
 	if not player_is_fast_enough(player_velocity):
 		return {}
-	var delta := other_position - player_position
-	var distance_m := delta.length() / PPM
+	var delta_m := (other_position - player_position)/PPM
+	var distance_m := delta_m.length()
 	if distance_m < MIN_RANGE_M or distance_m > detection_range_m(player_velocity):
 		return {}
-	var direction := delta.normalized()
-	if direction.dot(forward.normalized()) < FORWARD_DOT:
-		return {}
+	var direction := delta_m.normalized()
 	var closing := (player_velocity - other_velocity).dot(direction)
-	if closing < MIN_CLOSING_MPS:
-		return {}
-	return {"distance_m": distance_m, "closing_mps": closing}
+	# Compare both vehicles at the same future instant, rather than warning
+	# merely because another vehicle is near the projected road.
+	var projected:=path if path.size()==FORECAST_STEPS+1 else forecast_path(player_velocity,yaw_rad_s)
+	var relative_before:=delta_m
+	var nearest:=distance_m
+	var intercept_time:=INF
+	for i in range(1,projected.size()):
+		var time:=float(i)*FORECAST_STEP_S
+		var relative_after:=delta_m+other_velocity*time-projected[i]
+		var segment:=relative_after-relative_before
+		var fraction:=clampf(-relative_before.dot(segment)/maxf(.00001,segment.length_squared()),0.0,1.0)
+		var separation:=relative_before.lerp(relative_after,fraction).length()
+		nearest=minf(nearest,separation)
+		# Modest uncertainty increases with time, never a map-wide cone.
+		var corridor:=lerpf(5.0,12.0,time/(FORECAST_STEPS*FORECAST_STEP_S))
+		if separation<=corridor and separation<distance_m-1.0 and intercept_time==INF:
+			intercept_time=(float(i-1)+fraction)*FORECAST_STEP_S
+		relative_before=relative_after
+	var heading:=forward.normalized()
+	var predicted:=intercept_time<INF and (direction.dot(heading)>=FORWARD_DOT or absf(yaw_rad_s)>.10)
+	var turn_active:=absf(yaw_rad_s)>.10
+	var broad_approach:=direction.dot(heading)>=FORWARD_DOT and closing>=MIN_CLOSING_MPS
+	if turn_active:
+		var future_heading: Vector2=(projected[mini(8,projected.size()-1)]-projected[0]).normalized()
+		# Retain urgent close approaches, but stop warning about distant
+		# straight-ahead traffic when the driver is turning away from it.
+		broad_approach=broad_approach and (direction.dot(future_heading)>.90 or distance_m/maxf(closing,.01)<1.5)
+	if not predicted and not broad_approach:return {}
+	return {"distance_m":distance_m,"closing_mps":closing,
+		"predicted":predicted,"intercept_s":intercept_time,"closest_m":nearest}
+
+
+func _forecast_yaw() -> float:
+	var yaw:=player.yaw_rate
+	if player.config!=null:
+		var steer_yaw:=player.linear_velocity.length()/maxf(player.config.wheelbase_m,1.4)*tan(player.steering)
+		yaw=lerpf(yaw,clampf(steer_yaw,-MAX_FORECAST_YAW,MAX_FORECAST_YAW),.25)
+	return clampf(yaw,-MAX_FORECAST_YAW,MAX_FORECAST_YAW)
 
 
 static func is_on_screen(point: Vector2, view_size: Vector2,
@@ -221,6 +276,8 @@ func refresh_markers() -> void:
 	var forward := Vector2.UP.rotated(player.global_rotation)
 	if player.linear_velocity.length_squared() >= 9.0:
 		forward = player.linear_velocity.normalized()
+	var yaw:=_forecast_yaw()
+	var forecast:=forecast_path(player.linear_velocity,yaw)
 	var matches: Array[Dictionary] = markers.duplicate()
 	var seen := {}
 	for previous in matches:
@@ -241,7 +298,7 @@ func refresh_markers() -> void:
 			seen[key] = true
 			var info := approach_info(player.global_position,
 				player.linear_velocity,forward,target.global_position,
-				_traffic_velocity(target))
+				_traffic_velocity(target),yaw,forecast)
 			if info.is_empty():
 				continue
 			var target_screen: Vector2 = canvas_transform * target.global_position
@@ -253,6 +310,8 @@ func refresh_markers() -> void:
 				"direction":(target_screen-player_screen).normalized(),
 				"distance_m":float(info.distance_m),
 				"closing_mps":float(info.closing_mps),
+				"predicted":bool(info.predicted),
+				"intercept_s":float(info.intercept_s),
 				"rival":rival,
 				"target":target
 			})
@@ -263,6 +322,10 @@ func refresh_markers() -> void:
 		var b_holding := bool(b.get("onscreen_hold", false))
 		if a_holding != b_holding:
 			return not a_holding
+		var ap: bool=bool(a.get("predicted",false))
+		var bp: bool=bool(b.get("predicted",false))
+		if ap!=bp:return ap
+		if ap and not is_equal_approx(float(a.get("intercept_s",INF)),float(b.get("intercept_s",INF))):return float(a.intercept_s)<float(b.intercept_s)
 		return float(a.distance_m) < float(b.distance_m))
 	markers.clear()
 	for entry in matches:
@@ -299,6 +362,8 @@ func _update_live_markers(dt: float = 0.0) -> void:
 	var forward := Vector2.UP.rotated(player.global_rotation)
 	if player.linear_velocity.length_squared() >= 9.0:
 		forward = player.linear_velocity.normalized()
+	var yaw:=_forecast_yaw()
+	var forecast:=forecast_path(player.linear_velocity,yaw)
 	var updated: Array[Dictionary] = []
 	for entry in markers:
 		var target: Node2D = entry.get("target") as Node2D
@@ -341,7 +406,7 @@ func _update_live_markers(dt: float = 0.0) -> void:
 				# Acceleration shortens the allowed *total* duration; braking
 				# cannot increase an already-started hold.
 				var elapsed := float(entry.get("hold_elapsed_s",0.0)) + dt
-				var total := minf(float(entry.get("hold_total_s",1.0)),
+				var total := minf(float(entry.get("hold_total_s",MAX_ONSCREEN_HOLD_S)),
 					onscreen_hold_seconds(player.linear_velocity))
 				live_entry.hold_elapsed_s = elapsed
 				live_entry.hold_total_s = total
@@ -352,13 +417,15 @@ func _update_live_markers(dt: float = 0.0) -> void:
 			# Once outside view again, restore ordinary closing-traffic rules.
 			var info := approach_info(player.global_position,
 				player.linear_velocity,forward,target.global_position,
-				_traffic_velocity(target))
+				_traffic_velocity(target),yaw,forecast)
 			if info.is_empty():
 				continue
 			live_entry.onscreen_hold = false
 			live_entry.hold_elapsed_s = 0.0
 			live_entry.hold_remaining_s = 0.0
 			live_entry.closing_mps = float(info.closing_mps)
+			live_entry.predicted=bool(info.predicted)
+			live_entry.intercept_s=float(info.intercept_s)
 			var at := edge_position(player_screen,target_screen,size_px)
 			for placed in updated:
 				if at.distance_to(placed.position) < 48.0:
@@ -378,22 +445,20 @@ func _draw() -> void:
 	var scale_factor := chip_scale(font)
 	for entry in markers:
 		var position: Vector2 = entry.position
-		var near := float(entry.distance_m) < 55.0
-		var color: Color = RIVAL if bool(entry.rival) else ROAD
-		if not near and not bool(entry.rival):
-			color = Color("#e6c29a")
+		var color:=ARROW
 		var opacity := 1.0
 		if bool(entry.get("onscreen_hold",false)):
-			opacity = clampf(float(entry.get("hold_remaining_s",0.0)) /
-				maxf(float(entry.get("hold_total_s",1.0)),0.001),0.0,1.0)
+			opacity = smoothstep(0.0,.65,float(entry.get("hold_remaining_s",0.0)))
 		color.a *= opacity
 		var caption := distance_caption(
 			float(entry.distance_m),bool(entry.rival))
 		var dimensions := natural_chip_size(font,caption)
 		draw_set_transform(position.round(),0.0,Vector2.ONE * scale_factor)
 		var bounds := Rect2(-dimensions * 0.5,dimensions)
-		var background := Color(0.032,0.047,0.056,0.88 * opacity)
-		var outline := color.darkened(0.3)
+		var background:=BACKGROUND
+		background.a*=opacity
+		var outline:=OUTLINE
+		outline.a*=opacity
 		draw_rect(bounds,background,true)
 		draw_rect(bounds,outline,false,1.0)
 		var center_y := bounds.get_center().y
@@ -401,8 +466,8 @@ func _draw() -> void:
 		var angle: float = (entry.direction as Vector2).angle() + PI*0.5
 		var triangle := PackedVector2Array([
 			tip+Vector2(0.0,-CHIP_ARROW_RADIUS).rotated(angle),
-			tip+Vector2(-3.5,4.0).rotated(angle),
-			tip+Vector2(3.5,4.0).rotated(angle)])
+			tip+Vector2(-3.0,3.2).rotated(angle),
+			tip+Vector2(3.0,3.2).rotated(angle)])
 		draw_colored_polygon(triangle,color)
 		var ink := INK
 		ink.a *= opacity
