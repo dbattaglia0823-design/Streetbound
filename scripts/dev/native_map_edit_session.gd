@@ -221,7 +221,7 @@ func _valid_source(value: Dictionary) -> bool:
 			var front: Variant=prop.roadFront
 			if not (front is int or front is float) or not is_finite(float(front)) or float(front)!=floorf(float(front)) or int(front) not in [0,90,180,270]:return false
 		used[str(prop.id)] = true
-		if not _in_bounds(Vector2(float(prop.get("x",-1)),
+		if not _scenery_point_allowed(Vector2(float(prop.get("x",-1)),
 				float(prop.get("y",-1))),value):
 			return false
 		var path_kind:=str(prop.get("type",""))
@@ -230,11 +230,11 @@ func _valid_source(value: Dictionary) -> bool:
 			var path_width:=float(prop.get("guardrailWidth",0)) if path_kind=="guardrail" else float(prop.get("sidewalkWidth",0))
 			if path_kind=="sidewalk":
 				if not Sidewalks.valid_points(path,path_width,
-						Rect2(Vector2.ZERO,Vector2(width,height))):return false
+						Rect2(Vector2.ZERO,Vector2(width,height)).grow(SCENERY_OVERHANG_M)):return false
 			else:
 				if path.size()<2 or path.size()>100 or path_width<.35 or path_width>2.5:return false
 				for i in path.size():
-					if not _in_bounds(path[i],value) or (i>0 and path[i].distance_to(path[i-1])<.5):
+					if not _scenery_point_allowed(path[i],value) or (i>0 and path[i].distance_to(path[i-1])<.5):
 						return false
 	return true
 
@@ -319,6 +319,12 @@ func prop_limit(source: Dictionary = {}) -> int:
 ## Terrain alone may overhang the playable map. A generous finite margin
 ## limits accidental extreme coordinates and keeps editor geometry stable.
 const TERRAIN_OVERHANG_M:=24000.0
+const SCENERY_OVERHANG_M:=350.0
+
+func _scenery_point_allowed(p: Vector2,source: Dictionary={}) -> bool:
+	var record: Dictionary=source if not source.is_empty() else doc
+	return not record.is_empty() and p.is_finite() and p.x>=-SCENERY_OVERHANG_M and p.y>=-SCENERY_OVERHANG_M and p.x<=float(record.world.width)+SCENERY_OVERHANG_M and p.y<=float(record.world.height)+SCENERY_OVERHANG_M
+
 func _terrain_point_allowed(p: Vector2, source: Dictionary = {}) -> bool:
 	var record: Dictionary=source if not source.is_empty() else doc
 	if record.is_empty() or not p.is_finite():return false
@@ -912,7 +918,7 @@ func _new_prop_id() -> String:
 	return ""
 
 func add_prop(art_kind: String, position_m: Vector2) -> String:
-	if not ART.has(art_kind) or not _in_bounds(position_m) or doc.props.size() >= prop_limit():
+	if not ART.has(art_kind) or not _scenery_point_allowed(position_m) or doc.props.size() >= prop_limit():
 		last_error = "Choose a supported game asset inside Morrow Coast."
 		return ""
 	var entry: Dictionary = ART[art_kind]
@@ -939,7 +945,7 @@ func add_project_prop(relative_path: String, art_type: String, position_m: Vecto
 			art_type not in ["house","building","warehouse","garage","gas_station",
 				"industrial_prop","road_prop","ground_decal","oak","pine","palm","bush","rock","boulder","decorative_vehicle"] or \
 			collision_mode not in ["solid","none"] or \
-			not _in_bounds(position_m) or doc.props.size() >= prop_limit() or \
+			not _scenery_point_allowed(position_m) or doc.props.size() >= prop_limit() or \
 			footprint.x <= 0.0 or footprint.y <= 0.0 or \
 			footprint.x > 100.0 or footprint.y > 100.0:
 		last_error = "Invalid project asset or placement."
@@ -1082,9 +1088,9 @@ func add_guardrail(points_m: Array[Vector2],width_m: float=.65) -> String:
 		last_error="Guardrails need 2–100 points and width 0.35–2.5 m.";return ""
 	var bounds:=Rect2(points_m[0],Vector2.ZERO)
 	for i in points_m.size():
-		if not _in_bounds(points_m[i]) or not points_m[i].is_finite() or \
+		if not _scenery_point_allowed(points_m[i]) or not points_m[i].is_finite() or \
 				(i>0 and points_m[i].distance_to(points_m[i-1])<.5):
-			last_error="Keep guardrail points inside the map, at least 0.5 m apart.";return ""
+			last_error="Keep guardrail points within the scenery overhang, at least 0.5 m apart.";return ""
 		bounds=bounds.expand(points_m[i])
 	var center:=bounds.get_center()
 	var points: Array=[]
@@ -1103,8 +1109,8 @@ func add_sidewalk(points_m: Array[Vector2],width_m: float=3.0) -> String:
 		last_error="Sidewalks need 2–100 points and width 0.8–12 m.";return ""
 	var bounds:=Rect2(points_m[0],Vector2.ZERO)
 	for i in points_m.size():
-		if not _in_bounds(points_m[i]) or (i>0 and points_m[i].distance_to(points_m[i-1])<.5):
-			last_error="Keep sidewalk points in the map and at least half a metre apart.";return ""
+		if not _scenery_point_allowed(points_m[i]) or (i>0 and points_m[i].distance_to(points_m[i-1])<.5):
+			last_error="Keep sidewalk points within the scenery overhang and at least half a metre apart.";return ""
 		bounds=bounds.expand(points_m[i])
 	var center:=bounds.get_center();var points: Array=[]
 	for p in points_m:points.append([p.x-center.x,p.y-center.y])
@@ -1130,8 +1136,8 @@ func move_sidewalk_point(identity: String, index: int, target_m: Vector2,
 	if path_kind=="guardrail":
 		preserve_joint=false
 	var before: Array[Vector2]=Sidewalks.world_points(current)
-	if index<0 or index>=before.size() or not _in_bounds(target_m):
-		last_error="Sidewalk points must remain inside the map.";return false
+	if index<0 or index>=before.size() or not _scenery_point_allowed(target_m):
+		last_error="Sidewalk points must remain within the scenery overhang.";return false
 	var next:=doc.duplicate(true)
 	var proposed:=target_m
 	if preserve_joint and path_kind=="sidewalk" and index in [0,before.size()-1]:
@@ -1149,7 +1155,7 @@ func move_sidewalk_point(identity: String, index: int, target_m: Vector2,
 	if not Sidewalks.move_anchor(next.props,identity,index,proposed,preserve_joint):
 		last_error="Sidewalk junction would become too short or invalid.";return false
 	if not _commit(next):
-		last_error="Unable to move sidewalk anchor inside the map.";return false
+		last_error="Unable to move sidewalk anchor within the scenery overhang.";return false
 	return true
 
 
@@ -1188,12 +1194,12 @@ func set_prop_draw_order(identity: String, order: int) -> bool:
 func move_prop(prop_id: String, destination_m: Vector2, grid_m: float = 1.0,
 		preserve_joint: bool = true) -> bool:
 	var item := prop_at_id(prop_id)
-	if item.is_empty() or not _in_bounds(destination_m):
-		last_error = "Only source-authored assets may be moved inside the world."
+	if item.is_empty() or not _scenery_point_allowed(destination_m):
+		last_error = "Only source-authored assets may be moved within the scenery overhang."
 		return false
 	if grid_m > 0:
 		destination_m = destination_m.snapped(Vector2(grid_m,grid_m))
-	if not _in_bounds(destination_m):
+	if not _scenery_point_allowed(destination_m):
 		return false
 	var original := Vector2(float(item.x),float(item.y))
 	if original.distance_to(destination_m)>MAX_DRAG_M:
@@ -1536,7 +1542,8 @@ func absolute_group_transform(ids: Array[String],patch: Dictionary) -> bool:
 
 ## Transform the selection around its shared center; preserve relative spacing.
 func transform_group(ids: Array[String],degrees: float,factor: float,delta: Vector2=Vector2.ZERO) -> bool:
-	if ids.is_empty() or not is_finite(degrees) or not is_finite(factor) or factor<=0.0 or not delta.is_finite():return false
+	if ids.is_empty() or not is_finite(degrees) or not is_finite(factor) or factor<=0.0 or not delta.is_finite():
+		last_error="Choose a valid group and finite transform values.";return false
 	var next:=doc.duplicate(true)
 	var entries: Array[Dictionary]=[]
 	var center:=Vector2.ZERO
@@ -1550,7 +1557,8 @@ func transform_group(ids: Array[String],degrees: float,factor: float,delta: Vect
 			else:at=Vector2(item.x,item.y)
 			center+=at
 			entries.append({"category":category,"item":item})
-	if entries.size()!=ids.size():return false
+	if entries.size()!=ids.size():
+		last_error="Selection includes an unavailable or unsupported object.";return false
 	center/=entries.size()
 	var angle:=deg_to_rad(degrees)
 	for record in entries:
@@ -1574,6 +1582,18 @@ func transform_group(ids: Array[String],degrees: float,factor: float,delta: Vect
 					last_error="Group scale would exceed an asset's limits.";return false
 				item.scale=scale
 	_follow_road_geometry(next)
+	# Keep playable objectives inside the world, but identify exactly which
+	# object prevents a move rather than returning a generic validation error.
+	for race in next.get("races",[]):
+		if not RaceDefinition.valid(race,float(next.world.width),float(next.world.height)):
+			last_error="Race '%s' would have an invalid gate or starting grid. Keep playable race gates and grid slots inside the map and separated."%str(race.name);return false
+	for road in next.roads:
+		for point in road.points:
+			if not _in_bounds(Vector2(point.x,point.y)):
+				last_error="Road '%s' would extend outside the playable map."%str(road.name);return false
+	for marker in next.markers:
+		if not _in_bounds(Vector2(marker.x,marker.y)):
+			last_error="Gameplay marker '%s' must remain inside the playable map."%str(marker.get("name",marker.id));return false
 	return _commit(next)
 
 
@@ -1640,7 +1660,7 @@ func add_parking_lot(points_m: Array[Vector2],square_edges: bool=true) -> String
 		last_error="Parking lot needs a simple polygon.";return ""
 	var bounds:=Rect2(points_m[0],Vector2.ZERO)
 	for p in points_m:
-		if not _in_bounds(p):return ""
+		if not _scenery_point_allowed(p):return ""
 		bounds=bounds.expand(p)
 	if minf(bounds.size.x,bounds.size.y)<6.0 or maxf(bounds.size.x,bounds.size.y)>300.0:
 		last_error="Parking lot dimensions must be 6–300 metres.";return ""
