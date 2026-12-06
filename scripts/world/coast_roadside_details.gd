@@ -5,6 +5,7 @@ extends Node2D
 const PPM := 20.0
 const Rules=preload("res://scripts/world/environment_finishing_rules.gd")
 const Elevation=preload("res://scripts/world/road_elevation.gd")
+const TrackKerbs=preload("res://scripts/world/track_kerbs.gd")
 const Roads=preload("res://scripts/world/coast_roads.gd")
 var world: Node2D
 const Walkways = preload("res://scripts/world/urban_walkways.gd")
@@ -109,7 +110,7 @@ func _urban_sites(batch: Dictionary) -> Array[Dictionary]:
 func lamp_positions() -> Array[Dictionary]:
 	var result: Array[Dictionary]=[]
 	for batch in road_batches:
-		if Roads.editor_hidden.has(int(batch.road.id)) or Elevation.artwork_layer(batch.road)!=0 or batch.road.has("elevation"):continue
+		if TrackKerbs.is_track(batch.road) or Roads.editor_hidden.has(int(batch.road.id)) or Elevation.artwork_layer(batch.road)!=0 or batch.road.has("elevation"):continue
 		if str(batch.road.kind) not in ["local","arterial"]:continue
 		for site in _urban_sites(batch):
 			if not site.bench:result.append(site)
@@ -144,7 +145,7 @@ func _rural_detail(batch: Dictionary) -> void:
 
 func _draw() -> void:
 	for batch in road_batches:
-		if Roads.editor_hidden.has(int(batch.road.id)) or Elevation.artwork_layer(batch.road)!=0 or batch.road.has("elevation"):continue
+		if TrackKerbs.is_track(batch.road) or Roads.editor_hidden.has(int(batch.road.id)) or Elevation.artwork_layer(batch.road)!=0 or batch.road.has("elevation"):continue
 		var kind: String = str(batch.road.kind)
 		if kind in ["local","arterial"]:
 			_urban_detail(batch)
