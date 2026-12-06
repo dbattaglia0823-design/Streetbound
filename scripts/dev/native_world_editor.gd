@@ -1310,6 +1310,12 @@ func _apply_group_transform(degrees: float,factor: float,delta: Vector2) -> void
 	var ids: Array[String]=multi_selection.duplicate()
 	if authoring.transform_group(ids,degrees,factor,delta):
 		_refresh_authoring();_set_multi(ids)
+		# Relative values describe a single operation, not persistent settings.
+		# Reset after success so a later translation cannot reapply a stale scale or angle.
+		group_angle.set_value_no_signal(0.0)
+		group_scale.set_value_no_signal(1.0)
+		group_move_x.set_value_no_signal(0.0)
+		group_move_y.set_value_no_signal(0.0)
 		_notice("Transformed selection in one undo step.")
 	else:_notice(authoring.last_error)
 
@@ -3139,12 +3145,11 @@ func _refresh_inspector() -> void:
 	inspector_draw_order.set_value_no_signal(int(record.get("item",{}).get("drawOrder",0)) if can_layer else 0)
 	draw_order_hint.text=("Higher values draw above roads and scenery on the surface." if layer_category=="roads" else ("Higher values draw above other terrain." if layer_category=="regions" else "Higher values draw above roads and scenery on the surface.")) if can_layer else "Select one road, scenery asset or terrain region with Select / Edit."
 	terrain_transforms.visible=exists and record.category=="regions"
-	# Other objects retain their normal coordinate bounds; only terrain may
-	# have a centre outside the world. Inspector writes still use source validation.
-	for spin in [inspector_x,inspector_y]:
-		spin.min_value=-EditSession.TERRAIN_OVERHANG_M if terrain_transforms.visible else 0.0
-	inspector_x.max_value=float(authoring.doc.world.width)+EditSession.TERRAIN_OVERHANG_M if terrain_transforms.visible else 100000.0
-	inspector_y.max_value=float(authoring.doc.world.height)+EditSession.TERRAIN_OVERHANG_M if terrain_transforms.visible else 100000.0
+	# The coordinate fields use the same overhang policy as placement and bake.
+	var overhang: float=EditSession.TERRAIN_OVERHANG_M if terrain_transforms.visible else (EditSession.SCENERY_OVERHANG_M if layer_category=="props" else 0.0)
+	for spin in [inspector_x,inspector_y]:spin.min_value=-overhang
+	inspector_x.max_value=float(authoring.doc.world.width)+overhang
+	inspector_y.max_value=float(authoring.doc.world.height)+overhang
 	if terrain_transforms.visible:
 		inspector_terrain_width.max_value=float(authoring.doc.world.width)+2.0*EditSession.TERRAIN_OVERHANG_M
 		inspector_terrain_height.max_value=float(authoring.doc.world.height)+2.0*EditSession.TERRAIN_OVERHANG_M
