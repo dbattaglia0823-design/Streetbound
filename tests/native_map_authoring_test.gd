@@ -30,7 +30,41 @@ func _check_rounded_junctions() -> void:
 	roads[1]["elevation"]={"start_layer":1,"end_layer":1}
 	check("different_road_decks_do_not_connect_in_preview",Preview._junctions(roads).is_empty())
 
+func _check_track_gate_following() -> void:
+	var session:=Session.new()
+	session.doc={"format":"gdt.racing-world","version":2,"customMap":true,"name":"Gate follow fixture","world":{"width":1200,"height":900,"base":"grass"},"roads":[],"regions":[],"props":[],"markers":[],"assets":[]}
+	var road:=session.add_road_path([Vector2(100,200),Vector2(300,200)],{"surface":"track","roadClass":"track","width":16.0})
+	var branch:=session.add_road_path([Vector2(300,200),Vector2(500,200)],{"surface":"track","roadClass":"track","width":16.0})
+	var other:=session.add_road_path([Vector2(100,400),Vector2(500,400)],{"surface":"asphalt","roadClass":"city","width":12.0})
+	var race:=session.save_race([Vector2(140,202),Vector2(260,200),Vector2(450,200)],{"name":"Track race","mode":"sprint","laps":1,"opponent_count":2,"formation":"single_file"})
+	var unrelated:=session.save_race([Vector2(140,400),Vector2(450,400)],{"name":"Other race","mode":"sprint","laps":1})
+	check("gate_follow_fixture_valid",not road.is_empty() and not branch.is_empty() and not other.is_empty() and not race.is_empty() and not unrelated.is_empty())
+	if road.is_empty() or branch.is_empty() or race.is_empty() or unrelated.is_empty():return
+	var before:=session.doc.duplicate(true)
+	var original:=session.race_at_id(race).duplicate(true)
+	var unrelated_before:=session.race_at_id(unrelated).duplicate(true)
+	var group: Array[String]=[road,branch]
+	var delta:=Vector2(80,70)
+	check("group_drag_track_moves_successfully",session.batch_entities(group,delta,"move").size()==2)
+	var after:=session.race_at_id(race)
+	for i in original.points.size():
+		check("track_gate_follows_group_drag_%d"%i,Vector2(after.points[i].x,after.points[i].y).is_equal_approx(Vector2(original.points[i].x,original.points[i].y)+delta))
+	check("starting_player_follows_track",Vector2(after.player_start.x,after.player_start.y).is_equal_approx(Vector2(original.player_start.x,original.player_start.y)+delta))
+	check("starting_rivals_follow_track",Vector2(after.enemy_starts[0].x,after.enemy_starts[0].y).is_equal_approx(Vector2(original.enemy_starts[0].x,original.enemy_starts[0].y)+delta))
+	check("unrelated_race_stays_in_place",session.race_at_id(unrelated)==unrelated_before)
+	check("track_move_and_gates_undo_together",session.undo() and session.doc==before)
+	check("track_move_and_gates_redo_together",session.redo() and session.race_at_id(race)==after)
+	check("individual_gate_can_move_after_track_move",session.move_race_point(race,1,Vector2(350,270)) and Vector2(session.race_at_id(race).points[1].x,session.race_at_id(race).points[1].y)==Vector2(350,270))
+	var old_start:=session.race_at_id(race).duplicate(true)
+	check("whole_road_drag_moves_linked_start",session.move_shape("roads",road,Vector2(0,20)) and Vector2(session.race_at_id(race).points[0].x,session.race_at_id(race).points[0].y).is_equal_approx(Vector2(old_start.points[0].x,old_start.points[0].y)+Vector2(0,20)))
+	var prior:=session.race_at_id(race).duplicate(true)
+	check("group_rotation_carries_gate",session.transform_group(group,90.0,1.0))
+	var rotated:=session.race_at_id(race)
+	check("rotated_grid_preserves_spacing",is_equal_approx(Vector2(rotated.player_start.x,rotated.player_start.y).distance_to(Vector2(rotated.enemy_starts[0].x,rotated.enemy_starts[0].y)),Vector2(prior.player_start.x,prior.player_start.y).distance_to(Vector2(prior.enemy_starts[0].x,prior.enemy_starts[0].y))))
+	check("rotated_grid_heading_follows_road",is_equal_approx(wrapf(float(rotated.player_start.rotation)-float(prior.player_start.rotation),-180.0,180.0),90.0))
+
 func _run() -> void:
+	_check_track_gate_following()
 	_check_rounded_junctions()
 	var MarkerRules=preload("res://scripts/world/authored_marker_rules.gd")
 	var Gizmos=preload("res://scripts/dev/native_world_editor_gizmos.gd")
