@@ -215,8 +215,14 @@ static func _junctions(roads: Array) -> Array:
 				if available<.5 or (end_join and available<=maxf(1.0,minf(4.0,float(road.width)*.25))):continue
 				arms.append({"road":int(identity),"side":side,"origin":station,"available":available,
 					"direction":(_sample(road,station+side*minf(5,available))-_sample(road,station)).normalized(),"width":float(road.width)})
+		var has_track:=false
+		var has_access:=false
+		for arm in arms:
+			if str(roads[int(arm.road)].kind)=="track":has_track=true
+			else:has_access=true
+		var track_access:=has_track and has_access
 		var merge: Dictionary={}
-		if arms.size()==3:
+		if arms.size()==3 and not track_access:
 			for ramp in arms:
 				var ramp_road: Dictionary=roads[int(ramp.road)]
 				var at_end := int(ramp.side)==-1
@@ -263,7 +269,7 @@ static func _junctions(roads: Array) -> Array:
 			else:major=true
 		minor=minor and major and merge.is_empty()
 		var continuous_bend := false
-		if not minor and end_join and arms.size()==2 and merge.is_empty() and not lane_transition:
+		if not track_access and not minor and end_join and arms.size()==2 and merge.is_empty() and not lane_transition:
 			var ra: Dictionary=roads[int(arms[0].road)]
 			var rb: Dictionary=roads[int(arms[1].road)]
 			var dot := Vector2(arms[0].direction).dot(Vector2(arms[1].direction))
@@ -362,6 +368,9 @@ static func _junctions(roads: Array) -> Array:
 		if not merge.is_empty():
 			control="merge"
 			for arm in arms:arm.control="yield" if int(arm.road)==int(merge.ramp_road) else "none"
+		if track_access:
+			control="priority"
+			for arm in arms:arm.control="none" if str(roads[int(arm.road)].kind)=="track" else "yield"
 		var radius:=0.0
 		for raw in polygon:radius=maxf(radius,center.distance_to(_point(raw)))
 		var junction: Dictionary={"p":[center.x,center.y],"radius":radius,"road_layer":event.layer,"roads":event.roads.keys(),"approaches":arms,
@@ -371,6 +380,7 @@ static func _junctions(roads: Array) -> Array:
 			junction["continuous_bend"]=true
 			junction["bend_path"]=bend_path
 			junction["curbs"]=curbs
+		if track_access:junction["track_access"]=true
 		if minor:junction["street_access"]=true
 		if bool(event.alley_access):
 			junction["alley_access"]=true
