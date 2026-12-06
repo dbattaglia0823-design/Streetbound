@@ -403,6 +403,8 @@ static func build(e) -> void:
 	e.point_picker.item_selected.connect(e._select_point)
 	e.remove_point_button=e._btn("Remove selected road point",inspector,e._remove_point)
 	e.add_point_button=e._btn("Add road point",inspector,e._add_point)
+	e.relocate_gate_button=e._btn("Move selected gate to road",inspector,e._begin_relocate_gate)
+	e.relocate_gate_button.hide()
 	e.split_road_button=e._btn("Split road here",inspector,e._split_road)
 	e.split_road_button.tooltip_text="Choose a road endpoint to detach a junction, or an interior control point to split the road. Drag afterwards to create a gap."
 	e.reconnect_road_button=e._btn("Reconnect endpoint",inspector,e._reconnect_road)
