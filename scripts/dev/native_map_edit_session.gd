@@ -1322,6 +1322,79 @@ func rotate_road(identity: String,degrees: float) -> bool:
 	return _replace_road_points(identity,vertices,old,vertices)
 
 
+static func prop_base_size_m(prop: Dictionary) -> Vector2:
+	var base := Vector2(8,8)
+	match str(prop.get("type","")):
+		"house":base=Vector2(12,17)
+		"building":base=Vector2(22,29)
+		"warehouse":base=Vector2(28,37)
+		"garage":base=Vector2(20,21)
+		"gas_station":base=Vector2(18,17)
+		"oak","pine":base=Vector2(7,7)
+		"palm":base=Vector2(6.5,6.5)
+		"rock":base=Vector2(3,2.5)
+		"boulder":base=Vector2(4.5,3.4)
+		"bush":base=Vector2(2.5,2.5)
+		"streetlight":base=Vector2(1.3,1.3)
+		"sign":base=Vector2(1.6,1.4)
+		"barrier":base=Vector2(3,1)
+		"stunt_ramp":base=Vector2(5,8)
+		"parking":base=Vector2(38,28)
+		"dock":base=Vector2(3,11)
+		"parked_car":base=Vector2(1.9,4.6)
+		"planter":base=Vector2(2.8,2.8)
+		"garden":base=Vector2(8,2.4)
+		"field":base=Vector2(90,70)
+		"island":base=Vector2(23,23)
+		"forecourt":base=Vector2(23,16)
+		"drag_prep":base=Vector2(8.5,22)
+		"drag_tree":base=Vector2(3,10)
+		"drag_lane_mark":base=Vector2(.35,12)
+		"drag_scoreboard":base=Vector2(4,10)
+		"grandstand":base=Vector2(36,17)
+		"start_line","finish_line":base=Vector2(14,1.2)
+	if prop.has("assetSize") and prop.assetSize is Array and prop.assetSize.size()==2:
+		base=Vector2(float(prop.assetSize[0]),float(prop.assetSize[1]))
+	return base
+
+static func supports_absolute_transform(prop: Dictionary) -> bool:
+	return not prop.is_empty() and not bool(prop.get("hidden",false)) and str(prop.get("type","")) not in ["sidewalk","guardrail"]
+
+## Assign actual values to individual assets, not to the group pivot.
+## Physical dimensions refer to the unrotated footprint, just like the inspector.
+## Resolve per-asset multipliers before committing the entire group once.
+func absolute_group_transform(ids: Array[String],patch: Dictionary) -> bool:
+	if ids.is_empty() or patch.is_empty():
+		last_error="Enable at least one absolute field.";return false
+	for key in patch:
+		if key not in ["rotation","scale","scaleX","scaleY","width_m","depth_m"] or not (patch[key] is float or patch[key] is int) or not is_finite(float(patch[key])):
+			last_error="Invalid absolute transform value.";return false
+	if (patch.has("width_m") and patch.has("scaleX")) or (patch.has("depth_m") and patch.has("scaleY")):
+		last_error="Choose either physical dimensions or axis multipliers.";return false
+	var next:=doc.duplicate(true)
+	var count:=0
+	for prop in next.get("props",[]):
+		if str(prop.id) not in ids or not supports_absolute_transform(prop):continue
+		count+=1
+		for key in ["rotation","scale","scaleX","scaleY"]:
+			if patch.has(key):prop[key]=float(patch[key])
+		var base:=prop_base_size_m(prop)
+		var uniform:=float(prop.get("scale",1.0))
+		for axis in range(2):
+			var dimension: String="width_m" if axis==0 else "depth_m"
+			var multiplier: String="scaleX" if axis==0 else "scaleY"
+			if not patch.has(dimension):continue
+			if base[axis]<=0.0 or uniform<=0.0 or float(patch[dimension])<=0.0:
+				last_error="Invalid footprint for "+str(prop.get("name",prop.id));return false
+			prop[multiplier]=float(patch[dimension])/(base[axis]*uniform)
+		for key in ["scale","scaleX","scaleY"]:
+			var value:=float(prop.get(key,1.0))
+			if not is_finite(value) or value<.2 or value>5.0:
+				last_error="Requested size exceeds the 0.2–5 scale limits for "+str(prop.get("name",prop.id))+".";return false
+	if count==0:
+		last_error="Select scalable scenery assets.";return false
+	return _commit(next)
+
 ## Transform the selection around its shared center; preserve relative spacing.
 func transform_group(ids: Array[String],degrees: float,factor: float,delta: Vector2=Vector2.ZERO) -> bool:
 	if ids.is_empty() or not is_finite(degrees) or not is_finite(factor) or factor<=0.0 or not delta.is_finite():return false
