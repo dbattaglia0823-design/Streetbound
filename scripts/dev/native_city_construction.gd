@@ -268,8 +268,8 @@ static func _grid_link(doc: Dictionary,roads: Array,area: Rect2,width: float,lan
 						best=distance;result=_road(id,p,q,width,lanes)
 	return result
 
-static func _vacant(doc: Dictionary,area: Rect2) -> bool:
-	if not Rect2(Vector2.ZERO,Vector2(doc.world.width,doc.world.height)).encloses(area) or _blocked_terrain(doc,area):return false
+static func _vacant(doc: Dictionary,area: Rect2,allow_overhang: bool=false) -> bool:
+	if (not allow_overhang and not Rect2(Vector2.ZERO,Vector2(doc.world.width,doc.world.height)).encloses(area)) or _blocked_terrain(doc,area):return false
 	for road in doc.roads:
 		if _bounds(Session.road_path(road)).grow(float(road.width)*.5+4).intersects(area,true):return false
 	for prop in doc.props+doc.get("_runtime_blockers",[]):
@@ -465,7 +465,9 @@ static func plan_river(doc: Dictionary,points: Array[Vector2],width: float,bank:
 	var area:=_bounds(outer[0])
 	# A conservative initial rule: prevent flooded pavement, scenery or existing
 	# restricted terrain. Bridges must be separately authored and validated.
-	if not _vacant(doc,area):return _error("River corridor overlaps existing roads, scenery, restricted terrain or map boundary.")
+	var world_bounds:=Rect2(Vector2.ZERO,Vector2(doc.world.width,doc.world.height))
+	if not world_bounds.grow(Session.TERRAIN_OVERHANG_M).encloses(area):return _error("River exceeds the supported terrain overhang.")
+	if not _vacant(doc,area,true):return _error("River corridor overlaps existing roads, scenery or restricted terrain.")
 	var regions: Array=[]
 	for i in 2:
 		var polygon: PackedVector2Array=outer[0] if i==0 else inner[0]
