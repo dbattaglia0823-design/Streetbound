@@ -121,3 +121,73 @@ static func contains_pavement(prop: Dictionary, local_metres: Vector2) -> bool:
 
 static func paints_access(prop: Dictionary) -> bool:
 	return not polygon(prop).is_empty()
+
+
+## Parking layout in local metres. Direction describes the long axis of a
+## parked vehicle, not the aisle; it is independent of the lot's rotation.
+const STALL_DEPTH_M := 5.5
+const AISLE_WIDTH_M := 6.0
+const STALL_DIRECTIONS := ["auto","horizontal","vertical"]
+
+static func stall_axis(prop: Dictionary) -> Vector2:
+	match str(prop.get("stall_direction","auto")):
+		"horizontal":return Vector2.RIGHT
+		"vertical":return Vector2.DOWN
+	var access: Dictionary=prop.get("road_access",{})
+	if not access.is_empty():return Vector2.RIGHT if int(access.get("side",2))>=2 else Vector2.DOWN
+	return Vector2.DOWN if float(prop.size[0])>=float(prop.size[1]) else Vector2.RIGHT
+
+static func _stall_inside(corners: PackedVector2Array,outline: PackedVector2Array) -> bool:
+	for point in corners:
+		if not Geometry2D.is_point_in_polygon(point,outline):return false
+	for i in outline.size():
+		for j in corners.size():
+			if Geometry2D.segment_intersects_segment(outline[i],outline[(i+1)%outline.size()],corners[j],corners[(j+1)%corners.size()])!=null:return false
+	return true
+
+## Return three-sided bays, grouped into opposing banks with clear aisles.
+## No shared divider is painted twice, and no partial stall crosses the edge.
+static func stall_layout(prop: Dictionary) -> Array[Dictionary]:
+	var outline:=lot_outline(prop)
+	var half:=v(prop.size)*.5
+	if outline.size()<3:outline=PackedVector2Array([-half,Vector2(half.x,-half.y),half,Vector2(-half.x,half.y)])
+	var across:=stall_axis(prop)
+	var along:=Vector2(across.y,-across.x)
+	var length:=absf(along.x)*half.x*2.0+absf(along.y)*half.y*2.0
+	var breadth:=absf(across.x)*half.x*2.0+absf(across.y)*half.y*2.0
+	var width:=clampf(float(prop.get("stall_width",3.0)),2.6,5.2)
+	var result: Array[Dictionary]=[]
+	# End drive lanes connect all parking aisles. Very short lots keep only
+	# a small end margin instead of inventing undersized spaces.
+	var margin:=6.0 if length>=12.0+width*2.0 else 1.0
+	var columns:=clampi(floori((length-2.0*margin)/width),0,120)
+	var usable:=breadth-2.0
+	var module:=2.0*STALL_DEPTH_M+AISLE_WIDTH_M
+	var pairs:=clampi(floori(usable/module),0,30)
+	var single:=pairs==0 and usable>=STALL_DEPTH_M+AISLE_WIDTH_M
+	if columns==0 or (pairs==0 and not single):return result
+	var span:=STALL_DEPTH_M+AISLE_WIDTH_M if single else float(pairs)*module
+	var y0: float=-span*.5
+	var access: Dictionary=prop.get("road_access",{})
+	var reserve_cross:=false
+	var entry_station:=0.0
+	if not access.is_empty():
+		var outward:=v(access.outward)
+		reserve_cross=absf(outward.dot(across))>=absf(outward.dot(along))
+		entry_station=v(access.entry).dot(along)
+	for row in (1 if single else pairs*2):
+		var low_bank:=row%2==0
+		var base_y:=y0+float(floori(float(row)*.5))*module+(0.0 if low_bank else STALL_DEPTH_M+AISLE_WIDTH_M)
+		var head_y:=base_y if low_bank else base_y+STALL_DEPTH_M
+		var open_y:=base_y+STALL_DEPTH_M if low_bank else base_y
+		for column in columns:
+			var x: float=-float(columns)*width*.5+float(column)*width
+			if reserve_cross and absf(x+width*.5-entry_station)<(width_m(prop)+width)*.5:continue
+			var a:=along*x+across*open_y
+			var b:=along*x+across*head_y
+			var c:=along*(x+width)+across*head_y
+			var d:=along*(x+width)+across*open_y
+			var corners:=PackedVector2Array([a,b,c,d])
+			if not _stall_inside(corners,outline):continue
+			result.append({"corners":corners,"row":row,"column":column,"head":(b+c)*.5,"open":(a+d)*.5})
+	return result
