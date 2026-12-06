@@ -170,6 +170,44 @@ func _run() -> void:
 	check("completed_pass_is_recorded_without_physics_cheat",
 		planner.passed_count > 0 and
 		car.config.engine_torque_nm == source_torque and car.config.tire_grip == source_grip)
+	# Authored grid races keep a physical starting lane and can pass from
+	# either side of the guide. The legacy street tests above are unchanged.
+	road.half_width_m=8.0
+	flow.agents.clear()
+	car.global_position=Vector2(-2.25,50.0)*PPM
+	car.rotation=PI
+	car.linear_velocity=Vector2.ZERO
+	steering_driver.setup_navigation(car,nav)
+	steering_driver.enable_race_traffic(road,flow,true)
+	steering_driver.reaction_seconds=0.0
+	steering_driver.launch()
+	steering_driver._physics_process(.016)
+	check("grid_launch_preserves_off_line_starting_heading",
+		steering_driver.traffic_mode=="grid_launch" and absf(car.command.z)<.02 and car.command.x>0.0)
+	var flexible:=Planner.new()
+	flexible.setup(car,road,flow,nav)
+	flexible.flexible_course=true
+	var grid_offset:=flexible._physical_offset(50.0)
+	flexible.launch_hold=true
+	var start_plan: Dictionary=flexible.plan(.15,50.0,0.0)
+	check("grid_start_uses_actual_lateral_position_not_guide",
+		start_plan.mode=="grid_launch" and is_equal_approx(float(start_plan.offset_m),grid_offset))
+	flexible.launch_hold=false
+	car.linear_velocity=Vector2(0,22.0)
+	var rival := VehicleScene.instantiate() as VehicleController2D
+	root.add_child(rival)
+	rival.set_physics_process(false)
+	rival.global_position=Vector2(-2.25,100.0)*PPM
+	rival.linear_velocity=Vector2(0,12.0)
+	rival.add_to_group("race_participant")
+	var rival_pass: Dictionary=flexible.plan(.15,50.0,22.0)
+	check("authored_rival_can_pass_another_racer_from_off_line",
+		rival_pass.mode=="passing" and absf(float(rival_pass.offset_m)-grid_offset)>=2.5)
+	check("authored_pass_target_stays_on_real_pavement",
+		flexible._race_corridor(50.0,grid_offset,float(rival_pass.offset_m),22.0))
+	rival.remove_from_group("race_participant")
+	rival.queue_free()
+	steering_driver.stop()
 	# Integrate with the real Morrow world, not just a synthetic planner.
 	var main: Node = load("res://scenes/main.tscn").instantiate()
 	root.add_child(main)
