@@ -223,6 +223,8 @@ var inspector_draw_order: SpinBox
 var draw_order_hint: Label
 var point_picker: OptionButton
 var remove_point_button: Button
+var relocate_gate_button: Button
+var relocate_gate_mode:=false
 var add_point_button: Button
 var split_road_button: Button
 var reconnect_road_button: Button
@@ -1088,6 +1090,7 @@ func _open_dealership_editor() -> void:
 func _choose_tool(mode: String) -> void:
 	if _editing_locked():
 		return
+	relocate_gate_mode=false
 	if mode!="measure":workspace_tools.clear_measure()
 	if not source_ready and mode != "inspect":
 		_notice("Source unavailable. The map can still be inspected.")
@@ -1762,6 +1765,16 @@ func _source_click(world_px: Vector2) -> void:
 		var snapped_checkpoint: Vector2=_road_draw_point(world_px/PPM,true,true)
 		if not snapped_checkpoint.is_finite():
 			_notice("Checkpoint must be on an authored road. Zoom in and click the road surface.")
+			return
+		if relocate_gate_mode:
+			var identity:=source_id
+			var index:=source_anchor
+			if authoring.move_race_point(identity,index,snapped_checkpoint):
+				_choose_tool("move_prop")
+				source_id=identity;source_anchor=index
+				_refresh_authoring()
+				_notice("Race gate relocated. Save to Game when ready.")
+			else:_notice(authoring.last_error)
 			return
 		var added: int=authoring.insert_race_checkpoint(source_id,snapped_checkpoint,source_anchor)
 		if added>=0:
@@ -3148,6 +3161,8 @@ func _refresh_inspector() -> void:
 	reconnect_road_button.visible=split_road_button.visible
 	connection_label.visible=split_road_button.visible
 	var race_selected: bool=exists and record.category=="races"
+	relocate_gate_button.visible=race_selected
+	relocate_gate_button.disabled=source_anchor<0 or _editing_locked()
 	var terrain_selected: bool=exists and record.category=="regions"
 	add_point_button.text="Add terrain point" if terrain_selected else ("Place checkpoint on road" if race_selected else "Add road point")
 	add_point_button.tooltip_text="Insert after selected vertex, or on longest edge. Shift-click any boundary to insert there." if terrain_selected else ""
@@ -4106,6 +4121,17 @@ func _update_selection(what: Dictionary, measured: Dictionary = {}) -> void:
 	if not measured.is_empty():
 		details.text += "\n\nSurface: %s  Grip: %.2f" % [
 			str(measured.get("surface","")),float(measured.get("grip",0.0))]
+
+func _begin_relocate_gate() -> void:
+	if not source_ready or _editing_locked() or source_anchor<0 or authoring.race_at_id(source_id).is_empty():return
+	var identity:=source_id
+	var index:=source_anchor
+	_choose_tool("race_checkpoint")
+	source_id=identity;source_anchor=index
+	relocate_gate_mode=true
+	mode_label.text="MOVE RACE GATE"
+	_refresh_authoring()
+	_notice("Click the new road location for this gate. Escape cancels.")
 
 func _add_point() -> void:
 	if _editing_locked() or not source_ready:return
