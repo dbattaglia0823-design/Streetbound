@@ -128,6 +128,28 @@ func run() -> void:
 		var car_id: String=e.authoring.add_project_prop(str(vehicle_entry.path),"decorative_vehicle",at+Vector2(3,0),Vector2(size_m[0],size_m[1]),str(vehicle_entry.project_id),[],"none",str(vehicle_entry.name))
 		check("individual_police_car_places_as_non_colliding_scenery",not car_id.is_empty() and str(e.authoring.prop_at_id(car_id).get("assetCollision",""))=="none" and is_equal_approx(float(e.authoring.prop_at_id(car_id).scale),1.0))
 		check("vehicle_project_texture_is_available",preload("res://scripts/world/coast_art.gd").project_sprite(str(vehicle_entry.path))!=null)
+	var a_id: String=e.authoring.add_prop("house",at+Vector2(10,10))
+	var b_id: String=e.authoring.add_prop("shop",at+Vector2(35,10))
+	var group: Array[String]=[a_id,b_id]
+	e._set_multi(group);e._refresh_authoring()
+	check("relative_and_absolute_panels_are_visible",e.group_transform_panel.visible and e.absolute_transform_panel.visible)
+	check("absolute_apply_requires_explicit_fields",e.absolute_transform_apply.disabled)
+	var scale_field: Dictionary=e.absolute_transform_fields["scale"]
+	var rotation_field: Dictionary=e.absolute_transform_fields["rotation"]
+	scale_field.toggle.button_pressed=true
+	scale_field.spin.value=1.25
+	rotation_field.toggle.button_pressed=true
+	rotation_field.spin.value=45.0
+	check("absolute_apply_enabled",not e.absolute_transform_apply.disabled)
+	e._commit_absolute_transform()
+	var a: Dictionary=e.authoring.prop_at_id(a_id)
+	var b: Dictionary=e.authoring.prop_at_id(b_id)
+	check("absolute_inspector_assigns_both_assets",is_equal_approx(float(a.scale),1.25) and is_equal_approx(float(b.scale),1.25) and is_equal_approx(float(a.rotation),45.0) and is_equal_approx(float(b.rotation),45.0))
+	check("absolute_inspector_keeps_layout",Vector2(a.x,a.y).is_equal_approx(at+Vector2(10,10)) and Vector2(b.x,b.y).is_equal_approx(at+Vector2(35,10)))
+	e.absolute_transform_fields["width_m"].toggle.button_pressed=true
+	check("absolute_width_disables_conflicting_axis",e.absolute_transform_fields["scaleX"].toggle.disabled)
+	e._set_multi([]);e._refresh_authoring()
+	check("absolute_inspector_hidden_without_group",not e.absolute_transform_panel.visible)
 	e._discard_draft();scene.queue_free();await process_frame;await process_frame
 	print("EDITOR ASSET TRANSFORMS: ","PASS" if failures.is_empty() else str(failures))
 	quit(0 if failures.is_empty() else 1)
