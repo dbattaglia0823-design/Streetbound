@@ -5,6 +5,7 @@ const ObjectiveLayer=preload("res://scripts/world/objective_road_layer.gd")
 ## collection and real road-route planner, rather than custom teleport jobs.
 const Rules = preload("res://scripts/world/driving_contract_rules.gd")
 const PPM := 20.0
+const MarkerAreas=preload("res://scripts/world/authored_marker_rules.gd")
 const RobberySession=preload("res://scripts/robbery/robbery_session.gd")
 const RobberyPopup=preload("res://scripts/robbery/robbery_popup.gd")
 var robbery_popup: CanvasLayer
@@ -179,6 +180,8 @@ func try_start_offer(contact: Dictionary, selected: Dictionary, risk: String = "
 		"radius_m":clampf(float(contact.get("properties",{}).get("radius_m",12.0)),4.0,50.0),
 		"road_layer":ObjectiveLayer.marker_layer(contact)
 	}
+	for field in ["interaction_shape","interaction_points"]:
+		if contact.get("properties",{}).has(field):props[field]=contact.properties[field]
 	if str(selected.get("kind","")) == "robbery":
 		props["robbery_marker_id"] = str(selected.get("robbery_marker_id",""))
 	var source := {"id":str(contact.get("id",""))+"_"+str(selected.get("id","")),
@@ -262,8 +265,7 @@ func try_start(source: Dictionary, authored_offer: Dictionary = {}, crew_ids: Ar
 				return {"result":"unavailable","message":Rules.availability_text(availability)}
 	var next_stop: Dictionary = robbery if kind == "robbery" else target
 	var target_pos := Vector2(float(next_stop.x),float(next_stop.y))
-	if not ObjectiveLayer.matches(player,ObjectiveLayer.marker_layer(source)) or player.global_position.distance_to(source_pos * PPM) > clampf(
-			float(props.get("radius_m",12.0)),4.0,50.0) * PPM:
+	if not ObjectiveLayer.matches(player,ObjectiveLayer.marker_layer(source)) or not MarkerAreas.contains_interaction(source,player.global_position/PPM,clampf(float(props.get("radius_m",12.0)),4.0,50.0)):
 		return {"result":"out_of_range"}
 	if not _road_accessible(source_pos,ObjectiveLayer.marker_layer(source)) or not _road_accessible(target_pos,ObjectiveLayer.marker_layer(next_stop)) or \
 			(kind=="robbery" and not _road_accessible(Vector2(float(target.x),float(target.y)),ObjectiveLayer.marker_layer(target))):
@@ -454,10 +456,7 @@ func _physics_process(dt: float) -> void:
 		_end("CONTRACT FAILED / BUSTED")
 		return
 	if stage == "robbery":
-		var robbery_pos := Vector2(float(robbery_target.x),float(robbery_target.y)) * PPM
-		var robbery_distance := player.global_position.distance_to(robbery_pos) / PPM
-		if ObjectiveLayer.matches(player,ObjectiveLayer.marker_layer(robbery_target)) and Rules.arrived(robbery_distance,player.linear_velocity.length(),
-				Rules.configured_arrival_radius(offer_settings)):
+		if ObjectiveLayer.matches(player,ObjectiveLayer.marker_layer(robbery_target)) and MarkerAreas.contains_interaction(robbery_target,player.global_position/PPM,Rules.configured_arrival_radius(offer_settings)) and Rules.arrived(0.0,player.linear_velocity.length()):
 			if RobberySession.supports(offer_settings):
 				_open_robbery()
 				return
@@ -472,10 +471,7 @@ func _physics_process(dt: float) -> void:
 		if robbery_progress >= _robbery_hold(offer_settings):
 			_begin_robbery_delivery()
 		return
-	var dist_m := player.global_position.distance_to(
-		Vector2(float(destination.x),float(destination.y)) * PPM) / PPM
-	if not ObjectiveLayer.matches(player,ObjectiveLayer.marker_layer(destination)) or not Rules.arrived(dist_m, player.linear_velocity.length(),
-			Rules.configured_arrival_radius(offer_settings)):
+	if not ObjectiveLayer.matches(player,ObjectiveLayer.marker_layer(destination)) or not MarkerAreas.contains_interaction(destination,player.global_position/PPM,Rules.configured_arrival_radius(offer_settings)) or not Rules.arrived(0.0,player.linear_velocity.length()):
 		return
 	var kind := str(active.get("properties",{}).get("contract_kind","courier"))
 	if int(police.get("wanted_level")) > 0:
