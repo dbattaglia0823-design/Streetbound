@@ -126,7 +126,7 @@ func run() -> void:
 	if not vehicle_entry.is_empty():
 		var size_m: Array=vehicle_entry.world_size
 		var car_id: String=e.authoring.add_project_prop(str(vehicle_entry.path),"decorative_vehicle",at+Vector2(3,0),Vector2(size_m[0],size_m[1]),str(vehicle_entry.project_id),[],"none",str(vehicle_entry.name))
-		check("individual_police_car_places_as_non_colliding_scenery",not car_id.is_empty() and str(e.authoring.prop_at_id(car_id).get("assetCollision",""))=="none" and is_equal_approx(float(e.authoring.prop_at_id(car_id).scale),1.0))
+		check("individual_police_car_places_as_solid_scenery",not car_id.is_empty() and str(e.authoring.prop_at_id(car_id).get("assetCollision",""))=="solid" and is_equal_approx(float(e.authoring.prop_at_id(car_id).scale),1.0))
 		check("vehicle_project_texture_is_available",preload("res://scripts/world/coast_art.gd").project_sprite(str(vehicle_entry.path))!=null)
 	var a_id: String=e.authoring.add_prop("house",at+Vector2(10,10))
 	var b_id: String=e.authoring.add_prop("shop",at+Vector2(35,10))
