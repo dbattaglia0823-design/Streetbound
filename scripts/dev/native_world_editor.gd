@@ -466,7 +466,7 @@ func _walk_vehicle_assets(folder: String) -> void:
 		var size: Array=[float(meta.get("width_m",1.9)),float(meta.get("length_m",4.6))]
 		if category=="traffic_vehicles" and "truck" in name.to_lower():size=[2.5,7.0]
 		asset_entries.append({"name":label,"kind":"decorative_vehicle","category":category,"texture":null,
-			"path":relative,"project":true,"project_id":"project-"+relative.sha256_text().substr(0,24),"region":[],"collision":"none","world_size":size})
+			"path":relative,"project":true,"project_id":"project-"+relative.sha256_text().substr(0,24),"region":[],"collision":"solid","world_size":size})
 
 
 func _read_asset_metadata(path: String) -> Dictionary:
