@@ -60,42 +60,57 @@ func _run() -> void:
 		Awareness.player_is_fast_enough(Vector2(0,40.1/Awareness.MPS_TO_MPH)) and \
 		Awareness.approach_info(from,Vector2(0,-39.9/Awareness.MPS_TO_MPH),
 			forward,ahead,Vector2.ZERO).is_empty())
-	# Range is interpolated from 300 ft just above 40 mph to 600 ft at
+	# Range is interpolated from 350 ft just above 40 mph to 750 ft at
 	# 100 mph, with no benefit from exceeding 100 mph.
 	var slow_speed := Vector2.UP * (40.1/Awareness.MPS_TO_MPH)
 	var medium_speed := Vector2.UP * (70.0/Awareness.MPS_TO_MPH)
 	var fast_speed := Vector2.UP * (100.0/Awareness.MPS_TO_MPH)
 	var extreme_speed := Vector2.UP * (140.0/Awareness.MPS_TO_MPH)
-	check("onscreen_hold_scales_from_one_second_to_quarter_second",
-		is_equal_approx(Awareness.MAX_ONSCREEN_HOLD_S,1.0) and
-		is_equal_approx(Awareness.MIN_ONSCREEN_HOLD_S,0.25) and
-		is_equal_approx(Awareness.onscreen_hold_seconds(slow_speed),0.99875) and
-		is_equal_approx(Awareness.onscreen_hold_seconds(medium_speed),0.625) and
-		is_equal_approx(Awareness.onscreen_hold_seconds(fast_speed),0.25) and
-		is_equal_approx(Awareness.onscreen_hold_seconds(extreme_speed),0.25))
-	check("adaptive_range_starts_near_300_feet_and_scales_with_speed",
-		is_equal_approx(Awareness.MIN_SPEED_RANGE_M,91.44) and
-		absf(Awareness.detection_range_m(slow_speed)-91.5924)<0.1 and
-		absf(Awareness.detection_range_m(medium_speed)-137.16)<0.05 and
-		absf(Awareness.detection_range_m(fast_speed)-182.88)<0.05)
-	check("adaptive_range_never_exceeds_600_feet",
-		is_equal_approx(Awareness.MAX_RANGE_M,182.88) and
-		absf(Awareness.detection_range_m(extreme_speed)-182.88)<0.01)
+	check("onscreen_hold_scales_from_three_seconds_to_1_3_seconds",
+		is_equal_approx(Awareness.MAX_ONSCREEN_HOLD_S,3.0) and
+		is_equal_approx(Awareness.MIN_ONSCREEN_HOLD_S,1.3) and
+		is_equal_approx(Awareness.onscreen_hold_seconds(slow_speed),3.0-1.7/600.0) and
+		is_equal_approx(Awareness.onscreen_hold_seconds(medium_speed),2.15) and
+		is_equal_approx(Awareness.onscreen_hold_seconds(fast_speed),1.3) and
+		is_equal_approx(Awareness.onscreen_hold_seconds(extreme_speed),1.3))
+	check("adaptive_range_starts_near_350_feet_and_scales_with_speed",
+		is_equal_approx(Awareness.MIN_SPEED_RANGE_M,106.68) and
+		absf(Awareness.detection_range_m(slow_speed)-106.8832)<0.1 and
+		absf(Awareness.detection_range_m(medium_speed)-167.64)<0.05 and
+		absf(Awareness.detection_range_m(fast_speed)-228.60)<0.05)
+	check("adaptive_range_never_exceeds_750_feet",
+		is_equal_approx(Awareness.MAX_RANGE_M,228.60) and
+		absf(Awareness.detection_range_m(extreme_speed)-228.60)<0.01)
 	check("just_over_40_mph_detects_only_short_range",
 		not Awareness.approach_info(from,slow_speed,forward,
-			Vector2.UP*PPM*90.0,Vector2.ZERO).is_empty() and
+			Vector2.UP*PPM*105.0,Vector2.ZERO).is_empty() and
 		Awareness.approach_info(from,slow_speed,forward,
-			Vector2.UP*PPM*95.0,Vector2.ZERO).is_empty())
-	check("70_mph_sees_450_feet_but_not_farther",
+			Vector2.UP*PPM*109.0,Vector2.ZERO).is_empty())
+	check("70_mph_sees_550_feet_but_not_farther",
 		not Awareness.approach_info(from,medium_speed,forward,
-			Vector2.UP*PPM*135.0,Vector2.ZERO).is_empty() and
+			Vector2.UP*PPM*165.0,Vector2.ZERO).is_empty() and
 		Awareness.approach_info(from,medium_speed,forward,
-			Vector2.UP*PPM*140.0,Vector2.ZERO).is_empty())
-	check("100_mph_reaches_600_feet_and_not_beyond",
+			Vector2.UP*PPM*170.0,Vector2.ZERO).is_empty())
+	check("100_mph_reaches_750_feet_and_not_beyond",
 		not Awareness.approach_info(from,fast_speed,forward,
-			Vector2.UP*PPM*182.0,Vector2.ZERO).is_empty() and
+			Vector2.UP*PPM*228.0,Vector2.ZERO).is_empty() and
 		Awareness.approach_info(from,fast_speed,forward,
-			Vector2.UP*PPM*184.0,Vector2.ZERO).is_empty())
+			Vector2.UP*PPM*230.0,Vector2.ZERO).is_empty())
+	# Predicted motion must compare both cars at the same time, including
+	# when current radial closing speed is negative but a turn will intercept.
+	for sign_value in [-1.0,1.0]:
+		var yaw: float=.65*sign_value
+		var path:=Awareness.forecast_path(player_velocity,yaw)
+		var other_velocity:=Vector2(10.0*sign_value,-20.0)
+		var turning_target: Vector2=(path[20]-other_velocity*5.0)*PPM
+		var straight_info:=Awareness.approach_info(from,player_velocity,forward,turning_target,other_velocity)
+		var turning_info:=Awareness.approach_info(from,player_velocity,forward,turning_target,other_velocity,yaw,path)
+		check("turn_prediction_detects_initially_nonclosing_cross_traffic_"+str(sign_value),
+			straight_info.is_empty() and bool(turning_info.get("predicted",false)) and float(turning_info.get("intercept_s",INF))<=5.0)
+		var away:=Awareness.approach_info(from,player_velocity,forward,turning_target,other_velocity,-yaw)
+		check("opposite_turn_does_not_predict_same_vehicle_"+str(sign_value),away.is_empty())
+	check("indicator_uses_translucent_gray_and_red_text",
+		Awareness.BACKGROUND.a<.5 and absf(Awareness.BACKGROUND.r-Awareness.BACKGROUND.g)<.05 and Awareness.INK.r>Awareness.INK.g*2.0)
 	# Broader awareness must see side traffic that is actually closing,
 	# without warning for directly rearward or receding vehicles.
 	var right_approach := Vector2.RIGHT * PPM * 110.0
@@ -127,7 +142,7 @@ func _run() -> void:
 	check("indicator_width_shrinks_with_distance_digits",
 		short_chip.x < medium_chip.x and medium_chip.x < long_chip.x)
 	check("indicator_is_smaller_than_previous_fixed_box",
-		long_chip.x < 92.0 and long_chip.y < 27.0,long_chip)
+		long_chip.x <= 70.0 and long_chip.y <= 19.0,long_chip)
 	var fitted := true
 	var chip_scale := Awareness.chip_scale(font)
 	for caption in ["0 FT","26 FT","99 FT","100 FT","600 FT"]:
@@ -238,7 +253,7 @@ func _run() -> void:
 		float(half_held.get("hold_remaining_s",0.0))<expected_hold*0.55 and
 		float(half_held.get("hold_remaining_s",0.0))>expected_hold*0.45)
 	indicator._process(expected_hold*0.55)
-	check("visible_marker_expires_in_under_one_second",
+	check("visible_marker_expires_after_extended_hold",
 		not _has_target(indicator,car))
 	indicator.call("refresh_markers")
 	check("expired_onscreen_marker_is_not_reacquired",
@@ -261,7 +276,7 @@ func _run() -> void:
 	car.global_position = player.global_position + front*PPM*12.0
 	indicator._process(1.0/60.0)
 	player.linear_velocity = front*(100.0/Awareness.MPS_TO_MPH)
-	indicator._process(0.30)
+	indicator._process(1.4)
 	check("acceleration_shortens_existing_onscreen_hold",
 		not _has_target(indicator,car))
 	# Re-arm the offscreen marker for existing 40 mph cut-off tests.
@@ -279,8 +294,8 @@ func _run() -> void:
 	indicator._process(1.0 / 60.0)
 	check("passing_40_mph_rechecks_traffic_without_delay",
 		_has_target(indicator,car))
-	# At ~72 mph the dynamic range is about 458 ft, not the 600 ft cap.
-	car.global_position = player.global_position + front*PPM*130.0
+	# At ~72 mph the dynamic range is about 560 ft, not the 750 ft cap.
+	car.global_position = player.global_position + front*PPM*155.0
 	indicator.call("refresh_markers")
 	check("medium_speed_warns_for_traffic_in_dynamic_range",
 		_has_target(indicator,car))
@@ -291,20 +306,20 @@ func _run() -> void:
 	indicator._process(1.0 / 60.0)
 	check("slowing_reduces_range_on_next_render_frame",
 		not _has_target(indicator,car))
-	# At 100 mph, traffic approaching from within 600 ft is visible.
+	# At 100 mph, traffic approaching from within 750 ft is detected.
 	player.linear_velocity = front*(100.0/Awareness.MPS_TO_MPH)
-	car.global_position = player.global_position + front*PPM*180.0
+	car.global_position = player.global_position + front*PPM*225.0
 	indicator.call("refresh_markers")
-	check("fast_speed_acquires_traffic_at_590_feet",
+	check("fast_speed_acquires_traffic_at_738_feet",
 		_has_target(indicator,car))
-	# The absolute 600 ft limit still removes targets in between scans.
-	car.global_position = player.global_position + front*PPM*185.0
+	# The absolute 750 ft limit still removes targets in between scans.
+	car.global_position = player.global_position + front*PPM*230.0
 	indicator.set("_clock",0.08)
 	indicator._process(1.0 / 60.0)
-	check("tracked_traffic_above_600_feet_clears_without_delay",
+	check("tracked_traffic_above_750_feet_clears_without_delay",
 		not _has_target(indicator,car))
 	indicator.call("refresh_markers")
-	check("traffic_over_600_feet_is_not_reacquired",
+	check("traffic_over_750_feet_is_not_reacquired",
 		not _has_target(indicator,car))
 	player.linear_velocity = front*32.0
 	car.global_position = player.global_position + front*PPM*6.0
