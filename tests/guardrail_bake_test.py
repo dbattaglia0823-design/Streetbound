@@ -60,7 +60,7 @@ def main():
     for name, patch in (
         ("too wide", {"guardrailWidth": 4.0}),
         ("too narrow", {"guardrailWidth": 0.2}),
-        ("outside bounds", {"x": -10}),
+        ("outside overhang bounds", {"x": -400}),
         ("nonfinite point", {"guardrailPoints": [[-60, -20], [float("nan"), 0]]}),
         ("duplicate points", {"guardrailPoints": [[0, 0], [0.1, 0.1]]}),
         ("only one point", {"guardrailPoints": [[0, 0]]}),
@@ -102,6 +102,40 @@ def main():
             pass
         else:
             raise AssertionError("Invalid gap accepted")
+    # A right-angle corner on a single road must not be split by the
+    # distance between offset samples. Both zero and wide gaps stay solid.
+    for gap in (0, 1.175, 12):
+        corner=dict(id=10,width=10,points=[[100,200],[300,200],[300,500]],
+                    autoGuardrails={"left":[0,100,gap],"right":[0,100,gap]})
+        result=props_for([corner],[],800,800,1.0)
+        assert result
+        for side in ("left","right"):
+            runs=[[(p["x"]+x,p["y"]+y) for x,y in p["guardrailPoints"]]
+                  for p in result if f"-{side}-" in p["id"]]
+            assert runs and all(math.dist(a[-1],b[0])<.001 for a,b in zip(runs,runs[1:])), (gap,side,runs)
+            assert math.isclose(runs[0][0][0],100,abs_tol=.001)
+            assert math.isclose(runs[-1][-1][1],500,abs_tol=.001)
+        assert len(_authoring_props({"props":result},800,800))==len(result)
+    # Use a real quadratic bend between two independently authored roads.
+    a=dict(id=20,width=10,points=[[100,200],[300,200]],autoGuardrails={"left":[0,100,0],"right":[0,100,0]})
+    b=dict(id=21,width=10,points=[[300,200],[300,500]],autoGuardrails={"left":[0,100,0],"right":[0,100,0]})
+    bend_path=[[(1-t)**2*270+2*t*(1-t)*300+t*t*300,
+                (1-t)**2*200+2*t*(1-t)*200+t*t*230] for t in (i/24 for i in range(25))]
+    bend=dict(p=[300,200],radius=40,continuous_bend=True,bend_path=bend_path,
+              approaches=[dict(road=20,side=-1,station=170),dict(road=21,side=1,station=30)])
+    joined=props_for([a,b],[bend],800,800,1.0)
+    for side in ("left","right"):
+        runs=[[(p["x"]+x,p["y"]+y) for x,y in p["guardrailPoints"]]
+              for p in joined if f"-{side}-" in p["id"]]
+        assert runs and all(math.dist(x[-1],y[0])<.001 for x,y in zip(runs,runs[1:])), side
+        assert math.isclose(runs[0][0][0],100,abs_tol=.001)
+        assert math.isclose(runs[-1][-1][1],500,abs_tol=.001)
+    assert len(_authoring_props({"props":joined},800,800))==len(joined)
+    partial=dict(b,autoGuardrails={"left":[20,100,0]})
+    separate=props_for([a,partial],[bend],800,800,1.0)
+    assert not any(min(y+p["y"] for x,y in p["guardrailPoints"])<200 and
+                   max(y+p["y"] for x,y in p["guardrailPoints"])>260
+                   for p in separate)
     print("GUARDRAIL PRODUCTION BAKE: PASS (geometry, scale, independent collision, invalid paths)")
 
 
