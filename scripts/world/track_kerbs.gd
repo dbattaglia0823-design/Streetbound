@@ -81,4 +81,4 @@ static func paint(canvas: CanvasItem,path: PackedVector2Array,width: float,stati
 				inner[i-1].lerp(inner[i],b),inner[i-1].lerp(inner[i],a)])
 			for polygon in stripe_polygons(quad):
 				canvas.draw_colored_polygon(polygon,RED if bool(part.red) else WHITE)
-		canvas.draw_polyline(Lanes.offset_path(path,float(side)*(width*.5-KERB_WIDTH-3.0)),EDGE,3.0,true)
+	

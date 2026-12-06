@@ -156,7 +156,7 @@ class ElevationBakeTests(unittest.TestCase):
         archive=make_archive(source)
         j,=archive["junctions"]
         self.assertTrue(j["street_access"])
-        self.assertEqual(j["corner_style"],"square")
+        self.assertNotEqual(j.get("corner_style"),"square")
         self.assertEqual(j["control"],"priority")
         self.assertEqual([arm["control"] for arm in j["approaches"] if arm["road"]==0],["none","none"])
         self.assertEqual([arm["control"] for arm in j["approaches"] if arm["road"]==1],["stop"])

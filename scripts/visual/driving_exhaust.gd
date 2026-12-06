@@ -3,7 +3,7 @@ extends Node2D
 ## plumes. Existing engine audio remains authoritative; this is visual-only.
 const ToolkitFX = preload("res://scripts/visual/toolkit_particle_art.gd")
 const MAX_PARTICLES := 32
-const MAX_BURST := 3
+const MAX_BURST := 5
 var vehicle: VehicleController2D
 var particles: Array[Dictionary] = []
 var _rng := RandomNumberGenerator.new()
@@ -89,15 +89,15 @@ func _spawn(kind: String) -> void:
 	var origin: Vector2=points[_rng.randi_range(0,points.size()-1)]
 	var forward := Vector2.DOWN.rotated(vehicle.rotation)
 	var airflow := vehicle.linear_velocity * VehicleController2D.PIXELS_PER_METER
-	var pulse: float=140.0 if kind=="nitrous" else 110.0
+	var pulse: float=245.0 if kind=="nitrous" else 185.0
 	var motion := forward * _rng.randf_range(pulse*.65,pulse*1.3)
-	motion += airflow * .18
+	motion -= airflow * .10
 	motion += Vector2(_rng.randf_range(-24.0,24.0),_rng.randf_range(-24.0,24.0))
 	particles.append({
 		"point":origin,"drift":motion,"kind":kind,"age":0.0,
-		"life":_rng.randf_range(.12,.24) if kind=="nitrous" else
-			_rng.randf_range(.11,.19) if kind=="flame" else _rng.randf_range(.26,.43),
-		"radius":_rng.randf_range(3.0,5.5)
+		"life":_rng.randf_range(.20,.32) if kind=="nitrous" else
+			_rng.randf_range(.16,.26) if kind=="flame" else _rng.randf_range(.26,.43),
+		"radius":_rng.randf_range(6.0,10.0) if kind!="haze" else _rng.randf_range(3.0,5.5)
 	})
 
 
@@ -135,10 +135,11 @@ func _process(delta: float) -> void:
 	# Blue nitrous exhaust is tied to the real installed/active kit, not
 	# the N key by itself. Keep per-car emission and particle counts fixed.
 	if vehicle.nitrous_active:
-		_nitrous_clock += dt*23.0
+		_nitrous_clock += dt*36.0
 		while _nitrous_clock>=1.0 and particles.size()<MAX_PARTICLES:
 			_nitrous_clock-=1.0
 			_spawn("nitrous")
+		_nitrous_clock=minf(_nitrous_clock,1.0)
 	else:
 		_nitrous_clock=0.0
 	# Explicit redraw when the last puff expires; otherwise CanvasItem could
@@ -150,7 +151,7 @@ func _process(delta: float) -> void:
 func _draw() -> void:
 	for puff in particles:
 		var age: float=float(puff.age)/maxf(float(puff.life),.001)
-		var fade := pow(1.0-age,1.6)
+		var fade := pow(1.0-age,1.1)
 		var point: Vector2=puff.point
 		var size: float=float(puff.radius)*(1.0+age*.6)
 		if ToolkitFX.enabled and str(puff.kind) in ["nitrous","flame"]:

@@ -42,7 +42,7 @@ static func marking_plan(road: Dictionary, width_px: float, include_edges: bool 
 	var result: Array[Dictionary] = []
 	var kind := str(road.get("kind",road.get("roadClass","local")))
 	var surface := str(road.get("surface","ASPHALT")).to_upper()
-	if surface in ["GRAVEL","DIRT"] or kind in ["alley","driveway","street","service","track","railway"] or not bool(road.get("markings",true)):
+	if TrackKerbs.is_track(road) or surface in ["GRAVEL","DIRT"] or kind in ["alley","driveway","street","service","track","railway"] or not bool(road.get("markings",true)):
 		return result
 	var data := {"kind":kind,"lanes":int(road.get("lanes",2)),"width":width_px/PPM}
 	var layout := Lanes.layout(data)
@@ -439,7 +439,7 @@ func _roads(stage: int, batches: Array[Dictionary]) -> void:
 			if not gravel and not miniature_detail:
 				_road_wear(path, r, width, float(batch.phase))
 				# Dark lane wear tracks look like painted stripes on narrow alleys.
-				if r.kind=="alley":continue
+				if r.kind=="alley" or TrackKerbs.is_track(r):continue
 				var lanes: Array=[]
 				var layout:=Lanes.layout(r)
 				for direction in [1,-1]:
@@ -584,7 +584,7 @@ func _paint(path: PackedVector2Array,r: Dictionary,width: float,station: float) 
 	paint_lane_lines(self,path,r,width,station,not urban)
 func _junction_sidewalk_foundations() -> void:
 	for j in junction_list:
-		if bool(j.get("alley_access",false)):continue
+		if bool(j.get("alley_access",false)) or bool(j.get("track_access",false)):continue
 		if int(j.get("road_layer",0))!=0:continue
 		var hidden := false
 		for road_id in j.get("roads",[]):
@@ -689,6 +689,7 @@ func _draw() -> void:
 				draw_polyline(wall_path,Color("d1c8b5"),5.0,true)
 			continue
 		draw_colored_polygon(polygon,Color("58656c"))
+		if bool(j.get("track_access",false)):continue
 		if bool(j.get("continuous_bend",false)):
 			var bend := PackedVector2Array()
 			for p in j.get("bend_path",[]):bend.append(point(p))

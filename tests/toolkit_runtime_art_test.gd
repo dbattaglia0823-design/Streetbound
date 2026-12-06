@@ -100,6 +100,9 @@ func run() -> void:
 	paused=true
 	var chunk: Node=world.chunks.get(cell)
 	var colliders: int=int(chunk.collision_shape_count) if chunk!=null else -1
+	# Drain deferred chunk frees before recording the stable world baseline.
+	await process_frame
+	await process_frame
 	var children:=world.get_child_count()
 	mode(world,false)
 	check("original_variant_fallback",Art.toolkit_sprite(selected)==null and Art.sprite_for_prop(selected)!=null)

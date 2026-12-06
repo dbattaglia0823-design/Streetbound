@@ -260,6 +260,7 @@ def props_for(roads, junctions, width, height, width_scale=1.1):
             return not any(point_segment(p,a,b)<(half+WIDTH/2-.0001 if group==component else pad+1)
                            for group,a,b,half,pad in grid[cell])
         def append(p):
+            nonlocal run
             if not safe(p):
                 flush();return
             if run and math.dist(p,run[-1])<.05:return
