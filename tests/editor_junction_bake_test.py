@@ -2,6 +2,34 @@
 import json,shutil,subprocess,sys,tempfile
 from pathlib import Path
 ROOT=Path(__file__).resolve().parents[1]
+sys.path.insert(0,str(ROOT/'tools'))
+from junction_bake import build_junctions, simple_polygon
+
+def junction_fixture(kind='track', surface='ASPHALT', square=False, shallow=False):
+    # Two separately authored roads share a named endpoint. Use the
+    # actual production baker rather than a mock polygon implementation.
+    points = [[0,0],[100,0],[200,10] if shallow else [100,100]]
+    roads = [
+        dict(id=0,name='Main',start='a',end='b',kind='local',surface='ASPHALT',width=12,lanes=2,points=points[:2]),
+        dict(id=1,name='Branch',start='b',end='c',kind=kind,surface=surface,width=12,lanes=2,points=points[1:]),
+    ]
+    if square: roads[1]['junctionStyle']='square'
+    nodes=dict(zip(('a','b','c'),points))
+    segments=[dict(road=i,a=road['points'][0],b=road['points'][1]) for i,road in enumerate(roads)]
+    junctions, connections, _ = build_junctions(roads,nodes,segments,{'1,0':[0,1]})
+    assert (0,1) in connections and len(junctions)==1, (kind,junctions,connections)
+    junction=junctions[0]
+    assert simple_polygon(junction['polygon']), junction
+    return junction
+
+assert junction_fixture()['continuous_bend']
+assert junction_fixture(shallow=True)['continuous_bend']
+assert junction_fixture('driveway')['street_access']
+assert junction_fixture('driveway').get('corner_style')!='square'
+assert max(map(len,junction_fixture('driveway')['curbs']))>=13
+assert junction_fixture('driveway',square=True)['corner_style']=='square'
+assert junction_fixture('gravel','GRAVEL')['roads']==[0,1]
+print('ROUNDED MIXED ROAD CONNECTIONS: PASS')
 doc=json.loads((ROOT/'.runtime/road-edit-audit/junction-source.json').read_text())
 with tempfile.TemporaryDirectory(prefix='streetbound-junction-') as temporary:
     work=Path(temporary);shutil.copytree(ROOT/'tools',work/'tools',ignore=shutil.ignore_patterns('__pycache__'))
