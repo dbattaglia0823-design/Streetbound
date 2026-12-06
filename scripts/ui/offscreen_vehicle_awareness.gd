@@ -43,6 +43,8 @@ var camera: Camera2D
 var traffic: Node
 var markers: Array[Dictionary] = []
 var _clock := 0.0
+var _cached_font: Font
+var _cached_chip_scale := 1.0
 
 
 func _ready() -> void:
@@ -232,10 +234,26 @@ func _process(dt: float) -> void:
 		refresh_markers()
 
 
-func _traffic_velocity(node: Node2D) -> Vector2:
+## Build once per discovery scan, rather than walking the entire agent
+## list for every candidate. The live update still reads current speeds.
+func _traffic_index() -> Dictionary:
+	var result: Dictionary={}
+	if is_instance_valid(traffic):
+		var agents: Variant=traffic.get("agents")
+		if agents is Array:
+			for item in agents:
+				if item is Dictionary:
+					var node: Node2D=item.get("node") as Node2D
+					if is_instance_valid(node):result[node.get_instance_id()]=item
+	return result
+
+func _traffic_velocity(node: Node2D,index: Dictionary={},indexed: bool=false) -> Vector2:
 	# TrafficFlow moves collidable CharacterBody2Ds using move_and_collide,
 	# not CharacterBody2D.velocity. Use its actual agent speed (px/s).
-	if is_instance_valid(traffic):
+	if indexed and index.has(node.get_instance_id()):
+		if bool(node.get("recovering")):return Vector2.ZERO
+		return Vector2.UP.rotated(node.global_rotation)*float(index[node.get_instance_id()].get("speed",0.0))/PPM
+	if not indexed and is_instance_valid(traffic):
 		var agents: Variant = traffic.get("agents")
 		if agents is Array:
 			for item in agents:
@@ -280,6 +298,9 @@ func refresh_markers() -> void:
 	var forecast:=forecast_path(player.linear_velocity,yaw)
 	var matches: Array[Dictionary] = markers.duplicate()
 	var seen := {}
+	var traffic_index:=_traffic_index()
+	var range_sq:=pow(detection_range_m(player.linear_velocity)*PPM,2)
+	var minimum_sq:=pow(MIN_RANGE_M*PPM,2)
 	for previous in matches:
 		var tracked: Node2D = previous.get("target") as Node2D
 		if is_instance_valid(tracked):
@@ -296,14 +317,14 @@ func refresh_markers() -> void:
 			if seen.has(key):
 				continue
 			seen[key] = true
+			var distance_sq:=player.global_position.distance_squared_to(target.global_position)
+			if distance_sq<minimum_sq or distance_sq>range_sq:continue
+			var target_screen: Vector2 = canvas_transform * target.global_position
+			if is_on_screen(target_screen,size_px):continue
 			var info := approach_info(player.global_position,
 				player.linear_velocity,forward,target.global_position,
-				_traffic_velocity(target),yaw,forecast)
-			if info.is_empty():
-				continue
-			var target_screen: Vector2 = canvas_transform * target.global_position
-			if is_on_screen(target_screen,size_px):
-				continue
+				_traffic_velocity(target,traffic_index,true),yaw,forecast)
+			if info.is_empty():continue
 			var rival: bool = str(group_name) != "traffic_vehicle"
 			matches.append({
 				"position":edge_position(player_screen,target_screen,size_px),
@@ -442,7 +463,10 @@ func _draw() -> void:
 	if markers.is_empty() or get_tree().paused:
 		return
 	var font: Font = ThemeDB.fallback_font
-	var scale_factor := chip_scale(font)
+	if _cached_font!=font:
+		_cached_font=font
+		_cached_chip_scale=chip_scale(font)
+	var scale_factor:=_cached_chip_scale
 	for entry in markers:
 		var position: Vector2 = entry.position
 		var color:=ARROW
