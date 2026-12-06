@@ -7,7 +7,51 @@ func check(label: String, ok: bool, detail: Variant="") -> void:
 func mouse(at: Vector2,pressed: bool,button: int=MOUSE_BUTTON_LEFT) -> InputEventMouseButton:
 	var event:=InputEventMouseButton.new();event.position=at;event.pressed=pressed;event.button_index=button
 	return event
+class VisualRoad:
+	extends Node2D
+	var half_width:=5.0
+	func surface_at(px: Vector2) -> Dictionary:
+		var p:=px/20.0
+		var a:=Geometry2D.get_closest_point_to_segment(p,Vector2.ZERO,Vector2(0,30))
+		var b:=Geometry2D.get_closest_point_to_segment(p,Vector2(0,30),Vector2(30,30))
+		return {"name":"ASPHALT" if minf(p.distance_to(a),p.distance_to(b))<=half_width else "GRASS"}
+
+func check_visual_guidance() -> void:
+	var road:=VisualRoad.new()
+	root.add_child(road)
+	var nav:=preload("res://scripts/world/race_navigation.gd").new()
+	var raw:=PackedVector2Array([Vector2.ZERO,Vector2(0,30),Vector2(30,30)])
+	nav.setup(raw)
+	var source: PackedVector2Array=nav.points_m.duplicate()
+	var display: Dictionary=nav.visual_route(road)
+	var points: PackedVector2Array=display.points
+	var stations: PackedFloat64Array=display.stations
+	var turn_index:=stations.find(30.0)
+	check("visual_guidance_dense_smooth_corner",turn_index>=0 and points.size()>source.size() and points[turn_index].distance_to(raw[1])>.5)
+	check("visual_guidance_preserves_route_and_endpoints",nav.points_m==source and points[0]==raw[0] and points[-1]==raw[-1] and is_equal_approx(nav.length_m,60.0))
+	var largest_turn:=0.0
+	for i in range(1,points.size()-1):
+		var a:=points[i]-points[i-1]
+		var b:=points[i+1]-points[i]
+		largest_turn=maxf(largest_turn,absf(a.angle_to(b)))
+	check("visual_guidance_turn_has_no_right_angle_kink",largest_turn<PI/4.0,largest_turn)
+	road.half_width=.55
+	nav.setup(raw)
+	display=nav.visual_route(road)
+	points=display.points
+	var paved:=true
+	for i in range(1,points.size()):
+		for fraction in [0.0,.25,.5,.75,1.0]:
+			if road.surface_at(points[i-1].lerp(points[i],fraction)*20.0).name!="ASPHALT":paved=false
+	check("visual_guidance_does_not_cut_narrow_corner",paved)
+	nav.setup(raw,true)
+	display=nav.visual_route(null)
+	points=display.points
+	check("visual_guidance_closed_route_seam_is_continuous",points[0].is_equal_approx(points[-1]))
+	road.queue_free()
+
 func run() -> void:
+	check_visual_guidance()
 	var game: Node=load("res://scenes/main.tscn").instantiate()
 	root.add_child(game)
 	game.vehicle.set_physics_process(false)
