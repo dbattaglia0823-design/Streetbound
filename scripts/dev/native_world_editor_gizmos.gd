@@ -401,39 +401,7 @@ func _draw_races() -> void:
 
 
 func _prop_size(prop: Dictionary) -> Vector2:
-	var base := Vector2(8,8)
-	match str(prop.get("type","")):
-		"house":base=Vector2(12,17)
-		"building":base=Vector2(22,29)
-		"warehouse":base=Vector2(28,37)
-		"garage":base=Vector2(20,21)
-		"gas_station":base=Vector2(18,17)
-		"oak","pine":base=Vector2(7,7)
-		"palm":base=Vector2(6.5,6.5)
-		"rock":base=Vector2(3,2.5)
-		"boulder":base=Vector2(4.5,3.4)
-		"bush":base=Vector2(2.5,2.5)
-		"streetlight":base=Vector2(1.3,1.3)
-		"sign":base=Vector2(1.6,1.4)
-		"barrier":base=Vector2(3,1)
-		"stunt_ramp":base=Vector2(5,8)
-		"parking":base=Vector2(38,28)
-		"dock":base=Vector2(3,11)
-		"parked_car":base=Vector2(1.9,4.6)
-		"planter":base=Vector2(2.8,2.8)
-		"garden":base=Vector2(8,2.4)
-		"field":base=Vector2(90,70)
-		"island":base=Vector2(23,23)
-		"forecourt":base=Vector2(23,16)
-		"drag_prep":base=Vector2(8.5,22)
-		"drag_tree":base=Vector2(3,10)
-		"drag_lane_mark":base=Vector2(.35,12)
-		"drag_scoreboard":base=Vector2(4,10)
-		"grandstand":base=Vector2(36,17)
-		"start_line","finish_line":base=Vector2(14,1.2)
-	if prop.has("assetSize") and prop.assetSize is Array and prop.assetSize.size()==2:
-		base=Vector2(float(prop.assetSize[0]),float(prop.assetSize[1]))
-	return base * PPM * float(prop.get("scale",1.0)) * Vector2(float(prop.get("scaleX",1)),float(prop.get("scaleY",1)))
+	return EditSession.prop_base_size_m(prop) * PPM * float(prop.get("scale",1.0)) * Vector2(float(prop.get("scaleX",1)),float(prop.get("scaleY",1)))
 
 
 func _prop_texture(prop: Dictionary) -> Texture2D:
