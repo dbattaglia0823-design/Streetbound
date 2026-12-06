@@ -324,7 +324,8 @@ def _authoring_props(doc, width=BASE_WIDTH, height=BASE_HEIGHT):
                 if not -SCENERY_OVERHANG_M<=rx<=width+SCENERY_OVERHANG_M or not -SCENERY_OVERHANG_M<=ry<=height+SCENERY_OVERHANG_M:
                     raise ValueError('Guardrail exceeds the supported 350 m map overhang')
                 transformed.append((rx,ry))
-            if any(math.dist(a,b)<.5 for a,b in zip(transformed,transformed[1:])):
+            minimum_span = .0499 if str(raw.get('id','')).startswith('prop-auto-rail-') else .5
+            if any(math.dist(a,b)<minimum_span for a,b in zip(transformed,transformed[1:])):
                 raise ValueError('Guardrail path points are too close')
             entry.update(guardrail_points=path,guardrail_width=width_m,
                          guardrail_scale=[scale*v for v in axes],
