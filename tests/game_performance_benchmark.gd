@@ -23,10 +23,13 @@ func _measure_frames(game: Node,label: String,count: int,drive: bool=false) -> D
 	if drive:Input.action_release("throttle")
 	var elapsed:=float(Time.get_ticks_usec()-begin)/1000000.0
 	var stats:=world.frame_statistics()
+	var display_measurement: bool=DisplayServer.get_name()!="headless"
+	var meets_target: Variant=null
+	if display_measurement and stats.samples>0:meets_target=stats.average_fps>=144.0 and stats.p95_ms<=1000.0/144.0
 	return {"scenario":label,"frames":count,"elapsed_seconds":elapsed,
-		"observed_fps":count/maxf(.001,elapsed),"p95_ms":stats.p95_ms,
+		"observed_fps":count/maxf(.001,elapsed),"display_measurement":display_measurement,"meets_144_target":meets_target,"p95_ms":stats.p95_ms,
 		"one_percent_low_fps":stats.one_percent_low,"samples":stats.samples,
-		"target_fps":120,"frame_budget_ms":1000.0/120.0,
+		"target_fps":144,"frame_budget_ms":1000.0/144.0,
 		"average_fps":stats.average_fps,"frames_within_budget_pct":stats.within_budget_pct,
 		"draw_calls_peak":draw_peak,"texture_mb_peak":memory_peak/1048576.0,
 		"static_memory_mb":Performance.get_monitor(Performance.MEMORY_STATIC)/1048576.0,
@@ -38,10 +41,10 @@ func _measure_frames(game: Node,label: String,count: int,drive: bool=false) -> D
 func _run() -> void:
 	report["renderer"]=DisplayServer.get_name()
 	report["physics_hz"]=Engine.physics_ticks_per_second
-	report["target_fps"]=120
-	report["frame_budget_ms"]=1000.0/120.0
+	report["target_fps"]=144
+	report["frame_budget_ms"]=1000.0/144.0
 	report["max_fps_before_game_settings"]=Engine.max_fps
-	report["note"]="Headless throughput is not gameplay FPS. Cold means first scene in this process, not cold OS disk cache."
+	report["note"]="Headless throughput is not gameplay FPS; meets_144_target is null there. Display scenarios report whether average FPS and p95 meet 144 FPS, not a guarantee of minimum FPS. Cold means first scene in this process, not cold OS disk cache."
 	for pass_index in 2:
 		var start:=Time.get_ticks_usec()
 		var packed:=load("res://scenes/main.tscn") as PackedScene
@@ -49,6 +52,10 @@ func _run() -> void:
 		var game:=packed.instantiate()
 		root.add_child(game);current_scene=game
 		await process_frame
+		# Measure uncapped display throughput, not the saved FPS/VSync cap.
+		# No quality, density or physics overrides.
+		Engine.max_fps=0
+		if DisplayServer.get_name()!="headless":DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_DISABLED)
 		if not is_instance_valid(game.ground) or not game.ground.initialization_complete or not is_instance_valid(game.vehicle):
 			failures.append("game initialization failed");break
 		var startup:=float(Time.get_ticks_usec()-start)/1000.0
