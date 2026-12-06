@@ -203,6 +203,11 @@ var inspector_road_facing: CheckBox
 var inspector_building_snap: CheckBox
 var inspector_marker_shape: OptionButton
 var group_transform_panel: VBoxContainer
+var absolute_transform_panel: VBoxContainer
+var absolute_transform_fields: Dictionary={}
+var absolute_transform_hint: Label
+var absolute_transform_apply: Button
+var _absolute_selection: Array[String]=[]
 var group_angle: SpinBox
 var group_scale: SpinBox
 var group_move_x: SpinBox
@@ -1305,6 +1310,54 @@ func _apply_group_transform(degrees: float,factor: float,delta: Vector2) -> void
 
 func _commit_group_transform() -> void:
 	_apply_group_transform(group_angle.value,group_scale.value,Vector2(group_move_x.value,group_move_y.value))
+
+func _absolute_transform_count() -> int:
+	var count:=0
+	for id in multi_selection:
+		if EditSession.supports_absolute_transform(authoring.prop_at_id(id)):count+=1
+	return count
+
+func _refresh_absolute_transform() -> void:
+	if not is_instance_valid(absolute_transform_panel):return
+	var visible_group:=multi_selection.size()>1 and source_ready
+	absolute_transform_panel.visible=visible_group
+	if not visible_group:
+		_absolute_selection.clear()
+		return
+	var count:=_absolute_transform_count()
+	if _absolute_selection!=multi_selection:
+		_absolute_selection=multi_selection.duplicate()
+		for key in absolute_transform_fields:
+			var controls: Dictionary=absolute_transform_fields[key]
+			controls.toggle.set_pressed_no_signal(false)
+			controls.spin.editable=false
+	absolute_transform_hint.text="%d of %d selected assets support absolute transforms. Positions stay unchanged."%[count,multi_selection.size()]
+	_refresh_absolute_fields()
+
+func _refresh_absolute_fields() -> void:
+	if not is_instance_valid(absolute_transform_apply):return
+	var eligible:=source_ready and multi_selection.size()>1 and _absolute_transform_count()>0
+	var any_enabled:=false
+	for key in absolute_transform_fields:
+		var controls: Dictionary=absolute_transform_fields[key]
+		var conflict: String=str({"width_m":"scaleX","scaleX":"width_m","depth_m":"scaleY","scaleY":"depth_m"}.get(key,""))
+		var blocked: bool=not conflict.is_empty() and bool(absolute_transform_fields[conflict].toggle.button_pressed)
+		controls.toggle.disabled=not eligible or blocked
+		controls.spin.editable=eligible and bool(controls.toggle.button_pressed) and not blocked
+		any_enabled=any_enabled or (bool(controls.toggle.button_pressed) and not blocked)
+	absolute_transform_apply.disabled=not eligible or not any_enabled
+
+func _commit_absolute_transform() -> void:
+	if _editing_locked() or not source_ready or multi_selection.size()<2:return
+	var patch: Dictionary={}
+	for key in absolute_transform_fields:
+		var controls: Dictionary=absolute_transform_fields[key]
+		if controls.toggle.button_pressed and not controls.toggle.disabled:patch[key]=controls.spin.value
+	var ids: Array[String]=multi_selection.duplicate()
+	if authoring.absolute_group_transform(ids,patch):
+		_refresh_authoring()
+		_notice("Assigned absolute asset values in one undo step.")
+	else:_notice(authoring.last_error)
 
 func _rotate_whole_road() -> void:
 	_rotate_selected(road_rotation_step.value)
@@ -3038,6 +3091,7 @@ func _refresh_inspector() -> void:
 	var context:=EditorContext.resolve(tool_name,str(record.get("category","")),str(record.get("item",{}).get("type","")),multi_selection.size())
 	var exists:=bool(context.selected_fields)
 	group_transform_panel.visible=multi_selection.size()>1
+	_refresh_absolute_transform()
 	inspector_marker_shape.visible=exists and record.get("category","")=="markers"
 	if inspector_marker_shape.visible:
 		_select_road_option(inspector_marker_shape,str(record.item.get("properties",{}).get("editor_shape","circle")))
