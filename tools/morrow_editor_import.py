@@ -395,6 +395,10 @@ def _authoring_props(doc, width=BASE_WIDTH, height=BASE_HEIGHT):
             entry["hidden"] = raw.get("hidden", False)
         if type_name == "parking":
             entry["editor_clip_pavement"] = True
+            direction=raw.get("stallDirection","auto")
+            if direction not in ("auto","horizontal","vertical"):
+                raise ValueError("Invalid parking stall direction")
+            entry["stall_direction"]=direction
             if "parkingOutline" in raw:
                 outline=raw["parkingOutline"]
                 if not isinstance(outline,list) or not 3<=len(outline)<=180 or any(not isinstance(p,list) or len(p)!=2 or any(type(v) not in (int,float) or not math.isfinite(v) or abs(v)>.501 for v in p) for p in outline):
