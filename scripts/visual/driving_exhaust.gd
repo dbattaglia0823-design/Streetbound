@@ -139,7 +139,7 @@ func _process(delta: float) -> void:
 		while _nitrous_clock>=1.0 and particles.size()<MAX_PARTICLES:
 			_nitrous_clock-=1.0
 			_spawn("nitrous")
-			_nitrous_clock=minf(_nitrous_clock,1.0)
+		_nitrous_clock=minf(_nitrous_clock,1.0)
 	else:
 		_nitrous_clock=0.0
 	# Explicit redraw when the last puff expires; otherwise CanvasItem could
