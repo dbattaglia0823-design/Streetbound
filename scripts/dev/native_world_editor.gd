@@ -214,6 +214,8 @@ var group_move_x: SpinBox
 var group_move_y: SpinBox
 var road_rotation_step: SpinBox
 var inspector_road_front: OptionButton
+var inspector_parking_panel: VBoxContainer
+var inspector_parking_direction: OptionButton
 var inspector_scale: SpinBox
 var inspector_scale_x: SpinBox
 var inspector_scale_y: SpinBox
@@ -1361,6 +1363,13 @@ func _commit_absolute_transform() -> void:
 
 func _rotate_whole_road() -> void:
 	_rotate_selected(road_rotation_step.value)
+
+func _change_parking_direction(_index: int) -> void:
+	if _updating_inspector or not source_ready or _editing_locked():return
+	if authoring.set_parking_direction(source_id,_option_value(inspector_parking_direction)):
+		_refresh_authoring()
+		_notice("Parking space direction updated. Undo restores the previous layout.")
+	else:_notice(authoring.last_error)
 
 func _change_marker_shape(_index: int) -> void:
 	if _updating_inspector or _editing_locked():return
@@ -3128,6 +3137,10 @@ func _refresh_inspector() -> void:
 		inspector_terrain_height.max_value=float(authoring.doc.world.height)+2.0*EditSession.TERRAIN_OVERHANG_M
 	for spin in [inspector_terrain_width,inspector_terrain_height]:spin.editable=terrain_transforms.visible
 	prop_transforms.visible=exists and record.category=="props"
+	inspector_parking_panel.visible=prop_transforms.visible and layer_kind=="parking"
+	if inspector_parking_panel.visible:
+		_select_road_option(inspector_parking_direction,str(record.item.get("stallDirection","auto")))
+		inspector_parking_direction.disabled=_editing_locked()
 	point_picker.visible=exists and record.category in ["roads","races","regions"]
 	remove_point_button.visible=point_picker.visible
 	add_point_button.visible=point_picker.visible
