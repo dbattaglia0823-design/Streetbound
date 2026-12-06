@@ -1199,8 +1199,6 @@ func _physics_process(dt: float) -> void:
 		if racer.global_position.distance_to(vehicle.global_position) > TireTrailSampler.VIEW_DISTANCE_PX and \
 				(not is_instance_valid(secondary_stream_vehicle) or \
 				 racer.global_position.distance_to(secondary_stream_vehicle.global_position) > TireTrailSampler.VIEW_DISTANCE_PX):
-			var track: int=TireTrailSampler.track_id(racer,vehicle,0)
-			tire_marks.reset_tracks(track)
-			tire_marks.reset_tracks(track+1)
+			TireTrailSampler.reset_car(tire_marks,racer,vehicle)
 			continue
 		TireTrailSampler.sample(tire_marks,racer,vehicle,self)
