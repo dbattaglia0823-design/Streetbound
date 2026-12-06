@@ -23,6 +23,28 @@ named endpoints propagate together. Unchanged high-detail coastal polygons
 are protected from the editor's simplified preview geometry.
 Scenery is generated during baking and is not yet editable individually.
 
+## Native Map Builder: parking stall layout
+
+Use **Draw Parking Lot** and select the resulting lot in Select / Edit.
+The Inspector's **Parking Spot Direction** dropdown changes the markings
+without moving or rotating the lot or its driveway.
+
+- Auto follows the road-facing access side; without access it follows the
+  longer lot dimension for aisles.
+- Horizontal and Vertical describe the parked vehicle's long axis in the
+  lot's local coordinates (the lot's own rotation still applies).
+- Bays are 5.5 m deep, use the stored stall width (3 m on new drawn lots),
+  and face a 6 m driving aisle. End clearance and driveway cross aisles
+  are reserved where dimensions permit; irregular borders omit partial bays.
+- The source field is `stallDirection` (default `auto` for old maps).
+  The bake copies it to `stall_direction`; the native preview and game
+  both use `ParkingAccess.stall_layout`. Existing lots receive the new
+  markings on rebake. No parked-car positions are automatically changed.
+
+Regression coverage: `tests/parking_ground_visual_test.gd`,
+`tests/editor_asset_transform_test.gd`, and
+`tests/project_asset_catalog_test.py`.
+
 ## Road elevation
 
 Select an existing road in either Map Builder and apply start and end layers.
