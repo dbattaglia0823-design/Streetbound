@@ -175,6 +175,7 @@ func _spawn_rivals() -> bool:
 		driver.set_script(RivalDriver)
 		add_child(driver)
 		driver.call("setup_navigation",enemy,navigation)
+		driver.call("enable_race_traffic",world,world.get_node_or_null("AmbientTraffic"),true)
 		# Difficulty alters legal AI input and reaction, never physics,
 		# grip, engine power or vehicle speed beyond the same car stats.
 		var difficulty: String=str(definition.get("difficulty","amateur"))
