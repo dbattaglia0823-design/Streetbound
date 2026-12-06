@@ -14,6 +14,11 @@ var enabled_input: CheckBox
 var radius_input: SpinBox
 var area_shape_input: OptionButton
 var area_help: Label
+var quick_area_panel: VBoxContainer
+var quick_shape: OptionButton
+var quick_size: SpinBox
+var quick_hint: Label
+var quick_syncing:=false
 var layer_input: SpinBox
 var weight_input: SpinBox
 var race_input: OptionButton
@@ -46,6 +51,7 @@ func _text_label(parent: Node,label_text: String) -> void:
 	parent.add_child(label)
 
 func build(e,panel: Node) -> void:
+	_build_quick_area(e,panel)
 	edit_button=e._btn("Edit Selected Marker...",panel,func():open_for(e,e.source_id))
 	edit_button.tooltip_text="Edit spawn, race/mission links, fast travel, traffic and access conditions."
 	dialog=AcceptDialog.new()
@@ -308,13 +314,57 @@ func open_for(e,id: String) -> void:
 	_refresh_type_fields()
 	dialog.popup_centered()
 
+func _build_quick_area(e,panel: Node) -> void:
+	quick_area_panel=VBoxContainer.new()
+	panel.add_child(quick_area_panel)
+	_text_label(quick_area_panel,"INTERACTION AREA")
+	quick_shape=e._options(quick_area_panel,"Actual gameplay boundary",["circle","square","custom"])
+	quick_shape.name="MarkerInteractionShape"
+	quick_size=e._number(quick_area_panel,"Size m",4,50,12)
+	quick_size.name="MarkerInteractionSize"
+	quick_size.step=.5
+	quick_size.tooltip_text="Radius for circle; half-width for square. Custom uses vertices."
+	quick_hint=Label.new()
+	quick_hint.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
+	quick_area_panel.add_child(quick_hint)
+	quick_shape.item_selected.connect(func(_index: int)->void:_apply_quick_area(e))
+	quick_size.value_changed.connect(func(_value: float)->void:_apply_quick_area(e))
+	quick_area_panel.hide()
+
+func _apply_quick_area(e) -> void:
+	if quick_syncing or not e.source_ready or e._editing_locked():return
+	var marker: Dictionary=e.authoring.marker_at_id(e.source_id)
+	if not Rules.supports_interaction_area(marker):return
+	var shape:=str(quick_shape.get_selected_metadata())
+	var info: Dictionary=Rules.area_properties(marker.get("properties",{}),shape,quick_size.value)
+	if e.authoring.update_marker(e.source_id,{"properties":info}):
+		e._refresh_authoring()
+	else:
+		e._notice(e.authoring.last_error)
+		update(e)
+
+func _refresh_quick_area(e,marker: Dictionary) -> void:
+	quick_syncing=true
+	quick_area_panel.visible=Rules.supports_interaction_area(marker)
+	var info: Dictionary=marker.get("properties",{})
+	var shape:=str(info.get("interaction_shape","circle"))
+	_select_value(quick_shape,shape)
+	quick_size.set_value_no_signal(float(info.get("radius_m",12.0)))
+	quick_shape.disabled=e._editing_locked()
+	quick_size.editable=shape!="custom" and not e._editing_locked()
+	quick_hint.text="Drag corner points to fit the area. Size is disabled." if shape=="custom" else ("Size is half the square's width." if shape=="square" else "Size is the circle radius.")
+	quick_syncing=false
+
 func update(e) -> void:
 	if not is_instance_valid(edit_button):return
 	# Native world editor builds UI before the source session is initialized.
 	if not e.source_ready or e.authoring==null:
 		edit_button.disabled=true
+		quick_area_panel.hide()
 		return
-	edit_button.disabled=e.authoring.marker_at_id(e.source_id).is_empty() or e._editing_locked()
+	var marker: Dictionary=e.authoring.marker_at_id(e.source_id)
+	edit_button.disabled=marker.is_empty() or e._editing_locked()
+	_refresh_quick_area(e,marker)
 
 func save(e) -> void:
 	if e._editing_locked():return
@@ -325,18 +375,10 @@ func save(e) -> void:
 	info["description"]=description_input.text.strip_edges()
 	var shape:=str(area_shape_input.get_selected_metadata())
 	if area_shape_input.visible:
-		if shape=="custom":
-			var r:=float(radius_input.value)
-			if str(info.get("interaction_shape",""))!="custom" or not Rules.valid_interaction_area(info):
-				info["interaction_points"]=[[-r,-r],[r,-r],[r,r],[-r,r]]
-			info["interaction_shape"]="custom"
-			info.erase("radius_m")
-		else:
-			# Do not override offer-specific legacy arrival ranges simply by opening the dialog.
-			if info.has("interaction_shape") or shape!="circle" or not is_equal_approx(float(info.get("radius_m",12.0)),radius_input.value):
-				info["interaction_shape"]=shape
-			info.erase("interaction_points")
-			info["radius_m"]=radius_input.value
+		# Preserve legacy arrival ranges when the dialog is saved unchanged.
+		if info.has("interaction_shape") or shape!="circle" or not is_equal_approx(float(info.get("radius_m",12.0)),radius_input.value):
+			info=Rules.area_properties(info,shape,radius_input.value)
+		else:info["radius_m"]=radius_input.value
 	else:
 		info.erase("interaction_shape")
 		info.erase("interaction_points")
