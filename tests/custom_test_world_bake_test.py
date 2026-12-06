@@ -349,6 +349,19 @@ class CustomTestWorldBaker(unittest.TestCase):
             cache.write_text(json.dumps(prior),encoding="utf-8")
             self.assertEqual(build_file(src,output,cache),expected)
 
+    def test_scenery_and_river_can_cross_map_edge(self):
+        doc=source()
+        doc["props"][0].update(x=-5,y=30)
+        doc["regions"].append({"id":"region-edge","biome":"lake",
+            "points":[{"x":-70,"y":100},{"x":100,"y":-70},
+                      {"x":140,"y":-40},{"x":-40,"y":140}]})
+        archive=make_archive(doc)
+        self.assertTrue(any(p["p"]==[-5,30] for p in archive["props"]))
+        self.assertTrue(any(p[0]<0 for t in archive["terrain"] for p in t["points"]))
+        self.assertTrue(any(t["kind"]=="lake" for c in archive["chunks"].values() for t in c["terrain"]))
+        doc["props"][0]["x"]=-351
+        with self.assertRaisesRegex(ValueError,"overhang"):make_archive(doc)
+
     def test_rejects_wrong_source_and_nonintegral_dimensions(self):
         doc=source()
         doc["customMap"]=False
