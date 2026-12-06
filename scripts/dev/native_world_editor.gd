@@ -938,8 +938,8 @@ func _select_all() -> void:
 	_set_multi(MultiSelect.all_visible(authoring.doc,layer_flags))
 	_notice("%d editable objects selected."%multi_selection.size())
 
-func _set_multi(ids: Array[String]) -> void:
-	multi_selection=ids.duplicate()
+func _set_multi(ids: Array) -> void:
+	multi_selection.assign(ids)
 	if is_instance_valid(gizmos):
 		gizmos.group_selected_ids=multi_selection.duplicate()
 		gizmos.group_selected_lookup.clear()
