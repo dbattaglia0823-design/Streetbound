@@ -2,47 +2,54 @@
 
 ## Player behavior
 
-Streetbound shows small directional **CAR / RIVAL** chips near the edge of
-the driving view when a nearby car is **ahead, out of camera view, and
-closing**. Each chip contains an arrow toward the other vehicle and a
-distance in feet. A slightly stronger color indicates near hazards. Markers
-disappear when the car becomes visible, the player drives away from it,
-or it is no longer closing. Only the three nearest qualifying cars appear,
-preventing traffic clusters from covering the HUD.
+Streetbound displays compact, translucent gray directional chips with red
+distance text in feet. The gray arrow points toward the vehicle's current
+position. Traffic, race opponents and local multiplayer vehicles share
+the same visual style. Warnings appear above 40 mph and are limited to
+three vehicles, prioritizing predicted encounters and then distance.
 
-The system is *informational* and does not change AI routing, car physics,
-spawn/despawn logic or traffic collision behavior.
+A previously tracked car stays marked at the screen edge for 1.3–3 seconds
+after entering the viewport, fading over the final 0.65 seconds. Newly
+visible cars do not acquire redundant markers. Slowing to 40 mph or below,
+pausing, target removal or leaving detection range still clears warnings.
 
 ## Technical behavior
 
-Implemented by `scripts/ui/offscreen_vehicle_awareness.gd`, mounted under
-the existing driving HUD in `scripts/main.gd`. The same component is
-instantiated per-player in each of the two `SubViewport` HUDs used by local
-split-screen (`scripts/ui/local_split_screen.gd`).
+`scripts/ui/offscreen_vehicle_awareness.gd` is mounted under the driving
+HUD in `scripts/main.gd` and per-player in the two SubViewport HUDs in
+`scripts/ui/local_split_screen.gd`.
 
-- Watches the existing `traffic_vehicle`, `race_opponent` and
-  `local_multiplayer_vehicle` groups; ignores the current driver's own car.
-- Uses each viewport's actual `get_canvas_transform()`, preserving correct
-  bearings when cameras lead, rotate, zoom or render in separate viewports.
-- Requires a car within **8–260 meters**, in the forward field, with relative
-  closing speed of at least **1.25 meters/second**. Both faster player
-  approaches and stationary-player oncoming traffic can qualify.
-- Never marks visible cars, including those just past the view boundary;
-  considers a 45-pixel visible-car margin to avoid flickering during entry.
-- Refreshes at **~8 times/second** and draws at most three compact chips,
-  using a 94-pixel horizontal / 99-pixel vertical screen inset.
-- Shows **feet** to match the project's imperial driving display.
-- Suppresses warnings during game pause and other full-screen pause menus.
-- Uses the traffic manager's actual per-agent speed and direction instead of
-  reading the unset velocity on traffic `CharacterBody2D` actors.
+- Detection radius grows from 350 ft (106.68 m) just above 40 mph to
+  750 ft (228.60 m) at 100 mph and faster.
+- Forecast six seconds of player motion at 0.25-second steps, starting
+  from actual velocity in m/s. Blend measured yaw rate with a bounded
+  steering/wheelbase estimate. Decay the turn rate over the forecast to
+  avoid extrapolating a brief steering action into an endless circle.
+- Compare the other vehicle's constant-velocity forecast against the
+  player's projected position at the same time. Interpolate separation
+  between samples and use a 5–12 m uncertainty corridor. Predicted
+  encounters take priority over ordinary closing traffic.
+- Retain the existing broad closing-speed awareness when driving straight;
+  during turns, suppress distant traffic outside the predicted direction
+  unless a future encounter or urgent approach is detected.
+- Scan existing traffic/race/local multiplayer groups every 100 ms; update
+  tracked targets each render frame. Reuse one projected path per scan or
+  live-marker update. The traffic manager supplies ambient vehicle velocity.
+- Keep the existing viewport-specific camera transform and 45 px
+  acquisition margin. The compact chip is at most 70 x 19 px, with
+  a 40% opacity background and 44% opacity border.
 
-### Limits
+## Limits and verification
 
-This is forward-obstacle awareness, not a collision predictor or an active
-navigation route marker. Nearby traffic on an adjacent road may occasionally
-qualify if it lies ahead and closes relative to the player; identifying the
-same road through the routed street graph is a possible later refinement.
+The HUD is informational, not a navigation or collision-avoidance system.
+The forecast cannot know a future steering decision or traffic route;
+it only detects already spawned vehicle nodes. No AI, spawning, physics
+or traffic routing changes are required.
 
-Validated by `tests/offscreen_vehicle_awareness_test.gd` on Godot 4.4.1 and
-4.6.3, including bearing geometry, closing/receding traffic, imperial labels,
-pause behavior, actual main-scene integration and split-screen cameras.
+`tests/offscreen_vehicle_awareness_test.gd` covers range, speed cutoff,
+left/right turning intercepts, nonclosing and unrelated traffic, chip
+dimensions/colors, live distance refresh, extended on-screen hold,
+camera projection and split-screen integration. The new tests and
+visual tuning require CI and in-game verification; earlier successful
+tests of the previous implementation do not establish this revision's
+runtime behavior.
