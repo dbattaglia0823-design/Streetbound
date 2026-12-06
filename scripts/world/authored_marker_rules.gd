@@ -104,6 +104,9 @@ static func interaction_ranges(marker: Dictionary, markers: Array) -> Array[floa
 	var result: Array[float]=[]
 	var kind:=str(marker.get("type",""))
 	if kind in ["player_spawn","home","traffic_spawn","arrested_spawn"]:return result
+	if marker.get("properties",{}).has("interaction_shape"):
+		result.append(interaction_radius_m(marker))
+		return result
 	if kind in ["contract_dropoff","robbery_target"]:
 		var field: String="destination_marker_id" if kind=="contract_dropoff" else "robbery_marker_id"
 		for source in markers:
@@ -160,3 +163,22 @@ static func contains_interaction(marker: Dictionary, at_m: Vector2, legacy_radiu
 	if not polygon.is_empty():return Geometry2D.is_point_in_polygon(local,polygon)
 	var radius:=interaction_radius_m(marker) if legacy_radius<0.0 or marker.get("properties",{}).has("interaction_shape") else legacy_radius
 	return local.length_squared()<=radius*radius
+
+
+## Both the dialog and the inline inspector use exactly the same shape fields.
+static func area_properties(info: Dictionary,shape: String,size_m: float) -> Dictionary:
+	var result:=info.duplicate(true)
+	var r:=clampf(size_m,4.0,50.0)
+	if shape=="custom":
+		if str(info.get("interaction_shape",""))!="custom" or not valid_interaction_area(info):
+			result["interaction_points"]=[[-r,-r],[r,-r],[r,r],[-r,r]]
+		result.erase("radius_m")
+	else:
+		result.erase("interaction_points")
+		result["radius_m"]=r
+	result["interaction_shape"]=shape
+	return result
+
+## Metre-space footprint used by the editor; an empty polygon means circle.
+static func supports_interaction_area(marker: Dictionary) -> bool:
+	return not marker.is_empty() and str(marker.get("type","")) not in ["player_spawn","home","traffic_spawn","arrested_spawn"]
