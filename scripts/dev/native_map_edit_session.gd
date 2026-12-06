@@ -201,6 +201,7 @@ func _valid_source(value: Dictionary) -> bool:
 		if prop.has("drawOrder") and not _valid_draw_order(prop.drawOrder,str(prop.get("type",""))):return false
 		if prop.has("roadFacing") and not prop.roadFacing is bool:return false
 		if prop.has("buildingSnap") and not prop.buildingSnap is bool:return false
+		if prop.has("stallDirection") and (str(prop.get("type",""))!="parking" or prop.stallDirection not in ["auto","horizontal","vertical"]):return false
 		if prop.has("parkingOutline"):
 			if str(prop.get("type",""))!="parking" or not prop.parkingOutline is Array or prop.parkingOutline.size()<3 or prop.parkingOutline.size()>180:return false
 			var lot_polygon:=PackedVector2Array()
@@ -1477,6 +1478,17 @@ static func squared_parking_points(points_m: Array[Vector2]) -> Array[Vector2]:
 				result[index]=point
 	return result
 
+func set_parking_direction(identity: String,direction: String) -> bool:
+	if direction not in ["auto","horizontal","vertical"]:
+		last_error="Invalid parking stall direction.";return false
+	var next:=doc.duplicate(true)
+	for prop in next.get("props",[]):
+		if str(prop.id)!=identity or str(prop.get("type",""))!="parking":continue
+		prop["stallDirection"]=direction
+		return _commit(next)
+	last_error="Select a parking lot first."
+	return false
+
 func add_parking_lot(points_m: Array[Vector2],square_edges: bool=true) -> String:
 	if square_edges and points_m.size()>=3:points_m=squared_parking_points(points_m)
 	if points_m.size()==2:
@@ -1500,7 +1512,7 @@ func add_parking_lot(points_m: Array[Vector2],square_edges: bool=true) -> String
 		outline.append([at.x,at.y])
 	var id:=next_id("props","prop")
 	var next:=doc.duplicate(true)
-	next.props.append({"id":id,"name":"Drawn parking lot","type":"parking","assetId":"","x":center.x,"y":center.y,"rotation":0.0,"scale":1.0,"scaleX":1.0,"scaleY":1.0,"assetSize":[bounds.size.x,bounds.size.y],"parkingOutline":outline,"stallWidth":3.0,"entranceWidth":8.0,"occupancy":0.0})
+	next.props.append({"id":id,"name":"Drawn parking lot","type":"parking","assetId":"","x":center.x,"y":center.y,"rotation":0.0,"scale":1.0,"scaleX":1.0,"scaleY":1.0,"assetSize":[bounds.size.x,bounds.size.y],"parkingOutline":outline,"stallDirection":"auto","stallWidth":3.0,"entranceWidth":8.0,"occupancy":0.0})
 	return id if _commit(next) else ""
 
 
