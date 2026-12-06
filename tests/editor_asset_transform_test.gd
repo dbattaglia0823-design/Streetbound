@@ -119,6 +119,13 @@ func run() -> void:
 	var parking_id: String=e.authoring.add_prop("parking",at)
 	check("legacy_parking_source_is_still_supported",not parking_id.is_empty() and is_equal_approx(float(e.authoring.prop_at_id(parking_id).scale),1.5))
 	if not parking_id.is_empty():
+		e.source_id=parking_id;e._refresh_authoring()
+		check("parking_direction_dropdown_visible",e.inspector_parking_panel.visible)
+		e._select_road_option(e.inspector_parking_direction,"horizontal")
+		e._change_parking_direction(e.inspector_parking_direction.selected)
+		check("parking_direction_commits",e.authoring.prop_at_id(parking_id).get("stallDirection")=="horizontal")
+		check("parking_direction_undo",e.authoring.undo() and e.authoring.prop_at_id(parking_id).get("stallDirection","auto")=="auto")
+		e._refresh_authoring()
 		e.authoring.edit_entity(parking_id,{"scale":2.0,"scaleX":1.5,"scaleY":.5},at)
 		e.authoring.set_prop_draw_order(parking_id,-2)
 		e._refresh_authoring()
