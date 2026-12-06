@@ -70,7 +70,7 @@ func _run() -> void:
 		var art := button.get_node_or_null("PartIcon") as TextureRect
 		var title:=button.get_node_or_null("PartName") as Label
 		var state:=button.get_node_or_null("PartState") as Label
-		var valid:=button.custom_minimum_size.y>button.custom_minimum_size.x and art!=null and art.texture!=null and art.size.x<=34.0 and title!=null and state!=null
+		var valid: bool=button.custom_minimum_size.y>button.custom_minimum_size.x and art!=null and art.texture!=null and art.size.x<=34.0 and title!=null and state!=null
 		if valid:
 			valid=art.position.y+art.size.y<=title.position.y and title.position.y+title.size.y<=state.position.y and state.position.y+state.size.y<=button.custom_minimum_size.y
 			for child in button.get_children():
