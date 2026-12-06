@@ -21,7 +21,7 @@ const DealershipConfig=preload("res://scripts/world/dealership_config.gd")
 const MAX_ROADS := 180
 const MAX_PROPS := 4000
 # Default for newly placed library artwork, not existing or drawn geometry.
-const DEFAULT_ASSET_SCALE := 1.5
+const DEFAULT_ASSET_SCALE := 2.0
 const DEFAULT_VEHICLE_SCENERY_SCALE := 1.0
 const CUSTOM_MAX_ROADS := 360
 const CUSTOM_MAX_PROPS := 8000
