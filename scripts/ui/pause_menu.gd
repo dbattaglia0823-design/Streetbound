@@ -531,7 +531,7 @@ func _build_graphics_page() -> void:
 	graphics_page.add_child(column)
 	var preset:=OptionButton.new()
 	preset.name="PerformancePreset";preset.size_flags_horizontal=Control.SIZE_EXPAND_FILL
-	for label in ["Custom","High quality","Balanced","Performance"]:preset.add_item(label)
+	for label in ["Custom","High quality","Balanced","Performance","144+ FPS (full detail)"]:preset.add_item(label)
 	preset.item_selected.connect(_select_graphics_preset)
 	_button_skin(preset)
 	column.add_child(preset)
@@ -578,6 +578,10 @@ func _select_graphics_preset(index: int) -> void:
 	# Do not silently change the diagnostic overlay or display preference.
 	values.performance_overlay=settings_store.get_setting("performance_overlay")
 	values.vsync=settings_store.get_setting("vsync")
+	if index==4:
+		# Explicit high-refresh selection: no 60 Hz display synchronization
+		# or render cap. Keep the full traffic, rain and scenery quality.
+		values.fps_limit=0;values.vsync=false;values.minimap_fps=30
 	for key in values:settings_store.set_setting(key,values[key])
 	_sync_graphics_controls()
 	graphics_controls.preset.select(index)
