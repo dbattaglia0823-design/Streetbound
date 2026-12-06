@@ -22,6 +22,7 @@ static func valid(marker: Dictionary) -> bool:
 	var properties: Variant=marker.get("properties",{})
 	if not properties is Dictionary:return false
 	if str(properties.get("editor_shape","circle")) not in ["circle","square","diamond","triangle","cross"]:return false
+	if not valid_interaction_area(properties):return false
 	if not ObjectiveLayer.valid_layer(properties.get("road_layer",0)):return false
 	if int(properties.get("road_layer",0))!=0 and kind not in ObjectiveLayer.MARKER_TYPES:return false
 	if properties.has("description") and (not properties.description is String or str(properties.description).length()>500):return false
@@ -117,3 +118,45 @@ static func interaction_ranges(marker: Dictionary, markers: Array) -> Array[floa
 		return result
 	result.append(interaction_radius_m(marker))
 	return result
+
+## Independent interaction geometry. Offsets are metres relative to the marker
+## (not screen pixels); legacy markers continue to use their existing radius.
+static func valid_interaction_area(info: Dictionary) -> bool:
+	var shape:=str(info.get("interaction_shape","circle"))
+	if shape not in ["circle","square","custom"]:return false
+	if shape!="custom":return true
+	var raw: Variant=info.get("interaction_points",[])
+	if not raw is Array or raw.size()<3 or raw.size()>64:return false
+	var polygon:=PackedVector2Array()
+	for p in raw:
+		if not p is Array or p.size()!=2:return false
+		if typeof(p[0]) not in [TYPE_INT,TYPE_FLOAT] or typeof(p[1]) not in [TYPE_INT,TYPE_FLOAT]:return false
+		var v:=Vector2(float(p[0]),float(p[1]))
+		if not v.is_finite() or absf(v.x)>200.0 or absf(v.y)>200.0:return false
+		polygon.append(v)
+	for i in polygon.size():
+		var a:=polygon[i]
+		var b:=polygon[(i+1)%polygon.size()]
+		if a.distance_to(b)<.1:return false
+		for j in range(i+2,polygon.size()):
+			if i==0 and j==polygon.size()-1:continue
+			if Geometry2D.segment_intersects_segment(a,b,polygon[j],polygon[(j+1)%polygon.size()])!=null:return false
+	return not Geometry2D.triangulate_polygon(polygon).is_empty()
+
+static func interaction_polygon(marker: Dictionary, radius_override: float=-1.0) -> PackedVector2Array:
+	var info: Dictionary=marker.get("properties",{})
+	var shape:=str(info.get("interaction_shape","circle"))
+	var result:=PackedVector2Array()
+	if shape=="custom" and valid_interaction_area(info):
+		for p in info.interaction_points:result.append(Vector2(float(p[0]),float(p[1])))
+	elif shape=="square":
+		var r:=interaction_radius_m(marker)
+		result=PackedVector2Array([Vector2(-r,-r),Vector2(r,-r),Vector2(r,r),Vector2(-r,r)])
+	return result
+
+static func contains_interaction(marker: Dictionary, at_m: Vector2, legacy_radius: float=-1.0) -> bool:
+	var local:=at_m-Vector2(float(marker.get("x",0)),float(marker.get("y",0)))
+	var polygon:=interaction_polygon(marker)
+	if not polygon.is_empty():return Geometry2D.is_point_in_polygon(local,polygon)
+	var radius:=interaction_radius_m(marker) if legacy_radius<0.0 or marker.get("properties",{}).has("interaction_shape") else legacy_radius
+	return local.length_squared()<=radius*radius
