@@ -347,6 +347,12 @@ static func build(e) -> void:
 	e.inspector_x.value_changed.connect(func(_value: float)->void:e._commit_inspector("x"))
 	e.inspector_y.value_changed.connect(func(_value: float)->void:e._commit_inspector("y"))
 	e.prop_transforms=VBoxContainer.new();inspector.add_child(e.prop_transforms)
+	e.inspector_parking_panel=column(e.prop_transforms)
+	heading(e.inspector_parking_panel,"PARKING SPOT DIRECTION")
+	e.inspector_parking_direction=e._options(e.inspector_parking_panel,"Direction of parked cars relative to the lot",["auto","horizontal","vertical"])
+	e.inspector_parking_direction.name="ParkingSpotDirection"
+	e.inspector_parking_direction.item_selected.connect(e._change_parking_direction)
+	e.inspector_parking_panel.hide()
 	e.inspector_building_snap=CheckBox.new();e.inspector_building_snap.text="Snap to other buildings";e.prop_transforms.add_child(e.inspector_building_snap)
 	e.inspector_building_snap.tooltip_text="This asset only. Disable wall/corner snapping; road-facing and grid remain independent."
 	e.inspector_building_snap.toggled.connect(func(_enabled: bool)->void:e._commit_inspector("buildingSnap"))
