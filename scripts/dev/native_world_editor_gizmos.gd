@@ -230,7 +230,7 @@ func _refresh_preview_scenery() -> void:
 		if prop.has("assetPath"):
 			instance["asset_path"]=str(prop.assetPath)
 			if prop.has("assetRegion"):instance["asset_region"]=prop.assetRegion
-			instance["solid"]=str(prop.get("assetCollision","solid"))=="solid"
+			instance["solid"]=str(prop.get("type",""))=="decorative_vehicle" or str(prop.get("assetCollision","solid"))=="solid"
 		elif str(prop.get("assetId","")).begins_with("game-"):
 			instance["asset_kind"]=str(prop.assetId).trim_prefix("game-")
 		if kind=="sidewalk":
@@ -464,7 +464,7 @@ func _rebuild_preview_collisions() -> void:
 						trunk_radius = float(original.get("radius",0.65))*PPM
 					break
 		if prop.has("assetPath"):
-			is_decoration=str(prop.get("assetCollision","solid"))=="none"
+			is_decoration=str(prop.get("type",""))!="decorative_vehicle" and str(prop.get("assetCollision","solid"))=="none"
 		if is_decoration:
 			continue
 		var collider := CollisionShape2D.new()
