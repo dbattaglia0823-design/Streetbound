@@ -12,9 +12,13 @@ var length_m := 0.0
 var _last_grip := -1.0
 var _last_brake := -1.0
 var _decel_mps2 := 4.0
+var _visual_cache: Dictionary={}
+var _visual_surface_id: int=-1
 
 
 func setup(raw: PackedVector2Array, loop := false) -> void:
+	_visual_cache.clear()
+	_visual_surface_id=-1
 	points_m.clear()
 	stations_m.clear()
 	curve_speed_mps.clear()
@@ -159,3 +163,79 @@ func suggested_braking_distance(speed_mps: float, target_speed: float) -> float:
 	# Approximate physical stopping distance, plus human reaction margin.
 	var kinetic := maxf(0.0, speed_mps * speed_mps - target_speed * target_speed)
 	return kinetic / (2.0 * _decel_mps2) + speed_mps * 0.28
+
+
+## Rendering only: retain original source stations for progress/braking.
+## A symmetric weighted filter produces rounded entry/apex/exit transitions
+## with no spline overshoot. Reduce the rounding wherever it leaves pavement.
+const VISUAL_STEP_M := 1.0
+const VISUAL_RADIUS_M := 7.0
+const VISUAL_CLEARANCE_M := .35
+
+func _visual_paved(surface: Node, a: Vector2,b: Vector2) -> bool:
+	if not is_instance_valid(surface) or not surface.has_method("surface_at"):return false
+	var normal: Vector2=(b-a).normalized().orthogonal()*VISUAL_CLEARANCE_M
+	var steps:=maxi(1,ceili(a.distance_to(b)/.5))
+	for i in range(steps+1):
+		var point:=a.lerp(b,float(i)/float(steps))
+		for offset in [Vector2.ZERO,normal,-normal]:
+			var hit: Dictionary=surface.call("surface_at",(point+Vector2(offset))*20.0)
+			if str(hit.get("name",""))!="ASPHALT":return false
+	return true
+
+func _rounded_sample(station: float) -> Vector2:
+	var original:=point_at(station)
+	# A symmetric kernel preserves straight lines exactly and smoothly
+	# blends direction changes over up to fourteen metres of route.
+	var radius:=VISUAL_RADIUS_M if closed else minf(VISUAL_RADIUS_M,minf(station,length_m-station))
+	if radius<.001:return original
+	return (point_at(station-radius)+point_at(station+radius)+
+		2.0*point_at(station-radius*.5)+2.0*point_at(station+radius*.5)+3.0*original)/9.0
+
+func visual_route(surface: Node) -> Dictionary:
+	var surface_id: int=surface.get_instance_id() if is_instance_valid(surface) else 0
+	if _visual_surface_id==surface_id and not _visual_cache.is_empty():return _visual_cache
+	var original:=PackedVector2Array()
+	var rounded:=PackedVector2Array()
+	var source_stations:=PackedFloat64Array()
+	if length_m<=0.0:return {"points":original,"stations":source_stations}
+	var count:=maxi(1,ceili(length_m/VISUAL_STEP_M))
+	for i in range(count+1):
+		var station:=length_m*float(i)/float(count)
+		original.append(point_at(station))
+		rounded.append(_rounded_sample(station))
+		source_stations.append(station)
+	# Validate the entire connected visual path, not just each control point.
+	# Unsafe samples are progressively returned toward the original route.
+	var scales:=PackedFloat32Array()
+	scales.resize(count+1)
+	scales.fill(1.0 if is_instance_valid(surface) and surface.has_method("surface_at") else 0.0)
+	for attempt in 5:
+		var changed:=false
+		for i in range(1,count+1):
+			if scales[i-1]<=0.0 and scales[i]<=0.0:continue
+			var a:=original[i-1].lerp(rounded[i-1],scales[i-1])
+			var b:=original[i].lerp(rounded[i],scales[i])
+			if a.is_equal_approx(original[i-1]) and b.is_equal_approx(original[i]):continue
+			if not _visual_paved(surface,a,b):
+				scales[i-1]=scales[i-1]*.5 if attempt<4 else 0.0
+				scales[i]=scales[i]*.5 if attempt<4 else 0.0
+				changed=true
+		if closed:
+			var seam:=minf(scales[0],scales[count])
+			scales[0]=seam
+			scales[count]=seam
+		if not changed:break
+	# A changed neighbor can invalidate an earlier chord. If any rounded
+	# segment remains unsafe, use the original path for this route.
+	var result:=PackedVector2Array()
+	for i in range(count+1):
+		result.append(original[i].lerp(rounded[i],scales[i]))
+	for i in range(1,count+1):
+		if result[i-1].is_equal_approx(original[i-1]) and result[i].is_equal_approx(original[i]):continue
+		if not _visual_paved(surface,result[i-1],result[i]):
+			result=original
+			break
+	_visual_cache={"points":result,"stations":source_stations}
+	_visual_surface_id=surface_id
+	return _visual_cache
