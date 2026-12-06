@@ -1921,6 +1921,22 @@ func set_marker_dealer_stock(identity: String,ids: Array) -> bool:
 	properties["dealer_inventory"]=ids.duplicate()
 	return update_marker(identity,{"properties":properties})
 
+## Custom shape points are local metre offsets; edits must not move the
+## marker itself or accept a self-intersecting activation boundary.
+func move_marker_area_point(identity: String,index: int,world_m: Vector2) -> bool:
+	var marker:=marker_at_id(identity)
+	var info: Dictionary=marker.get("properties",{}).duplicate(true)
+	if str(info.get("interaction_shape",""))!="custom" or not MarkerRules.valid_interaction_area(info):
+		last_error="Select a valid custom marker area.";return false
+	var points: Array=info.interaction_points
+	if index<0 or index>=points.size():
+		last_error="Select a marker boundary point.";return false
+	var offset:=world_m-Vector2(float(marker.x),float(marker.y))
+	points[index]=[offset.x,offset.y]
+	if not MarkerRules.valid_interaction_area(info):
+		last_error="Custom boundary must be a simple polygon with distinct points.";return false
+	return update_marker(identity,{"properties":info})
+
 func update_marker(identity: String,details: Dictionary) -> bool:
 	var draft: Dictionary=doc.duplicate(true)
 	for marker in draft.get("markers",[]):
