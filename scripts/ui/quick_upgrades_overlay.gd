@@ -37,6 +37,7 @@ var picker_parts: GridContainer
 var slot_captions: Dictionary = {}
 var _icon_cache: Dictionary = {}
 const TILE_SIZE := 150.0
+const TILE_HEIGHT := 218.0
 var picker_remove: Button
 var selected_slot := "engine"
 var last_car_id := ""
@@ -160,9 +161,9 @@ func _tile_icon(parent: Control, slot: String, at: Vector2, extent: float) -> vo
 	var art := TextureRect.new()
 	art.name = "PartIcon"
 	art.texture = _part_icon(slot)
+	art.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	art.position = at
 	art.size = Vector2.ONE*extent
-	art.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	art.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	art.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	parent.add_child(art)
@@ -174,8 +175,17 @@ func _center_label(parent: Control, value: String, font_size: int, color: Color,
 	return node
 
 
-func _part_tile(button: Button, template: Dictionary, state: String, detail: String) -> void:
-	button.custom_minimum_size = Vector2.ONE*TILE_SIZE
+func _fit_single_line(node: Label,width: float,initial_size: int) -> void:
+	var font:=node.get_theme_font("font")
+	var pixels:=initial_size
+	while pixels>7 and font.get_string_size(node.text,HORIZONTAL_ALIGNMENT_LEFT,-1,pixels).x>width:
+		pixels-=1
+	node.add_theme_font_size_override("font_size",pixels)
+	node.text_overrun_behavior=TextServer.OVERRUN_NO_TRIMMING
+
+func _part_tile(button: Button, template: Dictionary, state: String, _detail: String) -> void:
+	button.custom_minimum_size = Vector2(TILE_SIZE,TILE_HEIGHT)
+	button.clip_contents=true
 	button.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 	button.text = ""
 	_style_button(button,state.begins_with("INSTALLED"))
@@ -187,15 +197,25 @@ func _part_tile(button: Button, template: Dictionary, state: String, detail: Str
 	var disabled_style := normal.duplicate() as StyleBoxFlat
 	disabled_style.bg_color = Color(0.065,0.085,0.095,0.96)
 	button.add_theme_stylebox_override("disabled",disabled_style)
-	_tile_icon(button,selected_slot,Vector2(47,5),56)
-	var title := _center_label(button,str(template.get("name","PART")),12,INK,Vector2(5,62),Vector2(140,34))
+	_tile_icon(button,selected_slot,Vector2(58,5),34)
+	var title := _center_label(button,str(template.get("name","PART")),12,INK,Vector2(5,40),Vector2(140,42))
+	title.name="PartName"
 	title.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	title.clip_text = false
 	title.text_overrun_behavior = TextServer.OVERRUN_NO_TRIMMING
-	title.max_lines_visible = 2
-	_center_label(button,rarity.to_upper(),10,tint,Vector2(5,96),Vector2(140,15))
-	_center_label(button,detail,10,SUBTLE,Vector2(5,111),Vector2(140,15))
-	_center_label(button,state,10,ORANGE if state.begins_with("INSTALLED") or state == "BUY" else SUBTLE,Vector2(5,128),Vector2(140,17))
+	_center_label(button,rarity.to_upper(),10,tint,Vector2(5,83),Vector2(140,14))
+	var summary:=Parts.summary(template)
+	var rows:=summary.split("   /   ",false)
+	for i in rows.size():
+		var stat:=_center_label(button,rows[i],11,SUBTLE,Vector2(5,99+i*14),Vector2(140,14))
+		stat.name="PartStat%d"%i
+		_fit_single_line(stat,140.0,11)
+	if selected_slot in Parts.BLACK_MARKET_SLOTS and state!="INSTALLED":
+		var price:=_center_label(button,Ownership.dollars(int(template.get("price_usd",0))),11,INK,Vector2(5,184),Vector2(140,14))
+		_fit_single_line(price,140.0,11)
+	var footer:=_center_label(button,state,11,ORANGE if state.begins_with("INSTALLED") or state == "BUY" else SUBTLE,Vector2(5,200),Vector2(140,15))
+	footer.name="PartState"
+	_fit_single_line(footer,140.0,11)
 	picker_parts.add_child(button)
 
 
@@ -258,9 +278,13 @@ func _build_layout() -> void:
 		slot_button.add_theme_font_size_override("font_size",16)
 		slot_button.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 		slot_buttons[slot] = slot_button
-		_tile_icon(slot_button,slot,Vector2(38,8),66)
-		_center_label(slot_button,str(SLOT_NAMES[slot]),13,INK,Vector2(5,80),Vector2(132,24))
-		slot_captions[slot] = _center_label(slot_button,"STOCK",11,SUBTLE,Vector2(5,105),Vector2(132,24))
+		_tile_icon(slot_button,slot,Vector2(49,8),44)
+		_center_label(slot_button,str(SLOT_NAMES[slot]),13,INK,Vector2(5,54),Vector2(132,20))
+		var caption:=_center_label(slot_button,"STOCK",11,SUBTLE,Vector2(5,77),Vector2(132,49))
+		caption.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
+		caption.clip_text=false
+		caption.text_overrun_behavior=TextServer.OVERRUN_NO_TRIMMING
+		slot_captions[slot]=caption
 		var bar := ColorRect.new()
 		bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		bar.position = Vector2(8,132)
