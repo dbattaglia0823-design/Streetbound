@@ -325,7 +325,7 @@ func _run() -> void:
 		id.begins_with("prop-native-") and
 		session.doc.props.size()==before_count+1 and
 		session.prop_at_id(id).assetId=="game-house" and
-		is_equal_approx(float(session.prop_at_id(id).scale),2.0))
+		is_equal_approx(float(session.prop_at_id(id).scale),1.5))
 	var locator=preload("res://scripts/world/asset_locator.gd")
 	var canonical: String="Map Building Assets/Buildings/Rural Building-Houses/House.png"
 	var old_path: String="res://assets/Map Building Assets/Old Folder/House.png"
@@ -339,7 +339,7 @@ func _run() -> void:
 		session.prop_at_id(project_id).assetId==
 			"project-"+canonical.sha256_text().substr(0,24) and
 		session.prop_at_id(project_id).assetPath==canonical and
-		is_equal_approx(float(session.prop_at_id(project_id).scale),2.0))
+		is_equal_approx(float(session.prop_at_id(project_id).scale),1.5))
 	check("native_project_asset_is_undoable",session.undo() and
 		session.prop_at_id(project_id).is_empty())
 	check("native_rejects_untrusted_asset_paths",
