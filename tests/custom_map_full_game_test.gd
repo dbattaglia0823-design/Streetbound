@@ -29,6 +29,12 @@ func _run() -> void:
 		road(0,"East West",[[100,500],[1100,500]]),
 		road(1,"North South",[[500,100],[500,900]]),
 		road(2,"T Branch",[[840,500],[840,780]])]
+	# Overlapping and distant authored polygons exercise the real surface
+	# broad phase without changing the source-order grip semantics.
+	doc["regions"]=[
+		{"id":"region-perf-water","biome":"lake","points":[{"x":30,"y":30},{"x":170,"y":30},{"x":170,"y":170},{"x":30,"y":170}]},
+		{"id":"region-perf-dirt","biome":"dirt","points":[{"x":75,"y":75},{"x":130,"y":75},{"x":130,"y":130},{"x":75,"y":130}]},
+		{"id":"region-perf-distant","biome":"lake","points":[{"x":1000,"y":800},{"x":1100,"y":800},{"x":1100,"y":900},{"x":1000,"y":900}]}]
 	doc["markers"]=[
 		{"id":"marker-0","type":"player_spawn","name":"Spawn","x":480,"y":500,"rotation":90.0},
 		{"id":"marker-1","type":"mission","name":"Map Mission","x":480,"y":500,
@@ -70,6 +76,12 @@ func _run() -> void:
 	var world: Node=main.ground
 	check("uses_real_morrow_coast_gameplay_world",bool(main.custom_test_drive) and
 		world.initialization_complete and world.data.get("editor_custom_test_drive",false))
+	var nearby_candidates: PackedInt32Array=world._terrain_candidates(Vector2(100,100))
+	check("terrain_broad_phase_excludes_distant_region",nearby_candidates==PackedInt32Array([2,1,0]),nearby_candidates)
+	check("terrain_query_preserves_overlay_priority",world.surface_at(Vector2(100,100)*20).name=="DIRT")
+	check("terrain_query_preserves_underlying_water",world.surface_at(Vector2(45,45)*20).name=="WATER")
+	check("terrain_query_cross_cell_remains_correct",world.surface_at(Vector2(1050,850)*20).name=="WATER")
+	check("terrain_query_reuses_candidate_order",world._terrain_candidates(Vector2(100,100))==nearby_candidates)
 	check("production_baked_intersections_exist",world.data.junctions.size()>=2 and
 		world._junction_polygons.size()==world.data.junctions.size())
 	var visual_junctions:=false
