@@ -2776,9 +2776,18 @@ func _update_traffic_preview() -> void:
 	if gizmos.network==graph and gizmos.network_is_draft==fresh:return
 	gizmos.network=graph
 	gizmos.network_is_draft=fresh
-	gizmos.preview_junctions=traffic_preview.data.get("junctions",[]) if fresh else []
+	gizmos.preview_junctions=traffic_preview.data.get("junctions",[]).duplicate(true) if fresh else []
+	if fresh:
+		# The graph uses dense indices, while the editor uses stable road IDs.
+		var roads: Array=traffic_preview.data.get("roads",[])
+		for junction in gizmos.preview_junctions:
+			for i in junction.roads.size():junction.roads[i]=int(roads[int(junction.roads[i])].id)
+			for arm in junction.approaches:arm.road=int(roads[int(arm.road)].id)
+			for key in ["ramp_road","through_road"]:
+				if junction.has(key):junction[key]=int(roads[int(junction[key])].id)
 	gizmos.preview_network_stamp=hash(authoring.doc.get("roads",[])) if fresh else -1
 	if not map_switcher.custom:_sync_road_preview(authoring.road_preview_source(pending_drag))
+	gizmos.refresh_auto_rails(gizmos.draft_doc,gizmos.draft_initial)
 	gizmos.queue_redraw()
 
 func _update_overview_mask() -> void:
