@@ -63,7 +63,37 @@ func _check_track_gate_following() -> void:
 	check("rotated_grid_preserves_spacing",is_equal_approx(Vector2(rotated.player_start.x,rotated.player_start.y).distance_to(Vector2(rotated.enemy_starts[0].x,rotated.enemy_starts[0].y)),Vector2(prior.player_start.x,prior.player_start.y).distance_to(Vector2(prior.enemy_starts[0].x,prior.enemy_starts[0].y))))
 	check("rotated_grid_heading_follows_road",is_equal_approx(wrapf(float(rotated.player_start.rotation)-float(prior.player_start.rotation),-180.0,180.0),90.0))
 
+func _check_edge_transforms() -> void:
+	var session:=Session.new()
+	session.doc={"format":"gdt.racing-world","version":2,"customMap":true,"name":"Edge fixture","world":{"width":600,"height":600,"base":"grass"},"roads":[],"regions":[],"props":[],"markers":[],"assets":[]}
+	var a:=session.add_prop("house",Vector2(10,10))
+	var b:=session.add_prop("house",Vector2(30,20))
+	var group: Array[String]=[a,b]
+	for delta in [Vector2(-40,0),Vector2(0,-50),Vector2(0,60),Vector2(30,0)]:
+		var before:=session.doc.duplicate(true)
+		var old:=session.prop_at_id(a).duplicate(true)
+		check("signed_relative_move_"+str(delta),session.transform_group(group,0.0,1.0,delta))
+		var moved:=session.prop_at_id(a)
+		check("signed_relative_coordinates_"+str(delta),Vector2(moved.x,moved.y)==Vector2(old.x,old.y)+delta)
+		check("signed_relative_undo_"+str(delta),session.undo() and session.doc==before)
+		check("signed_relative_redo_"+str(delta),session.redo())
+	var river_session:=Session.new()
+	river_session.doc={"format":"gdt.racing-world","version":2,"customMap":true,"name":"Corner river","world":{"width":600,"height":600,"base":"grass"},"roads":[],"regions":[],"props":[],"markers":[],"assets":[]}
+	var Construction=preload("res://scripts/dev/native_city_construction.gd")
+	var route: Array[Vector2]=[Vector2(-80,150),Vector2(55,55),Vector2(150,-80)]
+	var plan: Dictionary=Construction.plan_river(river_session.doc,route,24.0,8.0,2.0)
+	check("corner_river_can_enter_and_exit_map",not plan.has("error"))
+	if not plan.has("error"):
+		check("corner_river_source_commits",river_session.apply_construction(plan).size()==2)
+		var outside:=false
+		for region in river_session.doc.regions:
+			for point in region.points:
+				if point.x<0 or point.y<0:outside=true
+		check("river_preserves_off_map_vertices",outside)
+		check("river_reopens_without_boundary_error",river_session._valid_source(river_session.doc))
+
 func _run() -> void:
+	_check_edge_transforms()
 	_check_track_gate_following()
 	_check_rounded_junctions()
 	var MarkerRules=preload("res://scripts/world/authored_marker_rules.gd")
