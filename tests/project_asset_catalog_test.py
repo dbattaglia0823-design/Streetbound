@@ -69,6 +69,13 @@ class ProjectAssetTests(unittest.TestCase):
                 self.assertEqual(vehicle['asset_path'],relative)
                 self.assertEqual(vehicle['editor_draw_order'],3)
                 self.assertEqual(lot['size'],[114,28])
+                self.assertEqual(lot['stall_direction'],'auto')
+                doc['props'][1]['stallDirection']='horizontal'
+                self.assertEqual(_authoring_props(doc)[1]['stall_direction'],'horizontal')
+                doc['props'][1]['stallDirection']='invalid'
+                with self.assertRaisesRegex(ValueError,'Invalid parking stall direction'):
+                    _authoring_props(doc)
+                doc['props'][1]['stallDirection']='vertical'
                 self.assertFalse(lot['solid'])
                 self.assertTrue(lot['editor_clip_pavement'])
                 self.assertEqual(lot['editor_draw_order'],-2)
