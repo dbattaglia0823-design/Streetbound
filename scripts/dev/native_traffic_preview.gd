@@ -362,7 +362,9 @@ static func _junctions(roads: Array) -> Array:
 		if not merge.is_empty():
 			control="merge"
 			for arm in arms:arm.control="yield" if int(arm.road)==int(merge.ramp_road) else "none"
-		var junction: Dictionary={"p":[center.x,center.y],"roads":event.roads.keys(),"approaches":arms,
+		var radius:=0.0
+		for raw in polygon:radius=maxf(radius,center.distance_to(_point(raw)))
+		var junction: Dictionary={"p":[center.x,center.y],"radius":radius,"road_layer":event.layer,"roads":event.roads.keys(),"approaches":arms,
 			"polygon":polygon,"control":control,"kind":"lane_transition" if lane_transition else "merge" if not merge.is_empty() else "draft","curbs":curbs}
 		if continuous_bend:
 			junction["kind"]="bend"
