@@ -13,7 +13,47 @@ func check(label: String, condition: bool, info: Variant = "") -> void:
 	if not condition:
 		failures.append(label)
 
+func _check_stall_layout() -> void:
+	var access=preload("res://scripts/world/parking_access.gd")
+	var lot: Dictionary={"size":[60.0,40.0],"stall_width":3.0,"stall_direction":"vertical"}
+	var stalls: Array[Dictionary]=access.stall_layout(lot)
+	check("vertical_lot_has_real_stalls",not stalls.is_empty())
+	var sizes_ok:=true
+	var aisle_ok:=false
+	for stall in stalls:
+		var c: PackedVector2Array=stall.corners
+		sizes_ok=sizes_ok and is_equal_approx(c[0].distance_to(c[1]),5.5) and is_equal_approx(c[1].distance_to(c[2]),3.0) and is_zero_approx(c[0].x-c[1].x)
+		for other in stalls:
+			if int(stall.row)==0 and int(other.row)==1 and int(stall.column)==int(other.column):
+				aisle_ok=aisle_ok or is_equal_approx(Vector2(stall.open).distance_to(Vector2(other.open)),6.0)
+	check("stalls_have_full_size_and_face_driving_aisle",sizes_ok and aisle_ok)
+	lot.stall_direction="horizontal"
+	stalls=access.stall_layout(lot)
+	var horizontal_ok:=not stalls.is_empty()
+	for stall in stalls:
+		var c: PackedVector2Array=stall.corners
+		horizontal_ok=horizontal_ok and is_zero_approx(c[0].y-c[1].y)
+	check("horizontal_direction_rotates_stalls_not_lot",horizontal_ok)
+	lot.stall_direction="vertical"
+	lot.road_access={"side":2,"entry":[0.0,-20.0],"outward":[0.0,-1.0],"road":[0.0,-25.0]}
+	stalls=access.stall_layout(lot)
+	var clear:=not stalls.is_empty()
+	for stall in stalls:
+		for corner in stall.corners:
+			clear=clear and absf(corner.x)>=3.99
+	check("entrance_has_clear_cross_aisle",clear)
+	lot.erase("road_access")
+	lot.parking_outline=[[-.5,-.5],[.5,-.5],[.5,0.0],[0.0,0.0],[0.0,.5],[-.5,.5]]
+	stalls=access.stall_layout(lot)
+	var inside:=not stalls.is_empty()
+	for stall in stalls:
+		for corner in stall.corners:inside=inside and access.lot_contains(lot,corner)
+	check("irregular_lot_has_only_complete_stalls",inside)
+	lot={"size":[6.0,6.0]}
+	check("small_lot_does_not_paint_impossible_bays",access.stall_layout(lot).is_empty())
+
 func run() -> void:
+	_check_stall_layout()
 	var main: Node = load("res://scenes/main.tscn").instantiate()
 	root.add_child(main)
 	var world: MorrowCoast = main.ground
