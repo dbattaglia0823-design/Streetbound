@@ -662,6 +662,22 @@ func _draw_draft() -> void:
 			var total := 0.0
 			for i in range(1,line.size()):total+=line[i-1].distance_to(line[i])/PPM
 			for junction in visual_junctions():
+				if bool(junction.get("track_access",false)):
+					for arm in junction.approaches:
+						if int(arm.road)!=numeric_id:continue
+						var station:=float(arm.station)
+						var center:=Vector2(junction.p[0],junction.p[1])*PPM
+						var along:=0.0
+						var nearest:=INF
+						var origin:=0.0
+						for i in range(1,line.size()):
+							var q:=Geometry2D.get_closest_point_to_segment(center,line[i-1],line[i])
+							var d:=q.distance_squared_to(center)
+							if d<nearest:
+								nearest=d
+								origin=along+line[i-1].distance_to(q)/PPM
+							along+=line[i-1].distance_to(line[i])/PPM
+						gaps.append([maxf(0.0,minf(origin,station)-.5),minf(total,maxf(origin,station)+.5)])
 				if not bool(junction.get("continuous_bend",false)):continue
 				for arm in junction.approaches:
 					if int(arm.road)!=numeric_id:continue
@@ -1148,7 +1164,8 @@ func _paint_draft_road_band(order: int, canvas: Node2D) -> void:
 		var road_width: float=entry.width
 		if str(road.get("roadClass",""))=="railway":continue
 		if preload("res://scripts/world/track_kerbs.gd").is_track(road) and str(road.surface) not in ["gravel","dirt"]:
-			preload("res://scripts/world/track_kerbs.gd").paint(canvas,line,road_width)
+			for section in RailClip.parts(line,0.0,entry.rail_gaps):
+				preload("res://scripts/world/track_kerbs.gd").paint(canvas,section.path,road_width,float(section.phase))
 		elif str(road.get("roadClass",""))!="alley" and str(road.surface) not in ["gravel","dirt"]:
 			for section in RailClip.parts(line,0.0,entry.rail_gaps):
 				Roads.paint_lane_lines(canvas,section.path,road,road_width,float(section.phase))
