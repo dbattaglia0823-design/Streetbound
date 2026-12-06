@@ -773,13 +773,24 @@ func _draw_draft() -> void:
 		var unchanged: bool=marker==_original_markers.get(str(marker.id),{})
 		if not unchanged or str(marker.id)==selected_source_id or _visible_point(Vector2(marker.x,marker.y)*PPM):
 			var at := Vector2(float(marker.get("x",0)),float(marker.get("y",0)))*PPM
-			if str(marker.id)==str(drag_preview.get("id","")):at+=Vector2(drag_preview.to)-Vector2(drag_preview.from)
+			if str(marker.id)==str(drag_preview.get("id","")) and drag_preview.get("kind","")=="marker":at+=Vector2(drag_preview.to)-Vector2(drag_preview.from)
 			var focused: bool=str(marker.id)==selected_source_id or group_selected_lookup.has(str(marker.id))
 			if focused:
 				if group_selected_lookup.has(str(marker.id)):at+=group_drag_offset
 				var label: String="ARRIVAL" if str(marker.type) in ["contract_dropoff","robbery_target"] else "INTERACT"
-				for radius in MarkerRules.interaction_ranges(marker,draft_doc.get("markers",[])):
-					_interaction_circle(at,radius,label,bool(marker.get("properties",{}).get("enabled",true)))
+				var polygon:=MarkerRules.interaction_polygon(marker)
+				var enabled: bool=bool(marker.get("properties",{}).get("enabled",true))
+				if not polygon.is_empty():
+					var custom: bool=str(marker.get("properties",{}).get("interaction_shape",""))=="custom"
+					for i in polygon.size():
+						polygon[i]=at+polygon[i]*PPM
+					if custom and str(marker.id)==str(drag_preview.get("id","")) and drag_preview.get("kind","")=="marker_area_point":
+						var index:=int(drag_preview.get("index",-1))
+						if index>=0 and index<polygon.size():polygon[index]=Vector2(drag_preview.to)
+					_interaction_polygon(polygon,label,enabled,custom and str(marker.id)==selected_source_id)
+				else:
+					for radius in MarkerRules.interaction_ranges(marker,draft_doc.get("markers",[])):
+						_interaction_circle(at,radius,label,enabled)
 			_draw_marker_symbol(at,5/maxf(.003,zoom_level),Color("#ffe38a") if focused else Color("#ffb653"),str(marker.get("properties",{}).get("editor_shape","circle")))
 	# Forecourt footprints use the same local road-facing frame as the real
 	# pavement. They are preview-only: collision and driving stay baked.
@@ -1314,3 +1325,23 @@ func _rail_portal_at(canvas: CanvasItem,line: PackedVector2Array,fraction: float
 			preload("res://scripts/world/coast_tunnel_terrain.gd").draw_rail_preview_portal(canvas,at,direction if outside_forward else -direction,width*.5,blocked)
 			return
 		remaining-=span
+
+
+func _interaction_polygon(vertices: PackedVector2Array,label: String,enabled: bool,handles: bool) -> void:
+	if vertices.size()<3:return
+	var tint:=Color("#78e2d5") if enabled else Color("#a4a8aa")
+	var u:=1.0/maxf(.003,zoom_level)
+	var valid:=not Geometry2D.triangulate_polygon(vertices).is_empty()
+	if valid:draw_colored_polygon(vertices,Color(tint,.10))
+	else:tint=Color("#ff827a")
+	var outline:=vertices.duplicate()
+	outline.append(vertices[0])
+	draw_polyline(outline,Color(.04,.12,.14,.70),3.8*u,true)
+	draw_polyline(outline,tint,1.6*u,true)
+	var top:=vertices[0]
+	for i in vertices.size():
+		if vertices[i].y<top.y:top=vertices[i]
+		if handles:draw_circle(vertices[i],5.0*u,Color("#ffe3a3") if i==selected_anchor_index else tint)
+	draw_set_transform(top+Vector2(0,-6*u),0,Vector2.ONE*u)
+	draw_string(ThemeDB.fallback_font,Vector2(6,-2),label+(" · CUSTOM" if handles else " · SQUARE"),HORIZONTAL_ALIGNMENT_LEFT,-1,12,tint)
+	draw_set_transform(Vector2.ZERO)
