@@ -91,6 +91,8 @@ func _physics_process(dt: float) -> void:
 		if racer.surface_provider == self and \
 				racer.global_position.distance_to(vehicle.global_position) <= TireTrailSampler.VIEW_DISTANCE_PX:
 			TireTrailSampler.sample(tire_marks,racer,vehicle,self)
+		else:
+			TireTrailSampler.reset_car(tire_marks,racer,vehicle)
 
 func text_at(point: Vector2, text: String, size := 30, color := Color("b1bba8")) -> void:
 	draw_string(ThemeDB.fallback_font, point, text, HORIZONTAL_ALIGNMENT_LEFT, -1, size, color)
