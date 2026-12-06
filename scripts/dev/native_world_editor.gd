@@ -3735,7 +3735,7 @@ func _road_draw_point(point: Vector2,any_surface: bool=false,require_road: bool=
 	for road in authoring.doc.get("roads",[]):
 		if not _workspace_selectable(str(road.id)):continue
 		if not MultiSelect.road_matches_layer(road,road_selection_layer):continue
-		if not any_surface and (str(road.surface) in ["gravel","dirt"])!=(_option_value(road_surface) in ["gravel","dirt"]):continue
+		if not any_surface and (str(road.get("roadClass",""))=="railway")!=(_option_value(road_class)=="railway"):continue
 		var circle:=EditSession.RoadShapes.circle(road.points)
 		if not circle.is_empty():
 			var candidate:=EditSession.RoadShapes.closest_on_circle(circle,point)
