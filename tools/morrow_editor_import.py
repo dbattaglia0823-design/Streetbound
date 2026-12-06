@@ -130,6 +130,7 @@ def _thin_polygon(items, maximum=180, width=BASE_WIDTH, height=BASE_HEIGHT):
 
 
 TERRAIN_OVERHANG_M = 24000.0
+SCENERY_OVERHANG_M = 350.0
 
 
 def _polygon_points(raw, width=BASE_WIDTH, height=BASE_HEIGHT, *, rounded=True):
@@ -223,8 +224,8 @@ def _authoring_props(doc, width=BASE_WIDTH, height=BASE_HEIGHT):
         if any(type(value) not in (int, float) or not math.isfinite(value)
                for value in (x, y, scale, rotation)):
             raise ValueError("Non-finite editor scenery properties")
-        if not 3 <= x <= width-3 or not 3 <= y <= height-3:
-            raise ValueError("Scenery outside safe Morrow Coast bounds")
+        if not -SCENERY_OVERHANG_M <= x <= width + SCENERY_OVERHANG_M or not -SCENERY_OVERHANG_M <= y <= height + SCENERY_OVERHANG_M:
+            raise ValueError("Scenery exceeds the supported 350 m map overhang")
         if not .2 <= scale <= 5 or not -360 <= rotation <= 360:
             raise ValueError("Editor prop scale or rotation out of range")
         game_art = raw.get("assetId", "")
@@ -320,8 +321,8 @@ def _authoring_props(doc, width=BASE_WIDTH, height=BASE_HEIGHT):
                 dx,dy=p[0]*scale*axes[0],p[1]*scale*axes[1]
                 rx=x+dx*math.cos(math.radians(rotation))-dy*math.sin(math.radians(rotation))
                 ry=y+dx*math.sin(math.radians(rotation))+dy*math.cos(math.radians(rotation))
-                if not 0<=rx<=width or not 0<=ry<=height:
-                    raise ValueError('Guardrail extends beyond map bounds')
+                if not -SCENERY_OVERHANG_M<=rx<=width+SCENERY_OVERHANG_M or not -SCENERY_OVERHANG_M<=ry<=height+SCENERY_OVERHANG_M:
+                    raise ValueError('Guardrail exceeds the supported 350 m map overhang')
                 transformed.append((rx,ry))
             if any(math.dist(a,b)<.5 for a,b in zip(transformed,transformed[1:])):
                 raise ValueError('Guardrail path points are too close')
