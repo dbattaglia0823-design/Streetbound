@@ -22,8 +22,10 @@ def junction_fixture(kind='track', surface='ASPHALT', square=False, shallow=Fals
     assert simple_polygon(junction['polygon']), junction
     return junction
 
-assert junction_fixture()['continuous_bend']
-assert junction_fixture(shallow=True)['continuous_bend']
+for mixed in (junction_fixture(), junction_fixture(shallow=True)):
+    assert mixed['track_access']
+    assert not mixed.get('continuous_bend', False)
+    assert all(a['control']==('none' if a['road']==1 else 'yield') for a in mixed['approaches'])
 assert junction_fixture('driveway')['street_access']
 assert junction_fixture('driveway').get('corner_style')!='square'
 assert max(map(len,junction_fixture('driveway')['curbs']))>=13
