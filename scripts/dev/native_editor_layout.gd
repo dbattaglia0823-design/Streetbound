@@ -404,6 +404,9 @@ static func build(e) -> void:
 	e.connection_label=heading(inspector,"")
 	e.connection_label.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
 	e.inspector_marker_shape=e._options(inspector,"Marker symbol",["circle","square","diamond","triangle","cross"])
+	for index in e.inspector_marker_shape.item_count:
+		e.inspector_marker_shape.set_item_text(index,"Symbol: "+e.inspector_marker_shape.get_item_text(index))
+	e.inspector_marker_shape.tooltip_text="Marker icon only. Change the actual interaction area under Tool Settings."
 	e.inspector_marker_shape.item_selected.connect(e._change_marker_shape)
 	e.group_transform_panel=column(inspector)
 	heading(e.group_transform_panel,"GROUP TRANSFORM")
