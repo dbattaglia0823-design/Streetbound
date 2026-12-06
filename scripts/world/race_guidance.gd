@@ -61,18 +61,31 @@ func _draw() -> void:
 		var density: float = maxf(1.0, float(map_view.get_meta("pause_render_density", 1.0)))
 		var clip := Rect2(Vector2.ZERO, size).grow(12.0 * density)
 		var player_station: float = navigation.call("station_at", player.global_position / PPM)
-		for i in range(1, route.size()):
-			var a := _on_map(route[i - 1])
-			var b := _on_map(route[i])
-			if not clip.has_point(a) and not clip.has_point(b):
-				continue
-			var traveled := not bool(navigation.get("closed")) and float(
-				stations[i]) < player_station
-			var color := Color(0.15, 0.48, 0.53, 0.52) if traveled else ROUTE
-			draw_line(a, b, Color(0.02, 0.16, 0.23, 0.98),
-				(6.0 if bool(map_view.get("miniature")) else 5.0) * density, true)
-			draw_line(a, b, color,
-				(3.2 if bool(map_view.get("miniature")) else 2.8) * density, true)
+		# Batch continuous visible runs instead of two draw commands per
+		# one-metre sample. Keep all original visual knots and progress colors.
+		var mini: bool=bool(map_view.get("miniature"))
+		var outer_width: float=(6.0 if mini else 5.0)*density
+		var inner_width: float=(3.2 if mini else 2.8)*density
+		var run:=PackedVector2Array()
+		var run_traveled:=false
+		var previous:=_on_map(route[0])
+		for i in range(1,route.size()):
+			var next:=_on_map(route[i])
+			var bounds:=Rect2(previous,Vector2.ZERO).expand(next)
+			var traveled: bool=not bool(navigation.get("closed")) and stations[i]<player_station
+			if not clip.intersects(bounds,true):
+				_draw_map_run(run,run_traveled,outer_width,inner_width)
+				run.clear()
+			else:
+				if not run.is_empty() and traveled!=run_traveled:
+					_draw_map_run(run,run_traveled,outer_width,inner_width)
+					run.clear()
+				if run.is_empty():
+					run.append(previous)
+					run_traveled=traveled
+				run.append(next)
+			previous=next
+		_draw_map_run(run,run_traveled,outer_width,inner_width)
 		# Small markers identify the actual start/finish, not nearest road.
 		var original_route: PackedVector2Array=navigation.get("points_m")
 		var start := _on_map(original_route[0])
@@ -95,12 +108,30 @@ func _draw() -> void:
 		_append_world_span(route,stations,0.0,stop-length,length,points,progress)
 	if points.size()<2:return
 	draw_polyline(points,Color(0.02,0.12,0.14,.70),12.0,true)
+	# Group adjacent segments with the same braking state. The dense rounded
+	# path stays intact; draw commands now scale with color transitions.
+	var run:=PackedVector2Array([points[0]])
+	var stage: int=navigation.call("braking_state",progress[1],speed)
 	for i in range(1,points.size()):
-		var stage: int=navigation.call("braking_state",progress[i],speed)
-		var color:=SAFE if stage==0 else (PREPARE if stage==1 else BRAKE)
-		draw_line(points[i-1],points[i],color,6.0,true)
-		draw_circle(points[i-1],3.0,color)
-	draw_circle(points[-1],3.0,SAFE if int(navigation.call("braking_state",progress[-1],speed))==0 else (PREPARE if int(navigation.call("braking_state",progress[-1],speed))==1 else BRAKE))
+		var next_stage: int=navigation.call("braking_state",progress[i],speed)
+		if next_stage!=stage:
+			_draw_world_run(run,stage)
+			run=PackedVector2Array([points[i-1]])
+			stage=next_stage
+		run.append(points[i])
+	_draw_world_run(run,stage)
+
+func _draw_map_run(run: PackedVector2Array,traveled: bool,outer_width: float,inner_width: float) -> void:
+	if run.size()<2:return
+	draw_polyline(run,Color(0.02,0.16,0.23,0.98),outer_width,true)
+	draw_polyline(run,Color(0.15,0.48,0.53,0.52) if traveled else ROUTE,inner_width,true)
+
+func _draw_world_run(run: PackedVector2Array,stage: int) -> void:
+	if run.size()<2:return
+	var color:=SAFE if stage==0 else (PREPARE if stage==1 else BRAKE)
+	draw_polyline(run,color,6.0,true)
+	draw_circle(run[0],3.0,color)
+	draw_circle(run[-1],3.0,color)
 
 func _span_index(stations: PackedFloat64Array, at: float) -> int:
 	var low:=0
