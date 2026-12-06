@@ -412,7 +412,7 @@ func _run() -> void:
 		id.begins_with("prop-native-") and
 		session.doc.props.size()==before_count+1 and
 		session.prop_at_id(id).assetId=="game-house" and
-		is_equal_approx(float(session.prop_at_id(id).scale),1.5))
+		is_equal_approx(float(session.prop_at_id(id).scale),Session.DEFAULT_ASSET_SCALE))
 	var locator=preload("res://scripts/world/asset_locator.gd")
 	var canonical: String="Map Building Assets/Buildings/Rural Building-Houses/House.png"
 	var old_path: String="res://assets/Map Building Assets/Old Folder/House.png"
@@ -426,7 +426,7 @@ func _run() -> void:
 		session.prop_at_id(project_id).assetId==
 			"project-"+canonical.sha256_text().substr(0,24) and
 		session.prop_at_id(project_id).assetPath==canonical and
-		is_equal_approx(float(session.prop_at_id(project_id).scale),1.5))
+		is_equal_approx(float(session.prop_at_id(project_id).scale),Session.DEFAULT_ASSET_SCALE))
 	check("native_project_asset_is_undoable",session.undo() and
 		session.prop_at_id(project_id).is_empty())
 	check("native_rejects_untrusted_asset_paths",
@@ -440,7 +440,7 @@ func _run() -> void:
 		session.rotate_prop(id,15) and
 		session.resize_prop(id,1.15) and
 		absf(float(session.prop_at_id(id).rotation)-15)<0.01 and
-		absf(float(session.prop_at_id(id).scale)-2.30)<0.01)
+		absf(float(session.prop_at_id(id).scale)-Session.DEFAULT_ASSET_SCALE*1.15)<0.01)
 	check("authored_asset_deletion_undo_and_redo",
 		session.delete_prop(id) and session.prop_at_id(id).is_empty() and
 		session.undo() and not session.prop_at_id(id).is_empty() and
