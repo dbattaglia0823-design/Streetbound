@@ -286,7 +286,12 @@ def build_junctions(roads,nodes,segments,grid,allow_footprint_joins=False):
                 if gap<.12 and join_layer(seg['road'],p)==layer:
                     ids.add(seg['road'])
                     continue
-                if not allow_footprint_joins or layer is None or 'elevation' in road or 'elevation' in other:continue
+                if layer is None or 'elevation' in road or 'elevation' in other:continue
+                if not allow_footprint_joins:
+                    # Production maps use a conservative end-to-end tolerance;
+                    # do not join parallel roads merely because shoulders touch.
+                    q=[seg['a'][k]+t*(seg['b'][k]-seg['a'][k]) for k in (0,1)]
+                    if gap>min(4.0,min(road['width'],other['width'])*.25) or min(distance(q,other['points'][0]),distance(q,other['points'][-1]))>.12:continue
                 if (road['surface'] in ('DIRT','GRAVEL')) != (other['surface'] in ('DIRT','GRAVEL')):continue
                 if gap>road['width']*.5+other['width']*.5:continue
                 q=[seg['a'][k]+t*(seg['b'][k]-seg['a'][k]) for k in (0,1)]
@@ -335,7 +340,7 @@ def build_junctions(roads,nodes,segments,grid,allow_footprint_joins=False):
         if len(arms)<2:continue
         dot=sum(arms[0]['direction'][k]*arms[1]['direction'][k] for k in (0,1))
         minor=not merge and (alley_access or (any(is_street(roads[a['road']]) for a in arms) and any(not is_street(roads[a['road']]) for a in arms)))
-        square=minor or any(roads[a['road']].get('junctionStyle')=='square' or
+        square=any(roads[a['road']].get('junctionStyle')=='square' or
             (abs(a['origin_station']-(roads[a['road']]['_stations'][-1] if a['side']==-1 else 0))<.15
              and endpoint_mode(roads[a['road']],a['side']==-1)=='square') for a in arms)
         # A lane change is a continuation, not a controlled intersection.
@@ -353,12 +358,12 @@ def build_junctions(roads,nodes,segments,grid,allow_footprint_joins=False):
                     and roads[a['road']]['surface'] in ('ASPHALT','CONCRETE') for a in arms)
             and max(2,roads[arms[0]['road']].get('lanes',2))!=max(2,roads[arms[1]['road']].get('lanes',2)))
         lane_transition=lane_transition or tunnel_continuation
-        continuous_bend=(end_join and len(arms)==2 and -.94<=dot<=.45 and not minor and not merge and not square and e['layer']==0
+        continuous_bend=(end_join and len(arms)==2 and -.9995<=dot<=.45 and not minor and not merge and not square and e['layer']==0
             and all(flat_surface(roads[a['road']]) and roads[a['road']]['surface'] in ('ASPHALT','CONCRETE') for a in arms)
             and roads[arms[0]['road']]['lanes']==roads[arms[1]['road']]['lanes']
             and abs(arms[0]['width']-arms[1]['width'])<.1
             and min(a['available'] for a in arms)>=max(a['width'] for a in arms)*1.15)
-        if len(arms)==2 and dot<-.94 and abs(arms[0]['width']-arms[1]['width'])<.1 and not lane_transition and not minor:
+        if len(arms)==2 and dot<-.9995 and abs(arms[0]['width']-arms[1]['width'])<.1 and not lane_transition and not minor:
             if distance(sample(roads[arms[0]['road']],arms[0]['origin_station']),sample(roads[arms[1]['road']],arms[1]['origin_station']))<.12:
                 continue  # genuinely coincident straight ends need no patch
         common_bend_cap=min((min(a['available']*.70,roads[a['road']]['_stations'][-1]*.46) for a in arms),default=0.0) if continuous_bend else 0.0
@@ -443,8 +448,9 @@ def build_junctions(roads,nodes,segments,grid,allow_footprint_joins=False):
                 if square:
                     corner=[start,handle,end]
                 else:
-                    for step in range(9):
-                        t=step/8
+                    steps=max(12,min(48,math.ceil((distance(start,handle)+distance(handle,end))/1.0)))
+                    for step in range(steps+1):
+                        t=step/steps
                         corner.append([(1-t)**2*start[k]+2*t*(1-t)*handle[k]+t*t*end[k] for k in (0,1)])
             else:corner=[start,end]
             polygon.extend(corner)
