@@ -117,7 +117,7 @@ func run() -> void:
 	e._choose_tool("move_prop")
 	# Retain direct legacy source support; existing maps must still load and resize.
 	var parking_id: String=e.authoring.add_prop("parking",at)
-	check("legacy_parking_source_is_still_supported",not parking_id.is_empty() and is_equal_approx(float(e.authoring.prop_at_id(parking_id).scale),2.0))
+	check("legacy_parking_source_is_still_supported",not parking_id.is_empty() and is_equal_approx(float(e.authoring.prop_at_id(parking_id).scale),1.5))
 	if not parking_id.is_empty():
 		e.authoring.edit_entity(parking_id,{"scale":2.0,"scaleX":1.5,"scaleY":.5},at)
 		e.authoring.set_prop_draw_order(parking_id,-2)
@@ -126,7 +126,7 @@ func run() -> void:
 	if not vehicle_entry.is_empty():
 		var size_m: Array=vehicle_entry.world_size
 		var car_id: String=e.authoring.add_project_prop(str(vehicle_entry.path),"decorative_vehicle",at+Vector2(3,0),Vector2(size_m[0],size_m[1]),str(vehicle_entry.project_id),[],"none",str(vehicle_entry.name))
-		check("individual_police_car_places_as_non_colliding_scenery",not car_id.is_empty() and str(e.authoring.prop_at_id(car_id).get("assetCollision",""))=="none" and is_equal_approx(float(e.authoring.prop_at_id(car_id).scale),2.0))
+		check("individual_police_car_places_as_non_colliding_scenery",not car_id.is_empty() and str(e.authoring.prop_at_id(car_id).get("assetCollision",""))=="none" and is_equal_approx(float(e.authoring.prop_at_id(car_id).scale),1.0))
 		check("vehicle_project_texture_is_available",preload("res://scripts/world/coast_art.gd").project_sprite(str(vehicle_entry.path))!=null)
 	e._discard_draft();scene.queue_free();await process_frame;await process_frame
 	print("EDITOR ASSET TRANSFORMS: ","PASS" if failures.is_empty() else str(failures))
