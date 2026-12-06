@@ -951,6 +951,9 @@ func _draw_draft_junctions(shoulder: bool, canvas: Node2D) -> void:
 				canvas.draw_colored_polygon(polygon,Roads.PREVIEW_PAVEMENT)
 				Roads.paint_lane_lines(canvas,bend,main,width)
 			continue
+		if bool(junction.get("track_access",false)):
+			if not shoulder:canvas.draw_colored_polygon(polygon,Roads.PREVIEW_PAVEMENT)
+			continue
 		if shoulder:
 			for outline in Geometry2D.offset_polygon(polygon,PPM*1.5,Geometry2D.JOIN_ROUND):
 				canvas.draw_colored_polygon(outline,Color("#ccc4ab"))
