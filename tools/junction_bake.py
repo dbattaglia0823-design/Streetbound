@@ -330,7 +330,8 @@ def build_junctions(roads,nodes,segments,grid,allow_footprint_joins=False):
                 out=unit(sample(road,station),sample(road,station+side*min(5,available)))
                 arms.append(dict(road=road_id,side=side,origin_station=station,
                                  direction=out,available=available,width=road['width']))
-        merge=None if alley_access else ramp_merge(roads,arms)
+        track_access=any(roads[i]['kind']=='track' for i in ids) and any(roads[i]['kind']!='track' for i in ids)
+        merge=None if alley_access or track_access else ramp_merge(roads,arms)
         if merge:merged_ramps.add((merge['ramp_road'],merge['ramp_side']==-1))
         # Coincident route pieces describe one physical approach.
         unique=[]
@@ -339,7 +340,7 @@ def build_junctions(roads,nodes,segments,grid,allow_footprint_joins=False):
         arms=unique
         if len(arms)<2:continue
         dot=sum(arms[0]['direction'][k]*arms[1]['direction'][k] for k in (0,1))
-        minor=not merge and (alley_access or (any(is_street(roads[a['road']]) for a in arms) and any(not is_street(roads[a['road']]) for a in arms)))
+        minor=not track_access and not merge and (alley_access or (any(is_street(roads[a['road']]) for a in arms) and any(not is_street(roads[a['road']]) for a in arms)))
         square=any(roads[a['road']].get('junctionStyle')=='square' or
             (abs(a['origin_station']-(roads[a['road']]['_stations'][-1] if a['side']==-1 else 0))<.15
              and endpoint_mode(roads[a['road']],a['side']==-1)=='square') for a in arms)
@@ -358,7 +359,7 @@ def build_junctions(roads,nodes,segments,grid,allow_footprint_joins=False):
                     and roads[a['road']]['surface'] in ('ASPHALT','CONCRETE') for a in arms)
             and max(2,roads[arms[0]['road']].get('lanes',2))!=max(2,roads[arms[1]['road']].get('lanes',2)))
         lane_transition=lane_transition or tunnel_continuation
-        continuous_bend=(end_join and len(arms)==2 and -.9995<=dot<=.45 and not minor and not merge and not square and e['layer']==0
+        continuous_bend=(not track_access and end_join and len(arms)==2 and -.9995<=dot<=.45 and not minor and not merge and not square and e['layer']==0
             and all(flat_surface(roads[a['road']]) and roads[a['road']]['surface'] in ('ASPHALT','CONCRETE') for a in arms)
             and roads[arms[0]['road']]['lanes']==roads[arms[1]['road']]['lanes']
             and abs(arms[0]['width']-arms[1]['width'])<.1
@@ -396,7 +397,10 @@ def build_junctions(roads,nodes,segments,grid,allow_footprint_joins=False):
         ranks=[PRIORITY[roads[a['road']]['kind']] for a in arms]
         roundabout=any(roads[a['road']]['name']=='Civic Roundabout' for a in arms)
         control='none'
-        if lane_transition:
+        if track_access:
+            control='priority'
+            for arm in arms:arm['control']='none' if roads[arm['road']]['kind']=='track' else 'yield'
+        elif lane_transition:
             control='lane_transition'
         elif merge:
             control='merge'
@@ -514,6 +518,7 @@ def build_junctions(roads,nodes,segments,grid,allow_footprint_joins=False):
         radius=max(distance(center,p) for p in polygon)+2
         junction=dict(p=center,roads=ids,approaches=arms,polygon=polygon,curbs=curbs,
                       radius=radius,control=control,kind='lane_transition' if lane_transition else 'merge' if merge else ('crossroads' if len(arms)>=4 else ('t_junction' if len(arms)==3 else 'bend')),**(merge or {}))
+        if track_access:junction['track_access']=True
         if continuous_bend:junction['continuous_bend']=True; junction['bend_path']=bend_path
         if tunnel_continuation:junction['tunnel_continuation']=True
         if minor:junction['street_access']=True
