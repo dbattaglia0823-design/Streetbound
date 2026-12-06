@@ -180,6 +180,8 @@ func _run() -> void:
 	for key in menu.GRAPHICS_DEFAULTS:saved_graphics[key]=menu.settings_store.get_setting(key)
 	menu._select_graphics_preset(3)
 	check("performance_preset_changes_only_runtime_options",Engine.max_fps==60 and Engine.physics_ticks_per_second==120 and not main.ground.scenery_shadows and main.ground.get_node("AmbientTraffic").user_density_factor==.75)
+	menu._select_graphics_preset(4)
+	check("high_refresh_preserves_full_quality_and_physics",Engine.max_fps==0 and Engine.physics_ticks_per_second==120 and main.ground.scenery_shadows and main.ground.get_node("AmbientTraffic").user_density_factor==1.0 and not bool(menu.settings_store.get_setting("vsync")) and int(menu.settings_store.get_setting("minimap_fps"))==30)
 	for key in saved_graphics:menu.settings_store.set_setting(key,saved_graphics[key])
 	menu._apply_graphics_settings()
 	menu.back_to_pause()
