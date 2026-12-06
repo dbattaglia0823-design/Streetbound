@@ -12,7 +12,26 @@ func check(label: String, valid: bool) -> void:
 	if not valid:
 		errors.append(label)
 
+func _check_rounded_junctions() -> void:
+	var Preview=preload("res://scripts/dev/native_traffic_preview.gd")
+	var roads: Array=[
+		{"id":0,"name":"Main road","kind":"local","width":12.0,"lanes":2,"surface":"ASPHALT","points":[[0,0],[100,0]]},
+		{"id":1,"name":"Track road","kind":"track","width":12.0,"lanes":2,"surface":"ASPHALT","points":[[100,0],[100,100]]}
+	]
+	var joins: Array=Preview._junctions(roads)
+	check("track_road_preview_has_rounded_bend",joins.size()==1 and bool(joins[0].get("continuous_bend",false)))
+	roads[1]["junctionStyle"]="square"
+	joins=Preview._junctions(roads)
+	check("explicit_square_junction_remains_available",joins.size()==1 and str(joins[0].get("corner_style",""))=="square" and not bool(joins[0].get("continuous_bend",false)))
+	roads[1].erase("junctionStyle")
+	roads[1]["kind"]="driveway"
+	joins=Preview._junctions(roads)
+	check("access_road_preview_keeps_priority_and_rounded_curbs",joins.size()==1 and bool(joins[0].get("street_access",false)) and str(joins[0].get("control",""))=="priority" and not joins[0].get("curbs",[]).is_empty())
+	roads[1]["elevation"]={"start_layer":1,"end_layer":1}
+	check("different_road_decks_do_not_connect_in_preview",Preview._junctions(roads).is_empty())
+
 func _run() -> void:
+	_check_rounded_junctions()
 	var MarkerRules=preload("res://scripts/world/authored_marker_rules.gd")
 	var Gizmos=preload("res://scripts/dev/native_world_editor_gizmos.gd")
 	check("marker_default_interaction_radius",MarkerRules.interaction_ranges({"type":"fuel"},[])==[12.0])
