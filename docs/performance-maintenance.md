@@ -72,3 +72,35 @@ vehicle assets, and deterministic navigation.
 - Browser rendering reuses an immutable-road-array plan (road ID index, bounds and draw-order groups), shares path/unchanged-road decisions within each draw, and clips offscreen junction fixture artwork. New road arrays invalidate the plan naturally; undo can reuse a previous plan. No geometry or visual resolution is reduced.
 - Traffic junction reservations are pruned in a single agent pass when claims exist; the same live connector and recovery checks apply. Physics frequency and priority rules are unchanged.
 - The 4.6.3 editor regression has two isolated parallel shards with the original aggregate gate requiring both. See TESTING.md. Actual GPU/FPS and CI wall-clock deltas are not measured yet.
+
+
+## 144 FPS target — first follow-up pass
+
+Target render budget: **6.94 ms** (144 Hz). Physics remains 120 Hz.
+The F7 overlay and existing performance benchmark now evaluate this budget.
+Choose Settings > Graphics > **144+ FPS (full detail)** for uncapped rendering,
+VSync disabled, a 30 Hz minimap, full solo traffic density, rain effects and
+scenery shadows. Existing presets and saved preferences are not migrated.
+
+- Custom-map terrain surface queries use a bounded 256-cell cache of
+  candidate indices from the original polygon bounds, in descending source
+  order. Exact point-in-polygon checks and surface priority are unchanged.
+  No terrain geometry or collision precision is discarded.
+- The offscreen traffic HUD builds one agent lookup per discovery scan and
+  filters visible/out-of-range vehicles before forecasting. Tracked targets
+  keep live speed and distance checks. The font scale is cached.
+- Race guidance batches continuous visible route runs on the map and
+  consecutive braking-color runs in the world. The metre-spaced display
+  geometry, braking samples and AI course are retained.
+
+The display benchmark removes FPS/VSync caps in its isolated process.
+Run `godot --path . --script res://tests/game_performance_benchmark.gd`
+with a real display and representative graphics settings. A scenario's
+`meets_144_target` reports average >= 144 FPS and p95 <= 6.94 ms; headless
+results set that field to null. Also inspect 1% low FPS and frame-budget
+coverage; average FPS alone does not establish a locked minimum. The
+benchmark's current initial-neighborhood and wet-throttle scenarios are
+not comprehensive dense-city, racing, pursuit or Map Builder workloads.
+No target-device FPS measurement or completed CI validation is claimed
+for this pass. Regression coverage includes the existing race guidance,
+traffic awareness, custom map and graphics settings tests.
