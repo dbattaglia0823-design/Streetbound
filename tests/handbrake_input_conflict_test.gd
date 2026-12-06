@@ -85,6 +85,42 @@ func run() -> void:
 		check(vehicle_id + "_brake_only_reverse_still_works",
 			car.reversing and car.longitudinal_speed < -0.5,
 			[car.reversing,car.longitudinal_speed])
+	# Compare the two drivetrain behaviors using actual catalog cars.
+	car.config=Catalog.make_configuration(Catalog.find_by_id("mclaren-570s"))
+	car.transmission.reset(car.config)
+	var Controller=preload("res://scripts/vehicle/vehicle_controller.gd")
+	var support: float=Controller.rwd_corner_support(22.0,.55,.45,0.0,false,deg_to_rad(12.0),.85)
+	check("rwd_normal_corner_has_stability_reserve",support>.7,support)
+	check("rwd_handbrake_drift_bypasses_stability_reserve",Controller.rwd_corner_support(22.0,.8,1.0,1.0,true,0.0,.85)==0.0,0)
+	for side in [-1.0,1.0]:
+		fresh(22.0)
+		var peak_slip:=0.0
+		for tick in 180:
+			await physics_frame
+			car.step_vehicle(1.0/120.0,Vector4(.45,0,.55*side,0))
+			peak_slip=maxf(peak_slip,absf(car.slip_angle))
+		check("rwd_ordinary_corner_avoids_deep_slide_"+str(side),peak_slip<deg_to_rad(30.0) and car.rotation*side>.05 and car.linear_velocity.length()>8.0,[rad_to_deg(peak_slip),car.rotation,car.linear_velocity.length()])
+	car.config=Catalog.make_configuration(Catalog.find_by_id("cadillac-escalade"))
+	car.transmission.reset(car.config)
+	fresh(16.0)
+	# Directly exercise entry and hysteresis, then use the real physics step
+	# to verify that lifting the throttle clears the slide state.
+	car.longitudinal_speed=16.0
+	car.surface="ASPHALT"
+	car.surface_grip=1.0
+	for tick in 36:
+		car._update_awd_power_slide(1.0/120.0,16.0,.9,1.0,0.0)
+	var armed: float=car.awd_power_slide
+	check("awd_throttle_turn_arms_power_slide_without_handbrake",armed>.2,armed)
+	car.slip_angle=deg_to_rad(-18.0)
+	for tick in 24:
+		car._update_awd_power_slide(1.0/120.0,16.0,-.4,.8,0.0)
+	check("awd_countersteer_and_throttle_retain_slide",car.awd_power_slide>.15,car.awd_power_slide)
+	await drive(.9,Vector4.ZERO)
+	check("awd_lift_recovers_slide_contact",car.awd_power_slide<.01 and car.linear_velocity.is_finite(),car.awd_power_slide)
+	fresh(16.0)
+	await drive(.5,Vector4(1,0,0,0))
+	check("awd_straight_throttle_does_not_arm_slide",car.awd_power_slide==0.0,car.awd_power_slide)
 	print("HANDBRAKE INPUT PHYSICS: ",
 		"PASS" if failures.is_empty() else "FAIL " + str(failures))
 	quit(0 if failures.is_empty() else 1)
