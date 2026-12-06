@@ -244,6 +244,7 @@ func _refresh_preview_scenery() -> void:
 		if kind=="lot":
 			instance["editor_clip_pavement"]=true
 			instance["stall_width"]=float(prop.get("stallWidth",3.0))
+			instance["stall_direction"]=str(prop.get("stallDirection","auto"))
 			instance["entrance_width"]=float(prop.get("entranceWidth",8.0))
 			if prop.has("parkingOutline"):
 				instance["parking_outline"]=prop.parkingOutline
