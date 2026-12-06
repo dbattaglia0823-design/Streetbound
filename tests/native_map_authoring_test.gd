@@ -60,7 +60,30 @@ func _run() -> void:
 	check("group_transform_is_atomic",transform_session.transform_group(group,90.0,1.5,Vector2(5,10)))
 	var first: Dictionary=transform_session.prop_at_id(first_id)
 	var second: Dictionary=transform_session.prop_at_id(second_id)
-	check("group_rotation_and_scale_preserve_relative_layout",Vector2(first.x,first.y).is_equal_approx(Vector2(415,395)) and Vector2(second.x,second.y).is_equal_approx(Vector2(415,425)) and is_equal_approx(float(first.rotation),90.0) and is_equal_approx(float(second.scale),3.0))
+	check("group_rotation_and_scale_preserve_relative_layout",Vector2(first.x,first.y).is_equal_approx(Vector2(415,395)) and Vector2(second.x,second.y).is_equal_approx(Vector2(415,425)) and is_equal_approx(float(first.rotation),90.0) and is_equal_approx(float(second.scale),Session.DEFAULT_ASSET_SCALE*1.5))
+	# Absolute transforms must not move the group around its shared center.
+	var old_first:=Vector2(first.x,first.y)
+	var old_second:=Vector2(second.x,second.y)
+	check("different_asset_values_before_absolute_edit",transform_session.bulk_properties([first_id],"props",{"rotation":15.0,"scale":.75,"scaleX":.8}))
+	var absolute_before: String=JSON.stringify(transform_session.doc)
+	check("absolute_group_assigns_exact_values",transform_session.absolute_group_transform(group,{"rotation":45.0,"scale":1.25,"scaleX":1.1,"scaleY":.9}))
+	for id in group:
+		var prop: Dictionary=transform_session.prop_at_id(id)
+		check("absolute_fields_"+id,is_equal_approx(float(prop.rotation),45.0) and is_equal_approx(float(prop.scale),1.25) and is_equal_approx(float(prop.scaleX),1.1) and is_equal_approx(float(prop.scaleY),.9))
+	check("absolute_transform_preserves_group_centers",Vector2(transform_session.prop_at_id(first_id).x,transform_session.prop_at_id(first_id).y)==old_first and Vector2(transform_session.prop_at_id(second_id).x,transform_session.prop_at_id(second_id).y)==old_second)
+	check("absolute_group_is_one_undo_step",transform_session.undo() and JSON.stringify(transform_session.doc)==absolute_before)
+	check("absolute_group_redo",transform_session.redo() and is_equal_approx(float(transform_session.prop_at_id(first_id).scale),1.25))
+	# Match differently sized artwork in metres, without changing base artwork.
+	var shop_id:=transform_session.add_prop("shop",Vector2(450,400))
+	var dimension_group: Array[String]=[first_id,shop_id]
+	check("absolute_dimensions_apply_to_different_assets",transform_session.absolute_group_transform(dimension_group,{"width_m":20.0,"depth_m":25.0}))
+	for id in dimension_group:
+		var prop: Dictionary=transform_session.prop_at_id(id)
+		var extent: Vector2=Session.prop_base_size_m(prop)*float(prop.scale)*Vector2(float(prop.scaleX),float(prop.scaleY))
+		check("absolute_dimensions_exact_"+id,extent.is_equal_approx(Vector2(20,25)))
+	var before_invalid: String=JSON.stringify(transform_session.doc)
+	check("absolute_invalid_dimensions_reject_whole_edit",not transform_session.absolute_group_transform(dimension_group,{"width_m":10000.0}) and JSON.stringify(transform_session.doc)==before_invalid)
+	check("absolute_conflicting_fields_rejected",not transform_session.absolute_group_transform(dimension_group,{"width_m":20.0,"scaleX":2.0}))
 	check("individual_building_snap_preference",transform_session.edit_entity(first_id,{"buildingSnap":false},Vector2(first.x,first.y)) and not transform_session.prop_at_id(first_id).buildingSnap)
 	var rectangle_id:=transform_session.add_parking_lot([Vector2(50,50),Vector2(110,90)])
 	var lot: Dictionary=transform_session.prop_at_id(rectangle_id)
