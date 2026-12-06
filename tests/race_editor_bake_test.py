@@ -26,7 +26,13 @@ with tempfile.TemporaryDirectory(prefix='streetbound-race-') as tmp:
     assert any(m.get('race',{}).get('id')==expected['id'] for m in baked['editor_markers'])
     (ROOT/'.runtime/race-editor-test/baked-races.json').write_text(json.dumps(baked['editor_races']))
     print('RACE EDITOR BAKE: PASS (race title, circuit, laps, checkpoints and game archive)')
-for patch in [{'points':[{'x':0,'y':0}]},{'laps':1.5},{'checkpoint_radius':float('nan')},
+# Godot reload represents JSON whole numbers as floating point.
+reloaded=json.loads(json.dumps(doc),parse_int=float)
+reloaded_races=authored_races(reloaded,doc['world']['width'],doc['world']['height'])
+assert reloaded_races==authored_races(doc,doc['world']['width'],doc['world']['height'])
+assert type(reloaded_races[0]['required_player_level']) is int
+print('RACE RELOAD INTEGRAL PROGRESSION: PASS')
+for patch in [{'required_player_level':True},{'required_player_level':'1'},{'points':[{'x':0,'y':0}]},{'laps':1.5},{'checkpoint_radius':float('nan')},
               {'mode':'invalid'},{'opponent_pool':['nonexistent-car']},
               {'opponent_pool':['audi-rs3','audi-rs3']},{'reward_cash':-1},
               {'reward_player_xp':100001},{'reward_car_xp':1.5},
