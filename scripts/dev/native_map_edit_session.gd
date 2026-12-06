@@ -657,6 +657,7 @@ func move_race_point(identity: String,index: int,destination: Vector2) -> bool:
 	for race in next.get("races",[]):
 		if str(race.id)!=identity:continue
 		if index<0 or index>=race.points.size():return false
+		if index==0:shift_race_grid(race,destination-Vector2(race.points[index].x,race.points[index].y))
 		race.points[index].x=destination.x;race.points[index].y=destination.y;return _commit(next)
 	return false
 
@@ -723,6 +724,140 @@ func _same_network(first: Dictionary, second: Dictionary) -> bool:
 	# road connection; rail tracks remain a separate transport network.
 	return (first.get("roadClass","")=="railway")== (second.get("roadClass","")=="railway")
 
+## Track gates are authored in world metres, but road edits carry them using
+## the old road station and signed lateral offset. Resolve ownership against
+## all old roads, not only the moved ones, so a nearby untouched road wins.
+static func _gate_road_path(road: Dictionary) -> Dictionary:
+	var path:=road_path(road)
+	var stations:=PackedFloat64Array([0.0])
+	if path.size()<2:return {}
+	var bounds:=Rect2(path[0],Vector2.ZERO)
+	for i in range(1,path.size()):
+		stations.append(stations[-1]+path[i-1].distance_to(path[i]))
+		bounds=bounds.expand(path[i])
+	if stations[-1]<.001:return {}
+	return {"path":path,"stations":stations,"length":stations[-1],"bounds":bounds.grow(float(road.get("width",10))*.5+.75),"road":road}
+
+static func _gate_attachment(at: Vector2,layer: int,paths: Array[Dictionary]) -> Dictionary:
+	var best:=INF
+	var result: Dictionary={}
+	for entry in paths:
+		var bounds: Rect2=entry.bounds
+		if not bounds.has_point(at):continue
+		var path: PackedVector2Array=entry.path
+		var stations: PackedFloat64Array=entry.stations
+		var road: Dictionary=entry.road
+		var half:=float(road.get("width",10))*.5+.75
+		for i in range(1,path.size()):
+			var length:=stations[i]-stations[i-1]
+			if length<.0001:continue
+			var tangent: Vector2=(path[i]-path[i-1])/length
+			var along:=clampf((at-path[i-1]).dot(tangent),0.0,length)
+			var nearest:=path[i-1]+tangent*along
+			var distance:=at.distance_to(nearest)
+			if distance>half or distance>=best:continue
+			var fraction: float=(stations[i-1]+along)/float(entry.length)
+			if Elevation.layer_for_height(Elevation.height_at(road,fraction))!=layer:continue
+			best=distance
+			result={"id":str(road.id),"fraction":fraction,"point":nearest,"tangent":tangent,"offset":at-nearest}
+	return result
+
+static func _gate_sample(entry: Dictionary,fraction: float) -> Dictionary:
+	var path: PackedVector2Array=entry.path
+	var stations: PackedFloat64Array=entry.stations
+	var target:=clampf(fraction,0.0,1.0)*float(entry.length)
+	var i:=1
+	while i<stations.size()-1 and stations[i]<target:i+=1
+	var length: float=stations[i]-stations[i-1]
+	var tangent: Vector2=(path[i]-path[i-1]).normalized()
+	return {"point":path[i-1].lerp(path[i],clampf((target-stations[i-1])/maxf(length,.0001),0.0,1.0)),"tangent":tangent}
+
+## Detect a whole-road similarity transform from matching control points.
+## This gives exact translation/rotation even at junctions and circle seams.
+static func _gate_rigid_transform(old: Dictionary,new: Dictionary) -> Dictionary:
+	var a: Array=old.points
+	var b: Array=new.points
+	if a.size()!=b.size() or a.size()<2:return {}
+	var origin:=RoadShapes.point(a[0])
+	var destination:=RoadShapes.point(b[0])
+	var far:=1
+	for i in range(2,a.size()):
+		if origin.distance_squared_to(RoadShapes.point(a[i]))>origin.distance_squared_to(RoadShapes.point(a[far])):far=i
+	var from:=RoadShapes.point(a[far])-origin
+	var to:=RoadShapes.point(b[far])-destination
+	if from.length()<.001 or to.length()<.001:return {}
+	var angle:=from.angle_to(to)
+	var factor:=to.length()/from.length()
+	for i in a.size():
+		if (destination+(RoadShapes.point(a[i])-origin).rotated(angle)*factor).distance_to(RoadShapes.point(b[i]))>.005:return {}
+	return {"origin":origin,"destination":destination,"angle":angle,"factor":factor}
+
+static func _gate_remap(at: Vector2,layer: int,paths: Array[Dictionary],changed: Dictionary) -> Dictionary:
+	var attachment:=_gate_attachment(at,layer,paths)
+	if attachment.is_empty() or not changed.has(attachment.id):return {}
+	var entry: Dictionary=changed[attachment.id]
+	var rigid: Dictionary=entry.rigid
+	if not rigid.is_empty():
+		var angle:=float(rigid.angle)
+		var mapped: Vector2=Vector2(rigid.destination)+(at-Vector2(rigid.origin)).rotated(angle)*float(rigid.factor)
+		return {"point":mapped,"angle":angle}
+	var sample:=_gate_sample(entry,attachment.fraction)
+	var turn:=Vector2(attachment.tangent).angle_to(Vector2(sample.tangent))
+	return {"point":Vector2(sample.point)+Vector2(attachment.offset).rotated(turn),"angle":turn}
+
+static func _relocate_gate_record(record: Dictionary,at: Vector2) -> void:
+	record.x=at.x
+	record.y=at.y
+
+func _follow_road_geometry(next: Dictionary) -> void:
+	if doc.get("races",[]).is_empty() and doc.get("markers",[]).is_empty():return
+	var new_roads: Dictionary={}
+	for road in next.get("roads",[]):new_roads[str(road.id)]=road
+	var changed: Dictionary={}
+	for old in doc.get("roads",[]):
+		var new: Dictionary=new_roads.get(str(old.id),{})
+		if new.is_empty() or old.get("points",[])==new.get("points",[]) or str(old.get("roadClass",""))=="railway":continue
+		var entry:=_gate_road_path(new)
+		if entry.is_empty():continue
+		entry["rigid"]=_gate_rigid_transform(old,new)
+		changed[str(old.id)]=entry
+	if changed.is_empty():return
+	var paths: Array[Dictionary]=[]
+	for road in doc.get("roads",[]):
+		if str(road.get("roadClass",""))=="railway":continue
+		var entry:=_gate_road_path(road)
+		if not entry.is_empty():paths.append(entry)
+	for race in next.get("races",[]):
+		var previous:=race_at_id(str(race.id))
+		if previous.is_empty() or previous.points.size()!=race.points.size():continue
+		for i in race.points.size():
+			var point: Dictionary=race.points[i]
+			var old: Dictionary=previous.points[i]
+			if point!=old:continue
+			var at:=Vector2(old.x,old.y)
+			var mapped:=_gate_remap(at,int(old.get("road_layer",0)),paths,changed)
+			if mapped.is_empty():continue
+			_relocate_gate_record(point,mapped.point)
+			if i!=0:continue
+			# Starting slots follow the start as a formation, preserving car
+			# spacing even when the track is scaled or a curve is reshaped.
+			var slots: Array=race.get("enemy_starts",[]).duplicate()
+			if race.get("player_start",{}) is Dictionary and not race.get("player_start",{}).is_empty():slots.append(race.player_start)
+			for slot in slots:
+				var position:=Vector2(float(slot.x),float(slot.y))
+				_relocate_gate_record(slot,Vector2(mapped.point)+(position-at).rotated(float(mapped.angle)))
+				slot.rotation=wrapf(float(slot.get("rotation",0.0))+rad_to_deg(float(mapped.angle)),-180.0,180.0)
+	# Legacy race-gate markers and road-based spawn markers follow too.
+	# Leave business/contract destinations alone; they are scenery-linked.
+	for marker in next.get("markers",[]):
+		if str(marker.get("type","")) not in ["race_start","checkpoint","finish","traffic_spawn","player_spawn"]:continue
+		var old:=marker_at_id(str(marker.id))
+		if old.is_empty() or marker!=old:continue
+		var mapped:=_gate_remap(Vector2(old.x,old.y),int(old.get("properties",{}).get("road_layer",0)),paths,changed)
+		if mapped.is_empty():continue
+		_relocate_gate_record(marker,mapped.point)
+		if marker.has("rotation"):marker.rotation=wrapf(float(marker.rotation)+rad_to_deg(float(mapped.angle)),-180.0,180.0)
+
 func move_road_point(road_id: String, point_index: int, destination_m: Vector2,
 		grid_m: float = 1.0) -> bool:
 	var target: Dictionary = road_at_id(road_id)
@@ -763,6 +898,7 @@ func move_road_point(road_id: String, point_index: int, destination_m: Vector2,
 			if a.distance_to(b)<1.0:
 				last_error = "Road point would create a zero-length segment."
 				return false
+	_follow_road_geometry(draft)
 	return _commit(draft)
 
 func _new_prop_id() -> String:
@@ -1217,6 +1353,7 @@ func move_shape(category: String, identity: String, delta: Vector2, grid_m: floa
 						var layer := Elevation.endpoint_layer(road,index==0)
 						if layer==end_layers[i] and Vector2(point.x,point.y).distance_to(ends[i])<.05:
 							point.x=float(point.x)+delta.x;point.y=float(point.y)+delta.y;break
+	if category=="roads":_follow_road_geometry(next)
 	return _commit(next)
 
 ## Resize a terrain region's stored vertices around its current footprint center.
@@ -1303,6 +1440,7 @@ func _replace_road_points(identity: String,vertices: Array,old_points: Array,mov
 						continue
 					if RoadShapes.point(road.points[index]).distance_to(RoadShapes.point(old_points[i]))<.05:
 						road.points[index]=moved_points[i].duplicate();break
+	_follow_road_geometry(next)
 	if not _valid_source(next):
 		last_error="The shape would leave the map or put road points less than 1 metre apart. Use a smaller change.";return false
 	return _commit(next)
@@ -1435,6 +1573,7 @@ func transform_group(ids: Array[String],degrees: float,factor: float,delta: Vect
 				if scale<.2 or scale>5.0:
 					last_error="Group scale would exceed an asset's limits.";return false
 				item.scale=scale
+	_follow_road_geometry(next)
 	return _commit(next)
 
 
@@ -2396,6 +2535,7 @@ func batch_entities(ids: Array[String], delta: Vector2, operation: String) -> Ar
 			next[category]=kept
 		elif operation=="duplicate":
 			for item in additions:next[category].append(item)
+	if operation=="move":_follow_road_geometry(next)
 	if not _commit(next):
 		return []
 	return result
