@@ -118,16 +118,16 @@ static func _sample(road: Dictionary, station: float) -> Vector2:
 	return _point(road.points[low]).lerp(_point(road.points[high]),
 		(s-float(road._stations[low]))/maxf(.000001,float(road._stations[high])-float(road._stations[low])))
 
-static func _event(events: Array, cells: Dictionary, p: Vector2, a: int, b: int,layer: int) -> void:
+static func _event(events: Array, cells: Dictionary, p: Vector2, a: int, b: int,layer: int,alley_access: bool=false) -> void:
 	var cell:=Vector2i((p/8).floor())
 	for x in range(cell.x-1,cell.x+2):
 		for y in range(cell.y-1,cell.y+2):
 			for index in cells.get(Vector2i(x,y),[]):
-				if int(events[index].layer)==layer and p.distance_to(events[index].point)<3:
+				if int(events[index].layer)==layer and bool(events[index].alley_access)==alley_access and (not alley_access or (events[index].roads.has(a) and events[index].roads.has(b))) and p.distance_to(events[index].point)<3:
 					events[index].roads[a]=true;events[index].roads[b]=true;return
 	if not cells.has(cell):cells[cell]=[]
 	cells[cell].append(events.size())
-	events.append({"point":p,"roads":{a:true,b:true},"layer":layer})
+	events.append({"point":p,"roads":{a:true,b:true},"layer":layer,"alley_access":alley_access})
 
 static func flat_surface(road: Dictionary) -> bool:
 	var profile: Dictionary=road.get("elevation",{})
@@ -152,7 +152,9 @@ static func _join_layer(road: Dictionary,p: Vector2) -> int:
 
 static func _try_event(events: Array,cells: Dictionary,roads: Array,p: Vector2,a: int,b: int) -> void:
 	var first:=_join_layer(roads[a],p)
-	if first!=99 and first==_join_layer(roads[b],p):_event(events,cells,p,a,b,first)
+	if first!=99 and first==_join_layer(roads[b],p):
+		var alley_access: bool=(str(roads[a].kind)=="alley")!=(str(roads[b].kind)=="alley")
+		_event(events,cells,p,a,b,first,alley_access)
 
 static func _junctions(roads: Array) -> Array:
 	var grid: Dictionary={}
@@ -253,8 +255,15 @@ static func _junctions(roads: Array) -> Array:
 		if arms.size()==2 and Vector2(arms[0].direction).dot(arms[1].direction)<-.9995 and absf(float(arms[0].width)-float(arms[1].width))<.1 and not lane_transition:
 			var separation:=_sample(roads[int(arms[0].road)],float(arms[0].origin)).distance_to(_sample(roads[int(arms[1].road)],float(arms[1].origin)))
 			if separation<.12:continue
+		var minor:=false
+		var major:=false
+		for arm in arms:
+			var source: Dictionary=roads[int(arm.road)]
+			if str(source.kind) in ["driveway","street","alley"] or bool(source.get("street_access",false)):minor=true
+			else:major=true
+		minor=minor and major and merge.is_empty()
 		var continuous_bend := false
-		if end_join and arms.size()==2 and merge.is_empty() and not lane_transition:
+		if not minor and end_join and arms.size()==2 and merge.is_empty() and not lane_transition:
 			var ra: Dictionary=roads[int(arms[0].road)]
 			var rb: Dictionary=roads[int(arms[1].road)]
 			var dot := Vector2(arms[0].direction).dot(Vector2(arms[1].direction))
@@ -345,6 +354,11 @@ static func _junctions(roads: Array) -> Array:
 			control="priority" if not pair.is_empty() and not all_way else "all_way_stop"
 			if control=="priority":
 				for index in pair:arms[index].control="none"
+		if minor:
+			control="priority"
+			for arm in arms:
+				var source: Dictionary=roads[int(arm.road)]
+				arm.control="stop" if str(source.kind) in ["driveway","street","alley"] or bool(source.get("street_access",false)) else "none"
 		if not merge.is_empty():
 			control="merge"
 			for arm in arms:arm.control="yield" if int(arm.road)==int(merge.ramp_road) else "none"
@@ -355,6 +369,10 @@ static func _junctions(roads: Array) -> Array:
 			junction["continuous_bend"]=true
 			junction["bend_path"]=bend_path
 			junction["curbs"]=curbs
+		if minor:junction["street_access"]=true
+		if bool(event.alley_access):
+			junction["alley_access"]=true
+			junction["kind"]="alley_access"
 		if square:junction["corner_style"]="square"
 		if int(event.layer)!=0:junction["road_layer"]=int(event.layer)
 		junction.merge(merge)
