@@ -21,6 +21,8 @@ var _pass_id := -1
 var _last_plan := {"offset_m": 0.0, "speed_cap_mps": INF, "mode": "clear"}
 var scan_count := 0
 var passed_count := 0
+var flexible_course := false
+var launch_hold := false
 
 
 func setup(vehicle: VehicleController2D, surface: Node2D,
@@ -42,8 +44,9 @@ func _course_point(station_m: float) -> Vector2:
 
 
 func _course_direction(station_m: float) -> Vector2:
-	var a := _course_point(maxf(0.0, station_m - 2.5))
-	var b := _course_point(minf(float(navigation.get("length_m")), station_m + 2.5))
+	var closed: bool=bool(navigation.get("closed"))
+	var a := _course_point(station_m - 2.5 if closed else maxf(0.0, station_m - 2.5))
+	var b := _course_point(station_m + 2.5 if closed else minf(float(navigation.get("length_m")), station_m + 2.5))
 	return (b - a).normalized()
 
 
@@ -67,7 +70,7 @@ func _corridor_safe(station_m: float, current_offset: float,
 		candidate_offset: float, speed_mps: float) -> bool:
 	var course_end: float = navigation.get("length_m")
 	# Avoid starting an overtake approaching the finish or a hard corner.
-	if station_m + 80.0 >= course_end:
+	if not bool(navigation.get("closed")) and station_m + 80.0 >= course_end:
 		return false
 	var tangent := _course_direction(station_m + 18.0)
 	if tangent.dot(_course_direction(station_m + 55.0)) < 0.91:
@@ -88,6 +91,12 @@ func _obstacle(position_m: Vector2, velocity_mps: Vector2,
 		return {}
 	var other_station: float = navigation.call("station_at", position_m)
 	var ahead := other_station - station_m
+	if bool(navigation.get("closed")) and float(navigation.get("length_m"))>0.0:
+		var length: float=navigation.get("length_m")
+		ahead=wrapf(ahead,-length*.5,length*.5)
+	elif flexible_course and other_station<.01 and station_m<.01:
+		# Grid rows behind the first route station still have real spacing.
+		ahead=(position_m-car.global_position/PPM).dot(_course_direction(0.0))
 	if ahead < -REAR_SCAN_M or ahead > horizon_m:
 		return {}
 	var center := _course_point(other_station)
@@ -96,7 +105,7 @@ func _obstacle(position_m: Vector2, velocity_mps: Vector2,
 		return {}
 	var lateral := (position_m - center).dot(tangent.orthogonal())
 	# Adjacent streets or the far side of a loop do not belong to this lane.
-	if absf(lateral) > 12.0:
+	if absf(lateral) > (24.0 if flexible_course else 12.0):
 		return {}
 	return {"id":uid, "ahead_m":ahead, "lateral_m":lateral,
 		"speed_mps":velocity_mps.dot(tangent),
@@ -247,6 +256,7 @@ func plan(dt: float, station_m: float, speed_mps: float) -> Dictionary:
 	var horizon := clampf(80.0 + speed_mps * 2.1, 95.0, 190.0)
 	var objects := _traffic_obstacles(station_m, horizon)
 	var my_offset := _physical_offset(station_m)
+	if flexible_course:return _flexible_plan(station_m,speed_mps,horizon,objects,my_offset)
 	var lead := {}
 	var lead_distance := INF
 	for obj in objects:
@@ -309,4 +319,75 @@ func plan(dt: float, station_m: float, speed_mps: float) -> Dictionary:
 		returning = my_offset
 	_last_plan = {"offset_m":returning,"speed_cap_mps":cap,
 		"mode":"following" if not lead.is_empty() else "clear"}
+	return _last_plan
+
+
+## Authored races may use either side of the real paved route. Retain the
+## conservative street-race planner above for its existing traffic contracts.
+func _race_corridor(station: float, from: float, to: float, speed: float) -> bool:
+	var shift:=clampf(12.0+speed*.95,12.0,55.0)
+	var end: float=navigation.get("length_m")
+	for i in range(1,8):
+		var d:=shift*float(i)/6.0
+		if not bool(navigation.get("closed")) and station+d>=end:break
+		if not _road_safe(station+d,lerpf(from,to,smoothstep(0.0,shift,d))):return false
+	return true
+
+func _race_entry_clear(from: float,to: float,objects: Array[Dictionary],speed: float) -> bool:
+	var shift:=clampf(12.0+speed*.95,12.0,55.0)
+	for other in objects:
+		var ahead:=float(other.ahead_m)
+		if ahead < -10.0 or ahead>shift+9.0:continue
+		var t:=clampf(ahead/maxf(6.0,speed),0.0,3.0)
+		var predicted:=float(other.lateral_m)+float(other.get("lateral_speed_mps",0.0))*t
+		if absf(lerpf(from,to,smoothstep(0.0,shift,maxf(0.0,ahead)))-predicted)<_separation(other):return false
+	return true
+
+func _flexible_plan(station: float,speed: float,horizon: float,objects: Array[Dictionary],offset: float) -> Dictionary:
+	var lead: Dictionary={}
+	for other in objects:
+		var ahead:=float(other.ahead_m)
+		if ahead<=0.0 or absf(float(other.lateral_m)-offset)>=_separation(other):continue
+		if lead.is_empty() or ahead<float(lead.ahead_m):lead=other
+	var cap:=INF if lead.is_empty() else _following_cap(lead,speed)
+	# Keep the physical grid corridor instead of merging toward the guide at GO.
+	if launch_hold and _race_corridor(station,offset,offset,speed):
+		_last_plan={"offset_m":offset,"speed_cap_mps":cap,"mode":"grid_launch"}
+		return _last_plan
+	if _pass_id>=0:
+		var tracked: Dictionary={}
+		for other in objects:
+			if int(other.id)==_pass_id:tracked=other;break
+		if not tracked.is_empty() and float(tracked.ahead_m)>=-12.0 and _race_corridor(station,offset,_chosen_offset,speed) and _lane_clear(_chosen_offset,objects,speed,minf(horizon,75.0)):
+			_last_plan={"offset_m":_chosen_offset,"speed_cap_mps":cap,"mode":"passing"}
+			return _last_plan
+		if not tracked.is_empty() and float(tracked.ahead_m)<-12.0:passed_count+=1
+		_pass_id=-1
+	# A relative lane shift works even on narrow tracks or a biased racing line.
+	if not lead.is_empty() and float(lead.ahead_m)>8.0 and float(lead.ahead_m)<maxf(28.0,speed*4.0) and speed>=float(lead.speed_mps)-1.0:
+		var best:=INF
+		var chosen:=offset
+		for step in [3.0,3.5,4.0,5.0,6.0,8.0,10.0]:
+			for sign_value in [-1.0,1.0]:
+				var candidate: float=offset+float(step)*float(sign_value)
+				if absf(candidate-float(lead.lateral_m))<_separation(lead):continue
+				if not _race_corridor(station,offset,candidate,speed) or not _lane_clear(candidate,objects,speed,minf(horizon,85.0)) or not _race_entry_clear(offset,candidate,objects,speed):continue
+				var score:=absf(candidate-offset)+absf(candidate)*.08
+				if score<best:best=score;chosen=candidate
+		if best<INF:
+			_pass_id=int(lead.id)
+			_chosen_offset=chosen
+			_last_plan={"offset_m":chosen,"speed_cap_mps":cap,"mode":"passing"}
+			return _last_plan
+	# Hold the current lane if the guide is occupied; otherwise migrate gently.
+	var preferred:=offset
+	var near_line:=move_toward(offset,0.0,.75)
+	if _race_corridor(station,offset,near_line,speed) and _lane_clear(near_line,objects,speed,maxf(18.0,speed*1.5)) and _race_entry_clear(offset,near_line,objects,speed):
+		preferred=near_line
+	elif not _race_corridor(station,offset,offset,speed):
+		for candidate in [offset*.75,offset*.5,0.0]:
+			if _race_corridor(station,offset,float(candidate),speed):
+				preferred=float(candidate)
+				break
+	_last_plan={"offset_m":preferred,"speed_cap_mps":cap,"mode":"following" if not lead.is_empty() else "clear"}
 	return _last_plan
