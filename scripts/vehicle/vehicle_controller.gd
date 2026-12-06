@@ -291,6 +291,15 @@ func _clear_arcade_drift() -> void:
 	drift_exit_contact=0.0
 
 
+## Road-biased RWD assistance is strong during ordinary steering and fades
+## for intentional handbrake entry, drift sustain or full-power cornering.
+## It never activates off pavement, in reverse, or while stationary.
+static func rwd_corner_support(speed: float, intent: float, pedal: float, rear_lock: float, intentional: bool, slip: float, strength: float) -> float:
+	if intentional:return 0.0
+	var power_entry:=smoothstep(.82,1.0,pedal)*smoothstep(.72,1.0,absf(intent))
+	var spin_fade:=1.0-smoothstep(deg_to_rad(38.0),deg_to_rad(65.0),absf(slip))
+	return clampf(strength,0.0,1.0)*smoothstep(4.0,10.0,speed)*(1.0-smoothstep(.04,.20,rear_lock))*(1.0-.75*power_entry)*spin_fade
+
 func _clear_awd_power_slide() -> void:
 	awd_power_slide=0.0
 	_awd_slide_direction=0.0
@@ -813,6 +822,9 @@ func step_vehicle(dt: float, controls: Vector4) -> void:
 	var rear_sliding := maxf(handbrake, handbrake_grip_loss)
 	_update_arcade_drift(dt,speed,steer_input,drive_input,stopping_input,handbrake_edge)
 	_update_awd_power_slide(dt,speed,steer_input,drive_input,stopping_input)
+	var rwd_support:=0.0
+	if config.drivetrain==VehicleConfig.Drivetrain.RWD and surface in ["ASPHALT","CONCRETE"] and not reversing and longitudinal_speed>0.0 and stopping_input<.10:
+		rwd_support=rwd_corner_support(speed,steer_input,drive_input,rear_sliding,arcade_drift_phase!=DriftPhase.GRIP,slip_angle,config.arcade_steering_assist*surface_grip)
 	# Steering aids only help settled tires. Releasing Space must not instantly
 	# redirect momentum while the rear is still sliding or spinning under power.
 	var settled_tires := (1.0 - smoothstep(deg_to_rad(6.0), deg_to_rad(18.0), absf(slip_angle)))*(1.0-awd_power_slide)
@@ -825,6 +837,9 @@ func step_vehicle(dt: float, controls: Vector4) -> void:
 	var arcade := clampf(config.arcade_steering_assist * surface_grip * \
 		(1.0-rear_sliding) * (1.0-wheel_spin) * settled_tires + \
 		race_stability * 0.16,0.0,1.0)
+	# Retain a small dissipative contact aid as an unintended slide starts;
+	# the ordinary settled-tire factor otherwise switches it off too early.
+	arcade=maxf(arcade,rwd_support*.45*smoothstep(deg_to_rad(5.0),deg_to_rad(18.0),absf(slip_angle)))
 	arcade_assist_fraction = arcade
 	# Service braking should not disable arcade steering just because an axle
 	# is near its longitudinal limit. Keep the aid separate from handbrake
@@ -868,7 +883,7 @@ func step_vehicle(dt: float, controls: Vector4) -> void:
 	var drift_engagement := smoothstep(4.0,12.0,speed) * maxf(
 		maxf(rear_sliding * 0.90,awd_power_slide), smoothstep(deg_to_rad(9.0),deg_to_rad(25.0),absf(slip_angle)))
 	var drift_aid := clampf(config.drift_control,0.0,0.70) * \
-		drift_engagement * clampf(surface_grip,0.0,1.0)
+		drift_engagement * clampf(surface_grip,0.0,1.0)*(1.0-.80*rwd_support)
 	var assist := clampf(slip_angle * config.countersteer_assist * \
 		(1.0 + drift_aid * 0.65), -0.24, 0.24) * clampf(speed / 8.0, 0.0, 1.0)
 	if absf(steer_input) < 0.02:
@@ -935,6 +950,12 @@ func step_vehicle(dt: float, controls: Vector4) -> void:
 	drive_grip=drift_drive_contact(drive_grip,drift_exit_contact,slip_angle) if drift_exit_contact>0.0 else drive_grip
 	var traction_capacity := Powertrain.traction_force_n(
 		config,traction_load,surface_grip,drive_grip,surface,speed)
+	# Reserve rear lateral capacity by reducing delivered torque, never by
+	# inventing additional grip. Straight-line launches are unaffected.
+	var corner_demand:=maxf(smoothstep(.18,.75,absf(steer_input)),smoothstep(deg_to_rad(3.0),deg_to_rad(15.0),absf(slip_angle)))
+	if rwd_support>0.0 and corner_demand>0.0:
+		var corner_cap:=maxf(0.0,rear_load*grip)*lerpf(1.0,.64,rwd_support*corner_demand)
+		traction_capacity=lerpf(traction_capacity,minf(traction_capacity,corner_cap),rwd_support*corner_demand)
 	traction_limit_n = traction_capacity
 	# Overwhelming a tire actually makes the wheel spin, even before a
 	# handbrake/drift starts. Visual wheel animation and grip recovery now
@@ -1042,7 +1063,7 @@ func step_vehicle(dt: float, controls: Vector4) -> void:
 	# speed changes sign even though the player is *not* in reverse. Do not
 	# reverse the requested handbrake yaw halfway through the slide.
 	var turn_sign := signf(steer_input) * (-1.0 if reversing else 1.0)
-	var oversteer_drive := committed_turn * breakaway * (0.85 + 0.65 * handbrake)
+	var oversteer_drive := committed_turn * breakaway * (0.85 + 0.65 * handbrake)*(1.0-.88*rwd_support)
 	# A rear-wheel lock transfers the remaining rolling momentum into yaw.
 	# A moving, steered handbrake can bring a *stock* car through 180 degrees;
 	# the speed gate avoids resurrecting the parked-handbrake steering exploit.
@@ -1073,7 +1094,7 @@ func step_vehicle(dt: float, controls: Vector4) -> void:
 		yaw_rate = move_toward(yaw_rate, kinematic_yaw, 0.5 * dt)
 	var steering_authority := maxf(arcade, brake_authority * stopping_input * 0.85)
 	if absf(steer_input)>=MANUAL_STEER_DEADZONE and (arcade_drift_phase!=DriftPhase.GRIP or breakaway>.20):
-		steering_authority*=1.0-smoothstep(.10,.35,maxf(breakaway,drift_engagement))
+		steering_authority*=1.0-smoothstep(.10,.35,maxf(breakaway,drift_engagement))*(1.0-.80*rwd_support)
 	if steering_authority > 0.0:
 		var arcade_yaw_limit := minf(1.9+0.30*city_turn, config.arcade_cornering_accel * surface_grip * \
 			brake_turn * (1.0 + race_stability * 0.13 + .15*highway_turn) / maxf(speed, 4.0))
@@ -1140,6 +1161,14 @@ func step_vehicle(dt: float, controls: Vector4) -> void:
 	elif arcade_drift_weight>0.0 and handbrake<.05 and stopping_input<.10 and linear_velocity.length()>5.0 and new_long>0.0:
 		var travel_rate:=clampf(prior_motion.angle_to(linear_velocity)/maxf(dt,.0001),-2.4,2.4)
 		yaw_rate=assisted_drift_yaw(yaw_rate,previous_yaw,travel_rate,slip_angle,arcade_drift_target_rad,arcade_drift_weight,dt,steer_input)
+	# Limit unintended yaw growth toward a deeper RWD slide. Correct only
+	# excess rotation relative to actual travel, using bounded angular
+	# deceleration; preserve driver countersteer and physical spin-outs.
+	if rwd_support>0.0 and absf(slip_angle)>deg_to_rad(8.0) and linear_velocity.length()>5.0:
+		var travel_yaw:=clampf(prior_motion.angle_to(linear_velocity)/maxf(dt,.0001),-2.4,2.4)
+		var excess:=yaw_rate-travel_yaw
+		if excess*slip_angle<0.0:
+			yaw_rate=move_toward(yaw_rate,travel_yaw,4.5*rwd_support*smoothstep(deg_to_rad(8.0),deg_to_rad(25.0),absf(slip_angle))*dt)
 	rotation += yaw_rate * dt
 	velocity = linear_velocity * PIXELS_PER_METER
 	var desired_motion := velocity * dt
