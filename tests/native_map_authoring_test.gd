@@ -19,7 +19,7 @@ func _check_rounded_junctions() -> void:
 		{"id":1,"name":"Track road","kind":"track","width":12.0,"lanes":2,"surface":"ASPHALT","points":[[100,0],[100,100]]}
 	]
 	var joins: Array=Preview._junctions(roads)
-	check("track_road_preview_has_rounded_bend",joins.size()==1 and bool(joins[0].get("continuous_bend",false)))
+	check("track_access_preview_preserves_track_priority",joins.size()==1 and bool(joins[0].get("track_access",false)) and not bool(joins[0].get("continuous_bend",false)) and joins[0].approaches.all(func(arm: Dictionary)->bool:return arm.control==("none" if int(arm.road)==1 else "yield")))
 	roads[1]["junctionStyle"]="square"
 	joins=Preview._junctions(roads)
 	check("explicit_square_junction_remains_available",joins.size()==1 and str(joins[0].get("corner_style",""))=="square" and not bool(joins[0].get("continuous_bend",false)))
