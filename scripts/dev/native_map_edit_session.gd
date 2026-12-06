@@ -717,10 +717,9 @@ func reorder_race_checkpoint(identity: String,index: int,direction: int) -> bool
 	return false
 
 func _same_network(first: Dictionary, second: Dictionary) -> bool:
-	if (first.get("roadClass","")=="railway") != (second.get("roadClass","")=="railway"):return false
-	var loose_a: bool = str(first.get("surface","")) in ["dirt","gravel"]
-	var loose_b: bool = str(second.get("surface","")) in ["dirt","gravel"]
-	return loose_a == loose_b
+	# Asphalt, track, gravel and dirt can meet at an explicitly authored
+	# road connection; rail tracks remain a separate transport network.
+	return (first.get("roadClass","")=="railway")== (second.get("roadClass","")=="railway")
 
 func move_road_point(road_id: String, point_index: int, destination_m: Vector2,
 		grid_m: float = 1.0) -> bool:
