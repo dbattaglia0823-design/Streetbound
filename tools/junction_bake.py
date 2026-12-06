@@ -364,7 +364,7 @@ def build_junctions(roads,nodes,segments,grid,allow_footprint_joins=False):
             and roads[arms[0]['road']]['lanes']==roads[arms[1]['road']]['lanes']
             and abs(arms[0]['width']-arms[1]['width'])<.1
             and min(a['available'] for a in arms)>=max(a['width'] for a in arms)*1.15)
-        if len(arms)==2 and dot<-.9995 and abs(arms[0]['width']-arms[1]['width'])<.1 and not lane_transition and not minor:
+        if not track_access and len(arms)==2 and dot<-.9995 and abs(arms[0]['width']-arms[1]['width'])<.1 and not lane_transition and not minor:
             if distance(sample(roads[arms[0]['road']],arms[0]['origin_station']),sample(roads[arms[1]['road']],arms[1]['origin_station']))<.12:
                 continue  # genuinely coincident straight ends need no patch
         common_bend_cap=min((min(a['available']*.70,roads[a['road']]['_stations'][-1]*.46) for a in arms),default=0.0) if continuous_bend else 0.0
