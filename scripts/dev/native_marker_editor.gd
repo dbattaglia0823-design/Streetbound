@@ -12,6 +12,8 @@ var description_input: LineEdit
 var type_input: OptionButton
 var enabled_input: CheckBox
 var radius_input: SpinBox
+var area_shape_input: OptionButton
+var area_help: Label
 var layer_input: SpinBox
 var weight_input: SpinBox
 var race_input: OptionButton
@@ -85,8 +87,14 @@ func build(e,panel: Node) -> void:
 	enabled_input.text="Enabled in gameplay"
 	enabled_input.button_pressed=true
 	form.add_child(enabled_input)
-	radius_input=e._number(form,"Activation radius (metres)",4,50,12)
+	area_shape_input=e._options(form,"Interaction area shape",["circle","square","custom"])
+	radius_input=e._number(form,"Interaction size (m: radius / half-width)",4,50,12)
 	radius_input.step=1
+	area_help=Label.new()
+	area_help.text="Custom: save, then drag the highlighted boundary vertices in Select / Edit."
+	area_help.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
+	form.add_child(area_help)
+	area_shape_input.item_selected.connect(func(_index: int)->void:_refresh_area_fields())
 	layer_input=e._number(form,"Objective road layer (6 m)",-2,2,0)
 	layer_input.step=1
 	weight_input=e._number(form,"Traffic spawn priority (1–10)",1,10,3)
@@ -213,6 +221,15 @@ func _apply_stock(e) -> void:
 		open_for(e,stock_marker_id)
 	else:e._notice(e.authoring.last_error)
 
+func _refresh_area_fields() -> void:
+	var kind:=str(type_input.get_selected_metadata())
+	var supported: bool=kind not in ["player_spawn","home","traffic_spawn","arrested_spawn"]
+	var custom: bool=str(area_shape_input.get_selected_metadata())=="custom"
+	area_shape_input.visible=supported
+	radius_input.visible=supported
+	radius_input.editable=supported and not custom
+	area_help.visible=supported and custom
+
 func _refresh_type_fields() -> void:
 	var kind:=str(type_input.get_selected_metadata())
 	contract_fields.visible=kind=="contract"
@@ -221,7 +238,7 @@ func _refresh_type_fields() -> void:
 	race_fields.visible=kind in ["mission","race_start","checkpoint","finish","custom"]
 	dealer_fields.visible=kind=="dealership"
 	prerequisite_fields.visible=kind in ["home","garage","dealership","mission","fast_travel","fuel","race_start","contract","contract_contact","custom"]
-	radius_input.visible=kind in ["home","garage","dealership","mission","fast_travel","fuel","race_start","contract","contract_contact","custom"]
+	_refresh_area_fields()
 	feedback.text=str({
 		"contract_contact":"Configure the person and their contracts.",
 		"contract":"Choose the job and its delivery marker.",
@@ -282,6 +299,7 @@ func open_for(e,id: String) -> void:
 	var info: Dictionary=marker.get("properties",{})
 	enabled_input.button_pressed=bool(info.get("enabled",true))
 	radius_input.value=float(info.get("radius_m",12))
+	_select_value(area_shape_input,str(info.get("interaction_shape","circle")))
 	layer_input.value=float(info.get("road_layer",0))
 	weight_input.value=float(info.get("traffic_weight",3))
 	_populate_links(e,marker)
@@ -305,7 +323,23 @@ func save(e) -> void:
 	var info: Dictionary=source.get("properties",{}).duplicate(true)
 	info["enabled"]=enabled_input.button_pressed
 	info["description"]=description_input.text.strip_edges()
-	info["radius_m"]=radius_input.value
+	var shape:=str(area_shape_input.get_selected_metadata())
+	if area_shape_input.visible:
+		if shape=="custom":
+			var r:=float(radius_input.value)
+			if str(info.get("interaction_shape",""))!="custom" or not Rules.valid_interaction_area(info):
+				info["interaction_points"]=[[-r,-r],[r,-r],[r,r],[-r,r]]
+			info["interaction_shape"]="custom"
+			info.erase("radius_m")
+		else:
+			# Do not override offer-specific legacy arrival ranges simply by opening the dialog.
+			if info.has("interaction_shape") or shape!="circle" or not is_equal_approx(float(info.get("radius_m",12.0)),radius_input.value):
+				info["interaction_shape"]=shape
+			info.erase("interaction_points")
+			info["radius_m"]=radius_input.value
+	else:
+		info.erase("interaction_shape")
+		info.erase("interaction_points")
 	if int(layer_input.value)==0:info.erase("road_layer")
 	else:info["road_layer"]=int(layer_input.value)
 	info["traffic_weight"]=int(weight_input.value)
