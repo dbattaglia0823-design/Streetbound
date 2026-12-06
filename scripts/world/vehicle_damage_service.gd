@@ -210,8 +210,7 @@ func _accessible_garage_at() -> String:
 				if not bool(marker.get("properties",{}).get("enabled",true)) or not MarkerRules.unlocked(marker,economy,world_id):continue
 				if not marker.has("x") or not marker.has("y"):continue
 				if not ObjectiveLayer.matches(player,ObjectiveLayer.marker_layer(marker)):continue
-				var pos := Vector2(float(marker.x),float(marker.y))*20.0
-				if player.global_position.distance_to(pos) <= MarkerRules.interaction_radius_m(marker)*20.0:
+				if MarkerRules.contains_interaction(marker,player.global_position/20.0):
 					return "marker:"+world_id+":"+str(marker.get("id",marker.get("name","garage")))
 	return ""
 
@@ -230,8 +229,7 @@ func _location_type() -> String:
 				if authored_markers.has_method("_enabled") and not bool(authored_markers.call("_enabled",marker)):continue
 				if not marker.has("x") or not marker.has("y"):continue
 				if not ObjectiveLayer.matches(player,ObjectiveLayer.marker_layer(marker)):continue
-				var pos := Vector2(float(marker.x),float(marker.y))*20.0
-				if player.global_position.distance_to(pos)<=MarkerRules.interaction_radius_m(marker)*20.0:return "station"
+				if MarkerRules.contains_interaction(marker,player.global_position/20.0):return "station"
 	return ""
 
 
