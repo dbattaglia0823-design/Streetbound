@@ -199,12 +199,19 @@ func visual_route(surface: Node) -> Dictionary:
 	var rounded:=PackedVector2Array()
 	var source_stations:=PackedFloat64Array()
 	if length_m<=0.0:return {"points":original,"stations":source_stations}
-	var count:=maxi(1,ceili(length_m/VISUAL_STEP_M))
-	for i in range(count+1):
-		var station:=length_m*float(i)/float(count)
+	# Include every original knot so the unmodified fallback cannot cut
+	# the inside of a corner merely because a uniform sample skipped it.
+	var uniform_count:=maxi(1,ceili(length_m/VISUAL_STEP_M))
+	var samples: Array[float]=[]
+	for station in stations_m:samples.append(station)
+	for i in range(uniform_count+1):samples.append(length_m*float(i)/float(uniform_count))
+	samples.sort()
+	for station in samples:
+		if not source_stations.is_empty() and absf(station-source_stations[-1])<.00001:continue
 		original.append(point_at(station))
 		rounded.append(_rounded_sample(station))
 		source_stations.append(station)
+	var count:=source_stations.size()-1
 	# Validate the entire connected visual path, not just each control point.
 	# Unsafe samples are progressively returned toward the original route.
 	var scales:=PackedFloat32Array()
