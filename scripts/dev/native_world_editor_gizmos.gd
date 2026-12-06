@@ -116,7 +116,7 @@ func set_draft(source: Dictionary, baseline: Dictionary, preview: Dictionary = {
 		if is_instance_valid(world) and source_roads.size()<=LOCAL_JUNCTION_ROAD_LIMIT and points<=LOCAL_JUNCTION_POINT_LIMIT and (custom_terrain or source_roads!=baseline.get("roads",[])):
 			_local_visual_junctions=TrafficPreviewGeometry.visual_junctions(world.data,source_roads,baseline.get("roads",[]),float(source.get("morrowRoadWidthScale",1.0)))
 			_local_visual_valid=true
-	var rail_stamp: int=hash([source.get("roads",[]),source.get("world",{}),road_width_scale])
+	var rail_stamp: int=hash([source.get("roads",[]),source.get("world",{}),road_width_scale,context_stamp])
 	if rail_stamp!=_auto_rail_stamp:
 		_auto_rail_stamp=rail_stamp
 		_auto_rail_preview.clear()
@@ -125,7 +125,9 @@ func set_draft(source: Dictionary, baseline: Dictionary, preview: Dictionary = {
 			var paths: Dictionary={}
 			for road in roads:paths[str(road.id)]=EditSession.road_path(road)
 			var size:=Vector2(float(source.world.width),float(source.world.height))
-			_auto_rail_preview=EditSession.AutoRails.preview(roads,paths,Rect2(Vector2.ZERO,size),road_width_scale)
+			var joins: Array=visual_junctions() if has_visual_topology() else []
+			if joins.is_empty() and is_instance_valid(world) and source_roads==baseline.get("roads",[]):joins=world.data.get("junctions",[])
+			_auto_rail_preview=EditSession.AutoRails.preview(roads,paths,Rect2(Vector2.ZERO,size),road_width_scale,joins)
 	var baseline_stamp: int=hash(baseline)
 	if baseline_stamp!=_baseline_stamp:
 		_baseline_stamp=baseline_stamp
