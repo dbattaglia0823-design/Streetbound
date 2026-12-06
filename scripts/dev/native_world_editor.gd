@@ -1141,7 +1141,7 @@ func _refresh_authoring() -> void:
 		var record:=_selected_record()
 		if record.is_empty() or bool(record.item.get("hidden",false)) or not _workspace_selectable(source_id):source_id="";source_anchor=-1
 		elif record.category in ["roads","regions","races"] and source_anchor>=record.item.points.size():source_anchor=-1
-		elif record.category=="markers":source_anchor=-1
+		elif record.category=="markers" and pending_drag.get("kind","")!="marker_area_point":source_anchor=-1
 	if source_id.is_empty():source_anchor=-1
 	_sync_editor_preview()
 	var preview_doc: Dictionary=authoring.road_preview_source(pending_drag) if source_ready else {}
@@ -1822,6 +1822,11 @@ func _source_click(world_px: Vector2) -> void:
 	if tool_name not in ["anchor","move_prop"]:
 		select_at(world_px)
 		return
+	var area_handle: Dictionary=_pick_marker_area_handle(world_px) if tool_name=="move_prop" and road_selection_layer==99 else {}
+	if not area_handle.is_empty():
+		pending_drag=area_handle;pending_drag.grab=world_px;pending_drag.to=area_handle.from
+		source_anchor=int(area_handle.index)
+		_refresh_authoring();return
 	var race_handle: Dictionary=_pick_race_handle(world_px) if road_selection_layer==99 else {}
 	if race_handle.is_empty() and tool_name=="move_prop" and road_selection_layer==99:
 		var race_id: String=_pick_any_race_start(world_px)
@@ -1946,7 +1951,9 @@ func _finish_source_drag(world_px: Vector2) -> void:
 	if world_px.distance_to(drag.get("grab",drag.get("from",world_px)))<3.0/maxf(.003,editor_camera.zoom.x):
 		_refresh_authoring()
 		return
-	if str(drag.kind)=="sidewalk_point":
+	if str(drag.kind)=="marker_area_point":
+		ok=authoring.move_marker_area_point(str(drag.id),int(drag.index),_snap_point((Vector2(drag.from)+world_px-Vector2(drag.grab))/PPM))
+	elif str(drag.kind)=="sidewalk_point":
 		ok=authoring.move_sidewalk_point(str(drag.id),int(drag.index),
 			_snap_point(destination_m),Sidewalks.SNAP_RADIUS_M,
 			not Input.is_physical_key_pressed(KEY_ALT))
@@ -2585,6 +2592,8 @@ func _update_drag_preview(at: Vector2) -> void:
 		return
 	elif pending_drag.kind in ["road_move","region","marker"]:
 		pending_drag.to=Vector2(pending_drag.from)+_snap_point((at-Vector2(pending_drag.grab))/PPM)*PPM
+	elif pending_drag.kind=="marker_area_point":
+		pending_drag.to=_snap_point((Vector2(pending_drag.from)+at-Vector2(pending_drag.grab))/PPM)*PPM
 	elif pending_drag.kind=="race_grid":
 		pending_drag.to=_snap_point((Vector2(pending_drag.from)+at-Vector2(pending_drag.grab))/PPM)*PPM
 	elif pending_drag.kind=="race_point":
@@ -3860,6 +3869,21 @@ func _source_road_path(road: Dictionary) -> PackedVector2Array:
 						if path.is_empty() or path[-1].distance_to(at)>.001:path.append(at)
 				return path
 	return EditSession.road_path(road)
+
+func _pick_marker_area_handle(at: Vector2) -> Dictionary:
+	if not layer_flags.markers or not _workspace_selectable(source_id):return {}
+	var marker: Dictionary=authoring.marker_at_id(source_id)
+	if str(marker.get("properties",{}).get("interaction_shape",""))!="custom":return {}
+	var center:=Vector2(float(marker.x),float(marker.y))*PPM
+	var polygon:=MarkerEditor.Rules.interaction_polygon(marker)
+	var best:=11.0/maxf(.003,editor_camera.zoom.x)
+	var hit: Dictionary={}
+	for i in polygon.size():
+		var point:=center+polygon[i]*PPM
+		if point.distance_to(at)<best:
+			best=point.distance_to(at)
+			hit={"kind":"marker_area_point","id":source_id,"index":i,"from":point}
+	return hit
 
 func _pick_source_marker(at: Vector2) -> Dictionary:
 	if not layer_flags.markers:return {}
