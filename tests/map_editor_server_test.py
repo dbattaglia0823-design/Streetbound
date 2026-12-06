@@ -41,7 +41,7 @@ class LocalMapEditorTests(unittest.TestCase):
                 self.assertTrue(all(a['path'].startswith(('Buildings/', 'Map Building Assets/', 'Vehicles/')) for a in assets))
                 vehicles=[a for a in assets if a['path'].startswith('Vehicles/')]
                 self.assertTrue(vehicles, 'Decorative vehicle catalog must not be empty')
-                self.assertTrue(all(a['type']=='decorative_vehicle' and a['collision']=='none' for a in vehicles))
+                self.assertTrue(all(a['type']=='decorative_vehicle' and a['collision']=='solid' for a in vehicles))
                 self.assertTrue({'Player vehicles','Police vehicles','Traffic vehicles'} <= {a['category'] for a in vehicles})
                 for category in ('Player vehicles','Police vehicles','Traffic vehicles'):
                     sample=next(a for a in vehicles if a['category']==category)
