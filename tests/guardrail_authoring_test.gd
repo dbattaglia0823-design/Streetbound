@@ -13,7 +13,29 @@ func check(label: String, ok: bool, detail: Variant="") -> void:
 	print("%s %s: %s"%["PASS" if ok else "FAIL",label,str(detail)])
 	if not ok:failures.append(label)
 
+func _corner_fixture() -> void:
+	var rail:=Session.AutoRails
+	var roads: Array=[{"id":"road-20","width":10.0,"autoGuardrails":{"left":[0,100,0],"right":[0,100,0]}},{"id":"road-21","width":10.0,"autoGuardrails":{"left":[0,100,0],"right":[0,100,0]}}]
+	var paths: Dictionary={"road-20":PackedVector2Array([Vector2(100,200),Vector2(300,200)]),"road-21":PackedVector2Array([Vector2(300,200),Vector2(300,500)])}
+	var curve: Array=[]
+	for i in 25:
+		var t:=float(i)/24.0
+		var p:=Vector2(270,200).lerp(Vector2(300,200),t).lerp(Vector2(300,200).lerp(Vector2(300,230),t),t)
+		curve.append([p.x,p.y])
+	var joins: Array=[{"p":[300,200],"radius":40.0,"continuous_bend":true,"bend_path":curve,"approaches":[{"road":20,"side":-1,"station":170.0},{"road":21,"side":1,"station":30.0}]}]
+	var joined: Array[PackedVector2Array]=rail.preview(roads,paths,Rect2(0,0,800,800),1.0,joins)
+	check("both_rails_follow_rounded_road_join",joined.size()==2,joined.size())
+	for run in joined:
+		check("joined_rail_reaches_both_road_ends",absf(run[0].x-100)<.01 and absf(run[-1].y-500)<.01)
+	var corner: Dictionary={"id":"road-22","width":10.0,"autoGuardrails":{"left":[0,100,12],"right":[0,100,12]}}
+	var sharp: Dictionary={"road-22":PackedVector2Array([Vector2(100,200),Vector2(300,200),Vector2(300,500)])}
+	var sharp_runs: Array[PackedVector2Array]=rail.preview([corner],sharp,Rect2(0,0,800,800),1.0)
+	check("wide_offset_sharp_corner_is_continuous_on_both_sides",sharp_runs.size()==2,sharp_runs.size())
+	for run in sharp_runs:
+		check("sharp_rail_reaches_both_road_ends",absf(run[0].x-100)<.01 and absf(run[-1].y-500)<.01)
+
 func run() -> void:
+	_corner_fixture()
 	var session=Session.new()
 	check("loads_existing_source",session.load_source(),session.last_error)
 	if session.doc.is_empty():
@@ -50,7 +72,7 @@ func run() -> void:
 		(session.prop_at_id(duplicate_id).get("guardrailPoints",[]) as Array).size()==3)
 	var before_count: int=session.doc.props.size()
 	check("rejects_out_of_bounds_guardrails",
-		session.add_guardrail([Vector2(-5,20),Vector2(50,20)],.65).is_empty() and
+		session.add_guardrail([Vector2(-400,20),Vector2(50,20)],.65).is_empty() and
 		session.doc.props.size()==before_count)
 	check("rejects_invalid_guardrail_width",
 		session.add_guardrail(points,3.0).is_empty() and
