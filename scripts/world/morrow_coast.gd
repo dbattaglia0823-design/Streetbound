@@ -31,6 +31,11 @@ const AuthoredHeight=preload("res://scripts/world/authored_height_field.gd")
 var authored_height_texture: ImageTexture
 var exterior_terrain: Node2D
 var _custom_terrain_polygons: Array[PackedVector2Array]=[]
+var _custom_terrain_bounds: Array[Rect2]=[]
+var _terrain_cell_candidates: Dictionary={}
+const TERRAIN_CANDIDATE_CACHE_LIMIT := 256
+const RENDER_TARGET_FPS := 144
+const RENDER_BUDGET_MS := 1000.0/RENDER_TARGET_FPS
 var player_garage_prop: Dictionary = {}
 var dealerships: Node2D
 var chunk_m := 192.0
@@ -301,6 +306,11 @@ func _initialize_archive(parsed: Variant, testing: bool, published: bool, prepar
 			var shape:=PackedVector2Array()
 			for raw in region.points:shape.append(Vector2(float(raw[0]),float(raw[1])))
 			_custom_terrain_polygons.append(shape)
+			var bounds:=Rect2()
+			if not shape.is_empty():
+				bounds=Rect2(shape[0],Vector2.ZERO)
+				for vertex in shape:bounds=bounds.expand(vertex)
+			_custom_terrain_bounds.append(bounds)
 	for i in data.junctions.size():
 		var j: Dictionary = data.junctions[i]
 		var polygon := PackedVector2Array()
@@ -489,7 +499,7 @@ func frame_statistics() -> Dictionary:
 	var within_budget:=0
 	for ms in sorted:
 		total_ms+=ms
-		if ms<=1000.0/120.0:within_budget+=1
+		if ms<=RENDER_BUDGET_MS:within_budget+=1
 	var sum:=0.0
 	for i in range(count-tail,count):sum+=sorted[i]
 	return {"samples":count,"p95_ms":sorted[clampi(ceili(count*.95)-1,0,count-1)],"one_percent_low":1000.0/maxf(.001,sum/tail),"average_fps":1000.0/maxf(.001,total_ms/count),"within_budget_pct":100.0*float(within_budget)/count}
@@ -521,7 +531,7 @@ func _update_performance_display() -> void:
 		"Draw calls %d | Textures %.1f MB | Max build %.2f ms"%[draws,texture_mb,float(max_chunk_build_usec)/1000]
 	var stats:=frame_statistics()
 	performance_label.text+="\nFrame p95 %.2f ms | 1%% low %.1f FPS | %d samples"%[stats.p95_ms,stats.one_percent_low,stats.samples]
-	performance_label.text+="\n120 FPS target / 8.33 ms | Avg %.1f FPS | %.1f%% frames on budget"%[stats.average_fps,stats.within_budget_pct]
+	performance_label.text+="\n144 FPS target / 6.94 ms | Avg %.1f FPS | %.1f%% frames on budget"%[stats.average_fps,stats.within_budget_pct]
 	performance_label.text+="\nWorld init %.1f ms | Archive handoff %.1f ms | Geometry %.1f ms (worker %s)"%[world_init_ms,archive_parse_ms,geometry_prepare_ms,str(prepared_geometry_used)]
 	performance_label.text+="\nBuilds %d | Cache reuses %d | Predictive %d | Pending %d"%[chunk_build_count,cached_chunk_reuses,predicted_chunk_builds,pending.size()]
 	if not archive_audit.get("errors",[]).is_empty():
@@ -1054,6 +1064,21 @@ func jump_position_allowed(spec: Dictionary, position_px: Vector2, landing: bool
 		and (not landing or str(surface_at(position_px).name)=="ASPHALT")
 
 
+## Cache the original authoring-order polygon candidates by spatial cell.
+## Do not use clipped render polygons: clipping/draw order must not change
+## gameplay grip or boundary inclusion. A bounded cache prevents map growth
+## from turning the broad phase into a second copy of the whole world.
+func _terrain_candidates(point: Vector2) -> PackedInt32Array:
+	var cell:=Vector2i((point/chunk_m).floor())
+	if _terrain_cell_candidates.has(cell):return _terrain_cell_candidates[cell]
+	var bounds:=Rect2(Vector2(cell)*chunk_m,Vector2.ONE*chunk_m)
+	var indices:=PackedInt32Array()
+	for i in range(_custom_terrain_bounds.size()-1,-1,-1):
+		if bounds.intersects(_custom_terrain_bounds[i],true):indices.append(i)
+	if _terrain_cell_candidates.size()>=TERRAIN_CANDIDATE_CACHE_LIMIT:_terrain_cell_candidates.clear()
+	_terrain_cell_candidates[cell]=indices
+	return indices
+
 func surface_at(position_px: Vector2) -> Dictionary:
 	surface_queries += 1
 	var point := position_px/PPM
@@ -1116,7 +1141,7 @@ func surface_at(position_px: Vector2) -> Dictionary:
 	if bool(data.get("editor_custom_test_drive",false)) or bool(data.get("editor_published_world",false)):
 		# Most recently painted region wins; paved roads and junctions were
 		# already checked above. Preserve custom water/loose-surface handling.
-		for i in range(_custom_terrain_polygons.size()-1,-1,-1):
+		for i in _terrain_candidates(point):
 			if Geometry2D.is_point_in_polygon(point,_custom_terrain_polygons[i]):
 				match str(data.terrain[i].kind):
 					"lake","ocean":return {"name":"WATER","grip":0.20}
