@@ -69,6 +69,22 @@ func _run() -> void:
 	check("drawn_polygon_parking_lot",not irregular_id.is_empty() and transform_session.prop_at_id(irregular_id).parkingOutline.size()==6)
 	var marker_id:=transform_session.add_marker(Vector2(300,300),"fuel")
 	check("marker_shape_saved",transform_session.update_marker(marker_id,{"properties":{"editor_shape":"diamond","radius_m":12.0}}) and transform_session.marker_at_id(marker_id).properties.editor_shape=="diamond")
+	var square_info: Dictionary=MarkerRules.area_properties(transform_session.marker_at_id(marker_id).properties,"square",12.0)
+	check("square_interaction_area_saved",transform_session.update_marker(marker_id,{"properties":square_info}))
+	var square_marker: Dictionary=transform_session.marker_at_id(marker_id)
+	var square_poly: PackedVector2Array=MarkerRules.interaction_polygon(square_marker)
+	check("square_interaction_polygon_matches_actual_corner",square_poly.size()==4 and square_poly.has(Vector2(12,12)) and MarkerRules.contains_interaction(square_marker,Vector2(311,311)) and not MarkerRules.contains_interaction(square_marker,Vector2(313,300)))
+	check("marker_symbol_remains_independent",square_marker.properties.editor_shape=="diamond")
+	var custom_info: Dictionary=MarkerRules.area_properties(square_info,"custom",12.0)
+	check("custom_area_has_no_size_conflict",not custom_info.has("radius_m") and transform_session.update_marker(marker_id,{"properties":custom_info}))
+	check("custom_marker_vertex_drag_commits",transform_session.move_marker_area_point(marker_id,2,Vector2(320,315)))
+	var custom_marker: Dictionary=transform_session.marker_at_id(marker_id)
+	check("custom_marker_center_unchanged",Vector2(custom_marker.x,custom_marker.y)==Vector2(300,300) and MarkerRules.interaction_polygon(custom_marker)[2]==Vector2(20,15))
+	check("custom_marker_rejects_duplicate_vertex",not transform_session.move_marker_area_point(marker_id,2,Vector2(312,288)))
+	check("custom_marker_size_disabled_semantics",MarkerRules.area_properties(custom_marker.properties,"custom",50.0).interaction_points==custom_marker.properties.interaction_points)
+	# Restore original fixture state for the subsequent editor tests.
+	transform_session.update_marker(marker_id,{"properties":{"editor_shape":"diamond","radius_m":12.0}})
+
 	check("unknown_marker_shape_rejected",not transform_session.update_marker(marker_id,{"properties":{"editor_shape":"invalid"}}))
 	var rail_session:=Session.new()
 	rail_session.doc=rail_doc
