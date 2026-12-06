@@ -3,7 +3,7 @@ extends RefCounted
 ## editor lanes use the exact same TrafficNetwork and current road geometry.
 const Network=preload("res://scripts/world/traffic_network.gd")
 const Session=preload("res://scripts/dev/native_map_edit_session.gd")
-const RANK={"highway":5,"arterial":4,"rural":3,"mountain":3,"local":2,"onramp":3}
+const RANK={"highway":5,"track":5,"arterial":4,"rural":3,"mountain":3,"local":2,"onramp":3,"gravel":1,"driveway":0,"alley":0,"street":0}
 var wanted_key:=""
 var shown_key:=""
 var running_key:=""
@@ -69,13 +69,14 @@ static func build_data(base: Dictionary, source: Array, initial: Array, width_sc
 			road={"id":id,"name":str(item.name),"points":points,
 				"width":float(item.width)/width_scale*float(base.get("road_width_scale",1.0)),
 				"lanes":int(item.lanes),"surface":str(item.surface).to_upper(),
-				"kind":{"city":"local","country":"rural","service":"driveway"}.get(str(item.roadClass),str(item.roadClass))}
+				"kind":{"city":"local","country":"rural","service":"driveway","street":"driveway"}.get(str(item.roadClass),str(item.roadClass))}
 		for key in ["junctionStart","junctionEnd","junctionStyle","elevation","sidewalkWidth"]:
 			if item.has(key):road[key]=item[key]
 			else:road.erase(key)
 		if str(item.get("roadClass",""))=="railway":
 			road.kind="railway";road.surface="GRAVEL"
 		elif road.get("surface","")=="TRACK":road.kind="track"
+		elif road.get("surface","")=="GRAVEL" and road.kind!="alley":road.kind="gravel"
 		if road.get("surface","") in ["CONCRETE","TRACK"]:road.surface="ASPHALT"
 		# Endpoint identity follows geometry, including new/reversed road joins.
 		for end in ["start","end"]:
@@ -117,16 +118,16 @@ static func _sample(road: Dictionary, station: float) -> Vector2:
 	return _point(road.points[low]).lerp(_point(road.points[high]),
 		(s-float(road._stations[low]))/maxf(.000001,float(road._stations[high])-float(road._stations[low])))
 
-static func _event(events: Array, cells: Dictionary, p: Vector2, a: int, b: int) -> void:
+static func _event(events: Array, cells: Dictionary, p: Vector2, a: int, b: int,layer: int) -> void:
 	var cell:=Vector2i((p/8).floor())
 	for x in range(cell.x-1,cell.x+2):
 		for y in range(cell.y-1,cell.y+2):
 			for index in cells.get(Vector2i(x,y),[]):
-				if p.distance_to(events[index].point)<3:
+				if int(events[index].layer)==layer and p.distance_to(events[index].point)<3:
 					events[index].roads[a]=true;events[index].roads[b]=true;return
 	if not cells.has(cell):cells[cell]=[]
 	cells[cell].append(events.size())
-	events.append({"point":p,"roads":{a:true,b:true}})
+	events.append({"point":p,"roads":{a:true,b:true},"layer":layer})
 
 static func flat_surface(road: Dictionary) -> bool:
 	var profile: Dictionary=road.get("elevation",{})
@@ -136,6 +137,23 @@ static func flat_surface(road: Dictionary) -> bool:
 	return true
 
 
+## Only matching road decks may connect. Slopes join at endpoints only.
+static func _join_layer(road: Dictionary,p: Vector2) -> int:
+	var profile: Dictionary=road.get("elevation",{})
+	if profile.is_empty():return 0
+	var first:=int(profile.get("start_layer",0))
+	var last:=int(profile.get("end_layer",0))
+	if p.distance_to(_point(road.points[0]))<=.12:return first
+	if p.distance_to(_point(road.points[-1]))<=.12:return last
+	if first!=last:return 99
+	for layer in profile.get("point_layers",[]):
+		if int(layer)!=first:return 99
+	return first
+
+static func _try_event(events: Array,cells: Dictionary,roads: Array,p: Vector2,a: int,b: int) -> void:
+	var first:=_join_layer(roads[a],p)
+	if first!=99 and first==_join_layer(roads[b],p):_event(events,cells,p,a,b,first)
+
 static func _junctions(roads: Array) -> Array:
 	var grid: Dictionary={}
 	var events: Array=[];var cells: Dictionary={};var tested: Dictionary={}
@@ -144,7 +162,7 @@ static func _junctions(roads: Array) -> Array:
 		var stations: Array[float]=[0.0]
 		for i in range(1,road.points.size()):stations.append(stations[-1]+_point(road.points[i-1]).distance_to(_point(road.points[i])))
 		road._stations=stations
-		if not RANK.has(str(road.kind)) or road.surface in ["GRAVEL","DIRT"]:continue
+		if not RANK.has(str(road.kind)):continue
 		for i in range(1,road.points.size()):
 			var a:=_point(road.points[i-1]);var b:=_point(road.points[i])
 			var begin:=Vector2i((a.min(b)/32).floor());var end:=Vector2i((a.max(b)/32).floor())
@@ -158,7 +176,7 @@ static func _junctions(roads: Array) -> Array:
 						if tested.has(pair):continue
 						tested[pair]=true
 						var crossing: Variant=Geometry2D.segment_intersects_segment(a,b,segment.a,segment.b)
-						if crossing!=null:_event(events,cells,crossing,id,int(segment.road))
+						if crossing!=null:_try_event(events,cells,roads,crossing,id,int(segment.road))
 					grid[key].append({"road":id,"index":i,"a":a,"b":b})
 	# Collinear segments sharing an endpoint have no unique intersection
 	# in Geometry2D.segment_intersects_segment. Register exact endpoint
@@ -166,7 +184,7 @@ static func _junctions(roads: Array) -> Array:
 	var endpoints: Dictionary={}
 	for id in roads.size():
 		var road: Dictionary=roads[id]
-		if not RANK.has(str(road.kind)) or road.surface in ["GRAVEL","DIRT"]:continue
+		if not RANK.has(str(road.kind)):continue
 		for raw in [road.points[0],road.points[-1]]:
 			var p:=_point(raw)
 			var key:=Vector2i((p/4.0).floor())
@@ -176,7 +194,7 @@ static func _junctions(roads: Array) -> Array:
 						var other_road: Dictionary=roads[int(other.road)]
 						var tolerance:=maxf(.12,minf(4.0,minf(float(road.width),float(other_road.width))*.25)) if flat_surface(road) and flat_surface(other_road) else .12
 						if int(other.road)!=id and p.distance_to(other.point)<=tolerance:
-							_event(events,cells,p.lerp(other.point,.5),id,int(other.road))
+							_try_event(events,cells,roads,p.lerp(other.point,.5),id,int(other.road))
 			if not endpoints.has(key):endpoints[key]=[]
 			endpoints[key].append({"road":id,"point":p})
 	var junctions: Array=[]
@@ -232,7 +250,7 @@ static func _junctions(roads: Array) -> Array:
 			var first: Dictionary=roads[int(arms[0].road)]
 			var second: Dictionary=roads[int(arms[1].road)]
 			lane_transition=first.kind in ["highway","arterial","rural","mountain","local"] and second.kind in ["highway","arterial","rural","mountain","local"] and first.surface=="ASPHALT" and second.surface=="ASPHALT" and maxi(2,int(first.lanes))!=maxi(2,int(second.lanes))
-		if arms.size()==2 and Vector2(arms[0].direction).dot(arms[1].direction)<-.94 and absf(float(arms[0].width)-float(arms[1].width))<.1 and not lane_transition:
+		if arms.size()==2 and Vector2(arms[0].direction).dot(arms[1].direction)<-.9995 and absf(float(arms[0].width)-float(arms[1].width))<.1 and not lane_transition:
 			var separation:=_sample(roads[int(arms[0].road)],float(arms[0].origin)).distance_to(_sample(roads[int(arms[1].road)],float(arms[1].origin)))
 			if separation<.12:continue
 		var continuous_bend := false
@@ -240,11 +258,16 @@ static func _junctions(roads: Array) -> Array:
 			var ra: Dictionary=roads[int(arms[0].road)]
 			var rb: Dictionary=roads[int(arms[1].road)]
 			var dot := Vector2(arms[0].direction).dot(Vector2(arms[1].direction))
-			continuous_bend=dot>=-.94 and dot<=.45 and absf(float(ra.width)-float(rb.width))<.1 and int(ra.lanes)==int(rb.lanes) and flat_surface(ra) and flat_surface(rb) and ra.get("junctionStyle","rounded")!="square" and rb.get("junctionStyle","rounded")!="square" and ra.get("junctionStart" if int(arms[0].side)>0 else "junctionEnd","auto")!="square" and rb.get("junctionStart" if int(arms[1].side)>0 else "junctionEnd","auto")!="square" and minf(float(arms[0].available),float(arms[1].available))>=float(ra.width)*1.15
+			continuous_bend=dot>=-.9995 and dot<=.45 and absf(float(ra.width)-float(rb.width))<.1 and int(ra.lanes)==int(rb.lanes) and ra.surface=="ASPHALT" and rb.surface=="ASPHALT" and flat_surface(ra) and flat_surface(rb) and ra.get("junctionStyle","rounded")!="square" and rb.get("junctionStyle","rounded")!="square" and ra.get("junctionStart" if int(arms[0].side)>0 else "junctionEnd","auto")!="square" and rb.get("junctionStart" if int(arms[1].side)>0 else "junctionEnd","auto")!="square" and minf(float(arms[0].available),float(arms[1].available))>=float(ra.width)*1.15
 		var common_bend_cap:=INF
 		if continuous_bend:
 			for arm in arms:
 				common_bend_cap=minf(common_bend_cap,minf(float(arm.available)*.70,float(roads[int(arm.road)]._stations[-1])*.46))
+		var square:=false
+		for arm in arms:
+			var source: Dictionary=roads[int(arm.road)]
+			var endpoint: bool=absf(float(arm.origin)-(float(source._stations[-1]) if int(arm.side)<0 else 0.0))<.15
+			if str(source.get("junctionStyle","rounded"))=="square" or (endpoint and str(source.get("junctionEnd" if int(arm.side)<0 else "junctionStart","auto"))=="square"):square=true
 		var mouth:=PackedVector2Array()
 		for arm in arms:
 			var clearance:=float(arm.width)*.5+6
@@ -274,6 +297,8 @@ static func _junctions(roads: Array) -> Array:
 		for p in Geometry2D.convex_hull(mouth):polygon.append([p.x,p.y])
 		var bend_path: Array=[]
 		var curbs: Array=[]
+		var rounded: Dictionary=_mouth_polygon(arms,center,square)
+		if not rounded.is_empty():polygon=rounded.polygon;curbs=rounded.curbs
 		if continuous_bend:
 			var a: Dictionary=arms[0]
 			var b: Dictionary=arms[1]
@@ -324,13 +349,61 @@ static func _junctions(roads: Array) -> Array:
 			control="merge"
 			for arm in arms:arm.control="yield" if int(arm.road)==int(merge.ramp_road) else "none"
 		var junction: Dictionary={"p":[center.x,center.y],"roads":event.roads.keys(),"approaches":arms,
-			"polygon":polygon,"control":control,"kind":"lane_transition" if lane_transition else "merge" if not merge.is_empty() else "draft","curbs":[]}
+			"polygon":polygon,"control":control,"kind":"lane_transition" if lane_transition else "merge" if not merge.is_empty() else "draft","curbs":curbs}
 		if continuous_bend:
 			junction["kind"]="bend"
 			junction["continuous_bend"]=true
 			junction["bend_path"]=bend_path
 			junction["curbs"]=curbs
+		if square:junction["corner_style"]="square"
+		if int(event.layer)!=0:junction["road_layer"]=int(event.layer)
 		junction.merge(merge)
 		junctions.append(junction)
 	for road in roads:road.erase("_stations")
 	return junctions
+
+
+## Same tangent-intersection quadratic as the production junction baker.
+## Mouth endpoints are kept exact; only the intervening curb is rounded.
+static func _mouth_polygon(arms: Array,center: Vector2,square: bool) -> Dictionary:
+	var ordered:=arms.duplicate()
+	ordered.sort_custom(func(a: Dictionary,b: Dictionary)->bool:
+		return (_point(a.p)-center).angle()<(_point(b.p)-center).angle())
+	var polygon: Array=[]
+	var curbs: Array=[]
+	for i in ordered.size():
+		var a: Dictionary=ordered[i]
+		var b: Dictionary=ordered[(i+1)%ordered.size()]
+		var da:=_point(a.direction)
+		var db:=_point(b.direction)
+		var na:=da.orthogonal()*float(a.width)*.5
+		var nb:=db.orthogonal()*float(b.width)*.5
+		var first:=_point(a.p)+na
+		var last:=_point(b.p)-nb
+		var right:=_point(a.p)-na
+		polygon.append([right.x,right.y])
+		var curve: Array=[]
+		var det:=da.cross(db)
+		if absf(det)>.08:
+			var handle:=first+da*((last-first).cross(db)/det)
+			if handle.distance_to(center)>maxf(55.0,maxf(float(a.width),float(b.width))*1.5+18.0):handle=first.lerp(last,.5)
+			if square:
+				for p in [first,handle,last]:curve.append([p.x,p.y])
+			else:
+				var steps:=clampi(ceili(first.distance_to(handle)+handle.distance_to(last)),12,48)
+				for j in range(steps+1):
+					var t:=float(j)/float(steps)
+					var p:=first.lerp(handle,t).lerp(handle.lerp(last,t),t)
+					curve.append([p.x,p.y])
+		else:curve=[[first.x,first.y],[last.x,last.y]]
+		polygon.append_array(curve)
+		curbs.append(curve)
+	var vertices:=PackedVector2Array()
+	for raw in polygon:
+		var p:=_point(raw)
+		if vertices.is_empty() or p.distance_to(vertices[-1])>.001:vertices.append(p)
+	if vertices.size()>1 and vertices[0].distance_to(vertices[-1])<.001:vertices.remove_at(vertices.size()-1)
+	if vertices.size()<3 or Geometry2D.triangulate_polygon(vertices).is_empty():return {}
+	polygon.clear()
+	for p in vertices:polygon.append([p.x,p.y])
+	return {"polygon":polygon,"curbs":curbs}
