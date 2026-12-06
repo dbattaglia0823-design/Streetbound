@@ -68,6 +68,29 @@ Regression cases: `tests/native_map_authoring_test.gd` (group track movement,
 unrelated race preservation, grid spacing and heading, individual gate
 relocation, undo/redo).
 
+## Native Map Builder: map edge authoring
+
+Relative group translation accepts positive and negative X/Y offsets. Pure
+translation does not recalculate positions around the group pivot, and
+successful relative transforms reset the controls to neutral values so
+the next edit does not inadvertently repeat a scale or rotation.
+
+Scenery centres and authored sidewalks, guardrails and parking lots can
+extend up to 350 m beyond any map edge. The inspector and Python scenery
+compiler use the same limit. Terrain polygons retain their 24 km overhang
+allowance; the river tool now accepts centreline and bank geometry outside
+the map while retaining checks for existing pavement, scenery and restricted
+terrain. Custom world terrain is clipped to playable chunks during baking;
+source polygon coordinates remain unchanged.
+
+This does not expand the playable world or remove its collision boundary.
+Playable road control points, race gates, starting grid slots and gameplay
+markers retain in-map requirements. Relative group transforms report which
+road, race or marker blocks the operation instead of silently clamping it.
+
+Regression coverage: `tests/native_map_authoring_test.gd` and
+`tests/custom_test_world_bake_test.py`.
+
 ## Road elevation
 
 Select an existing road in either Map Builder and apply start and end layers.
