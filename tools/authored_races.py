@@ -12,6 +12,14 @@ def vehicle_ids():
         for name in ('player_vehicle_catalog.json','player_vehicle_additions.json')
         for car in json.loads((data/name).read_text(encoding='utf-8'))['vehicles'])
 
+def whole_number(value):
+    """Accept exact whole JSON numbers from Godot reloads, not bools/fractions."""
+    if type(value) is int:
+        return value
+    if type(value) is float and math.isfinite(value) and value.is_integer() and abs(value)<=9007199254740991:
+        return int(value)
+    return None
+
 def authored_races(doc,width,height):
     races=doc.get('races',[])
     if not isinstance(races,list) or len(races)>64:raise ValueError('At most 64 editor races are supported')
@@ -90,7 +98,7 @@ def authored_races(doc,width,height):
             ('race_heat',0,5),('escape_time_limit',30,300),
             ('entry_fee',0,50000),('underground_rep_reward',0,30),
             ('required_underground_rep',0,100000)):
-            amount=race.get(field,lowest)
+            amount=whole_number(race.get(field,lowest))
             if type(amount) is not int or not lowest<=amount<=highest:
                 raise ValueError('Invalid race progression: '+field)
             if field in race:entry[field]=amount
@@ -116,7 +124,7 @@ def authored_races(doc,width,height):
             raise ValueError('Race opponent pool must contain unique IDs from the current vehicle catalog')
         if 'opponent_pool' in race:entry['opponent_pool']=pool
         for key,maximum in [('reward_cash',1000000),('reward_player_xp',100000),('reward_car_xp',100000)]:
-            amount=race.get(key,0)
+            amount=whole_number(race.get(key,0))
             if type(amount) is not int or not 0<=amount<=maximum:
                 raise ValueError('Invalid race reward: '+key)
             if key in race:entry[key]=amount
@@ -132,7 +140,7 @@ def authored_races(doc,width,height):
             if custom and key not in race:
                 raise ValueError('Custom multiplayer prizes require '+key)
             if key in race:
-                amount=race[key]
+                amount=whole_number(race[key])
                 if type(amount) is not int or not 0<=amount<=maximum:
                     raise ValueError('Invalid multiplayer prize: '+key)
                 entry[key]=amount
