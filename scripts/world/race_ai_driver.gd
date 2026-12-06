@@ -24,6 +24,9 @@ var navigation: RefCounted
 var loop_route := false
 var traffic_planner: RefCounted
 var traffic_mode := "clear"
+var flexible_racing := false
+var grid_launch_remaining := 0.0
+var grid_launch_heading := Vector2.UP
 var pit_target: VehicleController2D
 # Police-only route following; ordinary race drivers retain their old logic.
 var pursuit_mode := false
@@ -39,6 +42,8 @@ func setup(target: VehicleController2D, waypoints: PackedVector2Array) -> void:
 	car = target
 	traffic_planner = null
 	traffic_mode = "clear"
+	flexible_racing=false
+	grid_launch_remaining=0.0
 	navigation = null
 	loop_route = false
 	route = waypoints.duplicate()
@@ -77,17 +82,21 @@ func setup_navigation(target: VehicleController2D, guide: RefCounted) -> void:
 ## A street racer uses the existing traffic actors as moving obstacles,
 ## not traffic's stop-and-wait driving rules. The planner changes only the
 ## physical steering target and conservative obstacle speed cap.
-func enable_race_traffic(surface: Node2D, flow: Node) -> void:
+func enable_race_traffic(surface: Node2D, flow: Node, flexible: bool=false) -> void:
 	if navigation == null or not is_instance_valid(car):
 		return
 	traffic_planner = TrafficPassingScript.new()
 	traffic_planner.call("setup", car, surface, flow, navigation)
+	flexible_racing=flexible
+	traffic_planner.set("flexible_course",flexible)
 
 
 func launch() -> void:
 	if route.size() < 2 or not is_instance_valid(car):
 		return
 	reaction_remaining = reaction_seconds
+	grid_launch_remaining=3.0 if flexible_racing else 0.0
+	grid_launch_heading=Vector2.UP.rotated(car.rotation)
 	active = true
 
 
@@ -273,6 +282,20 @@ func _corner_speed(station_px: float) -> float:
 	return minf(cruise_speed_mps, sqrt(grip * 9.81 * radius_m * 0.85))
 
 
+## A straight launch is only legal while its swept body fits on the road
+## and the route still heads in that direction. Never force a straight launch
+## into a corner or wall.
+func _grid_corridor_clear(position_px: Vector2,station_px: float,lookahead_m: float) -> bool:
+	var surface: Node2D=traffic_planner.get("world")
+	if not is_instance_valid(surface):return false
+	var tangent:=(_point_at(station_px+lookahead_m*PPM)-_point_at(station_px)).normalized()
+	if tangent.dot(grid_launch_heading)<.985:return false
+	for d in [3.0,6.0,10.0,lookahead_m]:
+		for side in [-1.5,0.0,1.5]:
+			var sample: Vector2=position_px+(grid_launch_heading*float(d)+grid_launch_heading.orthogonal()*float(side))*PPM
+			if str(surface.surface_at(sample).get("name",""))!="ASPHALT":return false
+	return true
+
 func _physics_process(dt: float) -> void:
 	if not active or not is_instance_valid(car):
 		return
@@ -293,11 +316,14 @@ func _physics_process(dt: float) -> void:
 	if pursuit_mode and not is_instance_valid(pit_target):
 		_drive_pursuit(dt,station_px,speed)
 		return
-	var lookahead_m := clampf(12.0 + speed * 0.65, 12.0, 65.0)
+	var lookahead_m := clampf(12.0 + speed * 0.65, 12.0, 45.0 if flexible_racing else 65.0)
 	var target_station := station_px + lookahead_m * PPM
 	var target := _point_at(target_station)
 	var traffic_speed_cap := INF
 	if traffic_planner != null:
+		if flexible_racing:
+			grid_launch_remaining=maxf(0.0,grid_launch_remaining-dt)
+			traffic_planner.set("launch_hold",grid_launch_remaining>0.0)
 		var plan: Dictionary = traffic_planner.call("plan", dt, station_px / PPM, speed)
 		traffic_speed_cap = float(plan.get("speed_cap_mps", INF))
 		traffic_mode = str(plan.get("mode", "clear"))
@@ -308,6 +334,8 @@ func _physics_process(dt: float) -> void:
 			var tangent := (after - before).normalized()
 			if tangent.length_squared() > 0.5:
 				target += tangent.orthogonal() * intended_offset * PPM
+		if flexible_racing and traffic_mode=="grid_launch" and _grid_corridor_clear(position_px,station_px,lookahead_m):
+			target=position_px+grid_launch_heading*lookahead_m*PPM
 	if is_instance_valid(pit_target) and car.has_meta("police_pit_target"):
 		var owner: Node = car.get_meta("police_pit_owner")
 		if is_instance_valid(owner) and float(owner.get("pit_cooldown")) <= 0.0 and float(owner.get("lost_sight_clock")) <= 0.0:
