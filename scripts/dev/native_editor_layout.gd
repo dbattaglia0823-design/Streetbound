@@ -409,13 +409,42 @@ static func build(e) -> void:
 	e.inspector_marker_shape.tooltip_text="Marker icon only. Change the actual interaction area under Tool Settings."
 	e.inspector_marker_shape.item_selected.connect(e._change_marker_shape)
 	e.group_transform_panel=column(inspector)
-	heading(e.group_transform_panel,"GROUP TRANSFORM")
+	heading(e.group_transform_panel,"RELATIVE GROUP TRANSFORM")
 	e.group_angle=e._number(e.group_transform_panel,"Rotate °",-360,360,0)
 	e.group_scale=e._number(e.group_transform_panel,"Size multiplier",.2,5,1);e.group_scale.step=.05
 	e.group_move_x=e._number(e.group_transform_panel,"Move X m",-350,350,0)
 	e.group_move_y=e._number(e.group_transform_panel,"Move Y m",-350,350,0)
 	e._btn("Apply group transform",e.group_transform_panel,e._commit_group_transform)
 	e.group_transform_panel.hide()
+	e.absolute_transform_panel=column(inspector)
+	heading(e.absolute_transform_panel,"ABSOLUTE GROUP TRANSFORM")
+	e.absolute_transform_hint=Label.new()
+	e.absolute_transform_hint.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
+	e.absolute_transform_panel.add_child(e.absolute_transform_hint)
+	# Check only the properties to overwrite. Dimensions and axis multipliers
+	# are mutually exclusive on the same axis.
+	for field in [
+		["rotation","Rotation °",-3600.0,3600.0,0.0,.1],
+		["scale","Scale",.2,5.0,1.0,.05],
+		["scaleX","X multiplier",.2,5.0,1.0,.05],
+		["scaleY","Y multiplier",.2,5.0,1.0,.05],
+		["width_m","Width m",.01,2500.0,10.0,.01],
+		["depth_m","Depth m",.01,2500.0,10.0,.01]
+	]:
+		var line:=HBoxContainer.new()
+		e.absolute_transform_panel.add_child(line)
+		var toggle:=CheckBox.new()
+		toggle.tooltip_text="Overwrite this property on every eligible selected asset."
+		line.add_child(toggle)
+		var spin: SpinBox=e._number(line,str(field[1]),float(field[2]),float(field[3]),float(field[4]))
+		spin.step=float(field[5])
+		spin.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+		spin.editable=false
+		e.absolute_transform_fields[str(field[0])]={"toggle":toggle,"spin":spin}
+		toggle.toggled.connect(func(_enabled: bool)->void:e._refresh_absolute_fields())
+	e.absolute_transform_apply=e._btn("Apply absolute values",e.absolute_transform_panel,e._commit_absolute_transform)
+	e.absolute_transform_apply.disabled=true
+	e.absolute_transform_panel.hide()
 	e.edit_actions=HFlowContainer.new();inspector.add_child(e.edit_actions)
 	e._btn("Duplicate  Ctrl+D",e.edit_actions,e._duplicate_selected)
 	e._btn("Delete",e.edit_actions,e._delete_selected)
