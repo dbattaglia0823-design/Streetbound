@@ -145,7 +145,7 @@ def _entry(relative, width, height, mtime, meta, label=None, region=None):
         raise ValueError('Vehicle art must be in Vehicles')
     if kind not in ALLOWED_KINDS:
         raise ValueError('Unsupported asset type')
-    collision = 'none' if vehicle else meta.get('collision', 'none' if kind == 'ground_decal' else 'solid')
+    collision = 'solid' if vehicle else meta.get('collision', 'none' if kind == 'ground_decal' else 'solid')
     if collision not in ('solid', 'none'):
         raise ValueError('Asset collision must be solid or none')
     name = label or meta.get('name') or Path(relative).stem
