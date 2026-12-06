@@ -258,7 +258,7 @@ static func _junctions(roads: Array) -> Array:
 			var first: Dictionary=roads[int(arms[0].road)]
 			var second: Dictionary=roads[int(arms[1].road)]
 			lane_transition=first.kind in ["highway","arterial","rural","mountain","local"] and second.kind in ["highway","arterial","rural","mountain","local"] and first.surface=="ASPHALT" and second.surface=="ASPHALT" and maxi(2,int(first.lanes))!=maxi(2,int(second.lanes))
-		if arms.size()==2 and Vector2(arms[0].direction).dot(arms[1].direction)<-.9995 and absf(float(arms[0].width)-float(arms[1].width))<.1 and not lane_transition:
+		if not track_access and arms.size()==2 and Vector2(arms[0].direction).dot(arms[1].direction)<-.9995 and absf(float(arms[0].width)-float(arms[1].width))<.1 and not lane_transition:
 			var separation:=_sample(roads[int(arms[0].road)],float(arms[0].origin)).distance_to(_sample(roads[int(arms[1].road)],float(arms[1].origin)))
 			if separation<.12:continue
 		var minor:=false
