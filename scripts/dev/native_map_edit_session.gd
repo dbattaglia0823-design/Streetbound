@@ -21,7 +21,8 @@ const DealershipConfig=preload("res://scripts/world/dealership_config.gd")
 const MAX_ROADS := 180
 const MAX_PROPS := 4000
 # Default for newly placed library artwork, not existing or drawn geometry.
-const DEFAULT_ASSET_SCALE := 2.0
+const DEFAULT_ASSET_SCALE := 1.5
+const DEFAULT_VEHICLE_SCENERY_SCALE := 1.0
 const CUSTOM_MAX_ROADS := 360
 const CUSTOM_MAX_PROPS := 8000
 const MAX_DRAG_M := 350.0
@@ -822,7 +823,7 @@ func add_project_prop(relative_path: String, art_type: String, position_m: Vecto
 	var prop := {
 		"id":identity,"name":asset_name if not asset_name.is_empty() else relative_path.get_file().get_basename().replace("_"," "),
 		"type":art_type,"x":position_m.x,"y":position_m.y,
-		"rotation":0.0,"scale":DEFAULT_ASSET_SCALE,"assetId":final_id,
+		"rotation":0.0,"scale":DEFAULT_VEHICLE_SCENERY_SCALE if art_type=="decorative_vehicle" else DEFAULT_ASSET_SCALE,"assetId":final_id,
 		"assetPath":relative_path,"assetSize":[footprint.x,footprint.y],
 		"assetCollision":collision_mode
 	}
