@@ -45,6 +45,29 @@ Regression coverage: `tests/parking_ground_visual_test.gd`,
 `tests/editor_asset_transform_test.gd`, and
 `tests/project_asset_catalog_test.py`.
 
+## Native Map Builder: moving tracks with race gates
+
+Moving a road or dragging a group of roads carries race start, checkpoint
+and finish gates that were on the affected road before the edit. Rotation
+and relative group transforms carry the gates too. The starting grid follows
+the start gate as a formation, retaining its vehicle spacing and heading
+relative to the road. Legacy road-based race and spawn markers also follow;
+business and contract markers do not automatically move.
+
+Ownership is inferred from the closest compatible road deck under each gate,
+so older maps do not need a new serialized attachment field. At overlapping
+roads, the closest matching centerline determines ownership. A gate already
+off the road is not guessed or teleported. To recover it, select the race in
+Objects, choose the gate from the Inspector's point selector, click
+**Move selected gate to road**, then click the intended road. This moves
+the existing gate rather than inserting an additional checkpoint. The
+starting grid follows a manually relocated start gate. Undo/Redo restores
+road and dependent gate coordinates in one edit.
+
+Regression cases: `tests/native_map_authoring_test.gd` (group track movement,
+unrelated race preservation, grid spacing and heading, individual gate
+relocation, undo/redo).
+
 ## Road elevation
 
 Select an existing road in either Map Builder and apply start and end layers.
