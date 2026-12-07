@@ -36,7 +36,8 @@ static func doppler(source_velocity: Vector2, listener_velocity: Vector2, toward
 	return clampf(343.0/maxf(200.0,343.0-(source_velocity-listener_velocity).dot(toward_listener)),.78,1.28)
 
 func _silence(i: int) -> void:
-	voices[i].stop()
+	if voices[i].playing:
+		voices[i].stop()
 	voices[i].volume_db = -80.0
 	sources[i] = null
 	signatures[i] = ""
@@ -52,8 +53,8 @@ func _rescan() -> void:
 			continue
 		if int(node.get("road_layer")) != listener.road_layer:
 			continue
-		if listener.global_position.distance_squared_to(node.global_position) <= pow(HEARING_DISTANCE_M*PPM,2):
-			candidates.append(node)
+		if listener.global_position.distance_squared_to((node as Node2D).global_position) <= pow(HEARING_DISTANCE_M*PPM,2):
+			candidates.append(node as Node2D)
 	candidates.sort_custom(func(a: Node2D,b: Node2D)->bool:
 		return listener.global_position.distance_squared_to(a.global_position) < listener.global_position.distance_squared_to(b.global_position))
 	candidates.resize(mini(MAX_VOICES,candidates.size()))
@@ -82,7 +83,8 @@ func _process(dt: float) -> void:
 	for i in voices.size():
 		var source := sources[i]
 		if not is_instance_valid(source) or source.is_queued_for_deletion():
-			_silence(i)
+			if voices[i].playing or not signatures[i].is_empty():
+				_silence(i)
 			continue
 		var voice := voices[i]
 		var family := ""
@@ -126,7 +128,7 @@ func _process(dt: float) -> void:
 		var pitch := clampf(rpm/2600.0,.28,4.0)*doppler(motion,listener.linear_velocity,direction)
 		if family == "electric":
 			pitch = (.60+motion.length()/45.0)*doppler(motion,listener.linear_velocity,direction)
-		voice.pitch_scale = lerpf(voice.pitch_scale,pitch,1.0-exp(-12.0*dt))
+		voice.pitch_scale = lerpf(voice.pitch_scale,clampf(pitch,.22,4.0),1.0-exp(-12.0*dt))
 		var distance_m := source.global_position.distance_to(listener.global_position)/PPM
 		var target := -30.0+clampf(load_value,0.0,1.0)*9.0-smoothstep(12.0,HEARING_DISTANCE_M,distance_m)*17.0
 		if family == "electric":
