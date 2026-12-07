@@ -102,16 +102,16 @@ func _panel_style(background: Color, edge: Color, width: int, rounding: int) -> 
 func _label(parent: Node, value: String, font_size: int, color: Color,
 		at: Vector2, dimensions: Vector2) -> Label:
 	var node := Label.new()
-	node.text = value
-	node.position = at
-	node.size = dimensions
 	node.add_theme_font_size_override("font_size",font_size)
+	node.text = value
 	node.add_theme_color_override("font_color",color)
 	node.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	node.clip_text = true
 	node.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	node.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	parent.add_child(node)
+	node.position = at
+	node.size = dimensions
 	return node
 
 
@@ -178,10 +178,12 @@ func _center_label(parent: Control, value: String, font_size: int, color: Color,
 func _fit_single_line(node: Label,width: float,initial_size: int) -> void:
 	var font:=node.get_theme_font("font")
 	var pixels:=initial_size
-	while pixels>7 and font.get_string_size(node.text,HORIZONTAL_ALIGNMENT_LEFT,-1,pixels).x>width:
+	# Reserve fourteen pixels per stat row, including Godot 4.4 font metrics.
+	while pixels>6 and (font.get_string_size(node.text,HORIZONTAL_ALIGNMENT_LEFT,-1,pixels).x>width-2.0 or font.get_height(pixels)>14.0):
 		pixels-=1
 	node.add_theme_font_size_override("font_size",pixels)
 	node.text_overrun_behavior=TextServer.OVERRUN_NO_TRIMMING
+	node.size=Vector2(width,14.0)
 
 func _part_tile(button: Button, template: Dictionary, state: String, _detail: String) -> void:
 	button.custom_minimum_size = Vector2(TILE_SIZE,TILE_HEIGHT)
@@ -197,7 +199,7 @@ func _part_tile(button: Button, template: Dictionary, state: String, _detail: St
 	var disabled_style := normal.duplicate() as StyleBoxFlat
 	disabled_style.bg_color = Color(0.065,0.085,0.095,0.96)
 	button.add_theme_stylebox_override("disabled",disabled_style)
-	_tile_icon(button,selected_slot,Vector2(58,5),34)
+	_tile_icon(button,selected_slot,Vector2(58,5),32)
 	var title := _center_label(button,str(template.get("name","PART")),12,INK,Vector2(5,40),Vector2(140,42))
 	title.name="PartName"
 	title.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -213,7 +215,7 @@ func _part_tile(button: Button, template: Dictionary, state: String, _detail: St
 	if selected_slot in Parts.BLACK_MARKET_SLOTS and state!="INSTALLED":
 		var price:=_center_label(button,Ownership.dollars(int(template.get("price_usd",0))),11,INK,Vector2(5,184),Vector2(140,14))
 		_fit_single_line(price,140.0,11)
-	var footer:=_center_label(button,state,11,ORANGE if state.begins_with("INSTALLED") or state == "BUY" else SUBTLE,Vector2(5,200),Vector2(140,15))
+	var footer:=_center_label(button,state,11,ORANGE if state.begins_with("INSTALLED") or state == "BUY" else SUBTLE,Vector2(5,198),Vector2(140,14))
 	footer.name="PartState"
 	_fit_single_line(footer,140.0,11)
 	picker_parts.add_child(button)
