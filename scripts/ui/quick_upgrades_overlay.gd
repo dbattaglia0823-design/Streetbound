@@ -404,7 +404,7 @@ func _build_comparison_panel() -> void:
 	comparison_panel = Panel.new()
 	comparison_panel.name = "PerformanceComparison"
 	comparison_panel.position = Vector2(-282,0)
-	comparison_panel.size = Vector2(270,480)
+	comparison_panel.size = Vector2(270,520)
 	comparison_panel.add_theme_stylebox_override("panel",_panel_style(RacingStyle.PANEL,ORANGE,1,6))
 	picker.add_child(comparison_panel)
 	comparison_title = _label(comparison_panel,"COMPARE PART",16,INK,Vector2(12,10),Vector2(246,40))
