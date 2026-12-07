@@ -100,7 +100,12 @@ static func sprite(kind: String, seed_value: int) -> Texture2D:
  # Vegetation and rocks have their own individual artwork.
  var nature: String={"tree":"Oak.svg","pine":"Pine.svg","palm":"Palm.svg","rock":"Rock.svg"}.get(kind,"")
  if nature.is_empty():return null
- return project_sprite("Map Building Assets/Nature/"+nature)
+ var texture := project_sprite("Map Building Assets/Nature/"+nature)
+ if texture != null:return texture
+ # Preserve visible vegetation when the former standalone SVG was removed.
+ # Reuse the existing imported tree art rather than a missing texture.
+ if kind in ["tree","pine","palm"]:return TOOLKIT_TREES[posmod(seed_value,TOOLKIT_TREES.size())]
+ return null
 
 ## Limited generated-art production trial. The same resolver is used by the
 ## scenery and shadow passes. Never alter authored art, landmarks or footprints.
