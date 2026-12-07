@@ -41,7 +41,8 @@ const TILE_HEIGHT := 218.0
 var picker_remove: Button
 var comparison_panel: Panel
 var comparison_title: Label
-var comparison_stats: Label
+var comparison_stats: RichTextLabel
+var comparison_axes: Array[Label] = []
 var duplicate_sell: Button
 var comparison_template_id := ""
 var comparison_graphs: Array[Line2D] = []
@@ -408,12 +409,18 @@ func _build_comparison_panel() -> void:
 	comparison_panel.add_theme_stylebox_override("panel",_panel_style(RacingStyle.PANEL,ORANGE,1,6))
 	picker.add_child(comparison_panel)
 	comparison_title = _label(comparison_panel,"COMPARE PART",16,INK,Vector2(12,10),Vector2(246,40))
-	comparison_stats = _label(comparison_panel,"Hover or focus a part",11,INK,Vector2(12,54),Vector2(246,160))
-	comparison_stats.vertical_alignment=VERTICAL_ALIGNMENT_TOP
-	comparison_stats.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
+	comparison_stats = RichTextLabel.new()
+	comparison_stats.position=Vector2(12,54)
+	comparison_stats.size=Vector2(246,160)
+	comparison_stats.add_theme_color_override("default_color",INK)
+	comparison_stats.add_theme_font_size_override("normal_font_size",11)
+	comparison_stats.text="Hover or focus a part"
+	comparison_stats.scroll_active=true
+	comparison_stats.fit_content=false
+	comparison_panel.add_child(comparison_stats)
 	_label(comparison_panel,"MODELED DYNO / FULL LOAD",12,INK,Vector2(12,220),Vector2(246,24))
-	_label(comparison_panel,"POWER  ·  current / candidate",10,SUBTLE,Vector2(12,248),Vector2(246,20))
-	_label(comparison_panel,"TORQUE  ·  current / candidate",10,SUBTLE,Vector2(12,350),Vector2(246,20))
+	comparison_axes.append(_label(comparison_panel,"POWER / HP",10,SUBTLE,Vector2(12,248),Vector2(246,20)))
+	comparison_axes.append(_label(comparison_panel,"TORQUE / NM",10,SUBTLE,Vector2(12,350),Vector2(246,20)))
 	for y in [268.0,370.0]:
 		var backdrop := ColorRect.new()
 		backdrop.position=Vector2(12,y)
@@ -459,17 +466,21 @@ func _show_comparison(template: Dictionary) -> void:
 	comparison_title.tooltip_text=str(template.get("role",""))
 	comparison_stats.text=Parts.comparison_text(current,candidate)
 	comparison_stats.tooltip_text=comparison_stats.text
-	comparison_stats.mouse_filter=Control.MOUSE_FILTER_PASS
+	comparison_stats.mouse_filter=Control.MOUSE_FILTER_STOP
 	var before := Parts.dyno(current)
 	var after := Parts.dyno(candidate)
+	var rpm_low := minf(current.idle_rpm,candidate.idle_rpm)
+	var rpm_high := maxf(current.redline_rpm,candidate.redline_rpm)
 	for metric in 2:
 		var field := "power_kw" if metric==0 else "torque_nm"
 		var peak := maxf(float(before.peak_kw),float(after.peak_kw)) if metric==0 else maxf(float(before.peak_nm),float(after.peak_nm))
+		comparison_axes[metric].text="%s  0–%.0f %s / %.0f–%.0f RPM" % ["POWER" if metric==0 else "TORQUE",peak*1.341022 if metric==0 else peak,"HP" if metric==0 else "NM",rpm_low,rpm_high]
 		for series in 2:
 			var values: PackedFloat32Array = before[field] if series==0 else after[field]
+			var rpms: PackedFloat32Array = before.rpm if series==0 else after.rpm
 			var points := PackedVector2Array()
 			for i in values.size():
-				points.append(Vector2(12.0+246.0*float(i)/maxf(1.0,float(values.size()-1)),(342.0 if metric==0 else 444.0)-70.0*float(values[i])/maxf(1.0,peak)))
+				points.append(Vector2(12.0+246.0*(float(rpms[i])-rpm_low)/maxf(1.0,rpm_high-rpm_low),(342.0 if metric==0 else 444.0)-70.0*float(values[i])/maxf(1.0,peak)))
 			comparison_graphs[metric*2+series].points=points
 
 
