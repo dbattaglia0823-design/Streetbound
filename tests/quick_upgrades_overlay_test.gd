@@ -61,6 +61,9 @@ func _run() -> void:
 	check("quick_overlay_pauses_world_anywhere",
 		paused and quick.overlay.visible and not quick.launch_button.visible)
 	quick._open_slot("engine")
+	# Godot lays out newly inserted controls on the following idle frame.
+	await process_frame
+	await process_frame
 	check("picker_uses_three_column_inventory_grid",quick.picker_parts is GridContainer and quick.picker_parts.columns == 3)
 	var owned_buttons := 0
 	var all_tiles_fit_and_illustrated := true
@@ -77,6 +80,8 @@ func _run() -> void:
 				if str(child.name).begins_with("PartStat"):
 					var stat:=child as Label
 					valid=valid and stat.position.y+stat.size.y<=state.position.y and stat.get_theme_font("font").get_string_size(stat.text,HORIZONTAL_ALIGNMENT_LEFT,-1,stat.get_theme_font_size("font_size")).x<=stat.size.x
+		if not valid:
+			print("PART TILE GEOMETRY ",button.name," tile=",button.size," art=",art.get_rect() if art!=null else Rect2()," title=",title.get_rect() if title!=null else Rect2()," footer=",state.get_rect() if state!=null else Rect2())
 		all_tiles_fit_and_illustrated = all_tiles_fit_and_illustrated and valid
 		if button.name.begins_with("Part_"):
 			owned_buttons += 1
