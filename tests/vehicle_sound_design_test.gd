@@ -1,6 +1,7 @@
 extends SceneTree
 const Synth = preload("res://scripts/audio/engine_sound_synthesis.gd")
 const Exterior = preload("res://scripts/audio/nearby_vehicle_audio.gd")
+const Ambient = preload("res://scripts/audio/ambient_audio.gd")
 var failures: Array[String] = []
 
 func _initialize() -> void:
@@ -71,6 +72,30 @@ func _run() -> void:
 	root.add_child(mixer)
 	check("bounded_exterior_voices",mixer.voices.size()==Exterior.MAX_VOICES)
 	mixer.queue_free()
+	var menu := Ambient.new()
+	menu.menu_mode = true
+	root.add_child(menu)
+	menu.set_process(false)
+	check("menu_only_urban_bed",menu.voices.size()==1 and menu.voices.has("city") and not menu.voices.has("wind"))
+	check("menu_city_distinct_from_gameplay",Ambient.bed_stream("menu_city")!=Ambient.bed_stream("city"))
+	check("menu_first_siren_interval",menu.siren_wait>=8.0 and menu.siren_wait<=16.0)
+	for i in 8:
+		menu._process(.25)
+	check("menu_engine_foreground",menu.idle.volume_db>menu.voices["city"].volume_db+5.0)
+	menu.siren_wait=0.0
+	menu._tick_siren(.01)
+	check("menu_siren_starts",menu.siren_duration>=4.0 and menu.siren_duration<=7.0)
+	menu._tick_siren(menu.siren_duration*.5)
+	check("menu_siren_below_engine",menu.siren.volume_db<menu.idle.volume_db-10.0)
+	menu._tick_siren(menu.siren_duration)
+	check("menu_siren_repeats_occasionally",menu.siren_duration==0.0 and menu.siren_wait>=25.0 and menu.siren_wait<=50.0)
+	menu.set_muted(true)
+	check("menu_mute",menu.idle.volume_db==Ambient.SILENT_DB and menu.voices["city"].volume_db==Ambient.SILENT_DB and not menu.siren.playing)
+	menu.queue_free()
+	var gameplay := Ambient.new()
+	root.add_child(gameplay)
+	check("gameplay_beds_preserved",gameplay.voices.size()==4 and gameplay.voices.has("wind") and gameplay.voices.has("surf") and gameplay.voices.has("rain"))
+	gameplay.queue_free()
 	await process_frame
 	print("VEHICLE SOUND DESIGN: ","PASS" if failures.is_empty() else str(failures))
 	quit(0 if failures.is_empty() else 1)
