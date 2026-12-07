@@ -16,6 +16,13 @@ const FAMILIES := {
 }
 static var _loops: Dictionary = {}
 static var _effects: Dictionary = {}
+const MAX_CACHED_LOOPS := 160
+
+static func _remember_loop(key: String, stream: AudioStreamWAV) -> void:
+	# Active players retain their stream references if an older entry is evicted.
+	if _loops.size() >= MAX_CACHED_LOOPS:
+		_loops.erase(_loops.keys()[0])
+	_loops[key] = stream
 
 
 static func family_supported(family: String) -> bool:
@@ -54,6 +61,10 @@ static func engine_loop(family: String, stage: int,
 		1 if loaded else 0,roundi(tone*20.0)]
 	if _loops.has(key):
 		return _loops[key]
+	# Quantized parameters match the cache key, independent of selection order.
+	aggression = roundf(aggression*20.0)/20.0
+	roughness = roundf(roughness*20.0)/20.0
+	tone = roundf(tone*20.0)/20.0
 	var rpm := float(REFERENCE_RPM[clampi(stage,0,3)])
 	var fire_cycles := roundi(firing_frequency(family,rpm)*float(LOOP_FRAMES)/RATE)
 	# EVs produce quiet motor harmonics, NOT combustion pulses, a limiter
@@ -73,13 +84,30 @@ static func engine_loop(family: String, stage: int,
 			var inverter := sin(TAU*float(fundamental*5+19)*x)*0.027
 			motor[i] = (hum+inverter)*(0.30 if loaded else 0.20)
 		var electric_stream := _pcm(motor,true)
-		_loops[key] = electric_stream
+		_remember_loop(key,electric_stream)
 		return electric_stream
 	# Integer firing-cycle loop removes PCM click at the wrap point, even
 	# for odd three-cylinder, V6 and W16 engines.
 	var rasp := clampf(aggression,0.1,1.4)
 	var rough := clampf(roughness,0.0,1.0)
 	var bright := clampf((tone+1.0)*0.34,0.0,0.68)
+	# Exhaust-pipe resonance: low, unequal-bank V8s and heavy engines retain
+	# bass; flat-plane and rotary profiles retain sharper upper partials.
+	var resonance_hz := 420.0
+	match family:
+		"v8_cross","w12","w16": resonance_hz = 230.0
+		"i3","boxer4","v6": resonance_hz = 340.0
+		"i4","i5","i6","boxer6": resonance_hz = 470.0
+		"v8_flat","v10","v12","v16": resonance_hz = 690.0
+		"rotary2": resonance_hz = 910.0
+	resonance_hz *= 1.0+tone*.24
+	var partials := PackedFloat32Array()
+	var fundamental_hz := float(fire_cycles)*RATE/LOOP_FRAMES
+	for harmonic in range(2,9):
+		var hz := fundamental_hz*harmonic
+		var resonance := exp(-pow((hz-resonance_hz)/maxf(140.0,resonance_hz*.65),2.0))
+		var rolloff := 1.0-smoothstep(float(RATE)*.28,float(RATE)*.45,hz)
+		partials.append(rolloff*(.035+resonance*.19)*(1.0+rasp*.5)/sqrt(float(harmonic)))
 	var output := PackedFloat32Array()
 	output.resize(LOOP_FRAMES)
 	var mean := 0.0
@@ -167,6 +195,13 @@ static func engine_loop(family: String, stage: int,
 			# the power-on sample quieter when the throttle closes.
 			texture = texture*(0.65-bright*0.06)+ \
 				(0.13+rough*0.10)*sin(phase*0.5+0.1)
+		# Band-limited pressure pulses make the exhaust more mechanical than
+		# a pure sine. Phase offsets preserve the exact periodic loop.
+		for j in partials.size():
+			var harmonic := float(j+2)
+			texture += float(partials[j])*sin(phase*harmonic+harmonic*.34)*(1.0 if loaded else .35)
+		var turbulence := (sin(TAU*float(113+fire_cycles)*x+.37)+sin(TAU*float(281+fire_cycles)*x+1.7)+sin(TAU*float(509+fire_cycles)*x+2.4))*.017
+		texture += turbulence*(.55+rough+rasp*.4)*(1.0 if loaded else .45)
 		# Soft harmonic saturation adds growl without square-wave clipping.
 		var sample := tanh(texture*(1.0+rasp*(0.22 if loaded else 0.10)))* \
 			(0.56 if loaded else 0.45)
@@ -185,7 +220,7 @@ static func engine_loop(family: String, stage: int,
 			output[i] * 3.0 + output[(i + 1) % LOOP_FRAMES] * 2.0 + \
 			output[(i + 2) % LOOP_FRAMES]) / 9.0
 	var stream := _pcm(softened,true)
-	_loops[key] = stream
+	_remember_loop(key,stream)
 	return stream
 
 
@@ -204,9 +239,9 @@ static func texture_loop(kind: String) -> AudioStreamWAV:
 						(6.0+float(j)*0.38)
 				value *= 0.42
 			"turbo":
-				value = sin(TAU*108.0*x)*0.18+sin(TAU*216.0*x)*0.07
+				value = sin(TAU*510.0*x)*0.16+sin(TAU*1020.0*x+.25)*0.045+sin(TAU*557.0*x)*.025
 			"blower":
-				value = sin(TAU*132.0*x)*0.21+sin(TAU*264.0*x)*0.09
+				value = sin(TAU*258.0*x)*0.20+sin(TAU*516.0*x+.18)*0.09+sin(TAU*774.0*x+.32)*.04
 			"gear":
 				value = sin(TAU*82.0*x)*0.15+sin(TAU*164.0*x)*0.06
 			"wind":
@@ -221,6 +256,9 @@ static func texture_loop(kind: String) -> AudioStreamWAV:
 						(0.29 / sqrt(float(j)+1.0))
 			"drivetrain":
 				value = sin(TAU*68.0*x)*0.15+sin(TAU*136.0*x)*0.06
+			"nitrous":
+				for j in 14:
+					value += sin(TAU*float(177+j*j*29)*x+float(j)*2.31)*(.13/sqrt(float(j)+1.0))
 			"electric_drive":
 				# Subtle EV inverter and reduction gear, no exhaust
 				# resonance or synthetic combustion pulses.
@@ -270,13 +308,12 @@ static func transient(kind: String) -> AudioStreamWAV:
 			"flutter":
 				# Compressor surge chatter after a high-boost lift: a
 				# decelerating sequence of pulse-gated resonant air bursts.
-				var chatter := (7.0+5.0*(1.0-progress))
-				var burst := pow(maxf(0.0,sin(TAU*chatter*t*5.0)),3.0)
+				var burst := pow(maxf(0.0,sin(TAU*(12.0*t-5.0*t*t/duration))),3.0)
 				phase += TAU*(850.0+260.0*(1.0-progress))/float(RATE)
 				sample = (filtered*0.68+sin(phase)*0.34)*burst*pow(1.0-progress,1.1)
 			"pop":
 				var transient_envelope := exp(-24.0*progress)
-				sample = (filtered*0.55+sin(TAU*120.0*t)*0.43)*transient_envelope
+				sample = (noise*.19+filtered*.48+sin(TAU*93.0*t)*.37+sin(TAU*181.0*t+.2)*.12)*transient_envelope
 			"shift":
 				sample = (filtered*0.42+sin(TAU*155.0*t)*0.35)*exp(-18.0*progress)
 			"impact":
@@ -302,7 +339,8 @@ static func transient(kind: String) -> AudioStreamWAV:
 			"curb":
 				sample = (filtered*0.59+sin(TAU*71.0*t)*0.34)* \
 					exp(-22.0*progress)
-		output[i] = clampf(sample*0.62,-0.9,0.9)
+		var edge := smoothstep(0.0,.003,t)*(1.0-smoothstep(duration-.008,duration,t))
+		output[i] = clampf(sample*0.62*edge,-0.9,0.9)
 	var stream := _pcm(output,false)
 	_effects[kind] = stream
 	return stream

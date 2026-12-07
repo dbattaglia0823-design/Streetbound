@@ -102,16 +102,21 @@ func _panel_style(background: Color, edge: Color, width: int, rounding: int) -> 
 func _label(parent: Node, value: String, font_size: int, color: Color,
 		at: Vector2, dimensions: Vector2) -> Label:
 	var node := Label.new()
-	node.text = value
-	node.position = at
-	node.size = dimensions
+	# Explicit tile typography avoids inherited theme padding and font metrics.
+	node.add_theme_font_override("font",ThemeDB.fallback_font)
+	node.add_theme_stylebox_override("normal",StyleBoxEmpty.new())
+	node.add_theme_constant_override("outline_size",0)
+	node.add_theme_constant_override("line_spacing",0)
 	node.add_theme_font_size_override("font_size",font_size)
+	node.text = value
 	node.add_theme_color_override("font_color",color)
 	node.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	node.clip_text = true
 	node.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	node.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	parent.add_child(node)
+	node.position = at
+	node.size = dimensions
 	return node
 
 
@@ -175,13 +180,50 @@ func _center_label(parent: Control, value: String, font_size: int, color: Color,
 	return node
 
 
-func _fit_single_line(node: Label,width: float,initial_size: int) -> void:
-	var font:=node.get_theme_font("font")
-	var pixels:=initial_size
-	while pixels>7 and font.get_string_size(node.text,HORIZONTAL_ALIGNMENT_LEFT,-1,pixels).x>width:
-		pixels-=1
-	node.add_theme_font_size_override("font_size",pixels)
-	node.text_overrun_behavior=TextServer.OVERRUN_NO_TRIMMING
+# Tile labels are not container children. Fit their actual shaped geometry
+# into fixed design-space slots, including headless or fallback fonts that
+# report a minimum height larger than the requested font size.
+func _fit_tile_label(node: Label, slot: Rect2, wrapped: bool) -> void:
+	if not is_instance_valid(node) or node.is_queued_for_deletion() or not node.is_inside_tree():
+		return
+	node.scale = Vector2.ONE
+	node.position = slot.position
+	node.size = slot.size
+	var font := node.get_theme_font("font")
+	var pixels := node.get_theme_font_size("font_size")
+	var natural := node.get_combined_minimum_size()
+	if not wrapped:
+		var measured := font.get_string_size(node.text,HORIZONTAL_ALIGNMENT_LEFT,-1,pixels)
+		natural.x = maxf(natural.x,measured.x+2.0)
+		natural.y = maxf(natural.y,font.get_height(pixels))
+	node.size = Vector2(maxf(slot.size.x,natural.x),maxf(slot.size.y,natural.y))
+	# Godot can clamp size to a larger minimum than the requested rectangle.
+	# Use the real resulting dimensions, not an assumed font pixel height.
+	var extent := node.size
+	var factor := minf(1.0,minf(slot.size.x/maxf(extent.x,1.0),slot.size.y/maxf(extent.y,1.0)))
+	node.scale = Vector2.ONE*factor
+	node.position = slot.position+(slot.size-extent*factor)*.5
+
+
+func _tile_label(parent: Button,value: String,font_size: int,color: Color,slot: Rect2,wrapped := false) -> Label:
+	var node := _center_label(parent,value,font_size,color,slot.position,slot.size)
+	node.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART if wrapped else TextServer.AUTOWRAP_OFF
+	node.clip_text = false
+	node.text_overrun_behavior = TextServer.OVERRUN_NO_TRIMMING
+	# Save the allocated slot for the final pass after the tile enters its
+	# real theme/tree. Labels retain full names and all stat values.
+	node.set_meta("tile_text_slot",slot)
+	node.set_meta("tile_text_wrap",wrapped)
+	return node
+
+
+func _fit_tile_text(button: Button) -> void:
+	if not is_instance_valid(button) or button.is_queued_for_deletion():
+		return
+	for child in button.get_children():
+		if child is Label and child.has_meta("tile_text_slot"):
+			_fit_tile_label(child as Label,child.get_meta("tile_text_slot"),bool(child.get_meta("tile_text_wrap")))
+
 
 func _part_tile(button: Button, template: Dictionary, state: String, _detail: String) -> void:
 	button.custom_minimum_size = Vector2(TILE_SIZE,TILE_HEIGHT)
@@ -197,26 +239,27 @@ func _part_tile(button: Button, template: Dictionary, state: String, _detail: St
 	var disabled_style := normal.duplicate() as StyleBoxFlat
 	disabled_style.bg_color = Color(0.065,0.085,0.095,0.96)
 	button.add_theme_stylebox_override("disabled",disabled_style)
-	_tile_icon(button,selected_slot,Vector2(58,5),34)
-	var title := _center_label(button,str(template.get("name","PART")),12,INK,Vector2(5,40),Vector2(140,42))
+	_tile_icon(button,selected_slot,Vector2(58,5),32)
+	var title := _tile_label(button,str(template.get("name","PART")),11,INK,Rect2(5,40,140,42),true)
 	title.name="PartName"
-	title.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	title.clip_text = false
-	title.text_overrun_behavior = TextServer.OVERRUN_NO_TRIMMING
-	_center_label(button,rarity.to_upper(),10,tint,Vector2(5,83),Vector2(140,14))
-	var summary:=Parts.summary(template)
-	var rows:=summary.split("   /   ",false)
+	var rarity_label := _tile_label(button,rarity.to_upper(),10,tint,Rect2(5,83,140,14))
+	rarity_label.name="PartRarity"
+	var rows := Parts.summary(template).split("   /   ",false)
+	# Allocate every stat a non-overlapping row, including future parts with
+	# more modifiers. Keep the existing price and status at the bottom.
+	var row_height := minf(14.0,84.0/maxf(1.0,float(rows.size())))
 	for i in rows.size():
-		var stat:=_center_label(button,rows[i],11,SUBTLE,Vector2(5,99+i*14),Vector2(140,14))
+		var stat := _tile_label(button,rows[i],11,SUBTLE,Rect2(5,99+i*row_height,140,row_height))
 		stat.name="PartStat%d"%i
-		_fit_single_line(stat,140.0,11)
 	if selected_slot in Parts.BLACK_MARKET_SLOTS and state!="INSTALLED":
-		var price:=_center_label(button,Ownership.dollars(int(template.get("price_usd",0))),11,INK,Vector2(5,184),Vector2(140,14))
-		_fit_single_line(price,140.0,11)
-	var footer:=_center_label(button,state,11,ORANGE if state.begins_with("INSTALLED") or state == "BUY" else SUBTLE,Vector2(5,200),Vector2(140,15))
+		var price := _tile_label(button,Ownership.dollars(int(template.get("price_usd",0))),11,INK,Rect2(5,184,140,14))
+		price.name="PartPrice"
+	var footer := _tile_label(button,state,11,ORANGE if state.begins_with("INSTALLED") or state == "BUY" else SUBTLE,Rect2(5,198,140,16))
 	footer.name="PartState"
-	_fit_single_line(footer,140.0,11)
 	picker_parts.add_child(button)
+	_fit_tile_text(button)
+	# Refit once deferred theme/text layout has settled on both engine versions.
+	_fit_tile_text.call_deferred(button)
 
 
 func _build_layout() -> void:

@@ -23,6 +23,7 @@ const AuthoredRaceScript=preload("res://scripts/world/authored_race.gd")
 const AuthoredMarkersScript=preload("res://scripts/world/authored_map_markers.gd")
 const AudioScript = preload("res://scripts/audio/vehicle_audio.gd")
 const AmbientAudio = preload("res://scripts/audio/ambient_audio.gd")
+const NearbyVehicleAudio = preload("res://scripts/audio/nearby_vehicle_audio.gd")
 const PauseMenuScript = preload("res://scripts/ui/pause_menu.gd")
 const QuickUpgradesScript = preload("res://scripts/ui/quick_upgrades_overlay.gd")
 const LocalSplitScript = preload("res://scripts/ui/local_split_screen.gd")
@@ -241,6 +242,10 @@ func _ready() -> void:
 	ambient_audio.listener=vehicle
 	ambient_audio.player_audio=audio
 	add_child(ambient_audio)
+	var exterior_audio := NearbyVehicleAudio.new()
+	exterior_audio.listener = vehicle
+	exterior_audio.player_audio = audio
+	add_child(exterior_audio)
 	var hud := CanvasLayer.new()
 	hud.layer = 2
 	hud.set_script(HudScript)

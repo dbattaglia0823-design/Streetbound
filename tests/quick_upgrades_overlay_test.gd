@@ -13,6 +13,9 @@ func check(label: String, condition: bool, detail: Variant = "") -> void:
 	if not condition:
 		failures.append(label)
 
+func tile_bounds(control: Control) -> Rect2:
+	return Rect2(control.position,control.size*control.scale)
+
 func _run() -> void:
 	var main: Node = load("res://scenes/main.tscn").instantiate()
 	root.add_child(main)
@@ -61,6 +64,9 @@ func _run() -> void:
 	check("quick_overlay_pauses_world_anywhere",
 		paused and quick.overlay.visible and not quick.launch_button.visible)
 	quick._open_slot("engine")
+	# Godot lays out newly inserted controls on the following idle frame.
+	await process_frame
+	await process_frame
 	check("picker_uses_three_column_inventory_grid",quick.picker_parts is GridContainer and quick.picker_parts.columns == 3)
 	var owned_buttons := 0
 	var all_tiles_fit_and_illustrated := true
@@ -72,11 +78,34 @@ func _run() -> void:
 		var state:=button.get_node_or_null("PartState") as Label
 		var valid: bool=button.custom_minimum_size.y>button.custom_minimum_size.x and art!=null and art.texture!=null and art.size.x<=34.0 and title!=null and state!=null
 		if valid:
-			valid=art.position.y+art.size.y<=title.position.y and title.position.y+title.size.y<=state.position.y and state.position.y+state.size.y<=button.custom_minimum_size.y
+			var bounds := Rect2(Vector2.ZERO,button.custom_minimum_size)
+			var art_rect := tile_bounds(art)
+			var title_rect := tile_bounds(title)
+			var footer_rect := tile_bounds(state)
+			valid = art_rect.end.y<=title_rect.position.y+.01 and title_rect.end.y<=footer_rect.position.y+.01
+			var occupied: Array[Rect2] = [art_rect]
 			for child in button.get_children():
-				if str(child.name).begins_with("PartStat"):
-					var stat:=child as Label
-					valid=valid and stat.position.y+stat.size.y<=state.position.y and stat.get_theme_font("font").get_string_size(stat.text,HORIZONTAL_ALIGNMENT_LEFT,-1,stat.get_theme_font_size("font_size")).x<=stat.size.x
+				if not child is Label:
+					continue
+				var label := child as Label
+				var rect := tile_bounds(label)
+				var slot: Rect2 = label.get_meta("tile_text_slot",Rect2())
+				var minimum := label.get_combined_minimum_size()
+				var fits := rect.size.x>0.0 and rect.size.y>0.0 and bounds.grow(.01).encloses(rect) and slot.grow(.01).encloses(rect)
+				fits = fits and label.scale.x>0.0 and label.scale.y>0.0 and label.scale.x<=1.0 and label.scale.y<=1.0
+				fits = fits and label.size.x+.01>=minimum.x and label.size.y+.01>=minimum.y
+				if label.autowrap_mode==TextServer.AUTOWRAP_OFF:
+					var measured := label.get_theme_font("font").get_string_size(label.text,HORIZONTAL_ALIGNMENT_LEFT,-1,label.get_theme_font_size("font_size"))
+					fits = fits and measured.x*label.scale.x<=rect.size.x+.01 and measured.y*label.scale.y<=rect.size.y+.01
+				for previous in occupied:
+					if previous.grow(-.02).intersects(rect.grow(-.02)):
+						fits=false
+				occupied.append(rect)
+				if not fits:
+					print("PART LABEL GEOMETRY ",button.name,"/",label.name," text=",label.text," slot=",slot," bounds=",rect," min=",minimum," scale=",label.scale)
+				valid = valid and fits
+		if not valid:
+			print("PART TILE GEOMETRY ",button.name," tile=",button.size," art=",art.get_rect() if art!=null else Rect2()," title=",tile_bounds(title) if title!=null else Rect2()," footer=",tile_bounds(state) if state!=null else Rect2())
 		all_tiles_fit_and_illustrated = all_tiles_fit_and_illustrated and valid
 		if button.name.begins_with("Part_"):
 			owned_buttons += 1

@@ -9,6 +9,10 @@ const FRAMES := RATE * 8
 const FADE_FRAMES := 1024
 const SILENT_DB := -80.0
 const BEDS := ["city","wind","surf","rain"]
+# Menu-specific gain staging: featured car first, street ambience behind it.
+const MENU_IDLE_DB := -12.0
+const MENU_CITY_GAIN := .105
+const MENU_SIREN_GAIN := .045
 static var _beds: Dictionary = {}
 var menu_mode := false
 var world: Node
@@ -42,6 +46,17 @@ static func bed_stream(kind: String) -> AudioStreamWAV:
 		middle=lerpf(middle,white,.14)
 		var value := 0.0
 		match kind:
+			"menu_city":
+				# Distant ventilation/road rumble with two passing motor and
+				# tire-wash events. No outdoor gust, surf or wildlife bed.
+				var pass_a := exp(-pow((t-2.0)/.83,2.0))
+				var pass_b := exp(-pow((t-6.0)/1.1,2.0))
+				var a_phase := TAU*(115.0*t+4.0*sin(TAU*t/8.0))
+				var b_phase := TAU*(69.0*t+3.5*sin(TAU*t/8.0+.9))
+				var motor_a := sin(a_phase)*.15+sin(a_phase*2.0+.25)*.045
+				var motor_b := sin(b_phase)*.18+sin(b_phase*2.0+.5)*.04
+				var tire_wash := (middle*.18+low*.35)*(pass_a+pass_b)
+				value=low*.42+middle*.065+sin(TAU*60.0*t)*.022+sin(TAU*120.0*t+.3)*.009+motor_a*pass_a+motor_b*pass_b+tire_wash
 			"city":
 				# Distant rolling traffic, low mechanical hum and passing swells.
 				var swell := .55+.25*sin(TAU*t/4.0)+.12*sin(TAU*t/2.7)
@@ -89,8 +104,8 @@ func _ready() -> void:
 	process_mode=Node.PROCESS_MODE_ALWAYS
 	_rng.randomize()
 	for kind in BEDS:
-		if menu_mode and kind in ["surf","rain"]:continue
-		var voice := _voice(kind.capitalize(),bed_stream(kind))
+		if menu_mode and kind!="city":continue
+		var voice := _voice(kind.capitalize(),bed_stream("menu_city" if menu_mode else kind))
 		voices[kind]=voice
 		gains[kind]=0.0
 		targets[kind]=0.0
@@ -103,14 +118,13 @@ func _ready() -> void:
 		idle.pitch_scale=.72
 		idle.play()
 		siren=_voice("DistantPoliceSiren",Emergency._stream())
-		siren_wait=_rng.randf_range(14.0,26.0)
+		siren_wait=_rng.randf_range(8.0,16.0)
 	_update_targets()
 	_apply_mute()
 
 func _update_targets() -> void:
 	if menu_mode:
-		targets.city=.22
-		targets.wind=.10
+		targets.city=MENU_CITY_GAIN
 		return
 	var style := "rural"
 	var wet := 0.0
@@ -160,7 +174,7 @@ func _process(dt: float) -> void:
 		gains[kind]=gain
 		voice.volume_db=linear_to_db(maxf(gain,.0001))
 	if menu_mode:
-		idle.volume_db=-20.0+sin(_clock*1.7)*.65
+		idle.volume_db=MENU_IDLE_DB+sin(_clock*1.7)*.65
 		idle.pitch_scale=.72+sin(_clock*1.23)*.008
 		_tick_siren(delta)
 
@@ -172,13 +186,13 @@ func _tick_siren(dt: float) -> void:
 			siren.volume_db=SILENT_DB
 			siren_duration=0.0
 			siren_elapsed=0.0
-			siren_wait=_rng.randf_range(22.0,48.0)
+			siren_wait=_rng.randf_range(25.0,50.0)
 			return
 		var at := siren_elapsed/siren_duration
 		# Passing emergency vehicle: gradual approach and retreat, subtle
 		# Doppler-like pitch movement, never louder than the foreground car.
 		var envelope := pow(sin(PI*at),1.5)
-		siren.volume_db=linear_to_db(maxf(.0001,envelope*.075))
+		siren.volume_db=linear_to_db(maxf(.0001,envelope*MENU_SIREN_GAIN))
 		siren.pitch_scale=lerpf(.94,.79,at)
 		return
 	siren_wait-=dt

@@ -8,6 +8,9 @@ const PPM := 20.0
 const DealerConfig = preload("res://scripts/world/dealership_config.gd")
 const InteractionSpeed = preload("res://scripts/world/interaction_speed.gd")
 const PARK_RADIUS_M := 7.0
+const BROWSE_OFFSET_M := 17.0
+const LEGACY_APPROACH_LIMIT_M := 55.0
+const EXPANDED_SAMPLE_STEP_M := 8.0
 const SIGN_DISTANCE_M := 68.0
 var world: MorrowCoast
 var editor_render_only := false
@@ -63,7 +66,7 @@ func _ready() -> void:
 	_refresh_existing_road_paint()
 
 
-func _road_samples(road_name: String, near: Vector2) -> Array[Dictionary]:
+func _road_samples(road_name: String, near: Vector2, expanded := false) -> Array[Dictionary]:
 	var result: Array[Dictionary] = []
 	for road in world.data.roads:
 		if not road_name.is_empty() and str(road.name) != road_name:
@@ -78,10 +81,17 @@ func _road_samples(road_name: String, near: Vector2) -> Array[Dictionary]:
 				continue
 			var candidate := Geometry2D.get_closest_point_to_segment(near,a,b)
 			var distance := candidate.distance_to(near)
-			if distance < 190.0:
+			if distance < (650.0 if expanded else 190.0):
 				result.append({"point":candidate,"direction":direction,
 					"distance":distance,"road_id":int(road.get("id",-1)),
 					"station_m": station_m + a.distance_to(candidate)})
+				if expanded:
+					var length := a.distance_to(b)
+					for step in range(1,ceili(length/EXPANDED_SAMPLE_STEP_M)):
+						var at := a+direction*float(step)*EXPANDED_SAMPLE_STEP_M
+						var gap := at.distance_to(near)
+						if gap<650.0:
+							result.append({"point":at,"direction":direction,"distance":gap,"road_id":int(road.get("id",-1)),"station_m":station_m+a.distance_to(at)})
 			station_m += a.distance_to(b)
 	result.sort_custom(func(a: Dictionary,b: Dictionary) -> bool:
 		return float(a.distance) < float(b.distance))
@@ -91,38 +101,49 @@ func _road_samples(road_name: String, near: Vector2) -> Array[Dictionary]:
 func _find_clear_site(spec: Dictionary) -> Dictionary:
 	if spec.has("x") and spec.has("y"):
 		return _explicit_site(spec)
+	var site := _search_clear_site(spec,false)
+	if not site.is_empty():return site
+	# Only default road anchors may use a wider same-road search. Explicit
+	# map-authored coordinates are never moved or exempted from collision checks.
+	return _search_clear_site(spec,true)
+
+func _search_clear_site(spec: Dictionary,expanded: bool) -> Dictionary:
 	var near := v(spec.near_m)
 	var attempts := 0
 	var checked: Array[Vector2] = []
-	var samples := _road_samples(str(spec.road_name),near)
+	var samples := _road_samples(str(spec.road_name),near,expanded)
 	for sample in samples:
 		var road_point: Vector2 = sample.point
 		var duplicate_sample := false
 		for prior in checked:
-			if prior.distance_to(road_point) < 12.0:
+			if prior.distance_to(road_point) < (6.0 if expanded else 12.0):
 				duplicate_sample = true
 				break
 		if duplicate_sample:
 			continue
 		checked.append(road_point)
-		if checked.size() > 32:
+		if checked.size() > (320 if expanded else 32):
 			break
 		var tangent: Vector2 = sample.direction
 		var normal := tangent.orthogonal()
 		var toward_hint := (near-road_point).dot(normal)
 		var preferred_side := 1.0 if toward_hint >= 0.0 else -1.0
-		# Keep legacy storefronts close to the road. Larger setbacks
-		# are only needed when a map author explicitly extends the lot.
+		# Default shops must keep the browse zone less than 55 m from
+		# the road. Search more stations and finer setbacks instead of
+		# accepting a distant site just because it is collision-clear.
 		var setbacks: Array[float]=[34.0,42.0,52.0]
-		if float(spec.get("lot_depth_m",0.0))>37.5:
+		if expanded:
+			setbacks.assign([34.0,38.0,42.0,46.0,50.0,52.0,56.0,60.0,64.0,66.0,68.0,70.0,71.0])
+		if spec.has("lot_depth_m") and float(spec.get("lot_depth_m",0.0))>37.5:
 			setbacks.append_array([66.0,86.0])
 		for side in [preferred_side, -preferred_side]:
 			for setback in setbacks:
+				if not spec.has("lot_depth_m") and setback-BROWSE_OFFSET_M>=LEGACY_APPROACH_LIMIT_M:continue
 				if float(spec.get("lot_depth_m",setback-14.5))>setback-14.5:continue
 				attempts += 1
 				var outward: Vector2 = normal * float(side)
 				var center: Vector2 = road_point + outward * float(setback)
-				var parking: Vector2 = center - outward * 17.0
+				var parking: Vector2 = center - outward * BROWSE_OFFSET_M
 				if not bool(world.can_place_at(center*PPM, 15.0, 1.0).clear):
 					continue
 				if not bool(world.can_place_at(parking*PPM, 4.0, 0.0).clear):
@@ -156,7 +177,7 @@ func _explicit_site(spec: Dictionary) -> Dictionary:
 		if not bool(world.can_place_at(center*PPM,15.0,1.0).clear):
 			continue
 		var outward: Vector2=normal*(1.0 if perpendicular>=0.0 else -1.0)
-		var parking: Vector2=center-outward*17.0
+		var parking: Vector2=center-outward*BROWSE_OFFSET_M
 		if not bool(world.can_place_at(parking*PPM,4.0,0.0).clear):
 			continue
 		var occupied:=false
@@ -188,7 +209,7 @@ func _site_from_geometry(spec: Dictionary,sample: Dictionary,center: Vector2,
 	site["road_side"]=side
 	site["road_name"]=str(world.data.roads[int(sample.road_id)].name)
 	site["center_m"]=[center.x,center.y]
-	var parking: Vector2=center-outward*17.0
+	var parking: Vector2=center-outward*BROWSE_OFFSET_M
 	site["parking_m"]=[parking.x,parking.y]
 	site["rotation"]=outward.angle()-PI*.5
 	site["art_rotation"]=deg_to_rad(float(spec.get("art_rotation_degrees",180.0)))

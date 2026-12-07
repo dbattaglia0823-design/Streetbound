@@ -55,6 +55,7 @@ var generic_recorded_engine
 var _engine_filter: AudioEffectLowPassFilter
 ## Motor / inverter and final-drive whine for new BEVs and quiet hybrid launch.
 var electric_drive := AudioStreamPlayer.new()
+var nitrous_rush := AudioStreamPlayer.new()
 var tires := AudioStreamPlayer.new()
 var scrub := AudioStreamPlayer.new()
 var shift := AudioStreamPlayer.new()
@@ -109,13 +110,13 @@ func _ready() -> void:
 	name = "VehicleAudio"
 	_loop_players.assign([engine,low,mid,high,coast_idle,coast_low,
 		coast_mid,coast_high,intake,turbo,gear_whine,wind,road,driveline,
-		tires,scrub,recorded_texture,electric_drive])
+		tires,scrub,recorded_texture,electric_drive,nitrous_rush])
 	_all_players.assign(_loop_players+[shift,blowoff,flutter,pop,impact,
 		ignition,shutdown,downshift,limiter,curb])
 	var names := ["EngineIdle","EngineLow","EngineMid","EngineHigh",
 		"CoastIdle","CoastLow","CoastMid","CoastHigh","Intake",
 		"ForcedInduction","GearWhine","Wind","Road","Driveline",
-		"Tires","LooseTires","RecordedEngineTexture","ElectricDrive","Shift","BlowOff","CompressorFlutter",
+		"Tires","LooseTires","RecordedEngineTexture","ElectricDrive","NitrousRush","Shift","BlowOff","CompressorFlutter",
 		"ExhaustPop","Impact","Ignition","Shutdown","DownshiftBlip",
 		"RevLimiter","CurbContact"]
 	_ensure_engine_bus()
@@ -142,6 +143,7 @@ func _ready() -> void:
 	limiter.stream = limiter_stream if limiter_stream != null else Synth.transient("limiter")
 	curb.stream = curb_stream if curb_stream != null else Synth.transient("curb")
 	electric_drive.stream = Synth.texture_loop("electric_drive")
+	nitrous_rush.stream = Synth.texture_loop("nitrous")
 	if is_instance_valid(vehicle):
 		_configure_engine(true)
 		vehicle.transmission.shifted.connect(_on_shift)
@@ -316,7 +318,7 @@ func _on_shift(new_gear: int) -> void:
 	if muted:
 		return
 	shift.volume_db = -25.0+3.0*_profile_aggression
-	shift.pitch_scale = 1.2 if downshifted else 0.95
+	shift.pitch_scale = (1.2 if downshifted else 0.95)*(1.0+_profile_tone*.10)
 	shift.play()
 	if downshifted and is_instance_valid(vehicle):
 		# Rev-match blip on manual and sequential downshifts. The audio-only
@@ -369,7 +371,7 @@ func _play_pop(intensity: float) -> void:
 	_pop_cooldown = 0.38
 	pop.volume_db = -37.0+clampf(intensity,0.0,1.0)*13.0+ \
 		_profile_aggression*2.5
-	pop.pitch_scale = 0.88+0.12*sin(_clock*7.4)
+	pop.pitch_scale = clampf(.91+_profile_tone*.18+0.12*sin(_clock*7.4),.65,1.35)
 	pop.play()
 	pops_played += 1
 
@@ -471,7 +473,7 @@ func _process(dt: float) -> void:
 		# and requested acceleration, never with a gasoline firing pulse.
 		engine_load = (0.0 if road_speed < 0.8 and throttle < 0.04 else \
 			0.14+0.27*throttle+0.18*smoothstep(1.0,40.0,road_speed))
-	var normalized_boost := boost / maxf(cfg.boost_max_psi, 0.1) if cfg.boost_max_psi > 0.05 else 0.0
+	var normalized_boost := clampf(boost / maxf(cfg.boost_max_psi, 0.1),0.0,1.0) if cfg.boost_max_psi > 0.05 else 0.0
 	var load_gains: Vector2 = RpmMix.load_weights(throttle, normalized_boost, revs)
 	var weight: PackedFloat32Array = RpmMix.rpm_weights(rpm, Synth.REFERENCE_RPM)
 	var smoothing := 1.0-exp(-11.0*delta)
@@ -480,7 +482,7 @@ func _process(dt: float) -> void:
 		idle_pulse += cfg.audio_lope*0.085*sin(_clock*9.1)
 	for i in 4:
 		var reference_rpm := float(Synth.REFERENCE_RPM[i])
-		var target_pitch := clampf(rpm/reference_rpm,0.70,1.35)* \
+		var target_pitch := clampf(rpm/reference_rpm,0.42,2.0)* \
 			(1.0+cfg.audio_lope*0.002*sin(_clock*6.1))
 		for side in 2:
 			var player: AudioStreamPlayer = _loop_players[i+side*4]
@@ -489,7 +491,7 @@ func _process(dt: float) -> void:
 			var mix := load_gains.x if side == 0 else load_gains.y
 			var gain := float(weight[i])*engine_load*mix*idle_pulse
 			var base_db := -40.0 if _induction == "electric" else \
-			(-32.0 if recorded_texture.stream != null else -27.0)
+			(-29.0 if recorded_texture.stream != null else -27.0)
 			var db := base_db+_profile_aggression*3.3+revs*2.8+ \
 				linear_to_db(maxf(gain,0.0001))
 			player.volume_db = lerpf(player.volume_db,
@@ -497,8 +499,8 @@ func _process(dt: float) -> void:
 	# REDLINE-inspired engine-bus low pass follows throttle/load instead
 	# of exposing fixed-pitch high harmonics during relaxed cruising.
 	if is_instance_valid(_engine_filter):
-		var cutoff := 1900.0 + throttle * 1900.0 + revs * 1300.0 + normalized_boost * 650.0
-		_engine_filter.cutoff_hz = clampf(cutoff, 1400.0, 6000.0)
+		var cutoff := 2200.0 + throttle * 2500.0 + revs * 1900.0 + normalized_boost * 600.0 + _profile_tone*850.0
+		_engine_filter.cutoff_hz = clampf(cutoff, 1500.0, 7800.0)
 	var intake_volume := -59.0+throttle*11.0+revs*5.0+ \
 		cfg.audio_intake_presence*3.0
 	intake.pitch_scale = 0.72+revs*0.48
@@ -519,6 +521,9 @@ func _process(dt: float) -> void:
 		turbo.pitch_scale = 0.85+revs*0.65
 	turbo.volume_db = lerpf(turbo.volume_db,
 		-80.0 if muted else turbo_db,1.0-exp(-13.0*delta))
+	nitrous_rush.pitch_scale = .86+revs*.30
+	var nitrous_db := -35.0+throttle*5.0+revs*3.0 if vehicle.nitrous_active and _induction != "electric" else -80.0
+	nitrous_rush.volume_db = lerpf(nitrous_rush.volume_db,-80.0 if muted else nitrous_db,1.0 if muted else 1.0-exp(-18.0*delta))
 	var speed := vehicle.linear_velocity.length()
 	# Electric motor uses inverter/reduction gear tones, while petrol
 	# hybrids blend a quieter electric launch into the main exhaust mix.
@@ -562,10 +567,10 @@ func _process(dt: float) -> void:
 	# Pitch follows its real RPM, but a single recording is NOT treated as a
 	# multi-RPM OEM pack. Its restrained level preserves tonal identity.
 	if recorded_texture.stream != null:
-		var texture_pitch := clampf(0.80+revs*0.60,0.80,1.40)
+		var texture_pitch := clampf(0.72+revs*0.78,0.72,1.50)
 		recorded_texture.pitch_scale = lerpf(recorded_texture.pitch_scale,
 			texture_pitch,1.0-exp(-8.0*delta))
-		var recorded_db := -30.0+throttle*6.0+revs*1.5+ \
+		var recorded_db := -34.0+throttle*6.0+revs*1.5+ \
 			cfg.audio_aggression*1.0+ \
 			linear_to_db(maxf(combustion_gain,0.001))
 		recorded_texture.volume_db = lerpf(recorded_texture.volume_db,

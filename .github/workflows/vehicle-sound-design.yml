@@ -1,0 +1,41 @@
+name: Vehicle sound design
+on:
+  pull_request:
+    paths:
+      - 'scripts/audio/**'
+      - 'scripts/main.gd'
+      - 'scripts/vehicle/**'
+      - 'data/player_vehicle*.json'
+      - 'data/police_vehicle_catalog.json'
+      - 'tests/vehicle_sound_design_test.gd'
+      - '.github/workflows/vehicle-sound-design.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  sound-regression:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install pinned Godot
+        run: |
+          curl --fail --location --retry 3 --output /tmp/godot.zip https://github.com/godotengine/godot-builds/releases/download/4.6.3-stable/Godot_v4.6.3-stable_linux.x86_64.zip
+          unzip -q /tmp/godot.zip -d /tmp/godot
+          chmod +x /tmp/godot/Godot_v4.6.3-stable_linux.x86_64
+      - name: Import actual game resources
+        run: |
+          set -o pipefail
+          /tmp/godot/Godot_v4.6.3-stable_linux.x86_64 --headless --path . --editor --import --quit 2>&1 | tee /tmp/sound-import.log
+          if grep -E 'SCRIPT ERROR:|ERROR: Failed to load script|Parse Error:' /tmp/sound-import.log; then exit 1; fi
+      - name: Verify catalog and sound design
+        run: |
+          set -o pipefail
+          timeout 120s /tmp/godot/Godot_v4.6.3-stable_linux.x86_64 --headless --path . --script res://tests/vehicle_sound_design_test.gd 2>&1 | tee /tmp/sound-design.log
+          grep -q 'VEHICLE SOUND DESIGN: PASS' /tmp/sound-design.log
+          if grep -E 'SCRIPT ERROR:|ERROR: Failed to load script|Parse Error:|^FAIL ' /tmp/sound-design.log; then exit 1; fi
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: vehicle-sound-design-logs
+          path: /tmp/sound-*.log

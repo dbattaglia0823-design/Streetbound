@@ -1,4 +1,5 @@
 extends SceneTree
+const Session = preload("res://scripts/dev/native_map_edit_session.gd")
 var failures: Array[String]=[]
 func _initialize() -> void:call_deferred("run")
 func check(label: String,ok: bool) -> void:
@@ -117,7 +118,7 @@ func run() -> void:
 	e._choose_tool("move_prop")
 	# Retain direct legacy source support; existing maps must still load and resize.
 	var parking_id: String=e.authoring.add_prop("parking",at)
-	check("legacy_parking_source_is_still_supported",not parking_id.is_empty() and is_equal_approx(float(e.authoring.prop_at_id(parking_id).scale),1.5))
+	check("legacy_parking_source_is_still_supported",not parking_id.is_empty() and is_equal_approx(float(e.authoring.prop_at_id(parking_id).scale),Session.DEFAULT_ASSET_SCALE))
 	if not parking_id.is_empty():
 		e.source_id=parking_id;e._refresh_authoring()
 		check("parking_direction_dropdown_visible",e.inspector_parking_panel.visible)

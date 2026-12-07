@@ -4,7 +4,7 @@ import unittest
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "tools"))
-from morrow_editor_import import _authoring_props
+from morrow_editor_import import _authoring_props, SCENERY_OVERHANG_M
 
 
 class EnvironmentPropsTests(unittest.TestCase):
@@ -56,10 +56,13 @@ class EnvironmentPropsTests(unittest.TestCase):
         base={"id":"prop-1","x":800,"y":900,
               "scale":1,"rotation":0,"type":"parking"}
         for change in [{"type":"remote-script"},{"scale":100},
-                       {"x":-50},{"assetId":"arbitrary"},{"rotation":float("nan")}]:
+                       {"x":-SCENERY_OVERHANG_M-1},{"assetId":"arbitrary"},{"rotation":float("nan")}]:
             item={**base,**change}
             with self.assertRaises(ValueError):
                 _authoring_props({"props":[item]})
+        # Modest off-map scenery is intentional, but excessive overhang is rejected.
+        outside = _authoring_props({"props":[{**base,"x":-50}]})[0]
+        self.assertEqual(outside["p"][0],-50)
         with self.assertRaises(ValueError):
             _authoring_props({"props":[base,base]})
 

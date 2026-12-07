@@ -20,7 +20,7 @@ func _run() -> void:
 	var ambient: Node=title.ambient_audio
 	var original_sound: bool=bool(title.settings_adapter.settings_store.get_setting("sound"))
 	title.settings_adapter._handle_action("settings.sfx_changed",{"value":true})
-	check("title_ambient_and_featured_engine_loop",ambient.menu_mode and ambient.voices.size()==2 and ambient.idle.playing and ambient.idle.stream.loop_mode==AudioStreamWAV.LOOP_FORWARD)
+	check("title_ambient_and_featured_engine_loop",ambient.menu_mode and ambient.voices.size()==1 and ambient.voices.has("city") and not ambient.voices.has("wind") and ambient.idle.playing and ambient.idle.stream.loop_mode==AudioStreamWAV.LOOP_FORWARD)
 	ambient.siren_wait=0.0
 	ambient._tick_siren(.1)
 	check("occasional_siren_starts_with_bounded_duration",ambient.siren.playing and ambient.siren_duration>=4.0 and ambient.siren_duration<=7.0)
