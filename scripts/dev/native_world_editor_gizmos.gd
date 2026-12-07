@@ -418,7 +418,7 @@ func _prop_texture(prop: Dictionary) -> Texture2D:
 	if prop.get("sourceAppearance") is Dictionary and str(prop.get("assetId",""))=="":
 		var appearance: Dictionary=prop.sourceAppearance
 		if appearance.has("asset_path"):return Art.project_sprite(str(appearance.asset_path),appearance.get("asset_region",[]))
-		return Art.sprite(str(appearance.get("asset_kind",appearance.kind)),int(appearance.seed))
+		return Art.sprite_for_prop(appearance)
 	var kind := str(prop.get("assetId","")).trim_prefix("game-")
 	if kind in ["","none"]:
 		kind=str(prop.get("type",""))
