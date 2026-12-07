@@ -99,6 +99,15 @@ func _run() -> void:
 	check("no_new_parts_auto_awarded_or_owned",
 		empty_inventory.upgrade_inventory.is_empty() and \
 		empty_inventory.installed_templates(Ownership.STARTER_ID).is_empty())
+	var sale := Ownership.new(false)
+	sale.upgrade_inventory=[{"uid":"up-1","template":"engine-street-common"},{"uid":"up-2","template":"engine-street-common"}]
+	sale.car_xp[Ownership.STARTER_ID]=Progress.car_threshold(10)
+	check("spare_sale_setup",sale.install_part(Ownership.STARTER_ID,"up-1")=="installed")
+	var balance_before := sale.balance
+	check("cannot_sell_equipped_part",sale.sell_duplicate_part("up-1")=="not_sellable")
+	check("duplicate_sale_credits_and_retains_installed_copy",sale.sell_duplicate_part("up-2")=="sold" and sale.balance==balance_before+600 and sale.upgrade_inventory.size()==1 and sale.equipped_uid(Ownership.STARTER_ID,"engine")=="up-1")
+	sale.unequip_part(Ownership.STARTER_ID,"engine")
+	check("cannot_sell_last_copy",sale.sell_duplicate_part("up-1")=="not_sellable")
 	for id in ["engine-street-common","suspension-grip-rare",
 			"tires-drift-legendary","transmission-street-epic"]:
 		check("legacy_save_template_still_loads_"+id,
