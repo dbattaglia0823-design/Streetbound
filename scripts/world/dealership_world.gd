@@ -63,7 +63,7 @@ func _ready() -> void:
 	_refresh_existing_road_paint()
 
 
-func _road_samples(road_name: String, near: Vector2) -> Array[Dictionary]:
+func _road_samples(road_name: String, near: Vector2, expanded := false) -> Array[Dictionary]:
 	var result: Array[Dictionary] = []
 	for road in world.data.roads:
 		if not road_name.is_empty() and str(road.name) != road_name:
@@ -78,10 +78,17 @@ func _road_samples(road_name: String, near: Vector2) -> Array[Dictionary]:
 				continue
 			var candidate := Geometry2D.get_closest_point_to_segment(near,a,b)
 			var distance := candidate.distance_to(near)
-			if distance < 190.0:
+			if distance < (650.0 if expanded else 190.0):
 				result.append({"point":candidate,"direction":direction,
 					"distance":distance,"road_id":int(road.get("id",-1)),
 					"station_m": station_m + a.distance_to(candidate)})
+				if expanded:
+					var length := a.distance_to(b)
+					for step in range(1,ceili(length/16.0)):
+						var at := a+direction*float(step)*16.0
+						var gap := at.distance_to(near)
+						if gap<650.0:
+							result.append({"point":at,"direction":direction,"distance":gap,"road_id":int(road.get("id",-1)),"station_m":station_m+a.distance_to(at)})
 			station_m += a.distance_to(b)
 	result.sort_custom(func(a: Dictionary,b: Dictionary) -> bool:
 		return float(a.distance) < float(b.distance))
@@ -91,10 +98,17 @@ func _road_samples(road_name: String, near: Vector2) -> Array[Dictionary]:
 func _find_clear_site(spec: Dictionary) -> Dictionary:
 	if spec.has("x") and spec.has("y"):
 		return _explicit_site(spec)
+	var site := _search_clear_site(spec,false)
+	if not site.is_empty():return site
+	# Only default road anchors may use a wider same-road search. Explicit
+	# map-authored coordinates are never moved or exempted from collision checks.
+	return _search_clear_site(spec,true)
+
+func _search_clear_site(spec: Dictionary,expanded: bool) -> Dictionary:
 	var near := v(spec.near_m)
 	var attempts := 0
 	var checked: Array[Vector2] = []
-	var samples := _road_samples(str(spec.road_name),near)
+	var samples := _road_samples(str(spec.road_name),near,expanded)
 	for sample in samples:
 		var road_point: Vector2 = sample.point
 		var duplicate_sample := false
@@ -105,7 +119,7 @@ func _find_clear_site(spec: Dictionary) -> Dictionary:
 		if duplicate_sample:
 			continue
 		checked.append(road_point)
-		if checked.size() > 32:
+		if checked.size() > (160 if expanded else 32):
 			break
 		var tangent: Vector2 = sample.direction
 		var normal := tangent.orthogonal()
@@ -114,7 +128,7 @@ func _find_clear_site(spec: Dictionary) -> Dictionary:
 		# Keep legacy storefronts close to the road. Larger setbacks
 		# are only needed when a map author explicitly extends the lot.
 		var setbacks: Array[float]=[34.0,42.0,52.0]
-		if float(spec.get("lot_depth_m",0.0))>37.5:
+		if expanded or float(spec.get("lot_depth_m",0.0))>37.5:
 			setbacks.append_array([66.0,86.0])
 		for side in [preferred_side, -preferred_side]:
 			for setback in setbacks:
