@@ -102,6 +102,11 @@ func _panel_style(background: Color, edge: Color, width: int, rounding: int) -> 
 func _label(parent: Node, value: String, font_size: int, color: Color,
 		at: Vector2, dimensions: Vector2) -> Label:
 	var node := Label.new()
+	# Explicit tile typography avoids inherited theme padding and font metrics.
+	node.add_theme_font_override("font",ThemeDB.fallback_font)
+	node.add_theme_stylebox_override("normal",StyleBoxEmpty.new())
+	node.add_theme_constant_override("outline_size",0)
+	node.add_theme_constant_override("line_spacing",0)
 	node.add_theme_font_size_override("font_size",font_size)
 	node.text = value
 	node.add_theme_color_override("font_color",color)
@@ -200,11 +205,12 @@ func _part_tile(button: Button, template: Dictionary, state: String, _detail: St
 	disabled_style.bg_color = Color(0.065,0.085,0.095,0.96)
 	button.add_theme_stylebox_override("disabled",disabled_style)
 	_tile_icon(button,selected_slot,Vector2(58,5),32)
-	var title := _center_label(button,str(template.get("name","PART")),12,INK,Vector2(5,40),Vector2(140,42))
+	var title := _center_label(button,str(template.get("name","PART")),11,INK,Vector2(5,40),Vector2(140,42))
 	title.name="PartName"
 	title.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	title.clip_text = false
 	title.text_overrun_behavior = TextServer.OVERRUN_NO_TRIMMING
+	title.size=Vector2(140,42)
 	_center_label(button,rarity.to_upper(),10,tint,Vector2(5,83),Vector2(140,14))
 	var summary:=Parts.summary(template)
 	var rows:=summary.split("   /   ",false)
