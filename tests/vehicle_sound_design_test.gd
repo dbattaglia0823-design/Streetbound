@@ -16,7 +16,7 @@ func inspect_pcm(label: String, clip: AudioStreamWAV, looped: bool) -> void:
 	if clip == null:
 		return
 	var bytes := clip.data
-	var frames := bytes.size()/2
+	var frames := bytes.size() >> 1
 	check(label+"_frames",frames > 100 and bytes.size()%2 == 0)
 	if frames < 2:
 		return
