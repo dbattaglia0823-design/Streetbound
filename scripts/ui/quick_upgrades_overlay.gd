@@ -42,6 +42,8 @@ var picker_remove: Button
 var comparison_panel: Panel
 var comparison_title: Label
 var comparison_stats: Label
+var duplicate_sell: Button
+var comparison_template_id := ""
 var comparison_graphs: Array[Line2D] = []
 var selected_slot := "engine"
 var last_car_id := ""
@@ -426,6 +428,8 @@ func _build_comparison_panel() -> void:
 			comparison_panel.add_child(graph)
 			comparison_graphs.append(graph)
 	_label(comparison_panel,"GRAY: CURRENT   ORANGE: PART",10,SUBTLE,Vector2(12,447),Vector2(246,20))
+	duplicate_sell = _make_button(comparison_panel,"SELL SPARE",Vector2(12,483),Vector2(246,32),_sell_previewed_duplicate)
+	duplicate_sell.disabled=true
 
 
 func _candidate_config(template: Dictionary) -> VehicleConfig:
@@ -447,10 +451,15 @@ func _show_comparison(template: Dictionary) -> void:
 	var current := Catalog.make_configuration(Catalog.find_by_id(car_id))
 	economy.apply_car_upgrades(current,car_id)
 	var candidate := _candidate_config(template)
+	comparison_template_id=str(template.get("id",""))
 	comparison_title.text=str(template.get("name","UPGRADE"))
+	var spare := _sale_candidate()
+	duplicate_sell.disabled=spare.is_empty()
+	duplicate_sell.text="SELL SPARE" if spare.is_empty() else "SELL SPARE / "+Ownership.dollars(economy.duplicate_sale_price(spare))
 	comparison_title.tooltip_text=str(template.get("role",""))
 	comparison_stats.text=Parts.comparison_text(current,candidate)
 	comparison_stats.tooltip_text=comparison_stats.text
+	comparison_stats.mouse_filter=Control.MOUSE_FILTER_PASS
 	var before := Parts.dyno(current)
 	var after := Parts.dyno(candidate)
 	for metric in 2:
@@ -462,6 +471,25 @@ func _show_comparison(template: Dictionary) -> void:
 			for i in values.size():
 				points.append(Vector2(12.0+246.0*float(i)/maxf(1.0,float(values.size()-1)),(342.0 if metric==0 else 444.0)-70.0*float(values[i])/maxf(1.0,peak)))
 			comparison_graphs[metric*2+series].points=points
+
+
+func _sale_candidate() -> String:
+	if not is_instance_valid(economy):
+		return ""
+	for item in economy.upgrade_inventory:
+		if str(item.template)==comparison_template_id and economy.duplicate_sale_price(str(item.uid))>0:
+			return str(item.uid)
+	return ""
+
+
+func _sell_previewed_duplicate() -> void:
+	var uid := _sale_candidate()
+	if uid.is_empty():
+		return
+	var price := economy.duplicate_sale_price(uid)
+	var result := economy.sell_duplicate_part(uid)
+	last_result="SPARE SOLD / +"+Ownership.dollars(price) if result=="sold" else result.to_upper().replace("_"," ")
+	refresh()
 
 
 func _connect_comparison(button: Button,template: Dictionary) -> void:
