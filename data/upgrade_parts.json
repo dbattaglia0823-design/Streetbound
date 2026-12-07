@@ -1,6 +1,6 @@
 {
   "version": 4,
-  "notes": "120 six-slot part templates (four specialties per slot at each of five rarity tiers). Retained template IDs support old saves. 30 original race-drop templates remain obtainable; the other 90 are preview-only until event reward integration. reward_sources tags and an optional event-type drop filter prepare future rotating, event-specific reward tables without activating rotations.",
+  "notes": "Rebalanced specialist parts; all 120 templates available from compatible race rewards. Stable IDs and five rarity gates preserved.",
   "slots": [
     "engine",
     "turbo",
@@ -24,14 +24,15 @@
       "specialty": "Street",
       "name": "Common Forged Engine",
       "modifiers": {
-        "engine_power_kw": 0.0306,
-        "engine_torque_nm": 0.0306
+        "engine_power_kw": 0.064,
+        "engine_torque_nm": 0.064
       },
       "reward_sources": [
         "street",
         "circuit"
       ],
-      "role": "Balanced horsepower and torque"
+      "role": "Balanced horsepower and torque",
+      "race_drop_enabled": true
     },
     {
       "id": "suspension-grip-common",
@@ -49,7 +50,8 @@
         "circuit",
         "technical"
       ],
-      "role": "Track cornering stiffness and high-speed stable turn-in"
+      "role": "Track cornering stiffness and high-speed stable turn-in",
+      "race_drop_enabled": true
     },
     {
       "id": "suspension-drift-common",
@@ -68,7 +70,8 @@
       "reward_sources": [
         "drift"
       ],
-      "role": "Faster handbrake rotation, steering angle and steadier sustained drifts"
+      "role": "Faster handbrake rotation, steering angle and steadier sustained drifts",
+      "race_drop_enabled": true
     },
     {
       "id": "tires-grip-common",
@@ -86,7 +89,8 @@
         "circuit",
         "technical"
       ],
-      "role": "High-speed lateral bite and road-holding stability with limited tire-grip benefit"
+      "role": "High-speed lateral bite and road-holding stability with limited tire-grip benefit",
+      "race_drop_enabled": true
     },
     {
       "id": "tires-drift-common",
@@ -104,7 +108,8 @@
       "reward_sources": [
         "drift"
       ],
-      "role": "Hold powered slides with predictable countersteering and rear slip"
+      "role": "Hold powered slides with predictable countersteering and rear slip",
+      "race_drop_enabled": true
     },
     {
       "id": "transmission-street-common",
@@ -121,7 +126,8 @@
         "street",
         "circuit"
       ],
-      "role": "Shortest gear-change interruptions, mild short gearing"
+      "role": "Shortest gear-change interruptions, mild short gearing",
+      "race_drop_enabled": true
     },
     {
       "id": "engine-street-uncommon",
@@ -130,14 +136,15 @@
       "specialty": "Street",
       "name": "Uncommon Forged Engine",
       "modifiers": {
-        "engine_power_kw": 0.04165,
-        "engine_torque_nm": 0.04165
+        "engine_power_kw": 0.12,
+        "engine_torque_nm": 0.12
       },
       "reward_sources": [
         "street",
         "circuit"
       ],
-      "role": "Balanced horsepower and torque"
+      "role": "Balanced horsepower and torque",
+      "race_drop_enabled": true
     },
     {
       "id": "suspension-grip-uncommon",
@@ -155,7 +162,8 @@
         "circuit",
         "technical"
       ],
-      "role": "Track cornering stiffness and high-speed stable turn-in"
+      "role": "Track cornering stiffness and high-speed stable turn-in",
+      "race_drop_enabled": true
     },
     {
       "id": "suspension-drift-uncommon",
@@ -174,7 +182,8 @@
       "reward_sources": [
         "drift"
       ],
-      "role": "Faster handbrake rotation, steering angle and steadier sustained drifts"
+      "role": "Faster handbrake rotation, steering angle and steadier sustained drifts",
+      "race_drop_enabled": true
     },
     {
       "id": "tires-grip-uncommon",
@@ -192,7 +201,8 @@
         "circuit",
         "technical"
       ],
-      "role": "High-speed lateral bite and road-holding stability with limited tire-grip benefit"
+      "role": "High-speed lateral bite and road-holding stability with limited tire-grip benefit",
+      "race_drop_enabled": true
     },
     {
       "id": "tires-drift-uncommon",
@@ -210,7 +220,8 @@
       "reward_sources": [
         "drift"
       ],
-      "role": "Hold powered slides with predictable countersteering and rear slip"
+      "role": "Hold powered slides with predictable countersteering and rear slip",
+      "race_drop_enabled": true
     },
     {
       "id": "transmission-street-uncommon",
@@ -227,7 +238,8 @@
         "street",
         "circuit"
       ],
-      "role": "Shortest gear-change interruptions, mild short gearing"
+      "role": "Shortest gear-change interruptions, mild short gearing",
+      "race_drop_enabled": true
     },
     {
       "id": "engine-street-rare",
@@ -236,14 +248,15 @@
       "specialty": "Street",
       "name": "Rare Forged Engine",
       "modifiers": {
-        "engine_power_kw": 0.05525,
-        "engine_torque_nm": 0.05525
+        "engine_power_kw": 0.2,
+        "engine_torque_nm": 0.2
       },
       "reward_sources": [
         "street",
         "circuit"
       ],
-      "role": "Balanced horsepower and torque"
+      "role": "Balanced horsepower and torque",
+      "race_drop_enabled": true
     },
     {
       "id": "suspension-grip-rare",
@@ -261,7 +274,8 @@
         "circuit",
         "technical"
       ],
-      "role": "Track cornering stiffness and high-speed stable turn-in"
+      "role": "Track cornering stiffness and high-speed stable turn-in",
+      "race_drop_enabled": true
     },
     {
       "id": "suspension-drift-rare",
@@ -280,7 +294,8 @@
       "reward_sources": [
         "drift"
       ],
-      "role": "Faster handbrake rotation, steering angle and steadier sustained drifts"
+      "role": "Faster handbrake rotation, steering angle and steadier sustained drifts",
+      "race_drop_enabled": true
     },
     {
       "id": "tires-grip-rare",
@@ -298,7 +313,8 @@
         "circuit",
         "technical"
       ],
-      "role": "High-speed lateral bite and road-holding stability with limited tire-grip benefit"
+      "role": "High-speed lateral bite and road-holding stability with limited tire-grip benefit",
+      "race_drop_enabled": true
     },
     {
       "id": "tires-drift-rare",
@@ -316,7 +332,8 @@
       "reward_sources": [
         "drift"
       ],
-      "role": "Hold powered slides with predictable countersteering and rear slip"
+      "role": "Hold powered slides with predictable countersteering and rear slip",
+      "race_drop_enabled": true
     },
     {
       "id": "transmission-street-rare",
@@ -333,7 +350,8 @@
         "street",
         "circuit"
       ],
-      "role": "Shortest gear-change interruptions, mild short gearing"
+      "role": "Shortest gear-change interruptions, mild short gearing",
+      "race_drop_enabled": true
     },
     {
       "id": "engine-street-epic",
@@ -342,14 +360,15 @@
       "specialty": "Street",
       "name": "Epic Forged Engine",
       "modifiers": {
-        "engine_power_kw": 0.06885,
-        "engine_torque_nm": 0.06885
+        "engine_power_kw": 0.32,
+        "engine_torque_nm": 0.32
       },
       "reward_sources": [
         "street",
         "circuit"
       ],
-      "role": "Balanced horsepower and torque"
+      "role": "Balanced horsepower and torque",
+      "race_drop_enabled": true
     },
     {
       "id": "suspension-grip-epic",
@@ -367,7 +386,8 @@
         "circuit",
         "technical"
       ],
-      "role": "Track cornering stiffness and high-speed stable turn-in"
+      "role": "Track cornering stiffness and high-speed stable turn-in",
+      "race_drop_enabled": true
     },
     {
       "id": "suspension-drift-epic",
@@ -386,7 +406,8 @@
       "reward_sources": [
         "drift"
       ],
-      "role": "Faster handbrake rotation, steering angle and steadier sustained drifts"
+      "role": "Faster handbrake rotation, steering angle and steadier sustained drifts",
+      "race_drop_enabled": true
     },
     {
       "id": "tires-grip-epic",
@@ -404,7 +425,8 @@
         "circuit",
         "technical"
       ],
-      "role": "High-speed lateral bite and road-holding stability with limited tire-grip benefit"
+      "role": "High-speed lateral bite and road-holding stability with limited tire-grip benefit",
+      "race_drop_enabled": true
     },
     {
       "id": "tires-drift-epic",
@@ -422,7 +444,8 @@
       "reward_sources": [
         "drift"
       ],
-      "role": "Hold powered slides with predictable countersteering and rear slip"
+      "role": "Hold powered slides with predictable countersteering and rear slip",
+      "race_drop_enabled": true
     },
     {
       "id": "transmission-street-epic",
@@ -439,7 +462,8 @@
         "street",
         "circuit"
       ],
-      "role": "Shortest gear-change interruptions, mild short gearing"
+      "role": "Shortest gear-change interruptions, mild short gearing",
+      "race_drop_enabled": true
     },
     {
       "id": "engine-street-legendary",
@@ -448,14 +472,15 @@
       "specialty": "Street",
       "name": "Legendary Forged Engine",
       "modifiers": {
-        "engine_power_kw": 0.085,
-        "engine_torque_nm": 0.085
+        "engine_power_kw": 0.48,
+        "engine_torque_nm": 0.48
       },
       "reward_sources": [
         "street",
         "circuit"
       ],
-      "role": "Balanced horsepower and torque"
+      "role": "Balanced horsepower and torque",
+      "race_drop_enabled": true
     },
     {
       "id": "suspension-grip-legendary",
@@ -473,7 +498,8 @@
         "circuit",
         "technical"
       ],
-      "role": "Track cornering stiffness and high-speed stable turn-in"
+      "role": "Track cornering stiffness and high-speed stable turn-in",
+      "race_drop_enabled": true
     },
     {
       "id": "suspension-drift-legendary",
@@ -492,7 +518,8 @@
       "reward_sources": [
         "drift"
       ],
-      "role": "Faster handbrake rotation, steering angle and steadier sustained drifts"
+      "role": "Faster handbrake rotation, steering angle and steadier sustained drifts",
+      "race_drop_enabled": true
     },
     {
       "id": "tires-grip-legendary",
@@ -510,7 +537,8 @@
         "circuit",
         "technical"
       ],
-      "role": "High-speed lateral bite and road-holding stability with limited tire-grip benefit"
+      "role": "High-speed lateral bite and road-holding stability with limited tire-grip benefit",
+      "race_drop_enabled": true
     },
     {
       "id": "tires-drift-legendary",
@@ -528,7 +556,8 @@
       "reward_sources": [
         "drift"
       ],
-      "role": "Hold powered slides with predictable countersteering and rear slip"
+      "role": "Hold powered slides with predictable countersteering and rear slip",
+      "race_drop_enabled": true
     },
     {
       "id": "transmission-street-legendary",
@@ -545,7 +574,8 @@
         "street",
         "circuit"
       ],
-      "role": "Shortest gear-change interruptions, mild short gearing"
+      "role": "Shortest gear-change interruptions, mild short gearing",
+      "race_drop_enabled": true
     },
     {
       "id": "engine-torque-common",
@@ -554,11 +584,11 @@
       "specialty": "Torque",
       "name": "Common Low-End Torque Engine",
       "modifiers": {
-        "engine_torque_nm": 0.04752,
-        "engine_power_kw": 0.0162,
-        "redline_rpm": -0.00432
+        "engine_torque_nm": 0.08,
+        "engine_power_kw": 0.0384,
+        "redline_rpm": -0.004
       },
-      "race_drop_enabled": false,
+      "race_drop_enabled": true,
       "reward_sources": [
         "drag",
         "sprint"
@@ -572,11 +602,11 @@
       "specialty": "High RPM",
       "name": "Common High-RPM Engine",
       "modifiers": {
-        "engine_power_kw": 0.04176,
-        "redline_rpm": 0.027,
-        "engine_torque_nm": -0.00792
+        "engine_power_kw": 0.08,
+        "redline_rpm": 0.016,
+        "engine_torque_nm": 0.044
       },
-      "race_drop_enabled": false,
+      "race_drop_enabled": true,
       "reward_sources": [
         "highway",
         "sprint"
@@ -596,7 +626,7 @@
         "steering_response": 0.0216,
         "high_speed_stability": 0.018
       },
-      "race_drop_enabled": false,
+      "race_drop_enabled": true,
       "reward_sources": [
         "street"
       ],
@@ -615,7 +645,7 @@
         "yaw_damping": 0.0396,
         "high_speed_stability": 0.014
       },
-      "race_drop_enabled": false,
+      "race_drop_enabled": true,
       "reward_sources": [
         "street"
       ],
@@ -632,7 +662,7 @@
         "shift_duration": -0.0288,
         "auto_shift_duration": -0.0234
       },
-      "race_drop_enabled": false,
+      "race_drop_enabled": true,
       "reward_sources": [
         "drag",
         "sprint"
@@ -650,7 +680,7 @@
         "shift_duration": -0.027,
         "auto_shift_duration": -0.0216
       },
-      "race_drop_enabled": false,
+      "race_drop_enabled": true,
       "reward_sources": [
         "highway",
         "sprint"
@@ -666,10 +696,10 @@
       "modifiers": {
         "boost_max_psi": 1.8,
         "boost_spool_seconds": -0.1368,
-        "engine_power_kw": 0.01692,
-        "engine_torque_nm": 0.02052
+        "engine_power_kw": 0.0208,
+        "engine_torque_nm": 0.0256
       },
-      "race_drop_enabled": false,
+      "race_drop_enabled": true,
       "reward_sources": [
         "street",
         "technical"
@@ -685,10 +715,10 @@
       "modifiers": {
         "boost_max_psi": 2.52,
         "boost_spool_seconds": -0.0648,
-        "engine_power_kw": 0.0252,
-        "engine_torque_nm": 0.0252
+        "engine_power_kw": 0.032,
+        "engine_torque_nm": 0.032
       },
-      "race_drop_enabled": false,
+      "race_drop_enabled": true,
       "reward_sources": [
         "street",
         "circuit"
@@ -704,10 +734,10 @@
       "modifiers": {
         "boost_max_psi": 3.24,
         "boost_spool_seconds": 0.0684,
-        "engine_power_kw": 0.0396,
-        "engine_torque_nm": 0.03168
+        "engine_power_kw": 0.052,
+        "engine_torque_nm": 0.0384
       },
-      "race_drop_enabled": false,
+      "race_drop_enabled": true,
       "reward_sources": [
         "highway",
         "sprint"
@@ -725,7 +755,7 @@
         "nitrous_capacity_seconds": 1.7,
         "nitrous_recharge_seconds": 26
       },
-      "race_drop_enabled": false,
+      "race_drop_enabled": true,
       "reward_sources": [
         "drag",
         "sprint"
@@ -743,7 +773,7 @@
         "nitrous_capacity_seconds": 2.4,
         "nitrous_recharge_seconds": 23
       },
-      "race_drop_enabled": false,
+      "race_drop_enabled": true,
       "reward_sources": [
         "street",
         "circuit"
@@ -761,7 +791,7 @@
         "nitrous_capacity_seconds": 3.6,
         "nitrous_recharge_seconds": 18
       },
-      "race_drop_enabled": false,
+      "race_drop_enabled": true,
       "reward_sources": [
         "highway",
         "endurance"
@@ -775,11 +805,11 @@
       "specialty": "Torque",
       "name": "Uncommon Low-End Torque Engine",
       "modifiers": {
-        "engine_torque_nm": 0.06468,
-        "engine_power_kw": 0.02205,
-        "redline_rpm": -0.00588
+        "engine_torque_nm": 0.15,
+        "engine_power_kw": 0.072,
+        "redline_rpm": -0.0075
       },
-      "race_drop_enabled": false,
+      "race_drop_enabled": true,
       "reward_sources": [
         "drag",
         "sprint"
@@ -793,11 +823,11 @@
       "specialty": "High RPM",
       "name": "Uncommon High-RPM Engine",
       "modifiers": {
-        "engine_power_kw": 0.05684,
-        "redline_rpm": 0.03675,
-        "engine_torque_nm": -0.01078
+        "engine_power_kw": 0.15,
+        "redline_rpm": 0.03,
+        "engine_torque_nm": 0.0825
       },
-      "race_drop_enabled": false,
+      "race_drop_enabled": true,
       "reward_sources": [
         "highway",
         "sprint"
@@ -817,7 +847,7 @@
         "steering_response": 0.0294,
         "high_speed_stability": 0.0248
       },
-      "race_drop_enabled": false,
+      "race_drop_enabled": true,
       "reward_sources": [
         "street"
       ],
@@ -836,7 +866,7 @@
         "yaw_damping": 0.0539,
         "high_speed_stability": 0.0192
       },
-      "race_drop_enabled": false,
+      "race_drop_enabled": true,
       "reward_sources": [
         "street"
       ],
@@ -853,7 +883,7 @@
         "shift_duration": -0.0392,
         "auto_shift_duration": -0.03185
       },
-      "race_drop_enabled": false,
+      "race_drop_enabled": true,
       "reward_sources": [
         "drag",
         "sprint"
@@ -871,7 +901,7 @@
         "shift_duration": -0.03675,
         "auto_shift_duration": -0.0294
       },
-      "race_drop_enabled": false,
+      "race_drop_enabled": true,
       "reward_sources": [
         "highway",
         "sprint"
@@ -887,10 +917,10 @@
       "modifiers": {
         "boost_max_psi": 2.45,
         "boost_spool_seconds": -0.1862,
-        "engine_power_kw": 0.02303,
-        "engine_torque_nm": 0.02793
+        "engine_power_kw": 0.039,
+        "engine_torque_nm": 0.048
       },
-      "race_drop_enabled": false,
+      "race_drop_enabled": true,
       "reward_sources": [
         "street",
         "technical"
@@ -906,10 +936,10 @@
       "modifiers": {
         "boost_max_psi": 3.43,
         "boost_spool_seconds": -0.0882,
-        "engine_power_kw": 0.0343,
-        "engine_torque_nm": 0.0343
+        "engine_power_kw": 0.06,
+        "engine_torque_nm": 0.06
       },
-      "race_drop_enabled": false,
+      "race_drop_enabled": true,
       "reward_sources": [
         "street",
         "circuit"
@@ -925,10 +955,10 @@
       "modifiers": {
         "boost_max_psi": 4.41,
         "boost_spool_seconds": 0.0931,
-        "engine_power_kw": 0.0539,
-        "engine_torque_nm": 0.04312
+        "engine_power_kw": 0.0975,
+        "engine_torque_nm": 0.072
       },
-      "race_drop_enabled": false,
+      "race_drop_enabled": true,
       "reward_sources": [
         "highway",
         "sprint"
@@ -946,7 +976,7 @@
         "nitrous_capacity_seconds": 1.825,
         "nitrous_recharge_seconds": 25
       },
-      "race_drop_enabled": false,
+      "race_drop_enabled": true,
       "reward_sources": [
         "drag",
         "sprint"
@@ -964,7 +994,7 @@
         "nitrous_capacity_seconds": 2.65,
         "nitrous_recharge_seconds": 21.75
       },
-      "race_drop_enabled": false,
+      "race_drop_enabled": true,
       "reward_sources": [
         "street",
         "circuit"
@@ -982,7 +1012,7 @@
         "nitrous_capacity_seconds": 4.05,
         "nitrous_recharge_seconds": 17
       },
-      "race_drop_enabled": false,
+      "race_drop_enabled": true,
       "reward_sources": [
         "highway",
         "endurance"
@@ -996,11 +1026,11 @@
       "specialty": "Torque",
       "name": "Rare Low-End Torque Engine",
       "modifiers": {
-        "engine_torque_nm": 0.0858,
-        "engine_power_kw": 0.02925,
-        "redline_rpm": -0.0078
+        "engine_torque_nm": 0.25,
+        "engine_power_kw": 0.12,
+        "redline_rpm": -0.0125
       },
-      "race_drop_enabled": false,
+      "race_drop_enabled": true,
       "reward_sources": [
         "drag",
         "sprint"
@@ -1014,11 +1044,11 @@
       "specialty": "High RPM",
       "name": "Rare High-RPM Engine",
       "modifiers": {
-        "engine_power_kw": 0.0754,
-        "redline_rpm": 0.04875,
-        "engine_torque_nm": -0.0143
+        "engine_power_kw": 0.25,
+        "redline_rpm": 0.05,
+        "engine_torque_nm": 0.1375
       },
-      "race_drop_enabled": false,
+      "race_drop_enabled": true,
       "reward_sources": [
         "highway",
         "sprint"
@@ -1038,7 +1068,7 @@
         "steering_response": 0.039,
         "high_speed_stability": 0.0338
       },
-      "race_drop_enabled": false,
+      "race_drop_enabled": true,
       "reward_sources": [
         "street"
       ],
@@ -1057,7 +1087,7 @@
         "yaw_damping": 0.0715,
         "high_speed_stability": 0.0262
       },
-      "race_drop_enabled": false,
+      "race_drop_enabled": true,
       "reward_sources": [
         "street"
       ],
@@ -1074,7 +1104,7 @@
         "shift_duration": -0.052,
         "auto_shift_duration": -0.04225
       },
-      "race_drop_enabled": false,
+      "race_drop_enabled": true,
       "reward_sources": [
         "drag",
         "sprint"
@@ -1092,7 +1122,7 @@
         "shift_duration": -0.04875,
         "auto_shift_duration": -0.039
       },
-      "race_drop_enabled": false,
+      "race_drop_enabled": true,
       "reward_sources": [
         "highway",
         "sprint"
@@ -1108,10 +1138,10 @@
       "modifiers": {
         "boost_max_psi": 3.25,
         "boost_spool_seconds": -0.247,
-        "engine_power_kw": 0.03055,
-        "engine_torque_nm": 0.03705
+        "engine_power_kw": 0.065,
+        "engine_torque_nm": 0.08
       },
-      "race_drop_enabled": false,
+      "race_drop_enabled": true,
       "reward_sources": [
         "street",
         "technical"
@@ -1127,10 +1157,10 @@
       "modifiers": {
         "boost_max_psi": 4.55,
         "boost_spool_seconds": -0.117,
-        "engine_power_kw": 0.0455,
-        "engine_torque_nm": 0.0455
+        "engine_power_kw": 0.1,
+        "engine_torque_nm": 0.1
       },
-      "race_drop_enabled": false,
+      "race_drop_enabled": true,
       "reward_sources": [
         "street",
         "circuit"
@@ -1146,10 +1176,10 @@
       "modifiers": {
         "boost_max_psi": 5.85,
         "boost_spool_seconds": 0.1235,
-        "engine_power_kw": 0.0715,
-        "engine_torque_nm": 0.0572
+        "engine_power_kw": 0.1625,
+        "engine_torque_nm": 0.12
       },
-      "race_drop_enabled": false,
+      "race_drop_enabled": true,
       "reward_sources": [
         "highway",
         "sprint"
@@ -1167,7 +1197,7 @@
         "nitrous_capacity_seconds": 1.95,
         "nitrous_recharge_seconds": 24
       },
-      "race_drop_enabled": false,
+      "race_drop_enabled": true,
       "reward_sources": [
         "drag",
         "sprint"
@@ -1185,7 +1215,7 @@
         "nitrous_capacity_seconds": 2.9,
         "nitrous_recharge_seconds": 20.5
       },
-      "race_drop_enabled": false,
+      "race_drop_enabled": true,
       "reward_sources": [
         "street",
         "circuit"
@@ -1203,7 +1233,7 @@
         "nitrous_capacity_seconds": 4.5,
         "nitrous_recharge_seconds": 16
       },
-      "race_drop_enabled": false,
+      "race_drop_enabled": true,
       "reward_sources": [
         "highway",
         "endurance"
@@ -1217,11 +1247,11 @@
       "specialty": "Torque",
       "name": "Epic Low-End Torque Engine",
       "modifiers": {
-        "engine_torque_nm": 0.10692,
-        "engine_power_kw": 0.03645,
-        "redline_rpm": -0.00972
+        "engine_torque_nm": 0.4,
+        "engine_power_kw": 0.192,
+        "redline_rpm": -0.02
       },
-      "race_drop_enabled": false,
+      "race_drop_enabled": true,
       "reward_sources": [
         "drag",
         "sprint"
@@ -1235,11 +1265,11 @@
       "specialty": "High RPM",
       "name": "Epic High-RPM Engine",
       "modifiers": {
-        "engine_power_kw": 0.09396,
-        "redline_rpm": 0.06075,
-        "engine_torque_nm": -0.01782
+        "engine_power_kw": 0.4,
+        "redline_rpm": 0.08,
+        "engine_torque_nm": 0.22
       },
-      "race_drop_enabled": false,
+      "race_drop_enabled": true,
       "reward_sources": [
         "highway",
         "sprint"
@@ -1259,7 +1289,7 @@
         "steering_response": 0.0486,
         "high_speed_stability": 0.0428
       },
-      "race_drop_enabled": false,
+      "race_drop_enabled": true,
       "reward_sources": [
         "street"
       ],
@@ -1278,7 +1308,7 @@
         "yaw_damping": 0.0891,
         "high_speed_stability": 0.0332
       },
-      "race_drop_enabled": false,
+      "race_drop_enabled": true,
       "reward_sources": [
         "street"
       ],
@@ -1295,7 +1325,7 @@
         "shift_duration": -0.0648,
         "auto_shift_duration": -0.05265
       },
-      "race_drop_enabled": false,
+      "race_drop_enabled": true,
       "reward_sources": [
         "drag",
         "sprint"
@@ -1313,7 +1343,7 @@
         "shift_duration": -0.06075,
         "auto_shift_duration": -0.0486
       },
-      "race_drop_enabled": false,
+      "race_drop_enabled": true,
       "reward_sources": [
         "highway",
         "sprint"
@@ -1329,10 +1359,10 @@
       "modifiers": {
         "boost_max_psi": 4.05,
         "boost_spool_seconds": -0.3078,
-        "engine_power_kw": 0.03807,
-        "engine_torque_nm": 0.04617
+        "engine_power_kw": 0.104,
+        "engine_torque_nm": 0.128
       },
-      "race_drop_enabled": false,
+      "race_drop_enabled": true,
       "reward_sources": [
         "street",
         "technical"
@@ -1348,10 +1378,10 @@
       "modifiers": {
         "boost_max_psi": 5.67,
         "boost_spool_seconds": -0.1458,
-        "engine_power_kw": 0.0567,
-        "engine_torque_nm": 0.0567
+        "engine_power_kw": 0.16,
+        "engine_torque_nm": 0.16
       },
-      "race_drop_enabled": false,
+      "race_drop_enabled": true,
       "reward_sources": [
         "street",
         "circuit"
@@ -1367,10 +1397,10 @@
       "modifiers": {
         "boost_max_psi": 7.29,
         "boost_spool_seconds": 0.1539,
-        "engine_power_kw": 0.0891,
-        "engine_torque_nm": 0.07128
+        "engine_power_kw": 0.26,
+        "engine_torque_nm": 0.192
       },
-      "race_drop_enabled": false,
+      "race_drop_enabled": true,
       "reward_sources": [
         "highway",
         "sprint"
@@ -1388,7 +1418,7 @@
         "nitrous_capacity_seconds": 2.075,
         "nitrous_recharge_seconds": 23
       },
-      "race_drop_enabled": false,
+      "race_drop_enabled": true,
       "reward_sources": [
         "drag",
         "sprint"
@@ -1406,7 +1436,7 @@
         "nitrous_capacity_seconds": 3.15,
         "nitrous_recharge_seconds": 19.25
       },
-      "race_drop_enabled": false,
+      "race_drop_enabled": true,
       "reward_sources": [
         "street",
         "circuit"
@@ -1424,7 +1454,7 @@
         "nitrous_capacity_seconds": 4.95,
         "nitrous_recharge_seconds": 15
       },
-      "race_drop_enabled": false,
+      "race_drop_enabled": true,
       "reward_sources": [
         "highway",
         "endurance"
@@ -1438,11 +1468,11 @@
       "specialty": "Torque",
       "name": "Legendary Low-End Torque Engine",
       "modifiers": {
-        "engine_torque_nm": 0.132,
-        "engine_power_kw": 0.045,
-        "redline_rpm": -0.012
+        "engine_torque_nm": 0.6,
+        "engine_power_kw": 0.288,
+        "redline_rpm": -0.03
       },
-      "race_drop_enabled": false,
+      "race_drop_enabled": true,
       "reward_sources": [
         "drag",
         "sprint"
@@ -1456,11 +1486,11 @@
       "specialty": "High RPM",
       "name": "Legendary High-RPM Engine",
       "modifiers": {
-        "engine_power_kw": 0.116,
-        "redline_rpm": 0.075,
-        "engine_torque_nm": -0.022
+        "engine_power_kw": 0.6,
+        "redline_rpm": 0.12,
+        "engine_torque_nm": 0.33
       },
-      "race_drop_enabled": false,
+      "race_drop_enabled": true,
       "reward_sources": [
         "highway",
         "sprint"
@@ -1480,7 +1510,7 @@
         "steering_response": 0.06,
         "high_speed_stability": 0.0563
       },
-      "race_drop_enabled": false,
+      "race_drop_enabled": true,
       "reward_sources": [
         "street"
       ],
@@ -1499,7 +1529,7 @@
         "yaw_damping": 0.11,
         "high_speed_stability": 0.0437
       },
-      "race_drop_enabled": false,
+      "race_drop_enabled": true,
       "reward_sources": [
         "street"
       ],
@@ -1516,7 +1546,7 @@
         "shift_duration": -0.08,
         "auto_shift_duration": -0.065
       },
-      "race_drop_enabled": false,
+      "race_drop_enabled": true,
       "reward_sources": [
         "drag",
         "sprint"
@@ -1534,7 +1564,7 @@
         "shift_duration": -0.075,
         "auto_shift_duration": -0.06
       },
-      "race_drop_enabled": false,
+      "race_drop_enabled": true,
       "reward_sources": [
         "highway",
         "sprint"
@@ -1550,10 +1580,10 @@
       "modifiers": {
         "boost_max_psi": 5,
         "boost_spool_seconds": -0.38,
-        "engine_power_kw": 0.047,
-        "engine_torque_nm": 0.057
+        "engine_power_kw": 0.156,
+        "engine_torque_nm": 0.192
       },
-      "race_drop_enabled": false,
+      "race_drop_enabled": true,
       "reward_sources": [
         "street",
         "technical"
@@ -1569,10 +1599,10 @@
       "modifiers": {
         "boost_max_psi": 7,
         "boost_spool_seconds": -0.18,
-        "engine_power_kw": 0.07,
-        "engine_torque_nm": 0.07
+        "engine_power_kw": 0.24,
+        "engine_torque_nm": 0.24
       },
-      "race_drop_enabled": false,
+      "race_drop_enabled": true,
       "reward_sources": [
         "street",
         "circuit"
@@ -1588,10 +1618,10 @@
       "modifiers": {
         "boost_max_psi": 9,
         "boost_spool_seconds": 0.19,
-        "engine_power_kw": 0.11,
-        "engine_torque_nm": 0.088
+        "engine_power_kw": 0.39,
+        "engine_torque_nm": 0.288
       },
-      "race_drop_enabled": false,
+      "race_drop_enabled": true,
       "reward_sources": [
         "highway",
         "sprint"
@@ -1609,7 +1639,7 @@
         "nitrous_capacity_seconds": 2.2,
         "nitrous_recharge_seconds": 22
       },
-      "race_drop_enabled": false,
+      "race_drop_enabled": true,
       "reward_sources": [
         "drag",
         "sprint"
@@ -1627,7 +1657,7 @@
         "nitrous_capacity_seconds": 3.4,
         "nitrous_recharge_seconds": 18
       },
-      "race_drop_enabled": false,
+      "race_drop_enabled": true,
       "reward_sources": [
         "street",
         "circuit"
@@ -1645,7 +1675,7 @@
         "nitrous_capacity_seconds": 5.4,
         "nitrous_recharge_seconds": 14
       },
-      "race_drop_enabled": false,
+      "race_drop_enabled": true,
       "reward_sources": [
         "highway",
         "endurance"
@@ -1659,16 +1689,16 @@
       "specialty": "Lightweight",
       "name": "Common Lightweight Engine",
       "modifiers": {
-        "engine_power_kw": 0.018,
-        "engine_torque_nm": 0.01296,
-        "mass_kg": -0.02628
+        "engine_power_kw": 0.0336,
+        "engine_torque_nm": 0.032,
+        "mass_kg": -0.0192
       },
       "role": "Weight reduction with moderate power for nimble cars",
       "reward_sources": [
         "technical",
         "circuit"
       ],
-      "race_drop_enabled": false
+      "race_drop_enabled": true
     },
     {
       "id": "engine-lightweight-uncommon",
@@ -1677,16 +1707,16 @@
       "specialty": "Lightweight",
       "name": "Uncommon Lightweight Engine",
       "modifiers": {
-        "engine_power_kw": 0.0245,
-        "engine_torque_nm": 0.01764,
-        "mass_kg": -0.03577
+        "engine_power_kw": 0.063,
+        "engine_torque_nm": 0.06,
+        "mass_kg": -0.036
       },
       "role": "Weight reduction with moderate power for nimble cars",
       "reward_sources": [
         "technical",
         "circuit"
       ],
-      "race_drop_enabled": false
+      "race_drop_enabled": true
     },
     {
       "id": "engine-lightweight-rare",
@@ -1695,16 +1725,16 @@
       "specialty": "Lightweight",
       "name": "Rare Lightweight Engine",
       "modifiers": {
-        "engine_power_kw": 0.0325,
-        "engine_torque_nm": 0.0234,
-        "mass_kg": -0.04745
+        "engine_power_kw": 0.105,
+        "engine_torque_nm": 0.1,
+        "mass_kg": -0.06
       },
       "role": "Weight reduction with moderate power for nimble cars",
       "reward_sources": [
         "technical",
         "circuit"
       ],
-      "race_drop_enabled": false
+      "race_drop_enabled": true
     },
     {
       "id": "engine-lightweight-epic",
@@ -1713,16 +1743,16 @@
       "specialty": "Lightweight",
       "name": "Epic Lightweight Engine",
       "modifiers": {
-        "engine_power_kw": 0.0405,
-        "engine_torque_nm": 0.02916,
-        "mass_kg": -0.05913
+        "engine_power_kw": 0.168,
+        "engine_torque_nm": 0.16,
+        "mass_kg": -0.096
       },
       "role": "Weight reduction with moderate power for nimble cars",
       "reward_sources": [
         "technical",
         "circuit"
       ],
-      "race_drop_enabled": false
+      "race_drop_enabled": true
     },
     {
       "id": "engine-lightweight-legendary",
@@ -1731,16 +1761,16 @@
       "specialty": "Lightweight",
       "name": "Legendary Lightweight Engine",
       "modifiers": {
-        "engine_power_kw": 0.05,
-        "engine_torque_nm": 0.036,
-        "mass_kg": -0.073
+        "engine_power_kw": 0.252,
+        "engine_torque_nm": 0.24,
+        "mass_kg": -0.144
       },
       "role": "Weight reduction with moderate power for nimble cars",
       "reward_sources": [
         "technical",
         "circuit"
       ],
-      "race_drop_enabled": false
+      "race_drop_enabled": true
     },
     {
       "id": "turbo-midrange-common",
@@ -1751,15 +1781,15 @@
       "modifiers": {
         "boost_max_psi": 2.16,
         "boost_spool_seconds": -0.0288,
-        "engine_power_kw": 0.02088,
-        "engine_torque_nm": 0.04032
+        "engine_power_kw": 0.0272,
+        "engine_torque_nm": 0.056
       },
       "role": "Highest engine torque with moderate spool and top-end",
       "reward_sources": [
         "drag",
         "sprint"
       ],
-      "race_drop_enabled": false
+      "race_drop_enabled": true
     },
     {
       "id": "turbo-midrange-uncommon",
@@ -1770,15 +1800,15 @@
       "modifiers": {
         "boost_max_psi": 2.94,
         "boost_spool_seconds": -0.0392,
-        "engine_power_kw": 0.02842,
-        "engine_torque_nm": 0.05488
+        "engine_power_kw": 0.051,
+        "engine_torque_nm": 0.105
       },
       "role": "Highest engine torque with moderate spool and top-end",
       "reward_sources": [
         "drag",
         "sprint"
       ],
-      "race_drop_enabled": false
+      "race_drop_enabled": true
     },
     {
       "id": "turbo-midrange-rare",
@@ -1789,15 +1819,15 @@
       "modifiers": {
         "boost_max_psi": 3.9,
         "boost_spool_seconds": -0.052,
-        "engine_power_kw": 0.0377,
-        "engine_torque_nm": 0.0728
+        "engine_power_kw": 0.085,
+        "engine_torque_nm": 0.175
       },
       "role": "Highest engine torque with moderate spool and top-end",
       "reward_sources": [
         "drag",
         "sprint"
       ],
-      "race_drop_enabled": false
+      "race_drop_enabled": true
     },
     {
       "id": "turbo-midrange-epic",
@@ -1808,15 +1838,15 @@
       "modifiers": {
         "boost_max_psi": 4.86,
         "boost_spool_seconds": -0.0648,
-        "engine_power_kw": 0.04698,
-        "engine_torque_nm": 0.09072
+        "engine_power_kw": 0.136,
+        "engine_torque_nm": 0.28
       },
       "role": "Highest engine torque with moderate spool and top-end",
       "reward_sources": [
         "drag",
         "sprint"
       ],
-      "race_drop_enabled": false
+      "race_drop_enabled": true
     },
     {
       "id": "turbo-midrange-legendary",
@@ -1827,15 +1857,15 @@
       "modifiers": {
         "boost_max_psi": 6,
         "boost_spool_seconds": -0.08,
-        "engine_power_kw": 0.058,
-        "engine_torque_nm": 0.112
+        "engine_power_kw": 0.204,
+        "engine_torque_nm": 0.42
       },
       "role": "Highest engine torque with moderate spool and top-end",
       "reward_sources": [
         "drag",
         "sprint"
       ],
-      "race_drop_enabled": false
+      "race_drop_enabled": true
     },
     {
       "id": "transmission-track-common",
@@ -1853,7 +1883,7 @@
         "circuit",
         "technical"
       ],
-      "race_drop_enabled": false
+      "race_drop_enabled": true
     },
     {
       "id": "transmission-track-uncommon",
@@ -1871,7 +1901,7 @@
         "circuit",
         "technical"
       ],
-      "race_drop_enabled": false
+      "race_drop_enabled": true
     },
     {
       "id": "transmission-track-rare",
@@ -1889,7 +1919,7 @@
         "circuit",
         "technical"
       ],
-      "race_drop_enabled": false
+      "race_drop_enabled": true
     },
     {
       "id": "transmission-track-epic",
@@ -1907,7 +1937,7 @@
         "circuit",
         "technical"
       ],
-      "race_drop_enabled": false
+      "race_drop_enabled": true
     },
     {
       "id": "transmission-track-legendary",
@@ -1925,7 +1955,7 @@
         "circuit",
         "technical"
       ],
-      "race_drop_enabled": false
+      "race_drop_enabled": true
     },
     {
       "id": "tires-drag-common",
@@ -1944,7 +1974,7 @@
         "drag",
         "sprint"
       ],
-      "race_drop_enabled": false
+      "race_drop_enabled": true
     },
     {
       "id": "tires-drag-uncommon",
@@ -1963,7 +1993,7 @@
         "drag",
         "sprint"
       ],
-      "race_drop_enabled": false
+      "race_drop_enabled": true
     },
     {
       "id": "tires-drag-rare",
@@ -1982,7 +2012,7 @@
         "drag",
         "sprint"
       ],
-      "race_drop_enabled": false
+      "race_drop_enabled": true
     },
     {
       "id": "tires-drag-epic",
@@ -2001,7 +2031,7 @@
         "drag",
         "sprint"
       ],
-      "race_drop_enabled": false
+      "race_drop_enabled": true
     },
     {
       "id": "tires-drag-legendary",
@@ -2020,7 +2050,7 @@
         "drag",
         "sprint"
       ],
-      "race_drop_enabled": false
+      "race_drop_enabled": true
     },
     {
       "id": "suspension-precision-common",
@@ -2041,7 +2071,7 @@
         "technical",
         "circuit"
       ],
-      "race_drop_enabled": false
+      "race_drop_enabled": true
     },
     {
       "id": "suspension-precision-uncommon",
@@ -2062,7 +2092,7 @@
         "technical",
         "circuit"
       ],
-      "race_drop_enabled": false
+      "race_drop_enabled": true
     },
     {
       "id": "suspension-precision-rare",
@@ -2083,7 +2113,7 @@
         "technical",
         "circuit"
       ],
-      "race_drop_enabled": false
+      "race_drop_enabled": true
     },
     {
       "id": "suspension-precision-epic",
@@ -2104,7 +2134,7 @@
         "technical",
         "circuit"
       ],
-      "race_drop_enabled": false
+      "race_drop_enabled": true
     },
     {
       "id": "suspension-precision-legendary",
@@ -2125,7 +2155,7 @@
         "technical",
         "circuit"
       ],
-      "race_drop_enabled": false
+      "race_drop_enabled": true
     },
     {
       "id": "nitrous-rapid-refill-common",
@@ -2143,7 +2173,7 @@
         "technical",
         "circuit"
       ],
-      "race_drop_enabled": false
+      "race_drop_enabled": true
     },
     {
       "id": "nitrous-rapid-refill-uncommon",
@@ -2161,7 +2191,7 @@
         "technical",
         "circuit"
       ],
-      "race_drop_enabled": false
+      "race_drop_enabled": true
     },
     {
       "id": "nitrous-rapid-refill-rare",
@@ -2179,7 +2209,7 @@
         "technical",
         "circuit"
       ],
-      "race_drop_enabled": false
+      "race_drop_enabled": true
     },
     {
       "id": "nitrous-rapid-refill-epic",
@@ -2197,7 +2227,7 @@
         "technical",
         "circuit"
       ],
-      "race_drop_enabled": false
+      "race_drop_enabled": true
     },
     {
       "id": "nitrous-rapid-refill-legendary",
@@ -2215,7 +2245,7 @@
         "technical",
         "circuit"
       ],
-      "race_drop_enabled": false
+      "race_drop_enabled": true
     }
   ]
 }
