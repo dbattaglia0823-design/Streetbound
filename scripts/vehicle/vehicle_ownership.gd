@@ -336,6 +336,51 @@ func purchase_black_market(template_id: String) -> String:
 	changed.emit()
 	return "purchased"
 
+
+## Sell only an unequipped spare of a template, never a player's last
+## copy or a part installed on another car. Price is canonical by rarity.
+func duplicate_sale_price(uid: String) -> int:
+	var item := get_upgrade_item(uid)
+	if item.is_empty() or not equipped_by(uid).is_empty():
+		return 0
+	var part := Parts.get_part(str(item.template))
+	if part.is_empty() or Parts.is_black_market(part):
+		return 0
+	var copies := 0
+	for other in upgrade_inventory:
+		if str(other.template)==str(item.template):
+			copies+=1
+	if copies<2:
+		return 0
+	var tier := Parts.RARITIES.find(str(part.rarity))
+	return [600,1500,3500,8000,18000][tier] if tier>=0 else 0
+
+
+func sell_duplicate_part(uid: String) -> String:
+	var price := duplicate_sale_price(uid)
+	if price<=0:
+		return "not_sellable"
+	if balance>9223372036854775807-price:
+		return "balance_overflow"
+	var index := -1
+	for i in upgrade_inventory.size():
+		if str(upgrade_inventory[i].uid)==uid:
+			index=i
+			break
+	if index<0:
+		return "not_sellable"
+	var item := upgrade_inventory[index]
+	var previous_balance := balance
+	upgrade_inventory.remove_at(index)
+	balance+=price
+	if not save():
+		balance=previous_balance
+		upgrade_inventory.insert(index,item)
+		return "save_failed"
+	changed.emit()
+	return "sold"
+
+
 func can_install_part(car_id: String, uid: String) -> String:
 	if not owns(car_id):
 		return "not_owned"
