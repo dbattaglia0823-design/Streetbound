@@ -136,7 +136,7 @@ static func is_black_market(template: Dictionary) -> bool:
 	return bool(template.get("black_market",false))
 
 const RARITIES := ["Common","Uncommon","Rare","Epic","Legendary"]
-## Tags are future event types, not active rotation rules.
+## Active reward families. Unsupported event types never award unrelated parts.
 const EVENT_TYPES := ["street","circuit","drag","drift","highway","sprint","technical","endurance"]
 const FIELD_LABELS := {
 	"engine_power_kw":"POWER","engine_torque_nm":"TORQUE",
@@ -212,6 +212,8 @@ static func summary(template: Dictionary) -> String:
 		var label: String = FIELD_LABELS.get(str(key),str(key).to_upper())
 		if str(key) in ["boost_max_psi","nitrous_capacity_seconds"]:
 			pieces.append("%s +%.1f" % [label,fraction])
+		elif str(key) in ["nitrous_torque_fraction","launch_grip_bonus","high_speed_stability","drift_control"]:
+			pieces.append("%s %+.1f pp" % [label,fraction*100.0])
 		elif str(key) == "nitrous_recharge_seconds":
 			pieces.append("%s %.1f" % [label,fraction])
 		else:
@@ -292,10 +294,8 @@ static func apply_to_config(config: VehicleConfig, parts: Array[Dictionary]) -> 
 
 static func reward_template(race_id: String, car_level: int,
 		event_type: String = "") -> Dictionary:
-	# Empty event_type preserves all existing races and their drop pools.
-	# A future event rotation system can pass its typed event category.
-	# Filter before rolling a template, and never fall back to an unrelated
-	# reward when a requested event has no enabled parts.
+	# Untyped legacy races draw from the full pool; typed events are restricted
+	# to their tagged specialty. All catalog templates remain obtainable.
 	if not event_type.is_empty() and not EVENT_TYPES.has(event_type):
 		return {}
 	# Deterministic local race loot: a completed unique race rolls one part.
@@ -328,4 +328,5 @@ static func reward_template(race_id: String, car_level: int,
 			eligible.append(part)
 	if eligible.is_empty():
 		return {}
+	eligible.sort_custom(func(a: Dictionary,b: Dictionary)->bool: return str(a.id)<str(b.id))
 	return eligible[rng.randi_range(0,eligible.size()-1)]
