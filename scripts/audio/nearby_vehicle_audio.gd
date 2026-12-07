@@ -47,14 +47,16 @@ func _rescan() -> void:
 	for node in get_tree().get_nodes_in_group("skidmark_vehicle")+get_tree().get_nodes_in_group("traffic_vehicle"):
 		if not is_instance_valid(node) or node == listener or not node is Node2D:
 			continue
-		if node.is_queued_for_deletion() or not node.is_visible_in_tree():
+		var candidate := node as Node2D
+		if candidate.is_queued_for_deletion() or not candidate.is_visible_in_tree():
 			continue
-		if node is VehicleController2D and (node.config == null or node.surface_provider != listener.surface_provider):
+		var physical_car := candidate as VehicleController2D
+		if physical_car != null and (physical_car.config == null or physical_car.surface_provider != listener.surface_provider):
 			continue
-		if int(node.get("road_layer")) != listener.road_layer:
+		if int(candidate.get("road_layer")) != listener.road_layer:
 			continue
-		if listener.global_position.distance_squared_to((node as Node2D).global_position) <= pow(HEARING_DISTANCE_M*PPM,2):
-			candidates.append(node as Node2D)
+		if listener.global_position.distance_squared_to(candidate.global_position) <= pow(HEARING_DISTANCE_M*PPM,2):
+			candidates.append(candidate)
 	candidates.sort_custom(func(a: Node2D,b: Node2D)->bool:
 		return listener.global_position.distance_squared_to(a.global_position) < listener.global_position.distance_squared_to(b.global_position))
 	candidates.resize(mini(MAX_VOICES,candidates.size()))
