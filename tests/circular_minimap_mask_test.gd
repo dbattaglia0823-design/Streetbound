@@ -88,7 +88,7 @@ func _run() -> void:
 			EnemyMarkers.within_map(Vector2(122,122),Vector2(244,244),"circle"))
 		roaming.queue_free()
 	check("live_map_composited_into_correct_square_source",
-		mini.get_viewport()==offscreen and offscreen.size==Vector2i(244,244) and
+		mini.get_viewport()==offscreen and offscreen.size.x>=488 and offscreen.size.x<=976 and offscreen.size.x==offscreen.size.y and offscreen.size_2d_override==Vector2i(244,244) and offscreen.size_2d_override_stretch and
 		image.texture==offscreen.get_texture() and
 		mini.ink.mirror_enabled and mini.ink.mirror.available)
 	check("native_map_layering_unchanged",
@@ -118,6 +118,9 @@ func _run() -> void:
 	var surface:=TextureRect.new()
 	surface.size=Vector2(244,244)
 	surface.texture=offscreen.get_texture()
+	surface.expand_mode=TextureRect.EXPAND_IGNORE_SIZE
+	surface.texture_filter=CanvasItem.TEXTURE_FILTER_LINEAR
+	surface.size=Vector2(244,244)
 	surface.material=hud.mini_mask
 	surface.stretch_mode=TextureRect.STRETCH_SCALE
 	probe.add_child(surface)

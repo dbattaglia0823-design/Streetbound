@@ -6,6 +6,9 @@ const Waypoints=preload("res://scripts/world/player_waypoints.gd")
 const Activities=preload("res://scripts/world/map_activity_overlay.gd")
 const EnemyMarkers=preload("res://scripts/world/map_enemy_overlay.gd")
 const CircularMask=preload("res://assets/ui/minimap_circle_mask.gdshader")
+const MINIMAP_LOGICAL_SIZE:=Vector2i(244,244)
+const MINIMAP_MIN_DENSITY:=2
+const MINIMAP_MAX_DENSITY:=4
 var world: Node2D
 var vehicle: VehicleController2D
 var races: Array[Node2D] = []
@@ -157,7 +160,9 @@ func _ready() -> void:
 	column.add_child(mini_frame)
 	mini_render=SubViewport.new()
 	mini_render.name="MinimapRenderViewport"
-	mini_render.size=Vector2i(244,244)
+	mini_render.size_2d_override=MINIMAP_LOGICAL_SIZE
+	mini_render.size_2d_override_stretch=true
+	mini_render.size=MINIMAP_LOGICAL_SIZE*MINIMAP_MIN_DENSITY
 	mini_render.disable_3d=true
 	mini_render.transparent_bg=false
 	mini_render.render_target_update_mode=SubViewport.UPDATE_ALWAYS
@@ -169,12 +174,16 @@ func _ready() -> void:
 	mini_image.position=Vector2.ZERO
 	mini_image.size=Vector2(244,244)
 	mini_image.texture=mini_render.get_texture()
+	mini_image.expand_mode=TextureRect.EXPAND_IGNORE_SIZE
+	mini_image.texture_filter=CanvasItem.TEXTURE_FILTER_LINEAR
 	mini_image.stretch_mode=TextureRect.STRETCH_SCALE
 	mini_image.mouse_filter=Control.MOUSE_FILTER_IGNORE
 	mini_mask=ShaderMaterial.new()
 	mini_mask.shader=CircularMask
 	mini_image.material=mini_mask
 	mini_frame.add_child(mini_image)
+	get_viewport().size_changed.connect(_update_minimap_resolution)
+	_update_minimap_resolution()
 	mini_frame.gui_input.connect(_minimap_clicked)
 	mini_cursor=mini_view.cursor
 	full=panel(Vector2(52,30),Vector2(1336,840))
@@ -273,6 +282,20 @@ func _update_waypoint_label() -> void:
 		waypoint_label.text="%s · %s\n%s"%[waypoints.destination_name,value,
 			"GPS resumes after the race" if waypoints.suspended else waypoints.status]
 	else:waypoint_label.text=waypoints.status if not str(waypoints.status).is_empty() else "Click the map to set a waypoint."
+
+
+static func minimap_render_size(display_scale: float) -> Vector2i:
+	return MINIMAP_LOGICAL_SIZE*clampi(ceili(display_scale*1.25),MINIMAP_MIN_DENSITY,MINIMAP_MAX_DENSITY)
+
+
+func _update_minimap_resolution() -> void:
+	if not is_instance_valid(mini_render):return
+	var stretch:=get_viewport().get_stretch_transform().get_scale()
+	var wanted:=minimap_render_size(maxf(stretch.x,stretch.y))
+	if mini_render.size!=wanted:
+		mini_render.size=wanted
+		mini_render.render_target_update_mode=SubViewport.UPDATE_ONCE
+
 
 func set_minimap_shape(shape: String) -> void:
 	minimap_shape = "circle" if shape == "circle" else "square"

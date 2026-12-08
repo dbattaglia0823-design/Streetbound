@@ -1,16 +1,23 @@
 extends Node2D
 ## Persistent full-world render, independent of the near-camera tile budget.
 ## Draw once with real CoastChunk artwork/shaders into a bounded texture;
-## reuse it at every zoom and re-render only after visibility/draft changes.
+## Keep the whole-world cache at fit zoom; render a camera-sized padded crop
+## from the same geometry whenever magnification would expose raster pixels.
 const Chunk=preload("res://scripts/world/coast_chunk.gd")
 const Scenery=preload("res://scripts/world/coast_scenery.gd")
 const Roads=preload("res://scripts/world/coast_roads.gd")
 const PPM:=20.0
 const MAX_TEXTURE_SIZE:=4096
+const VIEW_PADDING_PX:=160.0
+const TARGET_DENSITY:=1.5
 var viewport: SubViewport
 var sprite: Sprite2D
 var full_world: Node2D
 var extent_m:=Vector2.ZERO
+var render_region_px:=Rect2()
+var whole_region_px:=Rect2()
+var render_density:=0.0
+var view_render_count:=0
 var road_count:=0
 var prop_count:=0
 var refresh_count:=0
@@ -25,6 +32,8 @@ func setup(world: Node2D, cache_key: String="") -> void:
 	_cache_key=cache_key
 	name="PersistentEditorOverview"
 	extent_m=Vector2(world.data.size[0],world.data.size[1])
+	whole_region_px=Rect2(Vector2.ZERO,extent_m*PPM)
+	render_region_px=whole_region_px
 	var ratio:=float(MAX_TEXTURE_SIZE)/maxf(extent_m.x,extent_m.y)
 	viewport=SubViewport.new()
 	viewport.name="WholeMapRender"
@@ -34,6 +43,7 @@ func setup(world: Node2D, cache_key: String="") -> void:
 	viewport.render_target_update_mode=SubViewport.UPDATE_ONCE
 	add_child(viewport)
 	viewport.canvas_transform=Transform2D.IDENTITY.scaled(Vector2(viewport.size)/(extent_m*PPM))
+	render_density=minf(float(viewport.size.x)/whole_region_px.size.x,float(viewport.size.y)/whole_region_px.size.y)
 	sprite=Sprite2D.new();sprite.name="WholeMapTexture"
 	sprite.texture=viewport.get_texture();sprite.centered=false
 	if not _cache_key.is_empty() and _cache_key==_last_clean_key and is_instance_valid(_last_clean_texture):
@@ -74,12 +84,65 @@ func _finish_atlas() -> void:
 	sprite.texture=viewport.get_texture()
 	# One bounded image survives scene transitions within the application.
 	# Never persist draft-masked views or views with hidden layers.
+	if render_region_px!=whole_region_px:return
 	if _cache_key.is_empty() or not bool(layer_flags.get("terrain",true)) or not bool(layer_flags.get("roads",true)) or not bool(layer_flags.get("scenery",true)):return
 	if not Roads.editor_hidden.is_empty() or not Scenery.editor_hidden.is_empty():return
 	if not preload("res://scripts/world/coast_bridges.gd").editor_hidden.is_empty() or not preload("res://scripts/world/coast_mountain_barriers.gd").editor_hidden.is_empty():return
 	var image:=viewport.get_texture().get_image()
 	if image!=null and not image.is_empty():
 		_last_clean_texture=ImageTexture.create_from_image(image);_last_clean_key=_cache_key
+
+
+## Pure resolution planner: maintain at least display-pixel density whenever
+## the bounded target permits it. No allocation grows with world dimensions.
+static func plan_region(world_rect: Rect2,center_px: Vector2,screen_px: Vector2,zoom: float,display_scale: float=1.0) -> Dictionary:
+	var safe_zoom:=maxf(zoom,.000001)
+	var visible_rect:=Rect2(center_px-screen_px*.5/safe_zoom,screen_px/safe_zoom)
+	var padded:=visible_rect.grow(VIEW_PADDING_PX/safe_zoom)
+	var region:=padded.intersection(world_rect)
+	if region.size.x<=0.0 or region.size.y<=0.0:
+		return {}
+	var target:=safe_zoom*maxf(1.0,display_scale)*TARGET_DENSITY
+	var density:=minf(target,float(MAX_TEXTURE_SIZE)/maxf(region.size.x,region.size.y))
+	var raster:=Vector2i((region.size*density).ceil()).clamp(Vector2i(2,2),Vector2i(MAX_TEXTURE_SIZE,MAX_TEXTURE_SIZE))
+	return {"region":region,"visible":visible_rect.intersection(world_rect),"size":raster,"density":minf(float(raster.x)/region.size.x,float(raster.y)/region.size.y)}
+
+
+func configure_view(center_px: Vector2,screen_px: Vector2,zoom: float,display_scale: float=1.0) -> void:
+	if not is_instance_valid(full_world) or not is_instance_valid(viewport):
+		return
+	var plan:=plan_region(whole_region_px,center_px,screen_px,zoom,display_scale)
+	if plan.is_empty():return
+	var required:=zoom*maxf(1.0,display_scale)
+	var whole_density:=float(MAX_TEXTURE_SIZE)/maxf(whole_region_px.size.x,whole_region_px.size.y)
+	if required<=whole_density:
+		if render_region_px!=whole_region_px:
+			var full_size:=Vector2i((whole_region_px.size*whole_density).ceil())
+			_set_render_region(whole_region_px,full_size)
+		return
+	# Reuse a padded render across small pans and minor zoom changes. Only
+	# render again when pixels would be enlarged or the camera leaves it.
+	if render_region_px!=whole_region_px and render_region_px.grow(.05).encloses(plan.visible) and render_density>=minf(required,float(plan.density)) and render_density<=float(plan.density)*1.8:
+		return
+	_set_render_region(plan.region,plan.size)
+
+
+func _set_render_region(region: Rect2,raster: Vector2i) -> void:
+	if region==render_region_px and viewport.size==raster:return
+	render_region_px=region
+	viewport.size=raster
+	var ratio:=Vector2(raster)/region.size
+	var canvas:=Transform2D.IDENTITY.scaled(ratio)
+	canvas.origin=-region.position*ratio
+	viewport.canvas_transform=canvas
+	render_density=minf(ratio.x,ratio.y)
+	sprite.texture=viewport.get_texture()
+	sprite.position=region.position
+	sprite.scale=region.size/Vector2(raster)
+	cache_hit=false
+	view_render_count+=1
+	viewport.render_target_update_mode=SubViewport.UPDATE_ONCE
+
 
 static func apply_layers(chunk: Node2D, flags: Dictionary) -> void:
 	chunk.show_terrain=bool(flags.get("terrain",true))
