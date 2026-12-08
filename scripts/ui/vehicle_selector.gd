@@ -18,6 +18,8 @@ var scroll: ScrollContainer
 var grid: GridContainer
 var search: LineEdit
 var title_label: Label
+var spotlight: Dictionary={}
+var gallery: HBoxContainer
 var cards: Array[Dictionary] = []
 var _rendered_ids: Array[String] = []
 var _thumb_cache: Dictionary = {}
@@ -43,7 +45,7 @@ func _ready() -> void:
 	overlay.mouse_filter = Control.MOUSE_FILTER_STOP
 	add_child(overlay)
 	var backdrop := ColorRect.new()
-	backdrop.color = Color(0.045,0.055,0.07,0.97)
+	backdrop.color = RacingStyle.INK
 	backdrop.set_anchors_preset(Control.PRESET_FULL_RECT)
 	overlay.add_child(backdrop)
 	var frame := MarginContainer.new()
@@ -59,7 +61,7 @@ func _ready() -> void:
 	var heading := HBoxContainer.new()
 	column.add_child(heading)
 	var name_label := Label.new()
-	name_label.text = "LAUREL MOTOR HOUSE  /  GARAGE"
+	name_label.text = "GARAGE  /  MY COLLECTION"
 	name_label.add_theme_font_size_override("font_size", 32)
 	name_label.add_theme_color_override("font_color",RacingStyle.ACCENT)
 	name_label.clip_text=true
@@ -93,12 +95,18 @@ func _ready() -> void:
 	title_label = Label.new()
 	title_label.add_theme_font_size_override("font_size", 13)
 	column.add_child(title_label)
+	gallery=HBoxContainer.new()
+	gallery.size_flags_vertical=Control.SIZE_EXPAND_FILL
+	gallery.add_theme_constant_override("separation",14)
+	column.add_child(gallery)
+	spotlight=RacingStyle.vehicle_spotlight(gallery,"VEHICLE SPOTLIGHT")
 	scroll = ScrollContainer.new()
+	scroll.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 	scroll.name = "VehicleScroll"
 	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	scroll.vertical_scroll_mode=ScrollContainer.SCROLL_MODE_SHOW_ALWAYS
-	column.add_child(scroll)
+	gallery.add_child(scroll)
 	grid = GridContainer.new()
 	grid.name = "VehicleGrid"
 	grid.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -147,6 +155,8 @@ func _create_card(entry: Dictionary) -> void:
 		Catalog.reference_label(entry),str(entry.get("reference_transmission","")),int(entry.get("max_health_points",2000))]
 	button.tooltip_text += "\n" + Catalog.capacity_label(entry)
 	button.pressed.connect(_choose.bind(entry))
+	button.mouse_entered.connect(_preview_vehicle.bind(entry))
+	button.focus_entered.connect(_preview_vehicle.bind(entry))
 	grid.add_child(button)
 	var photo := TextureRect.new()
 	photo.name = "Preview"
@@ -202,7 +212,11 @@ func _create_card(entry: Dictionary) -> void:
 
 func _layout_grid() -> void:
 	var viewport_size := get_viewport().get_visible_rect().size
-	grid.columns = maxi(1, floori((viewport_size.x - 70.0 - 24.0 + 12.0) / 222.0))
+	var wide:=viewport_size.x>=1120.0 and viewport_size.y>=610.0
+	var panel: PanelContainer=spotlight.panel
+	panel.visible=wide
+	var rail_width:=panel.get_combined_minimum_size().x+14.0 if wide else 0.0
+	grid.columns = maxi(1, floori((viewport_size.x - 70.0 - 24.0 - rail_width + 12.0) / 222.0))
 	launch_button.position = Vector2(minf(410.0, maxf(12.0, viewport_size.x - 350.0)), 24.0)
 
 
@@ -274,7 +288,17 @@ func open_menu() -> void:
 	search.clear()
 	_ensure_owned_cards()
 	_refresh_owned_cars()
+	if is_instance_valid(inventory):_preview_vehicle(Catalog.find_by_id(inventory.active_id))
+	elif not cards.is_empty():_preview_vehicle(cards[0].entry)
 	search.grab_focus()
+
+
+func _preview_vehicle(entry: Dictionary) -> void:
+	if spotlight.is_empty() or not spotlight.panel.visible or entry.is_empty():return
+	var config:=Catalog.make_configuration(entry)
+	if is_instance_valid(inventory):inventory.apply_car_upgrades(config,str(entry.id))
+	var note: String="CURRENTLY EQUIPPED" if is_instance_valid(inventory) and str(inventory.active_id)==str(entry.id) else "Select the vehicle card to drive."
+	RacingStyle.show_vehicle(spotlight,entry,config,note)
 
 
 func close_menu() -> void:
