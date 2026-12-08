@@ -80,7 +80,7 @@ func _ready() -> void:
 	frame.size = DESIGN
 	frame.mouse_filter = Control.MOUSE_FILTER_STOP
 	frame.add_theme_stylebox_override("panel", _panel_style(
-		Color(0.07,0.08,0.10,0.95), RacingStyle.EDGE, 1, 6))
+		RacingStyle.INK, RacingStyle.EDGE, 1, 3))
 	overlay.add_child(frame)
 	_build_layout()
 	overlay.visible = false
@@ -244,7 +244,7 @@ func _part_tile(button: Button, template: Dictionary, state: String, _detail: St
 	normal.border_color = ORANGE if state.begins_with("INSTALLED") else tint
 	button.add_theme_stylebox_override("normal",normal)
 	var disabled_style := normal.duplicate() as StyleBoxFlat
-	disabled_style.bg_color = Color(0.065,0.085,0.095,0.96)
+	disabled_style.bg_color = RacingStyle.INK
 	button.add_theme_stylebox_override("disabled",disabled_style)
 	_tile_icon(button,selected_slot,Vector2(58,5),32)
 	var title := _tile_label(button,str(template.get("name","PART")),11,INK,Rect2(5,40,140,42),true)
@@ -270,7 +270,7 @@ func _part_tile(button: Button, template: Dictionary, state: String, _detail: St
 
 
 func _build_layout() -> void:
-	_label(frame,"╱╱  UPGRADES",31,INK,Vector2(38,24),Vector2(295,50))
+	_label(frame,"PERFORMANCE LAB",28,INK,Vector2(38,24),Vector2(295,50))
 	_label(frame,"BLACK MARKET",12,ORANGE,Vector2(342,10),Vector2(540,20))
 	for i in Parts.BLACK_MARKET_SLOTS.size():
 		var slot: String = Parts.BLACK_MARKET_SLOTS[i]
@@ -297,7 +297,7 @@ func _build_layout() -> void:
 				Vector2(437.0 if side == 0 else 743.0,row_y+71.0),
 				Vector2(to_x,row_y+71.0)
 			])
-			link.default_color = Color(0.72,0.79,0.78,0.62)
+			link.default_color = RacingStyle.EDGE
 			link.width = 2.0
 			frame.add_child(link)
 			var dot := Panel.new()
@@ -375,7 +375,7 @@ func _build_picker() -> void:
 	picker.position = Vector2(316,99)
 	picker.size = Vector2(550,480)
 	picker.add_theme_stylebox_override("panel",_panel_style(
-		RacingStyle.PANEL,ORANGE,2,6))
+		RacingStyle.PANEL,ORANGE,1,3))
 	frame.add_child(picker)
 	picker_title = _label(picker,"EQUIPPED PARTS",21,INK,
 		Vector2(24,15),Vector2(415,41))
@@ -405,8 +405,9 @@ func _build_comparison_panel() -> void:
 	comparison_panel = Panel.new()
 	comparison_panel.name = "PerformanceComparison"
 	comparison_panel.position = Vector2(-282,0)
+	comparison_panel.z_index=1
 	comparison_panel.size = Vector2(270,520)
-	comparison_panel.add_theme_stylebox_override("panel",_panel_style(RacingStyle.PANEL,ORANGE,1,6))
+	comparison_panel.add_theme_stylebox_override("panel",_panel_style(RacingStyle.PANEL,ORANGE,1,3))
 	picker.add_child(comparison_panel)
 	comparison_title = _label(comparison_panel,"COMPARE PART",16,INK,Vector2(12,10),Vector2(246,40))
 	comparison_stats = RichTextLabel.new()
@@ -430,6 +431,7 @@ func _build_comparison_panel() -> void:
 		comparison_panel.add_child(backdrop)
 		for color in [SUBTLE,ORANGE]:
 			var graph := Line2D.new()
+			graph.antialiased=true
 			graph.width=2.0
 			graph.default_color=color
 			comparison_panel.add_child(graph)
