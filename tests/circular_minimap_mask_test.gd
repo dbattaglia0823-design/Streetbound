@@ -118,6 +118,9 @@ func _run() -> void:
 	var surface:=TextureRect.new()
 	surface.size=Vector2(244,244)
 	surface.texture=offscreen.get_texture()
+	surface.expand_mode=TextureRect.EXPAND_IGNORE_SIZE
+	surface.texture_filter=CanvasItem.TEXTURE_FILTER_LINEAR
+	surface.size=Vector2(244,244)
 	surface.material=hud.mini_mask
 	surface.stretch_mode=TextureRect.STRETCH_SCALE
 	probe.add_child(surface)
