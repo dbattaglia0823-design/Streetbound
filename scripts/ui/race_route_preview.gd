@@ -73,6 +73,26 @@ func _draw() -> void:
 			tint=tint.lerp(Color("#192229"),.48)
 			for piece in Geometry2D.intersect_polygons(path,clip):
 				if piece.size()>=3:draw_colored_polygon(_mapped(piece),tint)
+		# At neighborhood scales, show actual authored solid footprints.
+		# At region scales they become subpixel; omit them instead of creating
+		# thousands of redundant drawing commands for an event thumbnail.
+		if map_scale>=.12:
+			var seen: Dictionary={}
+			for index in model.props_in(map_bounds):
+				if seen.has(index):continue
+				seen[index]=true
+				var prop: Dictionary=model.data.props[index]
+				if not bool(prop.get("solid",false)) or str(prop.kind) in ["tree","pine","palm","rock"]:continue
+				var dimensions: Vector2=model.v(prop.size)
+				if minf(dimensions.x,dimensions.y)*map_scale<1.5:continue
+				var center: Vector2=model.v(prop.p)
+				var half:=dimensions*.5
+				var angle:=float(prop.angle)
+				var footprint:=PackedVector2Array()
+				for corner in [Vector2(-half.x,-half.y),Vector2(half.x,-half.y),half,Vector2(-half.x,half.y)]:
+					footprint.append(center+corner.rotated(angle))
+				for piece in Geometry2D.intersect_polygons(footprint,clip):
+					if piece.size()>=3:draw_colored_polygon(_mapped(piece),Color("#59615f"))
 		# Road paths and true widths, with a small minimum for cartographic
 		# readability. Clip centerlines in metre space to the card bounds.
 		var strokes: Array[Dictionary]=[]
@@ -88,6 +108,8 @@ func _draw() -> void:
 			var tint:=Color("#a0a8ad") if stroke.kind in ["highway","arterial","track"] else Color("#737e82")
 			draw_polyline(stroke.points,tint,stroke.width,true)
 		rendered_road_count=strokes.size()
+	else:
+		draw_string(ThemeDB.fallback_font,Vector2(8,13),"MAP UNAVAILABLE",HORIZONTAL_ALIGNMENT_LEFT,-1,9,Style.MUTED)
 	# Actual guidance path, not a line fitted to an unrelated decorative map.
 	projected_route=_mapped(route_m)
 	if closed and projected_route.size()>2 and projected_route[0].distance_to(projected_route[-1])>.1:
