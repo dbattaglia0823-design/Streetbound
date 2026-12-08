@@ -22,6 +22,7 @@ var upgrades: CanvasLayer
 var section := "events"
 var _career_second := -1
 var event_filter := "all"
+var _preview_courses_ready:=false
 var nav_buttons: Dictionary = {}
 var filter_buttons: Dictionary = {}
 var content: Control
@@ -362,6 +363,7 @@ func show_section(which: String) -> void:
 			_show_more()
 
 func refresh_on_open() -> void:
+	_preview_courses_ready=true
 	_refresh_profile()
 	_refresh_car()
 	_refresh_map()
@@ -666,7 +668,7 @@ func _populate_event_rows() -> void:
 
 func _race_route(race: Node) -> PackedVector2Array:
 	if race.has_method("preview_course"):
-		return race.call("preview_course")
+		return race.call("preview_course") if _preview_courses_ready else PackedVector2Array()
 	var navigator: RefCounted = race.get("navigation") as RefCounted
 	if is_instance_valid(navigator):
 		var data: Variant = navigator.get("points_m")
@@ -703,6 +705,7 @@ func _event_card(race: Node) -> void:
 	var gates:=PackedVector2Array()
 	if race.has_method("preview_course"):gates=race.get("checkpoints")
 	var map_model: RefCounted=map_hud.get("model") as RefCounted if is_instance_valid(map_hud) else null
+	if map_model==null and _preview_courses_ready:map_model=RouteGraphic.model_for(race.get("world"))
 	thumb.call("set_course",route,loop,map_model,gates)
 	var heading := str(race.get("race_title"))
 	_label(row, "EventName", heading, Rect2(273, 12, 292, 36), 20)
