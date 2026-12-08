@@ -23,7 +23,7 @@ var close_button: Button
 func _ready() -> void:
 	name = "RaceStartSidePanel"
 	mouse_filter = Control.MOUSE_FILTER_STOP
-	var skin := _style(Color("#12161c", .96), RacingRacingStyle.ACCENT)
+	var skin := _style(Color("#12161c", .96), RacingStyle.ACCENT)
 	skin.content_margin_left = 12
 	skin.content_margin_right = 12
 	skin.content_margin_top = 10
