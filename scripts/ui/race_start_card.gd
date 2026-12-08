@@ -100,6 +100,11 @@ func _ready() -> void:
 	hint_label.custom_minimum_size.y = 19
 	hint_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	visible = false
+	visibility_changed.connect(_load_visible_course)
+
+func _load_visible_course() -> void:
+	if is_visible_in_tree() and is_instance_valid(host) and not _map_loaded:
+		_refresh_course(true)
 
 func _style(background: Color, outline: Color) -> StyleBoxFlat:
 	var style := StyleBoxFlat.new()
@@ -156,7 +161,10 @@ func _refresh_course(resolve_authored: bool) -> void:
 	if host.has_method("preview_course"):
 		gates=host.get("checkpoints")
 		course=host.call("preview_course") if resolve_authored else PackedVector2Array()
-	var map_model: RefCounted=Preview.model_for(host.get("world")) if resolve_authored else null
+	var map_model: RefCounted=null
+	if resolve_authored:
+		var hud:=get_tree().get_first_node_in_group("streetbound_world_map_hud")
+		map_model=hud.get("model") as RefCounted if is_instance_valid(hud) and hud.get("world")==host.get("world") else Preview.model_for(host.get("world"))
 	route_preview.call("set_course",course,bool(data.get("closed",false)),map_model,gates)
 	if resolve_authored:
 		_map_loaded=true
