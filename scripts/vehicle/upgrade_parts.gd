@@ -4,6 +4,7 @@ extends RefCounted
 ## All parts have fixed rolled stats, not random unbounded modifiers.
 const PATH := "res://data/upgrade_parts.json"
 const Progress = preload("res://scripts/vehicle/race_progression.gd")
+const Powertrain = preload("res://scripts/vehicle/powertrain_dynamics.gd")
 const SLOTS := ["engine","turbo","transmission","tires","suspension","nitrous"]
 # Separate purchase-only slots preserve the 120-template race loot catalog.
 const BLACK_MARKET_SLOTS := ["chassis","bumpers","protection","cargo"]
@@ -136,7 +137,7 @@ static func is_black_market(template: Dictionary) -> bool:
 	return bool(template.get("black_market",false))
 
 const RARITIES := ["Common","Uncommon","Rare","Epic","Legendary"]
-## Tags are future event types, not active rotation rules.
+## Active reward families. Unsupported event types never award unrelated parts.
 const EVENT_TYPES := ["street","circuit","drag","drift","highway","sprint","technical","endurance"]
 const FIELD_LABELS := {
 	"engine_power_kw":"POWER","engine_torque_nm":"TORQUE",
@@ -212,6 +213,8 @@ static func summary(template: Dictionary) -> String:
 		var label: String = FIELD_LABELS.get(str(key),str(key).to_upper())
 		if str(key) in ["boost_max_psi","nitrous_capacity_seconds"]:
 			pieces.append("%s +%.1f" % [label,fraction])
+		elif str(key) in ["nitrous_torque_fraction","launch_grip_bonus","high_speed_stability","drift_control"]:
+			pieces.append("%s %+.1f pp" % [label,fraction*100.0])
 		elif str(key) == "nitrous_recharge_seconds":
 			pieces.append("%s %.1f" % [label,fraction])
 		else:
@@ -290,12 +293,52 @@ static func apply_to_config(config: VehicleConfig, parts: Array[Dictionary]) -> 
 				config.audio_induction = "turbo"
 
 
+## A dyno preview samples the same crank torque function used by driving.
+## Full boost, no nitrous, no damage; not a predicted lap or quarter mile.
+static func dyno(config: VehicleConfig, samples: int = 32) -> Dictionary:
+	var rpm_values := PackedFloat32Array()
+	var powers := PackedFloat32Array()
+	var torques := PackedFloat32Array()
+	var peak_kw := 0.0
+	var peak_nm := 0.0
+	for i in clampi(samples,2,128):
+		var rpm := lerpf(config.idle_rpm,config.redline_rpm,float(i)/float(clampi(samples,2,128)-1))
+		var factor := config.torque_curve.sample_baked(rpm/maxf(config.redline_rpm,1.0)) if config.torque_curve else 1.0
+		var torque := Powertrain.crank_torque_nm(config,rpm,factor)
+		var power := torque*rpm*TAU/60000.0
+		rpm_values.append(rpm)
+		torques.append(torque)
+		powers.append(power)
+		peak_kw=maxf(peak_kw,power)
+		peak_nm=maxf(peak_nm,torque)
+	return {"rpm":rpm_values,"power_kw":powers,"torque_nm":torques,"peak_kw":peak_kw,"peak_nm":peak_nm}
+
+
+static func comparison_text(current: VehicleConfig, candidate: VehicleConfig) -> String:
+	var lines := PackedStringArray()
+	lines.append("CURRENT → WITH PART (other slots unchanged)")
+	lines.append("Rated power: %.0f → %.0f hp" % [current.engine_power_kw*1.341022,candidate.engine_power_kw*1.341022])
+	lines.append("Rated torque: %.0f → %.0f Nm" % [current.engine_torque_nm,candidate.engine_torque_nm])
+	lines.append("Mass: %.0f → %.0f kg" % [current.mass_kg,candidate.mass_kg])
+	lines.append("Power/weight: %.0f → %.0f hp/t" % [current.engine_power_kw*1341.022/current.mass_kg,candidate.engine_power_kw*1341.022/candidate.mass_kg])
+	for key in FIELD_LABELS:
+		if key in ["engine_power_kw","engine_torque_nm","mass_kg"]:
+			continue
+		var before := float(current.get(key))
+		var after := float(candidate.get(key))
+		if absf(before-after)>.0001:
+			lines.append("%s: %.2f → %.2f" % [FIELD_LABELS[key],before,after])
+	var old_dyno := dyno(current)
+	var new_dyno := dyno(candidate)
+	lines.append("Modeled dyno peak: %.0f → %.0f hp" % [float(old_dyno.peak_kw)*1.341022,float(new_dyno.peak_kw)*1.341022])
+	return "\n".join(lines)
+
+
+
 static func reward_template(race_id: String, car_level: int,
 		event_type: String = "") -> Dictionary:
-	# Empty event_type preserves all existing races and their drop pools.
-	# A future event rotation system can pass its typed event category.
-	# Filter before rolling a template, and never fall back to an unrelated
-	# reward when a requested event has no enabled parts.
+	# Untyped legacy races draw from the full pool; typed events are restricted
+	# to their tagged specialty. All catalog templates remain obtainable.
 	if not event_type.is_empty() and not EVENT_TYPES.has(event_type):
 		return {}
 	# Deterministic local race loot: a completed unique race rolls one part.
@@ -328,4 +371,5 @@ static func reward_template(race_id: String, car_level: int,
 			eligible.append(part)
 	if eligible.is_empty():
 		return {}
+	eligible.sort_custom(func(a: Dictionary,b: Dictionary)->bool: return str(a.id)<str(b.id))
 	return eligible[rng.randi_range(0,eligible.size()-1)]

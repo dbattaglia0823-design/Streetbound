@@ -336,6 +336,51 @@ func purchase_black_market(template_id: String) -> String:
 	changed.emit()
 	return "purchased"
 
+
+## Sell only an unequipped spare of a template, never a player's last
+## copy or a part installed on another car. Price is canonical by rarity.
+func duplicate_sale_price(uid: String) -> int:
+	var item := get_upgrade_item(uid)
+	if item.is_empty() or not equipped_by(uid).is_empty():
+		return 0
+	var part := Parts.get_part(str(item.template))
+	if part.is_empty() or Parts.is_black_market(part):
+		return 0
+	var copies := 0
+	for other in upgrade_inventory:
+		if str(other.template)==str(item.template):
+			copies+=1
+	if copies<2:
+		return 0
+	var tier := Parts.RARITIES.find(str(part.rarity))
+	return [600,1500,3500,8000,18000][tier] if tier>=0 else 0
+
+
+func sell_duplicate_part(uid: String) -> String:
+	var price := duplicate_sale_price(uid)
+	if price<=0:
+		return "not_sellable"
+	if balance>9223372036854775807-price:
+		return "balance_overflow"
+	var index := -1
+	for i in upgrade_inventory.size():
+		if str(upgrade_inventory[i].uid)==uid:
+			index=i
+			break
+	if index<0:
+		return "not_sellable"
+	var item := upgrade_inventory[index]
+	var previous_balance := balance
+	upgrade_inventory.remove_at(index)
+	balance+=price
+	if not save():
+		balance=previous_balance
+		upgrade_inventory.insert(index,item)
+		return "save_failed"
+	changed.emit()
+	return "sold"
+
+
 func can_install_part(car_id: String, uid: String) -> String:
 	if not owns(car_id):
 		return "not_owned"
@@ -398,8 +443,10 @@ func unequip_part(car_id: String, slot: String) -> String:
 	return "removed"
 
 
-func _award_part_for_race(race_id: String, car_level_after: int) -> Dictionary:
-	var part := Parts.reward_template(race_id,car_level_after)
+func _award_part_for_race(race_id: String, car_level_after: int, event_type: String = "") -> Dictionary:
+	if upgrade_inventory.size() >= 2500:
+		return {}
+	var part := Parts.reward_template(race_id,car_level_after,event_type)
 	if part.is_empty():
 		return {}
 	var uid := "up-%d" % next_part_uid
@@ -686,6 +733,8 @@ func record_authored_race(run_id: String,elapsed_seconds: float,awards: Dictiona
 	var previous_claims: Array[String]=_claimed_races.duplicate()
 	var previous_events: Dictionary=completed_events.duplicate()
 	var previous_rep:=underground_reputation
+	var previous_inventory_count:=upgrade_inventory.size()
+	var previous_part_uid:=next_part_uid
 	# A completed race builds driver recognition; underground author rewards
 	# remain the stronger configured reward and still require evading heat.
 	var street_rep:=maxi(DrivingContracts.RACE_REPUTATION,int(awards.get("underground_rep_reward",0)))
@@ -696,6 +745,10 @@ func record_authored_race(run_id: String,elapsed_seconds: float,awards: Dictiona
 	_claimed_races.append(run_id)
 	if _claimed_races.size()>50:_claimed_races.pop_front()
 	completed_events[event_key]=completed_event_count(event_key)+1
+	# First wins and subsequent completed runs use the same bounded inventory
+	# and atomic payout contract; use actual authored mode, not race title.
+	var family := "circuit" if str(awards.get("mode",""))=="circuit" else "sprint"
+	var earned_part := _award_part_for_race(run_id,active_car_level(),family)
 	if not save():
 		balance=previous_balance
 		player_xp=previous_player_xp
@@ -704,11 +757,14 @@ func record_authored_race(run_id: String,elapsed_seconds: float,awards: Dictiona
 			car_xp.erase(active_id)
 		_claimed_races=previous_claims
 		completed_events=previous_events
+		upgrade_inventory.resize(previous_inventory_count)
+		next_part_uid=previous_part_uid
 		underground_reputation=previous_rep
 		return {"result":"save_failed"}
 	changed.emit()
 	return {"result":"completed","cash":cash,"player_xp":driver_xp,
 		"car_xp":vehicle_xp,"first_win":first_win,"win_count":completed_event_count(event_key),
+		"part":earned_part,"part_uid":"up-%d"%previous_part_uid if not earned_part.is_empty() else "",
 		"underground_rep":underground_reputation-previous_rep,
 		"rank_up":DrivingContracts.promotion_text(previous_rep,underground_reputation)}
 

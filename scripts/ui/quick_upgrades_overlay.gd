@@ -39,6 +39,13 @@ var _icon_cache: Dictionary = {}
 const TILE_SIZE := 150.0
 const TILE_HEIGHT := 218.0
 var picker_remove: Button
+var comparison_panel: Panel
+var comparison_title: Label
+var comparison_stats: RichTextLabel
+var comparison_axes: Array[Label] = []
+var duplicate_sell: Button
+var comparison_template_id := ""
+var comparison_graphs: Array[Line2D] = []
 var selected_slot := "engine"
 var last_car_id := ""
 var _owns_pause := false
@@ -390,7 +397,115 @@ func _build_picker() -> void:
 	scroll.add_child(picker_parts)
 	picker_remove = _make_button(picker,"REMOVE INSTALLED PART",
 		Vector2(22,435),Vector2(506,32),_unequip_selected)
+	_build_comparison_panel()
 	picker.visible = false
+
+
+func _build_comparison_panel() -> void:
+	comparison_panel = Panel.new()
+	comparison_panel.name = "PerformanceComparison"
+	comparison_panel.position = Vector2(-282,0)
+	comparison_panel.size = Vector2(270,520)
+	comparison_panel.add_theme_stylebox_override("panel",_panel_style(RacingStyle.PANEL,ORANGE,1,6))
+	picker.add_child(comparison_panel)
+	comparison_title = _label(comparison_panel,"COMPARE PART",16,INK,Vector2(12,10),Vector2(246,40))
+	comparison_stats = RichTextLabel.new()
+	comparison_stats.position=Vector2(12,54)
+	comparison_stats.size=Vector2(246,160)
+	comparison_stats.add_theme_color_override("default_color",INK)
+	comparison_stats.add_theme_font_size_override("normal_font_size",11)
+	comparison_stats.text="Hover or focus a part"
+	comparison_stats.scroll_active=true
+	comparison_stats.fit_content=false
+	comparison_panel.add_child(comparison_stats)
+	_label(comparison_panel,"MODELED DYNO / FULL LOAD",12,INK,Vector2(12,220),Vector2(246,24))
+	comparison_axes.append(_label(comparison_panel,"POWER / HP",10,SUBTLE,Vector2(12,248),Vector2(246,20)))
+	comparison_axes.append(_label(comparison_panel,"TORQUE / NM",10,SUBTLE,Vector2(12,350),Vector2(246,20)))
+	for y in [268.0,370.0]:
+		var backdrop := ColorRect.new()
+		backdrop.position=Vector2(12,y)
+		backdrop.size=Vector2(246,74)
+		backdrop.color=Color(.04,.05,.07,.9)
+		backdrop.mouse_filter=Control.MOUSE_FILTER_IGNORE
+		comparison_panel.add_child(backdrop)
+		for color in [SUBTLE,ORANGE]:
+			var graph := Line2D.new()
+			graph.width=2.0
+			graph.default_color=color
+			comparison_panel.add_child(graph)
+			comparison_graphs.append(graph)
+	_label(comparison_panel,"GRAY: CURRENT   ORANGE: PART",10,SUBTLE,Vector2(12,447),Vector2(246,20))
+	duplicate_sell = _make_button(comparison_panel,"SELL SPARE",Vector2(12,483),Vector2(246,32),_sell_previewed_duplicate)
+	duplicate_sell.disabled=true
+
+
+func _candidate_config(template: Dictionary) -> VehicleConfig:
+	var car_id := str(economy.active_id)
+	var candidate := Catalog.make_configuration(Catalog.find_by_id(car_id))
+	var parts: Array[Dictionary] = []
+	for slot in Parts.all_slots():
+		var equipped := template if str(template.get("slot",""))==str(slot) else _part_in_slot(str(slot))
+		if not equipped.is_empty():
+			parts.append(equipped)
+	Parts.apply_to_config(candidate,parts)
+	return candidate
+
+
+func _show_comparison(template: Dictionary) -> void:
+	if not is_instance_valid(comparison_panel) or not is_instance_valid(economy):
+		return
+	var car_id := str(economy.active_id)
+	var current := Catalog.make_configuration(Catalog.find_by_id(car_id))
+	economy.apply_car_upgrades(current,car_id)
+	var candidate := _candidate_config(template)
+	comparison_template_id=str(template.get("id",""))
+	comparison_title.text=str(template.get("name","UPGRADE"))
+	var spare := _sale_candidate()
+	duplicate_sell.disabled=spare.is_empty()
+	duplicate_sell.text="SELL SPARE" if spare.is_empty() else "SELL SPARE / "+Ownership.dollars(economy.duplicate_sale_price(spare))
+	comparison_title.tooltip_text=str(template.get("role",""))
+	comparison_stats.text=Parts.comparison_text(current,candidate)
+	comparison_stats.tooltip_text=comparison_stats.text
+	comparison_stats.mouse_filter=Control.MOUSE_FILTER_STOP
+	var before := Parts.dyno(current)
+	var after := Parts.dyno(candidate)
+	var rpm_low := minf(current.idle_rpm,candidate.idle_rpm)
+	var rpm_high := maxf(current.redline_rpm,candidate.redline_rpm)
+	for metric in 2:
+		var field := "power_kw" if metric==0 else "torque_nm"
+		var peak := maxf(float(before.peak_kw),float(after.peak_kw)) if metric==0 else maxf(float(before.peak_nm),float(after.peak_nm))
+		comparison_axes[metric].text="%s  0–%.0f %s / %.0f–%.0f RPM" % ["POWER" if metric==0 else "TORQUE",peak*1.341022 if metric==0 else peak,"HP" if metric==0 else "NM",rpm_low,rpm_high]
+		for series in 2:
+			var values: PackedFloat32Array = before[field] if series==0 else after[field]
+			var rpms: PackedFloat32Array = before.rpm if series==0 else after.rpm
+			var points := PackedVector2Array()
+			for i in values.size():
+				points.append(Vector2(12.0+246.0*(float(rpms[i])-rpm_low)/maxf(1.0,rpm_high-rpm_low),(342.0 if metric==0 else 444.0)-70.0*float(values[i])/maxf(1.0,peak)))
+			comparison_graphs[metric*2+series].points=points
+
+
+func _sale_candidate() -> String:
+	if not is_instance_valid(economy):
+		return ""
+	for item in economy.upgrade_inventory:
+		if str(item.template)==comparison_template_id and economy.duplicate_sale_price(str(item.uid))>0:
+			return str(item.uid)
+	return ""
+
+
+func _sell_previewed_duplicate() -> void:
+	var uid := _sale_candidate()
+	if uid.is_empty():
+		return
+	var price := economy.duplicate_sale_price(uid)
+	var result := economy.sell_duplicate_part(uid)
+	last_result="SPARE SOLD / +"+Ownership.dollars(price) if result=="sold" else result.to_upper().replace("_"," ")
+	refresh()
+
+
+func _connect_comparison(button: Button,template: Dictionary) -> void:
+	button.mouse_entered.connect(_show_comparison.bind(template))
+	button.focus_entered.connect(_show_comparison.bind(template))
 
 
 func _resize() -> void:
@@ -551,15 +666,15 @@ func _refresh_picker() -> void:
 	for child in picker_parts.get_children():
 		picker_parts.remove_child(child)
 		child.queue_free()
-	# Browse the entire catalog even without inventory. New templates are
-	# visible but non-interactive until future race rewards grant physical
-	# upgrade items; installation continues to require an owned UID.
+	# Preview every available reward; actual equipment requires an owned UID.
 	var variants: Array[Dictionary] = Parts.in_slot(selected_slot)
 	variants.sort_custom(func(a: Dictionary,b: Dictionary) -> bool:
 		var order_a := Parts.RARITIES.find(str(a.rarity))
 		var order_b := Parts.RARITIES.find(str(b.rarity))
 		return order_a < order_b if order_a != order_b else \
 			str(a.specialty) < str(b.specialty))
+	if not variants.is_empty():
+		_show_comparison(part if not part.is_empty() else variants[0])
 	for template in variants:
 		var owned_items: Array[Dictionary] = []
 		for item in economy.upgrade_inventory:
@@ -576,11 +691,14 @@ func _refresh_picker() -> void:
 				preview.disabled = purchase_status!="ready" or not _market_service_allowed()
 				preview.pressed.connect(_purchase_market.bind(str(template.id)))
 				preview.tooltip_text = "%s\n%s\n%d REP · %s" % [str(template.name),summary,int(template.required_rep),state]
+				_connect_comparison(preview,template)
 				_part_tile(preview,template,state,Ownership.dollars(int(template.price_usd)))
 			else:
-				var source := "EVENT REWARD" if not bool(template.get("race_drop_enabled",true)) else "NOT OWNED"
-				preview.tooltip_text = "%s\n%s\n%s" % [str(template.name),summary,source]
+				var source := "NOT OWNED"
+				var sources: Array=template.get("reward_sources",[])
+				preview.tooltip_text = "%s\n%s\n%s\nREWARDS: %s\n%s" % [str(template.name),summary,str(template.get("role","")),", ".join(sources),source]
 				preview.disabled = true
+				_connect_comparison(preview,template)
 				_part_tile(preview,template,source,short_summary)
 				continue
 		# One card per template; prefer installed UID, then an available spare.
@@ -604,6 +722,7 @@ func _refresh_picker() -> void:
 			option.tooltip_text = "%s\n%s\n%s · %d owned" % [str(template.name),summary,state,owned_items.size()]
 			option.disabled = currently or status!="ready" or (market and not _market_service_allowed())
 			option.pressed.connect(_install_uid.bind(uid))
+			_connect_comparison(option,template)
 			_part_tile(option,template,state+" ×"+str(owned_items.size()) if owned_items.size()>1 else state,short_summary)
 
 func _market_service_allowed() -> bool:

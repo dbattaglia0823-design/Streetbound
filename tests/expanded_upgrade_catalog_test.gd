@@ -1,5 +1,5 @@
 extends SceneTree
-## Six-slot upgrade catalog integrity and unavailable-until-race-integration contract.
+## Six-slot upgrade catalog integrity, active race loot and meaningful tradeoffs.
 const Parts = preload("res://scripts/vehicle/upgrade_parts.gd")
 const Catalog = preload("res://scripts/vehicle/player_vehicle_catalog.gd")
 const Ownership = preload("res://scripts/vehicle/vehicle_ownership.gd")
@@ -59,10 +59,10 @@ func _run() -> void:
 		for field in mods:
 			modifiers_valid = modifiers_valid and Parts.FIELD_LABELS.has(str(field)) and \
 				(typeof(mods[field]) == TYPE_FLOAT or typeof(mods[field]) == TYPE_INT)
-	check("retained_30_race_drops_and_90_catalog_only_variants",legacy==30 and future==90,
+	check("all_120_specialist_templates_can_drop",legacy==120 and future==0,
 		[legacy,future])
 	check("new_modifier_fields_all_supported_by_physics",modifiers_valid)
-	check("all_parts_tagged_for_future_race_pools",event_metadata_valid)
+	check("all_parts_tagged_for_active_reward_pools",event_metadata_valid)
 	check("removed_slots_have_no_templates",
 		Parts.in_slot("ecu").is_empty() and Parts.in_slot("intake").is_empty() and \
 		Parts.in_slot("exhaust").is_empty() and Parts.in_slot("brakes").is_empty() and \
@@ -70,26 +70,44 @@ func _run() -> void:
 		Parts.get_part("brakes-street-legendary").is_empty())
 	check("old_ten_slot_ui_script_is_gone",
 		not FileAccess.file_exists("res://scripts/ui/garage_upgrades.gd"))
-	var no_new_race_part := true
+	var valid_race_parts := true
 	for rarity_seed in 90:
 		var reward: Dictionary = Parts.reward_template("catalog-test-%d" % rarity_seed,50)
-		no_new_race_part = no_new_race_part and not reward.is_empty() and \
+		valid_race_parts = valid_race_parts and not reward.is_empty() and \
 			bool(reward.get("race_drop_enabled",true))
-	check("current_race_rewards_never_grant_new_variants",no_new_race_part)
+	check("general_rewards_draw_enabled_parts",valid_race_parts)
 	var event_filtered := true
 	for i in 30:
 		var part: Dictionary = Parts.reward_template("drift-race-%d" % i,50,"drift")
 		event_filtered = event_filtered and not part.is_empty() and \
 			part.get("reward_sources",[]).has("drift") and \
 			bool(part.get("race_drop_enabled",true))
-	check("future_typed_drift_events_filter_to_drift_parts",event_filtered)
+	check("typed_drift_rewards_filter_to_drift_parts",event_filtered)
 	check("unknown_event_types_never_award_unrelated_upgrades",
-		Parts.reward_template("wrong-event",50,"unknown").is_empty() and \
-		Parts.reward_template("highway-race",50,"highway").is_empty())
+		Parts.reward_template("wrong-event",50,"unknown").is_empty())
+	var all_pools := true
+	for event_type in Parts.EVENT_TYPES:
+		for seed in 80:
+			var reward := Parts.reward_template("typed-%s-%d"%[event_type,seed],50,event_type)
+			all_pools = all_pools and not reward.is_empty() and reward.get("reward_sources",[]).has(event_type)
+	check("all_eight_reward_families_are_populated",all_pools)
+	var engine_targets := [0.08,0.15,0.25,0.40,0.60]
+	for i in Parts.RARITIES.size():
+		var id := "engine-high-rpm-"+str(Parts.RARITIES[i]).to_lower()
+		check("meaningful_engine_power_"+id,is_equal_approx(stat(id,"engine_power_kw"),float(engine_targets[i])))
 	var empty_inventory := Ownership.new(false)
 	check("no_new_parts_auto_awarded_or_owned",
 		empty_inventory.upgrade_inventory.is_empty() and \
 		empty_inventory.installed_templates(Ownership.STARTER_ID).is_empty())
+	var sale := Ownership.new(false)
+	sale.upgrade_inventory=[{"uid":"up-1","template":"engine-street-common"},{"uid":"up-2","template":"engine-street-common"}]
+	sale.car_xp[Ownership.STARTER_ID]=Progress.car_threshold(10)
+	check("spare_sale_setup",sale.install_part(Ownership.STARTER_ID,"up-1")=="installed")
+	var balance_before := sale.balance
+	check("cannot_sell_equipped_part",sale.sell_duplicate_part("up-1")=="not_sellable")
+	check("duplicate_sale_credits_and_retains_installed_copy",sale.sell_duplicate_part("up-2")=="sold" and sale.balance==balance_before+600 and sale.upgrade_inventory.size()==1 and sale.equipped_uid(Ownership.STARTER_ID,"engine")=="up-1")
+	sale.unequip_part(Ownership.STARTER_ID,"engine")
+	check("cannot_sell_last_copy",sale.sell_duplicate_part("up-1")=="not_sellable")
 	for id in ["engine-street-common","suspension-grip-rare",
 			"tires-drift-legendary","transmission-street-epic"]:
 		check("legacy_save_template_still_loads_"+id,
@@ -164,6 +182,15 @@ func _run() -> void:
 	check("lightweight_engine_changes_real_mass_not_just_display",
 		lightweight.mass_kg < forged.mass_kg and \
 		lightweight.engine_power_kw < forged.engine_power_kw)
+	var modeled_stock := Parts.dyno(stock,32)
+	var modeled_forged := Parts.dyno(forged,32)
+	check("dyno_has_actual_rpm_power_and_torque_samples",modeled_stock.rpm.size()==32 and modeled_stock.power_kw.size()==32 and modeled_stock.torque_nm.size()==32)
+	var consistent := true
+	for i in modeled_stock.rpm.size():
+		consistent = consistent and is_equal_approx(float(modeled_stock.power_kw[i]),float(modeled_stock.torque_nm[i])*float(modeled_stock.rpm[i])*TAU/60000.0)
+	check("dyno_power_matches_crank_torque_and_rpm",consistent)
+	check("forged_engine_increases_modeled_peak_power",float(modeled_forged.peak_kw)>float(modeled_stock.peak_kw))
+	check("comparison_reports_stock_and_candidate",Parts.comparison_text(stock,forged).contains("Rated power") and Parts.comparison_text(stock,forged).contains("Modeled dyno peak"))
 	var grip_tire: VehicleConfig = Catalog.make_configuration(starter)
 	var drag_tire: VehicleConfig = Catalog.make_configuration(starter)
 	Parts.apply_to_config(grip_tire,[Parts.get_part("tires-grip-legendary")])

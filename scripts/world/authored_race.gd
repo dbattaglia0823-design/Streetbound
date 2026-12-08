@@ -241,6 +241,7 @@ func _reward_summary() -> String:
 	var parts: Array[String]=[]
 	if int(definition.get("race_heat",0))>0:parts.append("WANTED %d / ESCAPE TO COLLECT"%int(definition.race_heat))
 	parts.append("+%d STREET REP"%maxi(5,int(definition.get("underground_rep_reward",0))))
+	parts.append("CIRCUIT PART" if str(definition.get("mode",""))=="circuit" else "SPRINT PART")
 	if int(definition.get("reward_cash",0))>0:
 		parts.append(OwnershipModel.dollars(int(definition.reward_cash)))
 	if int(definition.get("reward_player_xp",0))>0:
@@ -260,6 +261,9 @@ func _award_finish() -> String:
 	var prefix: String="FIRST WIN  " if bool(awarded.get("first_win",false)) else "REWARDS  "
 	var result_text := prefix+OwnershipModel.dollars(int(awarded.get("cash",0)))+" / %d DRIVER XP / %d CAR XP"%[
 		int(awarded.get("player_xp",0)),int(awarded.get("car_xp",0))]+(" / +%d STREET REP"%int(awarded.get("underground_rep",0)) if int(awarded.get("underground_rep",0))>0 else "")
+	var part: Dictionary=awarded.get("part",{})
+	if not part.is_empty():
+		result_text += "\nPART: "+str(part.get("name","UPGRADE"))
 	if not str(awarded.get("rank_up","")).is_empty():
 		result_text += "\n"+str(awarded["rank_up"])
 	return result_text

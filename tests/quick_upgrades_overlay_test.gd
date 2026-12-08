@@ -68,6 +68,11 @@ func _run() -> void:
 	await process_frame
 	await process_frame
 	check("picker_uses_three_column_inventory_grid",quick.picker_parts is GridContainer and quick.picker_parts.columns == 3)
+	var preview_before := car.config.engine_power_kw
+	var preview_inventory := test_economy.upgrade_inventory.duplicate(true)
+	quick._show_comparison(preload("res://scripts/vehicle/upgrade_parts.gd").get_part("engine-high-rpm-legendary"))
+	check("comparison_is_visible_and_uses_four_dyno_curves",quick.comparison_panel.is_visible_in_tree() and quick.comparison_graphs.size()==4 and quick.comparison_graphs.all(func(line):return line.points.size()==32))
+	check("comparison_preview_does_not_equip_or_modify_vehicle",is_equal_approx(car.config.engine_power_kw,preview_before) and test_economy.upgrade_inventory==preview_inventory and test_economy.equipped_uid(Ownership.STARTER_ID,"engine").is_empty())
 	var owned_buttons := 0
 	var all_tiles_fit_and_illustrated := true
 	var unowned_buttons := 0
