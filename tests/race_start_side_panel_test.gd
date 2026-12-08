@@ -46,6 +46,7 @@ func _run() -> void:
 	check("rolling_at_15_mph_opens_card_and_enables_start",
 		card.visible and not button.disabled and
 		button.text.contains("F") and button.text.contains("R3") and not hud.get("panel").visible)
+	check("visible_race_entry_uses_real_world_map_model",art.get("model")!=null and art.get("model").get("data")==game.ground.data)
 	button.pressed.emit()
 	check("click_starts_same_race_as_F_with_zero_rolling_headstart",
 		drag.state == "countdown" and car.linear_velocity.is_zero_approx() and
