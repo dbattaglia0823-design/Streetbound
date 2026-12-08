@@ -2,27 +2,22 @@ extends Control
 ## Purpose-built vehicle instrumentation. All readings come from actual vehicle
 ## physics; no fabricated oil/fuel/temperature data. Optional turbo models use
 ## the controller's modeled charge pressure.
-const Imperial = preload("res://scripts/ui/imperial_units.gd")
-# Compact bottom-left instrument cluster. Each element has a dedicated
-# non-overlapping region; viewport changes only apply a uniform scale.
-const BASE_SIZE := Vector2(590.0,184.0)
-const SIZE := Vector2(590.0,226.0)
-const SPEED_CENTER := Vector2(82.0,99.0)
-const RPM_CENTER := Vector2(211.0,99.0)
-const GAUGE_RADIUS := 49.0
-const METER_SIZE := Vector2(13.0,55.0)
-const LOAD_METER_AT := Vector2(393.0,72.0)
-const THROTTLE_METER_AT := Vector2(472.0,72.0)
-const BRAKE_METER_AT := Vector2(545.0,72.0)
-const ARC_START := deg_to_rad(150.0)
-const ARC_END := deg_to_rad(390.0)
-const BACK := Color("#101c24")
-const LIGHT := Color("#eaf2e8")
-const MUTED := Color("#97afa9")
-const CYAN := Color("#63d6da")
-const MINT := Color("#a5dfa0")
-const GOLD := Color("#f2bd78")
-const ALERT := Color("#ed796c")
+const Imperial=preload("res://scripts/ui/imperial_units.gd")
+const Style=preload("res://scripts/ui/racing_menu_style.gd")
+# Compact digital cluster. Reserve the right corner for race entry/results.
+const BASE_SIZE:=Vector2(438,157)
+const SIZE:=Vector2(438,197)
+const METER_SIZE:=Vector2(11,47)
+const LOAD_METER_AT:=Vector2(308,57)
+const THROTTLE_METER_AT:=Vector2(356,57)
+const BRAKE_METER_AT:=Vector2(406,57)
+const BACK:=Style.INK
+const LIGHT:=Style.TEXT
+const MUTED:=Style.MUTED
+const CYAN:=Style.NITROUS
+const MINT:=Style.POSITIVE
+const GOLD:=Style.ACCENT
+const ALERT:=Style.DANGER
 
 var vehicle: VehicleController2D
 var race: Node2D
@@ -40,6 +35,9 @@ var tire_value: Label
 var surface_value: Label
 var race_value: Label
 var rpm_bar: ProgressBar
+var nitrous_label: Label
+var nitrous_fraction:=0.0
+var _frame_style: StyleBoxFlat
 var engine_label: Label
 var fuel_label: Label
 var engine_fraction := 1.0
@@ -105,67 +103,42 @@ func _label(value: String, at: Vector2, dimensions: Vector2,
 
 
 func _build_labels() -> void:
-	# Top line: short identity and current power, without repeating the rest of
-	# the HUD or allowing either caption into the circular instruments.
-	_label("DRIVE", Vector2(16,7), Vector2(94,22), 12, GOLD)
-	model_label = _label("VEHICLE", Vector2(273,7), Vector2(301,22), 11,
-		LIGHT, HORIZONTAL_ALIGNMENT_RIGHT)
-
-	# Main essentials stay readable but no longer dominate the lower screen.
-	speed_label = _label("000", Vector2(39,70), Vector2(86,38), 34,
-		LIGHT, HORIZONTAL_ALIGNMENT_CENTER)
-	speed_unit_label = _label("MPH", Vector2(58,121), Vector2(49,17), 10,
-		CYAN, HORIZONTAL_ALIGNMENT_CENTER)
-	rpm_label = _label("0950", Vector2(167,76), Vector2(88,36), 27,
-		LIGHT, HORIZONTAL_ALIGNMENT_CENTER)
-	_label("RPM", Vector2(189,121), Vector2(45,17), 10,
-		MINT, HORIZONTAL_ALIGNMENT_CENTER)
-	_label("GEAR", Vector2(278,54), Vector2(66,17), 10,
-		MUTED, HORIZONTAL_ALIGNMENT_CENTER)
-	gear_label = _label("1", Vector2(284,78), Vector2(54,42), 32,
-		LIGHT, HORIZONTAL_ALIGNMENT_CENTER)
-	mode_label = _label("AUTO", Vector2(279,133), Vector2(64,17), 10,
-		GOLD, HORIZONTAL_ALIGNMENT_CENTER)
-
-	# Small, independent vertical gauges: captions above, bottom-up meters in
-	# the middle and real values below. No labels intersect the bars or dials.
-	boost_label = _label("LOAD", Vector2(367,47), Vector2(65,17), 10,
-		MUTED, HORIZONTAL_ALIGNMENT_CENTER)
-	boost_value = _label("0%", Vector2(365,132), Vector2(68,19), 11,
-		LIGHT, HORIZONTAL_ALIGNMENT_CENTER)
-	_label("THROTTLE", Vector2(439,47), Vector2(80,17), 10,
-		MUTED, HORIZONTAL_ALIGNMENT_CENTER)
-	throttle_value = _label("0%", Vector2(446,132), Vector2(66,19), 11,
-		LIGHT, HORIZONTAL_ALIGNMENT_CENTER)
-	_label("BRAKE", Vector2(519,47), Vector2(60,17), 10,
-		MUTED, HORIZONTAL_ALIGNMENT_CENTER)
-	brake_value = _label("0%", Vector2(520,132), Vector2(57,19), 11,
-		LIGHT, HORIZONTAL_ALIGNMENT_CENTER)
-
-	# Bottom strip: only actionable traction and driving/race information.
-	# Keep the compact traction and drivetrain strip.
-	surface_value = _label("GRIP 1.00", Vector2(16,161), Vector2(149,19), 10, MUTED)
-	tire_value = _label("SPIN 0% / SLIP 0°", Vector2(172,161), Vector2(169,19),
-		10, LIGHT)
-	race_value = _label("0.00 G", Vector2(343,161), Vector2(233,19), 10,
-		GOLD, HORIZONTAL_ALIGNMENT_RIGHT)
-
-	engine_label = _label("ENGINE",Vector2(16,187),Vector2(266,19),12,MINT)
-	engine_label.name = "EngineHealth"
-	fuel_label = _label("FUEL",Vector2(306,187),Vector2(268,19),12,MINT)
-	fuel_label.name = "FuelLevel"
+	_label("DRIVE",Vector2(14,5),Vector2(95,20),11,GOLD)
+	model_label=_label("VEHICLE",Vector2(140,5),Vector2(284,20),10,LIGHT,HORIZONTAL_ALIGNMENT_RIGHT)
+	speed_label=_label("000",Vector2(12,45),Vector2(106,48),37,LIGHT,HORIZONTAL_ALIGNMENT_CENTER)
+	speed_unit_label=_label("MPH",Vector2(12,99),Vector2(106,17),11,MUTED,HORIZONTAL_ALIGNMENT_CENTER)
+	rpm_label=_label("0950",Vector2(126,50),Vector2(90,32),23,LIGHT,HORIZONTAL_ALIGNMENT_CENTER)
+	_label("RPM",Vector2(126,85),Vector2(90,14),10,MUTED,HORIZONTAL_ALIGNMENT_CENTER)
+	gear_label=_label("1",Vector2(222,45),Vector2(53,43),34,GOLD,HORIZONTAL_ALIGNMENT_CENTER)
+	mode_label=_label("AUTO",Vector2(222,96),Vector2(53,15),10,MUTED,HORIZONTAL_ALIGNMENT_CENTER)
+	boost_label=_label("LOAD",Vector2(285,39),Vector2(52,15),10,MUTED,HORIZONTAL_ALIGNMENT_CENTER)
+	boost_value=_label("0%",Vector2(285,108),Vector2(52,17),10,LIGHT,HORIZONTAL_ALIGNMENT_CENTER)
+	_label("THR",Vector2(340,39),Vector2(43,15),10,MUTED,HORIZONTAL_ALIGNMENT_CENTER)
+	throttle_value=_label("0%",Vector2(340,108),Vector2(43,17),10,LIGHT,HORIZONTAL_ALIGNMENT_CENTER)
+	_label("BRK",Vector2(387,39),Vector2(44,15),10,MUTED,HORIZONTAL_ALIGNMENT_CENTER)
+	brake_value=_label("0%",Vector2(387,108),Vector2(44,17),10,LIGHT,HORIZONTAL_ALIGNMENT_CENTER)
+	nitrous_label=_label("N2O",Vector2(126,105),Vector2(36,15),10,CYAN)
+	nitrous_label.hide()
+	surface_value=_label("GRIP 1.00",Vector2(12,135),Vector2(125,18),10,MUTED)
+	tire_value=_label("SPIN 0% / SLIP 0°",Vector2(140,135),Vector2(132,18),10,LIGHT)
+	race_value=_label("0.00 G",Vector2(276,135),Vector2(150,18),10,GOLD,HORIZONTAL_ALIGNMENT_RIGHT)
+	engine_label=_label("ENGINE",Vector2(12,160),Vector2(204,19),11,MINT)
+	engine_label.name="EngineHealth"
+	fuel_label=_label("FUEL",Vector2(225,160),Vector2(201,19),11,MINT)
+	fuel_label.name="FuelLevel"
 	engine_label.hide()
 	fuel_label.hide()
-
-	# Keep the RPMBar compatibility readout for tests and integrations but
-	# do not draw a duplicate horizontal gauge: the RPM arc/shift lights show it.
-	rpm_bar = ProgressBar.new()
-	rpm_bar.name = "RPMBar"
-	rpm_bar.max_value = 100.0
-	rpm_bar.show_percentage = false
-	rpm_bar.visible = false
-	rpm_bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	# Compatibility readout retains the exact telemetry; visible segmented
+	# rev strip is painted directly, avoiding duplicate controls.
+	rpm_bar=ProgressBar.new()
+	rpm_bar.name="RPMBar"
+	rpm_bar.max_value=100.0
+	rpm_bar.show_percentage=false
+	rpm_bar.visible=false
+	rpm_bar.mouse_filter=Control.MOUSE_FILTER_IGNORE
 	add_child(rpm_bar)
+	_frame_style=Style.surface(Style.INSTRUMENT,Style.EDGE,4)
+
 
 
 func _layout_factor_for(viewport_size: Vector2) -> float:
@@ -201,8 +174,8 @@ func _condition_color(fraction: float) -> Color:
 	return ALERT if fraction<=0.2 else (GOLD if fraction<=0.5 else MINT)
 
 func _resource_meter(at: Vector2, fraction: float) -> void:
-	var bounds := Rect2(at,Vector2(268,8))
-	draw_rect(bounds,Color("#263b44"))
+	var bounds := Rect2(at,Vector2(201,6))
+	draw_rect(bounds,Style.TRACK)
 	draw_rect(Rect2(at,Vector2(bounds.size.x*fraction,bounds.size.y)),_condition_color(fraction))
 
 func _refresh_vehicle_configuration() -> void:
@@ -253,6 +226,8 @@ func _update_readouts(dt: float) -> void:
 	gear_label.text = "R" if vehicle.reversing else str(vehicle.transmission.gear)
 	mode_label.text = "AUTO" if vehicle.transmission.automatic else "MAN"
 	rpm_bar.value = target_rpm * 100.0
+	nitrous_label.visible=vehicle.config.nitrous_capacity_seconds>0.0
+	nitrous_fraction=clampf(vehicle.nitrous_fuel_seconds/maxf(.001,vehicle.config.nitrous_capacity_seconds),0.0,1.0)
 	var grip_color := LIGHT
 	if vehicle.wheel_spin >= 0.18 or absf(rad_to_deg(vehicle.slip_angle)) >= 12.0:
 		grip_color = ALERT
@@ -299,59 +274,34 @@ func _update_readouts(dt: float) -> void:
 
 
 func _draw() -> void:
-	var frame := StyleBoxFlat.new()
-	frame.bg_color = Color(0.045,0.078,0.101,0.96)
-	frame.border_color = Color("#385159")
-	frame.set_border_width_all(1)
-	frame.set_corner_radius_all(12)
-	frame.set_content_margin_all(8)
-	draw_style_box(frame, Rect2(Vector2.ZERO, size))
-	if resources_available:
-		draw_line(Vector2(14,183),Vector2(576,183),Color("#304952"),1.0,true)
-		_resource_meter(Vector2(16,210),engine_fraction)
-		_resource_meter(Vector2(306,210),fuel_fraction)
-	draw_line(Vector2(14,33),Vector2(576,33),Color("#304952"),1.0,true)
-	draw_line(Vector2(355,41),Vector2(355,152),Color("#304952"),1.0,true)
-	draw_line(Vector2(14,155),Vector2(576,155),Color("#304952"),1.0,true)
-	_gauge(SPEED_CENTER,_speed_fraction,CYAN,false)
-	_gauge(RPM_CENTER,_rpm_fraction,MINT,true)
-	# Six restrained shift lights below the RPM arc, never over its digits.
-	for i in range(6):
-		var lit := _rpm_fraction >= (0.68 + float(i)*0.052)
-		var color := ALERT if i >= 4 else (GOLD if i >= 2 else MINT)
-		draw_circle(Vector2(181 + i*12,146),3.0,
-			color if lit else Color("#263b42"))
-	# All three short gauges fill from bottom to top.
+	if _frame_style==null:return
+	draw_style_box(_frame_style,Rect2(Vector2.ZERO,size))
+	draw_rect(Rect2(Vector2(0,0),Vector2(3,26)),GOLD)
+	draw_line(Vector2(12,129),Vector2(426,129),Style.EDGE,1.0,true)
+	# Segmented tachometer with a progressive redline band, native vector
+	# drawing at every display scale. No per-frame StyleBox allocation.
+	for i in 18:
+		var lit:=_rpm_fraction>float(i)/18.0
+		var tint:=ALERT if i>=16 else GOLD
+		draw_rect(Rect2(Vector2(12+i*14.7,29),Vector2(11.7,8)),tint if lit else Style.TRACK)
 	_vertical_meter(LOAD_METER_AT,boost_fraction,CYAN if boost_visible else MINT)
 	_vertical_meter(THROTTLE_METER_AT,_throttle_fraction,MINT)
 	_vertical_meter(BRAKE_METER_AT,_brake_fraction,GOLD)
+	if nitrous_label.visible:
+		draw_rect(Rect2(164,111,53,5),Style.TRACK)
+		draw_rect(Rect2(164,111,53*nitrous_fraction,5),CYAN)
+	if resources_available:
+		draw_line(Vector2(12,156),Vector2(426,156),Style.EDGE,1.0,true)
+		_resource_meter(Vector2(12,183),engine_fraction)
+		_resource_meter(Vector2(225,183),fuel_fraction)
+
 
 
 func _vertical_meter(at: Vector2, fraction: float, color: Color) -> void:
-	draw_rect(Rect2(at,METER_SIZE),Color("#253740"),true)
+	draw_rect(Rect2(at,METER_SIZE),Style.TRACK,true)
 	var fill_height := METER_SIZE.y * clampf(fraction,0.0,1.0)
 	if fill_height > 0.01:
 		draw_rect(Rect2(Vector2(at.x,at.y+METER_SIZE.y-fill_height),
 			Vector2(METER_SIZE.x,fill_height)),color,true)
-	draw_rect(Rect2(at,METER_SIZE),Color("#48616a"),false,1.0)
+	draw_rect(Rect2(at,METER_SIZE),Style.EDGE,false,1.0)
 
-
-func _gauge(center: Vector2, value: float, color: Color, tachometer: bool) -> void:
-	draw_arc(center,GAUGE_RADIUS,ARC_START,ARC_END,52,Color("#293f48"),6.0,true)
-	draw_arc(center,GAUGE_RADIUS,ARC_START,
-		lerpf(ARC_START,ARC_END,clampf(value,0.0,1.0)),36,color,6.0,true)
-	if tachometer:
-		draw_arc(center,GAUGE_RADIUS+1,lerpf(ARC_START,ARC_END,0.88),
-			ARC_END,14,ALERT,2.5,true)
-	for i in range(13):
-		var fraction := float(i)/12.0
-		var angle := lerpf(ARC_START,ARC_END,fraction)
-		var direction := Vector2(cos(angle),sin(angle))
-		var tick_length := 8.0 if i%3 == 0 else 4.0
-		draw_line(center+direction*(GAUGE_RADIUS-12),
-			center+direction*(GAUGE_RADIUS-12+tick_length),
-			ALERT if tachometer and fraction>=0.9 else MUTED,
-			1.4 if i%3==0 else 1.0,true)
-	var needle_angle := lerpf(ARC_START,ARC_END,clampf(value,0.0,1.0))
-	var needle_dir := Vector2(cos(needle_angle),sin(needle_angle))
-	draw_line(center+needle_dir*29.0,center+needle_dir*42.0,color,3.0,true)

@@ -5,6 +5,7 @@ const MAX_WIDTH := 342.0
 const STRIP_HEIGHT := 70.0
 const EDGE_MARGIN := 18.0
 const StartCard = preload("res://scripts/ui/race_start_card.gd")
+const Style=preload("res://scripts/ui/racing_menu_style.gd")
 
 var panel: PanelContainer
 var label: Label
@@ -25,10 +26,12 @@ func _ready() -> void:
 	panel.name = "RaceStatusPanel"
 	panel.mouse_filter = Control.MOUSE_FILTER_PASS
 	var style := StyleBoxFlat.new()
-	style.bg_color = Color(0.035, 0.075, 0.09, 0.88)
-	style.border_color = Color(0.34, 0.77, 0.79, 0.65)
+	style.bg_color = Style.INSTRUMENT
+	style.border_color = Style.EDGE
 	style.set_border_width_all(1)
-	style.set_corner_radius_all(7)
+	style.set_corner_radius_all(3)
+	style.border_width_left=3
+	style.border_color=Style.ACCENT
 	style.content_margin_left = 12
 	style.content_margin_right = 7
 	style.content_margin_top = 5
