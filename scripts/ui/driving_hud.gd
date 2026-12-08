@@ -1,5 +1,6 @@
 extends CanvasLayer
 const DashboardScript = preload("res://scripts/ui/vehicle_dashboard.gd")
+const Style=preload("res://scripts/ui/racing_menu_style.gd")
 var vehicle: VehicleController2D
 var race: Node2D
 var dashboard: Control
@@ -88,11 +89,11 @@ var drift_combo := DriftCombo.new()
 static func status_card(parent: Node, accent: Color) -> PanelContainer:
 	var panel := PanelContainer.new()
 	var style := StyleBoxFlat.new()
-	style.bg_color = Color(0.045,0.078,0.101,0.94)
+	style.bg_color = Style.INSTRUMENT
 	style.border_color = accent.darkened(0.5)
 	style.set_border_width_all(1)
 	style.border_width_left = 3
-	style.set_corner_radius_all(9)
+	style.set_corner_radius_all(3)
 	style.content_margin_left = 12
 	style.content_margin_right = 12
 	style.content_margin_top = 9
@@ -121,7 +122,7 @@ static func status_bar(parent: Node, tint: Color) -> ProgressBar:
 	bar.custom_minimum_size.y = 7
 	bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var track := StyleBoxFlat.new()
-	track.bg_color = Color("#263b44")
+	track.bg_color = Style.TRACK
 	track.set_corner_radius_all(3)
 	var fill := StyleBoxFlat.new()
 	fill.bg_color = tint
