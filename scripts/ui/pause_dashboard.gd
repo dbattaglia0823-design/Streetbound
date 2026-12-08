@@ -666,14 +666,16 @@ func _populate_event_rows() -> void:
 		_event_card(race)
 
 func _race_route(race: Node) -> PackedVector2Array:
+	if race.has_method("preview_course"):
+		return race.call("preview_course")
 	var navigator: RefCounted = race.get("navigation") as RefCounted
 	if is_instance_valid(navigator):
 		var data: Variant = navigator.get("points_m")
 		if data is PackedVector2Array:
 			return data
-	var origin: Vector2 = race.get("start_m")
-	var direction: Vector2 = race.get("direction")
-	if direction.length_squared() > 0.5:
+	var origin: Variant = race.get("start_m")
+	var direction: Variant = race.get("direction")
+	if origin is Vector2 and direction is Vector2 and direction.length_squared() > 0.5:
 		return PackedVector2Array([origin, origin + direction * 402.336])
 	return PackedVector2Array()
 
@@ -693,20 +695,30 @@ func _event_card(race: Node) -> void:
 	thumb.size = Vector2(205, 117)
 	thumb.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	row.add_child(thumb)
-	thumb.call("set_course", _race_route(race), _is_trial(race))
+	var route:=_race_route(race)
+	var navigator: RefCounted=race.get("navigation") as RefCounted
+	var loop: bool=bool(navigator.get("closed")) if navigator!=null else false
+	var definition: Dictionary=_event_definition(race)
+	if not definition.is_empty():loop=str(definition.get("mode",""))=="circuit"
+	var gates:=PackedVector2Array()
+	if race.has_method("preview_course"):gates=race.get("checkpoints")
+	var map_model: RefCounted=map_hud.get("model") as RefCounted if is_instance_valid(map_hud) else null
+	thumb.call("set_course",route,loop,map_model,gates)
 	var heading := str(race.get("race_title"))
 	_label(row, "EventName", heading, Rect2(233, 12, 332, 31), 20)
-	var definition: Dictionary=_event_definition(race)
 	var label_type: String=str(race.get("race_type")).to_upper()
 	if not definition.is_empty():
 		label_type=str(definition.get("category","street")).to_upper()+"  /  "+str(definition.get("difficulty","rookie")).to_upper()
 	_label(row, "EventType",label_type,
 		Rect2(233, 43, 321, 20), 12, LIME)
-	var navigator: RefCounted = race.get("navigation") as RefCounted
-	var length_m := 402.336 if navigator == null else float(navigator.get("length_m"))
+	var length_m:=0.0
+	for i in range(1,route.size()):length_m+=route[i-1].distance_to(route[i])
+	if loop and route.size()>2:length_m+=route[-1].distance_to(route[0])
+	length_m*=float(definition.get("laps",1))
 	var distance := _distance_to_event(race)
-	_label(row, "EventDetails", "COURSE %.2f MI   •   %.1f MI AWAY" %
-		[length_m / 1609.344, distance / 1609.344],
+	var distance_text: String="COURSE %.2f MI" % (length_m/1609.344) if length_m>0 else "COURSE UNAVAILABLE"
+	_label(row, "EventDetails", "%s   •   %.1f MI AWAY" %
+		[distance_text, distance / 1609.344],
 		Rect2(233, 70, 349, 23), 12, MUTED)
 	_label(row, "SetDestination", "SELECT TO SET GPS",
 		Rect2(233, 100, 335, 22), 12, TEAL)
