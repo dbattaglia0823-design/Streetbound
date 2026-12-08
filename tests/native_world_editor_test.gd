@@ -51,6 +51,19 @@ func _run() -> void:
 		get_nodes_in_group("player_vehicle").size()==1 and
 		editor.gizmos.world == world and
 		editor.editor_camera.get_viewport().world_2d == world.get_viewport().world_2d)
+	var overview: Node2D=editor.overview_renderer
+	check("editor_overview_has_original_world_geometry",is_instance_valid(overview) and is_instance_valid(overview.full_world))
+	if is_instance_valid(overview) and is_instance_valid(overview.full_world):
+		var middle: Vector2=overview.whole_region_px.get_center()
+		overview.configure_view(middle,Vector2(1440,900),.25,1.0)
+		var crop: Rect2=overview.render_region_px
+		var prior_count: int=overview.view_render_count
+		check("zoomed_overview_render_is_not_enlarged_whole_world_raster",crop.size.x<overview.whole_region_px.size.x and overview.render_density>=.25 and overview.sprite.position.is_equal_approx(crop.position) and (overview.sprite.scale*Vector2(overview.viewport.size)).is_equal_approx(crop.size))
+		overview.configure_view(middle+Vector2(20,20),Vector2(1440,900),.25,1.0)
+		check("small_overview_pan_reuses_padded_render",overview.view_render_count==prior_count)
+		overview.configure_view(middle,Vector2(1440,900),.001,1.0)
+		check("fit_zoom_restores_full_overview",overview.render_region_px==overview.whole_region_px)
+		editor._update_view(true)
 	check("driving_camera_inactive_during_inspection",
 		not camera.enabled and not camera.is_physics_processing())
 	check("native_editor_hides_player_overlay_without_touching_world_render",
