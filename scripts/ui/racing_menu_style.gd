@@ -22,16 +22,19 @@ static func surface(fill: Color, edge: Color, radius: int = 3) -> StyleBoxFlat:
 	return style
 
 static func button(button_node: Button, selected: bool = false, font_px: int = 16, danger: bool = false) -> void:
-	var normal := surface(ACCENT if selected else PANEL if not danger else Color("#38292b"), ACCENT if selected else EDGE)
+	# Composite cards have their own white text/art; keep the dark selected
+	# surface for them while ordinary primary actions use solid orange.
+	var solid_primary:=selected and not button_node.text.is_empty()
+	var normal := surface((ACCENT if solid_primary else Color("#563318")) if selected else PANEL if not danger else Color("#38292b"), ACCENT if selected else EDGE)
 	normal.set_content_margin_all(6)
 	if selected:
 		normal.border_width_left = 4
 	var hover := normal.duplicate() as StyleBoxFlat
-	hover.bg_color = Color("#ffac60") if selected else Color("#343d47")
+	hover.bg_color = (Color("#ffac60") if solid_primary else Color("#6b4020")) if selected else Color("#343d47")
 	hover.border_color = ACCENT
 	var pressed := hover.duplicate() as StyleBoxFlat
-	pressed.bg_color = Color("#df711b") if selected else INK
-	var focus := surface(Color.TRANSPARENT, TEXT if selected else ACCENT, 3)
+	pressed.bg_color = (Color("#df711b") if solid_primary else Color("#432a18")) if selected else INK
+	var focus := surface(Color.TRANSPARENT, TEXT if solid_primary else ACCENT, 3)
 	focus.draw_center = false
 	focus.set_border_width_all(2)
 	var disabled := surface(Color("#181c21"), Color("#343a42"))
@@ -42,7 +45,7 @@ static func button(button_node: Button, selected: bool = false, font_px: int = 1
 	button_node.add_theme_stylebox_override("focus",focus)
 	button_node.add_theme_stylebox_override("disabled",disabled)
 	for color_key in ["font_color","font_hover_color","font_pressed_color","font_focus_color"]:
-		button_node.add_theme_color_override(color_key,INK if selected else TEXT)
+		button_node.add_theme_color_override(color_key,INK if solid_primary else TEXT)
 	button_node.add_theme_color_override("font_disabled_color",Color("#89939e"))
 	button_node.add_theme_font_size_override("font_size",font_px)
 	button_node.focus_mode=Control.FOCUS_ALL
