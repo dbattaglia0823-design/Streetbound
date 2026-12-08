@@ -1,14 +1,19 @@
 extends RefCounted
 ## Shared racing-menu presentation; no changes to navigation or saved settings.
-const INK := Color("#12161c")
-const PANEL := Color("#1b2027")
+const INK := Color("#101318")
+const PANEL := Color("#20262e")
 const EDGE := Color("#48515c")
-const TEXT := Color("#f5f6f8")
+const TEXT := Color("#e8edf2")
 const MUTED := Color("#aab2bd")
+const POSITIVE := Color("#43c98c")
+const DANGER := Color("#e54c4c")
+const NITROUS := Color("#48b9e9")
+const INSTRUMENT := Color("#101318",.92)
+const TRACK := Color("#343d47")
 const ACCENT := Color("#ff8b24")
 const ACTIVE := Color("#a94b0b")
 
-static func surface(fill: Color, edge: Color, radius: int = 5) -> StyleBoxFlat:
+static func surface(fill: Color, edge: Color, radius: int = 3) -> StyleBoxFlat:
 	var style := StyleBoxFlat.new()
 	style.bg_color = fill
 	style.border_color = edge
@@ -17,16 +22,16 @@ static func surface(fill: Color, edge: Color, radius: int = 5) -> StyleBoxFlat:
 	return style
 
 static func button(button_node: Button, selected: bool = false, font_px: int = 16, danger: bool = false) -> void:
-	var normal := surface(ACTIVE if selected else Color("#252b33") if not danger else Color("#38292b"), ACCENT if selected else EDGE)
+	var normal := surface(ACCENT if selected else PANEL if not danger else Color("#38292b"), ACCENT if selected else EDGE)
 	normal.set_content_margin_all(6)
 	if selected:
 		normal.border_width_left = 4
 	var hover := normal.duplicate() as StyleBoxFlat
-	hover.bg_color = Color("#c75d0b") if selected else Color("#39414a")
+	hover.bg_color = Color("#ffac60") if selected else Color("#343d47")
 	hover.border_color = ACCENT
 	var pressed := hover.duplicate() as StyleBoxFlat
-	pressed.bg_color = Color("#803908") if selected else Color("#1a1f25")
-	var focus := surface(Color.TRANSPARENT, ACCENT, 5)
+	pressed.bg_color = Color("#df711b") if selected else INK
+	var focus := surface(Color.TRANSPARENT, TEXT if selected else ACCENT, 3)
 	focus.draw_center = false
 	focus.set_border_width_all(2)
 	var disabled := surface(Color("#181c21"), Color("#343a42"))
@@ -37,8 +42,8 @@ static func button(button_node: Button, selected: bool = false, font_px: int = 1
 	button_node.add_theme_stylebox_override("focus",focus)
 	button_node.add_theme_stylebox_override("disabled",disabled)
 	for color_key in ["font_color","font_hover_color","font_pressed_color","font_focus_color"]:
-		button_node.add_theme_color_override(color_key,TEXT)
-	button_node.add_theme_color_override("font_disabled_color",Color("#8b949f"))
+		button_node.add_theme_color_override(color_key,INK if selected else TEXT)
+	button_node.add_theme_color_override("font_disabled_color",Color("#89939e"))
 	button_node.add_theme_font_size_override("font_size",font_px)
 	button_node.focus_mode=Control.FOCUS_ALL
 	button_node.clip_text=true
