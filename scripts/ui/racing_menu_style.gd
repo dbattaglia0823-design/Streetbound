@@ -97,3 +97,81 @@ static func field(node: LineEdit) -> void:
 	node.add_theme_color_override("font_placeholder_color",MUTED)
 	node.add_theme_color_override("caret_color",TEXT)
 	node.add_theme_color_override("selection_color",ACTIVE)
+
+
+## Vehicle Spotlight / Showroom Focus composition. A display-only panel:
+## browsing never equips a vehicle or changes a purchase/ownership action.
+static func vehicle_spotlight(parent: Container, caption: String) -> Dictionary:
+	var panel:=PanelContainer.new()
+	panel.name="VehicleSpotlight"
+	panel.custom_minimum_size.x=292
+	var skin:=surface(PANEL,EDGE,3)
+	skin.set_content_margin_all(16)
+	skin.border_width_top=3
+	skin.border_color=ACCENT
+	panel.add_theme_stylebox_override("panel",skin)
+	parent.add_child(panel)
+	var body:=VBoxContainer.new()
+	body.add_theme_constant_override("separation",10)
+	panel.add_child(body)
+	var title:=Label.new()
+	title.text=caption
+	title.add_theme_color_override("font_color",ACCENT)
+	title.add_theme_font_size_override("font_size",12)
+	body.add_child(title)
+	var name_label:=Label.new()
+	name_label.add_theme_font_size_override("font_size",20)
+	name_label.add_theme_color_override("font_color",TEXT)
+	name_label.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
+	name_label.custom_minimum_size.y=42
+	body.add_child(name_label)
+	var stage:=PanelContainer.new()
+	stage.add_theme_stylebox_override("panel",surface(INK,TRACK,3))
+	stage.size_flags_vertical=Control.SIZE_EXPAND_FILL
+	body.add_child(stage)
+	var picture:=TextureRect.new()
+	picture.name="SpotlightVehicle"
+	picture.custom_minimum_size=Vector2(0,120)
+	picture.expand_mode=TextureRect.EXPAND_IGNORE_SIZE
+	picture.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	picture.texture_filter=CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+	picture.mouse_filter=Control.MOUSE_FILTER_IGNORE
+	stage.add_child(picture)
+	var specs:=Label.new()
+	specs.name="SpotlightSpecs"
+	specs.add_theme_font_size_override("font_size",14)
+	specs.add_theme_color_override("font_color",TEXT)
+	specs.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
+	body.add_child(specs)
+	var hint:=Label.new()
+	hint.add_theme_color_override("font_color",MUTED)
+	hint.add_theme_font_size_override("font_size",11)
+	hint.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
+	body.add_child(hint)
+	return {"panel":panel,"name":name_label,"picture":picture,"specs":specs,"hint":hint,"id":""}
+
+
+static func show_vehicle(widgets: Dictionary,entry: Dictionary,config: VehicleConfig=null,note: String="") -> void:
+	if widgets.is_empty():return
+	var name_label: Label=widgets.name
+	var photo: TextureRect=widgets.picture
+	var specs: Label=widgets.specs
+	var hint: Label=widgets.hint
+	if entry.is_empty():
+		widgets.id=""
+		name_label.text="NO MATCHING VEHICLES"
+		photo.texture=null
+		specs.text=""
+		hint.text=note
+		return
+	var id:=str(entry.id)
+	if str(widgets.id)!=id or photo.texture==null:
+		var path:=str(entry.get("texture",""))
+		photo.texture=load(path) as Texture2D if ResourceLoader.exists(path,"Texture2D") else null
+		widgets.id=id
+	name_label.text=str(entry.display_name)
+	var power:=config.engine_power_kw if config!=null else float(entry.power_kw)
+	var torque:=config.engine_torque_nm if config!=null else float(entry.torque_nm)
+	var mass:=config.mass_kg if config!=null else float(entry.mass_kg)
+	specs.text="%.0f HP    /    %.0f LB-FT\n%s    /    %.0f KG\nHEALTH %d"%[power*1.341022,torque*.737562,str(entry.drivetrain),mass,roundi(config.max_health_points) if config!=null else int(entry.get("max_health_points",2000))]
+	hint.text=note
