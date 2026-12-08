@@ -2389,6 +2389,9 @@ func _update_view(force: bool = false) -> void:
 	if is_instance_valid(render_tiles):
 		render_tiles.configure(editor_camera.get_screen_center_position(),get_viewport().get_visible_rect().size,editor_camera.zoom.x)
 		if is_instance_valid(overview_sprite):overview_sprite.visible=not render_tiles.ready_to_show
+		if not render_tiles.ready_to_show and is_instance_valid(overview_renderer):
+			var display_scale:=get_viewport().get_stretch_transform().get_scale()
+			overview_renderer.configure_view(editor_camera.get_screen_center_position(),get_viewport().get_visible_rect().size,editor_camera.zoom.x,maxf(display_scale.x,display_scale.y))
 	_sync_editor_preview()
 	# Configure the current zoom's tile coverage and update the preview mask
 	# first. Otherwise a detail-to-overview transition uses the previous
@@ -2791,7 +2794,7 @@ func _update_traffic_preview() -> void:
 	gizmos.queue_redraw()
 
 func _update_overview_mask() -> void:
-	# The 4096px atlas is expensive. Keep it cached while editing at detail LOD.
+	# Keep the overview render cached while editing at native detail LOD.
 	_overview_dirty=true
 
 func _redraw_roads(dirty: Dictionary={}) -> void:
