@@ -197,6 +197,6 @@ func run() -> void:
 		check("reviewed_asset_wheel_layout_" + id, rig.get_child_count() == 4 and profile.exact_wheel_anchors and profile.front_left_uv.x < profile.front_right_uv.x and profile.rear_left_uv.x < profile.rear_right_uv.x and profile.front_left_uv.y < profile.rear_left_uv.y and profile.front_right_uv.y < profile.rear_right_uv.y)
 		var collider := car.get_node("CollisionShape2D") as CollisionShape2D
 		var shape := collider.shape as CapsuleShape2D
-		check("reviewed_asset_physical_footprint_" + id, shape != null and is_equal_approx(shape.radius, float(entry.width_m) * Catalog.PPM * 0.425) and is_equal_approx(shape.height, maxf(shape.radius * 2.05, float(entry.length_m) * Catalog.PPM * 0.88)))
+		check("reviewed_asset_physical_footprint_" + id, shape != null and is_equal_approx(shape.radius, Catalog.display_size_px(entry).x * 0.425) and is_equal_approx(shape.height, maxf(shape.radius * 2.05, Catalog.display_size_px(entry).y * 0.88)))
 	print("MULTI-MODEL WHEEL TESTS: ", "PASS" if failures.is_empty() else "FAIL")
 	quit(0 if failures.is_empty() else 1)

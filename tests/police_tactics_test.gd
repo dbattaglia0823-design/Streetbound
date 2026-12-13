@@ -1,5 +1,6 @@
 extends SceneTree
 ## Deterministic police tactics plus the real pursuit state transition seam.
+const Catalog = preload("res://scripts/vehicle/player_vehicle_catalog.gd")
 const Tactics = preload("res://scripts/world/police_tactics.gd")
 const Police = preload("res://scripts/world/police_pursuit.gd")
 const Containment = preload("res://scripts/world/police_containment.gd")
@@ -59,7 +60,8 @@ func run() -> void:
 			and is_equal_approx(sprite.rotation_degrees, expected_angle)
 			and officer.config.max_health_points == int(model["max_health_points"])
 			and is_equal_approx(officer.config.mass_kg, float(model["mass_kg"]))
-			and is_equal_approx(shape.height, float(model["length_m"]) * 20.0 * 0.88)
+			and is_equal_approx(shape.radius, Catalog.display_size_px(model).x * .425)
+			and is_equal_approx(shape.height, maxf(shape.radius*2.05,Catalog.display_size_px(model).y*.88))
 			and (officer.get_node("Art/Wheels") as Node2D).visible != bool(model["baked_wheels"]))
 		officer.free()
 	# Patrol model application alone must not start a siren. Responders and
