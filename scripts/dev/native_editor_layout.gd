@@ -346,6 +346,9 @@ static func build(e) -> void:
 	for spin in [e.inspector_x,e.inspector_y]:TransformArrows.attach(spin)
 	e.inspector_x.value_changed.connect(func(_value: float)->void:e._commit_inspector("x"))
 	e.inspector_y.value_changed.connect(func(_value: float)->void:e._commit_inspector("y"))
+	e.inspector_collision=CheckBox.new();e.inspector_collision.text="Enable hitbox";inspector.add_child(e.inspector_collision)
+	e.inspector_collision.tooltip_text="Physical collision for this placed asset only. Visuals and selection are unchanged."
+	e.inspector_collision.toggled.connect(func(_enabled: bool)->void:e._commit_inspector("collisionEnabled"))
 	e.prop_transforms=VBoxContainer.new();inspector.add_child(e.prop_transforms)
 	e.inspector_parking_panel=column(e.prop_transforms)
 	heading(e.inspector_parking_panel,"PARKING SPOT DIRECTION")

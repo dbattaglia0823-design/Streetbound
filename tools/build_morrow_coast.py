@@ -950,7 +950,7 @@ for replacement in [p for p in PROPS if p.get("source_replacement")]:
     # Keep the native object's collision category. In particular, procedural
     # trees have a small solid trunk even though normally painted editor trees
     # are non-solid decorations.
-    replacement["solid"]=bool(original.get("solid",replacement["solid"]))
+    replacement["solid"]=bool(replacement.get("editor_collision_enabled",original.get("solid",replacement["solid"])))
     if original["kind"] in {"tree","pine","palm"}:
         replacement["radius"]=float(original.get("radius",.65))
     elif replacement["solid"]:

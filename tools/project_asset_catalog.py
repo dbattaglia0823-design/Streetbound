@@ -146,6 +146,8 @@ def _entry(relative, width, height, mtime, meta, label=None, region=None):
     if kind not in ALLOWED_KINDS:
         raise ValueError('Unsupported asset type')
     collision = 'solid' if vehicle else meta.get('collision', 'none' if kind == 'ground_decal' else 'solid')
+    if Path(relative).name.lower() == 'gridlines.png':
+        collision = 'none'
     if collision not in ('solid', 'none'):
         raise ValueError('Asset collision must be solid or none')
     name = label or meta.get('name') or Path(relative).stem

@@ -442,6 +442,8 @@ func _rebuild_preview_collisions() -> void:
 		if bool(prop.get("hidden",false)) or not _prop_modified(prop):
 			continue
 		var kind := str(prop.get("type",""))
+		if not bool(prop.get("collisionEnabled",true)):
+			continue
 		if kind=="guardrail":
 			var path:=PackedVector2Array()
 			for point_m in Sidewalks.world_points(prop):path.append(point_m)
@@ -473,10 +475,16 @@ func _rebuild_preview_collisions() -> void:
 					break
 		if prop.has("assetPath"):
 			is_decoration=str(prop.get("type",""))!="decorative_vehicle" and str(prop.get("assetCollision","solid"))=="none"
-		if is_decoration:
+		if str(prop.get("assetPath","")).get_file().to_lower()=="gridlines.png":is_decoration=true
+		if is_decoration and not bool(prop.get("collisionEnabled",false)):
 			continue
 		var collider := CollisionShape2D.new()
 		var size := _prop_size(prop)
+		var offset := Vector2.ZERO
+		if BuildingSelection.is_building_kind(kind):
+			var footprint := BuildingSelection.selection_rect(_prop_texture(prop),size)
+			size=footprint.size
+			offset=footprint.get_center()
 		if trunk_radius > 0:
 			var circle := CircleShape2D.new()
 			circle.radius = trunk_radius
@@ -485,7 +493,7 @@ func _rebuild_preview_collisions() -> void:
 			var rect := RectangleShape2D.new()
 			rect.size = size
 			collider.shape = rect
-		collider.position = Vector2(float(prop.x),float(prop.y))*PPM
+		collider.position = Vector2(float(prop.x),float(prop.y))*PPM+offset.rotated(deg_to_rad(float(prop.get("rotation",0.0))))
 		collider.rotation = deg_to_rad(float(prop.get("rotation",0.0)))
 		collider.set_meta("draft_prop_id",str(prop.id))
 		preview_body.add_child(collider)
