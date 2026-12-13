@@ -173,6 +173,11 @@ func rain_at(point_px: Vector2) -> float:
 	var floor_rain: float=float(world.get("rain_intensity")) if is_instance_valid(world) else original_rain
 	return floor_rain if _shared() else Rules.rain(seconds,point_px/PPM,seed_value,floor_rain)
 
+func atmosphere_at(point_px: Vector2) -> Dictionary:
+	var minimum: float=float(world.get("rain_intensity")) if is_instance_valid(world) else original_rain
+	if _shared():return {"rain":minimum,"wetness":minimum,"cloud":minimum,"fog":0.0}
+	return Rules.atmosphere(seconds,point_px/PPM,seed_value,minimum)
+
 func business_open(kind: String) -> bool:
 	return _shared() or Rules.open_at(seconds,kind)
 
@@ -197,11 +202,13 @@ func _process(dt: float) -> void:
 
 func _refresh() -> void:
 	var shared:=_shared()
-	light.color=Color.WHITE if shared else Rules.tint(seconds)
+	var atmosphere:=atmosphere_at(player.global_position)
+	light.color=Color.WHITE if shared else Rules.weather_tint(seconds,float(atmosphere.cloud))
 	canvas.visible=not shared
 	rest_button.visible=not get_tree().paused and _allowed()
-	var wet:=rain_at(player.global_position)
-	var weather: String="HEAVY RAIN" if wet>.65 else ("RAIN" if wet>.05 else "CLEAR")
+	var wet:=float(atmosphere.rain)
+	var weather: String="HEAVY RAIN" if wet>.65 else ("RAIN" if wet>.18 else ("DRIZZLE" if wet>.05 else ("OVERCAST" if float(atmosphere.cloud)>.25 else ("WET ROADS" if float(atmosphere.wetness)>.12 else "CLEAR"))))
+	if float(atmosphere.fog)>.10:weather+=" / MIST"
 	if is_instance_valid(traffic):
 		traffic.set("time_density_factor",1.0 if shared else Rules.traffic_factor(seconds))
 	_update_event(shared)

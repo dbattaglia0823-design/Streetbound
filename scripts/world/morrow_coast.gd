@@ -80,6 +80,7 @@ var stream_build_usec := 0
 var mark_clock := 0.0
 ## 0 = clear, 1 = heavy rain. Optional on any published or Test Drive archive.
 var rain_intensity := 0.0
+var _environment_wetness:=0.0
 var living_world: Node
 var _finish_clock:=0.0
 var _environment_night:=0.0
@@ -401,6 +402,10 @@ func get_rain_intensity() -> float:
 func rain_at_position(point_px: Vector2) -> float:
 	return float(living_world.call("rain_at",point_px)) if is_instance_valid(living_world) else rain_intensity
 
+func atmosphere_at(point_px: Vector2) -> Dictionary:
+	if is_instance_valid(living_world):return living_world.call("atmosphere_at",point_px)
+	return {"rain":rain_intensity,"wetness":rain_intensity,"cloud":rain_intensity,"fog":0.0}
+
 func business_open(kind: String) -> bool:
 	return not is_instance_valid(living_world) or bool(living_world.call("business_open",kind))
 
@@ -590,7 +595,7 @@ func _build_chunk(index: Vector2i) -> void:
 	instance.set_stream_active(_stream_cell_distance(index,active_center,
 		secondary_current_cell) <= 1)
 	chunks[index] = instance
-	instance.set_environment_night(_environment_night)
+	instance.set_environment_night(_environment_night,_environment_wetness)
 	instance.set_scenery_shadows(scenery_shadows or editor_render_only)
 	chunk_build_count += 1
 	instance.build_microseconds=Time.get_ticks_usec()-started
@@ -663,7 +668,7 @@ func stream_at(position_px: Vector2) -> void:
 			chunks.erase(index)
 		else:
 			chunks[index].set_stream_active(cell_delta <= 1)
-			if cell_delta<=1:chunks[index].set_environment_night(_environment_night)
+			if cell_delta<=1:chunks[index].set_environment_night(_environment_night,_environment_wetness)
 
 ## Index real open trenches after final road width adaptation. Leave legacy
 ## maps byte-for-byte unchanged on disk and covered tunnel roofs intact.
@@ -873,8 +878,9 @@ func _process(dt: float) -> void:
 		var ambient: CanvasModulate=get_parent().get_node_or_null("WorldDaylight") as CanvasModulate
 		if not is_instance_valid(ambient):ambient=_finish_preview
 		_environment_night=FinishRules.darkness(ambient.color) if is_instance_valid(ambient) and not editor_render_only else 0.0
+		_environment_wetness=float(atmosphere_at(vehicle.global_position).get("wetness",0.0)) if is_instance_valid(vehicle) and not editor_render_only and viewed_road_layer>=0 else 0.0
 		for chunk in chunks.values():
-			if chunk.stream_active:chunk.set_environment_night(_environment_night)
+			if chunk.stream_active:chunk.set_environment_night(_environment_night,_environment_wetness)
 	# At most one fresh chunk per render frame; the ring is ~200m ahead.
 	if not pending.is_empty():
 		_build_chunk(pending.pop_front())

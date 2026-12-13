@@ -58,6 +58,21 @@ static func rain(seconds: float,at_m: Vector2,seed_value: int,minimum: float=0.0
 		values.append(lerpf(lerpf(_noise(ix,iy,z,seed_value),_noise(ix+1,iy,z,seed_value),fx),lerpf(_noise(ix,iy+1,z,seed_value),_noise(ix+1,iy+1,z,seed_value),fx),fy))
 	return maxf(clampf(minimum,0.0,1.0),smoothstep(.63,.92,lerpf(values[0],values[1],ft)))
 
+## Weather is deterministic across saves. Moisture lingers after a front passes;
+## broad cloud and mist fields evolve independently of individual drops.
+static func atmosphere(seconds: float,at_m: Vector2,seed_value: int,minimum: float=0.0) -> Dictionary:
+	var current:=rain(seconds,at_m,seed_value,minimum)
+	var wet:=current
+	for age in [900.0,1800.0,2700.0,3600.0]:
+		wet=maxf(wet,rain(maxf(0.0,seconds-float(age)),at_m,seed_value,minimum)*(1.0-float(age)/4500.0))
+	var cloud:=maxf(current,rain(seconds,at_m*.45,seed_value+713)*.70)
+	var mist_front:=rain(seconds,at_m*.65,seed_value+2903)
+	var fog:=smoothstep(.12,.7,wet)*smoothstep(.05,.8,mist_front)*.34
+	return {"rain":current,"wetness":wet,"cloud":cloud,"fog":fog}
+
+static func weather_tint(seconds: float,cloud: float) -> Color:
+	return tint(seconds)*Color.WHITE.lerp(Color(.76,.82,.89),clampf(cloud,0.0,1.0))
+
 static func rotation_seconds(seconds: float) -> int:
 	return floori(seconds/RATE)
 

@@ -14,6 +14,9 @@ var extent_px:=Vector2.ZERO
 var props: Array[Dictionary]=[]
 var sources: Array[Dictionary]=[]
 var prepared:=false
+var reflection_canvas: Node2D
+var reflection_sources: Array[Dictionary]=[]
+var reflection_prepared:=false
 
 static func texture() -> GradientTexture2D:
 	if glow_texture==null:
@@ -32,14 +35,25 @@ func _ready() -> void:
 		glow_material.blend_mode=CanvasItemMaterial.BLEND_MODE_ADD
 		glow_material.light_mode=CanvasItemMaterial.LIGHT_MODE_UNSHADED
 	material=glow_material
+	reflection_canvas=Node2D.new()
+	reflection_canvas.name="WetLampReflections"
+	reflection_canvas.z_index=-2
+	reflection_canvas.use_parent_material=true
+	reflection_canvas.draw.connect(_draw_reflections)
+	reflection_canvas.hide()
+	add_child(reflection_canvas)
 
-func set_night(amount: float) -> void:
+func set_night(amount: float, wetness: float=0.0) -> void:
 	visible=amount>.015
 	if not visible:return
 	if not prepared:
 		_prepare()
 		queue_redraw()
 	self_modulate.a=clampf(amount,0.0,1.0)
+	reflection_canvas.visible=wetness>.08 and amount>.015
+	if reflection_canvas.visible:
+		if not reflection_prepared:_prepare_reflections()
+		reflection_canvas.self_modulate.a=clampf(wetness*amount,0.0,1.0)
 
 func _add(p: Vector2,style: String,building: bool=false) -> void:
 	if sources.size()>=MAX_SOURCES or not Rules.owns(p,extent_px):return
@@ -48,7 +62,7 @@ func _add(p: Vector2,style: String,building: bool=false) -> void:
 	var palette:=Rules.palette(style)
 	sources.append({"p":p,"color":palette.building if building else palette.lamp,
 		"radius":float(palette.radius)*PPM*(.36 if building else 1.0),
-		"strength":float(palette.strength)*(.65 if building else 1.0)})
+		"strength":float(palette.strength)*(.65 if building else 1.0),"building":building})
 
 func _prepare() -> void:
 	prepared=true
@@ -72,6 +86,34 @@ func _prepare() -> void:
 		for side in [-1.0,1.0]:
 			var offset:=Vector2(side*size.x*.25,-size.y*.43).rotated(float(prop.get("angle",0)))
 			_add((center-origin_m)*PPM+offset,style,true)
+
+## Cache one nearby pavement sample per lamp, not per frame or pixel.
+func _prepare_reflections() -> void:
+	reflection_prepared=true
+	if not world.has_method("surface_at"):return
+	for source in sources:
+		if bool(source.get("building",false)):continue
+		var p: Vector2=source.p
+		for direction in [Vector2.ZERO,Vector2.UP,Vector2.DOWN,Vector2.LEFT,Vector2.RIGHT]:
+			var at: Vector2=p+direction*PPM*2.6
+			if not Rules.owns(at,extent_px):continue
+			var surface: Dictionary=world.call("surface_at",origin_m*PPM+at)
+			if str(surface.get("name",""))!="ASPHALT":continue
+			reflection_sources.append({"p":at,"color":source.color,"radius":source.radius,"strength":source.strength,"angle":direction.angle()+PI*.5})
+			break
+	reflection_canvas.queue_redraw()
+
+func _draw_reflections() -> void:
+	for source in reflection_sources:
+		var p: Vector2=source.p
+		var tint: Color=source.color
+		var size:=Vector2(42.0,105.0)*clampf(float(source.radius)/180.0,.75,1.4)
+		reflection_canvas.draw_set_transform(p,float(source.angle))
+		tint.a=float(source.strength)*.82
+		reflection_canvas.draw_texture_rect(texture(),Rect2(-size*.5,size),false,tint)
+		tint.a*=.8
+		reflection_canvas.draw_texture_rect(texture(),Rect2(-size*Vector2(.13,.36),size*Vector2(.26,.72)),false,tint)
+	reflection_canvas.draw_set_transform(Vector2.ZERO)
 
 func _draw() -> void:
 	if not prepared:return

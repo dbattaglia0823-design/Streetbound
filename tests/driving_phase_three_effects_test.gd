@@ -40,8 +40,9 @@ func run() -> void:
 	check("rain_spray_scales_with_speed",
 		Conditions.spray_strength("ASPHALT",25.0,.8)>
 		Conditions.spray_strength("ASPHALT",9.0,.8))
-	check("vehicle_lamp_reflections_disabled_on_all_surfaces",
-		WetVisuals.reflection_opacity(1.0,"ASPHALT")==0.0 and
+	check("vehicle_lamp_reflections_are_wet_pavement_only",
+		WetVisuals.reflection_opacity(1.0,"ASPHALT")>.2 and
+		WetVisuals.reflection_opacity(0.0,"ASPHALT")==0.0 and
 		WetVisuals.reflection_opacity(1.0,"GRAVEL")==0.0)
 	check("scrape_sparks_do_not_spawn_collision_fragments",
 		int(Crashes.impact_profile(24.0,1.5).get("sparks",0))>0 and
@@ -79,9 +80,10 @@ func run() -> void:
 	layer._process(.05)
 	check("weather_layer_is_world_aligned_and_bounded",
 		layer.top_level and layer.drops.size()<=WetVisuals.MAX_DROPS)
+	check("reflection_candidates_are_bounded",layer.reflection_cars.size()>0 and layer.reflection_cars.size()<=WetVisuals.MAX_REFLECTION_CARS)
 	map.rain_intensity=0.0
 	layer._process(.05)
 	check("clearing_weather_clears_rain_particles",
-		layer.drops.is_empty() and Conditions.rain_at(map)==0.0)
+		layer.drops.is_empty() and layer.reflection_cars.is_empty() and layer.wetness==0.0 and Conditions.rain_at(map)==0.0)
 	print("DRIVING PHASE 3 FX: ","PASS" if failures.is_empty() else "FAIL "+str(failures))
 	quit(0 if failures.is_empty() else 1)

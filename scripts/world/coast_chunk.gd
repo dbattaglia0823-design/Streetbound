@@ -467,8 +467,8 @@ func redraw_mountains() -> void:
 
 ## Called once when a cached chunk enters/exits the active play ring,
 ## never per render frame. Dormant collisions keep their shapes for reuse.
-func set_environment_night(amount: float) -> void:
-	if is_instance_valid(environment_lights):environment_lights.call("set_night",amount if stream_active else 0.0)
+func set_environment_night(amount: float, wetness: float=0.0) -> void:
+	if is_instance_valid(environment_lights):environment_lights.call("set_night",amount if stream_active else 0.0,wetness if stream_active else 0.0)
 
 func set_scenery_shadows(enabled: bool) -> void:
 	for child in get_children():

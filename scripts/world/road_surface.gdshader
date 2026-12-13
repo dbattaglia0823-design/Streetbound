@@ -1,6 +1,8 @@
 shader_type canvas_item;
 varying vec2 world_pixel;
 // Shared bounded tile detail; no decals or additional canvas nodes.
+uniform float surface_wetness : hint_range(0.0, 1.0) = 0.0;
+uniform float rainfall : hint_range(0.0, 1.0) = 0.0;
 uniform float road_detail : hint_range(0.0, 1.5) = 1.0;
 uniform sampler2D toolkit_asphalt : repeat_enable, filter_linear;
 uniform sampler2D toolkit_concrete : repeat_enable, filter_linear;
@@ -75,4 +77,21 @@ void fragment() {
 	}
 	}
 	COLOR.rgb += vec3(toolkit_delta);
+	// Film and irregular standing water on road material only. Paint is
+	// intentionally left readable. No screen copy or extra render pass.
+	float wet_mask=max(max(paved,concrete),max(gravel*.25,dirt*.38));
+	if (surface_wetness>.005 && wet_mask>.005) {
+		float film=surface_wetness*wet_mask;
+		float patch=grain(world_pixel*vec2(.016,.031))*.65+grain(world_pixel*.007)*.35;
+		float pool=smoothstep(.52,.73,patch)*smoothstep(.23,.85,surface_wetness)*max(paved,concrete);
+		COLOR.rgb*=1.0-film*.25-pool*.12;
+		COLOR.rgb+=vec3(.085,.115,.145)*film*(.24+pool*.9);
+		vec2 cell=world_pixel/46.0;
+		vec2 id=floor(cell);
+		vec2 center=vec2(hash21(id+3.7),hash21(id+19.2))*.60+.20;
+		float cycle=fract(TIME*.72+hash21(id+27.0));
+		float ring=1.0-smoothstep(.014,.043,abs(length(fract(cell)-center)-cycle*.34));
+		float fade=(1.0-cycle)*rainfall*pool*(1.0-smoothstep(.2,.55,length(fwidth(cell))));
+		COLOR.rgb+=vec3(.09,.12,.14)*ring*fade;
+	}
 }
