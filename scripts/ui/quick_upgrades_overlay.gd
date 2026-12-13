@@ -19,7 +19,9 @@ const SLOT_ICONS := {
 }
 const INK := RacingStyle.TEXT
 const SUBTLE := RacingStyle.MUTED
-const ORANGE := RacingStyle.ACCENT
+const ORANGE := Color("#ff293e")
+const UPGRADE_EDGE := Color("#77818b")
+const UPGRADE_PANEL := Color("#101317")
 var economy: Ownership
 var vehicle: VehicleController2D
 var launch_button: Button
@@ -27,6 +29,7 @@ var overlay: Control
 var frame: Panel
 var car_preview: TextureRect
 var car_name: Label
+var header_car_name: Label
 var feedback: Label
 var slot_buttons: Dictionary = {}
 var slot_bars: Dictionary = {}
@@ -71,7 +74,7 @@ func _ready() -> void:
 	add_child(overlay)
 	var dimmer := ColorRect.new()
 	dimmer.name = "WorldDimmer"
-	dimmer.color = Color(0.01,0.02,0.025,0.34)
+	dimmer.color = Color(0.01,0.02,0.025,0.63)
 	dimmer.set_anchors_preset(Control.PRESET_FULL_RECT)
 	dimmer.mouse_filter = Control.MOUSE_FILTER_STOP
 	overlay.add_child(dimmer)
@@ -80,7 +83,7 @@ func _ready() -> void:
 	frame.size = DESIGN
 	frame.mouse_filter = Control.MOUSE_FILTER_STOP
 	frame.add_theme_stylebox_override("panel", _panel_style(
-		Color(0.07,0.08,0.10,0.95), RacingStyle.EDGE, 1, 6))
+		Color(0.035,0.045,0.055,0.98), UPGRADE_EDGE, 1, 2))
 	overlay.add_child(frame)
 	_build_layout()
 	overlay.visible = false
@@ -129,6 +132,22 @@ func _label(parent: Node, value: String, font_size: int, color: Color,
 
 func _style_button(node: Button, selected: bool) -> void:
 	RacingStyle.button(node,selected,node.get_theme_font_size("font_size"))
+	var normal := _panel_style(Color("#361217") if selected else UPGRADE_PANEL,ORANGE if selected else UPGRADE_EDGE,2 if selected else 1,2)
+	normal.set_content_margin_all(6)
+	if selected:
+		normal.shadow_color = Color(1.0,0.06,0.12,0.38)
+		normal.shadow_size = 7
+	var hover := normal.duplicate() as StyleBoxFlat
+	hover.bg_color = Color("#48171e")
+	hover.border_color = ORANGE
+	var pressed := hover.duplicate() as StyleBoxFlat
+	pressed.bg_color = Color("#671c25")
+	var focus := _panel_style(Color.TRANSPARENT,ORANGE,2,2)
+	focus.draw_center = false
+	node.add_theme_stylebox_override("normal",normal)
+	node.add_theme_stylebox_override("hover",hover)
+	node.add_theme_stylebox_override("pressed",pressed)
+	node.add_theme_stylebox_override("focus",focus)
 	# Multi-line part descriptions retain their existing wrapping/width.
 	node.clip_text=false
 
@@ -153,14 +172,14 @@ func _part_icon(slot: String) -> Texture2D:
 		"turbo": '<path d="M46 12q24 0 30 18l-2 15-14-4q2 22-18 31Q12 79 7 50 3 23 28 15z" fill="url(#steel)"/><path d="M60 16h19v20H62z" fill="url(#metal)"/><ellipse cx="80" cy="26" rx="5" ry="10" fill="#2a3842"/><circle cx="36" cy="44" r="25" fill="url(#dark)"/><circle cx="36" cy="44" r="20" fill="url(#steel)"/><g fill="#405360"><path d="M36 26q9 9 2 17l-2 1-4-15z" transform="rotate(0 36 44)"/><path d="M36 26q9 9 2 17l-2 1-4-15z" transform="rotate(40 36 44)"/><path d="M36 26q9 9 2 17l-2 1-4-15z" transform="rotate(80 36 44)"/><path d="M36 26q9 9 2 17l-2 1-4-15z" transform="rotate(120 36 44)"/><path d="M36 26q9 9 2 17l-2 1-4-15z" transform="rotate(160 36 44)"/><path d="M36 26q9 9 2 17l-2 1-4-15z" transform="rotate(200 36 44)"/><path d="M36 26q9 9 2 17l-2 1-4-15z" transform="rotate(240 36 44)"/><path d="M36 26q9 9 2 17l-2 1-4-15z" transform="rotate(280 36 44)"/><path d="M36 26q9 9 2 17l-2 1-4-15z" transform="rotate(320 36 44)"/></g><circle cx="36" cy="44" r="5" fill="url(#metal)"/><path d="M16 62q11 10 24 6" stroke="#e5edf2" fill="none" stroke-width="2"/>',
 		"transmission": '<path d="M8 27l18-10 22 8 12 12 19 5v9l-19 8-13 12-22 1L8 62z" fill="url(#metal)"/><ellipse cx="17" cy="44" rx="12" ry="22" fill="url(#steel)"/><ellipse cx="16" cy="44" rx="8" ry="15" fill="#25343f"/><path d="M29 22l-4 45m15-42l-4 41m14-33l-4 27m13-21l-3 17" fill="none" stroke="#d6e0e6" stroke-width="4"/><path d="M27 34l20 5 8 9-10 10-19 3" fill="none" stroke="#485865" stroke-width="3"/><rect x="76" y="43" width="8" height="7" rx="1" fill="url(#steel)"/>',
 		"tires": '<ellipse cx="49" cy="44" rx="30" ry="34" fill="url(#dark)"/><path d="M48 10L35 12Q6 18 7 46q0 27 28 31l14 1z" fill="url(#dark)"/><ellipse cx="49" cy="44" rx="25" ry="29" fill="#151e26"/><ellipse cx="49" cy="44" rx="19" ry="22" fill="url(#steel)"/><ellipse cx="49" cy="44" rx="15" ry="18" fill="#26343e"/><g stroke="#b6c6ce" stroke-width="4"><path d="M49 44l-2-18m2 18 5-17" transform="rotate(0 49 44)"/><path d="M49 44l-2-18m2 18 5-17" transform="rotate(72 49 44)"/><path d="M49 44l-2-18m2 18 5-17" transform="rotate(144 49 44)"/><path d="M49 44l-2-18m2 18 5-17" transform="rotate(216 49 44)"/><path d="M49 44l-2-18m2 18 5-17" transform="rotate(288 49 44)"/></g><ellipse cx="49" cy="44" rx="5" ry="6" fill="url(#metal)"/><path d="M18 23l9 4M12 35l11 3M12 48l10 3M16 61l9 2M24 70l7 1" stroke="#70818a" stroke-width="3"/>',
-		"suspension": '<g transform="rotate(23 44 44)"><path d="M36 8h16v12H36zm-3 62h22v10H33z" fill="url(#steel)"/><path d="M44 15v59" stroke="#cbd6da" stroke-width="10"/><rect x="35" y="40" width="18" height="34" rx="3" fill="url(#metal)"/><path d="M28 22q16-8 32 0L28 31q16 5 32 0L28 41q16 5 32 0L28 51q16 5 32 0L28 61q16 5 32 0" fill="none" stroke="#7d491f" stroke-width="8"/><path d="M28 22q16-8 32 0L28 31q16 5 32 0L28 41q16 5 32 0L28 51q16 5 32 0L28 61q16 5 32 0" fill="none" stroke="url(#gold)" stroke-width="5" stroke-linecap="round"/></g>',
+		"suspension": '<g transform="rotate(23 44 44)"><path d="M36 8h16v12H36zm-3 62h22v10H33z" fill="url(#steel)"/><path d="M44 15v59" stroke="#cbd6da" stroke-width="10"/><rect x="35" y="40" width="18" height="34" rx="3" fill="url(#metal)"/><path d="M28 22q16-8 32 0L28 31q16 5 32 0L28 41q16 5 32 0L28 51q16 5 32 0L28 61q16 5 32 0" fill="none" stroke="#751c26" stroke-width="8"/><path d="M28 22q16-8 32 0L28 31q16 5 32 0L28 41q16 5 32 0L28 51q16 5 32 0L28 61q16 5 32 0" fill="none" stroke="url(#gold)" stroke-width="5" stroke-linecap="round"/></g>',
 		"nitrous": '<g transform="rotate(24 44 44)"><rect x="27" y="19" width="35" height="62" rx="16" fill="url(#blue)"/><path d="M38 19V8h13v11M36 8h20" stroke="#b9c9d3" stroke-width="4" fill="none"/><path d="M55 8h8v6h-8" fill="url(#gold)"/><path d="M32 29v37" stroke="#90d0ed" stroke-width="3" stroke-linecap="round"/><rect x="30" y="40" width="29" height="21" rx="2" fill="#e3ecf0"/><path d="M46 42l-9 9h8l-4 8 11-12h-8z" fill="#28638b"/><path d="M28 70h33" stroke="#193f5e" stroke-width="4"/></g>',
-		"chassis": '<path d="M20 10h48l12 19-11 49H19L8 29zM20 10l49 68M68 10L19 78M12 32h64M15 57h58" fill="none" stroke="url(#steel)" stroke-width="5" stroke-linejoin="round"/><path d="M20 10h48M19 78h50" stroke="#e6a95d" stroke-width="4"/>',
+		"chassis": '<path d="M20 10h48l12 19-11 49H19L8 29zM20 10l49 68M68 10L19 78M12 32h64M15 57h58" fill="none" stroke="url(#steel)" stroke-width="5" stroke-linejoin="round"/><path d="M20 10h48M19 78h50" stroke="#ff3948" stroke-width="4"/>',
 		"bumpers": '<path d="M8 30q36-17 72 0l-5 27-14 10H27L13 57z" fill="url(#steel)"/><path d="M19 39h50l-7 16H26z" fill="#2a414e"/><path d="M10 31q34-14 68 0M18 58h10m32 0h10" stroke="#d3e4eb" stroke-width="4" fill="none"/>',
 		"protection": '<path d="M44 8l31 12v23q0 23-31 38Q13 66 13 43V20z" fill="url(#metal)"/><path d="M44 19l20 8v16q0 15-20 26Q24 58 24 43V27z" fill="#c4d8e0"/><path d="M33 43l8 8 15-19" fill="none" stroke="#416b80" stroke-width="5" stroke-linecap="round"/>',
 		"cargo": '<rect x="9" y="24" width="70" height="49" rx="6" fill="url(#metal)"/><path d="M30 24V14h28v10M9 43h70" fill="none" stroke="#ccdde4" stroke-width="4"/><path d="M23 35h8v19h-8zm34 0h8v19h-8z" fill="#e8ae61"/><path d="M17 63h54" stroke="#526b79" stroke-width="3"/>'
 	}
-	var svg := '<svg xmlns="http://www.w3.org/2000/svg" width="176" height="176" viewBox="0 0 88 88"><defs><linearGradient id="steel" x2=".8" y2="1"><stop stop-color="#eff5f8"/><stop offset=".42" stop-color="#8da4b3"/><stop offset=".7" stop-color="#d1dce3"/><stop offset="1" stop-color="#4a5d6b"/></linearGradient><linearGradient id="metal" x2="1" y2="1"><stop stop-color="#adbfca"/><stop offset=".55" stop-color="#5e7686"/><stop offset="1" stop-color="#2d414f"/></linearGradient><linearGradient id="dark" x2="1" y2="1"><stop stop-color="#556571"/><stop offset=".55" stop-color="#242f38"/><stop offset="1" stop-color="#111920"/></linearGradient><linearGradient id="gold" x2="0" y2="1"><stop stop-color="#ffe0a1"/><stop offset="1" stop-color="#c27a31"/></linearGradient><linearGradient id="blue" x2="1" y2="0"><stop stop-color="#173e60"/><stop offset=".4" stop-color="#70b8df"/><stop offset=".75" stop-color="#346eaa"/><stop offset="1" stop-color="#163a57"/></linearGradient></defs><ellipse cx="44" cy="78" rx="32" ry="5" fill="#000" opacity=".25"/><g stroke="#18232a" stroke-width="1.5" stroke-linejoin="round">'+str(shapes.get(slot,shapes["engine"]))+'</g></svg>'
+	var svg := '<svg xmlns="http://www.w3.org/2000/svg" width="176" height="176" viewBox="0 0 88 88"><defs><linearGradient id="steel" x2=".8" y2="1"><stop stop-color="#eff5f8"/><stop offset=".42" stop-color="#8da4b3"/><stop offset=".7" stop-color="#d1dce3"/><stop offset="1" stop-color="#4a5d6b"/></linearGradient><linearGradient id="metal" x2="1" y2="1"><stop stop-color="#adbfca"/><stop offset=".55" stop-color="#5e7686"/><stop offset="1" stop-color="#2d414f"/></linearGradient><linearGradient id="dark" x2="1" y2="1"><stop stop-color="#556571"/><stop offset=".55" stop-color="#242f38"/><stop offset="1" stop-color="#111920"/></linearGradient><linearGradient id="gold" x2="0" y2="1"><stop stop-color="#ffb0b5"/><stop offset="1" stop-color="#c92337"/></linearGradient><linearGradient id="blue" x2="1" y2="0"><stop stop-color="#173e60"/><stop offset=".4" stop-color="#70b8df"/><stop offset=".75" stop-color="#346eaa"/><stop offset="1" stop-color="#163a57"/></linearGradient></defs><ellipse cx="44" cy="78" rx="32" ry="5" fill="#000" opacity=".25"/><g stroke="#18232a" stroke-width="1.5" stroke-linejoin="round">'+str(shapes.get(slot,shapes["engine"]))+'</g></svg>'
 	var image := Image.new()
 	if image.load_svg_from_string(svg) != OK:
 		return null
@@ -269,48 +288,65 @@ func _part_tile(button: Button, template: Dictionary, state: String, _detail: St
 	_fit_tile_text.call_deferred(button)
 
 
+func _accent_line(parent: Control, points: PackedVector2Array, color: Color, width: float = 1.0) -> void:
+	var line := Line2D.new()
+	line.points = points
+	line.default_color = color
+	line.width = width
+	line.antialiased = true
+	parent.add_child(line)
+
+
 func _build_layout() -> void:
-	_label(frame,"╱╱  UPGRADES",31,INK,Vector2(38,24),Vector2(295,50))
-	_label(frame,"BLACK MARKET",12,ORANGE,Vector2(342,10),Vector2(540,20))
+	_accent_line(frame,PackedVector2Array([Vector2(0,55),Vector2(0,18),Vector2(18,0),Vector2(240,0)]),ORANGE,2.0)
+	_accent_line(frame,PackedVector2Array([Vector2(940,660),Vector2(1162,660),Vector2(1180,642),Vector2(1180,605)]),ORANGE,2.0)
+	_label(frame,"///",35,ORANGE,Vector2(38,19),Vector2(68,40))
+	_label(frame,"UPGRADES",31,INK,Vector2(105,16),Vector2(310,42))
+	_label(frame,"VEHICLE MODIFICATION SYSTEM",11,SUBTLE,Vector2(107,54),Vector2(340,20))
+	header_car_name = _center_label(frame,"CURRENT VEHICLE",16,INK,Vector2(465,23),Vector2(420,38))
+	_make_button(frame,"CLOSE  ✕",Vector2(1014,23),Vector2(128,38),close_menu)
+	_label(frame,"BLACK MARKET",11,ORANGE,Vector2(39,77),Vector2(200,18))
 	for i in Parts.BLACK_MARKET_SLOTS.size():
 		var slot: String = Parts.BLACK_MARKET_SLOTS[i]
-		var market_button := _make_button(frame,slot.to_upper(),Vector2(342+i*160,32),Vector2(150,38),_open_slot.bind(slot))
+		var market_button := _make_button(frame,slot.to_upper(),Vector2(39+i*279,98),Vector2(266,38),_open_slot.bind(slot))
 		market_button.name = "BlackMarket_"+slot
-		market_button.add_theme_font_size_override("font_size",12)
+		market_button.add_theme_font_size_override("font_size",14)
 		market_button.icon = _part_icon(slot)
 		market_button.add_theme_constant_override("icon_max_width",24)
-	_make_button(frame,"CLOSE  ✕",Vector2(1014,28),Vector2(128,38),close_menu)
-	var divider := ColorRect.new()
-	divider.position = Vector2(35,91)
-	divider.size = Vector2(1110,1)
-	divider.color = Color(0.61,0.67,0.67,0.20)
-	frame.add_child(divider)
+	_accent_line(frame,PackedVector2Array([Vector2(35,146),Vector2(1145,146)]),Color("#333b43"))
+	for side in 2:
+		var arc := PackedVector2Array()
+		var center := Vector2(590,350)
+		for step in 33:
+			var angle := deg_to_rad(145.0+70.0*float(step)/32.0) if side == 0 else deg_to_rad(-35.0+70.0*float(step)/32.0)
+			arc.append(center+Vector2(cos(angle)*139.0,sin(angle)*164.0))
+		_accent_line(frame,arc,Color("#d91c32"),2.0)
 	for index in 3:
-		var row_y := 120.0 + float(index)*150.0
+		var row_y := 166.0 + float(index)*133.0
 		for side in 2:
-			var from_x := 294.0 if side == 0 else 886.0
-			var to_x := 470.0 if side == 0 else 710.0
+			var from_x := 380.0 if side == 0 else 800.0
+			var to_x := 490.0 if side == 0 else 690.0
+			var offset := 0.0 if index == 1 else (13.0 if index == 0 else -13.0)
 			var link := Line2D.new()
 			link.name = "PartConnector_%d_%d" % [side,index]
-			link.points = PackedVector2Array([
-				Vector2(from_x,row_y+71.0),
-				Vector2(437.0 if side == 0 else 743.0,row_y+71.0),
-				Vector2(to_x,row_y+71.0)
-			])
-			link.default_color = Color(0.72,0.79,0.78,0.62)
-			link.width = 2.0
+			link.points = PackedVector2Array([Vector2(from_x,row_y+53),Vector2(430 if side==0 else 750,row_y+53),Vector2(450 if side==0 else 730,row_y+53+offset),Vector2(to_x,row_y+53+offset)])
+			link.default_color = Color("#b5bec7")
+			link.width = 1.5
+			link.antialiased = true
 			frame.add_child(link)
 			var dot := Panel.new()
-			dot.position = Vector2(to_x-5.0,row_y+66.0)
-			dot.size = Vector2(10,10)
-			dot.add_theme_stylebox_override("panel",_panel_style(
-				ORANGE,Color(1,0.84,0.56),1,10))
+			dot.position = Vector2(to_x-4,row_y+49+offset)
+			dot.size = Vector2(8,8)
+			var dot_style := _panel_style(ORANGE,Color.WHITE,1,8)
+			dot_style.shadow_color = Color(1,0.05,0.12,0.65)
+			dot_style.shadow_size = 5
+			dot.add_theme_stylebox_override("panel",dot_style)
 			dot.mouse_filter = Control.MOUSE_FILTER_IGNORE
 			frame.add_child(dot)
 	car_preview = TextureRect.new()
 	car_preview.name = "EquippedCarPreview"
-	car_preview.position = Vector2(467,115)
-	car_preview.size = Vector2(246,424)
+	car_preview.position = Vector2(493,151)
+	car_preview.size = Vector2(194,400)
 	car_preview.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	car_preview.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	car_preview.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -319,26 +355,33 @@ func _build_layout() -> void:
 		var slot := str(QUICK_SLOTS[i])
 		var side := 0 if i < 3 else 1
 		var row := i if side == 0 else i-3
-		var x := 148.0 if side == 0 else 886.0
-		var y := 120.0+float(row)*150.0
-		var slot_button := _make_button(frame,"",
-			Vector2(x,y),Vector2(142,142),_open_slot.bind(slot))
+		var x := 38.0 if side == 0 else 800.0
+		var y := 166.0+float(row)*133.0
+		var slot_button := _make_button(frame,"",Vector2(x,y),Vector2(342,108),_open_slot.bind(slot))
 		slot_button.name = "QuickSlot_"+slot.capitalize()
 		slot_button.alignment = HORIZONTAL_ALIGNMENT_LEFT
 		slot_button.add_theme_font_size_override("font_size",16)
 		slot_button.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 		slot_buttons[slot] = slot_button
-		_tile_icon(slot_button,slot,Vector2(49,8),44)
-		_center_label(slot_button,str(SLOT_NAMES[slot]),13,INK,Vector2(5,54),Vector2(132,20))
-		var caption:=_center_label(slot_button,"STOCK",11,SUBTLE,Vector2(5,77),Vector2(132,49))
-		caption.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
-		caption.clip_text=false
-		caption.text_overrun_behavior=TextServer.OVERRUN_NO_TRIMMING
-		slot_captions[slot]=caption
+		_tile_icon(slot_button,slot,Vector2(11,8),92)
+		_label(slot_button,str(SLOT_NAMES[slot]),19,INK,Vector2(116,16),Vector2(202,30))
+		var badge_panel := Panel.new()
+		badge_panel.position = Vector2(113,49)
+		badge_panel.size = Vector2(195,43)
+		badge_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		badge_panel.add_theme_stylebox_override("panel",_panel_style(Color("#25282d"),Color("#424850"),1,3))
+		slot_button.add_child(badge_panel)
+		var caption := _center_label(slot_button,"STOCK",12,SUBTLE,Vector2(118,50),Vector2(185,40))
+		caption.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		caption.clip_text = false
+		caption.text_overrun_behavior = TextServer.OVERRUN_NO_TRIMMING
+		slot_captions[slot] = caption
+		_center_label(slot_button,"›",26,INK,Vector2(311,25),Vector2(25,42))
+		_label(slot_button,"///",16,ORANGE,Vector2(303,87),Vector2(37,18))
 		var bar := ColorRect.new()
 		bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		bar.position = Vector2(8,132)
-		bar.size = Vector2(0,4)
+		bar.position = Vector2(116,99)
+		bar.size = Vector2(0,3)
 		bar.color = ORANGE
 		slot_button.add_child(bar)
 		slot_bars[slot] = bar
@@ -354,18 +397,10 @@ func _build_layout() -> void:
 		if row < 2:
 			left.focus_neighbor_bottom = left.get_path_to(slot_buttons[QUICK_SLOTS[row+1]])
 			right.focus_neighbor_bottom = right.get_path_to(slot_buttons[QUICK_SLOTS[row+4]])
-	car_name = _label(frame,"CURRENT VEHICLE",15,INK,
-		Vector2(415,536),Vector2(350,36))
-	car_name.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	var separator := ColorRect.new()
-	separator.position = Vector2(35,584)
-	separator.size = Vector2(1110,1)
-	separator.color = Color(0.61,0.67,0.67,0.23)
-	frame.add_child(separator)
-	feedback = _label(frame,"SELECT A SLOT TO SWAP INSTALLED PARTS",
-		12,SUBTLE,Vector2(48,600),Vector2(750,43))
-	_make_button(frame,"ESC / U  CLOSE",Vector2(955,604),
-		Vector2(186,37),close_menu)
+	car_name = _center_label(frame,"CURRENT VEHICLE",16,INK,Vector2(415,552),Vector2(350,32))
+	_accent_line(frame,PackedVector2Array([Vector2(35,594),Vector2(1145,594)]),UPGRADE_EDGE)
+	feedback = _label(frame,"SELECT A SLOT TO SWAP INSTALLED PARTS",12,SUBTLE,Vector2(48,605),Vector2(860,43))
+	_make_button(frame,"ESC / U  CLOSE",Vector2(955,607),Vector2(186,37),close_menu)
 	_build_picker()
 
 
@@ -375,7 +410,7 @@ func _build_picker() -> void:
 	picker.position = Vector2(316,99)
 	picker.size = Vector2(550,480)
 	picker.add_theme_stylebox_override("panel",_panel_style(
-		RacingStyle.PANEL,ORANGE,2,6))
+		UPGRADE_PANEL,ORANGE,2,6))
 	frame.add_child(picker)
 	picker_title = _label(picker,"EQUIPPED PARTS",21,INK,
 		Vector2(24,15),Vector2(415,41))
@@ -406,7 +441,7 @@ func _build_comparison_panel() -> void:
 	comparison_panel.name = "PerformanceComparison"
 	comparison_panel.position = Vector2(-282,0)
 	comparison_panel.size = Vector2(270,520)
-	comparison_panel.add_theme_stylebox_override("panel",_panel_style(RacingStyle.PANEL,ORANGE,1,6))
+	comparison_panel.add_theme_stylebox_override("panel",_panel_style(UPGRADE_PANEL,ORANGE,1,6))
 	picker.add_child(comparison_panel)
 	comparison_title = _label(comparison_panel,"COMPARE PART",16,INK,Vector2(12,10),Vector2(246,40))
 	comparison_stats = RichTextLabel.new()
@@ -434,7 +469,7 @@ func _build_comparison_panel() -> void:
 			graph.default_color=color
 			comparison_panel.add_child(graph)
 			comparison_graphs.append(graph)
-	_label(comparison_panel,"GRAY: CURRENT   ORANGE: PART",10,SUBTLE,Vector2(12,447),Vector2(246,20))
+	_label(comparison_panel,"GRAY: CURRENT   RED: PART",10,SUBTLE,Vector2(12,447),Vector2(246,20))
 	duplicate_sell = _make_button(comparison_panel,"SELL SPARE",Vector2(12,483),Vector2(246,32),_sell_previewed_duplicate)
 	duplicate_sell.disabled=true
 
@@ -616,6 +651,11 @@ func refresh() -> void:
 		_load_car_preview()
 	car_name.text = "%s   /   CAR LV %d" % [
 		str(entry.get("display_name","CAR")).to_upper(),economy.active_car_level()]
+	header_car_name.text = car_name.text
+	for market_slot in Parts.BLACK_MARKET_SLOTS:
+		var market_button := frame.get_node_or_null("BlackMarket_"+str(market_slot)) as Button
+		if is_instance_valid(market_button):
+			_style_button(market_button,selected_slot==market_slot and picker.visible)
 	for slot in QUICK_SLOTS:
 		var part := _part_in_slot(slot)
 		var caption := "STOCK" if part.is_empty() else str(part.get("name","UPGRADE"))
