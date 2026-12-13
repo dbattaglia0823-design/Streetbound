@@ -32,8 +32,8 @@ func run() -> void:
 		and fl.position.x < fr.position.x and rl.position.x < rr.position.x,
 		[fl.position, fr.position, rl.position, rr.position])
 	var size: Vector2 = rig.tire_size
-	check("smaller_wheel_size_reasonable", size.x >= 4.0 and size.x <= 10.0
-		and size.y >= 12.0 and size.y <= 21.0, size)
+	check("smaller_wheel_size_reasonable", size.x >= 4.0 and size.x <= 16.0
+		and size.y >= 12.0 and size.y <= 28.0, size)
 	var profile: VehicleAppearanceProfile = rig.appearance
 	var bounds: Rect2 = rig.visible_bounds
 	var original_width: float = clampf(bounds.size.x * profile.tire_width_ratio,
@@ -41,7 +41,7 @@ func run() -> void:
 		maxf(profile.minimum_tire_px.x, profile.maximum_tire_px.x))
 	check("tire_width_is_calibrated_smaller_than_original",
 		is_equal_approx(size.x, original_width * rig.visual_tire_width_scale) and
-		rig.visual_tire_width_scale <= 0.62 and size.x < original_width,
+		rig.visual_tire_width_scale >= 0.85 and size.x <= original_width,
 		[size.x, original_width])
 	var original_length: float = clampf(bounds.size.y *
 		profile.tire_length_ratio,
@@ -50,7 +50,7 @@ func run() -> void:
 	check("tire_length_is_reduced_for_all_models",
 		is_equal_approx(size.y,
 			original_length * rig.visual_tire_length_scale) and
-		rig.visual_tire_length_scale <= 0.80,
+		rig.visual_tire_length_scale <= 0.90,
 		[size.y, original_length])
 	var left_edge_anchor := bounds.position.x + bounds.size.x * profile.front_left_uv.x
 	var right_edge_anchor := bounds.position.x + bounds.size.x * profile.front_right_uv.x
@@ -59,6 +59,13 @@ func run() -> void:
 		[fl.position.x, fr.position.x, left_edge_anchor, right_edge_anchor])
 	check("visual_wheels_have_no_colliders",
 		not (fl is CollisionObject2D) and not (rl is CollisionObject2D))
+	var stock_width: float=fl.get("tire_size").x
+	car.config.tire_tread_style="drag"
+	rig.refresh_tread()
+	check("drag_slicks_wider",fl.get("tread_style")=="drag" and fl.get("tire_size").x>stock_width)
+	car.config.tire_tread_style="street"
+	rig.refresh_tread()
+	check("stock_tread_restored",fl.get("tread_style")=="street" and is_equal_approx(fl.get("tire_size").x,stock_width))
 	var car_heading: float = car.rotation
 	var shape: Shape2D = car.get_node("CollisionShape2D").shape
 

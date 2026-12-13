@@ -116,7 +116,7 @@ func run() -> void:
 		[rr.position, fr.position])
 	check("four_wheels_reused_on_swap", rig.get_child_count() == 4)
 	check("small_car_tires_scale_with_silhouette",
-		compact_width > 5.0 and compact_width < 7.4, compact_width)
+		compact_width > 7.0 and compact_width < 12.0, compact_width)
 	check("small_car_tires_are_shorter_than_unscaled_profile",
 		rig.tire_size.y < compact_bounds.size.y * compact.tire_length_ratio and
 		rig.tire_size.y >= 10.0, rig.tire_size)

@@ -225,7 +225,14 @@ static func summary(template: Dictionary) -> String:
 static func apply_to_config(config: VehicleConfig, parts: Array[Dictionary]) -> void:
 	# Always apply to a *fresh catalog baseline*, never to an already tuned
 	# config. Repeated UI refreshes and equip actions must not stack bonuses.
+	config.tire_tread_style="street"
 	for part in parts:
+		if str(part.get("slot",""))=="tires":
+			match str(part.get("specialty","")).to_lower():
+				"drag":config.tire_tread_style="drag"
+				"grip":config.tire_tread_style="grip"
+				"drift":config.tire_tread_style="drift"
+				"all-round":config.tire_tread_style="allround"
 		var mods: Dictionary = part.get("modifiers",{})
 		for raw_key in mods:
 			var key := str(raw_key)

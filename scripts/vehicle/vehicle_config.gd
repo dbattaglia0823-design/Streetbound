@@ -63,6 +63,8 @@ enum Drivetrain { FWD, RWD, AWD }
 ## This is a gameplay calibration parameter, not a factory measurement.
 @export_range(0.25, 1.1, 0.01) var center_of_gravity_height_m: float = 0.52
 @export var tire_grip: float = 1.15
+## Artwork only; no effect on tire dynamics.
+@export var tire_tread_style: String = "street"
 ## Additional asphalt-only traction for launches; fades out by ~100 km/h.
 ## Drag compounds can improve drive grip without adding cornering grip.
 @export var launch_grip_bonus: float = 0.0

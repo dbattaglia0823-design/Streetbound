@@ -15,8 +15,8 @@ const AppearanceProfile = preload("res://scripts/vehicle/vehicle_appearance_prof
 @export var tire_size := Vector2(6.0, 16.5)
 # Narrow only the rendered tread, and move both wheel rows toward the body.
 # These are visual measurements: vehicle grip, steering and collision remain untouched.
-@export_range(0.40, 1.0, 0.01) var visual_tire_width_scale := 0.60
-@export_range(0.50, 1.0, 0.01) var visual_tire_length_scale := 0.78
+@export_range(0.40, 1.0, 0.01) var visual_tire_width_scale := 0.90
+@export_range(0.50, 1.0, 0.01) var visual_tire_length_scale := 0.84
 @export_range(0.65, 1.0, 0.01) var visual_track_scale := 0.88
 # Extra rear-only inset to keep the back tires under the rear fenders.
 @export_range(0.80, 1.0, 0.01) var rear_track_inset := 0.94
@@ -37,6 +37,7 @@ var rear_right: Node2D
 var visible_bounds := Rect2()
 var _center := Vector2.ZERO
 var _fitted := false
+var _tread_style := ""
 var _anchors: Array[Vector2] = []
 var _base_points: Array[Vector2] = []
 var curb_heights := PackedFloat32Array([0.0,0.0,0.0,0.0])
@@ -179,6 +180,19 @@ func _sync_wheels() -> void:
 		wheels[i].rotation = 0.0
 		wheels[i].scale = Vector2.ONE
 		wheels[i].queue_redraw()
+	_tread_style=""
+	refresh_tread()
+
+
+func refresh_tread() -> void:
+	var style := vehicle.config.tire_tread_style if is_instance_valid(vehicle) and vehicle.config!=null else "street"
+	if style==_tread_style or not is_instance_valid(front_left):return
+	_tread_style=style
+	var width_factor := 1.18 if style=="drag" else 1.08 if style=="drift" else 1.04 if style=="grip" else 1.0
+	for wheel in [front_left,front_right,rear_left,rear_right]:
+		wheel.set("tire_size",Vector2(tire_size.x*width_factor,tire_size.y))
+		wheel.set("tread_style",style)
+		wheel.queue_redraw()
 
 
 ## Stable tyre ground-contact anchors, before the purely visual curb rise.
@@ -213,6 +227,7 @@ func _make_wheel(wheel_name: String, wheel_side: int) -> Node2D:
 func _process(delta: float) -> void:
 	if not is_instance_valid(vehicle) or not is_instance_valid(front_left):
 		return
+	refresh_tread()
 	var dt := minf(delta, 0.05)
 	if dt <= 0.0:
 		return
