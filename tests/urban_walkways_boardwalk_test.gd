@@ -32,10 +32,13 @@ func run() -> void:
 		is_equal_approx(left[1].y, straight[1].y) and is_equal_approx(right[1].y, straight[1].y),
 		[left[1],right[1]])
 	check("configured_width_and_disable",is_equal_approx(Walkways.width_px({"sidewalk_width_m":6.0}),120.0) and Walkways.width_px({"sidewalk_width_m":0.0})==0.0)
-	for surface in ["DIRT","GRAVEL","dirt","gravel"]:
+	for surface in ["DIRT","GRAVEL","SAND","dirt","gravel","sand"]:
 		var loose: Dictionary={"surface":surface,"kind":"local","sidewalk_width_m":6.0,"lanes":2}
 		check("loose_surface_has_no_automatic_walkway_"+surface,Walkways.width_px(loose)==0.0 and Roads.marking_plan(loose,200.0).is_empty())
 		check("editor_loose_surface_has_no_walkway_"+surface,preload("res://scripts/dev/native_world_editor_gizmos.gd").draft_sidewalk_width(loose)==0.0)
+	for surface in ["DIRT","GRAVEL","SAND"]:
+		check("loose_shoulder_has_distinct_material_"+surface,Roads.shoulder_color(surface).a==1.0 and Roads.shoulder_color(surface)!=Roads.pavement_color(surface))
+	check("sand_and_dirt_have_distinct_road_contact",MorrowCoast.road_contact("SAND").name=="SAND" and MorrowCoast.road_contact("DIRT").name=="DIRT")
 	var wider := Walkways.urban_sidewalk_center(straight,200.0,1.0,120.0)
 	check("wider_sidewalk_offsets_outward",wider[1].x>right[1].x and is_equal_approx(wider[1].x,159.0))
 	var curve := PackedVector2Array([

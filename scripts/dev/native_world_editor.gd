@@ -245,6 +245,8 @@ var _updating_inspector:=false
 var layer_flags: Dictionary={"terrain":true,"roads":true,"scenery":true,"markers":true,"grid":false}
 var _landmark_visibility: Dictionary={}
 var _space_pan:=false
+const ROAD_PRESETS := ["city","highway","street","track","alley","onramp","railway","country","mountain","concrete","gravel","dirt","sand"]
+var road_preset: OptionButton
 var road_surface: OptionButton
 var road_width: SpinBox
 var road_sidewalk_width: SpinBox
@@ -730,6 +732,7 @@ func _update_context_panels() -> void:
 			if option==road_class:value=_display_road_class(value)
 			for i in option.item_count:
 				if str(option.get_item_metadata(i))==value:option.select(i);break
+		_select_road_option(road_preset,_road_preset_for(road))
 		_setting_controls=false
 	if bool(context.terrain) and record.get("category","")=="regions" and tool_name!="draw_terrain":
 		_setting_controls=true
@@ -1434,7 +1437,7 @@ func _bulk_fields() -> void:
 
 func _bulk_hint() -> void:
 	var field:=_option_value(bulk_property)
-	var examples: Dictionary={"width":"6–160 metres","lanes":"1–6","roadClass":"city / highway / street / track / alley / onramp / railway","surface":"asphalt / concrete / gravel / dirt / track","elevation":"Road layer -2 to +2; region height in metres","markings":"true / false","roadFacing":"true / false","barrier":"true / false","biome":"grass / forest / rock / mountain / beach / lake / ocean / farmland / city / desert","scale":"0.2–5","scaleX":"0.2–5","scaleY":"0.2–5","rotation":"Degrees"}
+	var examples: Dictionary={"width":"6–160 metres","lanes":"1–6","roadClass":"city / highway / street / track / alley / onramp / railway","surface":"asphalt / concrete / gravel / dirt / sand / track","elevation":"Road layer -2 to +2; region height in metres","markings":"true / false","roadFacing":"true / false","barrier":"true / false","biome":"grass / forest / rock / mountain / beach / lake / ocean / farmland / city / desert","scale":"0.2–5","scaleX":"0.2–5","scaleY":"0.2–5","rotation":"Degrees"}
 	bulk_value.placeholder_text=str(examples.get(field,"Value"))
 	bulk_value.text=""
 
@@ -2849,7 +2852,6 @@ func _option_value(option: OptionButton) -> String:
 
 func _display_road_class(value: String) -> String:
 	if value=="service":return "street"
-	if value in ["country","mountain"]:return "city"
 	return value
 
 func _select_road_option(control: OptionButton,value: String) -> void:
@@ -2864,10 +2866,45 @@ func _change_road_traffic(enabled: bool) -> void:
 		_notice("Ambient traffic enabled on this road." if enabled else "Ambient traffic disabled on this road.")
 
 
+static func road_preset_settings(preset: String) -> Dictionary:
+	match preset:
+		"gravel","dirt","sand":return {"roadClass":"country","surface":preset}
+		"concrete":return {"roadClass":"city","surface":"concrete"}
+		"track":return {"roadClass":"track","surface":"track"}
+		"railway":return {"roadClass":"railway","surface":"gravel"}
+	return {"roadClass":preset,"surface":"asphalt"}
+
+func _road_preset_for(road: Dictionary) -> String:
+	var kind:=_display_road_class(str(road.get("roadClass","city")))
+	var surface:=str(road.get("surface","asphalt"))
+	if kind=="railway":return "railway"
+	if surface in ["gravel","dirt","sand","concrete"]:return surface
+	if surface=="track":return "track"
+	return kind if kind in ROAD_PRESETS else "city"
+
+func _label_road_presets(picker: OptionButton) -> void:
+	var labels: Dictionary={"city":"City / asphalt","highway":"Highway","street":"Street / service","track":"Race track","alley":"Alleyway","onramp":"On-ramp / off-ramp","railway":"Railway","country":"Country / asphalt","mountain":"Mountain / asphalt","concrete":"Concrete road","gravel":"Gravel road","dirt":"Dirt road","sand":"Sand road"}
+	for i in picker.item_count:
+		picker.set_item_text(i,str(labels.get(str(picker.get_item_metadata(i)),picker.get_item_text(i))))
+
+func _change_road_preset(index: int) -> void:
+	if _setting_controls or _updating_inspector:return
+	var preset:=str(road_preset.get_item_metadata(index))
+	var settings:=road_preset_settings(preset)
+	_setting_controls=true
+	_select_road_option(road_class,str(settings.roadClass))
+	_select_road_option(road_surface,str(settings.surface))
+	_setting_controls=false
+	_change_road_type(index)
+	if is_instance_valid(gizmos):
+		gizmos.pending_road_surface=_option_value(road_surface)
+		gizmos.pending_road_class=_option_value(road_class)
+		gizmos.queue_redraw()
+
 func _change_inspector_road_type(index: int) -> void:
 	if _updating_inspector or _setting_controls:return
-	road_class.select(index)
-	_change_road_type(index)
+	_select_road_option(road_preset,str(inspector_road_type.get_item_metadata(index)))
+	_change_road_preset(road_preset.selected)
 
 func _change_road_type(_index: int) -> void:
 	if _setting_controls:return
@@ -2912,7 +2949,7 @@ func _change_road_surface(_index: int) -> void:
 		_select_road_option(road_surface,"gravel")
 		return
 	if surface=="track":_select_road_option(road_class,"track")
-	elif _option_value(road_class)=="track" and surface in ["gravel","dirt"]:
+	elif _option_value(road_class)=="track" and surface in ["gravel","dirt","sand"]:
 		_select_road_option(road_class,"city")
 	_commit_road_type_and_surface()
 
@@ -3170,11 +3207,11 @@ func _refresh_inspector() -> void:
 	if inspector_road_type_fields.visible:
 		var kind:=str(record.item.get("roadClass","city"))
 		var surface:=str(record.item.get("surface","asphalt"))
-		var default_traffic:=kind in ["city","country","mountain","highway","onramp"] and surface not in ["track","gravel","dirt"]
+		var default_traffic:=kind in ["city","country","mountain","highway","onramp"] and surface not in ["track","gravel","dirt","sand"]
 		inspector_traffic_enabled.set_pressed_no_signal(kind!="railway" and bool(record.item.get("trafficEnabled",default_traffic)))
 		inspector_traffic_enabled.disabled=_editing_locked() or kind=="railway"
 		if surface=="track":kind="track"
-		_select_road_option(inspector_road_type,_display_road_class(kind))
+		_select_road_option(inspector_road_type,_road_preset_for(record.item))
 		_select_road_option(inspector_junction_start,str(record.item.get("junctionStart","auto")))
 		_select_road_option(inspector_junction_end,str(record.item.get("junctionEnd","auto")))
 		_select_road_option(inspector_junction_style,str(record.item.get("junctionStyle","rounded")))

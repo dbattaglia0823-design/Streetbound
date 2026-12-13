@@ -91,7 +91,7 @@ PALETTES = {
     "lake": "82b5b5", "city": "a7ada8", "desert": "d2bb91",
     "farmland": "b4bd8a", "dirt": "795b3d", "asphalt": "737776",
 }
-LOOSE = {"DIRT", "GRAVEL"}
+LOOSE = {"DIRT", "GRAVEL", "SAND"}
 
 
 def length(a, b):
@@ -575,7 +575,7 @@ def apply_edits(roads, nodes, terrain, pois, spawn, props, filename=EDIT_PATH,
         if klass != KIND_TO_CLASS.get(road["kind"]) and not (klass == "street" and KIND_TO_CLASS.get(road["kind"]) == "service"):
             road["kind"] = CLASS_TO_KIND.get(klass, road["kind"])
         surf = str(entry.get("surface", road["surface"].lower())).upper()
-        if surf not in {"ASPHALT", "CONCRETE", "TRACK", "DIRT", "GRAVEL"}:
+        if surf not in {"ASPHALT", "CONCRETE", "TRACK", "DIRT", "GRAVEL", "SAND"}:
             raise ValueError("Unknown road surface " + surf)
         if road["kind"] == "onramp" and (surf not in {"ASPHALT","CONCRETE"} or lanes not in (1,2)):
             raise ValueError("Ramp must be paved and have one or two lanes")
@@ -583,7 +583,7 @@ def apply_edits(roads, nodes, terrain, pois, spawn, props, filename=EDIT_PATH,
             surf = "GRAVEL"
         elif surf == "TRACK":
             road["kind"] = "track"
-        road["surface"] = "ASPHALT" if surf in {"ASPHALT", "CONCRETE", "TRACK"} else surf
+        road["surface"] = "ASPHALT" if surf == "TRACK" else surf
     for name, pos in proposed_nodes.items():
         nodes[name] = tuple(pos)
     for road in roads:
@@ -594,7 +594,7 @@ def apply_edits(roads, nodes, terrain, pois, spawn, props, filename=EDIT_PATH,
         entry = numbered[index]
         new_points = points(entry["points"], width, height)
         surf = str(entry.get("surface", "asphalt")).upper()
-        if surf not in {"ASPHALT", "CONCRETE", "TRACK", "DIRT", "GRAVEL"}:
+        if surf not in {"ASPHALT", "CONCRETE", "TRACK", "DIRT", "GRAVEL", "SAND"}:
             raise ValueError("Unknown new-road surface " + surf)
         kind = CLASS_TO_KIND.get(str(entry.get("roadClass", "city")), "local")
         road_width = entry.get("width", 9.0)
@@ -629,7 +629,7 @@ def apply_edits(roads, nodes, terrain, pois, spawn, props, filename=EDIT_PATH,
         roads.append(dict(id=index, name=str(entry.get("name", "Editor Road"))[:80],
                           start=endpoint_names[0], end=endpoint_names[1],
                           kind=kind, width=round(float(road_width) / width_scale, 9),
-                          surface="ASPHALT" if surf in {"ASPHALT", "CONCRETE", "TRACK"} else surf,
+                          surface="ASPHALT" if surf == "TRACK" else surf,
                           grade=0, anchors=new_points, points=[],
                           lanes=int(entry.get("lanes", 2))))
         for key in ("junctionStart","junctionEnd"):

@@ -38,21 +38,42 @@ const PAINT_WHITE := Color("#eeeae0")
 const PREVIEW_PAVEMENT := Color("#454e54")
 const GRAVEL_PAVEMENT := Color("#929496")
 const DIRT_PAVEMENT := Color("#8b6946")
+const SAND_PAVEMENT := Color("#d1b77e")
+const LOOSE_SHOULDER_PX := 30.0
 
 static func pavement_color(surface: String, preview: bool=false) -> Color:
 	match surface.to_upper():
 		"GRAVEL":return GRAVEL_PAVEMENT
 		"DIRT":return DIRT_PAVEMENT
+		"SAND":return SAND_PAVEMENT
+		"CONCRETE":return Color("#b9b8ae")
 	return PREVIEW_PAVEMENT if preview else Color("#58656c")
+
+## Dedicated palette markers let the same procedural grain shade both
+## the compacted driving surface and its softer contrasting edge.
+static func shoulder_color(surface: String) -> Color:
+	match surface.to_upper():
+		"GRAVEL":return Color("#707274")
+		"DIRT":return Color("#705235")
+		"SAND":return Color("#b59a65")
+	return Color.TRANSPARENT
+
+static func draw_loose_shoulder(canvas: CanvasItem,path: PackedVector2Array,width: float,surface: String) -> void:
+	if path.size()<2:return
+	var color:=shoulder_color(surface)
+	if color.a>0.0:canvas.draw_polyline(path,color,width+LOOSE_SHOULDER_PX*2.0,true)
+
+static func _junction_material(surface: String,shoulder: bool) -> Color:
+	return shoulder_color(surface) if shoulder else pavement_color(surface)
 
 ## Shared material fill for both gameplay and editor junctions. In a
 ## two-arm mixed-surface join, split the actual junction polygon between
 ## the mouths instead of laying asphalt across the loose road.
-static func junction_pavement(canvas: CanvasItem,polygon: PackedVector2Array,junction: Dictionary,roads: Dictionary,origin: Vector2=Vector2.ZERO) -> void:
+static func junction_pavement(canvas: CanvasItem,polygon: PackedVector2Array,junction: Dictionary,roads: Dictionary,origin: Vector2=Vector2.ZERO,shoulder: bool=false) -> void:
 	if polygon.size()<3:return
 	var arms: Array=junction.get("approaches",[])
 	if arms.is_empty():
-		canvas.draw_colored_polygon(polygon,pavement_color("ASPHALT"))
+		if not shoulder:canvas.draw_colored_polygon(polygon,pavement_color("ASPHALT"))
 		return
 	var first: Dictionary=roads.get(int(arms[0].road),{})
 	var surface:=str(first.get("surface","ASPHALT")).to_upper()
@@ -62,29 +83,43 @@ static func junction_pavement(canvas: CanvasItem,polygon: PackedVector2Array,jun
 			if not Walkways.is_loose(road):
 				surface=str(road.get("surface","ASPHALT")).to_upper()
 				break
-	canvas.draw_colored_polygon(polygon,pavement_color(surface))
-	if arms.size()!=2:return
+	var fill:=_junction_material(surface,shoulder)
+	if arms.size()!=2:
+		if fill.a>0.0:canvas.draw_colored_polygon(polygon,fill)
+		return
 	var second: Dictionary=roads.get(int(arms[1].road),{})
 	var other:=str(second.get("surface","ASPHALT")).to_upper()
-	if pavement_color(surface)==pavement_color(other):return
+	var other_fill:=_junction_material(other,shoulder)
+	if fill==other_fill:
+		if fill.a>0.0:canvas.draw_colored_polygon(polygon,fill)
+		return
 	var a: Vector2=(Vector2(float(arms[0].p[0]),float(arms[0].p[1]))-origin)*PPM
 	var b: Vector2=(Vector2(float(arms[1].p[0]),float(arms[1].p[1]))-origin)*PPM
-	if a.distance_squared_to(b)<.01:return
+	if a.distance_squared_to(b)<.01:
+		if fill.a>0.0:canvas.draw_colored_polygon(polygon,fill)
+		return
 	var along: Vector2=(b-a).normalized()
 	var across: Vector2=along.orthogonal()
 	var middle: Vector2=(a+b)*.5
 	var reach:=1.0
 	for p in polygon:reach=maxf(reach,p.distance_to(middle)+2.0)
 	var half:=PackedVector2Array([middle-across*reach,middle+across*reach,middle+across*reach+along*reach,middle-across*reach+along*reach])
-	for patch in Geometry2D.intersect_polygons(polygon,half):
-		if patch.size()>=3:canvas.draw_colored_polygon(patch,pavement_color(other))
+	if not shoulder:
+		canvas.draw_colored_polygon(polygon,fill)
+	elif fill.a>0.0:
+		var first_half:=PackedVector2Array([middle+across*reach,middle-across*reach,middle-across*reach-along*reach,middle+across*reach-along*reach])
+		for patch in Geometry2D.intersect_polygons(polygon,first_half):
+			if patch.size()>=3:canvas.draw_colored_polygon(patch,fill)
+	if other_fill.a>0.0:
+		for patch in Geometry2D.intersect_polygons(polygon,half):
+			if patch.size()>=3:canvas.draw_colored_polygon(patch,other_fill)
 
 ## Metric paint plan from the actual directional lane layout.
 static func marking_plan(road: Dictionary, width_px: float, include_edges: bool = true) -> Array[Dictionary]:
 	var result: Array[Dictionary] = []
 	var kind := str(road.get("kind",road.get("roadClass","local")))
 	var surface := str(road.get("surface","ASPHALT")).to_upper()
-	if TrackKerbs.is_track(road) or surface in ["GRAVEL","DIRT"] or kind in ["alley","driveway","street","service","track","railway"] or not bool(road.get("markings",true)):
+	if TrackKerbs.is_track(road) or surface in ["GRAVEL","DIRT","SAND"] or kind in ["alley","driveway","street","service","track","railway"] or not bool(road.get("markings",true)):
 		return result
 	var data := {"kind":kind,"lanes":int(road.get("lanes",2)),"width":width_px/PPM}
 	var layout := Lanes.layout(data)
@@ -163,7 +198,7 @@ static func wear_stations(start: float, length: float, spacing: float = 480.0) -
 
 func _road_wear(path: PackedVector2Array, road: Dictionary, width: float, station: float) -> void:
 	# Race circuits stay pristine; gravel is already given its own aggregate.
-	if str(road.surface) in ["GRAVEL","DIRT"] or str(road.kind) == "track" or width < 140.0:
+	if str(road.surface) in ["GRAVEL","DIRT","SAND"] or str(road.kind) == "track" or width < 140.0:
 		return
 	var passed := station
 	for i in range(1, path.size()):
@@ -427,7 +462,10 @@ func _roads(stage: int, batches: Array[Dictionary]) -> void:
 		var urban: bool = layer == 0 and not open_cut and r.kind in ["local", "arterial"] and not TrackKerbs.is_track(r) and not Walkways.is_loose(r)
 		var gravel: bool = Walkways.is_loose(r)
 		if stage == 0:
-			if gravel and layer==0 and not open_cut:continue
+			if gravel and layer==0 and not open_cut:
+				for section in Clip.parts(path,float(batch.phase),r.get("bend_gaps",[])):
+					draw_loose_shoulder(self,section.path,width,str(r.surface))
+				continue
 			if Elevation.is_open_cut(r):
 				# Excavated ground is absent; the wider foundation is the
 				# exposed trench floor, not a painted-over terrain region.
@@ -581,7 +619,7 @@ func _street_surface_details(path: PackedVector2Array, road: Dictionary, width: 
 ## Extra road-relative storytelling, drawn under final paint and only in
 ## marking-clipped spans. Small, low-contrast, visual-only surface details.
 func _finish_decals(path: PackedVector2Array,road: Dictionary,width: float,station: float) -> void:
-	if path.size()<2 or width<120.0 or str(road.surface) in ["GRAVEL","DIRT"] or str(road.kind) in ["track","onramp"] or road.has("elevation"):return
+	if path.size()<2 or width<120.0 or str(road.surface) in ["GRAVEL","DIRT","SAND"] or str(road.kind) in ["track","onramp"] or road.has("elevation"):return
 	var passed:=station
 	for i in range(1,path.size()):
 		var a:=path[i-1];var b:=path[i]
@@ -617,7 +655,7 @@ func _paint(path: PackedVector2Array,r: Dictionary,width: float,station: float) 
 	if Walkways.is_loose(r) or r.kind=="alley":return
 	if not miniature_detail:_finish_decals(path,r,width,station)
 	var urban: bool = r.kind in ["local","arterial"]
-	var gravel: bool = r.surface in ["GRAVEL","DIRT"]
+	var gravel: bool = r.surface in ["GRAVEL","DIRT","SAND"]
 	if urban and not miniature_detail:
 		_paver_joints(path,width,station)
 		_street_surface_details(path,r,width,station)
@@ -641,7 +679,14 @@ func _junction_sidewalk_foundations() -> void:
 		var has_loose:=false
 		for road_id in j.get("roads",[]):
 			if Walkways.is_loose(world.data.roads[int(road_id)]):has_loose=true;break
-		if has_loose:continue
+		if has_loose:
+			var approach_roads: Dictionary={}
+			for id in j.roads:approach_roads[int(id)]=world.data.roads[int(id)]
+			var polygon:=PackedVector2Array()
+			for p in j.polygon:polygon.append(point(p))
+			for outline in Geometry2D.offset_polygon(polygon,LOOSE_SHOULDER_PX,Geometry2D.JOIN_ROUND):
+				junction_pavement(self,outline,j,approach_roads,origin_m,true)
+			continue
 		if bool(j.get("continuous_bend",false)) and j.approaches.size()==2:
 			var main: Dictionary=world.data.roads[int(j.approaches[0].road)]
 			var other: Dictionary=world.data.roads[int(j.approaches[1].road)]

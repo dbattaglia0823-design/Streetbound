@@ -2272,7 +2272,7 @@ func bulk_properties(ids: Array[String],category: String,patch: Dictionary) -> b
 		count+=1
 		for key in patch:entry[key]=patch[key]
 		if category=="roads":
-			if str(entry.roadClass) not in ["city","highway","country","mountain","service","street","track","alley","onramp","railway"] or str(entry.surface) not in ["asphalt","concrete","gravel","dirt","track"] or float(entry.width)<6 or float(entry.width)>160 or int(entry.lanes)<1 or int(entry.lanes)>6:
+			if str(entry.roadClass) not in ["city","highway","country","mountain","service","street","track","alley","onramp","railway"] or str(entry.surface) not in ["asphalt","concrete","gravel","dirt","track","sand"] or float(entry.width)<6 or float(entry.width)>160 or int(entry.lanes)<1 or int(entry.lanes)>6:
 				last_error="Invalid road type, surface, width or lanes."
 				return false
 			if entry.roadClass=="onramp":

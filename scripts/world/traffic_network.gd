@@ -124,7 +124,7 @@ static func ambient_allowed(road: Dictionary) -> bool:
 	var kind:=str(road.get("kind","local"))
 	if kind=="railway":return false
 	if road.has("traffic_enabled"):return bool(road.traffic_enabled)
-	return SPEEDS.has(kind) and kind!="alley" and str(road.get("surface","ASPHALT")) not in ["GRAVEL","DIRT"]
+	return SPEEDS.has(kind) and kind!="alley" and str(road.get("surface","ASPHALT")) not in ["GRAVEL","DIRT","SAND"]
 
 ## Ambient traffic excludes alleys by default. Player navigation and police routes may use them.
 func build(data: Dictionary, for_navigation: bool=false, for_police: bool=false) -> void:
@@ -189,7 +189,7 @@ func build(data: Dictionary, for_navigation: bool=false, for_police: bool=false)
 			if not ambient_allowed(road):continue
 		else:
 			if not SPEEDS.has(kind) and not (for_navigation and kind in ["driveway","track","gravel"]):continue
-			if not for_navigation and str(road.get("surface","ASPHALT")) in ["GRAVEL","DIRT"]:continue
+			if not for_navigation and str(road.get("surface","ASPHALT")) in ["GRAVEL","DIRT","SAND"]:continue
 		var raw: Array = road.points
 		if raw.size()<2:
 			continue

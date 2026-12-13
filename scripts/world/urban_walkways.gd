@@ -11,7 +11,7 @@ const DEFAULT_WIDTH_M := SIDEWALK_WIDTH_PX / 20.0
 const MAX_WIDTH_M := 8.0
 
 static func is_loose(road: Dictionary) -> bool:
-	return str(road.get("surface","ASPHALT")).to_upper() in ["DIRT","GRAVEL"]
+	return str(road.get("surface","ASPHALT")).to_upper() in ["DIRT","GRAVEL","SAND"]
 
 static func width_px(road: Dictionary) -> float:
 	if is_loose(road):return 0.0

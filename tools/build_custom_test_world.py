@@ -248,7 +248,7 @@ def make_archive(doc):
         road_points = path_of(anchors)
         kind = CLASS_TO_KIND.get(item.get("roadClass","city"),"local")
         surface = str(item.get("surface","asphalt")).upper()
-        if surface not in ("ASPHALT","CONCRETE","TRACK","GRAVEL","DIRT"):
+        if surface not in ("ASPHALT","CONCRETE","TRACK","GRAVEL","DIRT","SAND"):
             raise ValueError("Unknown road surface")
         if kind == "onramp" and (surface not in ("ASPHALT","CONCRETE") or item.get("lanes",2) not in (1,2)):
             raise ValueError("Ramp must be paved and have one or two lanes")
@@ -264,7 +264,7 @@ def make_archive(doc):
             raise ValueError("Invalid road dimensions")
         roads.append(dict(id=index,name=str(item.get("name","Editor Road"))[:80],
             start=names[0],end=names[1],kind=kind,grade=0,
-            lanes=lanes,width=road_width,surface=surface if surface in ("GRAVEL","DIRT") else "ASPHALT",
+            lanes=lanes,width=road_width,surface=surface if surface in ("CONCRETE","GRAVEL","DIRT","SAND") else "ASPHALT",
             anchors=anchors,points=road_points))
         for key in ("junctionStart","junctionEnd"):
             if item.get(key,"auto") not in ("auto","intersection","merge","square"):

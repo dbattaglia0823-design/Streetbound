@@ -86,7 +86,15 @@ func run() -> void:
 	var added: Dictionary=session.road_at_id(editor.source_id)
 	check("finish_creates_curved_road_with_chosen_settings",not added.is_empty() and added.points.size()==3 and is_equal_approx(added.width,14))
 	check("inspector_tracks_newly_created_road",editor.details.text.contains(str(added.id)))
-	editor._choose_tool("move_prop");editor.road_lanes.value=4
+	editor._choose_tool("move_prop")
+	check("combined_road_selector_replaces_independent_controls",editor.road_preset.visible and not editor.road_surface.visible and not editor.road_class.visible)
+	editor._select_road_option(editor.road_preset,"sand")
+	editor.road_preset.item_selected.emit(editor.road_preset.selected)
+	var sand: Dictionary=session.road_at_id(str(added.id))
+	check("sand_preset_changes_class_and_surface_together",sand.surface=="sand" and sand.roadClass=="country" and sand.points==added.points and is_equal_approx(float(sand.width),float(added.width)))
+	editor._undo()
+	check("road_preset_conversion_is_one_undo_step",session.road_at_id(str(added.id)).surface==added.surface and session.road_at_id(str(added.id)).roadClass==added.roadClass)
+	editor.road_lanes.value=4
 	refreshed=await wait_for_traffic(editor)
 	var lanes_on_new_road:=0
 	if refreshed:

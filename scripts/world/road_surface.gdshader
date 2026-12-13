@@ -23,7 +23,7 @@ void vertex() {
 void fragment() {
 	vec3 asphalt=vec3(0.345098,0.396078,0.423529);
 	float paved=1.0-smoothstep(0.008,0.026,distance(COLOR.rgb,asphalt));
-	float concrete=1.0-smoothstep(.006,.016,distance(COLOR.rgb,vec3(215.0,212.0,201.0)/255.0));
+	float concrete=max(1.0-smoothstep(.006,.016,distance(COLOR.rgb,vec3(215.0,212.0,201.0)/255.0)),1.0-smoothstep(.006,.016,distance(COLOR.rgb,vec3(185.0,184.0,174.0)/255.0)));
 	// Texture data is centered on 128/255; preserve paint and base palette.
 	float toolkit_delta=0.0;
 	if (toolkit_detail_strength > 0.0 && max(paved,concrete) > .01) {
@@ -35,10 +35,18 @@ void fragment() {
 		toolkit_delta=detail*zoom_fade*toolkit_detail_strength*road_detail;
 	}
 	float gravel=1.0-smoothstep(0.008,0.026,distance(COLOR.rgb,vec3(146.0,148.0,150.0)/255.0));
-	float dirt=1.0-smoothstep(0.008,0.026,distance(COLOR.rgb,vec3(0.54510,0.41176,0.27451)));
+	float dirt=1.0-smoothstep(0.008,0.026,distance(COLOR.rgb,vec3(139.0,105.0,70.0)/255.0));
+	float sand=1.0-smoothstep(.008,.026,distance(COLOR.rgb,vec3(209.0,183.0,126.0)/255.0));
+	float gravel_edge=1.0-smoothstep(.008,.026,distance(COLOR.rgb,vec3(112.0,114.0,116.0)/255.0));
+	float dirt_edge=1.0-smoothstep(.008,.026,distance(COLOR.rgb,vec3(112.0,82.0,53.0)/255.0));
+	float sand_edge=1.0-smoothstep(.008,.026,distance(COLOR.rgb,vec3(181.0,154.0,101.0)/255.0));
+	gravel=max(gravel,gravel_edge);
+	dirt=max(dirt,dirt_edge);
+	sand=max(sand,sand_edge);
+	float loose_mask=max(sand,max(gravel,dirt));
 	// Sidewalks, paint, concrete, walls and props need no asphalt noise.
 	// Branch before all grain/hash work; preserve original asphalt output.
-	if (max(paved,max(gravel,dirt)) > 0.0) {
+	if (max(paved,loose_mask) > 0.0) {
 	// Reuse the original three noise samples; no extra texture reads or
 	// surface nodes are required. Mip-scale fade avoids shimmer on zoom-out.
 	float fine=grain(world_pixel*.29);
@@ -60,7 +68,7 @@ void fragment() {
 	COLOR.rgb-=vec3(.075,.090,.095)*paved;
 	float gravel_variation=(loose-.5)*.048+(broad-.5)*.018;
 	COLOR.rgb+=(asphalt_variation+gravel_variation*gravel)*road_detail;
-	if(max(gravel,dirt)>.01){
+	if(loose_mask>.01){
 		vec2 grid=world_pixel*.23;
 		vec2 index=floor(grid);
 		vec2 center=vec2(hash21(index+vec2(7,31)),hash21(index+vec2(41,5)))*.62+.19;
@@ -72,14 +80,21 @@ void fragment() {
 		vec3 aggregate_color=mix(vec3(.44,.45,.46),vec3(.61,.62,.63),broad);
 		aggregate_color+=(stone*.24-shadow*.13)*visible*step(.13,hash21(index));
 		aggregate_color+=(loose-.5)*.035;
-		vec3 soil=vec3(.49,.36,.23)+(broad-.5)*.10+(loose-.5)*.04;
-		COLOR.rgb=mix(COLOR.rgb,mix(aggregate_color,soil,dirt),clamp(max(gravel,dirt)*road_detail,0.0,1.0));
+		// Muted, compact soil: soften broad light spots and use fine grain.
+		vec3 soil=vec3(.47,.33,.205)+(broad-.5)*.033+(loose-.5)*.023+(fine-.5)*.027*anti_alias;
+		soil-=vec3(.10,.075,.045)*dirt_edge;
+		aggregate_color-=vec3(.105)*gravel_edge;
+		float ripple=sin(world_pixel.x*.085+world_pixel.y*.044+broad*2.6)*.014*anti_alias;
+		vec3 sand_color=vec3(.76,.65,.43)+(broad-.5)*.045+(fine-.5)*.038*anti_alias+ripple;
+		sand_color-=vec3(.11,.095,.065)*sand_edge;
+		vec3 material=mix(mix(aggregate_color,soil,dirt),sand_color,sand);
+		COLOR.rgb=mix(COLOR.rgb,material,clamp(loose_mask*road_detail,0.0,1.0));
 	}
 	}
 	COLOR.rgb += vec3(toolkit_delta);
 	// Film and irregular standing water on road material only. Paint is
 	// intentionally left readable. No screen copy or extra render pass.
-	float wet_mask=max(max(paved,concrete),max(gravel*.25,dirt*.38));
+	float wet_mask=max(max(paved,concrete),max(sand*.18,max(gravel*.25,dirt*.38)));
 	if (surface_wetness>.005 && wet_mask>.005) {
 		float film=surface_wetness*wet_mask;
 		float patch=grain(world_pixel*vec2(.016,.031))*.65+grain(world_pixel*.007)*.35;

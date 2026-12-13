@@ -983,7 +983,7 @@ func elevation_at(position_px: Vector2, active_road: int, height_m: float) -> Di
 		nearest = score
 		fallback = {"road":road_id,"height_m":grade_height,"gradient":direction*slope,
 			"road_layer":Elevation.layer_for_height(grade_height),"is_mouth":is_mouth,
-			"name":str(road.surface),"grip":.75 if str(road.surface)=="GRAVEL" else 1.0}
+			"name":str(road_contact(str(road.surface)).name),"grip":float(road_contact(str(road.surface)).grip)}
 	if not fallback.is_empty():
 		return fallback
 	if layer != 0:
@@ -1085,6 +1085,30 @@ func _terrain_candidates(point: Vector2) -> PackedInt32Array:
 	_terrain_cell_candidates[cell]=indices
 	return indices
 
+static func road_contact(surface: String) -> Dictionary:
+	match surface.to_upper():
+		"GRAVEL":return {"name":"GRAVEL","grip":.75}
+		"DIRT":return {"name":"DIRT","grip":.62}
+		"SAND":return {"name":"SAND","grip":.60}
+	return {"name":"ASPHALT","grip":1.0}
+
+func _junction_contact(junction: Dictionary,at_m: Vector2) -> Dictionary:
+	var arms: Array=junction.get("approaches",[])
+	if arms.size()==2:
+		var a: Dictionary=arms[0]
+		var b: Dictionary=arms[1]
+		var pa:=Vector2(float(a.p[0]),float(a.p[1]))
+		var pb:=Vector2(float(b.p[0]),float(b.p[1]))
+		var chosen: Dictionary=a if at_m.distance_squared_to(pa)<=at_m.distance_squared_to(pb) else b
+		return road_contact(str(data.roads[int(chosen.road)].surface))
+	var contact: Dictionary={"name":"ASPHALT","grip":1.0}
+	var first:=true
+	for arm in arms:
+		var candidate:=road_contact(str(data.roads[int(arm.road)].surface))
+		if candidate.name=="ASPHALT":return candidate
+		if first:contact=candidate;first=false
+	return contact
+
 func surface_at(position_px: Vector2) -> Dictionary:
 	surface_queries += 1
 	var point := position_px/PPM
@@ -1110,12 +1134,13 @@ func surface_at(position_px: Vector2) -> Dictionary:
 	for index in _junction_grid.get(key,[]):
 		var j: Dictionary = data.junctions[index]
 		if int(j.get("road_layer",0)) == 0 and Geometry2D.is_point_in_polygon(point,_junction_polygons[index]):
-			return {"name":"ASPHALT","grip":1.0}
+			return _junction_contact(j,point)
 	# Check ALL indexed road strips before assigning sidewalk or gravel grip.
 	# Otherwise an adjacent sidewalk can win simply because its segment was
 	# indexed earlier, even when the contact point is on full-width asphalt.
 	var on_sidewalk := false
-	var on_gravel := false
+	var loose_contact: Dictionary={}
+	var nearest_loose:=INF
 	for index in data.surface_index.get(key,[]):
 		segment_tests += 1
 		var segment: Dictionary = data.segments[int(index)]
@@ -1127,18 +1152,18 @@ func surface_at(position_px: Vector2) -> Dictionary:
 		var distance_sq := Geometry2D.get_closest_point_to_segment(point,a,b).distance_squared_to(point)
 		var road_radius := float(r.width) * 0.5
 		if distance_sq <= road_radius * road_radius:
-			if str(r.surface) == "GRAVEL":
-				on_gravel = true
-			else:
-				return {"name":"ASPHALT","grip":1.0}
+			var contact:=road_contact(str(r.surface))
+			if contact.name=="ASPHALT":return contact
+			if distance_sq<nearest_loose:
+				nearest_loose=distance_sq
+				loose_contact=contact
 		# Urban sidewalks remain drivable, but are lower-priority than an
 		# overlapping full-grip road and must not mask widened lanes.
-		if r.kind in ["local", "arterial"]:
+		if r.kind in ["local", "arterial"] and not WalkwayDimensions.is_loose(r):
 			var walk_radius := road_radius + WalkwayDimensions.width_px(r) / PPM
 			if distance_sq <= walk_radius * walk_radius:
 				on_sidewalk = true
-	if on_gravel:
-		return {"name":"GRAVEL","grip":0.75}
+	if not loose_contact.is_empty():return loose_contact
 	if on_sidewalk:
 		return {"name":"ASPHALT","grip":0.93}
 	var chunk_key := "%d,%d" % [floori(point.x/chunk_m),floori(point.y/chunk_m)]

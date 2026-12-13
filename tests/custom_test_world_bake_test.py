@@ -147,6 +147,15 @@ class CustomTestWorldBaker(unittest.TestCase):
         archive=make_archive(doc)
         self.assertFalse(any(set(j['roads'])=={0,1} for j in archive['junctions']))
 
+    def test_loose_surfaces_and_concrete_survive_bake(self):
+        for surface in ("gravel","dirt","sand","concrete"):
+            with self.subTest(surface=surface):
+                doc=source()
+                doc["roads"][0]["surface"]=surface
+                archive=make_archive(doc)
+                self.assertEqual(archive["roads"][0]["surface"],surface.upper())
+                self.assertTrue(any(s["road"]==0 for s in archive["segments"]))
+
     def test_road_sidewalk_width_survives_bake(self):
         doc=source()
         doc['roads'][0]['sidewalkWidth']=7.5

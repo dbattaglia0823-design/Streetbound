@@ -133,7 +133,7 @@ def ramp_merge(roads, arms):
         raise ValueError('On-ramp end must join the interior of one through road')
     ramp=ramps[0]
     main=[a for a in arms if a is not ramp]
-    if any(roads[a['road']]['kind'] not in ('highway','arterial','rural','local') or roads[a['road']]['surface'] in ('GRAVEL','DIRT') for a in main):
+    if any(roads[a['road']]['kind'] not in ('highway','arterial','rural','local') or roads[a['road']]['surface'] in ('GRAVEL','DIRT','SAND') for a in main):
         raise ValueError('On-ramp needs a paved through road')
     if sum(main[0]['direction'][k]*main[1]['direction'][k] for k in (0,1))>-.85:
         raise ValueError('On-ramp needs two opposing through-road approaches')
@@ -292,7 +292,7 @@ def build_junctions(roads,nodes,segments,grid,allow_footprint_joins=False):
                     # do not join parallel roads merely because shoulders touch.
                     q=[seg['a'][k]+t*(seg['b'][k]-seg['a'][k]) for k in (0,1)]
                     if gap>min(4.0,min(road['width'],other['width'])*.25) or min(distance(q,other['points'][0]),distance(q,other['points'][-1]))>.12:continue
-                if (road['surface'] in ('DIRT','GRAVEL')) != (other['surface'] in ('DIRT','GRAVEL')):continue
+                if (road['surface'] in ('DIRT','GRAVEL','SAND')) != (other['surface'] in ('DIRT','GRAVEL','SAND')):continue
                 if gap>road['width']*.5+other['width']*.5:continue
                 q=[seg['a'][k]+t*(seg['b'][k]-seg['a'][k]) for k in (0,1)]
                 if join_layer(seg['road'],q)!=layer:continue
@@ -362,7 +362,7 @@ def build_junctions(roads,nodes,segments,grid,allow_footprint_joins=False):
         continuous_bend=(not track_access and end_join and len(arms)==2 and -.9995<=dot<=.45 and not minor and not merge and not square and e['layer']==0
             and all(flat_surface(roads[a['road']]) for a in arms)
             and (all(roads[a['road']]['surface'] in ('ASPHALT','CONCRETE') for a in arms)
-                 or (roads[arms[0]['road']]['surface']==roads[arms[1]['road']]['surface'] and roads[arms[0]['road']]['surface'] in ('DIRT','GRAVEL')))
+                 or (roads[arms[0]['road']]['surface']==roads[arms[1]['road']]['surface'] and roads[arms[0]['road']]['surface'] in ('DIRT','GRAVEL','SAND')))
             and roads[arms[0]['road']]['lanes']==roads[arms[1]['road']]['lanes']
             and abs(arms[0]['width']-arms[1]['width'])<.1
             and min(a['available'] for a in arms)>=max(a['width'] for a in arms)*1.15)
