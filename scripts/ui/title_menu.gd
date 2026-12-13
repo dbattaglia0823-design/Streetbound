@@ -9,7 +9,11 @@ const ArchivePreparation=preload("res://scripts/world/world_archive_preparation.
 const PauseMenuScript = preload("res://scripts/ui/pause_menu.gd")
 const AmbientAudio = preload("res://scripts/audio/ambient_audio.gd")
 const RacingStyle = preload("res://scripts/ui/racing_menu_style.gd")
-const BackgroundTexture = preload("res://assets/ui/title_neon_city.svg")
+const BackgroundTexture = preload("res://assets/ui/title_rainy_intersection.svg")
+const WeatherArt=preload("res://scripts/ui/title_weather_art.gd")
+const FEATURED_START:=Vector2(907.5,215.0)
+const FEATURED_ANGLE:=-122.0
+const LAUNCH_SECONDS:=1.35
 const FeaturedCar = preload("res://assets/Vehicles/McLaren/570S.png")
 
 const DESIGN_SIZE := Vector2(1600.0, 900.0)
@@ -42,6 +46,9 @@ var _scene_request_pending:=false
 var _launch_mode: String=""
 var _loading_label: Label
 var _launch_started:=0
+var featured: TextureRect
+var weather_art: Control
+var launch_fade: ColorRect
 
 func _ready() -> void:
 	name = "StreetboundMainMenu"
@@ -94,7 +101,7 @@ func _build_background() -> void:
 	background.name = "MenuBackground"
 	background.texture = BackgroundTexture
 	background.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	background.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
+	background.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	background.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	background.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(background)
@@ -108,22 +115,27 @@ func _build_shell() -> void:
 
 	# The same existing top-down car asset is featured in the title art.
 	# It remains decorative; only the buttons respond to input.
-	var featured := TextureRect.new()
+	weather_art=WeatherArt.new()
+	weather_art.name="MenuWeatherArt"
+	weather_art.size=DESIGN_SIZE
+	shell.add_child(weather_art)
+	featured = TextureRect.new()
 	featured.name = "FeaturedVehicle"
 	featured.texture = FeaturedCar
 	featured.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	featured.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-	featured.position = Vector2(930, 220)
+	featured.position = FEATURED_START
 	featured.size = Vector2(425, 480)
 	featured.pivot_offset = featured.size * 0.5
-	featured.rotation_degrees = -43.0
+	featured.rotation_degrees = FEATURED_ANGLE
 	featured.modulate = Color(1, 0.93, 0.87, 0.93)
 	featured.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	shell.add_child(featured)
+	weather_art.featured=featured
 
 	var left_scrim := ColorRect.new()
 	left_scrim.name = "LeftMenuScrim"
-	left_scrim.color = Color(0.025, 0.03, 0.045, 0.80)
+	left_scrim.color = Color(0.025, 0.03, 0.045, 0.53)
 	left_scrim.position = Vector2.ZERO
 	left_scrim.size = Vector2(685, 900)
 	left_scrim.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -530,12 +542,23 @@ func _start_game(mode: String) -> void:
 	if _launch_thread!=null:return
 	_launch_mode=mode
 	_launch_started=Time.get_ticks_msec()
+	launch_fade=ColorRect.new()
+	launch_fade.name="LaunchFade"
+	launch_fade.color=Color(0.015,0.02,0.027,0.0)
+	launch_fade.mouse_filter=Control.MOUSE_FILTER_IGNORE
+	add_child(launch_fade)
+	launch_fade.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	for button in actions.values():button.disabled=true
 	_loading_label=Label.new()
 	_loading_label.text="Preparing world geometry…"
-	_loading_label.position=Vector2(30,30)
-	_loading_label.add_theme_font_size_override("font_size",24)
+	_loading_label.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
+	_loading_label.mouse_filter=Control.MOUSE_FILTER_IGNORE
+	_loading_label.add_theme_font_size_override("font_size",20)
 	add_child(_loading_label)
+	_loading_label.set_anchors_and_offsets_preset(Control.PRESET_CENTER_BOTTOM)
+	_loading_label.offset_left=-280;_loading_label.offset_right=280
+	_loading_label.offset_top=-72;_loading_label.offset_bottom=-30
+	_loading_label.modulate.a=0.0
 	var selected: Dictionary=WorldPublication.current()
 	var path: String=str(selected.archive)
 	_launch_thread=Thread.new()
@@ -557,9 +580,24 @@ static func _read_archive(path: String) -> Dictionary:
 		geometry=ArchivePreparation.prepare(parsed)
 	return {"path":path,"sha":hasher.finish().hex_encode(),"data":parsed,"geometry":geometry}
 
+## Move the independent sprite along the open eastbound lane, not through
+## the menu panel. Resource loading starts at the same time as the animation.
+func _update_launch_art(progress: float) -> void:
+	var t:=clampf(progress,0.0,1.0)
+	var drive:=clampf((t-.10)/.90,0.0,1.0)
+	var heading:=Vector2.DOWN.rotated(deg_to_rad(FEATURED_ANGLE))
+	featured.position=FEATURED_START+heading*1120.0*drive*drive
+	weather_art.launch_progress=drive
+	if is_instance_valid(ambient_audio):ambient_audio.menu_launch_progress=t
+	if is_instance_valid(launch_fade):launch_fade.color.a=smoothstep(.65,1.0,t)
+	if is_instance_valid(_loading_label):_loading_label.modulate.a=smoothstep(.72,1.0,t)
+
 func _process(_dt: float) -> void:
 	if _launch_thread==null:return
-	_loading_label.text="Preparing world geometry… %.1f s"%((Time.get_ticks_msec()-_launch_started)/1000.0)
+	var elapsed:=float(Time.get_ticks_msec()-_launch_started)/1000.0
+	_update_launch_art(elapsed/LAUNCH_SECONDS)
+	_loading_label.text="Preparing world geometry… %.1f s"%elapsed
+	if elapsed<LAUNCH_SECONDS:return
 	if _launch_thread.is_alive():return
 	var state:=ResourceLoader.load_threaded_get_status("res://scenes/main.tscn") if _scene_request_pending else ResourceLoader.THREAD_LOAD_INVALID_RESOURCE
 	if state==ResourceLoader.THREAD_LOAD_IN_PROGRESS:
@@ -587,6 +625,8 @@ func _enter_game(mode: String, scene: PackedScene=null) -> void:
 	if outcome != OK:
 		get_tree().remove_meta("streetbound_title_launch_mode")
 		if get_tree().has_meta("streetbound_prepared_archive"):get_tree().remove_meta("streetbound_prepared_archive")
+		_update_launch_art(0.0)
+		if is_instance_valid(launch_fade):launch_fade.queue_free()
 		if is_instance_valid(_loading_label):_loading_label.queue_free()
 		for button in actions.values():button.disabled=false
 		_refresh_buttons()

@@ -1,9 +1,7 @@
 extends Node
 ## Scene-owned ambient mixer: cached finite PCM beds, no per-sample work
 ## during gameplay. Menu events never spawn police or consume gameplay RNG.
-const Synth = preload("res://scripts/audio/engine_sound_synthesis.gd")
 const Emergency = preload("res://scripts/visual/police_emergency_effects.gd")
-const Catalog = preload("res://scripts/vehicle/player_vehicle_catalog.gd")
 const RATE := 11025
 const FRAMES := RATE * 8
 const FADE_FRAMES := 1024
@@ -15,6 +13,8 @@ const MENU_CITY_GAIN := .105
 const MENU_SIREN_GAIN := .045
 static var _beds: Dictionary = {}
 var menu_mode := false
+var menu_launch_progress:=0.0
+static var _menu_idle_stream: AudioStreamWAV
 var world: Node
 var listener: Node2D
 var player_audio: Node
@@ -89,6 +89,31 @@ static func bed_stream(kind: String) -> AudioStreamWAV:
 	_beds[kind]=stream
 	return stream
 
+## Menu-only low-frequency engine bed. Every harmonic and modulation
+## completes an integer number of cycles in four seconds. No ignition
+## transients, valve chatter, random noise or short repeated PCM seam.
+static func menu_idle_stream() -> AudioStreamWAV:
+	if _menu_idle_stream!=null:return _menu_idle_stream
+	var count:=RATE*4
+	var data:=PackedByteArray()
+	data.resize(count*2)
+	for i in count:
+		var x:=float(i)/float(count)
+		var phase:=TAU*272.0*x+.09*sin(TAU*3.0*x)
+		var rumble:=sin(phase)*.43+sin(phase*.5+.36)*.14+sin(phase*2.0+.21)*.12+sin(phase*3.0+.7)*.035
+		var bank:=.92+.08*sin(TAU*68.0*x+.3)
+		var sample:=tanh(rumble*bank)*.74
+		data.encode_s16(i*2,roundi(sample*32767.0))
+	var stream:=AudioStreamWAV.new()
+	stream.format=AudioStreamWAV.FORMAT_16_BITS
+	stream.mix_rate=RATE
+	stream.data=data
+	stream.loop_mode=AudioStreamWAV.LOOP_FORWARD
+	stream.loop_begin=0
+	stream.loop_end=count
+	_menu_idle_stream=stream
+	return stream
+
 func _voice(id: String, stream: AudioStream) -> AudioStreamPlayer:
 	var voice := AudioStreamPlayer.new()
 	voice.name=id
@@ -111,11 +136,8 @@ func _ready() -> void:
 		targets[kind]=0.0
 		voice.play()
 	if menu_mode:
-		var entry := Catalog.find_by_id("mclaren-570s")
-		var stream := Synth.engine_loop(str(entry.get("audio_family","v8_cross")),0,
-			float(entry.get("audio_aggression",.74)),float(entry.get("audio_exhaust_roughness",.36)),false,float(entry.get("audio_tone",.07)))
-		idle=_voice("FeaturedCarIdle",stream)
-		idle.pitch_scale=.72
+		idle=_voice("FeaturedCarIdle",menu_idle_stream())
+		idle.pitch_scale=1.0
 		idle.play()
 		siren=_voice("DistantPoliceSiren",Emergency._stream())
 		siren_wait=_rng.randf_range(8.0,16.0)
@@ -174,9 +196,14 @@ func _process(dt: float) -> void:
 		gains[kind]=gain
 		voice.volume_db=linear_to_db(maxf(gain,.0001))
 	if menu_mode:
-		idle.volume_db=MENU_IDLE_DB+sin(_clock*1.7)*.65
-		idle.pitch_scale=.72+sin(_clock*1.23)*.008
+		var rev:=smoothstep(.03,.72,menu_launch_progress)
+		var departure:=smoothstep(.66,1.0,menu_launch_progress)
+		idle.volume_db=MENU_IDLE_DB+sin(_clock*1.7)*.45+rev*4.0-departure*34.0
+		idle.pitch_scale=lerpf(1.0,2.65,rev)
 		_tick_siren(delta)
+		if menu_launch_progress>0.0:
+			voices.city.volume_db-=departure*30.0
+			if siren.playing:siren.volume_db-=departure*30.0
 
 func _tick_siren(dt: float) -> void:
 	if siren_duration>0.0:

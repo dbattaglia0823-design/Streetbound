@@ -21,6 +21,11 @@ func _run() -> void:
 	var original_sound: bool=bool(title.settings_adapter.settings_store.get_setting("sound"))
 	title.settings_adapter._handle_action("settings.sfx_changed",{"value":true})
 	check("title_ambient_and_featured_engine_loop",ambient.menu_mode and ambient.voices.size()==1 and ambient.voices.has("city") and not ambient.voices.has("wind") and ambient.idle.playing and ambient.idle.stream.loop_mode==AudioStreamWAV.LOOP_FORWARD)
+	var idle_pcm: PackedByteArray=ambient.idle.stream.data
+	check("menu_idle_has_long_periodic_click_free_loop",ambient.idle.stream.loop_end==ambient.RATE*4 and absf(float(idle_pcm.decode_s16(0)-idle_pcm.decode_s16(idle_pcm.size()-2))/32767.0)<.08)
+	var max_step:=0.0
+	for i in range(2,idle_pcm.size(),2):max_step=maxf(max_step,absf(float(idle_pcm.decode_s16(i)-idle_pcm.decode_s16(i-2))/32767.0))
+	check("menu_idle_has_no_sharp_pcm_transients",max_step<.12)
 	ambient.siren_wait=0.0
 	ambient._tick_siren(.1)
 	check("occasional_siren_starts_with_bounded_duration",ambient.siren.playing and ambient.siren_duration>=4.0 and ambient.siren_duration<=7.0)
@@ -47,6 +52,11 @@ func _run() -> void:
 		not title.actions.has("customization") and
 		title.actions["single_player"].text.contains("PLAY") and
 		title.actions["map_editor"].text.contains("MAP BUILDER"))
+	var start: Vector2=title.featured.position
+	title._update_launch_art(1.0)
+	check("featured_car_accelerates_offscreen_in_forward_direction",title.featured.position.x>1600 and title.featured.position.y<start.y and ambient.menu_launch_progress==1.0)
+	title._update_launch_art(0.0)
+	check("failed_launch_can_reset_featured_car",title.featured.position.is_equal_approx(start) and ambient.menu_launch_progress==0.0)
 	check("multiplayer_is_separate_page_not_direct_local_launch",
 		title.main_page.visible and not title.multiplayer_page.visible)
 	title.actions["multiplayer"].pressed.emit()
