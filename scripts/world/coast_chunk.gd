@@ -70,10 +70,13 @@ var miniature_detail := false
 ## the whole archive. Gameplay chunks keep their normal 192m extent.
 var render_extent_m:=Vector2.ZERO
 var terrain_canvas: Node2D
+var terrain_bands: Dictionary={}
 var show_terrain:=true:
 	set(value):
 		show_terrain=value
 		if is_instance_valid(terrain_canvas):terrain_canvas.visible=value
+		for canvas in terrain_bands.values():
+			if is_instance_valid(canvas):canvas.visible=value
 var collider_body: StaticBody2D
 var collision_shape_count := 0
 var setup_complete := false
@@ -136,7 +139,9 @@ func setup(owner_world: Node2D, index: Vector2i, data: Dictionary) -> void:
 		for p in terrain.points:
 			polygon.append(point(p))
 		ground_polys.append({"points": polygon, "color": Color(terrain.color),"kind":terrain.kind,
-			"uvs":terrain_uvs(polygon.size(),str(terrain.kind))})
+			"uvs":terrain_uvs(polygon.size(),str(terrain.kind)),
+			"draw_order":int(terrain.get("editor_draw_order",-1)),
+			"base_layer":bool(terrain.get("editor_base_terrain",false)) or (ground_polys.is_empty() and bool(world.data.get("editor_custom_world",false)))})
 	for prop_index in data.get("props", []):
 		var prop: Dictionary=world.data.props[int(prop_index)]
 		if prop.has("asset_path") and (not prop.get("asset_region",[]).is_empty() or preload("res://scripts/world/coast_art.gd").standalone_path(str(prop.asset_path)).is_empty()):continue
@@ -598,6 +603,23 @@ func _ready() -> void:
 	terrain_canvas.visible=show_terrain
 	terrain_canvas.draw.connect(_draw_terrain)
 	add_child(terrain_canvas)
+	var orders: Dictionary={}
+	for terrain in ground_polys:
+		if bool(terrain.base_layer):continue
+		var order:=int(terrain.draw_order)
+		if not orders.has(order):orders[order]=[]
+		orders[order].append(terrain)
+	for order in orders:
+		var canvas:=Node2D.new()
+		canvas.name="TerrainDrawOrder_%s"%str(order)
+		canvas.z_index=Roads.surface_draw_z(int(order),0)
+		canvas.use_parent_material=true
+		canvas.visible=show_terrain
+		canvas.draw.connect(_draw_terrain_band.bind(canvas,orders[order]))
+		add_child(canvas)
+		move_child(canvas,0)
+		terrain_bands[order]=canvas
+	move_child(terrain_canvas,0)
 
 func _prop_order(prop: Dictionary) -> int:
 	if prop.kind in ["field","garden","lot","forecourt","start_line","finish_line"]:
@@ -720,11 +742,17 @@ func _draw_terrain() -> void:
 	var base := PackedVector2Array([bounds.position,Vector2(bounds.end.x,bounds.position.y),bounds.end,Vector2(bounds.position.x,bounds.end.y)])
 	terrain_canvas.draw_polygon(base,PackedColorArray([Color("a3b789")]),terrain_uvs(4,"grass"),terrain_texture())
 	for terrain in ground_polys:
-		if terrain.points.size()>=3:
+		if bool(terrain.base_layer) and terrain.points.size()>=3:
 			terrain_canvas.draw_polygon(terrain.points,PackedColorArray([terrain.color]),terrain.uvs,terrain_texture())
 	# Decorative strokes are cached with the chunk draw list, never spawned as
 	# nodes or moved each frame. Roads are painted in the later stages.
 	if render_extent_m==Vector2.ZERO and not miniature_detail:_draw_ground_foliage()
+
+
+func _draw_terrain_band(canvas: Node2D,records: Array) -> void:
+	for terrain in records:
+		if terrain.points.size()>=3:
+			canvas.draw_polygon(terrain.points,PackedColorArray([terrain.color]),terrain.uvs,terrain_texture())
 
 
 func ground_kind_at(local_point: Vector2) -> String:

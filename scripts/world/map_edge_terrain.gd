@@ -31,8 +31,8 @@ static func _ordered_regions(source: Array,custom_base: bool) -> Array[Dictionar
 	# layers remain on top of the base regardless of comparison order.
 	var order: Array=range(1 if custom_base else 0,source.size())
 	order.sort_custom(func(a: int,b: int)->bool:
-		var first:=int(source[a].get("editor_draw_order",0))
-		var second:=int(source[b].get("editor_draw_order",0))
+		var first:=int(source[a].get("editor_draw_order",-1))
+		var second:=int(source[b].get("editor_draw_order",-1))
 		return a<b if first==second else first<second)
 	if custom_base and not source.is_empty():order.push_front(0)
 	var regions: Array[Dictionary]=[]

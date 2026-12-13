@@ -270,6 +270,16 @@ class CustomTestWorldBaker(unittest.TestCase):
         doc['markers'][1]['properties']['offers'][0]['robbery_marker_id']='missing'
         with self.assertRaises(ValueError):make_archive(doc)
 
+    def test_terrain_default_negative_one_and_explicit_zero_survive_bake(self):
+        doc=source()
+        data=make_archive(doc)
+        self.assertTrue(data["terrain"][0]["editor_base_terrain"])
+        self.assertEqual(data["terrain"][1]["editor_draw_order"],-1)
+        doc["regions"][0]["drawOrder"]=0
+        data=make_archive(doc)
+        self.assertEqual(data["terrain"][1]["editor_draw_order"],0)
+        self.assertTrue(any(t.get("editor_draw_order")==0 for c in data["chunks"].values() for t in c["terrain"]))
+
     def test_terrain_draw_order_is_persisted_and_sorts_clipped_chunks(self):
         doc=source()
         doc["regions"][0]["drawOrder"]=3

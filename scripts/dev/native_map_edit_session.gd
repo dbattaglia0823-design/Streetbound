@@ -1177,7 +1177,7 @@ func set_prop_draw_order(identity: String, order: int) -> bool:
 		if str(region.id)!=identity:continue
 		if not _valid_draw_order(order,"terrain"):
 			last_error="Terrain draw order must be -5 to +10.";return false
-		if order==0:region.erase("drawOrder")
+		if order==-1:region.erase("drawOrder")
 		else:region["drawOrder"]=order
 		return _commit(next)
 	for road in next.roads:

@@ -1084,7 +1084,7 @@ def clip_rect(poly,x0,y0,x1,y1):
 # Index each terrain polygon by its bounding chunks before clipping.
 # Previously every polygon was clipped against every chunk (O(chunks * terrain)).
 # Empty chunks never intersect the source polygon and need no clip operations.
-for terrain_index,t in sorted(enumerate(TERRAIN),key=lambda pair:pair[1].get("editor_draw_order",0)):
+for terrain_index,t in sorted(enumerate(TERRAIN),key=lambda pair:pair[1].get("editor_draw_order",-1)):
     points = t["points"]
     if len(points)<3:
         continue

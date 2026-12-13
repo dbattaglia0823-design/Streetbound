@@ -1,5 +1,6 @@
 extends Node2D
 const PPM=20.0
+const Roads=preload("res://scripts/world/coast_roads.gd")
 const Ground=preload("res://scripts/world/coast_chunk.gd")
 const HeightField=preload("res://scripts/world/authored_height_field.gd")
 var height_key: String=""
@@ -29,13 +30,13 @@ func update_map(source: Dictionary) -> void:
  if field_key!=height_key:
   height_key=field_key;height_texture=HeightField.texture(height_source)
  HeightField.bind_material(land_material,height_texture,extent)
- var base={"biome":doc.world.get("base","grass"),"points":[{"x":0,"y":0},{"x":extent.x,"y":0},{"x":extent.x,"y":extent.y},{"x":0,"y":extent.y}]}
+ var base={"base_layer":true,"biome":doc.world.get("base","grass"),"points":[{"x":0,"y":0},{"x":extent.x,"y":0},{"x":extent.x,"y":extent.y},{"x":0,"y":extent.y}]}
  var ordered: Array=doc.regions.duplicate()
  # Explicit original indices make equal-layer ordering stable in Godot.
  var indices: Array=range(ordered.size())
  indices.sort_custom(func(a: int,b: int)->bool:
-  var first:=int(ordered[a].get("drawOrder",0))
-  var second:=int(ordered[b].get("drawOrder",0))
+  var first:=int(ordered[a].get("drawOrder",-1))
+  var second:=int(ordered[b].get("drawOrder",-1))
   return a<b if first==second else first<second)
  var layers: Array=[base]
  for index in indices:layers.append(ordered[index])
@@ -44,7 +45,10 @@ func update_map(source: Dictionary) -> void:
   for p in region.points:points.append(Vector2(p.x,p.y)*PPM)
   if points.size()<3 or Geometry2D.triangulate_polygon(points).is_empty():continue
   var canvas:=Node2D.new();var water: bool=region.biome in ["lake","ocean"]
-  canvas.material=water_material if water else land_material;add_child(canvas)
+  canvas.material=water_material if water else land_material
+  canvas.z_as_relative=false
+  canvas.z_index=-12 if bool(region.get("base_layer",false)) else Roads.surface_draw_z(int(region.get("drawOrder",-1)),0)
+  add_child(canvas)
   if water:
    var holes: Array=[];var following:=false
    for later in layers:

@@ -3171,8 +3171,8 @@ func _refresh_inspector() -> void:
 	var layer_kind:=str(record.get("item",{}).get("type",""))
 	var can_layer:=exists and (layer_category in ["regions","roads"] or (layer_category=="props" and layer_kind not in ["sidewalk","guardrail"]))
 	inspector_draw_order.editable=can_layer and not _editing_locked()
-	inspector_draw_order.set_value_no_signal(int(record.get("item",{}).get("drawOrder",0)) if can_layer else 0)
-	draw_order_hint.text=("Higher values draw above roads and scenery on the surface." if layer_category=="roads" else ("Higher values draw above other terrain." if layer_category=="regions" else "Higher values draw above roads and scenery on the surface.")) if can_layer else "Select one road, scenery asset or terrain region with Select / Edit."
+	inspector_draw_order.set_value_no_signal(int(record.get("item",{}).get("drawOrder",-1 if layer_category=="regions" else 0)) if can_layer else 0)
+	draw_order_hint.text=("Higher values draw above roads and scenery on the surface." if layer_category=="roads" else ("Terrain defaults to -1. Higher values draw above roads and scenery." if layer_category=="regions" else "Higher values draw above roads and scenery on the surface.")) if can_layer else "Select one road, scenery asset or terrain region with Select / Edit."
 	terrain_transforms.visible=exists and record.category=="regions"
 	# The coordinate fields use the same overhang policy as placement and bake.
 	var overhang: float=EditSession.TERRAIN_OVERHANG_M if terrain_transforms.visible else (EditSession.SCENERY_OVERHANG_M if layer_category=="props" else 0.0)
