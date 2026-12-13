@@ -14,6 +14,10 @@ const VehicleCatalog = preload("res://scripts/vehicle/player_vehicle_catalog.gd"
 const PauseDashboard = preload("res://scripts/ui/pause_dashboard.gd")
 const RacingStyle = preload("res://scripts/ui/racing_menu_style.gd")
 @onready var controls_api: Variant = get_node("/root/Controls")
+const SETTINGS_RED := Color("#ff293e")
+const SETTINGS_PANEL := Color("#101317")
+const SETTINGS_EDGE := Color("#77818b")
+var settings_footer: Label
 const DESIGN_SIZE := Vector2(800.0, 500.0)
 const DISPLAY_MODES := ["windowed","borderless","fullscreen"]
 # Keep windowed bounds across title/game scene changes and live mode switches.
@@ -197,6 +201,36 @@ func _style_screen(screen: Variant) -> void:
 func _button_skin(button: Button, selected: bool = false) -> void:
 	RacingStyle.button(button,selected,13)
 
+func _settings_button(button: Button, selected: bool=false, font_px: int=13) -> void:
+	RacingStyle.button(button,false,font_px)
+	var normal := RacingStyle.surface(Color("#361217") if selected else SETTINGS_PANEL,SETTINGS_RED if selected else SETTINGS_EDGE,2)
+	normal.set_content_margin_all(6)
+	if selected:normal.border_width_left=3
+	var hover := normal.duplicate() as StyleBoxFlat
+	hover.bg_color=Color("#48171e")
+	hover.border_color=SETTINGS_RED
+	var pressed := hover.duplicate() as StyleBoxFlat
+	pressed.bg_color=Color("#671c25")
+	var focus := RacingStyle.surface(Color.TRANSPARENT,SETTINGS_RED,2)
+	focus.draw_center=false
+	focus.set_border_width_all(2)
+	button.add_theme_stylebox_override("normal",normal)
+	button.add_theme_stylebox_override("hover",hover)
+	button.add_theme_stylebox_override("pressed",pressed)
+	button.add_theme_stylebox_override("focus",focus)
+	for key in ["font_color","font_hover_color","font_pressed_color","font_focus_color"]:
+		button.add_theme_color_override(key,RacingStyle.TEXT)
+
+
+func _settings_toggle(toggle: Button) -> void:
+	_settings_button(toggle)
+	toggle.layout_direction=Control.LAYOUT_DIRECTION_LTR
+	var on := RacingStyle._svg_icon("settings_red_on",'<svg xmlns="http://www.w3.org/2000/svg" width="38" height="20"><rect x="1" y="1" width="36" height="18" rx="9" fill="#ff293e"/><circle cx="27" cy="10" r="7" fill="#ffffff"/></svg>')
+	var off := RacingStyle._svg_icon("settings_red_off",'<svg xmlns="http://www.w3.org/2000/svg" width="38" height="20"><rect x="1" y="1" width="36" height="18" rx="9" fill="#454d57"/><circle cx="11" cy="10" r="7" fill="#d4d8df"/></svg>')
+	for key in ["checked","checked_disabled"]:toggle.add_theme_icon_override(key,on)
+	for key in ["unchecked","unchecked_disabled"]:toggle.add_theme_icon_override(key,off)
+
+
 func _settings_label(parent: Control, text_value: String, at: Vector2,
 		dimensions: Vector2, size_px: int = 13) -> Label:
 	var node := Label.new()
@@ -207,7 +241,10 @@ func _settings_label(parent: Control, text_value: String, at: Vector2,
 	node.add_theme_font_size_override("font_size",size_px)
 	node.add_theme_color_override("font_color",RacingStyle.TEXT)
 	node.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	node.clip_text=true
 	parent.add_child(node)
+	node.position=at
+	node.size=dimensions
 	return node
 
 
@@ -240,7 +277,7 @@ func _build_settings_tabs() -> void:
 	var scroller := ScrollContainer.new()
 	scroller.name = "BindingsScroll"
 	scroller.position = Vector2(200,133)
-	scroller.size = Vector2(557,260)
+	scroller.size = Vector2(557,254)
 	scroller.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	scroller.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_AUTO
 	scroller.mouse_filter = Control.MOUSE_FILTER_STOP
@@ -269,18 +306,18 @@ func _build_settings_tabs() -> void:
 		kb.name = "Keyboard_"+action
 		kb.custom_minimum_size = Vector2(173,36)
 		kb.pressed.connect(_start_binding.bind(action,"keyboard"))
-		_button_skin(kb)
+		_settings_button(kb)
 		row.add_child(kb)
 		var pad := Button.new()
 		pad.name = "Controller_"+action
 		pad.custom_minimum_size = Vector2(173,36)
 		pad.pressed.connect(_start_binding.bind(action,"controller"))
-		_button_skin(pad)
+		_settings_button(pad)
 		row.add_child(pad)
 		binding_rows[action] = {"keyboard":kb,"controller":pad}
 	binding_feedback = _settings_label(controls_page,
 		"Select a binding; Esc cancels, Backspace clears.",
-		Vector2(204,398),Vector2(540,23),11)
+		Vector2(204,392),Vector2(540,23),11)
 	binding_feedback.clip_text = true
 	reset_bindings_button = Button.new()
 	reset_bindings_button.name = "RestoreDefaultBindings"
@@ -288,7 +325,7 @@ func _build_settings_tabs() -> void:
 	reset_bindings_button.position = Vector2(204,431)
 	reset_bindings_button.size = Vector2(202,40)
 	reset_bindings_button.pressed.connect(_restore_binding_defaults)
-	_button_skin(reset_bindings_button)
+	_settings_button(reset_bindings_button)
 	controls_page.add_child(reset_bindings_button)
 	# Available on both title screen and gameplay via the shared Settings UI.
 	display_mode_label = _settings_label(settings_screen,
@@ -298,7 +335,7 @@ func _build_settings_tabs() -> void:
 	display_mode_select.name="DisplayModeSelect"
 	display_mode_select.position=Vector2(370,342)
 	display_mode_select.size=Vector2(168,34)
-	_button_skin(display_mode_select)
+	_settings_button(display_mode_select)
 	display_mode_select.tooltip_text="Windowed, borderless maximized window, or exclusive fullscreen"
 	for item in [["Windowed","windowed"],["Borderless Window","borderless"],["Fullscreen","fullscreen"]]:
 		display_mode_select.add_item(item[0])
@@ -315,13 +352,25 @@ func _build_settings_presentation() -> void:
 	# Decorative elements ignore mouse input. Keep the Toolkit action controls
 	# and their signal connections as the real interactive settings.
 	var accent := ColorRect.new()
-	accent.color=RacingStyle.ACCENT
+	accent.color=SETTINGS_RED
 	accent.position=Vector2(28,78);accent.size=Vector2(744,2)
 	accent.mouse_filter=Control.MOUSE_FILTER_IGNORE
 	settings_screen.add_child(accent)
 	_settings_label(settings_screen,"OPTIONS   /   STREETBOUND",Vector2(530,30),Vector2(240,30),12)
 	_settings_label(settings_screen,"PREFERENCES",Vector2(28,82),Vector2(145,17),10)
-	_settings_label(settings_screen,"Changes save automatically",Vector2(204,435),Vector2(350,30),12)
+	settings_footer=_settings_label(settings_screen,"CHANGES SAVE AUTOMATICALLY",Vector2(204,435),Vector2(540,30),11)
+	settings_footer.add_theme_color_override("font_color",RacingStyle.MUTED)
+	settings_screen.controls["settings_panel"].add_theme_stylebox_override("panel",RacingStyle.surface(SETTINGS_PANEL,SETTINGS_EDGE,2))
+	_settings_button(settings_screen.controls["back"],true,16)
+	_settings_button(settings_screen.controls["minimap_shape_button"],false,13)
+	var slider: HSlider=settings_screen.controls["volume_slider"]
+	var fill := RacingStyle.surface(SETTINGS_RED,Color.TRANSPARENT,3)
+	fill.content_margin_top=3;fill.content_margin_bottom=3
+	slider.add_theme_stylebox_override("grabber_area",fill)
+	slider.add_theme_stylebox_override("grabber_area_highlight",fill)
+	var thumb := RacingStyle._svg_icon("settings_red_thumb",'<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16"><circle cx="8" cy="8" r="7" fill="#ffffff" stroke="#ff293e" stroke-width="2"/></svg>')
+	slider.add_theme_icon_override("grabber",thumb)
+	slider.add_theme_icon_override("grabber_highlight",thumb)
 	general_decoration=Control.new()
 	general_decoration.name="GeneralSettingsRows"
 	general_decoration.mouse_filter=Control.MOUSE_FILTER_IGNORE
@@ -339,22 +388,24 @@ func _build_settings_presentation() -> void:
 	volume_readout.horizontal_alignment=HORIZONTAL_ALIGNMENT_RIGHT
 	for id in ["sfx_toggle","camera_toggle"]:
 		var toggle: CheckBox=settings_screen.controls[id]
-		toggle.text_direction=Control.TEXT_DIRECTION_LTR
-		toggle.alignment=HORIZONTAL_ALIGNMENT_RIGHT
-		toggle.add_theme_constant_override("h_separation",12)
+		_settings_label(general_decoration,toggle.text,toggle.position,Vector2(250,44),13)
+		toggle.tooltip_text=toggle.text
+		toggle.text=""
+		_settings_toggle(toggle)
+		toggle.position=Vector2(478,toggle.position.y+7)
+		toggle.size=Vector2(60,30)
 	for id in ["volume_label","minimap_shape_label"]:
 		var label: Label=settings_screen.controls[id]
 		label.add_theme_font_size_override("font_size",15)
 	display_mode_label.add_theme_font_size_override("font_size",15)
 	developer_toggle=CheckBox.new()
 	developer_toggle.name="DeveloperMode"
-	developer_toggle.text="Developer Mode"
-	developer_toggle.position=Vector2(204,388)
-	developer_toggle.size=Vector2(334,44)
-	RacingStyle.toggle(developer_toggle)
-	developer_toggle.text_direction=Control.TEXT_DIRECTION_LTR
-	developer_toggle.alignment=HORIZONTAL_ALIGNMENT_RIGHT
-	developer_toggle.add_theme_constant_override("h_separation",12)
+	_settings_label(general_decoration,"Developer Mode",Vector2(204,388),Vector2(250,44),13)
+	developer_toggle.text=""
+	developer_toggle.tooltip_text="Developer Mode"
+	_settings_toggle(developer_toggle)
+	developer_toggle.position=Vector2(478,395)
+	developer_toggle.size=Vector2(60,30)
 	developer_toggle.toggled.connect(_set_developer_mode)
 	settings_screen.add_child(developer_toggle)
 	settings_context=Control.new()
@@ -374,13 +425,14 @@ func _build_settings_presentation() -> void:
 	art.mouse_filter=Control.MOUSE_FILTER_IGNORE
 	card.add_child(art)
 	var stripe := ColorRect.new()
-	stripe.color=RacingStyle.ACCENT
+	stripe.color=SETTINGS_RED
 	stripe.position=Vector2(12,130);stripe.size=Vector2(175,2)
 	stripe.mouse_filter=Control.MOUSE_FILTER_IGNORE
 	card.add_child(stripe)
 	context_title=_settings_label(card,"SOUND EFFECTS",Vector2(12,139),Vector2(175,34),16)
 	context_copy=_settings_label(card,"",Vector2(12,178),Vector2(175,91),13)
 	context_copy.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
+	context_copy.size=Vector2(175,91)
 	context_copy.vertical_alignment=VERTICAL_ALIGNMENT_TOP
 	context_copy.add_theme_color_override("font_color",RacingStyle.MUTED)
 	var descriptions := {
@@ -399,7 +451,9 @@ func _build_settings_presentation() -> void:
 	developer_toggle.mouse_entered.connect(_show_settings_context.bind("DEVELOPER MODE","$100M, all cars and parts. Offline only. Applies on next drive; career save stays intact."))
 	developer_status=_settings_label(settings_context,"",Vector2(559,387),Vector2(199,45),12)
 	developer_status.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
-	developer_status.add_theme_color_override("font_color",RacingStyle.ACCENT)
+	developer_status.add_theme_color_override("font_color",SETTINGS_RED)
+	developer_status.add_theme_font_size_override("font_size",10)
+	developer_status.size=Vector2(199,45)
 	_sync_developer_mode()
 	_show_settings_context("SOUND EFFECTS","Enable or disable vehicle and gameplay sound effects.")
 
@@ -444,15 +498,16 @@ func _set_settings_tab(tab: String) -> void:
 		if is_instance_valid(element):
 			element.visible = general
 	controls_page.visible = tab=="controls"
+	settings_footer.visible=tab!="controls"
 	graphics_page.visible = tab=="graphics"
 	gameplay_page.visible=tab=="gameplay"
 	display_mode_label.visible = general
 	display_mode_select.visible = general
 	developer_toggle.visible=general
-	_button_skin(general_tab_button,general)
-	_button_skin(controls_tab_button,tab=="controls")
-	_button_skin(graphics_tab_button,tab=="graphics")
-	_button_skin(gameplay_tab_button,tab=="gameplay")
+	_settings_button(general_tab_button,general,16)
+	_settings_button(controls_tab_button,tab=="controls",16)
+	_settings_button(graphics_tab_button,tab=="graphics",16)
+	_settings_button(gameplay_tab_button,tab=="gameplay",16)
 	for tab_button in [general_tab_button,controls_tab_button,graphics_tab_button,gameplay_tab_button]:
 		tab_button.alignment=HORIZONTAL_ALIGNMENT_LEFT
 		tab_button.add_theme_font_size_override("font_size",16)
@@ -483,11 +538,14 @@ func _build_gameplay_page() -> void:
 	_settings_label(gameplay_page,"DRIVING  /  FEEDBACK",Vector2(204,100),Vector2(530,26),15)
 	var note:=_settings_label(gameplay_page,"Responsive arcade handling is standard for every vehicle. Steering and countersteering take priority during slides. Vehicle stats and upgrades still affect handling.",Vector2(204,144),Vector2(546,100),14)
 	note.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
+	note.size=Vector2(546,100)
+	note.vertical_alignment=VERTICAL_ALIGNMENT_TOP
 	drift_feedback_toggle = CheckButton.new()
 	drift_feedback_toggle.name = "DriftFeedbackToggle"
 	drift_feedback_toggle.text = "Drift angle, combo and traction feedback"
 	drift_feedback_toggle.position = Vector2(204,268)
 	drift_feedback_toggle.size = Vector2(546,40)
+	_settings_toggle(drift_feedback_toggle)
 	drift_feedback_toggle.toggled.connect(_toggle_drift_feedback)
 	gameplay_page.add_child(drift_feedback_toggle)
 	_sync_gameplay_settings()
@@ -533,7 +591,7 @@ func _build_graphics_page() -> void:
 	preset.name="PerformancePreset";preset.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 	for label in ["Custom","High quality","Balanced","Performance","144+ FPS (full detail)"]:preset.add_item(label)
 	preset.item_selected.connect(_select_graphics_preset)
-	_button_skin(preset)
+	_settings_button(preset)
 	column.add_child(preset)
 	graphics_controls["preset"]=preset
 	_graphics_option(column,"Frame rate limit","fps_limit",[["Unlimited",0],["30 FPS",30],["60 FPS",60],["120 FPS",120],["144 FPS",144],["240 FPS",240]])
@@ -545,18 +603,20 @@ func _build_graphics_page() -> void:
 		toggle.text=str(entry[0]);toggle.name=str(entry[1])
 		toggle.toggled.connect(_graphics_toggle.bind(str(entry[1])))
 		toggle.custom_minimum_size.y=30
-		toggle.add_theme_color_override("font_color",RacingStyle.TEXT)
+		_settings_toggle(toggle)
 		column.add_child(toggle);graphics_controls[str(entry[1])]=toggle
 
 func _graphics_option(column: VBoxContainer,label: String,key: String,choices: Array) -> void:
 	var row:=HBoxContainer.new();column.add_child(row)
 	var title_label:=Label.new();title_label.text=label;title_label.custom_minimum_size.x=220
+	title_label.add_theme_font_size_override("font_size",13)
+	title_label.clip_text=true
 	row.add_child(title_label)
 	var picker:=OptionButton.new();picker.name=key;picker.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 	for entry in choices:
 		picker.add_item(str(entry[0]));picker.set_item_metadata(picker.item_count-1,int(entry[1]))
 	picker.item_selected.connect(_graphics_pick.bind(key,picker))
-	_button_skin(picker);row.add_child(picker);graphics_controls[key]=picker
+	_settings_button(picker);row.add_child(picker);graphics_controls[key]=picker
 
 func _graphics_pick(index: int,key: String,picker: OptionButton) -> void:
 	settings_store.set_setting(key,int(picker.get_item_metadata(index)))
@@ -628,7 +688,7 @@ func _refresh_binding_buttons() -> void:
 			button.tooltip_text = "Press to change the %s binding for %s" % [
 				"keyboard/mouse" if kind=="keyboard" else "controller",
 				str(controls_api.LABELS.get(action,action))]
-			_button_skin(button,listening)
+			_settings_button(button,listening)
 
 
 func _start_binding(action: String, kind: String) -> void:

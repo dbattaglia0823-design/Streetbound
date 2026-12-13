@@ -72,7 +72,11 @@ func _run() -> void:
 		menu.general_tab_button != null and menu.controls_tab_button != null and
 		menu.settings_tab == "general" and
 		menu.settings_screen.controls["sfx_toggle"].visible)
+	var sound_toggle: Control=menu.settings_screen.controls["sfx_toggle"]
+	var camera_toggle: Control=menu.settings_screen.controls["camera_toggle"]
+	check("general_switches_fit_before_context_card",sound_toggle.position.x+sound_toggle.size.x<=546 and camera_toggle.position.x+camera_toggle.size.x<=546 and menu.developer_toggle.position.x+menu.developer_toggle.size.x<=546)
 	menu.controls_tab_button.pressed.emit()
+	check("controls_footer_does_not_overlap_restore_button",not menu.settings_footer.visible)
 	check("controls_tab_replaces_general_settings",
 		menu.settings_tab=="controls" and menu.controls_page.visible and
 		not menu.settings_screen.controls["volume_slider"].visible and
