@@ -166,6 +166,11 @@ def clean_custom_art(doc):
             item = resolve(path, identifier)
             prop["assetPath"] = item["path"]
             prop["assetId"] = item["id"]
+            # A moved asset or revised sidecar can change its catalog type.
+            # The resolved artwork is authoritative; retain placement geometry.
+            prop["type"] = item["type"]
+            if not (item["type"] == "decorative_vehicle" and prop.get("assetCollision") == "none"):
+                prop["assetCollision"] = item["collision"]
         appearance = prop.get("sourceAppearance")
         if isinstance(appearance, dict):
             relative = appearance.get("asset_path")
