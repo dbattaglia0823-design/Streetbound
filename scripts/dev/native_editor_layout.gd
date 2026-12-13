@@ -327,6 +327,12 @@ static func build(e) -> void:
 	e.inspector_road_type.set_item_text(5,"On-ramp / off-ramp")
 	e.inspector_road_type.set_item_text(3,"Race track")
 	e.inspector_road_type.item_selected.connect(e._change_inspector_road_type)
+	e.inspector_traffic_enabled=CheckBox.new()
+	e.inspector_traffic_enabled.name="RoadTrafficEnabled"
+	e.inspector_traffic_enabled.text="Allow ambient traffic"
+	e.inspector_traffic_enabled.tooltip_text="This road only: allow or prevent civilian vehicles and roaming patrols. Player, race opponents and pursuit routes are unaffected."
+	e.inspector_road_type_fields.add_child(e.inspector_traffic_enabled)
+	e.inspector_traffic_enabled.toggled.connect(e._change_road_traffic)
 	e.inspector_junction_start=e._options(e.inspector_road_type_fields,"Start connection",["auto","intersection","merge","square"])
 	e.inspector_junction_end=e._options(e.inspector_road_type_fields,"End connection",["auto","intersection","merge","square"])
 	for picker in [e.inspector_junction_start,e.inspector_junction_end]:

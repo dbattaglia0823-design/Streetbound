@@ -118,6 +118,7 @@ func _valid_source(value: Dictionary) -> bool:
 				road.points.size() > 100:
 			return false
 		if road.has("drawOrder") and not _valid_draw_order(road.drawOrder,"road"):return false
+		if road.has("trafficEnabled") and not road.trafficEnabled is bool:return false
 		if road.has("sidewalkWidth"):
 			var walk: Variant=road.sidewalkWidth
 			if typeof(walk) not in [TYPE_INT,TYPE_FLOAT] or not is_finite(float(walk)) or float(walk)<0.0 or float(walk)>8.0:return false
@@ -509,6 +510,7 @@ func reconcile_runtime(data: Dictionary) -> bool:
 				"lanes":int(raw.lanes),"shoulder":0.0 if str(raw.kind) in ["alley","railway"] else 2.0,"smooth":true,"markings":str(raw.kind) not in ["alley","railway"],"points":points})
 			for key in ["junctionStyle","junctionStart","junctionEnd"]:
 				if raw.has(key):next.roads[-1][key]=raw[key]
+			if raw.has("traffic_enabled"):next.roads[-1].trafficEnabled=bool(raw.traffic_enabled)
 			if raw.has("sidewalk_width_m"):next.roads[-1].sidewalkWidth=raw.sidewalk_width_m
 			if raw.has("elevation"):next.roads[-1].elevation=raw.elevation.duplicate()
 			if raw.has("jump"):next.roads[-1].jump=raw.jump.duplicate()
@@ -1993,7 +1995,7 @@ func set_road_settings(identity: String, settings: Dictionary) -> bool:
 	var next:=doc.duplicate(true)
 	for road in next.roads:
 		if str(road.id)!=identity:continue
-		for key in ["roadClass","surface","width","lanes","sidewalkWidth","junctionStart","junctionEnd","junctionStyle"]:
+		for key in ["roadClass","surface","width","lanes","sidewalkWidth","junctionStart","junctionEnd","junctionStyle","trafficEnabled"]:
 			if settings.has(key):
 				if (key in ["junctionStart","junctionEnd"] and settings[key]=="auto") or (key=="junctionStyle" and settings[key]=="rounded"):road.erase(key)
 				else:road[key]=settings[key]

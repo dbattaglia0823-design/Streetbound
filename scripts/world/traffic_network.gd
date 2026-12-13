@@ -118,7 +118,15 @@ func _road_cuts(data: Dictionary, road: Dictionary, road_id: int, total: float) 
 	return clean
 
 
-## Ambient traffic excludes alleys. Player navigation and police routes may use them.
+## Explicit per-road overrides apply only to ambient traffic (including patrols).
+## Navigation and police pursuits retain their existing routing rules.
+static func ambient_allowed(road: Dictionary) -> bool:
+	var kind:=str(road.get("kind","local"))
+	if kind=="railway":return false
+	if road.has("traffic_enabled"):return bool(road.traffic_enabled)
+	return SPEEDS.has(kind) and kind!="alley" and str(road.get("surface","ASPHALT")) not in ["GRAVEL","DIRT"]
+
+## Ambient traffic excludes alleys by default. Player navigation and police routes may use them.
 func build(data: Dictionary, for_navigation: bool=false, for_police: bool=false) -> void:
 	_include_alley_access=for_navigation or for_police
 	edges.clear()
@@ -177,11 +185,11 @@ func build(data: Dictionary, for_navigation: bool=false, for_police: bool=false)
 		var road: Dictionary = data.roads[road_id]
 		var kind := str(road.kind)
 		if kind=="railway":continue
-		if kind=="alley" and not for_navigation and not for_police:continue
-		if not SPEEDS.has(kind) and not (for_navigation and kind in ["driveway","track","gravel"]):
-			continue
-		if not for_navigation and str(road.get("surface","ASPHALT")) in ["GRAVEL","DIRT"]:
-			continue
+		if not for_navigation and not for_police:
+			if not ambient_allowed(road):continue
+		else:
+			if not SPEEDS.has(kind) and not (for_navigation and kind in ["driveway","track","gravel"]):continue
+			if not for_navigation and str(road.get("surface","ASPHALT")) in ["GRAVEL","DIRT"]:continue
 		var raw: Array = road.points
 		if raw.size()<2:
 			continue

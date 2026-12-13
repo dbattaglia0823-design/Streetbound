@@ -78,6 +78,8 @@ static func build_data(base: Dictionary, source: Array, initial: Array, width_sc
 		elif road.get("surface","")=="TRACK":road.kind="track"
 		elif road.get("surface","")=="GRAVEL" and road.kind!="alley":road.kind="gravel"
 		if road.get("surface","") in ["CONCRETE","TRACK"]:road.surface="ASPHALT"
+		if item.has("trafficEnabled"):road["traffic_enabled"]=bool(item.trafficEnabled)
+		else:road.erase("traffic_enabled")
 		# Endpoint identity follows geometry, including new/reversed road joins.
 		for end in ["start","end"]:
 			var p:=_point(road.points[0] if end=="start" else road.points[-1])

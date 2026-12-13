@@ -294,6 +294,18 @@ class CustomTestWorldBaker(unittest.TestCase):
         doc["regions"][0]["drawOrder"]=11
         with self.assertRaises(ValueError):make_archive(doc)
 
+    def test_road_traffic_override_survives_bake(self):
+        doc=source()
+        doc["roads"][0]["trafficEnabled"]=False
+        doc["roads"][1]["trafficEnabled"]=True
+        data=make_archive(doc)
+        self.assertIs(data["roads"][0]["traffic_enabled"],False)
+        self.assertIs(data["roads"][1]["traffic_enabled"],True)
+        self.assertTrue(data["segments"])
+        doc["roads"][0]["trafficEnabled"]="false"
+        with self.assertRaisesRegex(ValueError,"trafficEnabled"):
+            make_archive(doc)
+
     def test_road_draw_order_is_visual_only(self):
         doc=source()
         original=make_archive(doc)

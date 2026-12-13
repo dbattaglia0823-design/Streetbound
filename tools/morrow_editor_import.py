@@ -426,6 +426,13 @@ def _authoring_props(doc, width=BASE_WIDTH, height=BASE_HEIGHT):
 
 
 def set_road_draw_order(road, source):
+    # Preserve an explicit ambient traffic choice with every road bake.
+    if "trafficEnabled" in source:
+        if type(source["trafficEnabled"]) is not bool:
+            raise ValueError("Road trafficEnabled must be boolean")
+        road["traffic_enabled"] = source["trafficEnabled"]
+    else:
+        road.pop("traffic_enabled", None)
     order = source.get("drawOrder", 0)
     if type(order) not in (int, float) or not math.isfinite(order) or int(order) != order or not -5 <= order <= 10:
         raise ValueError("Invalid road draw order")

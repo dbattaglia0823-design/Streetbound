@@ -32,7 +32,7 @@ void fragment() {
 		if (concrete>.01) { detail+=(texture(toolkit_concrete,uv).r-128.0/255.0)*concrete; }
 		toolkit_delta=detail*zoom_fade*toolkit_detail_strength*road_detail;
 	}
-	float gravel=1.0-smoothstep(0.008,0.026,distance(COLOR.rgb,vec3(0.63137,0.58039,0.49020)));
+	float gravel=1.0-smoothstep(0.008,0.026,distance(COLOR.rgb,vec3(146.0,148.0,150.0)/255.0));
 	float dirt=1.0-smoothstep(0.008,0.026,distance(COLOR.rgb,vec3(0.54510,0.41176,0.27451)));
 	// Sidewalks, paint, concrete, walls and props need no asphalt noise.
 	// Branch before all grain/hash work; preserve original asphalt output.
@@ -59,16 +59,16 @@ void fragment() {
 	float gravel_variation=(loose-.5)*.048+(broad-.5)*.018;
 	COLOR.rgb+=(asphalt_variation+gravel_variation*gravel)*road_detail;
 	if(max(gravel,dirt)>.01){
-		vec2 grid=world_pixel*.16;
+		vec2 grid=world_pixel*.23;
 		vec2 index=floor(grid);
 		vec2 center=vec2(hash21(index+vec2(7,31)),hash21(index+vec2(41,5)))*.62+.19;
 		vec2 p=fract(grid)-center;
-		float radius=mix(.07,.22,hash21(index+vec2(13,29)));
-		float stone=1.0-smoothstep(radius*.5,radius,length(p*vec2(1,1.35)));
+		float radius=mix(.13,.34,hash21(index+vec2(13,29)));
+		float stone=1.0-smoothstep(radius*.5,radius,max(abs(p.x+p.y*.26),abs(p.y)*1.18));
 		float shadow=1.0-smoothstep(radius*.5,radius*1.25,length(p-vec2(.04,.06)));
 		float visible=1.0-smoothstep(.5,1.2,length(fwidth(grid)));
-		vec3 aggregate_color=mix(vec3(.45,.44,.38),vec3(.56,.53,.45),broad);
-		aggregate_color+=(stone*.12-shadow*.085)*visible*step(.22,hash21(index));
+		vec3 aggregate_color=mix(vec3(.44,.45,.46),vec3(.61,.62,.63),broad);
+		aggregate_color+=(stone*.24-shadow*.13)*visible*step(.13,hash21(index));
 		aggregate_color+=(loose-.5)*.035;
 		vec3 soil=vec3(.49,.36,.23)+(broad-.5)*.10+(loose-.5)*.04;
 		COLOR.rgb=mix(COLOR.rgb,mix(aggregate_color,soil,dirt),clamp(max(gravel,dirt)*road_detail,0.0,1.0));

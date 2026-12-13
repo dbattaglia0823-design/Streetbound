@@ -37,6 +37,15 @@ func synthetic() -> Dictionary:
 
 
 func run() -> void:
+	var toggled:=synthetic()
+	toggled.roads[0]["traffic_enabled"]=false
+	toggled.roads[2]["traffic_enabled"]=true
+	var restricted=Network.new()
+	restricted.build(toggled)
+	check("disabled_road_has_no_ambient_lanes",restricted.edges.all(func(edge: Dictionary)->bool:return int(edge.road)!=0))
+	check("explicit_gravel_traffic_generates_lanes",restricted.edges.any(func(edge: Dictionary)->bool:return int(edge.road)==2))
+	restricted.build(toggled,true)
+	check("disabled_road_remains_navigable",restricted.edges.any(func(edge: Dictionary)->bool:return int(edge.road)==0 and not bool(edge.connector)))
 	var network=Network.new()
 	network.build(synthetic())
 	check("source_roads_indexed",network.source_road_count==3,network.source_road_count)

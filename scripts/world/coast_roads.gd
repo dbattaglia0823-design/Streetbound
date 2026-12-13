@@ -36,6 +36,14 @@ func _offset(path: PackedVector2Array, amount: float) -> PackedVector2Array:
 const PAINT_YELLOW := Color("#e5be65")
 const PAINT_WHITE := Color("#eeeae0")
 const PREVIEW_PAVEMENT := Color("#454e54")
+const GRAVEL_PAVEMENT := Color("#929496")
+const DIRT_PAVEMENT := Color("#8b6946")
+
+static func pavement_color(surface: String, preview: bool=false) -> Color:
+	match surface.to_upper():
+		"GRAVEL":return GRAVEL_PAVEMENT
+		"DIRT":return DIRT_PAVEMENT
+	return PREVIEW_PAVEMENT if preview else Color("#58656c")
 
 ## Metric paint plan from the actual directional lane layout.
 static func marking_plan(road: Dictionary, width_px: float, include_edges: bool = true) -> Array[Dictionary]:
@@ -429,13 +437,13 @@ func _roads(stage: int, batches: Array[Dictionary]) -> void:
 		elif stage == 1:
 			if r.has("bend_gaps"):
 				for section in Clip.parts(path,float(batch.phase),r.bend_gaps):
-					draw_polyline(section.path,Color("58656c"),width,true)
+					draw_polyline(section.path,pavement_color(str(r.surface)),width,true)
 					if not miniature_detail:_road_wear(section.path,r,width,float(section.phase))
 				continue
 			if layer < 0:
 				draw_polyline(path,Color("505960"),width,true)
 				continue
-			draw_polyline(path,Color("8b6946") if r.surface=="DIRT" else Color("a1947d") if gravel else Color("58656c"),width,true)
+			draw_polyline(path,pavement_color(str(r.surface)),width,true)
 			if not gravel and not miniature_detail:
 				_road_wear(path, r, width, float(batch.phase))
 				# Dark lane wear tracks look like painted stripes on narrow alleys.

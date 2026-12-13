@@ -907,6 +907,7 @@ func _ready() -> void:
 		canvas.name="DraftRoadOrder_%s"%str(order)
 		canvas.z_as_relative=false
 		canvas.z_index=Roads.surface_draw_z(order,3)
+		canvas.material=preload("res://scripts/world/road_surface.tres")
 		canvas.draw.connect(_paint_draft_road_band.bind(order,canvas))
 		add_child(canvas)
 		preview_road_canvases[order]=canvas
@@ -1239,7 +1240,7 @@ func _paint_draft_road_band(order: int, canvas: Node2D) -> void:
 		var road_width: float=entry.width
 		if str(road.get("roadClass",""))=="railway":continue
 		for section in RailClip.parts(line,0.0,entry.bend_gaps):
-			canvas.draw_polyline(section.path,Color("#a1947d") if str(road.surface) in ["gravel","dirt"] else Roads.PREVIEW_PAVEMENT,road_width,true)
+			canvas.draw_polyline(section.path,Roads.pavement_color(str(road.surface),true),road_width,true)
 	for entry in entries:
 		var road: Dictionary=entry.road
 		var line: PackedVector2Array=entry.line

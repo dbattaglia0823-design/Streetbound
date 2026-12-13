@@ -268,6 +268,7 @@ var road_point_elevation_fields: VBoxContainer
 var road_point_layer_inputs: Array[SpinBox] = []
 var road_point_profile_key := ""
 var road_class: OptionButton
+var inspector_traffic_enabled: CheckBox
 var inspector_road_type: OptionButton
 var inspector_road_type_fields: Control
 var inspector_junction_start: OptionButton
@@ -2855,6 +2856,13 @@ func _select_road_option(control: OptionButton,value: String) -> void:
 		if str(control.get_item_metadata(i))==value:
 			control.select(i);return
 
+func _change_road_traffic(enabled: bool) -> void:
+	if _updating_inspector or _setting_controls or not source_ready or _editing_locked():return
+	if authoring.set_road_settings(source_id,{"trafficEnabled":enabled}):
+		_refresh_authoring()
+		_notice("Ambient traffic enabled on this road." if enabled else "Ambient traffic disabled on this road.")
+
+
 func _change_inspector_road_type(index: int) -> void:
 	if _updating_inspector or _setting_controls:return
 	road_class.select(index)
@@ -3156,7 +3164,11 @@ func _refresh_inspector() -> void:
 	inspector_road_type_fields.visible=exists and record.get("category","")=="roads"
 	if inspector_road_type_fields.visible:
 		var kind:=str(record.item.get("roadClass","city"))
-		if str(record.item.get("surface",""))=="track":kind="track"
+		var surface:=str(record.item.get("surface","asphalt"))
+		var default_traffic:=kind in ["city","country","mountain","highway","onramp"] and surface not in ["track","gravel","dirt"]
+		inspector_traffic_enabled.set_pressed_no_signal(kind!="railway" and bool(record.item.get("trafficEnabled",default_traffic)))
+		inspector_traffic_enabled.disabled=_editing_locked() or kind=="railway"
+		if surface=="track":kind="track"
 		_select_road_option(inspector_road_type,_display_road_class(kind))
 		_select_road_option(inspector_junction_start,str(record.item.get("junctionStart","auto")))
 		_select_road_option(inspector_junction_end,str(record.item.get("junctionEnd","auto")))
