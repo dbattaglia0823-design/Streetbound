@@ -25,7 +25,7 @@ func _run() -> void:
 		paused and dash.visible and pause.pause_screen.visible and
 		is_zero_approx(pause.pause_screen.modulate.a))
 	check("navigation_contains_concept_sections",
-		["resume","map","events","career","cars","upgrades","settings","quit","more"].all(
+		["resume","map","events","career","cars","upgrades","settings","main_menu","quit","more"].all(
 			func(name: String) -> bool: return dash.nav_buttons.has(name)))
 	check("events_selected_with_three_column_layout",
 		dash.section=="events" and

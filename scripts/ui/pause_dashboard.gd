@@ -156,12 +156,12 @@ func _build_frame() -> void:
 		["resume", "RESUME"], ["map", "WORLD MAP"],
 		["events", "EVENTS"], ["career", "CAREER"], ["cars", "CARS"],
 		["upgrades", "UPGRADES"], ["settings", "SETTINGS"],
-		["quit", "EXIT"]
+		["main_menu", "MAIN MENU"], ["quit", "EXIT GAME"]
 	]
 	for i in definitions.size():
 		var key: String = str(definitions[i][0])
 		var button: Button = _button(rail, "Nav_" + key, str(definitions[i][1]),
-			Rect2(13, 47 + i * 65, 184, 55), _navigate.bind(key))
+			Rect2(13, 47 + i * 58, 184, 49), _navigate.bind(key))
 		button.alignment = HORIZONTAL_ALIGNMENT_LEFT
 		button.add_theme_constant_override("h_separation", 11)
 		button.add_theme_font_size_override("font_size", 21)
@@ -326,6 +326,8 @@ func _navigate(destination: String) -> void:
 			menu.resume_game()
 		"settings":
 			menu.open_settings()
+		"main_menu":
+			menu._handle_action("nav.main_menu", {})
 		"quit":
 			menu._handle_action("game.quit", {})
 		_:
