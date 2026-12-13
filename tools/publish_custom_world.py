@@ -14,7 +14,6 @@ import argparse
 from datetime import datetime, timezone
 import hashlib
 import json
-import math
 import os
 from pathlib import Path
 import re
@@ -53,43 +52,14 @@ def _read_source(path):
 
 
 def _production_checks(doc, archive, root):
-    """Fail instead of shipping a world the player cannot safely spawn into."""
+    """Validate required map structure and artwork, not spawn placement."""
     if not archive.get("roads") or not archive.get("segments"):
         raise ValueError("Add a drivable road before publishing a game world")
     spawn_markers = [m for m in doc.get("markers", []) if m.get("type") == "player_spawn"]
     if len(spawn_markers) != 1:
         raise ValueError("Place exactly one Player Spawn marker before publishing")
-    spawn = archive["spawn"]["position"]
-    on_road = False
-    for road in archive["roads"]:
-        if "elevation" in road:
-            continue
-        points = road["points"]
-        for a, b in zip(points, points[1:]):
-            abx, aby = b[0]-a[0], b[1]-a[1]
-            extent = abx*abx+aby*aby
-            if extent <= 0:
-                continue
-            u = max(0, min(1, ((spawn[0]-a[0])*abx+(spawn[1]-a[1])*aby)/extent))
-            distance = math.hypot(spawn[0]-a[0]-u*abx, spawn[1]-a[1]-u*aby)
-            if distance <= max(1.0, float(road["width"])*.5-1.5):
-                on_road = True
-                break
-        if on_road:
-            break
-    if not on_road:
-        raise ValueError("Player Spawn must sit on a drivable road with clearance")
-    for prop in archive.get("props", []):
-        if not bool(prop.get("solid", False)):
-            continue
-        px, py = prop["p"]
-        width, height = prop["size"]
-        angle = float(prop.get("angle", 0))
-        dx, dy = spawn[0]-px, spawn[1]-py
-        local_x = dx*math.cos(angle)+dy*math.sin(angle)
-        local_y = -dx*math.sin(angle)+dy*math.cos(angle)
-        if abs(local_x) <= width*.5+1.5 and abs(local_y) <= height*.5+1.5:
-            raise ValueError("Player Spawn overlaps solid scenery: "+str(prop.get("authoring_id", "")))
+    # Spawn placement is author-controlled, including off-road and scenery.
+    # Preserve exact coordinates; do not snap or reject based on clearance.
     # The production game does not import files from user:// at runtime.
     # The authoring converter validates asset categories/regions; verify the
     # resulting on-disk art dependencies, and preserve the source snapshot.

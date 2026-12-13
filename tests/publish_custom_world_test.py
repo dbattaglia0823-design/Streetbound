@@ -80,25 +80,24 @@ class ProductionWorldPublisher(unittest.TestCase):
         self.assertTrue((self.root/third["archive"].removeprefix("res://")).exists())
         self.assertEqual(len(list(self.backups.glob("active-world-*.json"))),4)
 
-    def test_invalid_spawn_never_switches_active_map(self):
-        publish(self.source,self.root,self.backups)
-        before=self.active()
-        known_files=set((self.root/"worlds"/"published").iterdir())
+    def test_offroad_spawn_publishes_at_authored_coordinates(self):
         self.doc["markers"][0]["x"]=350
         self.doc["markers"][0]["y"]=360
         self._write()
-        with self.assertRaisesRegex(ValueError,"Player Spawn"):
-            publish(self.source,self.root,self.backups)
-        self.assertEqual(self.active(),before)
-        self.assertEqual(set((self.root/"worlds"/"published").iterdir()),known_files)
+        result=publish(self.source,self.root,self.backups)
+        self.assertEqual(result["result"],"published")
+        data=json.loads((self.root/result["archive"].removeprefix("res://")).read_text())
+        self.assertEqual(data["spawn"]["position"],[350,360])
+        self.assertEqual(self.active()["mode"],"published")
 
-    def test_spawn_overlapping_building_rejected(self):
+    def test_spawn_overlapping_building_is_author_controlled(self):
         self.doc["props"][0]["x"]=160
         self.doc["props"][0]["y"]=500
         self._write()
-        with self.assertRaisesRegex(ValueError,"overlaps solid scenery"):
-            publish(self.source,self.root,self.backups)
-        self.assertFalse((self.root/"worlds"/"active-world.json").exists())
+        result=publish(self.source,self.root,self.backups)
+        self.assertEqual(result["result"],"published")
+        data=json.loads((self.root/result["archive"].removeprefix("res://")).read_text())
+        self.assertEqual(data["spawn"]["position"],[160,500])
 
     def test_missing_spawn_or_road_rejected_without_writing_manifest(self):
         self.doc["markers"]=[]
