@@ -201,6 +201,7 @@ func _valid_source(value: Dictionary) -> bool:
 		if prop.has("drawOrder") and not _valid_draw_order(prop.drawOrder,str(prop.get("type",""))):return false
 		if prop.has("roadFacing") and not prop.roadFacing is bool:return false
 		if prop.has("buildingSnap") and not prop.buildingSnap is bool:return false
+		if prop.has("collisionEnabled") and not prop.collisionEnabled is bool:return false
 		if prop.has("stallDirection") and (str(prop.get("type",""))!="parking" or prop.stallDirection not in ["auto","horizontal","vertical"]):return false
 		if prop.has("parkingOutline"):
 			if str(prop.get("type",""))!="parking" or not prop.parkingOutline is Array or prop.parkingOutline.size()<3 or prop.parkingOutline.size()>180:return false
@@ -2239,6 +2240,7 @@ func edit_entity(identity: String, values: Dictionary, destination: Vector2, poi
 			if values.has("rotation"):target.rotation=float(values.rotation)
 			if values.has("roadFacing"):target["roadFacing"]=bool(values.roadFacing)
 			if values.has("buildingSnap"):target["buildingSnap"]=bool(values.buildingSnap)
+			if values.has("collisionEnabled"):target["collisionEnabled"]=bool(values.collisionEnabled)
 			if values.has("roadFront"):target["roadFront"]=int(values.roadFront)
 			if values.has("scale"):target.scale=clampf(float(values.scale),.2,5.0)
 			for axis in ["scaleX","scaleY"]:

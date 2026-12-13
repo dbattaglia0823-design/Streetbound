@@ -62,6 +62,24 @@ class CustomTestWorldBaker(unittest.TestCase):
         self.assertEqual(archive['props'][0]['asset_id'],item['id'])
         self.assertEqual(archive['props'][0]['p'],[220,240])
 
+    def test_stale_art_category_is_reconciled_without_moving_prop(self):
+        from project_asset_catalog import catalog
+        item = next(a for a in catalog() if a['type'] == 'house')
+        doc = source()
+        prop = doc['props'][0]
+        prop.update(type='industrial_prop', assetId=item['id'],
+                    assetPath=item['path'], assetSize=[12, 17],
+                    assetCollision=item['collision'], rotation=30, scale=2)
+        before = json.dumps(doc, sort_keys=True)
+        archive = make_archive(doc)
+        baked = archive['props'][0]
+        self.assertEqual(json.dumps(doc, sort_keys=True), before)
+        self.assertEqual(baked['editor_type'], item['type'])
+        self.assertEqual(baked['asset_id'], item['id'])
+        self.assertEqual(baked['p'], [220, 240])
+        self.assertEqual(baked['size'], [24, 34])
+        self.assertAlmostEqual(baked['angle'], 0.5235987756)
+
     def test_alleyway_bakes_as_connected_paved_road(self):
         doc=source()
         doc['roads'][2].update(roadClass='alley',width=6,lanes=1,shoulder=0,markings=False)

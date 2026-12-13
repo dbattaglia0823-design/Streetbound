@@ -606,11 +606,19 @@ func _prop_order(prop: Dictionary) -> int:
 		return 2
 	return 1
 
+const CollisionFootprint = preload("res://scripts/dev/building_selection_footprint.gd")
+const CollisionArt = preload("res://scripts/world/coast_art.gd")
+
+func _prop_has_collision(prop: Dictionary) -> bool:
+	if prop.has("editor_collision_enabled"):return bool(prop.editor_collision_enabled)
+	if str(prop.get("asset_path","")).get_file().to_lower()=="gridlines.png":return false
+	return bool(prop.solid) or str(prop.kind)=="guardrail"
+
 func _build_collisions() -> void:
 	# Empty ocean/terrain cells should not allocate an invisible physics body.
 	var solids := 0
 	for prop in prop_list:
-		if bool(prop.solid) or str(prop.kind)=="guardrail":
+		if _prop_has_collision(prop):
 			solids += 1
 	if solids == 0 and content.get("walls", []).is_empty() and content.get("mountains",[]).is_empty():
 		return
@@ -621,6 +629,7 @@ func _build_collisions() -> void:
 	body.collision_mask = 2
 	add_child(body)
 	for prop in prop_list:
+		if not _prop_has_collision(prop):continue
 		if str(prop.kind)=="guardrail":
 			var path_m: PackedVector2Array=Guardrails.runtime_path_m(prop)
 			var bounds:=Rect2(origin_m,Vector2.ONE*world.chunk_m)
@@ -632,9 +641,8 @@ func _build_collisions() -> void:
 				str(prop.get("authoring_id","")))
 			collision_shape_count+=made-1
 			continue
-		if not prop.solid:
-			continue
 		var collider := CollisionShape2D.new()
+		var offset := Vector2.ZERO
 		if prop.kind in ["tree", "pine", "palm", "island"]:
 			var circle := CircleShape2D.new()
 			circle.radius = float(prop.radius) * PPM
@@ -658,8 +666,13 @@ func _build_collisions() -> void:
 		else:
 			var box := RectangleShape2D.new()
 			box.size = Vector2(float(prop.size[0]), float(prop.size[1])) * PPM
+			if CollisionFootprint.is_building_kind(str(prop.kind)) and not prop.has("downtown_pilot_style"):
+				var texture := CollisionArt.project_sprite(str(prop.asset_path),prop.get("asset_region",[])) if prop.has("asset_path") else CollisionArt.sprite_for_prop(prop)
+				var footprint := CollisionFootprint.selection_rect(texture,box.size)
+				box.size=footprint.size
+				offset=footprint.get_center()
 			collider.shape = box
-		collider.position = point(prop.p)
+		collider.position = point(prop.p)+offset.rotated(float(prop.angle))
 		collider.rotation = float(prop.angle)
 		collider.set_meta("editor_prop_key",Scenery.editor_key(prop))
 		body.add_child(collider)

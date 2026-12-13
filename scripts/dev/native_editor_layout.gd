@@ -67,6 +67,8 @@ static func build(e) -> void:
 	var world_settings:=column(world_scroll);world_settings.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 	heading(settings,"TOOL SETTINGS")
 	e.mode_label=Label.new();e.mode_label.text="SELECT / EDIT";settings.add_child(e.mode_label)
+	e.hitbox_view_button=e._btn("Hitboxes: OFF",settings,e._toggle_hitbox_view)
+	e.hitbox_view_button.tooltip_text="Show solid scenery collision footprints in the editor only. Does not change collisions or gameplay."
 	e.grid_button=e._btn("Snap to grid: 1 m",settings,e._toggle_snap)
 	e.grid_button.tooltip_text="Align free placement to the selected grid spacing. Building edge and corner snaps take precedence."
 	var spacing: SpinBox=e._number(settings,"Grid spacing m",.25,100,1)
@@ -346,6 +348,9 @@ static func build(e) -> void:
 	for spin in [e.inspector_x,e.inspector_y]:TransformArrows.attach(spin)
 	e.inspector_x.value_changed.connect(func(_value: float)->void:e._commit_inspector("x"))
 	e.inspector_y.value_changed.connect(func(_value: float)->void:e._commit_inspector("y"))
+	e.inspector_collision=CheckBox.new();e.inspector_collision.text="Enable hitbox";inspector.add_child(e.inspector_collision)
+	e.inspector_collision.tooltip_text="Physical collision for this placed asset only. Visuals and selection are unchanged."
+	e.inspector_collision.toggled.connect(func(_enabled: bool)->void:e._commit_inspector("collisionEnabled"))
 	e.prop_transforms=VBoxContainer.new();inspector.add_child(e.prop_transforms)
 	e.inspector_parking_panel=column(e.prop_transforms)
 	heading(e.inspector_parking_panel,"PARKING SPOT DIRECTION")

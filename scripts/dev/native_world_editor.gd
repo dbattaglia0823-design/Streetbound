@@ -201,6 +201,8 @@ var inspector_y: SpinBox
 var inspector_rotation: SpinBox
 var inspector_road_facing: CheckBox
 var inspector_building_snap: CheckBox
+var inspector_collision: CheckBox
+var hitbox_view_button: Button
 var inspector_marker_shape: OptionButton
 var group_transform_panel: VBoxContainer
 var absolute_transform_panel: VBoxContainer
@@ -525,6 +527,7 @@ func _register_project_asset(relative: String, label: String, texture: Texture2D
 	elif kind in ["oak","pine","palm","bush","rock","boulder"]:
 		category="nature"
 	var collision:=str(meta.get("collision","none" if kind=="ground_decal" else "solid"))
+	if relative.get_file().to_lower()=="gridlines.png":collision="none"
 	if collision not in ["solid","none"]:
 		return
 	var name:=label.replace("_"," ").replace("-"," ")
@@ -2328,6 +2331,12 @@ func _test_drive(cursor_spawn: Dictionary={}) -> void:
 		_notice("Could not launch full-game Test Drive.")
 
 
+func _toggle_hitbox_view() -> void:
+	gizmos.show_hitboxes=not gizmos.show_hitboxes
+	hitbox_view_button.text="Hitboxes: ON" if gizmos.show_hitboxes else "Hitboxes: OFF"
+	gizmos.queue_redraw()
+
+
 func _toggle_lanes() -> void:
 	gizmos.show_lanes = not gizmos.show_lanes
 	lane_button.text = "LANES: ON" if gizmos.show_lanes else "LANES: OFF"
@@ -3136,6 +3145,14 @@ func _refresh_inspector() -> void:
 	if inspector_marker_shape.visible:
 		_select_road_option(inspector_marker_shape,str(record.item.get("properties",{}).get("editor_shape","circle")))
 	selection_fields.visible=exists
+	inspector_collision.visible=exists and record.get("category","")=="props"
+	if inspector_collision.visible:
+		var collision_item: Dictionary=record.item
+		var default_solid: bool=bool(collision_item.get("sourceAppearance",{}).get("solid",str(collision_item.get("assetCollision","solid"))=="solid" if collision_item.has("assetPath") else str(collision_item.get("type","")) not in ["oak","pine","palm","bush","streetlight","sign","parking","dock","planter","garden","field","forecourt","drag_prep","drag_tree","drag_lane_mark","drag_scoreboard","start_line","finish_line","sidewalk","stunt_ramp"]))
+		if str(collision_item.get("type",""))=="guardrail":default_solid=true
+		if str(collision_item.get("assetPath","")).get_file().to_lower()=="gridlines.png":default_solid=false
+		inspector_collision.set_pressed_no_signal(bool(collision_item.get("collisionEnabled",default_solid)))
+		inspector_collision.disabled=_editing_locked()
 	inspector_road_type_fields.visible=exists and record.get("category","")=="roads"
 	if inspector_road_type_fields.visible:
 		var kind:=str(record.item.get("roadClass","city"))
@@ -3251,6 +3268,7 @@ func _commit_inspector(field: String="name") -> void:
 		if controls.has(field):values[field]=controls[field].value
 		if field=="roadFacing":values[field]=inspector_road_facing.button_pressed
 		if field=="buildingSnap":values[field]=inspector_building_snap.button_pressed
+		if field=="collisionEnabled":values[field]=inspector_collision.button_pressed
 		if field=="roadFront":values[field]=int(inspector_road_front.get_item_metadata(inspector_road_front.selected))
 		if field in ["x","y","roadFacing","roadFront"]:
 			var adjusted: Dictionary=record.item.duplicate();adjusted.merge(values,true)

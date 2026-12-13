@@ -249,7 +249,7 @@ def _authoring_props(doc, width=BASE_WIDTH, height=BASE_HEIGHT):
                 raise ValueError("Invalid category for project map artwork")
             if raw.get("assetRegion"):
                 raise ValueError("Sprite sheet regions are retired; select individual artwork")
-            if raw.get("assetCollision", project_asset["collision"]) != project_asset["collision"] and not (type_name == "decorative_vehicle" and raw.get("assetCollision") == "none"):
+            if raw.get("assetCollision", project_asset["collision"]) != project_asset["collision"] and not (type_name == "decorative_vehicle" and raw.get("assetCollision") == "none") and Path(project_path).name.lower() != "gridlines.png":
                 raise ValueError("Asset collision differs from source metadata")
             asset_size=raw.get("assetSize")
             if not isinstance(asset_size,list) or len(asset_size)!=2 or any(type(v) not in (int,float) or not math.isfinite(v) or not 0<v<=100 for v in asset_size):
@@ -288,6 +288,10 @@ def _authoring_props(doc, width=BASE_WIDTH, height=BASE_HEIGHT):
             raise ValueError("Path assets keep their normal draw order")
         if order:
             entry["editor_draw_order"] = int(order)
+        if 'collisionEnabled' in raw:
+            if type(raw['collisionEnabled']) is not bool:raise ValueError('Invalid collision preference')
+            entry['editor_collision_enabled']=raw['collisionEnabled']
+            entry['solid']=raw['collisionEnabled']
         if 'buildingSnap' in raw:
             if type(raw['buildingSnap']) is not bool:raise ValueError('Invalid building snap preference')
             entry['editor_building_snap']=raw['buildingSnap']
