@@ -834,6 +834,7 @@ func _change_equipment(uid: String,remove: bool) -> void:
 	var after: VehicleConfig = Catalog.make_configuration(entry)
 	economy.apply_car_upgrades(after,car_id)
 	vehicle.config.tire_tread_style=after.tire_tread_style
+	vehicle.config.tire_braking_bonus=after.tire_braking_bonus
 	var rig := vehicle.get_node_or_null("Art/Wheels")
 	if is_instance_valid(rig):rig.refresh_tread()
 	var affected: Array[String] = []

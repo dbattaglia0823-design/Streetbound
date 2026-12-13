@@ -222,12 +222,28 @@ static func summary(template: Dictionary) -> String:
 	return "   /   ".join(pieces)
 
 
+## Modest service-braking improvement; stock and non-tire parts add nothing.
+static func tire_braking_bonus(part: Dictionary) -> float:
+	if str(part.get("slot",""))!="tires":return 0.0
+	var tier := RARITIES.find(str(part.get("rarity","")))
+	if tier<0:return 0.0
+	var progress := float(tier)/4.0
+	match str(part.get("specialty","")).to_lower():
+		"grip":return lerpf(.03,.08,progress)
+		"all-round":return lerpf(.02,.06,progress)
+		"drift":return lerpf(.01,.04,progress)
+		"drag":return lerpf(.01,.025,progress)
+	return 0.0
+
+
 static func apply_to_config(config: VehicleConfig, parts: Array[Dictionary]) -> void:
 	# Always apply to a *fresh catalog baseline*, never to an already tuned
 	# config. Repeated UI refreshes and equip actions must not stack bonuses.
 	config.tire_tread_style="street"
+	config.tire_braking_bonus=0.0
 	for part in parts:
 		if str(part.get("slot",""))=="tires":
+			config.tire_braking_bonus=tire_braking_bonus(part)
 			match str(part.get("specialty","")).to_lower():
 				"drag":config.tire_tread_style="drag"
 				"grip":config.tire_tread_style="grip"

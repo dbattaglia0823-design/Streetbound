@@ -981,11 +981,15 @@ func step_vehicle(dt: float, controls: Vector4) -> void:
 	# of treating the whole vehicle as one contact patch.
 	var front_capacity := maxf(front_load * grip, 0.0)
 	var rear_capacity := maxf(rear_load * grip, 0.0)
-	var service_brake := maxf(config.brake_force_n, 0.0) * stopping_input
+	# Compound bonus applies only to service braking. Increase both brake
+	# demand and longitudinal contact capacity so grip-limited cars benefit.
+	# Keep ordinary surface grip and rear-only handbrake behavior intact.
+	var compound := 1.0 + clampf(config.tire_braking_bonus,0.0,.08)
+	var service_brake := maxf(config.brake_force_n, 0.0) * stopping_input * compound
 	var bias := clampf(config.brake_bias_front, 0.45, 0.80)
-	var front_braking := minf(service_brake * bias, front_capacity)
-	var rear_braking := minf(service_brake * (1.0 - bias) +
-		maxf(config.handbrake_force_n, 0.0) * handbrake, rear_capacity)
+	var front_braking := minf(service_brake * bias, front_capacity * compound)
+	var rear_service := minf(service_brake * (1.0 - bias),rear_capacity * compound)
+	var rear_braking := rear_service + minf(maxf(config.handbrake_force_n,0.0)*handbrake,maxf(0.0,rear_capacity-rear_service))
 	var braking := front_braking + rear_braking
 	# Drafting only reduces the aerodynamic part of resistance, and only
 	# behind a moving, aligned car. Rolling losses/braking/grip are untouched.

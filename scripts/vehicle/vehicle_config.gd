@@ -65,6 +65,8 @@ enum Drivetrain { FWD, RWD, AWD }
 @export var tire_grip: float = 1.15
 ## Artwork only; no effect on tire dynamics.
 @export var tire_tread_style: String = "street"
+## Hidden service-braking compound bonus, independent of launch and handbrake.
+@export var tire_braking_bonus: float = 0.0
 ## Additional asphalt-only traction for launches; fades out by ~100 km/h.
 ## Drag compounds can improve drive grip without adding cornering grip.
 @export var launch_grip_bonus: float = 0.0

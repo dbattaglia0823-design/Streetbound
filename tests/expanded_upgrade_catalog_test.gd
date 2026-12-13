@@ -22,6 +22,14 @@ func stat(template_id: String, field: String) -> float:
 
 
 func _run() -> void:
+	check("grip_braking_bonus_scales_by_rarity",is_equal_approx(Parts.tire_braking_bonus(Parts.get_part("tires-grip-common")),.03) and is_equal_approx(Parts.tire_braking_bonus(Parts.get_part("tires-grip-legendary")),.08))
+	check("drag_braking_bonus_modest",is_equal_approx(Parts.tire_braking_bonus(Parts.get_part("tires-drag-legendary")),.025))
+	check("non_tire_has_no_braking_bonus",Parts.tire_braking_bonus(Parts.get_part("engine-street-common"))==0.0)
+	var braking_config := VehicleConfig.new()
+	Parts.apply_to_config(braking_config,[Parts.get_part("tires-grip-legendary")])
+	check("hidden_braking_bonus_applied",is_equal_approx(braking_config.tire_braking_bonus,.08))
+	Parts.apply_to_config(braking_config,[])
+	check("hidden_braking_bonus_removed",braking_config.tire_braking_bonus==0.0)
 	check("comparison_higher_power_green",Parts.comparison_direction("engine_power_kw",100,120)==1)
 	check("comparison_lower_power_red",Parts.comparison_direction("engine_power_kw",120,100)==-1)
 	check("comparison_lower_weight_green",Parts.comparison_direction("mass_kg",1400,1300)==1)
