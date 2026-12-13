@@ -38,8 +38,10 @@ var patrol_damage: RefCounted
 # Moving traffic is 10% larger in world units; the existing sprite-fit,
 # collision capsule, fallback art and ground shadow all follow these dimensions.
 const TRAFFIC_SIZE_MULTIPLIER := 1.10
-const BASE_LENGTH_PX := 84.0
-const BASE_WIDTH_PX := 35.0
+const BASE_LENGTH_PX := 100.0
+const BASE_WIDTH_PX := 46.0
+# Stable civilian model slots; larger utility traffic must not shrink to sedan size.
+const CIVILIAN_DISPLAY_PX := [Vector2(49,108),Vector2(48,107),Vector2(52,116),Vector2(56,119),Vector2(57,124),Vector2(54,124),Vector2(56,132),Vector2(52,117),Vector2(61,139),Vector2(67,145)]
 const Catalog = preload("res://scripts/vehicle/player_vehicle_catalog.gd")
 var length_px := BASE_LENGTH_PX * TRAFFIC_SIZE_MULTIPLIER
 var width_px := BASE_WIDTH_PX * TRAFFIC_SIZE_MULTIPLIER
@@ -73,6 +75,9 @@ static func patrol_models() -> Array[Dictionary]:
 
 
 func _ready() -> void:
+	var civilian_size: Vector2 = CIVILIAN_DISPLAY_PX[posmod(model_index,CIVILIAN_DISPLAY_PX.size())]
+	length_px=civilian_size.y
+	width_px=civilian_size.x
 	if not patrol_model.is_empty():
 		var display_size := Catalog.display_size_px(patrol_model)
 		length_px = display_size.y

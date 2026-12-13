@@ -25,6 +25,22 @@ func run() -> void:
 	var rig: Node2D = player.get_node("Art/Wheels")
 	var sprite: Sprite2D = player.get_node("Art/Sprite")
 	var inspected := 0
+	var source: Variant=JSON.parse_string(FileAccess.get_file_as_string("res://map-editor/maps/testing-map.world.json"))
+	var matched := 0
+	if source is Dictionary:
+		for prop in source.get("props",[]):
+			if str(prop.get("type",""))!="decorative_vehicle":continue
+			var asset := "res://assets/"+str(prop.get("assetPath",""))
+			for entry in Catalog.all():
+				if str(entry.texture).to_lower()!=asset.to_lower():continue
+				var size: Array=prop.assetSize
+				var target := Vector2(float(size[0])*float(prop.get("scaleX",1.0)),float(size[1])*float(prop.get("scaleY",1.0)))*float(prop.scale)*Catalog.PPM
+				check("owner_reference_"+str(entry.id),Catalog.display_size_px(entry).distance_to(target)<.02)
+				matched+=1
+				break
+	check("all_44_owner_reference_models_matched",matched==44,matched)
+	check("pickup_larger_than_compact",Catalog.display_size_px(Catalog.find_by_id("ford-f150")).y>Catalog.display_size_px(Catalog.find_by_id("ford-fiesta")).y)
+	check("suv_larger_than_compact",Catalog.display_size_px(Catalog.find_by_id("bmw-x5")).x>Catalog.display_size_px(Catalog.find_by_id("ford-fiesta")).x and Catalog.display_size_px(Catalog.find_by_id("bmw-x5")).y>Catalog.display_size_px(Catalog.find_by_id("ford-fiesta")).y)
 	var corner_alerts: Array[String] = []
 	var shape_alerts: Array[String] = []
 	for entry in Catalog.all():
@@ -41,7 +57,7 @@ func run() -> void:
 		var points: Array[Vector2] = rig._base_points
 		var profile: VehicleAppearanceProfile = rig.appearance
 		var expected := Catalog.display_size_px(entry)
-		check("normalized_display_range_"+id,expected.x>=35.0 and expected.x<=45.0 and expected.y>=77.0 and expected.y<=109.1,expected)
+		check("normalized_display_range_"+id,expected.x>=39.9 and expected.x<=73.1 and expected.y>=81.0 and expected.y<=145.1,expected)
 		var collider := (player.get_node("CollisionShape2D") as CollisionShape2D).shape as CapsuleShape2D
 		check("normalized_collider_"+id,is_equal_approx(collider.radius,expected.x*.425) and is_equal_approx(collider.height,maxf(collider.radius*2.05,expected.y*.88)))
 		var valid: bool = body.has_area() and \
