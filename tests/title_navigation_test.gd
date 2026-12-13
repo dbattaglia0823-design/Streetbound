@@ -22,10 +22,16 @@ func _run() -> void:
 	title.settings_adapter._handle_action("settings.sfx_changed",{"value":true})
 	check("title_ambient_and_featured_engine_loop",ambient.menu_mode and ambient.voices.size()==1 and ambient.voices.has("city") and not ambient.voices.has("wind") and ambient.idle.playing and ambient.idle.stream.loop_mode==AudioStreamWAV.LOOP_FORWARD)
 	var idle_pcm: PackedByteArray=ambient.idle.stream.data
-	check("menu_idle_has_long_periodic_click_free_loop",ambient.idle.stream.loop_end==ambient.RATE*4 and absf(float(idle_pcm.decode_s16(0)-idle_pcm.decode_s16(idle_pcm.size()-2))/32767.0)<.08)
+	check("menu_idle_has_long_periodic_click_free_loop",ambient.idle.stream.loop_end==ambient.MENU_RATE*ambient.MENU_IDLE_SECONDS and ambient.idle.stream.mix_rate==ambient.MENU_RATE and absf(float(idle_pcm.decode_s16(0)-idle_pcm.decode_s16(idle_pcm.size()-2))/32767.0)<.08)
 	var max_step:=0.0
 	for i in range(2,idle_pcm.size(),2):max_step=maxf(max_step,absf(float(idle_pcm.decode_s16(i)-idle_pcm.decode_s16(i-2))/32767.0))
-	check("menu_idle_has_no_sharp_pcm_transients",max_step<.12)
+	check("menu_idle_has_no_sharp_pcm_transients",max_step<.035)
+	var city_pcm: PackedByteArray=ambient.voices.city.stream.data
+	check("menu_city_loop_is_long_and_smooth_at_wrap",ambient.voices.city.stream.loop_end==ambient.MENU_RATE*ambient.MENU_CITY_SECONDS and absf(float(city_pcm.decode_s16(0)-city_pcm.decode_s16(city_pcm.size()-2))/32767.0)<.035)
+	var idle_playback: AudioStreamPlayback=ambient.idle.get_stream_playback()
+	var city_playback: AudioStreamPlayback=ambient.voices.city.get_stream_playback()
+	for i in 120:ambient._process(.016)
+	check("menu_loop_playbacks_are_not_recreated_during_updates",ambient.idle.playing and ambient.voices.city.playing and ambient.idle.get_stream_playback()==idle_playback and ambient.voices.city.get_stream_playback()==city_playback and is_equal_approx(ambient.idle.pitch_scale,1.0))
 	ambient.siren_wait=0.0
 	ambient._tick_siren(.1)
 	check("occasional_siren_starts_with_bounded_duration",ambient.siren.playing and ambient.siren_duration>=4.0 and ambient.siren_duration<=7.0)
@@ -53,6 +59,12 @@ func _run() -> void:
 		title.actions["single_player"].text.contains("PLAY") and
 		title.actions["map_editor"].text.contains("MAP BUILDER"))
 	var start: Vector2=title.featured.position
+	var local_center: Vector2=(start+title.featured.pivot_offset-Vector2(1120,455)).rotated(deg_to_rad(32.0))
+	var texture_size: Vector2=title.featured.texture.get_size()
+	var fit:=minf(title.featured.size.x/texture_size.x,title.featured.size.y/texture_size.y)
+	check("featured_car_fits_eastbound_lane",local_center.y-texture_size.x*fit*.5>= -85.0 and local_center.y+texture_size.x*fit*.5<=140.0 and title.featured.size.y<=270.0)
+	title._update_launch_art(.35)
+	check("aggressive_launch_moves_early",title.featured.position.distance_to(start)>300.0 and title.LAUNCH_SECONDS<=1.0)
 	title._update_launch_art(1.0)
 	check("featured_car_accelerates_offscreen_in_forward_direction",title.featured.position.x>1600 and title.featured.position.y<start.y and ambient.menu_launch_progress==1.0)
 	title._update_launch_art(0.0)

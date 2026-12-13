@@ -25,22 +25,27 @@ func _draw() -> void:
 		var center:=featured.position+featured.pivot_offset
 		var heading:=Vector2.DOWN.rotated(featured.rotation)
 		var across:=heading.orthogonal()
+		var scale_factor:=featured.size.y/480.0
 		draw_set_transform(center+Vector2(10,15),heading.angle())
-		draw_texture_rect(glow,Rect2(-235,-118,470,236),false,Color(0,0,0,.75))
+		draw_texture_rect(glow,Rect2(Vector2(-235,-118)*scale_factor,Vector2(470,236)*scale_factor),false,Color(0,0,0,.75))
 		draw_set_transform(Vector2.ZERO)
 		for side in [-1.0,1.0]:
-			var at: Vector2=center+heading*155.0+across*float(side)*58.0
-			draw_set_transform(at+heading*88.0,heading.angle())
-			draw_texture_rect(glow,Rect2(-165,-44,330,88),false,Color(.68,.84,1.0,.36))
-			var rear: Vector2=center-heading*150.0+across*float(side)*60.0
-			draw_set_transform(rear-heading*30.0,heading.angle())
-			draw_texture_rect(glow,Rect2(-80,-28,160,56),false,Color(1,.06,.10,.42))
+			var at: Vector2=center+(heading*155.0+across*float(side)*58.0)*scale_factor
+			draw_set_transform(at+heading*88.0*scale_factor,heading.angle())
+			draw_texture_rect(glow,Rect2(Vector2(-165,-44)*scale_factor,Vector2(330,88)*scale_factor),false,Color(.68,.84,1.0,.36))
+			var rear: Vector2=center+(-heading*150.0+across*float(side)*60.0)*scale_factor
+			draw_set_transform(rear-heading*30.0*scale_factor,heading.angle())
+			draw_texture_rect(glow,Rect2(Vector2(-80,-28)*scale_factor,Vector2(160,56)*scale_factor),false,Color(1,.06,.10,.42))
 		draw_set_transform(Vector2.ZERO)
 		if launch_progress>0.0:
-			for i in 18:
-				var u:=fposmod(elapsed*1.6+float(i)*.061,1.0)
-				var p:=center-heading*(160.0+u*290.0)+across*sin(float(i)*2.7)*(52.0+u*45.0)
-				draw_texture_rect(glow,Rect2(p-Vector2.ONE*(12.0+u*30.0),Vector2.ONE*(24.0+u*60.0)),false,Color(.6,.75,.83,(1-u)*.16))
+			var thrust:=smoothstep(0.0,.3,launch_progress)
+			for i in 24:
+				var u:=fposmod(elapsed*2.4+float(i)*.071,1.0)
+				var p:=center-heading*(150.0*scale_factor+u*240.0*thrust)+across*sin(float(i)*2.7)*(28.0+u*48.0)
+				var radius:=Vector2.ONE*(10.0+u*24.0)
+				draw_texture_rect(glow,Rect2(p-radius,radius*2.0),false,Color(.6,.75,.83,(1-u)*.23*thrust))
+				if i%2==0:
+					draw_line(p,p-heading*(12.0+u*30.0)*thrust,Color(.70,.83,.91,(1-u)*.30*thrust),1.2,true)
 	for i in MAX_RAIN:
 		var x:=fposmod(float(i)*73.618+elapsed*96.0,1600.0)
 		var y:=fposmod(float(i)*151.79+elapsed*375.0,900.0)

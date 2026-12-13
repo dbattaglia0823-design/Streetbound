@@ -3,6 +3,9 @@ extends Node
 ## during gameplay. Menu events never spawn police or consume gameplay RNG.
 const Emergency = preload("res://scripts/visual/police_emergency_effects.gd")
 const RATE := 11025
+const MENU_RATE := 44100
+const MENU_IDLE_SECONDS := 8
+const MENU_CITY_SECONDS := 16
 const FRAMES := RATE * 8
 const FADE_FRAMES := 1024
 const SILENT_DB := -80.0
@@ -29,30 +32,34 @@ var siren_elapsed := 0.0
 var siren_duration := 0.0
 var _probe_clock := 0.0
 var _clock := 0.0
+var _menu_idle_gain:=0.0
 var _rng := RandomNumberGenerator.new()
 
 static func bed_stream(kind: String) -> AudioStreamWAV:
 	if _beds.has(kind):return _beds[kind]
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 56102 + kind.hash()
+	var rate:=MENU_RATE if kind=="menu_city" else RATE
+	var frames:=rate*MENU_CITY_SECONDS if kind=="menu_city" else FRAMES
+	var fade_frames:=floori(float(rate)/8.0) if kind=="menu_city" else FADE_FRAMES
 	var samples := PackedFloat32Array()
-	samples.resize(FRAMES+FADE_FRAMES)
+	samples.resize(frames+fade_frames)
 	var low := 0.0
 	var middle := 0.0
 	for i in samples.size():
-		var t := float(i)/RATE
+		var t := float(i)/rate
 		var white := rng.randf_range(-1.0,1.0)
-		low=lerpf(low,white,.012)
-		middle=lerpf(middle,white,.14)
+		low=lerpf(low,white,.003 if kind=="menu_city" else .012)
+		middle=lerpf(middle,white,.022 if kind=="menu_city" else .14)
 		var value := 0.0
 		match kind:
 			"menu_city":
 				# Distant ventilation/road rumble with two passing motor and
 				# tire-wash events. No outdoor gust, surf or wildlife bed.
 				var pass_a := exp(-pow((t-2.0)/.83,2.0))
-				var pass_b := exp(-pow((t-6.0)/1.1,2.0))
-				var a_phase := TAU*(115.0*t+4.0*sin(TAU*t/8.0))
-				var b_phase := TAU*(69.0*t+3.5*sin(TAU*t/8.0+.9))
+				var pass_b := exp(-pow((t-11.0)/1.65,2.0))
+				var a_phase := TAU*(115.0*t+4.0*sin(TAU*t/float(MENU_CITY_SECONDS)))
+				var b_phase := TAU*(69.0*t+3.5*sin(TAU*t/float(MENU_CITY_SECONDS)+.9))
 				var motor_a := sin(a_phase)*.15+sin(a_phase*2.0+.25)*.045
 				var motor_b := sin(b_phase)*.18+sin(b_phase*2.0+.5)*.04
 				var tire_wash := (middle*.18+low*.35)*(pass_a+pass_b)
@@ -73,40 +80,40 @@ static func bed_stream(kind: String) -> AudioStreamWAV:
 	# Crossfade the extra tail onto the loop beginning. The first sample
 	# continues the last sample's waveform instead of jumping to a new noise seed.
 	var data := PackedByteArray()
-	data.resize(FRAMES*2)
-	for i in FRAMES:
+	data.resize(frames*2)
+	for i in frames:
 		var value := float(samples[i])
-		if i<FADE_FRAMES:
-			var blend := smoothstep(0.0,1.0,float(i)/FADE_FRAMES)
-			value=lerpf(float(samples[FRAMES+i]),value,blend)
+		if i<fade_frames:
+			var blend := smoothstep(0.0,1.0,float(i)/float(fade_frames))
+			value=lerpf(float(samples[frames+i]),value,blend)
 		data.encode_s16(i*2,roundi(value*32767.0))
 	var stream := AudioStreamWAV.new()
 	stream.format=AudioStreamWAV.FORMAT_16_BITS
-	stream.mix_rate=RATE
+	stream.mix_rate=rate
 	stream.data=data
 	stream.loop_mode=AudioStreamWAV.LOOP_FORWARD
-	stream.loop_end=FRAMES
+	stream.loop_begin=0
+	stream.loop_end=frames
 	_beds[kind]=stream
 	return stream
 
-## Menu-only low-frequency engine bed. Every harmonic and modulation
-## completes an integer number of cycles in four seconds. No ignition
-## transients, valve chatter, random noise or short repeated PCM seam.
+## Menu-only steady engine bed, at native-quality 44.1 kHz. All harmonics
+## are periodic. Avoid the previous 17 Hz amplitude pulse (audible flutter)
+## and ignition transients; no periodic playback restarts.
 static func menu_idle_stream() -> AudioStreamWAV:
 	if _menu_idle_stream!=null:return _menu_idle_stream
-	var count:=RATE*4
+	var count:=MENU_RATE*MENU_IDLE_SECONDS
 	var data:=PackedByteArray()
 	data.resize(count*2)
 	for i in count:
 		var x:=float(i)/float(count)
-		var phase:=TAU*272.0*x+.09*sin(TAU*3.0*x)
-		var rumble:=sin(phase)*.43+sin(phase*.5+.36)*.14+sin(phase*2.0+.21)*.12+sin(phase*3.0+.7)*.035
-		var bank:=.92+.08*sin(TAU*68.0*x+.3)
-		var sample:=tanh(rumble*bank)*.74
+		var phase:=TAU*68.0*MENU_IDLE_SECONDS*x+.045*sin(TAU*2.0*x)
+		var rumble:=sin(phase)*.43+sin(phase*.5+.36)*.075+sin(phase*2.0+.21)*.10+sin(phase*3.0+.7)*.025
+		var sample:=tanh(rumble)*.74
 		data.encode_s16(i*2,roundi(sample*32767.0))
 	var stream:=AudioStreamWAV.new()
 	stream.format=AudioStreamWAV.FORMAT_16_BITS
-	stream.mix_rate=RATE
+	stream.mix_rate=MENU_RATE
 	stream.data=data
 	stream.loop_mode=AudioStreamWAV.LOOP_FORWARD
 	stream.loop_begin=0
@@ -170,6 +177,7 @@ func _apply_mute() -> void:
 	if not muted:return
 	for voice in voices.values():voice.volume_db=SILENT_DB
 	if is_instance_valid(idle):idle.volume_db=SILENT_DB
+	_menu_idle_gain=0.0
 	if is_instance_valid(siren):
 		siren.stop()
 		siren_elapsed=0.0
@@ -196,10 +204,12 @@ func _process(dt: float) -> void:
 		gains[kind]=gain
 		voice.volume_db=linear_to_db(maxf(gain,.0001))
 	if menu_mode:
-		var rev:=smoothstep(.03,.72,menu_launch_progress)
-		var departure:=smoothstep(.66,1.0,menu_launch_progress)
-		idle.volume_db=MENU_IDLE_DB+sin(_clock*1.7)*.45+rev*4.0-departure*34.0
-		idle.pitch_scale=lerpf(1.0,2.65,rev)
+		var rev:=smoothstep(0.0,.48,menu_launch_progress)
+		var departure:=smoothstep(.62,1.0,menu_launch_progress)
+		_menu_idle_gain=move_toward(_menu_idle_gain,1.0,delta*3.0)
+		idle.volume_db=MENU_IDLE_DB+linear_to_db(maxf(.0001,_menu_idle_gain))+rev*7.0-departure*40.0
+		var wanted_pitch:=lerpf(1.0,3.35,rev)
+		if not is_equal_approx(idle.pitch_scale,wanted_pitch):idle.pitch_scale=wanted_pitch
 		_tick_siren(delta)
 		if menu_launch_progress>0.0:
 			voices.city.volume_db-=departure*30.0

@@ -11,9 +11,13 @@ const AmbientAudio = preload("res://scripts/audio/ambient_audio.gd")
 const RacingStyle = preload("res://scripts/ui/racing_menu_style.gd")
 const BackgroundTexture = preload("res://assets/ui/title_rainy_intersection.svg")
 const WeatherArt=preload("res://scripts/ui/title_weather_art.gd")
-const FEATURED_START:=Vector2(907.5,215.0)
+# Lane center in the background's rotated intersection coordinate system.
+# The car starts behind the stop line in the eastbound lane.
+const FEATURED_SIZE:=Vector2(198.0,270.0)
+const FEATURED_CENTER:=Vector2(1012.0,556.0)
+const FEATURED_START:=FEATURED_CENTER-FEATURED_SIZE*.5
 const FEATURED_ANGLE:=-122.0
-const LAUNCH_SECONDS:=1.35
+const LAUNCH_SECONDS:=.98
 const FeaturedCar = preload("res://assets/Vehicles/McLaren/570S.png")
 
 const DESIGN_SIZE := Vector2(1600.0, 900.0)
@@ -125,7 +129,7 @@ func _build_shell() -> void:
 	featured.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	featured.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	featured.position = FEATURED_START
-	featured.size = Vector2(425, 480)
+	featured.size = FEATURED_SIZE
 	featured.pivot_offset = featured.size * 0.5
 	featured.rotation_degrees = FEATURED_ANGLE
 	featured.modulate = Color(1, 0.93, 0.87, 0.93)
@@ -584,12 +588,13 @@ static func _read_archive(path: String) -> Dictionary:
 ## the menu panel. Resource loading starts at the same time as the animation.
 func _update_launch_art(progress: float) -> void:
 	var t:=clampf(progress,0.0,1.0)
-	var drive:=clampf((t-.10)/.90,0.0,1.0)
+	var drive:=clampf((t-.035)/.75,0.0,1.0)
 	var heading:=Vector2.DOWN.rotated(deg_to_rad(FEATURED_ANGLE))
-	featured.position=FEATURED_START+heading*1120.0*drive*drive
+	var travel:=.24*drive+.76*drive*drive
+	featured.position=FEATURED_START+heading*1320.0*travel
 	weather_art.launch_progress=drive
 	if is_instance_valid(ambient_audio):ambient_audio.menu_launch_progress=t
-	if is_instance_valid(launch_fade):launch_fade.color.a=smoothstep(.65,1.0,t)
+	if is_instance_valid(launch_fade):launch_fade.color.a=smoothstep(.72,1.0,t)
 	if is_instance_valid(_loading_label):_loading_label.modulate.a=smoothstep(.72,1.0,t)
 
 func _process(_dt: float) -> void:
