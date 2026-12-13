@@ -1,0 +1,3344 @@
+{
+	"assets": [],
+	"customMap": true,
+	"format": "gdt.racing-world",
+	"markers": [
+		{
+			"id": "marker-0",
+			"name": "Dealership",
+			"properties": {
+				"dealer_inventory": [
+					"alfa-romeo-mito",
+					"dodge-dart",
+					"dodge-neon",
+					"ford-fiesta",
+					"ford-focus",
+					"gmc-jimmy",
+					"honda-prelude",
+					"infiniti-g35",
+					"mazda-rx-8",
+					"mitsubishi-galant",
+					"subaru-baja"
+				],
+				"description": "",
+				"enabled": true,
+				"interaction_points": [
+					[
+						-31.87896728515625,
+						-26.21343994140625
+					],
+					[
+						24.12103271484375,
+						-26.21343994140625
+					],
+					[
+						24.12103271484375,
+						7.78656005859375
+					],
+					[
+						-31.87896728515625,
+						7.78656005859375
+					]
+				],
+				"interaction_shape": "custom",
+				"traffic_weight": 3
+			},
+			"rotation": 0,
+			"type": "dealership",
+			"x": 142.87896728515625,
+			"y": 544.2134399414062
+		},
+		{
+			"id": "marker-1",
+			"name": "Dealership",
+			"properties": {
+				"dealer_inventory": [
+					"acura-integra",
+					"alfa-romeo-tonale",
+					"alfa-romeo-giulietta",
+					"alfa-romeo-brera",
+					"bentley-arnage",
+					"chevrolet-corvette-c5",
+					"chevrolet-corvette-c6",
+					"dodge-charger",
+					"dodge-challenger",
+					"ford-taurus",
+					"cadillac-cts",
+					"pontiac-firebird-trans-am-gta",
+					"audi-rs6",
+					"audi-rsq5",
+					"ford-mustang-1965",
+					"honda-accord",
+					"honda-civic",
+					"honda-s2000",
+					"hyundai-elantra-n",
+					"hyundai-ioniq-5",
+					"hyundai-ioniq-6",
+					"hyundai-veloster-n",
+					"infiniti-q50",
+					"jaguar-xe",
+					"jaguar-xk",
+					"jeep-gladiator",
+					"jeep-wrangler",
+					"lexus-is",
+					"lotus-europa",
+					"mazda-mx-5-miata",
+					"mercedes-benz-a-class",
+					"mercedes-benz-c-class",
+					"mercedes-benz-cla",
+					"mitsubishi-3000gt",
+					"mitsubishi-eclipse-gsx",
+					"mitsubishi-lancer-evolution-viii-mr",
+					"mitsubishi-starion",
+					"nissan-altima-sr",
+					"nissan-frontier",
+					"nissan-maxima",
+					"nissan-silvia-spec-r",
+					"nissan-z",
+					"porsche-928",
+					"porsche-944",
+					"subaru-brz",
+					"subaru-impreza-wrx-sti",
+					"subaru-wrx-sti-2013",
+					"subaru-wrx-sti-2015",
+					"tesla-model-3",
+					"tesla-model-y",
+					"toyota-gr86",
+					"toyota-rav4",
+					"toyota-tacoma-trd-pro",
+					"volkswagen-arteon",
+					"volkswagen-beetle",
+					"volkswagen-corrado-vr6",
+					"volkswagen-golf-gti-16v-mk2",
+					"volkswagen-jetta",
+					"volkswagen-phaeton",
+					"volkswagen-scirocco-r"
+				],
+				"description": "",
+				"editor_shape": "circle",
+				"enabled": true,
+				"interaction_points": [
+					[
+						-24.455841064453125,
+						-22.8096923828125
+					],
+					[
+						22.544158935546875,
+						-22.8096923828125
+					],
+					[
+						22.544158935546875,
+						13.1903076171875
+					],
+					[
+						-24.455841064453125,
+						13.1903076171875
+					]
+				],
+				"interaction_shape": "custom",
+				"traffic_weight": 3
+			},
+			"rotation": 0,
+			"type": "dealership",
+			"x": 207.45584106445312,
+			"y": 542.8096923828125
+		},
+		{
+			"id": "marker-2",
+			"name": "Dealership",
+			"properties": {
+				"dealer_inventory": [
+					"alfa-romeo-giulia",
+					"aston-martin-db9",
+					"aston-martin-db11",
+					"aston-martin-db12",
+					"aston-martin-dbs",
+					"aston-martin-vantage",
+					"aston-martin-vanquish",
+					"aston-martin-dbx",
+					"dodge-viper",
+					"ferrari-488-gtb",
+					"ferrari-purosangue",
+					"ariel-atom-500",
+					"audi-r8-coupe-v10-plus",
+					"maserati-mc20",
+					"mclaren-570s",
+					"mclaren-650s",
+					"mclaren-720s",
+					"mclaren-750s",
+					"nissan-skyline-gtr-v-spec",
+					"porsche-911-gt3-rs",
+					"porsche-911-gt3",
+					"audi-r8",
+					"audi-rs6-avante",
+					"ferrari-296-speciale",
+					"ford-mustang-dark-horse",
+					"lamborghini-diablo",
+					"lamborghini-gallardo",
+					"lamborghini-huracan",
+					"lamborghini-murcielago",
+					"lamborghini-temerario",
+					"lamborghini-urus",
+					"lotus-emira",
+					"mazda-rx-7",
+					"nissan-gt-r-nismo",
+					"nissan-skyline-gt-r",
+					"porsche-356",
+					"porsche-911",
+					"porsche-cayenne",
+					"porsche-718-cayman",
+					"porsche-macan",
+					"porsche-panamera",
+					"porsche-taycan",
+					"rolls-royce-dawn",
+					"rolls-royce-spectre",
+					"rolls-royce-wraith",
+					"toyota-gr-supra"
+				],
+				"description": "",
+				"enabled": true,
+				"interaction_points": [
+					[
+						-26.384307861328125,
+						-21.50836181640625
+					],
+					[
+						30.615692138671875,
+						-22.50836181640625
+					],
+					[
+						30.615692138671875,
+						11.49163818359375
+					],
+					[
+						-26.384307861328125,
+						11.49163818359375
+					]
+				],
+				"interaction_shape": "custom",
+				"traffic_weight": 3
+			},
+			"rotation": 0,
+			"type": "dealership",
+			"x": 282.3843078613281,
+			"y": 537.5083618164062
+		},
+		{
+			"id": "marker-3",
+			"name": "Player Spawn",
+			"properties": {
+				"description": "",
+				"enabled": true,
+				"radius_m": 12,
+				"traffic_weight": 3
+			},
+			"rotation": 0,
+			"type": "player_spawn",
+			"x": 295.7721862792969,
+			"y": 552.6531982421875
+		},
+		{
+			"id": "marker-4",
+			"name": "Garage",
+			"properties": {
+				"description": "",
+				"enabled": true,
+				"radius_m": 30,
+				"traffic_weight": 3
+			},
+			"rotation": 0,
+			"type": "garage",
+			"x": 99.79443359375,
+			"y": 625.0330810546875
+		},
+		{
+			"id": "marker-5",
+			"name": "Arrested Spawn",
+			"properties": {
+				"description": "",
+				"enabled": true,
+				"radius_m": 12,
+				"traffic_weight": 3
+			},
+			"rotation": 0,
+			"type": "arrested_spawn",
+			"x": 99.64962768554688,
+			"y": 616.6080322265625
+		},
+		{
+			"id": "marker-6",
+			"name": "Convenience Store",
+			"properties": {
+				"description": "",
+				"enabled": true,
+				"radius_m": 12,
+				"traffic_weight": 3
+			},
+			"rotation": 0,
+			"type": "robbery_target",
+			"x": 493.34918212890625,
+			"y": 623.2527465820312
+		},
+		{
+			"id": "marker-7",
+			"name": "Jewelery Store",
+			"properties": {
+				"description": "",
+				"enabled": true,
+				"radius_m": 12,
+				"traffic_weight": 3
+			},
+			"rotation": 0,
+			"type": "robbery_target",
+			"x": 573.7491455078125,
+			"y": 574.8527221679688
+		},
+		{
+			"id": "marker-8",
+			"name": "Bank",
+			"properties": {
+				"description": "",
+				"enabled": true,
+				"radius_m": 12,
+				"traffic_weight": 3
+			},
+			"rotation": 0,
+			"type": "robbery_target",
+			"x": 419.94915771484375,
+			"y": 575.052734375
+		},
+		{
+			"id": "marker-10",
+			"name": "Fuel",
+			"properties": {
+				"description": "",
+				"editor_shape": "circle",
+				"enabled": true,
+				"interaction_points": [
+					[
+						-28.34918212890625,
+						-11.6527099609375
+					],
+					[
+						29.65081787109375,
+						-11.6527099609375
+					],
+					[
+						29.65081787109375,
+						17.3472900390625
+					],
+					[
+						-28.34918212890625,
+						17.3472900390625
+					]
+				],
+				"interaction_shape": "custom",
+				"traffic_weight": 3
+			},
+			"rotation": 0,
+			"type": "fuel",
+			"x": 493.34918212890625,
+			"y": 619.6527099609375
+		},
+		{
+			"id": "marker-12",
+			"name": "Contract",
+			"properties": {
+				"description": "",
+				"enabled": true,
+				"radius_m": 12,
+				"traffic_weight": 3
+			},
+			"rotation": 0,
+			"type": "contract_dropoff",
+			"x": 664.9491577148438,
+			"y": 406.052734375
+		},
+		{
+			"id": "marker-13",
+			"name": "Contract",
+			"properties": {
+				"contact_bio": "",
+				"contact_greeting": "",
+				"contact_role": "",
+				"contact_style": "street",
+				"description": "",
+				"enabled": true,
+				"offers": [
+					{
+						"arrival_radius_m": 12,
+						"car_xp": 210,
+						"cash": 1750,
+						"destination_marker_id": "marker-12",
+						"difficulty": "rookie",
+						"id": "job_1",
+						"kind": "robbery",
+						"player_xp": 315,
+						"repeatable": true,
+						"required_player_level": 1,
+						"required_underground_rep": 0,
+						"robbery_hold_seconds": 7,
+						"robbery_marker_id": "marker-6",
+						"time_limit_seconds": 360,
+						"title": "New Driving Contract",
+						"underground_rep": 6,
+						"wanted_level": 2
+					}
+				],
+				"radius_m": 16,
+				"traffic_weight": 3
+			},
+			"rotation": 0,
+			"type": "contract_contact",
+			"x": 175.34915161132812,
+			"y": 385.6527099609375
+		}
+	],
+	"morrowSourcePoiCount": 0,
+	"morrowSourceRoadCount": 0,
+	"name": "Testing Map",
+	"props": [
+		{
+			"assetCollision": "solid",
+			"assetId": "project-d879c6ed7d31d383483591e3",
+			"assetPath": "Map Building Assets/Buildings/Dealerships/03_used_car_dealership.png",
+			"assetSize": [
+				22,
+				11
+			],
+			"id": "prop-native-1",
+			"name": "03 used car dealership",
+			"rotation": 0.144563458261487,
+			"scale": 2.2,
+			"type": "building",
+			"x": 144.149169921875,
+			"y": 512.310546875
+		},
+		{
+			"assetCollision": "solid",
+			"assetId": "project-a7d14d977847ffdbbb2573d5",
+			"assetPath": "Map Building Assets/Buildings/Dealerships/04_modern_dealership.png",
+			"assetSize": [
+				22,
+				11
+			],
+			"id": "prop-native-2",
+			"name": "04 modern dealership",
+			"rotation": 0.144549797883147,
+			"scale": 2.2,
+			"type": "building",
+			"x": 207.530029296875,
+			"y": 512.9744262695312
+		},
+		{
+			"assetCollision": "solid",
+			"assetId": "project-1565928c28610f93378b343d",
+			"assetPath": "Map Building Assets/Buildings/Dealerships/08_exotic_dealership.png",
+			"assetSize": [
+				22,
+				11
+			],
+			"id": "prop-native-3",
+			"name": "08 exotic dealership",
+			"roadFacing": false,
+			"rotation": 0.144590779018167,
+			"scale": 2.2,
+			"type": "building",
+			"x": 281.601318359375,
+			"y": 512.9683837890625
+		},
+		{
+			"assetCollision": "solid",
+			"assetId": "project-9b30b8bb2936a0f3cacf5b45",
+			"assetPath": "Map Building Assets/Buildings/Garages/Garage3.png",
+			"assetSize": [
+				20,
+				10
+			],
+			"drawOrder": 2,
+			"id": "prop-native-6",
+			"name": "Garage3",
+			"rotation": -90,
+			"scale": 3.5999999999999996,
+			"type": "garage",
+			"x": 69,
+			"y": 624
+		},
+		{
+			"assetCollision": "none",
+			"assetId": "project-0a2542875fedc5fed4456495",
+			"assetPath": "Vehicles/Acura/NSX.png",
+			"assetSize": [
+				1.94000005722046,
+				4.53000020980835
+			],
+			"drawOrder": 1,
+			"id": "prop-native-7",
+			"name": "Acura NSX",
+			"rotation": 90,
+			"scale": 1.2,
+			"type": "decorative_vehicle",
+			"x": 197.1634521484375,
+			"y": 556.5300903320312
+		},
+		{
+			"assetCollision": "solid",
+			"assetId": "project-41336039344f05ddc9aa625c",
+			"assetPath": "Map Building Assets/Robbery Buildings/Banks/Bank2.png",
+			"assetSize": [
+				22,
+				14.6666669845581
+			],
+			"id": "prop-native-8",
+			"name": "Bank2",
+			"rotation": 0.155191232610027,
+			"scale": 2.28,
+			"type": "building",
+			"x": 420.149169921875,
+			"y": 553.6527099609375
+		},
+		{
+			"assetCollision": "solid",
+			"assetId": "project-adbbf421d9bfb42ac688b04e",
+			"assetPath": "Map Building Assets/Robbery Buildings/Convenience Stores/Convenience5.png",
+			"assetSize": [
+				22,
+				11
+			],
+			"id": "prop-native-9",
+			"name": "Convenience5",
+			"rotation": -180,
+			"scale": 2.4,
+			"type": "building",
+			"x": 493.8922729492187,
+			"y": 644.2527465820312
+		},
+		{
+			"assetCollision": "solid",
+			"assetId": "project-c2fde2d86384be4f1b675068",
+			"assetPath": "Map Building Assets/Robbery Buildings/Jewelry store/Jewelry Store1.png",
+			"assetSize": [
+				22,
+				22
+			],
+			"id": "prop-native-10",
+			"name": "Jewelry Store1",
+			"rotation": -0.0721106327788274,
+			"scale": 1.7999999999999998,
+			"type": "building",
+			"x": 573.8384399414062,
+			"y": 549.83984375
+		},
+		{
+			"assetCollision": "solid",
+			"assetId": "project-dc82fc22475dde82eabc2d1a",
+			"assetPath": "Map Building Assets/Robbery Buildings/Pawn Shops/PawnShop5.png",
+			"assetSize": [
+				22,
+				22
+			],
+			"id": "prop-native-11",
+			"name": "PawnShop5",
+			"rotation": 1.07758778945274,
+			"scale": 1.7999999999999998,
+			"type": "building",
+			"x": 206.52960205078125,
+			"y": 371.25738525390625
+		},
+		{
+			"assetId": "",
+			"assetSize": [
+				55.5,
+				56
+			],
+			"entranceWidth": 8,
+			"id": "prop-0",
+			"name": "Drawn parking lot",
+			"occupancy": 0,
+			"parkingOutline": [
+				[
+					-0.5,
+					-0.5
+				],
+				[
+					-0.5,
+					0.5
+				],
+				[
+					0.5,
+					0.5
+				],
+				[
+					0.5,
+					-0.5
+				]
+			],
+			"rotation": 0,
+			"scale": 1.32,
+			"scaleX": 3,
+			"scaleY": 0.6000000000000001,
+			"stallWidth": 3,
+			"type": "parking",
+			"x": 217,
+			"y": 549
+		},
+		{
+			"assetCollision": "none",
+			"assetId": "project-bf421e859da17f9953082664",
+			"assetPath": "Vehicles/Aston Martin/Valkyrie AMR Pro.png",
+			"assetSize": [
+				1.9600000381469729,
+				4.599999904632568
+			],
+			"id": "prop-native-4",
+			"name": "Aston Martin Valkyrie AMR Pro",
+			"rotation": 90,
+			"scale": 1.2,
+			"type": "decorative_vehicle",
+			"x": 271.1210021972656,
+			"y": 535.5521240234375
+		},
+		{
+			"assetCollision": "none",
+			"assetId": "project-0c71b26411996bb7fcb1eeb0",
+			"assetPath": "Vehicles/Bugatti/Chiron.png",
+			"assetSize": [
+				2.0399999618530273,
+				4.539999961853027
+			],
+			"id": "prop-native-5",
+			"name": "Bugatti Chiron",
+			"rotation": 90,
+			"scale": 1.2,
+			"scaleX": 1.3,
+			"scaleY": 1,
+			"type": "decorative_vehicle",
+			"x": 299.06854248046875,
+			"y": 535.4503784179688
+		},
+		{
+			"assetCollision": "none",
+			"assetId": "project-041536d532af533fd0c6dfd3",
+			"assetPath": "Vehicles/Bugatti/Tourbillon.png",
+			"assetSize": [
+				2.0510001182556152,
+				4.671000003814697
+			],
+			"id": "prop-native-12",
+			"name": "Bugatti Tourbillon",
+			"rotation": -90,
+			"scale": 1.2,
+			"scaleX": 1.3,
+			"scaleY": 1,
+			"type": "decorative_vehicle",
+			"x": 304.92071533203125,
+			"y": 538.54443359375
+		},
+		{
+			"assetCollision": "none",
+			"assetId": "project-335b3784675ee22596f5a73d",
+			"assetPath": "Vehicles/Dodge/Charger Hellcat Redeye.png",
+			"assetSize": [
+				1.9900000095367432,
+				5.099999904632568
+			],
+			"id": "prop-native-13",
+			"name": "Dodge Charger Hellcat Redeye",
+			"rotation": 270,
+			"scale": 1.2,
+			"scaleX": 1.1,
+			"scaleY": 0.8999999999999999,
+			"type": "decorative_vehicle",
+			"x": 203.01937866210935,
+			"y": 538.3919677734375
+		},
+		{
+			"assetCollision": "none",
+			"assetId": "project-de4adaba453837996822c0e4",
+			"assetPath": "Vehicles/Dodge/Viper.png",
+			"assetSize": [
+				1.940000057220459,
+				4.460000038146973
+			],
+			"id": "prop-native-14",
+			"name": "Dodge Viper",
+			"rotation": 90,
+			"scale": 1.2,
+			"type": "decorative_vehicle",
+			"x": 196.99314880371097,
+			"y": 535.586669921875
+		},
+		{
+			"assetCollision": "none",
+			"assetId": "project-32b7f1e39526b18eec8b3f00",
+			"assetPath": "Vehicles/Ford/Explorer.png",
+			"assetSize": [
+				2,
+				5.050000190734863
+			],
+			"id": "prop-native-16",
+			"name": "Ford Explorer",
+			"rotation": 90,
+			"scale": 1.2,
+			"type": "decorative_vehicle",
+			"x": 117.9857940673828,
+			"y": 535.4332275390625
+		},
+		{
+			"assetCollision": "none",
+			"assetId": "project-c299768bf687f8d2fcf9684c",
+			"assetPath": "Vehicles/Ford/Focus.png",
+			"assetSize": [
+				1.830000042915344,
+				4.380000114440918
+			],
+			"id": "prop-native-17",
+			"name": "Ford Focus",
+			"rotation": 90,
+			"scale": 1.2,
+			"scaleX": 1.1,
+			"scaleY": 1.1,
+			"type": "decorative_vehicle",
+			"x": 128.90682983398438,
+			"y": 535.5126342773438
+		},
+		{
+			"assetCollision": "none",
+			"assetId": "project-b1cd022e5ce296457f0f44ab",
+			"assetPath": "Vehicles/Ford/Mustang SVT Cobra R.png",
+			"assetSize": [
+				1.8600000143051147,
+				4.659999847412109
+			],
+			"id": "prop-native-18",
+			"name": "Ford Mustang SVT Cobra R",
+			"rotation": -90,
+			"scale": 1.2,
+			"type": "decorative_vehicle",
+			"x": 152.16552734375,
+			"y": 535.4662475585938
+		},
+		{
+			"assetCollision": "none",
+			"assetId": "project-b71a169b9554dba0c0fa2968",
+			"assetPath": "Vehicles/Honda/Honda_S2000.png",
+			"assetSize": [
+				1.75,
+				4.139999866485596
+			],
+			"id": "prop-native-19",
+			"name": "Honda S2000",
+			"rotation": -90,
+			"scale": 1.2,
+			"scaleX": 1.1,
+			"type": "decorative_vehicle",
+			"x": 214.16830444335935,
+			"y": 535.303466796875
+		},
+		{
+			"assetCollision": "none",
+			"assetId": "project-cbe7182316ff55a62500b542",
+			"assetPath": "Vehicles/Hennessey/Venom GT.png",
+			"assetSize": [
+				1.9600000381469729,
+				4.659999847412109
+			],
+			"id": "prop-native-20",
+			"name": "Hennessey Venom GT",
+			"rotation": -90,
+			"scale": 1.2,
+			"type": "decorative_vehicle",
+			"x": 288.205810546875,
+			"y": 541.4696044921875
+		},
+		{
+			"assetCollision": "none",
+			"assetId": "project-db7d78400447ef809dbba8ae",
+			"assetPath": "Vehicles/GMC/GMC_Hummer_EV.png",
+			"assetSize": [
+				2.200000047683716,
+				5.510000228881836
+			],
+			"id": "prop-native-21",
+			"name": "GMC Hummer EV",
+			"rotation": -90,
+			"scale": 1.1,
+			"type": "decorative_vehicle",
+			"x": 220.41372680664065,
+			"y": 535.4073486328125
+		},
+		{
+			"assetCollision": "none",
+			"assetId": "project-34047cd39dc4ca4820f625da",
+			"assetPath": "Vehicles/Ford/GT40 MkII.png",
+			"assetSize": [
+				1.7799999713897705,
+				4.059999942779541
+			],
+			"id": "prop-native-22",
+			"name": "Ford GT40 Mk II",
+			"rotation": -90,
+			"scale": 1.2,
+			"type": "decorative_vehicle",
+			"x": 282.34051513671875,
+			"y": 535.3980712890625
+		},
+		{
+			"assetCollision": "none",
+			"assetId": "project-a516dd364268b37cb8882f0e",
+			"assetPath": "Vehicles/Ford/1965 Mustang.png",
+			"assetSize": [
+				1.7300000190734863,
+				4.610000133514404
+			],
+			"id": "prop-native-23",
+			"name": "Ford Mustang (1965)",
+			"rotation": 90,
+			"scale": 1.2,
+			"scaleX": 1.1,
+			"type": "decorative_vehicle",
+			"x": 196.8711853027344,
+			"y": 538.47021484375
+		},
+		{
+			"assetCollision": "none",
+			"assetId": "project-fdd287036c6ea31740363d98",
+			"assetPath": "Vehicles/Ferrari/FXXK Evo.png",
+			"assetSize": [
+				2.049999952316284,
+				4.900000095367432
+			],
+			"id": "prop-native-24",
+			"name": "Ferrari FXX K Evo",
+			"rotation": 270,
+			"scale": 1.2,
+			"type": "decorative_vehicle",
+			"x": 271.0580139160156,
+			"y": 544.556884765625
+		},
+		{
+			"assetCollision": "none",
+			"assetId": "project-0494bfccd19c68b225608423",
+			"assetPath": "Vehicles/Ferrari/488 GTB.png",
+			"assetSize": [
+				1.950000047683716,
+				4.570000171661377
+			],
+			"id": "prop-native-25",
+			"name": "Ferrari 488 GTB",
+			"rotation": -90,
+			"scale": 1.2,
+			"scaleX": 1.1,
+			"type": "decorative_vehicle",
+			"x": 202.91207885742188,
+			"y": 535.5272216796875
+		},
+		{
+			"assetCollision": "none",
+			"assetId": "project-ec1101f2876cee714944b254",
+			"assetPath": "Vehicles/Cadillac/CT5-V Blackwing.png",
+			"assetSize": [
+				1.8799999952316284,
+				4.949999809265137
+			],
+			"id": "prop-native-26",
+			"name": "Cadillac CT5-V Blackwing",
+			"rotation": 90,
+			"scale": 1.2,
+			"scaleX": 1.1,
+			"type": "decorative_vehicle",
+			"x": 180.0322723388672,
+			"y": 535.5801391601562
+		},
+		{
+			"assetCollision": "none",
+			"assetId": "project-b8cd6efc97112b23f89907fe",
+			"assetPath": "Vehicles/Bugatti/Veyron.png",
+			"assetSize": [
+				2,
+				4.460000038146973
+			],
+			"id": "prop-native-27",
+			"name": "Bugatti Veyron",
+			"rotation": 90,
+			"scale": 1.3,
+			"scaleX": 1.3,
+			"scaleY": 1,
+			"type": "decorative_vehicle",
+			"x": 299.0432434082031,
+			"y": 541.4797973632812
+		},
+		{
+			"assetCollision": "solid",
+			"assetId": "project-aa0cf75a139b0fa4fa37f8f2",
+			"assetPath": "Map Building Assets/Racing/RaceStartLights.png",
+			"assetSize": [
+				12,
+				4
+			],
+			"id": "prop-native-15",
+			"name": "RaceStartLights",
+			"rotation": 90,
+			"scale": 4,
+			"scaleY": 1.3,
+			"type": "industrial_prop",
+			"x": 551,
+			"y": 220
+		},
+		{
+			"assetCollision": "solid",
+			"assetId": "project-c7a13da05269becf4b20f0d9",
+			"assetPath": "Map Building Assets/Racing/GrandStand1.png",
+			"assetSize": [
+				12,
+				4
+			],
+			"id": "prop-native-28",
+			"name": "GrandStand1",
+			"rotation": 0,
+			"scale": 5,
+			"type": "industrial_prop",
+			"x": 451,
+			"y": 199
+		},
+		{
+			"assetCollision": "solid",
+			"assetId": "project-b1e706297f012bf1cfd6e39c",
+			"assetPath": "Map Building Assets/Racing/GrandStand2.png",
+			"assetSize": [
+				12,
+				4
+			],
+			"id": "prop-native-29",
+			"name": "GrandStand2",
+			"rotation": 0,
+			"scale": 5,
+			"type": "industrial_prop",
+			"x": 344,
+			"y": 198
+		},
+		{
+			"assetCollision": "solid",
+			"assetId": "project-cb776379df1cd1cfbc447b11",
+			"assetPath": "Map Building Assets/Racing/Grandstand3.png",
+			"assetSize": [
+				12,
+				4
+			],
+			"id": "prop-native-30",
+			"name": "Grandstand3",
+			"rotation": 0,
+			"scale": 5,
+			"type": "industrial_prop",
+			"x": 400,
+			"y": 199
+		},
+		{
+			"assetCollision": "solid",
+			"assetId": "project-5ba201a4b90d9fc802bb102c",
+			"assetPath": "Map Building Assets/Racing/GridLines.png",
+			"assetSize": [
+				12,
+				6
+			],
+			"id": "prop-native-31",
+			"name": "GridLines",
+			"rotation": 0,
+			"scale": 1.2959999999999998,
+			"type": "industrial_prop",
+			"x": 534,
+			"y": 216
+		},
+		{
+			"assetCollision": "solid",
+			"assetId": "project-5ba201a4b90d9fc802bb102c",
+			"assetPath": "Map Building Assets/Racing/GridLines.png",
+			"assetSize": [
+				12,
+				6
+			],
+			"id": "prop-native-32",
+			"name": "GridLines",
+			"rotation": 0,
+			"scale": 1.2959999999999998,
+			"type": "industrial_prop",
+			"x": 534,
+			"y": 223
+		},
+		{
+			"assetCollision": "solid",
+			"assetId": "project-5ba201a4b90d9fc802bb102c",
+			"assetPath": "Map Building Assets/Racing/GridLines.png",
+			"assetSize": [
+				12,
+				6
+			],
+			"id": "prop-native-33",
+			"name": "GridLines",
+			"rotation": 0,
+			"scale": 1.2959999999999998,
+			"type": "industrial_prop",
+			"x": 518,
+			"y": 216
+		},
+		{
+			"assetCollision": "solid",
+			"assetId": "project-5ba201a4b90d9fc802bb102c",
+			"assetPath": "Map Building Assets/Racing/GridLines.png",
+			"assetSize": [
+				12,
+				6
+			],
+			"id": "prop-native-34",
+			"name": "GridLines",
+			"rotation": 0,
+			"scale": 1.2959999999999998,
+			"type": "industrial_prop",
+			"x": 518,
+			"y": 223
+		},
+		{
+			"assetCollision": "solid",
+			"assetId": "project-5ba201a4b90d9fc802bb102c",
+			"assetPath": "Map Building Assets/Racing/GridLines.png",
+			"assetSize": [
+				12,
+				6
+			],
+			"id": "prop-native-35",
+			"name": "GridLines",
+			"rotation": 0,
+			"scale": 1.2959999999999998,
+			"type": "industrial_prop",
+			"x": 502,
+			"y": 216
+		},
+		{
+			"assetCollision": "solid",
+			"assetId": "project-5ba201a4b90d9fc802bb102c",
+			"assetPath": "Map Building Assets/Racing/GridLines.png",
+			"assetSize": [
+				12,
+				6
+			],
+			"id": "prop-native-36",
+			"name": "GridLines",
+			"rotation": 0,
+			"scale": 1.2959999999999998,
+			"type": "industrial_prop",
+			"x": 502,
+			"y": 223
+		},
+		{
+			"assetCollision": "solid",
+			"assetId": "project-5ba201a4b90d9fc802bb102c",
+			"assetPath": "Map Building Assets/Racing/GridLines.png",
+			"assetSize": [
+				12,
+				6
+			],
+			"id": "prop-native-37",
+			"name": "GridLines",
+			"rotation": 0,
+			"scale": 1.2959999999999998,
+			"type": "industrial_prop",
+			"x": 485,
+			"y": 216
+		},
+		{
+			"assetCollision": "solid",
+			"assetId": "project-5ba201a4b90d9fc802bb102c",
+			"assetPath": "Map Building Assets/Racing/GridLines.png",
+			"assetSize": [
+				12,
+				6
+			],
+			"id": "prop-native-38",
+			"name": "GridLines",
+			"rotation": 0,
+			"scale": 1.2959999999999998,
+			"type": "industrial_prop",
+			"x": 485,
+			"y": 223
+		},
+		{
+			"assetCollision": "solid",
+			"assetId": "project-5ba201a4b90d9fc802bb102c",
+			"assetPath": "Map Building Assets/Racing/GridLines.png",
+			"assetSize": [
+				12,
+				6
+			],
+			"id": "prop-native-39",
+			"name": "GridLines",
+			"rotation": 0,
+			"scale": 1.2959999999999998,
+			"type": "industrial_prop",
+			"x": 467,
+			"y": 216
+		},
+		{
+			"assetCollision": "solid",
+			"assetId": "project-5ba201a4b90d9fc802bb102c",
+			"assetPath": "Map Building Assets/Racing/GridLines.png",
+			"assetSize": [
+				12,
+				6
+			],
+			"id": "prop-native-40",
+			"name": "GridLines",
+			"rotation": 0,
+			"scale": 1.2959999999999998,
+			"type": "industrial_prop",
+			"x": 467,
+			"y": 223
+		},
+		{
+			"assetCollision": "solid",
+			"assetId": "project-cb776379df1cd1cfbc447b11",
+			"assetPath": "Map Building Assets/Racing/Grandstand3.png",
+			"assetSize": [
+				12,
+				4
+			],
+			"id": "prop-2",
+			"name": "Grandstand3 copy",
+			"rotation": 0,
+			"scale": 5,
+			"type": "industrial_prop",
+			"x": 502,
+			"y": 200
+		},
+		{
+			"assetCollision": "solid",
+			"assetId": "project-227a9120fc3e6f27480ffe33",
+			"assetPath": "Map Building Assets/Racing/RacingPaddock.png",
+			"assetSize": [
+				12,
+				6
+			],
+			"id": "prop-native-41",
+			"name": "RacingPaddock",
+			"rotation": 3,
+			"scale": 5,
+			"type": "industrial_prop",
+			"x": 415,
+			"y": 248
+		},
+		{
+			"assetCollision": "solid",
+			"assetId": "project-c534bb126f07b743d0bb9a08",
+			"assetPath": "Map Building Assets/Buildings/Garages/Service Garage.png",
+			"assetSize": [
+				19.999998092651367,
+				19.999998092651367
+			],
+			"id": "prop-native-42",
+			"name": "Service Garage",
+			"rotation": 0,
+			"scale": 2,
+			"type": "garage",
+			"x": 460,
+			"y": 248
+		},
+		{
+			"assetId": "",
+			"assetSize": [
+				98,
+				55
+			],
+			"drawOrder": 1,
+			"entranceWidth": 8,
+			"id": "prop-3",
+			"name": "Drawn parking lot",
+			"occupancy": 0,
+			"parkingOutline": [
+				[
+					-0.5,
+					-0.5
+				],
+				[
+					0.5,
+					-0.5
+				],
+				[
+					0.5,
+					0.5
+				],
+				[
+					-0.5,
+					0.5
+				]
+			],
+			"rotation": 0,
+			"scale": 1.2,
+			"scaleX": 1,
+			"scaleY": 1,
+			"stallDirection": "vertical",
+			"stallWidth": 3,
+			"type": "parking",
+			"x": 413,
+			"y": 327
+		},
+		{
+			"assetId": "",
+			"assetSize": [
+				301.7,
+				3.7
+			],
+			"guardrailPoints": [
+				[
+					-150.5,
+					-1.5
+				],
+				[
+					150.5,
+					1.5
+				]
+			],
+			"guardrailWidth": 0.7,
+			"id": "prop-native-43",
+			"name": "Guardrail",
+			"rotation": 0,
+			"scale": 1,
+			"type": "guardrail",
+			"x": 455.5,
+			"y": 228.5
+		},
+		{
+			"assetId": "",
+			"assetSize": [
+				104.7,
+				42.7
+			],
+			"guardrailPoints": [
+				[
+					-52,
+					-21
+				],
+				[
+					22,
+					17
+				],
+				[
+					32,
+					19
+				],
+				[
+					44,
+					20
+				],
+				[
+					52,
+					21
+				]
+			],
+			"guardrailWidth": 0.7,
+			"id": "prop-native-44",
+			"name": "Guardrail",
+			"rotation": 0,
+			"scale": 1,
+			"type": "guardrail",
+			"x": 357,
+			"y": 248
+		},
+		{
+			"assetId": "",
+			"assetSize": [
+				127.7,
+				38.7
+			],
+			"guardrailPoints": [
+				[
+					63.5,
+					-19
+				],
+				[
+					43.5,
+					-6
+				],
+				[
+					21.5,
+					7
+				],
+				[
+					4.5,
+					14
+				],
+				[
+					-13.5,
+					17
+				],
+				[
+					-30.5,
+					19
+				],
+				[
+					-48.5,
+					19
+				],
+				[
+					-63.5,
+					19
+				]
+			],
+			"guardrailWidth": 0.7,
+			"id": "prop-native-45",
+			"name": "Guardrail",
+			"rotation": 0,
+			"scale": 1,
+			"type": "guardrail",
+			"x": 542.5,
+			"y": 250
+		},
+		{
+			"assetId": "",
+			"assetSize": [
+				146.7,
+				0.7
+			],
+			"guardrailPoints": [
+				[
+					-73,
+					0
+				],
+				[
+					73,
+					0
+				]
+			],
+			"guardrailWidth": 0.7,
+			"id": "prop-native-46",
+			"name": "Guardrail",
+			"rotation": 0,
+			"scale": 1,
+			"type": "guardrail",
+			"x": 602,
+			"y": 209
+		},
+		{
+			"assetId": "",
+			"assetSize": [
+				203.7,
+				57.7
+			],
+			"guardrailPoints": [
+				[
+					101.5,
+					-28.5
+				],
+				[
+					81.5,
+					-28.5
+				],
+				[
+					45.5,
+					-13.5
+				],
+				[
+					18.5,
+					3.5
+				],
+				[
+					-9.5,
+					20.5
+				],
+				[
+					-41.5,
+					28.5
+				],
+				[
+					-69.5,
+					28.5
+				],
+				[
+					-101.5,
+					28.5
+				]
+			],
+			"guardrailWidth": 0.7,
+			"id": "prop-native-47",
+			"name": "Guardrail",
+			"rotation": 0,
+			"scale": 1,
+			"type": "guardrail",
+			"x": 573.5,
+			"y": 263.5
+		},
+		{
+			"assetId": "",
+			"assetSize": [
+				173.7,
+				59.7
+			],
+			"guardrailPoints": [
+				[
+					-86.5,
+					-29.5
+				],
+				[
+					-45.5,
+					-29.5
+				],
+				[
+					-17.5,
+					-14.5
+				],
+				[
+					31.5,
+					11.5
+				],
+				[
+					58.5,
+					23.5
+				],
+				[
+					86.5,
+					29.5
+				]
+			],
+			"guardrailWidth": 0.7,
+			"id": "prop-native-48",
+			"name": "Guardrail",
+			"rotation": 0,
+			"scale": 1,
+			"type": "guardrail",
+			"x": 308.5,
+			"y": 260.5
+		},
+		{
+			"assetId": "",
+			"assetSize": [
+				634.7,
+				160.7
+			],
+			"guardrailPoints": [
+				[
+					-144,
+					76
+				],
+				[
+					-305,
+					73
+				],
+				[
+					-312,
+					59
+				],
+				[
+					-316,
+					44
+				],
+				[
+					-317,
+					12
+				],
+				[
+					-305,
+					-18
+				],
+				[
+					-284,
+					-52
+				],
+				[
+					-264,
+					-64
+				],
+				[
+					-242,
+					-70
+				],
+				[
+					-215,
+					-78
+				],
+				[
+					-178,
+					-80
+				],
+				[
+					-139,
+					-73
+				],
+				[
+					-113,
+					-51
+				],
+				[
+					-86,
+					-18
+				],
+				[
+					-33,
+					20
+				],
+				[
+					-1,
+					40
+				],
+				[
+					42,
+					50
+				],
+				[
+					103,
+					38
+				],
+				[
+					126,
+					-3
+				],
+				[
+					160,
+					-38
+				],
+				[
+					197,
+					-63
+				],
+				[
+					232,
+					-67
+				],
+				[
+					271,
+					-47
+				],
+				[
+					297,
+					-26
+				],
+				[
+					313,
+					-2
+				],
+				[
+					317,
+					32
+				],
+				[
+					311,
+					57
+				],
+				[
+					296,
+					71
+				],
+				[
+					268,
+					78
+				],
+				[
+					218,
+					80
+				]
+			],
+			"guardrailWidth": 0.7,
+			"id": "prop-native-49",
+			"name": "Guardrail",
+			"rotation": 0,
+			"scale": 1,
+			"type": "guardrail",
+			"x": 457,
+			"y": 129
+		},
+		{
+			"assetId": "",
+			"assetSize": [
+				77,
+				73.5
+			],
+			"entranceWidth": 8,
+			"id": "prop-4",
+			"name": "Drawn parking lot",
+			"occupancy": 0,
+			"parkingOutline": [
+				[
+					-0.5,
+					-0.5
+				],
+				[
+					0.5,
+					-0.5
+				],
+				[
+					0.5,
+					0.5
+				],
+				[
+					-0.5,
+					0.5
+				]
+			],
+			"rotation": 0,
+			"scale": 0.8999999999999999,
+			"scaleX": 1,
+			"scaleY": 1,
+			"stallDirection": "auto",
+			"stallWidth": 3,
+			"type": "parking",
+			"x": 117,
+			"y": 625
+		},
+		{
+			"assetCollision": "solid",
+			"assetId": "project-2d3bb85385eeeeedfb36ebe0",
+			"assetPath": "Map Building Assets/Buildings/City Buildings/Diner.png",
+			"assetSize": [
+				22,
+				22
+			],
+			"drawOrder": 2,
+			"id": "prop-native-51",
+			"name": "Diner",
+			"rotation": 0,
+			"scale": 2,
+			"type": "building",
+			"x": 521,
+			"y": 551
+		},
+		{
+			"assetCollision": "solid",
+			"assetId": "project-b24f3f13d1aec267f0e13947",
+			"assetPath": "Map Building Assets/Buildings/City Buildings/Office2.png",
+			"assetSize": [
+				22,
+				22
+			],
+			"drawOrder": 2,
+			"id": "prop-native-52",
+			"name": "Office2",
+			"rotation": 0,
+			"scale": 2,
+			"type": "building",
+			"x": 472,
+			"y": 548
+		},
+		{
+			"assetId": "",
+			"assetSize": [
+				51.5,
+				20
+			],
+			"drawOrder": -1,
+			"entranceWidth": 8,
+			"id": "prop-5",
+			"name": "Drawn parking lot",
+			"occupancy": 0,
+			"parkingOutline": [
+				[
+					-0.5,
+					-0.5
+				],
+				[
+					-0.5,
+					0.5
+				],
+				[
+					0.5,
+					0.5
+				],
+				[
+					0.5,
+					-0.5
+				]
+			],
+			"rotation": 0,
+			"scale": 1.4,
+			"scaleX": 1,
+			"scaleY": 1,
+			"stallDirection": "vertical",
+			"stallWidth": 3,
+			"type": "parking",
+			"x": 495.75,
+			"y": 600
+		},
+		{
+			"assetCollision": "solid",
+			"assetId": "project-8e2dd927a1eed85fc55fdd82",
+			"assetPath": "Map Building Assets/Buildings/Gas Stations/GasPump.png",
+			"assetSize": [
+				22,
+				11
+			],
+			"buildingSnap": false,
+			"id": "prop-native-50",
+			"name": "GasPump",
+			"roadFacing": false,
+			"rotation": -90,
+			"scale": 0.8,
+			"type": "building",
+			"x": 475,
+			"y": 620
+		},
+		{
+			"assetCollision": "solid",
+			"assetId": "project-8e2dd927a1eed85fc55fdd82",
+			"assetPath": "Map Building Assets/Buildings/Gas Stations/GasPump.png",
+			"assetSize": [
+				22,
+				11
+			],
+			"buildingSnap": false,
+			"id": "prop-native-53",
+			"name": "GasPump",
+			"roadFacing": false,
+			"rotation": 90,
+			"scale": 0.8,
+			"type": "building",
+			"x": 513,
+			"y": 626
+		},
+		{
+			"assetCollision": "solid",
+			"assetId": "project-8e2dd927a1eed85fc55fdd82",
+			"assetPath": "Map Building Assets/Buildings/Gas Stations/GasPump.png",
+			"assetSize": [
+				22,
+				11
+			],
+			"buildingSnap": false,
+			"id": "prop-native-54",
+			"name": "GasPump",
+			"roadFacing": false,
+			"rotation": -90,
+			"scale": 0.8,
+			"type": "building",
+			"x": 475,
+			"y": 626
+		},
+		{
+			"assetCollision": "solid",
+			"assetId": "project-8e2dd927a1eed85fc55fdd82",
+			"assetPath": "Map Building Assets/Buildings/Gas Stations/GasPump.png",
+			"assetSize": [
+				22,
+				11
+			],
+			"buildingSnap": false,
+			"id": "prop-native-55",
+			"name": "GasPump",
+			"roadFacing": false,
+			"rotation": 90,
+			"scale": 0.8,
+			"type": "building",
+			"x": 513,
+			"y": 620
+		},
+		{
+			"assetId": "",
+			"assetSize": [
+				74.5,
+				18.5
+			],
+			"drawOrder": 1,
+			"entranceWidth": 8,
+			"id": "prop-6",
+			"name": "Drawn parking lot",
+			"occupancy": 0,
+			"parkingOutline": [
+				[
+					-0.5,
+					-0.5
+				],
+				[
+					0.5,
+					-0.5
+				],
+				[
+					0.5,
+					0.5
+				],
+				[
+					-0.5,
+					0.5
+				]
+			],
+			"rotation": 0,
+			"scale": 1.2,
+			"scaleX": 1,
+			"scaleY": 1,
+			"stallDirection": "vertical",
+			"stallWidth": 3,
+			"type": "parking",
+			"x": 496,
+			"y": 528
+		},
+		{
+			"assetCollision": "solid",
+			"assetId": "project-968aec00ed7159a36f9ceefd",
+			"assetPath": "Vehicles/Acura/Integra Type R.png",
+			"assetSize": [
+				1.7000000476837158,
+				4.380000114440918
+			],
+			"id": "prop-native-56",
+			"name": "Acura Integra Type R",
+			"rotation": 90,
+			"scale": 1.2,
+			"scaleX": 1.2,
+			"type": "decorative_vehicle",
+			"x": 117.70500183105467,
+			"y": 541.5699462890625
+		},
+		{
+			"assetCollision": "solid",
+			"assetId": "project-8a74d920346729799d19f1e4",
+			"assetPath": "Vehicles/Acura/TLX.png",
+			"assetSize": [
+				1.909999966621399,
+				4.940000057220459
+			],
+			"id": "prop-native-57",
+			"name": "Acura TLX",
+			"rotation": 90,
+			"scale": 1.2,
+			"scaleX": 1.2,
+			"type": "decorative_vehicle",
+			"x": 145.763916015625,
+			"y": 538.5974731445312
+		},
+		{
+			"assetCollision": "solid",
+			"assetId": "project-0508651318f0467752e41e22",
+			"assetPath": "Vehicles/Alfa Romeo/Giulia.png",
+			"assetSize": [
+				1.8600000143051147,
+				4.639999866485596
+			],
+			"id": "prop-native-58",
+			"name": "Alfa Romeo Giulia",
+			"rotation": 270,
+			"scale": 1.2,
+			"scaleX": 1.2,
+			"type": "decorative_vehicle",
+			"x": 152.14486694335938,
+			"y": 538.5508422851562
+		},
+		{
+			"assetCollision": "solid",
+			"assetId": "project-ca101bcab51d17ce5538a6ca",
+			"assetPath": "Vehicles/Ariel/Atom 500.png",
+			"assetSize": [
+				1.8799999952316284,
+				3.4100000858306885
+			],
+			"id": "prop-native-59",
+			"name": "Ariel Atom 500",
+			"rotation": 90,
+			"scale": 1.2,
+			"scaleX": 1,
+			"type": "decorative_vehicle",
+			"x": 180.04379272460938,
+			"y": 541.5552978515625
+		},
+		{
+			"assetCollision": "solid",
+			"assetId": "project-ad38111742b76602abb7d020",
+			"assetPath": "Vehicles/Aston Martin/DB11.png",
+			"assetSize": [
+				1.950000047683716,
+				4.75
+			],
+			"id": "prop-native-60",
+			"name": "Aston Martin DB11",
+			"rotation": 90,
+			"scale": 1.2,
+			"scaleX": 1.2,
+			"type": "decorative_vehicle",
+			"x": 185.9511260986328,
+			"y": 553.4249877929688
+		},
+		{
+			"assetCollision": "solid",
+			"assetId": "project-32efa96283208f7da503db54",
+			"assetPath": "Vehicles/Aston Martin/One-77.png",
+			"assetSize": [
+				2,
+				4.599999904632568
+			],
+			"id": "prop-native-61",
+			"name": "Aston Martin One-77",
+			"rotation": 90,
+			"scale": 1.2,
+			"scaleX": 1.4,
+			"type": "decorative_vehicle",
+			"x": 270.9148864746094,
+			"y": 538.6267700195312
+		},
+		{
+			"assetCollision": "solid",
+			"assetId": "project-d77b3f07e2b616aafe09c2d9",
+			"assetPath": "Vehicles/Aston Martin/Rapide.png",
+			"assetSize": [
+				1.9299999475479128,
+				5.019999980926514
+			],
+			"id": "prop-native-62",
+			"name": "Aston Martin Rapide",
+			"rotation": 90,
+			"scale": 1.1,
+			"scaleX": 1.2,
+			"type": "decorative_vehicle",
+			"x": 213.916015625,
+			"y": 538.5496826171875
+		},
+		{
+			"assetCollision": "solid",
+			"assetId": "project-adc54cade701059e15434495",
+			"assetPath": "Vehicles/Audi/R8.png",
+			"assetSize": [
+				1.940000057220459,
+				4.429999828338623
+			],
+			"id": "prop-native-63",
+			"name": "Audi R8",
+			"rotation": 90,
+			"scale": 1.2,
+			"scaleX": 1.1,
+			"type": "decorative_vehicle",
+			"x": 214.08810424804688,
+			"y": 553.4388427734375
+		},
+		{
+			"assetCollision": "solid",
+			"assetId": "project-b1b23737794c8d721b2d4454",
+			"assetPath": "Vehicles/Audi/R8 LMS.png",
+			"assetSize": [
+				2,
+				4.599999904632568
+			],
+			"id": "prop-native-64",
+			"name": "Audi R8 LMS GT3",
+			"rotation": 90,
+			"scale": 1.2,
+			"type": "decorative_vehicle",
+			"x": 288.0098571777344,
+			"y": 535.3677978515625
+		},
+		{
+			"assetCollision": "solid",
+			"assetId": "project-e9704b9cb4cd648827db7390",
+			"assetPath": "Vehicles/Audi/RS6 Avant.png",
+			"assetSize": [
+				1.950000047683716,
+				5
+			],
+			"id": "prop-native-65",
+			"name": "Audi RS6 Avant",
+			"rotation": 270,
+			"scale": 1.1,
+			"scaleX": 1.2,
+			"type": "decorative_vehicle",
+			"x": 220.12698364257812,
+			"y": 553.4759521484375
+		},
+		{
+			"assetCollision": "solid",
+			"assetId": "project-780ec892e92118e6f5c0654f",
+			"assetPath": "Vehicles/Audi/RS5.png",
+			"assetSize": [
+				1.8600000143051147,
+				4.71999979019165
+			],
+			"id": "prop-native-66",
+			"name": "Audi RS5",
+			"rotation": 90,
+			"scale": 1.2,
+			"scaleX": 1.2,
+			"type": "decorative_vehicle",
+			"x": 220.0769500732422,
+			"y": 556.5443725585938
+		},
+		{
+			"assetCollision": "solid",
+			"assetId": "project-24c765116e7fcb7f45421eae",
+			"assetPath": "Vehicles/Audi/Sport Quattro S1.png",
+			"assetSize": [
+				1.8600000143051147,
+				4.239999771118164
+			],
+			"id": "prop-native-67",
+			"name": "Audi Sport quattro S1 E2",
+			"rotation": 270,
+			"scale": 1.2,
+			"scaleX": 1.1,
+			"type": "decorative_vehicle",
+			"x": 196.96502685546875,
+			"y": 547.4719848632812
+		},
+		{
+			"assetCollision": "solid",
+			"assetId": "project-425956554d41f02e010bea1a",
+			"assetPath": "Vehicles/Bugatti/Mistral.png",
+			"assetSize": [
+				2.0339999198913574,
+				4.693999767303467
+			],
+			"id": "prop-native-68",
+			"name": "Bugatti Mistral",
+			"rotation": 90,
+			"scale": 1.2,
+			"scaleX": 1.4,
+			"type": "decorative_vehicle",
+			"x": 298.95111083984375,
+			"y": 538.4780883789062
+		},
+		{
+			"assetCollision": "solid",
+			"assetId": "project-7dcc622cd0a5b0e0d191f1b1",
+			"assetPath": "Vehicles/Bugatti/Divo.png",
+			"assetSize": [
+				2.0199999809265137,
+				4.639999866485596
+			],
+			"id": "prop-native-69",
+			"name": "Bugatti Divo",
+			"rotation": 90,
+			"scale": 1.2,
+			"scaleX": 1.4,
+			"type": "decorative_vehicle",
+			"x": 298.9371643066406,
+			"y": 544.52197265625
+		},
+		{
+			"assetCollision": "solid",
+			"assetId": "project-d8fd714ec16b57297ad80821",
+			"assetPath": "Vehicles/Bugatti/Bolide.png",
+			"assetSize": [
+				2.0999999046325684,
+				4.835000038146973
+			],
+			"id": "prop-native-70",
+			"name": "Bugatti Bolide",
+			"rotation": 270,
+			"scale": 1.1,
+			"scaleX": 1.2,
+			"type": "decorative_vehicle",
+			"x": 305.0048522949219,
+			"y": 544.4130249023438
+		},
+		{
+			"assetCollision": "solid",
+			"assetId": "project-004b21a21665c5823eb74291",
+			"assetPath": "Vehicles/Bugatti/Centodieci.png",
+			"assetSize": [
+				2.0199999809265137,
+				4.664999961853027
+			],
+			"id": "prop-native-71",
+			"name": "Bugatti Centodieci",
+			"rotation": 90,
+			"scale": 1.2,
+			"scaleX": 1.3,
+			"type": "decorative_vehicle",
+			"x": 304.9856872558594,
+			"y": 541.502197265625
+		},
+		{
+			"assetCollision": "solid",
+			"assetId": "project-84258ddd62c2db5f71e382e4",
+			"assetPath": "Vehicles/BMW/M4 Comp.png",
+			"assetSize": [
+				1.8899999856948853,
+				4.789999961853027
+			],
+			"id": "prop-native-72",
+			"name": "BMW M4",
+			"rotation": 90,
+			"scale": 1.2,
+			"scaleX": 1.1,
+			"type": "decorative_vehicle",
+			"x": 179.98831176757812,
+			"y": 538.5374145507812
+		},
+		{
+			"assetCollision": "solid",
+			"assetId": "project-b0708a9d809df1392b3b8f22",
+			"assetPath": "Vehicles/BMW/X5.png",
+			"assetSize": [
+				2,
+				4.929999828338623
+			],
+			"id": "prop-native-73",
+			"name": "BMW X5",
+			"rotation": 270,
+			"scale": 1.2,
+			"scaleX": 1.2,
+			"type": "decorative_vehicle",
+			"x": 152.0813751220703,
+			"y": 541.3890380859375
+		},
+		{
+			"assetCollision": "solid",
+			"assetId": "project-cf5a69636fbbb7c4d4546b7d",
+			"assetPath": "Vehicles/Cheverolet/Chevrolet_Camaro_Z28.png",
+			"assetSize": [
+				1.9299999475479128,
+				4.849999904632568
+			],
+			"id": "prop-native-74",
+			"name": "Chevrolet Camaro Z28",
+			"rotation": 90,
+			"scale": 1.2,
+			"scaleX": 1.1,
+			"type": "decorative_vehicle",
+			"x": 180.02354431152344,
+			"y": 550.5224609375
+		},
+		{
+			"assetCollision": "solid",
+			"assetId": "project-1b0d110d0ac358512f0d1ce4",
+			"assetPath": "Vehicles/Ferrari/F80.png",
+			"assetSize": [
+				2.059999942779541,
+				4.840000152587891
+			],
+			"id": "prop-native-75",
+			"name": "Ferrari F80",
+			"rotation": 270,
+			"scale": 1.2,
+			"type": "decorative_vehicle",
+			"x": 270.86712646484375,
+			"y": 547.5164184570312
+		},
+		{
+			"assetCollision": "solid",
+			"assetId": "project-2781bc19a853dd8161b8d0fe",
+			"assetPath": "Vehicles/Ferrari/F40.png",
+			"assetSize": [
+				1.9700000286102295,
+				4.360000133514404
+			],
+			"id": "prop-native-76",
+			"name": "Ferrari F40",
+			"rotation": 90,
+			"scale": 1.2,
+			"type": "decorative_vehicle",
+			"x": 265.0255126953125,
+			"y": 544.547119140625
+		},
+		{
+			"assetCollision": "solid",
+			"assetId": "project-8d2d9adaf735cde1483a1bd6",
+			"assetPath": "Vehicles/Ford/GT.png",
+			"assetSize": [
+				2,
+				4.760000228881836
+			],
+			"id": "prop-native-77",
+			"name": "Ford GT",
+			"rotation": 90,
+			"scale": 1,
+			"type": "decorative_vehicle",
+			"x": 214.2023468017578,
+			"y": 556.3873291015625
+		},
+		{
+			"assetCollision": "solid",
+			"assetId": "project-172fa5dd38983eb9a3870fd3",
+			"assetPath": "Vehicles/Ford/Mustang GTD.png",
+			"assetSize": [
+				2.0199999809265137,
+				4.820000171661377
+			],
+			"id": "prop-native-78",
+			"name": "Ford Mustang GTD",
+			"rotation": 270,
+			"scale": 1.2,
+			"type": "decorative_vehicle",
+			"x": 203.2606658935547,
+			"y": 547.5498657226562
+		},
+		{
+			"assetCollision": "solid",
+			"assetId": "project-f5e6ba08fd967639a622719c",
+			"assetPath": "Vehicles/Honda/Honda_Civic.png",
+			"assetSize": [
+				1.7999999523162842,
+				4.639999866485596
+			],
+			"id": "prop-native-79",
+			"name": "Honda Civic",
+			"rotation": 90,
+			"scale": 1.2,
+			"scaleX": 1.2,
+			"scaleY": 1,
+			"type": "decorative_vehicle",
+			"x": 146.08740234375,
+			"y": 535.4781494140625
+		},
+		{
+			"assetCollision": "solid",
+			"assetId": "project-a90390e20a1bf5c815009b41",
+			"assetPath": "Vehicles/Ford/Taurus.png",
+			"assetSize": [
+				1.940000057220459,
+				5.150000095367432
+			],
+			"id": "prop-native-80",
+			"name": "Ford Taurus",
+			"rotation": 90,
+			"scale": 1.2,
+			"type": "decorative_vehicle",
+			"x": 134.83462524414065,
+			"y": 538.408447265625
+		},
+		{
+			"assetCollision": "solid",
+			"assetId": "project-1b4e36ca4cf89b1326182b59",
+			"assetPath": "Vehicles/Ford/Mustang Dark Horse.png",
+			"assetSize": [
+				1.919999957084656,
+				4.820000171661377
+			],
+			"id": "prop-native-81",
+			"name": "Ford Mustang Dark Horse",
+			"rotation": 180,
+			"scale": 1.2,
+			"scaleX": 1.2,
+			"type": "decorative_vehicle",
+			"x": 225.3223114013672,
+			"y": 523.3377685546875
+		},
+		{
+			"assetId": "game-tree",
+			"id": "prop-7",
+			"name": "Generated tree",
+			"rotation": -123.61736297607422,
+			"scale": 0.6921387910842896,
+			"type": "oak",
+			"x": 44.19953155517578,
+			"y": 266.83917236328125
+		},
+		{
+			"assetId": "game-tree",
+			"id": "prop-8",
+			"name": "Generated tree",
+			"rotation": 157.73175048828125,
+			"scale": 1.2001426219940186,
+			"type": "oak",
+			"x": 64.68217468261719,
+			"y": 274.8035888671875
+		},
+		{
+			"assetId": "game-tree",
+			"id": "prop-9",
+			"name": "Generated tree",
+			"rotation": 37.18733215332031,
+			"scale": 0.7995359897613525,
+			"type": "oak",
+			"x": 47.573944091796875,
+			"y": 233.98779296875
+		},
+		{
+			"assetId": "game-tree",
+			"id": "prop-10",
+			"name": "Generated tree",
+			"rotation": -15.559005737304688,
+			"scale": 0.6552973389625549,
+			"type": "oak",
+			"x": 83.3641586303711,
+			"y": 243.1671600341797
+		},
+		{
+			"assetId": "game-tree",
+			"id": "prop-11",
+			"name": "Generated tree",
+			"rotation": -64.12709045410156,
+			"scale": 1.1972397565841677,
+			"type": "oak",
+			"x": 104.35620880126952,
+			"y": 270.61505126953125
+		},
+		{
+			"assetId": "game-tree",
+			"id": "prop-12",
+			"name": "Generated tree",
+			"rotation": 174.11883544921875,
+			"scale": 0.9176216721534728,
+			"type": "oak",
+			"x": 119.31633758544922,
+			"y": 300.334716796875
+		},
+		{
+			"assetId": "game-tree",
+			"id": "prop-13",
+			"name": "Generated tree",
+			"rotation": -67.37920379638672,
+			"scale": 0.8152748346328735,
+			"type": "oak",
+			"x": 143.18666076660156,
+			"y": 308.23492431640625
+		},
+		{
+			"assetId": "game-tree",
+			"id": "prop-14",
+			"name": "Generated tree",
+			"rotation": 55.83415222167969,
+			"scale": 0.6926114559173584,
+			"type": "oak",
+			"x": 120.82767486572266,
+			"y": 278.8108825683594
+		},
+		{
+			"assetId": "game-tree",
+			"id": "prop-15",
+			"name": "Generated tree",
+			"rotation": 1.153900146484375,
+			"scale": 1.0779263973236084,
+			"type": "oak",
+			"x": 132.94227600097656,
+			"y": 287.60028076171875
+		},
+		{
+			"assetId": "game-tree",
+			"id": "prop-16",
+			"name": "Generated tree",
+			"rotation": -168.08425903320312,
+			"scale": 1.0756975412368774,
+			"type": "oak",
+			"x": 111.0655517578125,
+			"y": 289.8548889160156
+		},
+		{
+			"assetId": "game-tree",
+			"id": "prop-17",
+			"name": "Generated tree",
+			"rotation": 73.93867492675781,
+			"scale": 0.739503800868988,
+			"type": "oak",
+			"x": 68.7502212524414,
+			"y": 285.71417236328125
+		},
+		{
+			"assetId": "game-tree",
+			"id": "prop-18",
+			"name": "Generated tree",
+			"rotation": 21.97137451171875,
+			"scale": 0.8676060438156128,
+			"type": "oak",
+			"x": 87.60142517089844,
+			"y": 311.94830322265625
+		},
+		{
+			"assetId": "game-tree",
+			"id": "prop-19",
+			"name": "Generated tree",
+			"rotation": -22.762115478515625,
+			"scale": 0.6915214657783508,
+			"type": "oak",
+			"x": 46.32123947143555,
+			"y": 299.4725036621094
+		},
+		{
+			"assetId": "game-tree",
+			"id": "prop-20",
+			"name": "Generated tree",
+			"rotation": 97.51995849609376,
+			"scale": 1.2281930446624756,
+			"type": "oak",
+			"x": 73.51689147949219,
+			"y": 302.7848815917969
+		},
+		{
+			"assetId": "game-tree",
+			"id": "prop-21",
+			"name": "Generated tree",
+			"rotation": 104.937255859375,
+			"scale": 1.0820021629333496,
+			"type": "oak",
+			"x": 59.91436004638672,
+			"y": 322.3466796875
+		},
+		{
+			"assetId": "game-tree",
+			"id": "prop-22",
+			"name": "Generated tree",
+			"rotation": 106.0382080078125,
+			"scale": 0.8113408088684082,
+			"type": "oak",
+			"x": 81.65737915039062,
+			"y": 286.785400390625
+		},
+		{
+			"assetId": "game-tree",
+			"id": "prop-23",
+			"name": "Generated tree",
+			"rotation": -122.9234619140625,
+			"scale": 0.890593409538269,
+			"type": "oak",
+			"x": 71.6551513671875,
+			"y": 356.63006591796875
+		},
+		{
+			"assetId": "game-tree",
+			"id": "prop-24",
+			"name": "Generated tree",
+			"rotation": 70.52735900878906,
+			"scale": 1.1605710983276367,
+			"type": "oak",
+			"x": 42.63922882080078,
+			"y": 354.7276611328125
+		},
+		{
+			"assetId": "game-tree",
+			"id": "prop-25",
+			"name": "Generated tree",
+			"rotation": -134.67315673828125,
+			"scale": 0.957433581352234,
+			"type": "oak",
+			"x": 92.41270446777344,
+			"y": 337.1145935058594
+		},
+		{
+			"assetId": "game-tree",
+			"id": "prop-26",
+			"name": "Generated tree",
+			"rotation": 170.645263671875,
+			"scale": 1.2976388931274414,
+			"type": "oak",
+			"x": 57.97712707519531,
+			"y": 368.68792724609375
+		},
+		{
+			"assetId": "game-tree",
+			"id": "prop-27",
+			"name": "Generated tree",
+			"rotation": 109.141845703125,
+			"scale": 0.6784979104995728,
+			"type": "oak",
+			"x": 37.928619384765625,
+			"y": 386.8572692871094
+		},
+		{
+			"assetId": "game-tree",
+			"id": "prop-28",
+			"name": "Generated tree",
+			"rotation": 51.198333740234375,
+			"scale": 1.1631522178649902,
+			"type": "oak",
+			"x": 53.871307373046875,
+			"y": 390.9939575195313
+		},
+		{
+			"assetId": "game-tree",
+			"id": "prop-29",
+			"name": "Generated tree",
+			"rotation": -67.05830383300781,
+			"scale": 1.2252641916275024,
+			"type": "oak",
+			"x": 35.438873291015625,
+			"y": 401.22894287109375
+		},
+		{
+			"assetId": "game-tree",
+			"id": "prop-30",
+			"name": "Generated tree",
+			"rotation": -126.9990463256836,
+			"scale": 0.8329920768737793,
+			"type": "oak",
+			"x": 23.974836349487305,
+			"y": 358.5372314453125
+		},
+		{
+			"assetId": "game-tree",
+			"id": "prop-31",
+			"name": "Generated tree",
+			"rotation": -87.97331237792969,
+			"scale": 0.8006359934806824,
+			"type": "oak",
+			"x": 24.2681827545166,
+			"y": 373.6605529785156
+		},
+		{
+			"assetId": "game-tree",
+			"id": "prop-32",
+			"name": "Generated tree",
+			"rotation": 68.41455078125,
+			"scale": 1.29903244972229,
+			"type": "oak",
+			"x": 130.8056182861328,
+			"y": 336.465576171875
+		},
+		{
+			"assetId": "game-tree",
+			"id": "prop-33",
+			"name": "Generated tree",
+			"rotation": 76.47317504882812,
+			"scale": 0.7782655954360962,
+			"type": "oak",
+			"x": 114.43162536621094,
+			"y": 369.4098205566406
+		},
+		{
+			"assetId": "game-tree",
+			"id": "prop-34",
+			"name": "Generated tree",
+			"rotation": 154.54644775390625,
+			"scale": 0.6827995777130127,
+			"type": "oak",
+			"x": 134.94595336914065,
+			"y": 364.0672607421875
+		},
+		{
+			"assetId": "game-tree",
+			"id": "prop-35",
+			"name": "Generated tree",
+			"rotation": -2.0754241943359375,
+			"scale": 0.6801841855049133,
+			"type": "oak",
+			"x": 146.75189208984375,
+			"y": 354.289794921875
+		},
+		{
+			"assetId": "game-tree",
+			"id": "prop-36",
+			"name": "Generated tree",
+			"rotation": 96.95870971679688,
+			"scale": 1.1360968351364136,
+			"type": "oak",
+			"x": 116.35428619384766,
+			"y": 350.7275085449219
+		},
+		{
+			"assetId": "game-tree",
+			"id": "prop-37",
+			"name": "Generated tree",
+			"rotation": -178.571044921875,
+			"scale": 0.807518482208252,
+			"type": "oak",
+			"x": 170.91180419921875,
+			"y": 331.6785583496094
+		},
+		{
+			"assetId": "game-tree",
+			"id": "prop-38",
+			"name": "Generated tree",
+			"rotation": -43.25450134277344,
+			"scale": 1.0150985717773438,
+			"type": "oak",
+			"x": 164.5441436767578,
+			"y": 317.19769287109375
+		}
+	],
+	"races": [
+		{
+			"category": "circuit",
+			"checkpoint_radius": 16,
+			"difficulty": "rookie",
+			"enemy_starts": [
+				{
+					"rotation": -88.62779063780636,
+					"x": 459.9019470214844,
+					"y": 224.087890625
+				},
+				{
+					"rotation": -88.62779063780636,
+					"x": 468.0074157714844,
+					"y": 219.78076171875
+				},
+				{
+					"rotation": -88.62779063780636,
+					"x": 467.899658203125,
+					"y": 224.27947998046875
+				},
+				{
+					"rotation": -88.62779063780636,
+					"x": 476.005126953125,
+					"y": 219.97235107421875
+				}
+			],
+			"entry_fee": 0,
+			"escape_time_limit": 90,
+			"first_win_reward_car_xp": 0,
+			"first_win_reward_cash": 0,
+			"first_win_reward_player_xp": 0,
+			"formation": "side_by_side",
+			"id": "race-0",
+			"laps": 2,
+			"mode": "circuit",
+			"multiplayer_reward_car_xp": 700,
+			"multiplayer_reward_cash": 2250,
+			"multiplayer_reward_custom": false,
+			"multiplayer_reward_part_chance": 100,
+			"multiplayer_reward_player_xp": 975,
+			"name": "Circuit",
+			"opponent_pool": [
+				"audi-rs3",
+				"audi-r8-coupe-v10-plus",
+				"audi-r8-lms",
+				"audi-sport-quattro-s1",
+				"audi-r8",
+				"audi-rs4",
+				"audi-rs5",
+				"audi-rs6-avante",
+				"audi-rs6",
+				"audi-rs7",
+				"audi-rsq5",
+				"audi-rsq8"
+			],
+			"player_start": {
+				"rotation": -88.62778978403276,
+				"x": 460.00970458984375,
+				"y": 219.58917236328125
+			},
+			"points": [
+				{
+					"x": 460.00970458984375,
+					"y": 219.58917236328125
+				},
+				{
+					"x": 127.14271545410156,
+					"y": 210.1445770263672
+				},
+				{
+					"x": 129.61949157714844,
+					"y": 75.27706909179688
+				},
+				{
+					"x": 297.22308349609375,
+					"y": 24.569849014282227
+				},
+				{
+					"x": 482.8632507324219,
+					"y": 158.06459045410156
+				},
+				{
+					"x": 624.3447265625,
+					"y": 54.940895080566406
+				},
+				{
+					"x": 768.34326171875,
+					"y": 82.33549499511719
+				},
+				{
+					"x": 778.764404296875,
+					"y": 214.54542541503903
+				}
+			],
+			"prerequisite_races": [],
+			"race_heat": 0,
+			"race_kind": "circuit",
+			"repeatable": true,
+			"required_car_level": 1,
+			"required_player_level": 1,
+			"required_underground_rep": 0,
+			"required_vehicle_ids": [],
+			"reward_car_xp": 500,
+			"reward_cash": 20000,
+			"reward_player_xp": 500,
+			"start_radius": 8,
+			"time_limit": 0,
+			"underground_rep_reward": 0
+		}
+	],
+	"regions": [
+		{
+			"biome": "city",
+			"elevation": 0,
+			"id": "region-0",
+			"name": "Editor terrain",
+			"points": [
+				{
+					"x": 106.94914245605467,
+					"y": 571.6527099609375
+				},
+				{
+					"x": 327,
+					"y": 571
+				},
+				{
+					"x": 327,
+					"y": 496
+				},
+				{
+					"x": 106.94914245605467,
+					"y": 496.052734375
+				}
+			]
+		},
+		{
+			"biome": "desert",
+			"elevation": 0,
+			"id": "region-1",
+			"name": "Editor terrain",
+			"points": [
+				{
+					"x": 0,
+					"y": 694
+				},
+				{
+					"x": 900,
+					"y": 694
+				},
+				{
+					"x": 900,
+					"y": 900
+				},
+				{
+					"x": 0,
+					"y": 900
+				}
+			]
+		},
+		{
+			"biome": "beach",
+			"elevation": 0,
+			"id": "region-2",
+			"name": "Editor terrain",
+			"points": [
+				{
+					"x": 0,
+					"y": 699
+				},
+				{
+					"x": 0,
+					"y": 680
+				},
+				{
+					"x": 900,
+					"y": 680
+				},
+				{
+					"x": 900,
+					"y": 699
+				}
+			]
+		}
+	],
+	"roads": [
+		{
+			"id": "road-0",
+			"lanes": 1,
+			"markings": true,
+			"name": "Editor road",
+			"points": [
+				{
+					"x": 108,
+					"y": 579
+				},
+				{
+					"x": 370.5799560546875,
+					"y": 580.718505859375
+				},
+				{
+					"x": 372.0316162109375,
+					"y": 580.72216796875
+				},
+				{
+					"x": 453.31243896484375,
+					"y": 580.9398803710938
+				},
+				{
+					"x": 455.1535034179687,
+					"y": 580.94482421875
+				},
+				{
+					"x": 459.639404296875,
+					"y": 580.9547119140625
+				},
+				{
+					"x": 467.7904052734375,
+					"y": 580.9700927734375
+				},
+				{
+					"x": 477.0904541015625,
+					"y": 580.9874267578125
+				},
+				{
+					"x": 532.3180541992188,
+					"y": 581.0872802734375
+				},
+				{
+					"x": 533.6298828125,
+					"y": 581.088134765625
+				},
+				{
+					"x": 599.197998046875,
+					"y": 581.0000610351562
+				},
+				{
+					"x": 607.9464111328125,
+					"y": 580.867431640625
+				},
+				{
+					"x": 664.4786987304688,
+					"y": 578.657470703125
+				},
+				{
+					"x": 693.9946899414062,
+					"y": 564.1828002929688
+				},
+				{
+					"x": 710.007080078125,
+					"y": 537.4639892578125
+				},
+				{
+					"x": 711.8905639648438,
+					"y": 490.1709899902344
+				},
+				{
+					"x": 707.85546875,
+					"y": 455.5165710449219
+				},
+				{
+					"x": 694.7416381835938,
+					"y": 426.9182739257813
+				},
+				{
+					"x": 663.1336059570312,
+					"y": 405.7218627929687
+				},
+				{
+					"x": 609.6691284179688,
+					"y": 404.7125244140625
+				},
+				{
+					"x": 415.9558410644531,
+					"y": 403.6391906738281
+				},
+				{
+					"x": 372.0236206054687,
+					"y": 403.40924072265625
+				},
+				{
+					"x": 351.1963195800781,
+					"y": 403.297119140625
+				},
+				{
+					"x": 221.95993041992188,
+					"y": 402.58941650390625
+				},
+				{
+					"x": 122.0360107421875,
+					"y": 406.6325073242187
+				},
+				{
+					"x": 68,
+					"y": 426
+				},
+				{
+					"x": 48,
+					"y": 468
+				},
+				{
+					"x": 40.95136642456055,
+					"y": 488.6678771972656
+				},
+				{
+					"x": 35,
+					"y": 513
+				},
+				{
+					"x": 43,
+					"y": 553
+				},
+				{
+					"x": 72,
+					"y": 577
+				},
+				{
+					"x": 108,
+					"y": 579
+				}
+			],
+			"roadClass": "city",
+			"shoulder": 2,
+			"sidewalkWidth": 2,
+			"smooth": true,
+			"surface": "asphalt",
+			"width": 14
+		},
+		{
+			"id": "road-1",
+			"lanes": 1,
+			"markings": true,
+			"name": "Editor road",
+			"points": [
+				{
+					"x": 243.32269287109375,
+					"y": 216.0845947265625
+				},
+				{
+					"x": 265.0435791015625,
+					"y": 216.45135498046875
+				},
+				{
+					"x": 461.3712768554687,
+					"y": 219.60427856445312
+				},
+				{
+					"x": 639.0046997070312,
+					"y": 220.3907012939453
+				},
+				{
+					"x": 664.9302978515625,
+					"y": 220.47320556640625
+				}
+			],
+			"roadClass": "track",
+			"shoulder": 2,
+			"sidewalkWidth": 0,
+			"smooth": true,
+			"surface": "track",
+			"width": 18
+		},
+		{
+			"autoGuardrails": {
+				"right": [
+					0,
+					100,
+					5
+				]
+			},
+			"id": "road-2",
+			"lanes": 1,
+			"markings": true,
+			"name": "Editor road",
+			"points": [
+				{
+					"x": 664.9302978515625,
+					"y": 220.47320556640625
+				},
+				{
+					"x": 728.021484375,
+					"y": 219.84103393554688
+				},
+				{
+					"x": 777,
+					"y": 216
+				},
+				{
+					"x": 801,
+					"y": 178
+				},
+				{
+					"x": 801,
+					"y": 151
+				},
+				{
+					"x": 793,
+					"y": 115
+				},
+				{
+					"x": 770.6478881835938,
+					"y": 85.19552612304688
+				},
+				{
+					"x": 726.191650390625,
+					"y": 54.019989013671875
+				},
+				{
+					"x": 699,
+					"y": 42
+				},
+				{
+					"x": 671.0963134765625,
+					"y": 41.09349060058594
+				},
+				{
+					"x": 641,
+					"y": 47
+				},
+				{
+					"x": 616.3809814453125,
+					"y": 59.34257507324219
+				},
+				{
+					"x": 588,
+					"y": 76
+				},
+				{
+					"x": 571.8887329101562,
+					"y": 95.88198852539064
+				},
+				{
+					"x": 564.6455688476562,
+					"y": 108.49148559570312
+				},
+				{
+					"x": 554,
+					"y": 131
+				},
+				{
+					"x": 539,
+					"y": 149
+				},
+				{
+					"x": 516,
+					"y": 160
+				},
+				{
+					"x": 491.4376220703125,
+					"y": 160.45510864257812
+				},
+				{
+					"x": 456.3493347167969,
+					"y": 145.09506225585938
+				},
+				{
+					"x": 431.129638671875,
+					"y": 126.44357299804688
+				},
+				{
+					"x": 403.7169189453125,
+					"y": 100.11203002929688
+				},
+				{
+					"x": 363.69439697265625,
+					"y": 62.260467529296875
+				},
+				{
+					"x": 306.20263671875,
+					"y": 25.990859985351562
+				},
+				{
+					"x": 244.0103302001953,
+					"y": 27.479568481445312
+				},
+				{
+					"x": 200.2675323486328,
+					"y": 43.855438232421875
+				},
+				{
+					"x": 160.69061279296875,
+					"y": 62.017852783203125
+				},
+				{
+					"x": 119,
+					"y": 82
+				},
+				{
+					"x": 103,
+					"y": 124
+				},
+				{
+					"x": 107,
+					"y": 167
+				},
+				{
+					"x": 130.93353271484375,
+					"y": 212.67623901367188
+				},
+				{
+					"x": 243.32269287109375,
+					"y": 216.0845947265625
+				}
+			],
+			"roadClass": "track",
+			"shoulder": 2,
+			"sidewalkWidth": 0.3,
+			"smooth": true,
+			"surface": "track",
+			"width": 18
+		},
+		{
+			"id": "road-3",
+			"lanes": 1,
+			"markings": false,
+			"name": "Alleyway",
+			"points": [
+				{
+					"x": 370.5799560546875,
+					"y": 580.718505859375
+				},
+				{
+					"x": 370.9720153808594,
+					"y": 532.5673217773438
+				},
+				{
+					"x": 371.0191345214844,
+					"y": 526.77734375
+				},
+				{
+					"x": 371.3156127929687,
+					"y": 490.3640441894531
+				},
+				{
+					"x": 371.3266906738281,
+					"y": 489.0026550292969
+				},
+				{
+					"x": 372.0236206054687,
+					"y": 403.40924072265625
+				}
+			],
+			"roadClass": "alley",
+			"shoulder": 0,
+			"sidewalkWidth": 2,
+			"smooth": true,
+			"surface": "asphalt",
+			"width": 14
+		},
+		{
+			"drawOrder": 2,
+			"id": "road-4",
+			"lanes": 1,
+			"markings": false,
+			"name": "Alleyway",
+			"points": [
+				{
+					"x": 545.6298828125,
+					"y": 585.88818359375
+				},
+				{
+					"x": 544.9491577148438,
+					"y": 512.8527221679688
+				}
+			],
+			"roadClass": "alley",
+			"shoulder": 0,
+			"sidewalkWidth": 2,
+			"smooth": true,
+			"surface": "asphalt",
+			"width": 10
+		},
+		{
+			"id": "road-5",
+			"lanes": 1,
+			"markings": false,
+			"name": "Alleyway",
+			"points": [
+				{
+					"x": 544.9491577148438,
+					"y": 512.8527221679688
+				},
+				{
+					"x": 601.3491821289062,
+					"y": 512.8527221679688
+				}
+			],
+			"roadClass": "alley",
+			"shoulder": 0,
+			"sidewalkWidth": 2,
+			"smooth": true,
+			"surface": "asphalt",
+			"width": 10
+		},
+		{
+			"id": "road-6",
+			"lanes": 1,
+			"markings": false,
+			"name": "Alleyway",
+			"points": [
+				{
+					"x": 601.3491821289062,
+					"y": 512.8527221679688
+				},
+				{
+					"x": 601.3491821289062,
+					"y": 587.2527465820312
+				}
+			],
+			"roadClass": "alley",
+			"shoulder": 0,
+			"sidewalkWidth": 2,
+			"smooth": true,
+			"surface": "asphalt",
+			"width": 10
+		},
+		{
+			"id": "road-7",
+			"independentEnds": true,
+			"lanes": 1,
+			"markings": false,
+			"name": "Alleyway",
+			"points": [
+				{
+					"x": 458.5491943359375,
+					"y": 624.4527587890625
+				},
+				{
+					"x": 532,
+					"y": 624
+				}
+			],
+			"roadClass": "alley",
+			"shoulder": 0,
+			"sidewalkWidth": 2,
+			"smooth": true,
+			"surface": "asphalt",
+			"width": 25
+		},
+		{
+			"id": "road-8",
+			"lanes": 1,
+			"markings": false,
+			"name": "Alleyway",
+			"points": [
+				{
+					"x": 373.34912109375,
+					"y": 532.052734375
+				},
+				{
+					"x": 450.149169921875,
+					"y": 532.052734375
+				}
+			],
+			"roadClass": "alley",
+			"shoulder": 0,
+			"sidewalkWidth": 2,
+			"smooth": true,
+			"surface": "asphalt",
+			"width": 10
+		},
+		{
+			"drawOrder": 2,
+			"id": "road-9",
+			"lanes": 1,
+			"markings": false,
+			"name": "Alleyway",
+			"points": [
+				{
+					"x": 451.34918212890625,
+					"y": 530.8527221679688
+				},
+				{
+					"x": 451.34918212890625,
+					"y": 577.6527099609375
+				}
+			],
+			"roadClass": "alley",
+			"shoulder": 0,
+			"sidewalkWidth": 2,
+			"smooth": true,
+			"surface": "asphalt",
+			"width": 10
+		},
+		{
+			"id": "road-10",
+			"lanes": 2,
+			"markings": true,
+			"name": "Editor road",
+			"points": [
+				{
+					"x": 265.0435791015625,
+					"y": 216.45135498046875
+				},
+				{
+					"x": 374,
+					"y": 275
+				},
+				{
+					"x": 416.9288024902344,
+					"y": 280.3841552734375
+				},
+				{
+					"x": 463,
+					"y": 281
+				},
+				{
+					"x": 553,
+					"y": 274
+				},
+				{
+					"x": 639.0046997070312,
+					"y": 220.3907012939453
+				}
+			],
+			"roadClass": "city",
+			"shoulder": 2,
+			"sidewalkWidth": 0.1,
+			"smooth": true,
+			"surface": "asphalt",
+			"width": 18
+		},
+		{
+			"id": "road-11",
+			"lanes": 1,
+			"markings": true,
+			"name": "Editor road",
+			"points": [
+				{
+					"x": 416,
+					"y": 358
+				},
+				{
+					"x": 415.9558410644531,
+					"y": 403.6391906738281
+				}
+			],
+			"roadClass": "city",
+			"shoulder": 2,
+			"sidewalkWidth": 0.1,
+			"smooth": true,
+			"surface": "asphalt",
+			"width": 18
+		},
+		{
+			"id": "road-12",
+			"lanes": 1,
+			"markings": false,
+			"name": "Alleyway",
+			"points": [
+				{
+					"x": 416,
+					"y": 300
+				},
+				{
+					"x": 416,
+					"y": 284
+				}
+			],
+			"roadClass": "alley",
+			"shoulder": 0,
+			"sidewalkWidth": 0.1,
+			"smooth": true,
+			"surface": "asphalt",
+			"width": 18
+		},
+		{
+			"id": "road-13",
+			"lanes": 1,
+			"markings": false,
+			"name": "Alleyway",
+			"points": [
+				{
+					"x": 40.95136642456055,
+					"y": 488.6678771972656
+				},
+				{
+					"x": 371.3266906738281,
+					"y": 489.0026550292969
+				}
+			],
+			"roadClass": "alley",
+			"shoulder": 0,
+			"sidewalkWidth": 2,
+			"smooth": true,
+			"surface": "asphalt",
+			"width": 14
+		},
+		{
+			"id": "road-14",
+			"lanes": 1,
+			"markings": false,
+			"name": "Alleyway copy",
+			"points": [
+				{
+					"x": 496.34033203125,
+					"y": 590.5177001953125
+				},
+				{
+					"x": 495.65960693359375,
+					"y": 517.4822387695312
+				}
+			],
+			"roadClass": "alley",
+			"shoulder": 0,
+			"sidewalkWidth": 2,
+			"smooth": true,
+			"surface": "asphalt",
+			"width": 10
+		}
+	],
+	"version": 2,
+	"world": {
+		"base": "grass",
+		"height": 900,
+		"seed": 1847,
+		"width": 900
+	}
+}
