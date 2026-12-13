@@ -182,7 +182,7 @@ func _style_screen(screen: Variant) -> void:
 		var node: Control = screen.controls.get(id)
 		if node == null:continue
 		if node is Panel:
-			node.add_theme_stylebox_override("panel",RacingStyle.surface(Color(0.06,0.075,0.095,0.96),RacingStyle.EDGE,8))
+			node.add_theme_stylebox_override("panel",RacingStyle.surface(RacingStyle.INK,RacingStyle.EDGE,3))
 		elif node is Label:
 			node.add_theme_font_size_override("font_size",30 if role=="screen_title" else 15)
 			node.add_theme_color_override("font_color",RacingStyle.TEXT)
@@ -205,7 +205,7 @@ func _settings_label(parent: Control, text_value: String, at: Vector2,
 	node.size = dimensions
 	node.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	node.add_theme_font_size_override("font_size",size_px)
-	node.add_theme_color_override("font_color",Color("#e5efe5"))
+	node.add_theme_color_override("font_color",RacingStyle.TEXT)
 	node.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	parent.add_child(node)
 	return node
@@ -332,7 +332,7 @@ func _build_settings_presentation() -> void:
 		var row := Panel.new()
 		row.position=Vector2(196,y);row.size=Vector2(350,44)
 		row.mouse_filter=Control.MOUSE_FILTER_IGNORE
-		row.add_theme_stylebox_override("panel",RacingStyle.surface(Color("#222830"),Color("#353d47")))
+		row.add_theme_stylebox_override("panel",RacingStyle.surface(RacingStyle.PANEL,RacingStyle.TRACK))
 		general_decoration.add_child(row)
 	_settings_label(general_decoration,"GENERAL  /  GAMEPLAY",Vector2(204,100),Vector2(340,26),15)
 	volume_readout=_settings_label(general_decoration,"80%",Vector2(495,184),Vector2(45,44),13)
@@ -730,9 +730,9 @@ func _neon_panel(parent: Control, name_value: String, at: Vector2, dimensions: V
 	panel.position = at
 	panel.size = dimensions
 	panel.mouse_filter = Control.MOUSE_FILTER_STOP
-	var skin := RacingStyle.surface(Color(0.07,0.08,0.10,0.96),RacingStyle.EDGE,8)
+	var skin := RacingStyle.surface(RacingStyle.PANEL,RacingStyle.EDGE,3)
 	skin.shadow_color = Color(0, 0, 0, 0.37)
-	skin.shadow_size = 13
+	skin.shadow_size = 3
 	panel.add_theme_stylebox_override("panel", skin)
 	parent.add_child(panel)
 	return panel

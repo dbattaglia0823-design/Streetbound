@@ -94,6 +94,15 @@ func _run() -> void:
 		dash.map_status.position.y + dash.map_status.size.y < area_card.size.y)
 	check("real_events_populate_cards",
 		dash.event_rows.size() > 0 and dash.events_list.get_child_count()==dash.event_rows.size())
+	var maps_match:=true
+	for i in dash.event_rows.size():
+		var race: Node=dash._available_events()[i]
+		var art: Control=dash.event_rows[i].get_node("ActualRaceRouteGraphic")
+		var path: PackedVector2Array=art.get("route_m")
+		maps_match=maps_match and art.get("model")==hud.model and path==dash._race_route(race) and path.size()>=2
+		var navigation: RefCounted=race.get("navigation") as RefCounted
+		maps_match=maps_match and bool(art.get("closed"))==(bool(navigation.get("closed")) if navigation!=null else false)
+	check("event_cards_share_actual_world_geometry_and_race_routes",maps_match)
 	var waypoint_race: Node = null
 	for race in get_nodes_in_group("streetbound_race"):
 		if bool(race.get("available")):

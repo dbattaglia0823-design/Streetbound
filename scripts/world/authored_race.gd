@@ -292,20 +292,45 @@ func _finish_message() -> String:
 		return "RIVAL WINS / %.2fs  ·  YOU %.2fs\nGRID PRACTICE / NO REWARDS"%[fastest,elapsed]
 	return "YOU WIN / %.2fs  ·  RIVALS %s\n%s"%[elapsed,"DNF" if fastest==INF else "%.2fs"%fastest,_award_finish()]
 
-func _prepare_guidance() -> bool:
-	if network==null:return not definition.points.any(func(p: Dictionary)->bool:return ObjectiveLayer.point_layer(p)!=0)
+# Preview and gameplay use one road-graph route builder. Cache only the
+# immutable authored course in this scene; never change active race state
+# just because the player browses the Events menu.
+var _preview_route_cache:=PackedVector2Array()
+var _preview_route_resolved:=false
+
+func _course_route() -> PackedVector2Array:
+	if network==null:
+		if definition.points.any(func(p: Dictionary)->bool:return ObjectiveLayer.point_layer(p)!=0):
+			return PackedVector2Array()
+		return checkpoints.duplicate()
 	var planner=Planner.new();planner.setup(network,world.data)
 	var route:=PackedVector2Array()
 	var count:=checkpoints.size() if definition.mode=="circuit" else checkpoints.size()-1
 	for i in count:
 		var a:=checkpoints[i];var b:=checkpoints[(i+1)%checkpoints.size()]
 		var planned: Dictionary=planner.plan(a,b,(b-a).normalized(),"","",_gate_layer(i),_gate_layer((i+1)%checkpoints.size()))
-		if planned.is_empty() and (_gate_layer(i)!=0 or _gate_layer((i+1)%checkpoints.size())!=0):return false
+		if planned.is_empty() and (_gate_layer(i)!=0 or _gate_layer((i+1)%checkpoints.size())!=0):
+			return PackedVector2Array()
 		var part: PackedVector2Array=planned.get("points_m",PackedVector2Array([a,b]))
 		for p in part:
 			if route.is_empty() or route[-1].distance_to(p)>.1:route.append(p)
+	return route
+
+func preview_course() -> PackedVector2Array:
+	if not _preview_route_resolved:
+		var route:=_course_route()
+		var preview=Navigation.new()
+		preview.setup(route,definition.mode=="circuit")
+		_preview_route_cache=preview.points_m.duplicate()
+		_preview_route_resolved=true
+	return _preview_route_cache.duplicate()
+
+func _prepare_guidance() -> bool:
+	var route:=_course_route()
+	if route.size()<2:return false
 	navigation.setup(route,definition.mode=="circuit")
 	return true
+
 func quit_race() -> bool:
 	if state not in ["countdown","running"]:return false
 	state="idle";elapsed=0;countdown=0;result="";awaiting_escape=false

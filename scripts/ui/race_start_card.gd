@@ -62,21 +62,14 @@ func _ready() -> void:
 	# Apply full-rect anchors after parenting: otherwise the preview can
 	# inherit viewport-sized offsets instead of the 146px hero frame.
 	route_preview.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	var shade := ColorRect.new()
-	shade.name = "TextLegibility"
-	shade.color = Color("#06131d", .42)
-	shade.position = Vector2.ZERO
-	shade.size = Vector2(175, 146)
-	shade.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	hero.add_child(shade)
-	name_label = _label(hero, "STREET RACE", 20, Color("#f8f8f4"))
-	name_label.position = Vector2(11, 11)
-	name_label.size = Vector2(173, 84)
-	name_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	name_label.max_lines_visible = 3
-	kind_label = _label(hero, "EVENT", 11, Color("#ffb879"))
-	kind_label.position = Vector2(11, 109)
-	kind_label.size = Vector2(173, 27)
+	# The course occupies the entire card map; event title and category live
+	# above it rather than hiding the road network under a decorative shade.
+	name_label = _label(body,"STREET RACE",20,RacingStyle.TEXT)
+	name_label.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
+	name_label.max_lines_visible=2
+	kind_label = _label(body,"EVENT",11,RacingStyle.ACCENT)
+	body.move_child(name_label,1)
+	body.move_child(kind_label,2)
 	var facts := GridContainer.new()
 	facts.columns = 2
 	facts.name = "RaceFacts"
@@ -107,6 +100,11 @@ func _ready() -> void:
 	hint_label.custom_minimum_size.y = 19
 	hint_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	visible = false
+	visibility_changed.connect(_load_visible_course)
+
+func _load_visible_course() -> void:
+	if is_visible_in_tree() and is_instance_valid(host) and not _map_loaded:
+		_refresh_course(true)
 
 func _style(background: Color, outline: Color) -> StyleBoxFlat:
 	var style := StyleBoxFlat.new()
@@ -138,6 +136,7 @@ func _fact(parent: GridContainer, title: String) -> Label:
 
 func configure_event(race: Node, info: Dictionary) -> void:
 	host = race
+	_map_loaded=false
 	data = info.duplicate(true)
 	name_label.text = str(data.get("title", "Street Race"))
 	kind_label.text = str(data.get("type", "Street Event")).to_upper()
@@ -150,13 +149,38 @@ func configure_event(race: Node, info: Dictionary) -> void:
 	var best: float = float(data.get("best_seconds", 0.0))
 	best_label.text = "BEST  %.2fs" % best if best > 0.0 else "BEST  —"
 	start_button.text = "START LAP   [F / R3]" if bool(data.get("lap", false)) else "START RACE   [F / R3]"
-	var course: PackedVector2Array = data.get("route", PackedVector2Array())
-	route_preview.call("set_course", course, bool(data.get("closed", false)))
+	_refresh_course(false)
 	update_eligibility()
+
+var _map_loaded:=false
+
+func _refresh_course(resolve_authored: bool) -> void:
+	if not is_instance_valid(host) or not is_instance_valid(route_preview):return
+	var course: PackedVector2Array=data.get("route",PackedVector2Array())
+	var gates:=PackedVector2Array()
+	if host.has_method("preview_course"):
+		gates=host.get("checkpoints")
+		course=host.call("preview_course") if resolve_authored else PackedVector2Array()
+	var map_model: RefCounted=null
+	if resolve_authored:
+		var hud:=get_tree().get_first_node_in_group("streetbound_world_map_hud")
+		map_model=hud.get("model") as RefCounted if is_instance_valid(hud) and hud.get("world")==host.get("world") else Preview.model_for(host.get("world"))
+	route_preview.call("set_course",course,bool(data.get("closed",false)),map_model,gates)
+	if resolve_authored:
+		_map_loaded=true
+		if course.size()>=2:
+			var length:=0.0
+			for i in range(1,course.size()):length+=course[i-1].distance_to(course[i])
+			if bool(data.get("closed",false)):length+=course[-1].distance_to(course[0])
+			var definition: Variant=host.get("definition")
+			if definition is Dictionary:length*=float(definition.get("laps",1))
+			distance_label.text="%.2f MI"%(length/1609.344)
+		else:distance_label.text="ROUTE UNAVAILABLE"
 
 func update_eligibility() -> void:
 	if not is_instance_valid(start_button):
 		return
+	if not _map_loaded and is_instance_valid(host) and is_visible_in_tree():_refresh_course(true)
 	# The one supported stored best is the persistent quarter-mile record.
 	# Update it on revisiting the start instead of freezing the launch value.
 	if data.has("best_seconds") and is_instance_valid(host):

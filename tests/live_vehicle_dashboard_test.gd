@@ -57,8 +57,8 @@ func run() -> void:
 		dash.position.x >= 0.0 and dash.position.y >= 0.0 and \
 		dash.position.x + dash.size.x * dash.scale.x <= viewport_size.x + 1.0 and \
 		dash.position.y + dash.size.y * dash.scale.y <= viewport_size.y + 1.0)
-	check("dashboard_is_substantially_smaller", dash.size.x <= 600.0 and
-		dash.size.y <= 226.0, dash.size)
+	check("dashboard_is_substantially_smaller", dash.size.x <= 438.0 and
+		dash.size.y <= 197.0, dash.size)
 	check("resource_gauges_integrated_into_dashboard",dash.resources_available and dash.engine_label.visible and dash.fuel_label.visible and game.vehicle_damage_service.gauges==dash)
 	check("no_idle_status_cards",not game.police_pursuit.pursuit_panel.visible and not game.driving_contracts.contract_panel.visible)
 	var service: CanvasLayer = game.vehicle_damage_service
@@ -89,7 +89,7 @@ func run() -> void:
 	contracts.notice_seconds=0.0
 	contracts._process(0.0)
 	check("contract_panel_hides_when_inactive",not contracts.contract_panel.visible)
-	check("rpm_uses_arc_instead_of_duplicate_horizontal_bar",
+	check("segmented_tachometer_keeps_only_one_visible_rpm_display",
 		dash.rpm_bar != null and not dash.rpm_bar.visible)
 	var labels: Array[Label] = []
 	for child in dash.get_children():
@@ -147,6 +147,18 @@ func run() -> void:
 	check("dash_reads_actual_rpm_and_shift_lights",
 		dash.rpm_label.text == "6700" and \
 		absf(dash.rpm_bar.value - 6700.0 / car.config.redline_rpm * 100.0) < 0.1)
+	var stock_capacity: float=car.config.nitrous_capacity_seconds
+	var stock_fuel: float=car.nitrous_fuel_seconds
+	car.config.nitrous_capacity_seconds=10.0
+	car.nitrous_fuel_seconds=4.0
+	hud._process(0.0)
+	check("digital_nitrous_meter_reads_actual_remaining_tank",dash.nitrous_label.visible and is_equal_approx(float(dash.nitrous_fraction),.4))
+	car.config.nitrous_capacity_seconds=0.0
+	hud._process(0.0)
+	check("digital_nitrous_meter_hidden_without_installed_tank",not dash.nitrous_label.visible)
+	car.config.nitrous_capacity_seconds=stock_capacity
+	car.nitrous_fuel_seconds=stock_fuel
+	hud._process(0.0)
 	check("dash_reads_manual_gear",
 		dash.gear_label.text == "3" and dash.mode_label.text == "MAN")
 	check("dash_reads_throttle_and_brake",

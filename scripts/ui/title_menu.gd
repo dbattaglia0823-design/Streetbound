@@ -162,7 +162,7 @@ func _build_shell() -> void:
 	context.position = Vector2(1280, 44)
 	context.size = Vector2(244, 34)
 	shell.add_child(context)
-	var context_sub := _label("OPEN-WORLD DRIVING", 13, Color("#83d3df"),
+	var context_sub := _label("OPEN-WORLD DRIVING", 13, RacingStyle.MUTED,
 		HORIZONTAL_ALIGNMENT_RIGHT)
 	context_sub.position = Vector2(1280, 78)
 	context_sub.size = Vector2(244, 24)
@@ -173,11 +173,11 @@ func _build_shell() -> void:
 	card.position = Vector2(47, 233)
 	card.size = Vector2(544, 600)
 	card.custom_minimum_size = Vector2(544, 600)
-	var panel := _panel_style(Color(0.07, 0.08, 0.10, 0.92),
-		RacingStyle.EDGE, 6)
+	var panel := _panel_style(Color("#101318",.92),
+		RacingStyle.EDGE, 3)
 	panel.set_content_margin_all(24)
 	panel.shadow_color = Color(0, 0, 0, 0.43)
-	panel.shadow_size = 20
+	panel.shadow_size = 8
 	card.add_theme_stylebox_override("panel", panel)
 	shell.add_child(card)
 	_build_main_page()

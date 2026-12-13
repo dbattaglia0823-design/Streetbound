@@ -148,6 +148,8 @@ func _style_button(node: Button, selected: bool) -> void:
 	node.add_theme_stylebox_override("hover",hover)
 	node.add_theme_stylebox_override("pressed",pressed)
 	node.add_theme_stylebox_override("focus",focus)
+	for color_key in ["font_color","font_hover_color","font_pressed_color","font_focus_color"]:
+		node.add_theme_color_override(color_key,INK)
 	# Multi-line part descriptions retain their existing wrapping/width.
 	node.clip_text=false
 
@@ -263,7 +265,7 @@ func _part_tile(button: Button, template: Dictionary, state: String, _detail: St
 	normal.border_color = ORANGE if state.begins_with("INSTALLED") else tint
 	button.add_theme_stylebox_override("normal",normal)
 	var disabled_style := normal.duplicate() as StyleBoxFlat
-	disabled_style.bg_color = Color(0.065,0.085,0.095,0.96)
+	disabled_style.bg_color = UPGRADE_PANEL
 	button.add_theme_stylebox_override("disabled",disabled_style)
 	_tile_icon(button,selected_slot,Vector2(58,5),32)
 	var title := _tile_label(button,str(template.get("name","PART")),11,INK,Rect2(5,40,140,42),true)
@@ -410,7 +412,7 @@ func _build_picker() -> void:
 	picker.position = Vector2(316,99)
 	picker.size = Vector2(550,480)
 	picker.add_theme_stylebox_override("panel",_panel_style(
-		UPGRADE_PANEL,ORANGE,2,6))
+		UPGRADE_PANEL,ORANGE,1,3))
 	frame.add_child(picker)
 	picker_title = _label(picker,"EQUIPPED PARTS",21,INK,
 		Vector2(24,15),Vector2(415,41))
@@ -440,8 +442,9 @@ func _build_comparison_panel() -> void:
 	comparison_panel = Panel.new()
 	comparison_panel.name = "PerformanceComparison"
 	comparison_panel.position = Vector2(-282,0)
+	comparison_panel.z_index=1
 	comparison_panel.size = Vector2(270,520)
-	comparison_panel.add_theme_stylebox_override("panel",_panel_style(UPGRADE_PANEL,ORANGE,1,6))
+	comparison_panel.add_theme_stylebox_override("panel",_panel_style(UPGRADE_PANEL,ORANGE,1,3))
 	picker.add_child(comparison_panel)
 	comparison_title = _label(comparison_panel,"COMPARE PART",16,INK,Vector2(12,10),Vector2(246,40))
 	comparison_stats = RichTextLabel.new()
@@ -466,6 +469,7 @@ func _build_comparison_panel() -> void:
 		for color in [SUBTLE,ORANGE]:
 			var graph := Line2D.new()
 			graph.width=2.0
+			graph.antialiased=true
 			graph.default_color=color
 			comparison_panel.add_child(graph)
 			comparison_graphs.append(graph)

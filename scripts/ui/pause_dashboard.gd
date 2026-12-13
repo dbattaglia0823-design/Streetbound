@@ -9,11 +9,11 @@ const RouteGraphic = preload("res://scripts/ui/race_route_preview.gd")
 const RacingStyle = preload("res://scripts/ui/racing_menu_style.gd")
 const DESIGN := Vector2(1440, 800)
 const CAR_BATCH_SIZE := 18
-const WHITE := Color("#f0f2e9")
-const MUTED := Color("#a7bcb9")
-const LIME := Color("#ff9b39")
-const TEAL := Color("#77d6cc")
-const DARK := Color("#12161c")
+const WHITE := RacingStyle.TEXT
+const MUTED := RacingStyle.MUTED
+const LIME := RacingStyle.ACCENT
+const TEAL := RacingStyle.NITROUS
+const DARK := RacingStyle.INK
 var menu
 var vehicle: Node2D
 var economy
@@ -22,6 +22,7 @@ var upgrades: CanvasLayer
 var section := "events"
 var _career_second := -1
 var event_filter := "all"
+var _preview_courses_ready:=false
 var nav_buttons: Dictionary = {}
 var filter_buttons: Dictionary = {}
 var content: Control
@@ -69,12 +70,7 @@ func _ready() -> void:
 	show_section("events")
 
 func _skin(fill: Color, edge: Color, curve: int = 13) -> StyleBoxFlat:
-	var s := StyleBoxFlat.new()
-	s.bg_color = fill
-	s.border_color = edge
-	s.set_border_width_all(1)
-	s.set_corner_radius_all(mini(curve,6))
-	return s
+	return RacingStyle.surface(fill,edge,mini(curve,3))
 
 func _panel(parent: Control, node_name: String, rect: Rect2,
 		fill: Color = Color("#1b2027"), edge: Color = Color("#48515c")) -> Panel:
@@ -85,7 +81,7 @@ func _panel(parent: Control, node_name: String, rect: Rect2,
 	p.mouse_filter = Control.MOUSE_FILTER_STOP
 	var style := _skin(fill, edge)
 	style.shadow_color = Color(0.0, 0.0, 0.0, .25)
-	style.shadow_size = 7
+	style.shadow_size = 2
 	p.add_theme_stylebox_override("panel", style)
 	parent.add_child(p)
 	return p
@@ -139,24 +135,28 @@ func _button(parent: Control, node_name: String, title: String, rect: Rect2,
 func _build_frame() -> void:
 	# Header, left category rail, central page, and three right-side cards.
 	var header := _panel(self, "PauseHeader", Rect2(28, 18, 1382, 61),
-		Color("#14181e", .89), Color("#424a54"))
-	_label(header, "Brand", "◢  STREETBOUND    /    PAUSED",
+		RacingStyle.INK, RacingStyle.EDGE)
+	_label(header, "Brand", "STREETBOUND   /   PAUSED",
 		Rect2(21, 4, 535, 53), 27, WHITE)
+	var accent:=ColorRect.new()
+	accent.position=Vector2(0,0);accent.size=Vector2(5,61);accent.color=LIME
+	accent.mouse_filter=Control.MOUSE_FILTER_IGNORE
+	header.add_child(accent)
 	var quick := _panel(header, "ProgressHeader", Rect2(934, 6, 426, 48),
 		Color("#20262e"), Color("#525d68"))
 	header_level = _label(quick, "HeaderLevel", "DRIVER LV 1",
 		Rect2(17, 4, 131, 20), 13)
 	header_xp = _progress(quick, Rect2(152, 17, 119, 9))
 	header_money = _label(quick, "HeaderMoney", "$ 0",
-		Rect2(290, 5, 124, 36), 18, LIME)
+		Rect2(290, 5, 124, 36), 18, RacingStyle.POSITIVE)
 	var rail := _panel(self, "Navigation", Rect2(28, 97, 210, 650),
-		Color("#15191f", .95), Color("#48515c"))
+		RacingStyle.INK, RacingStyle.EDGE)
 	_label(rail, "BrowseCaption", "EXPLORE", Rect2(18, 16, 177, 23), 12, LIME)
 	var definitions := [
-		["resume", "▷  Resume"], ["map", "⌖  Map"],
-		["events", "⚑  Events"], ["career", "Career"], ["cars", "▣  Cars"],
-		["upgrades", "⚒  Upgrades"], ["settings", "⚙  Settings"],
-		["quit", "↪  Quit"]
+		["resume", "RESUME"], ["map", "WORLD MAP"],
+		["events", "EVENTS"], ["career", "CAREER"], ["cars", "CARS"],
+		["upgrades", "UPGRADES"], ["settings", "SETTINGS"],
+		["quit", "EXIT"]
 	]
 	for i in definitions.size():
 		var key: String = str(definitions[i][0])
@@ -171,7 +171,7 @@ func _build_frame() -> void:
 	more.alignment = HORIZONTAL_ALIGNMENT_CENTER
 	nav_buttons["more"] = more
 	_panel(self, "ContentPanel", Rect2(250, 97, 781, 650),
-		Color("#171c23", .96), Color("#48515c"))
+		RacingStyle.INK, RacingStyle.EDGE)
 	content = Control.new()
 	content.name = "PageContent"
 	content.position = Vector2(250, 97)
@@ -179,7 +179,7 @@ func _build_frame() -> void:
 	content.mouse_filter = Control.MOUSE_FILTER_PASS
 	add_child(content)
 	var driver := _panel(self, "DriverCard", Rect2(1043, 97, 367, 160),
-		Color("#1c222a", .96), Color("#48515c"))
+		RacingStyle.PANEL, Color("#48515c"))
 	_label(driver, "DriverEyebrow", "DRIVER", Rect2(18, 7, 120, 24), 14, LIME)
 	driver_level = _label(driver, "DriverLevel", "DRIVER LV 1",
 		Rect2(18, 36, 162, 25), 17)
@@ -195,7 +195,7 @@ func _build_frame() -> void:
 	driver_district = _label(driver, "DriverDistrict", "MORROW COAST",
 		Rect2(18, 131, 332, 21), 13, WHITE)
 	var car := _panel(self, "CurrentCarCard", Rect2(1043, 267, 367, 248),
-		Color("#1c222a", .96), Color("#48515c"))
+		RacingStyle.PANEL, Color("#48515c"))
 	_label(car, "CurrentCarCaption", "CURRENT CAR", Rect2(18, 8, 194, 25), 14, LIME)
 	var photo_background := ColorRect.new()
 	photo_background.position = Vector2(18, 35)
@@ -225,7 +225,7 @@ func _build_frame() -> void:
 	car_grip.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	car_weight = _label(car, "Mass", "", Rect2(19, 227, 331, 18), 11, MUTED)
 	var area := _panel(self, "AreaMapCard", Rect2(1043, 525, 367, 222),
-		Color("#1c222a", .96), Color("#48515c"))
+		RacingStyle.PANEL, Color("#48515c"))
 	_label(area, "MapCaption", "AREA MAP — MORROW COAST",
 		Rect2(16, 6, 244, 24), 13, LIME)
 	var map_action := _button(area, "OpenMap", "OPEN MAP",
@@ -318,7 +318,7 @@ func _style_navigation() -> void:
 	for key in nav_buttons:
 		var button: Button = nav_buttons[key]
 		var selected: bool = key == section
-		RacingStyle.button(button,selected,21 if key!="more" else 16)
+		RacingStyle.button(button,selected or key=="resume",17 if key!="more" else 15)
 
 func _navigate(destination: String) -> void:
 	match destination:
@@ -363,6 +363,7 @@ func show_section(which: String) -> void:
 			_show_more()
 
 func refresh_on_open() -> void:
+	_preview_courses_ready=true
 	_refresh_profile()
 	_refresh_car()
 	_refresh_map()
@@ -522,7 +523,7 @@ func _show_career() -> void:
 		var row: Dictionary = rows[i]
 		var eligible := bool(row.eligible)
 		var card := _panel(content,"Robbery_"+str(row.tier),Rect2(26,286+i*44,729,40),
-			Color("#222831"),Color("#48515c"))
+			RacingStyle.PANEL,Color("#48515c"))
 		_label(card,"Job",str(row.title),Rect2(12,3,343,34),15,WHITE)
 		_label(card,"Requirement","%d REP" % int(row.required_rep),Rect2(365,3,116,34),14,MUTED)
 		_label(card,"State","ELIGIBLE" if eligible else "%d REP TO GO" % int(row.remaining),
@@ -609,7 +610,7 @@ func _show_crew() -> void:
 
 func _show_events() -> void:
 	filter_buttons.clear()
-	_heading("EVENTS", "Race, Earn, and Build Your Rep",
+	_heading("EVENTS", "EVENTS / RACE FINDER",
 		"Discover races, trials and career challenges. Select an event to set GPS.")
 	var tabs := [["all", "All Events"], ["races", "Races"], ["trials", "Time Trials"], ["challenges", "Challenges"]]
 	for i in tabs.size():
@@ -666,52 +667,66 @@ func _populate_event_rows() -> void:
 		_event_card(race)
 
 func _race_route(race: Node) -> PackedVector2Array:
+	if race.has_method("preview_course"):
+		return race.call("preview_course") if _preview_courses_ready else PackedVector2Array()
 	var navigator: RefCounted = race.get("navigation") as RefCounted
 	if is_instance_valid(navigator):
 		var data: Variant = navigator.get("points_m")
 		if data is PackedVector2Array:
 			return data
-	var origin: Vector2 = race.get("start_m")
-	var direction: Vector2 = race.get("direction")
-	if direction.length_squared() > 0.5:
+	var origin: Variant = race.get("start_m")
+	var direction: Variant = race.get("direction")
+	if origin is Vector2 and direction is Vector2 and direction.length_squared() > 0.5:
 		return PackedVector2Array([origin, origin + direction * 402.336])
 	return PackedVector2Array()
 
 func _event_card(race: Node) -> void:
 	var row := _button(events_list, "Event_" + str(race.get_instance_id()), "",
-		Rect2(Vector2.ZERO, Vector2(714, 133)), _route_event.bind(race))
-	row.custom_minimum_size = Vector2(714, 133)
+		Rect2(Vector2.ZERO, Vector2(714, 160)), _route_event.bind(race))
+	row.custom_minimum_size = Vector2(714, 160)
+	row.clip_contents=true
 	row.alignment = HORIZONTAL_ALIGNMENT_LEFT
 	row.tooltip_text = "Set GPS to " + str(race.get("race_title"))
-	row.add_theme_stylebox_override("normal", _skin(Color("#222831"), Color("#48515c"), 12))
-	row.add_theme_stylebox_override("hover", _skin(Color("#3b424c"), LIME, 12))
+	row.add_theme_stylebox_override("normal", _skin(RacingStyle.PANEL, Color("#48515c"), 12))
+	row.add_theme_stylebox_override("hover", _skin(Color("#343d47"), LIME, 12))
 	event_rows.append(row)
 	var thumb := Control.new()
 	thumb.name = "ActualRaceRouteGraphic"
 	thumb.set_script(RouteGraphic)
 	thumb.position = Vector2(8, 8)
-	thumb.size = Vector2(205, 117)
+	thumb.size = Vector2(250, 144)
 	thumb.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	row.add_child(thumb)
-	thumb.call("set_course", _race_route(race), _is_trial(race))
-	var heading := str(race.get("race_title"))
-	_label(row, "EventName", heading, Rect2(233, 12, 332, 31), 20)
+	var route:=_race_route(race)
+	var navigator: RefCounted=race.get("navigation") as RefCounted
+	var loop: bool=bool(navigator.get("closed")) if navigator!=null else false
 	var definition: Dictionary=_event_definition(race)
+	if not definition.is_empty():loop=str(definition.get("mode",""))=="circuit"
+	var gates:=PackedVector2Array()
+	if race.has_method("preview_course"):gates=race.get("checkpoints")
+	var map_model: RefCounted=map_hud.get("model") as RefCounted if is_instance_valid(map_hud) else null
+	if map_model==null and _preview_courses_ready:map_model=RouteGraphic.model_for(race.get("world"))
+	thumb.call("set_course",route,loop,map_model,gates)
+	var heading := str(race.get("race_title"))
+	_label(row, "EventName", heading, Rect2(273, 12, 292, 36), 20)
 	var label_type: String=str(race.get("race_type")).to_upper()
 	if not definition.is_empty():
 		label_type=str(definition.get("category","street")).to_upper()+"  /  "+str(definition.get("difficulty","rookie")).to_upper()
 	_label(row, "EventType",label_type,
-		Rect2(233, 43, 321, 20), 12, LIME)
-	var navigator: RefCounted = race.get("navigation") as RefCounted
-	var length_m := 402.336 if navigator == null else float(navigator.get("length_m"))
+		Rect2(273, 51, 291, 22), 12, LIME)
+	var length_m:=0.0
+	for i in range(1,route.size()):length_m+=route[i-1].distance_to(route[i])
+	if loop and route.size()>2:length_m+=route[-1].distance_to(route[0])
+	length_m*=float(definition.get("laps",1))
 	var distance := _distance_to_event(race)
-	_label(row, "EventDetails", "COURSE %.2f MI   •   %.1f MI AWAY" %
-		[length_m / 1609.344, distance / 1609.344],
-		Rect2(233, 70, 349, 23), 12, MUTED)
+	var distance_text: String="COURSE %.2f MI" % (length_m/1609.344) if length_m>0 else "COURSE UNAVAILABLE"
+	_label(row, "EventDetails", "%s   •   %.1f MI AWAY" %
+		[distance_text, distance / 1609.344],
+		Rect2(273, 84, 291, 23), 12, MUTED)
 	_label(row, "SetDestination", "SELECT TO SET GPS",
-		Rect2(233, 100, 335, 22), 12, TEAL)
+		Rect2(273, 121, 291, 22), 12, TEAL)
 	var is_rewarded: bool = race.get_script().resource_path.ends_with("/ashford_drag_race.gd")
-	_label(row, "PayoutTitle", "REWARDS", Rect2(589, 30, 115, 19), 11, MUTED)
+	_label(row, "PayoutTitle", "REWARDS", Rect2(589, 41, 115, 19), 11, MUTED)
 	var rewards := "XP + CASH" if is_rewarded else "PRACTICE"
 	var note: String="VARIABLE" if is_rewarded else "NO PAYOUT"
 	if not definition.is_empty():
@@ -725,8 +740,8 @@ func _event_card(race: Node) -> void:
 			row.tooltip_text=restriction+" / "+row.tooltip_text
 		elif wins==0 and (int(definition.get("first_win_reward_cash",0))>0 or int(definition.get("first_win_reward_player_xp",0))>0):
 			note="FIRST WIN BONUS"
-	_label(row, "PayoutValue",rewards,Rect2(579, 56, 127, 28), 14, LIME)
-	_label(row, "PayoutExplanation",note,Rect2(579, 87, 127, 20), 11, MUTED)
+	_label(row, "PayoutValue",rewards,Rect2(579, 67, 127, 28), 14, LIME)
+	_label(row, "PayoutExplanation",note,Rect2(579, 102, 127, 20), 11, MUTED)
 
 func _route_event(race: Node) -> void:
 	if not is_instance_valid(race) or not is_instance_valid(map_hud):
@@ -835,6 +850,7 @@ func _show_cars() -> void:
 	car_search.placeholder_text = "Search by car or dealership"
 	car_search.position = Vector2(25, 150)
 	car_search.size = Vector2(521, 42)
+	RacingStyle.field(car_search)
 	car_search.add_theme_font_size_override("font_size", 16)
 	content.add_child(car_search)
 	car_count_label = _label(content, "CarCount", "",
@@ -870,8 +886,8 @@ func _add_car_row(parent: VBoxContainer, entry: Dictionary) -> void:
 		_route_to_car_dealership.bind(str(entry.get("id", ""))))
 	row.custom_minimum_size = Vector2(710, 94)
 	row.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	row.add_theme_stylebox_override("normal", _skin(Color("#222831"), Color("#48515c"), 11))
-	row.add_theme_stylebox_override("hover", _skin(Color("#3b424c"), LIME, 11))
+	row.add_theme_stylebox_override("normal", _skin(RacingStyle.PANEL, Color("#48515c"), 11))
+	row.add_theme_stylebox_override("hover", _skin(Color("#343d47"), LIME, 11))
 	var thumbnail_back := ColorRect.new()
 	thumbnail_back.position = Vector2(10, 9)
 	thumbnail_back.size = Vector2(102, 76)
@@ -1022,7 +1038,7 @@ func _process(_dt: float) -> void:
 
 
 func _show_upgrades() -> void:
-	_heading("UPGRADES", "Upgrade Your Ride",
+	_heading("UPGRADES", "PERFORMANCE LAB",
 		"Installed parts affect your active car. The existing upgrades screen remains available.")
 	var card := _panel(content, "UpgradeInfo", Rect2(26, 161, 726, 356),
 		Color("#1c222a"), Color("#48515c"))
@@ -1032,9 +1048,9 @@ func _show_upgrades() -> void:
 		Rect2(25, 75, 648, 32), 19, LIME)
 	_label(card, "UpgradeGrip", "GRIP         " + car_grip.text,
 		Rect2(25, 118, 648, 31), 18, MUTED)
-	_label(card, "UpgradeTip", "Manage available performance parts in the workshop.\nChanges apply to the equipped vehicle.",
+	_label(card, "UpgradeTip", "Compare actual power, torque and handling before equipping.\nManage installed parts, dyno curves and spare inventory.",
 		Rect2(25, 183, 655, 62), 16, WHITE, true)
-	var launch := _button(card, "LaunchUpgrades", "OPEN UPGRADES",
+	var launch := _button(card, "LaunchUpgrades", "OPEN PERFORMANCE LAB",
 		Rect2(25, 280, 656, 50), _open_upgrades, true)
 	launch.disabled = not is_instance_valid(upgrades)
 	if launch.disabled:
@@ -1057,7 +1073,7 @@ func _show_more() -> void:
 		var action: String = actions[i][2]
 		var card := _panel(content, "MoreRow_%d" % i,
 			Rect2(29, 164 + i * 113, 721, 98),
-			Color("#222831"), Color("#48515c"))
+			RacingStyle.PANEL, Color("#48515c"))
 		_label(card, "Description", str(actions[i][1]),
 			Rect2(22, 54, 485, 29), 13, MUTED)
 		var button := _button(card, "MoreAction", str(actions[i][0]),

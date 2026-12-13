@@ -26,6 +26,8 @@ var count_label: Label
 var feedback: Label
 var grid: GridContainer
 var scroll: ScrollContainer
+var spotlight: Dictionary={}
+var gallery: HBoxContainer
 var cards: Array[Dictionary] = []
 var _thumb_cache: Dictionary = {}
 var _clock := 0.0
@@ -53,7 +55,7 @@ func _ready() -> void:
 	overlay.mouse_filter = Control.MOUSE_FILTER_STOP
 	add_child(overlay)
 	var background := ColorRect.new()
-	background.color = Color(0.045,0.055,0.07,0.97)
+	background.color = RacingStyle.INK
 	background.set_anchors_preset(Control.PRESET_FULL_RECT)
 	overlay.add_child(background)
 	var margins := MarginContainer.new()
@@ -139,11 +141,17 @@ func _ready() -> void:
 	feedback.text_overrun_behavior=TextServer.OVERRUN_TRIM_ELLIPSIS
 	feedback.add_theme_color_override("font_color",RacingStyle.MUTED)
 	vertical.add_child(feedback)
+	gallery=HBoxContainer.new()
+	gallery.size_flags_vertical=Control.SIZE_EXPAND_FILL
+	gallery.add_theme_constant_override("separation",14)
+	vertical.add_child(gallery)
+	spotlight=RacingStyle.vehicle_spotlight(gallery,"SHOWROOM FOCUS")
 	scroll = ScrollContainer.new()
+	scroll.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	scroll.vertical_scroll_mode=ScrollContainer.SCROLL_MODE_SHOW_ALWAYS
-	vertical.add_child(scroll)
+	gallery.add_child(scroll)
 	grid = GridContainer.new()
 	grid.name = "StockGrid"
 	grid.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -181,11 +189,15 @@ static func stock_columns(viewport_width: float) -> int:
 
 func _layout() -> void:
 	var viewport := get_viewport().get_visible_rect().size
-	grid.columns=stock_columns(viewport.x)
-	var available := maxf(1.0,viewport.x-SAFE_MARGIN*2.0-SCROLL_RESERVE)
+	var wide:=viewport.x>=1200.0 and viewport.y>=680.0
+	var panel: PanelContainer=spotlight.panel
+	panel.visible=wide
+	var rail_width:=panel.get_combined_minimum_size().x+14.0 if wide else 0.0
+	grid.columns=stock_columns(viewport.x-rail_width)
+	var available := maxf(1.0,viewport.x-rail_width-SAFE_MARGIN*2.0-SCROLL_RESERVE)
 	for item in cards:
-		var panel: Control=item.panel
-		panel.custom_minimum_size.x=minf(CARD_WIDTH,available)
+		var stock_panel: Control=item.panel
+		stock_panel.custom_minimum_size.x=minf(CARD_WIDTH,available)
 	launch_button.position = Vector2(minf(410.0,maxf(12.0,viewport.x-360.0)),72.0)
 
 
@@ -231,6 +243,7 @@ func _show_shop(site: Dictionary) -> void:
 	search.clear()
 	_rebuild_cards()
 	_refresh_cards()
+	if not cards.is_empty():_preview_stock(cards[0].entry)
 	search.grab_focus()
 
 
@@ -347,8 +360,11 @@ func _add_card(entry: Dictionary) -> void:
 	var action := Button.new()
 	action.name = "Buy_" + str(entry.id).replace("-","_")
 	action.custom_minimum_size.y = 36
+	action.text="BUY"
 	RacingStyle.button(action,true,14)
 	action.pressed.connect(_purchase.bind(str(entry.id)))
+	panel.mouse_entered.connect(_preview_stock.bind(entry))
+	action.focus_entered.connect(_preview_stock.bind(entry))
 	column.add_child(action)
 	panel.tooltip_text = "%s\n%s\n%s" % [
 		Catalog.reference_label(entry),
@@ -386,6 +402,12 @@ func _refresh_cards() -> void:
 			action.disabled = true
 
 
+func _preview_stock(entry: Dictionary) -> void:
+	if spotlight.is_empty() or not spotlight.panel.visible or entry.is_empty():return
+	var note:=OwnershipModel.dollars(int(entry.price_usd))+"  /  DRIVER LV %d"%int(entry.get("required_player_level",1))
+	if is_instance_valid(economy) and economy.owns(str(entry.id)):note="OWNED  /  IN GARAGE"
+	RacingStyle.show_vehicle(spotlight,entry,null,note)
+
 func _purchase(id: String) -> void:
 	if _active_shop.is_empty():return
 	if _marker_shop:
@@ -421,6 +443,13 @@ func _filter(query: String) -> void:
 			shown += 1
 	count_label.text = "%d VEHICLES  /  %s" % [shown,str(_active_shop.get("region",""))]
 	scroll.scroll_vertical = 0
+	if not spotlight.is_empty() and spotlight.panel.visible:
+		var first: Dictionary={}
+		for item in cards:
+			if item.panel.visible:
+				first=item.entry;break
+		if first.is_empty():RacingStyle.show_vehicle(spotlight,{},null,"Try another search.")
+		else:_preview_stock(first)
 	_clock = 1.0
 
 
