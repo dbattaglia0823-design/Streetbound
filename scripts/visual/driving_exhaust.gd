@@ -1,6 +1,6 @@
 extends Node2D
-## Bounded world-space exhaust sparks, turbo lift-off puffs and nitrous
-## plumes. Existing engine audio remains authoritative; this is visual-only.
+## Bounded vehicle-local exhaust flames and nitrous jets; haze can disperse.
+## Flame coordinates follow the car, regardless of speed or steering. Existing engine audio remains authoritative; this is visual-only.
 const ToolkitFX = preload("res://scripts/visual/toolkit_particle_art.gd")
 const MAX_PARTICLES := 32
 const MAX_BURST := 5
@@ -28,8 +28,8 @@ static func should_backfire(config: VehicleConfig, rpm: float,
 
 func _ready() -> void:
 	vehicle = get_parent() as VehicleController2D
-	top_level = true
-	global_transform = Transform2D.IDENTITY
+	top_level = false
+	transform = Transform2D.IDENTITY
 	z_as_relative = false
 	z_index = 7
 	_rng.seed = 18743 + vehicle.get_instance_id()
@@ -77,8 +77,10 @@ func _tip_contacts() -> Array[Vector2]:
 	else:
 		chosen.append(left)
 		chosen.append(right)
-	for i in chosen.size():
-		chosen[i] = vehicle.global_position+chosen[i].rotated(vehicle.rotation)
+	var art := vehicle.get_node_or_null("Art") as Node2D
+	if is_instance_valid(art):
+		for i in chosen.size():
+			chosen[i] = to_local(art.to_global(chosen[i]))
 	return chosen
 
 
@@ -87,16 +89,18 @@ func _spawn(kind: String) -> void:
 		return
 	var points: Array[Vector2]=_tip_contacts()
 	var origin: Vector2=points[_rng.randi_range(0,points.size()-1)]
-	var forward := Vector2.DOWN.rotated(vehicle.rotation)
-	var airflow := vehicle.linear_velocity * VehicleController2D.PIXELS_PER_METER
-	var pulse: float=245.0 if kind=="nitrous" else 185.0
-	var motion := forward * _rng.randf_range(pulse*.65,pulse*1.3)
-	motion -= airflow * .10
-	motion += Vector2(_rng.randf_range(-24.0,24.0),_rng.randf_range(-24.0,24.0))
+	# Flame length is independent of vehicle velocity. Small local variation
+	# animates the jet without leaving old world-space particles behind.
+	var pulse: float=105.0 if kind=="nitrous" else 80.0
+	var motion := Vector2(_rng.randf_range(-8.0,8.0),_rng.randf_range(pulse*.65,pulse*1.3))
+	if kind=="haze":
+		origin=to_global(origin)
+		motion=global_transform.basis_xform(Vector2(_rng.randf_range(-24.0,24.0),70.0))
+		motion-=vehicle.linear_velocity*VehicleController2D.PIXELS_PER_METER*.10
 	particles.append({
 		"point":origin,"drift":motion,"kind":kind,"age":0.0,
-		"life":_rng.randf_range(.20,.32) if kind=="nitrous" else
-			_rng.randf_range(.16,.26) if kind=="flame" else _rng.randf_range(.26,.43),
+		"life":_rng.randf_range(.12,.20) if kind=="nitrous" else
+			_rng.randf_range(.10,.18) if kind=="flame" else _rng.randf_range(.26,.43),
 		"radius":_rng.randf_range(6.0,10.0) if kind!="haze" else _rng.randf_range(3.0,5.5)
 	})
 
@@ -152,7 +156,7 @@ func _draw() -> void:
 	for puff in particles:
 		var age: float=float(puff.age)/maxf(float(puff.life),.001)
 		var fade := pow(1.0-age,1.1)
-		var point: Vector2=puff.point
+		var point: Vector2=to_local(puff.point) if str(puff.kind)=="haze" else puff.point
 		var size: float=float(puff.radius)*(1.0+age*.6)
 		if ToolkitFX.enabled and str(puff.kind) in ["nitrous","flame"]:
 			var drift: Vector2 = puff.drift

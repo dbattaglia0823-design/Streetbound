@@ -148,12 +148,35 @@ func run() -> void:
 	exhaust._process(.05)
 	check("turbo_lift_off_spawns_exhaust_burst",
 		exhaust.emitted_bursts>0 and not exhaust.particles.is_empty())
+	check("exhaust_inherits_vehicle_transform",not exhaust.top_level)
+	var flame: Dictionary={}
+	for item in exhaust.particles:
+		if str(item.kind)=="flame":
+			flame=item
+			break
+	check("backfire_local_particle_exists",not flame.is_empty())
+	if not flame.is_empty():
+		var local_point: Vector2=flame.point
+		var old_world := exhaust.to_global(local_point)
+		follower.position+=Vector2(120,75)
+		follower.rotation+=PI*.5
+		check("existing_flame_moves_and_rotates_with_car",exhaust.to_global(local_point).distance_to(old_world)>50.0 and exhaust.to_global(local_point).is_equal_approx(follower.to_global(local_point)))
 	follower.nitrous_active=true
 	for i in 70:
 		exhaust._process(.05)
 	check("nitrous_uses_a_capped_blue_visual_particle_pool",
 		exhaust.particles.size()<=Exhaust.MAX_PARTICLES and
 		exhaust.particles.any(func(item: Dictionary):return str(item.kind)=="nitrous"))
+	var jet: Dictionary={}
+	for item in exhaust.particles:
+		if str(item.kind)=="nitrous":
+			jet=item
+			break
+	if not jet.is_empty():
+		var local_point: Vector2=jet.point
+		follower.position+=Vector2(80,-40)
+		follower.rotation-=PI*.25
+		check("active_nitrous_follows_car",exhaust.to_global(local_point).is_equal_approx(follower.to_global(local_point)))
 	follower.reset_vehicle()
 	check("vehicle_reset_clears_all_old_exhaust_puffs",
 		exhaust.particles.is_empty())
