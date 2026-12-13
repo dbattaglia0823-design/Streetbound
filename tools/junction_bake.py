@@ -360,7 +360,9 @@ def build_junctions(roads,nodes,segments,grid,allow_footprint_joins=False):
             and max(2,roads[arms[0]['road']].get('lanes',2))!=max(2,roads[arms[1]['road']].get('lanes',2)))
         lane_transition=lane_transition or tunnel_continuation
         continuous_bend=(not track_access and end_join and len(arms)==2 and -.9995<=dot<=.45 and not minor and not merge and not square and e['layer']==0
-            and all(flat_surface(roads[a['road']]) and roads[a['road']]['surface'] in ('ASPHALT','CONCRETE') for a in arms)
+            and all(flat_surface(roads[a['road']]) for a in arms)
+            and (all(roads[a['road']]['surface'] in ('ASPHALT','CONCRETE') for a in arms)
+                 or (roads[arms[0]['road']]['surface']==roads[arms[1]['road']]['surface'] and roads[arms[0]['road']]['surface'] in ('DIRT','GRAVEL')))
             and roads[arms[0]['road']]['lanes']==roads[arms[1]['road']]['lanes']
             and abs(arms[0]['width']-arms[1]['width'])<.1
             and min(a['available'] for a in arms)>=max(a['width'] for a in arms)*1.15)

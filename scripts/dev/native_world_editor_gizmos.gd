@@ -97,6 +97,7 @@ var road_width_scale:=1.0
 var pending_sidewalk_width:=3.7
 var pending_road_width:=10.0
 var pending_road_class:="city"
+var pending_road_surface:="asphalt"
 const AutoWalkways=preload("res://scripts/world/urban_walkways.gd")
 const RailClip=preload("res://scripts/world/road_marking_clip.gd")
 var layer_flags: Dictionary={"terrain":true,"roads":true,"scenery":true,"markers":true,"grid":false}
@@ -552,7 +553,7 @@ func _draft_line(road: Dictionary,use_baked: bool=false) -> PackedVector2Array:
 # Treat it exactly like an ordinary flat road; ramps/decks remain excluded.
 static func draft_sidewalk_width(road: Dictionary) -> float:
 	var kind := str(road.get("roadClass",road.get("kind","city")))
-	if kind not in ["city","local","arterial"] or str(road.get("surface","asphalt")).to_lower()=="track":return 0.0
+	if AutoWalkways.is_loose(road) or kind not in ["city","local","arterial"] or str(road.get("surface","asphalt")).to_lower()=="track":return 0.0
 	var profile: Dictionary = road.get("elevation",{})
 	if int(profile.get("start_layer",0))!=0 or int(profile.get("end_layer",0))!=0:return 0.0
 	for layer in profile.get("point_layers",[]):
@@ -915,6 +916,7 @@ func _ready() -> void:
 		var canvas:=Node2D.new()
 		canvas.z_as_relative=false
 		canvas.z_index=1 if shoulder else 4
+		if not shoulder:canvas.material=preload("res://scripts/world/road_surface.tres")
 		canvas.draw.connect(_draw_draft_junctions.bind(shoulder,canvas))
 		add_child(canvas)
 		preview_junction_canvases.append(canvas)
@@ -956,6 +958,8 @@ func _visible_point(p: Vector2) -> bool:
 
 func _draw_draft_junctions(shoulder: bool, canvas: Node2D) -> void:
 	if not has_visual_topology() or not layer_flags.get("roads",true):return
+	var source_roads: Dictionary={}
+	for road in draft_doc.get("roads",[]):source_roads[int(str(road.id).trim_prefix("road-"))]=road
 	for junction in visual_junctions():
 		if bool(junction.get("alley_access",false)):continue
 		var filter_layer:=int(layer_flags.get("road_isolation_layer",99))
@@ -967,6 +971,10 @@ func _draw_draft_junctions(shoulder: bool, canvas: Node2D) -> void:
 		var polygon:=PackedVector2Array()
 		for p in junction.polygon:polygon.append(Vector2(p[0],p[1])*PPM)
 		if polygon.size()<3:continue
+		var has_loose:=false
+		for id in junction.roads:
+			if AutoWalkways.is_loose(source_roads.get(int(id),{})):has_loose=true;break
+		if shoulder and has_loose:continue
 		if bool(junction.get("continuous_bend",false)):
 			var main: Dictionary={}
 			for road in draft_doc.get("roads",[]):
@@ -975,19 +983,23 @@ func _draw_draft_junctions(shoulder: bool, canvas: Node2D) -> void:
 			for p in junction.bend_path:bend.append(Vector2(p[0],p[1])*PPM)
 			var width:=float(junction.approaches[0].width)*PPM
 			if shoulder:
-				_draw_preview_sidewalks(bend,width,draft_sidewalk_width(main),canvas)
+				var walk:=draft_sidewalk_width(main)
+				if walk>0.0:_draw_preview_sidewalks(bend,width,walk,canvas)
+				elif str(main.get("roadClass","city"))!="city" and bend.size()>=2:
+					canvas.draw_polyline(bend,Color("#777a70"),width+35.0,true)
+					canvas.draw_polyline(bend,Color("#96958a"),width+23.0,true)
 			else:
-				canvas.draw_colored_polygon(polygon,Roads.PREVIEW_PAVEMENT)
+				Roads.junction_pavement(canvas,polygon,junction,source_roads)
 				Roads.paint_lane_lines(canvas,bend,main,width)
 			continue
 		if bool(junction.get("track_access",false)):
-			if not shoulder:canvas.draw_colored_polygon(polygon,Roads.PREVIEW_PAVEMENT)
+			if not shoulder:Roads.junction_pavement(canvas,polygon,junction,source_roads)
 			continue
 		if shoulder:
 			for outline in Geometry2D.offset_polygon(polygon,PPM*1.5,Geometry2D.JOIN_ROUND):
 				canvas.draw_colored_polygon(outline,Color("#ccc4ab"))
-		else:canvas.draw_colored_polygon(polygon,Color("#58656c"))
-		if not shoulder:JunctionFurniture.draw_junction(canvas,junction)
+		else:Roads.junction_pavement(canvas,polygon,junction,source_roads)
+		if not shoulder and not has_loose:JunctionFurniture.draw_junction(canvas,junction)
 
 # Draw world-space geometry only on this editor canvas. No global physics
 # debug flag: Test Drive and ordinary gameplay never inherit the overlay.
@@ -1175,10 +1187,12 @@ func _draw() -> void:
 			if pending_tool=="draw_road" and pending_road_class=="railway":
 				Roads.paint_railway(self,path,pending_road_width*road_width_scale*PPM,0.0,true,zoom_level<.10)
 				Roads.paint_railway(self,path,pending_road_width*road_width_scale*PPM,0.0,false)
-			if pending_tool=="draw_road" and pending_road_class=="city" and pending_sidewalk_width>0.0:
+			if pending_tool=="draw_road" and pending_road_class=="city" and pending_sidewalk_width>0.0 and pending_road_surface not in ["gravel","dirt"]:
 				var sidewalk_px := pending_sidewalk_width*PPM
 				_draw_preview_sidewalks(path,pending_road_width*road_width_scale*PPM,sidewalk_px)
 				draw_polyline(path,Roads.PREVIEW_PAVEMENT,pending_road_width*road_width_scale*PPM,true)
+			if pending_tool=="draw_road" and pending_road_surface in ["gravel","dirt"] and pending_road_class!="railway":
+				draw_polyline(path,Roads.pavement_color(pending_road_surface),pending_road_width*road_width_scale*PPM,true)
 			draw_polyline(path,Color("#c4d8e5") if pending_tool=="draw_guardrail" else Color("#ffb653"),4,true)
 		if pending_tool=="draw_race":
 			for i in path.size():
@@ -1225,22 +1239,25 @@ func _paint_draft_road_band(order: int, canvas: Node2D) -> void:
 		if str(road.get("roadClass",""))=="railway":
 			for section in _visible_rail_parts(road,line):Roads.paint_railway(canvas,section.path,road_width,float(section.phase),true,zoom_level<.10)
 			continue
+		if AutoWalkways.is_loose(road):continue
 		var alley: bool=str(road.get("roadClass",""))=="alley"
 		var sidewalk_px := draft_sidewalk_width(road)
 		if sidewalk_px>0.0:
 			for section in RailClip.parts(line,0.0,entry.rail_gaps):
 				_draw_preview_sidewalks(section.path,road_width,sidewalk_px,canvas)
 		elif alley:
-			canvas.draw_polyline(line,Color("#77736b"),road_width+10.0,true)
+			for section in RailClip.parts(line,0.0,entry.bend_gaps):canvas.draw_polyline(section.path,Color("#77736b"),road_width+10.0,true)
 		elif str(road.get("roadClass","city"))!="city":
-			canvas.draw_polyline(line,Color("#777a70"),road_width+35.0,true)
+			for section in RailClip.parts(line,0.0,entry.bend_gaps):
+				canvas.draw_polyline(section.path,Color("#777a70"),road_width+35.0,true)
+				canvas.draw_polyline(section.path,Color("#96958a"),road_width+23.0,true)
 	for entry in entries:
 		var road: Dictionary=entry.road
 		var line: PackedVector2Array=entry.line
 		var road_width: float=entry.width
 		if str(road.get("roadClass",""))=="railway":continue
 		for section in RailClip.parts(line,0.0,entry.bend_gaps):
-			canvas.draw_polyline(section.path,Roads.pavement_color(str(road.surface),true),road_width,true)
+			canvas.draw_polyline(section.path,Roads.pavement_color(str(road.surface)),road_width,true)
 	for entry in entries:
 		var road: Dictionary=entry.road
 		var line: PackedVector2Array=entry.line

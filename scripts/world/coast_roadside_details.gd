@@ -110,7 +110,7 @@ func _urban_sites(batch: Dictionary) -> Array[Dictionary]:
 func lamp_positions() -> Array[Dictionary]:
 	var result: Array[Dictionary]=[]
 	for batch in road_batches:
-		if TrackKerbs.is_track(batch.road) or Roads.editor_hidden.has(int(batch.road.id)) or Elevation.artwork_layer(batch.road)!=0 or batch.road.has("elevation"):continue
+		if Walkways.is_loose(batch.road) or TrackKerbs.is_track(batch.road) or Roads.editor_hidden.has(int(batch.road.id)) or Elevation.artwork_layer(batch.road)!=0 or batch.road.has("elevation"):continue
 		if str(batch.road.kind) not in ["local","arterial"]:continue
 		for site in _urban_sites(batch):
 			if not site.bench:result.append(site)
@@ -145,7 +145,7 @@ func _rural_detail(batch: Dictionary) -> void:
 
 func _draw() -> void:
 	for batch in road_batches:
-		if TrackKerbs.is_track(batch.road) or Roads.editor_hidden.has(int(batch.road.id)) or Elevation.artwork_layer(batch.road)!=0 or batch.road.has("elevation"):continue
+		if Walkways.is_loose(batch.road) or TrackKerbs.is_track(batch.road) or Roads.editor_hidden.has(int(batch.road.id)) or Elevation.artwork_layer(batch.road)!=0 or batch.road.has("elevation"):continue
 		var kind: String = str(batch.road.kind)
 		if kind in ["local","arterial"]:
 			_urban_detail(batch)

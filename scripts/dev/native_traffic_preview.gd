@@ -275,7 +275,7 @@ static func _junctions(roads: Array) -> Array:
 			var ra: Dictionary=roads[int(arms[0].road)]
 			var rb: Dictionary=roads[int(arms[1].road)]
 			var dot := Vector2(arms[0].direction).dot(Vector2(arms[1].direction))
-			continuous_bend=dot>=-.9995 and dot<=.45 and absf(float(ra.width)-float(rb.width))<.1 and int(ra.lanes)==int(rb.lanes) and ra.surface=="ASPHALT" and rb.surface=="ASPHALT" and flat_surface(ra) and flat_surface(rb) and ra.get("junctionStyle","rounded")!="square" and rb.get("junctionStyle","rounded")!="square" and ra.get("junctionStart" if int(arms[0].side)>0 else "junctionEnd","auto")!="square" and rb.get("junctionStart" if int(arms[1].side)>0 else "junctionEnd","auto")!="square" and minf(float(arms[0].available),float(arms[1].available))>=float(ra.width)*1.15
+			continuous_bend=dot>=-.9995 and dot<=.45 and absf(float(ra.width)-float(rb.width))<.1 and int(ra.lanes)==int(rb.lanes) and ra.surface==rb.surface and ra.surface in ["ASPHALT","GRAVEL","DIRT"] and flat_surface(ra) and flat_surface(rb) and ra.get("junctionStyle","rounded")!="square" and rb.get("junctionStyle","rounded")!="square" and ra.get("junctionStart" if int(arms[0].side)>0 else "junctionEnd","auto")!="square" and rb.get("junctionStart" if int(arms[1].side)>0 else "junctionEnd","auto")!="square" and minf(float(arms[0].available),float(arms[1].available))>=float(ra.width)*1.15
 		var common_bend_cap:=INF
 		if continuous_bend:
 			for arm in arms:

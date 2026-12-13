@@ -30,7 +30,7 @@ static func draw_junction(canvas: CanvasItem,junction: Dictionary,origin:=Vector
 		var road_id := int(arm.get("road",-1))
 		var kind := str(roads[road_id].get("kind","")) if road_id>=0 and road_id<roads.size() else ""
 		# Keep the alley mouth free of stop bars, yield triangles and fixtures.
-		if kind=="alley":continue
+		if kind=="alley" or (road_id>=0 and road_id<roads.size() and str(roads[road_id].get("surface","ASPHALT")).to_upper() in ["DIRT","GRAVEL"]):continue
 		var urban := kind in ["local","arterial"]
 		var paint := Color("#eeeae0")
 		var one_way_ramp := kind=="onramp" and int(roads[road_id].get("lanes",1))==1

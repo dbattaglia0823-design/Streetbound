@@ -1192,6 +1192,7 @@ func _refresh_authoring() -> void:
 		gizmos.pending_sidewalk_width=road_sidewalk_width.value
 		gizmos.pending_road_width=road_width.value
 		gizmos.pending_road_class=_option_value(road_class)
+		gizmos.pending_road_surface=_option_value(road_surface)
 		gizmos.set_pending_shape(_pending_preview_points(),tool_name)
 		if map_switcher.custom:map_switcher.refresh(self)
 		if is_instance_valid(apply_button):
@@ -2904,6 +2905,9 @@ func _change_road_type(_index: int) -> void:
 func _change_road_surface(_index: int) -> void:
 	if _setting_controls:return
 	var surface:=_option_value(road_surface)
+	if is_instance_valid(gizmos):
+		gizmos.pending_road_surface=surface
+		gizmos.queue_redraw()
 	if _option_value(road_class)=="railway":
 		_select_road_option(road_surface,"gravel")
 		return
@@ -3112,6 +3116,7 @@ func _change_sidewalk_width(_value: float) -> void:
 		gizmos.pending_sidewalk_width=road_sidewalk_width.value
 		gizmos.pending_road_width=road_width.value
 		gizmos.pending_road_class=_option_value(road_class)
+		gizmos.pending_road_surface=_option_value(road_surface)
 		gizmos.queue_redraw()
 	_change_road_settings()
 

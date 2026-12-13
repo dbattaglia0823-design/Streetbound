@@ -45,6 +45,40 @@ static func pavement_color(surface: String, preview: bool=false) -> Color:
 		"DIRT":return DIRT_PAVEMENT
 	return PREVIEW_PAVEMENT if preview else Color("#58656c")
 
+## Shared material fill for both gameplay and editor junctions. In a
+## two-arm mixed-surface join, split the actual junction polygon between
+## the mouths instead of laying asphalt across the loose road.
+static func junction_pavement(canvas: CanvasItem,polygon: PackedVector2Array,junction: Dictionary,roads: Dictionary,origin: Vector2=Vector2.ZERO) -> void:
+	if polygon.size()<3:return
+	var arms: Array=junction.get("approaches",[])
+	if arms.is_empty():
+		canvas.draw_colored_polygon(polygon,pavement_color("ASPHALT"))
+		return
+	var first: Dictionary=roads.get(int(arms[0].road),{})
+	var surface:=str(first.get("surface","ASPHALT")).to_upper()
+	if arms.size()!=2:
+		for arm in arms:
+			var road: Dictionary=roads.get(int(arm.road),{})
+			if not Walkways.is_loose(road):
+				surface=str(road.get("surface","ASPHALT")).to_upper()
+				break
+	canvas.draw_colored_polygon(polygon,pavement_color(surface))
+	if arms.size()!=2:return
+	var second: Dictionary=roads.get(int(arms[1].road),{})
+	var other:=str(second.get("surface","ASPHALT")).to_upper()
+	if pavement_color(surface)==pavement_color(other):return
+	var a: Vector2=(Vector2(float(arms[0].p[0]),float(arms[0].p[1]))-origin)*PPM
+	var b: Vector2=(Vector2(float(arms[1].p[0]),float(arms[1].p[1]))-origin)*PPM
+	if a.distance_squared_to(b)<.01:return
+	var along: Vector2=(b-a).normalized()
+	var across: Vector2=along.orthogonal()
+	var middle: Vector2=(a+b)*.5
+	var reach:=1.0
+	for p in polygon:reach=maxf(reach,p.distance_to(middle)+2.0)
+	var half:=PackedVector2Array([middle-across*reach,middle+across*reach,middle+across*reach+along*reach,middle-across*reach+along*reach])
+	for patch in Geometry2D.intersect_polygons(polygon,half):
+		if patch.size()>=3:canvas.draw_colored_polygon(patch,pavement_color(other))
+
 ## Metric paint plan from the actual directional lane layout.
 static func marking_plan(road: Dictionary, width_px: float, include_edges: bool = true) -> Array[Dictionary]:
 	var result: Array[Dictionary] = []
@@ -390,9 +424,10 @@ func _roads(stage: int, batches: Array[Dictionary]) -> void:
 		var open_cut := Elevation.is_open_cut(r)
 		# Surface approaches use ordinary textured asphalt, not interior material.
 		var layer := 0 if open_cut and not has_meta("road_layer") else Elevation.artwork_layer(r)
-		var urban: bool = layer == 0 and not open_cut and r.kind in ["local", "arterial"] and not TrackKerbs.is_track(r)
-		var gravel: bool = r.surface in ["GRAVEL","DIRT"]
+		var urban: bool = layer == 0 and not open_cut and r.kind in ["local", "arterial"] and not TrackKerbs.is_track(r) and not Walkways.is_loose(r)
+		var gravel: bool = Walkways.is_loose(r)
 		if stage == 0:
+			if gravel and layer==0 and not open_cut:continue
 			if Elevation.is_open_cut(r):
 				# Excavated ground is absent; the wider foundation is the
 				# exposed trench floor, not a painted-over terrain region.
@@ -430,10 +465,12 @@ func _roads(stage: int, batches: Array[Dictionary]) -> void:
 			elif urban:
 				pass # Width zero: no automatic sidewalk or substitute shoulder.
 			elif r.kind=="alley":
-				draw_polyline(path,Color("77736b"),width+10.0,true)
+				for section in Clip.parts(path,float(batch.phase),r.get("bend_gaps",[])):
+					draw_polyline(section.path,Color("77736b"),width+10.0,true)
 			else:
-				draw_polyline(path,Color("777a70"),width+35,true)
-				draw_polyline(path,Color("96958a"),width+23,true)
+				for section in Clip.parts(path,float(batch.phase),r.get("bend_gaps",[])):
+					draw_polyline(section.path,Color("777a70"),width+35,true)
+					draw_polyline(section.path,Color("96958a"),width+23,true)
 		elif stage == 1:
 			if r.has("bend_gaps"):
 				for section in Clip.parts(path,float(batch.phase),r.bend_gaps):
@@ -509,7 +546,7 @@ func _roads(stage: int, batches: Array[Dictionary]) -> void:
 ## from the global road station so marks continue across streamed chunk seams.
 ## Excludes junction mouths because _paint receives clipped marking spans.
 func _street_surface_details(path: PackedVector2Array, road: Dictionary, width: float, station: float) -> void:
-	if road.kind not in ["local", "arterial"] or path.size() < 2:
+	if Walkways.is_loose(road) or road.kind not in ["local", "arterial"] or path.size() < 2:
 		return
 	var spacing := 1260.0
 	var passed := station
@@ -577,7 +614,7 @@ func _finish_decals(path: PackedVector2Array,road: Dictionary,width: float,stati
 		passed+=length
 
 func _paint(path: PackedVector2Array,r: Dictionary,width: float,station: float) -> void:
-	if r.kind=="alley":return
+	if Walkways.is_loose(r) or r.kind=="alley":return
 	if not miniature_detail:_finish_decals(path,r,width,station)
 	var urban: bool = r.kind in ["local","arterial"]
 	var gravel: bool = r.surface in ["GRAVEL","DIRT"]
@@ -600,6 +637,22 @@ func _junction_sidewalk_foundations() -> void:
 				hidden=true
 				break
 		if hidden:continue
+		# Loose arms never inherit urban sidewalk aprons from the junction.
+		var has_loose:=false
+		for road_id in j.get("roads",[]):
+			if Walkways.is_loose(world.data.roads[int(road_id)]):has_loose=true;break
+		if has_loose:continue
+		if bool(j.get("continuous_bend",false)) and j.approaches.size()==2:
+			var main: Dictionary=world.data.roads[int(j.approaches[0].road)]
+			var other: Dictionary=world.data.roads[int(j.approaches[1].road)]
+			if main.kind not in ["local","arterial"] and other.kind not in ["local","arterial"]:
+				var bend:=PackedVector2Array()
+				for p in j.bend_path:bend.append(point(p))
+				if bend.size()>=2:
+					var width:=float(j.approaches[0].width)*PPM
+					draw_polyline(bend,Color("777a70"),width+35,true)
+					draw_polyline(bend,Color("96958a"),width+23,true)
+				continue
 		# Foundation-only sidewalk aprons: every pavement pass covers them.
 		for i in j.curbs.size():
 			if j.approaches.is_empty():
@@ -696,8 +749,14 @@ func _draw() -> void:
 				draw_polyline(wall_path,Color("8b8e8f"),16.0,true)
 				draw_polyline(wall_path,Color("d1c8b5"),5.0,true)
 			continue
-		draw_colored_polygon(polygon,Color("58656c"))
-		if bool(j.get("track_access",false)):continue
+		var approach_roads: Dictionary={}
+		var has_loose:=false
+		for road_id in j.get("roads",[]):
+			var road: Dictionary=world.data.roads[int(road_id)]
+			approach_roads[int(road_id)]=road
+			if Walkways.is_loose(road):has_loose=true
+		junction_pavement(self,polygon,j,approach_roads,origin_m)
+		if bool(j.get("track_access",false)) or has_loose:continue
 		if bool(j.get("continuous_bend",false)):
 			var bend := PackedVector2Array()
 			for p in j.get("bend_path",[]):bend.append(point(p))

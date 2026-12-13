@@ -10,7 +10,11 @@ const SIDEWALK_SEAM := Color("99988f")
 const DEFAULT_WIDTH_M := SIDEWALK_WIDTH_PX / 20.0
 const MAX_WIDTH_M := 8.0
 
+static func is_loose(road: Dictionary) -> bool:
+	return str(road.get("surface","ASPHALT")).to_upper() in ["DIRT","GRAVEL"]
+
 static func width_px(road: Dictionary) -> float:
+	if is_loose(road):return 0.0
 	return clampf(float(road.get("sidewalk_width_m",road.get("sidewalkWidth",DEFAULT_WIDTH_M))),0.0,MAX_WIDTH_M)*20.0
 
 static func offset(path: PackedVector2Array, distance_px: float) -> PackedVector2Array:

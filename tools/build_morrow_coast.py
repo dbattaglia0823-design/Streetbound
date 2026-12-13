@@ -759,7 +759,7 @@ for i in range(160):
 
 # Street furniture follows the local road tangent, with collision-free sidewalks.
 for r in ROADS:
-    if r["kind"] not in ["local","arterial"]: continue
+    if r["kind"] not in ["local","arterial"] or r["surface"] in ("DIRT","GRAVEL"): continue
     traversed = target = 0.0
     for a,b in zip(r["points"],r["points"][1:]):
         traversed += distance(a,b)
