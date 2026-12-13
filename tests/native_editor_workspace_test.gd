@@ -111,12 +111,14 @@ func run() -> void:
 			and e.race_settings.visible==(tool=="draw_race"))
 		check("empty_inspector_"+tool,not e.selection_fields.visible and not e.prop_transforms.visible)
 	check("empty_selection_hides_object_actions",not e.edit_actions.visible)
+	check("creation_panels_start_in_tool_settings",e.road_settings.get_parent()==e.tool_options and e.terrain_settings.get_parent()==e.tool_options and e.marker_settings.get_parent()==e.tool_options and e.race_settings.get_parent()==e.tool_options)
 	e.source_id="road-0";e.source_anchor=-1;e._refresh_authoring()
 	check("selected_road_only_exposes_road_settings",e.road_settings.visible and
 		not e.terrain_settings.visible and not e.race_settings.visible and e.selection_fields.visible
 		and e.point_picker.visible and not e.prop_transforms.visible)
 	var original_road: Dictionary=e.authoring.road_at_id("road-0").duplicate(true)
 	check("placed_road_has_visible_type_selector",e.inspector_road_type_fields.visible)
+	check("selected_road_has_one_inspector_editor",e.inspector_context_fields.is_ancestor_of(e.road_settings) and e.inspector_panel.is_ancestor_of(e.road_preset) and not e.settings_panel.is_ancestor_of(e.road_settings) and e.inspector_road_type==e.road_preset)
 	var track_index := -1
 	for i in e.inspector_road_type.item_count:
 		if str(e.inspector_road_type.get_item_metadata(i))=="track":track_index=i;break
@@ -135,6 +137,20 @@ func run() -> void:
 		e.authoring.road_at_id("road-0").roadClass=="city" and e.authoring.road_at_id("road-0").surface=="asphalt")
 	e._undo();e._undo()
 	check("road_type_changes_are_undoable",e.authoring.road_at_id("road-0")==original_road)
+	var source_before:=JSON.stringify(e.authoring.doc)
+	e._choose_tool("draw_road")
+	check("drawing_restores_same_road_editor_to_tool_sidebar",e.road_settings.get_parent()==e.tool_options and e.road_preset==e.inspector_road_type and e.road_settings.visible)
+	check("switching_panel_context_does_not_modify_map",JSON.stringify(e.authoring.doc)==source_before)
+	e._choose_tool("move_prop")
+	if not e.authoring.doc.regions.is_empty():
+		e.source_id=str(e.authoring.doc.regions[0].id);e._refresh_authoring()
+		check("selected_terrain_material_in_inspector",e.inspector_context_fields.is_ancestor_of(e.terrain_settings) and e.terrain_settings.visible and not e.terrain_creation_actions.visible)
+	if not e.authoring.doc.markers.is_empty():
+		e.source_id=str(e.authoring.doc.markers[0].id);e._refresh_authoring()
+		check("selected_marker_settings_in_inspector",e.inspector_context_fields.is_ancestor_of(e.marker_settings) and e.marker_settings.visible and not e.marker_kind.visible)
+	if not e.authoring.doc.races.is_empty():
+		e.source_id=str(e.authoring.doc.races[0].id);e._refresh_authoring()
+		check("selected_race_settings_in_inspector_without_duplicate_name",e.inspector_context_fields.is_ancestor_of(e.race_settings) and e.race_settings.visible and not e.inspector_name_fields.visible and not e.add_point_button.visible)
 	e._choose_tool("pan")
 	check("pan_hides_previous_road_settings",not e.road_settings.visible and not e.selection_fields.visible)
 	e._choose_tool("move_prop")

@@ -65,7 +65,7 @@ static func build(e) -> void:
 	world_scroll.horizontal_scroll_mode=ScrollContainer.SCROLL_MODE_DISABLED
 	left_tabs.add_child(world_scroll)
 	var world_settings:=column(world_scroll);world_settings.size_flags_horizontal=Control.SIZE_EXPAND_FILL
-	heading(settings,"TOOL SETTINGS")
+	heading(settings,"TOOL / PLACEMENT SETTINGS")
 	e.mode_label=Label.new();e.mode_label.text="SELECT / EDIT";settings.add_child(e.mode_label)
 	e.hitbox_view_button=e._btn("Hitboxes: OFF",settings,e._toggle_hitbox_view)
 	e.hitbox_view_button.tooltip_text="Show solid scenery collision footprints in the editor only. Does not change collisions or gameplay."
@@ -197,8 +197,9 @@ static func build(e) -> void:
 	e.terrain_biome=e._options(e.terrain_settings,"Biome",["grass","forest","rock","mountain","beach","lake","ocean","farmland","city","desert","dirt","asphalt","parking lot"])
 	e.terrain_biome.tooltip_text="Parking lot: click two opposite corners for a rectangle, or three or more vertices for a polygon, then Finish."
 	e.terrain_biome.item_selected.connect(func(_index: int)->void:e._change_terrain_settings())
-	e._btn("Draw mountain barrier",e.terrain_settings,e._mountain_tool)
-	e._btn("Draw Parking Lot",e.terrain_settings,e._parking_tool)
+	e.terrain_creation_actions=column(e.terrain_settings)
+	e._btn("Draw mountain barrier",e.terrain_creation_actions,e._mountain_tool)
+	e._btn("Draw Parking Lot",e.terrain_creation_actions,e._parking_tool)
 	e.terrain_barrier=CheckBox.new();e.terrain_barrier.text="Block vehicles";e.terrain_barrier.focus_mode=Control.FOCUS_ALL
 	e.terrain_barrier.toggled.connect(e._terrain_barrier_toggled);e.terrain_settings.add_child(e.terrain_barrier)
 	e.terrain_elevation=e._number(e.terrain_settings,"Height m",0,2000,80)
@@ -322,17 +323,18 @@ static func build(e) -> void:
 	e.details=Label.new();e.details.name="SelectedWorldObject";e.details.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
 	e.details.add_theme_font_size_override("font_size",12);inspector.add_child(e.details)
 	e.selection_fields=column(inspector)
-	e.inspector_name=LineEdit.new();field(e.selection_fields,"Name",e.inspector_name)
+	e.inspector_name_fields=column(e.selection_fields)
+	e.inspector_name=LineEdit.new();field(e.inspector_name_fields,"Name",e.inspector_name)
 	e.inspector_name.text_submitted.connect(func(_value: String)->void:e._commit_inspector())
 	e.inspector_name.focus_exited.connect(e._commit_inspector)
+	# One instance of each tool-specific editor. The context router moves
+	# these controls here for selected objects, or back for placement.
+	e.inspector_context_fields=column(e.selection_fields)
+	e.inspector_context_fields.name="SelectedObjectSettings"
 	e.inspector_road_type_fields=column(e.selection_fields)
-	heading(e.inspector_road_type_fields,"ROAD TYPE")
-	e.inspector_road_type=e._options(e.inspector_road_type_fields,"Change placed road type",e.ROAD_PRESETS)
-	e._label_road_presets(e.inspector_road_type)
-	e.inspector_road_type.set_item_text(4,"Alleyway")
-	e.inspector_road_type.set_item_text(5,"On-ramp / off-ramp")
-	e.inspector_road_type.set_item_text(3,"Race track")
-	e.inspector_road_type.item_selected.connect(e._change_inspector_road_type)
+	heading(e.inspector_road_type_fields,"ROAD CONNECTIONS / TRAFFIC")
+	# Compatibility alias for callers of the former second selector.
+	e.inspector_road_type=e.road_preset
 	e.inspector_traffic_enabled=CheckBox.new()
 	e.inspector_traffic_enabled.name="RoadTrafficEnabled"
 	e.inspector_traffic_enabled.text="Allow ambient traffic"
@@ -431,7 +433,7 @@ static func build(e) -> void:
 	e.inspector_marker_shape=e._options(inspector,"Marker symbol",["circle","square","diamond","triangle","cross"])
 	for index in e.inspector_marker_shape.item_count:
 		e.inspector_marker_shape.set_item_text(index,"Symbol: "+e.inspector_marker_shape.get_item_text(index))
-	e.inspector_marker_shape.tooltip_text="Marker icon only. Change the actual interaction area under Tool Settings."
+	e.inspector_marker_shape.tooltip_text="Marker icon only. The actual interaction area is edited separately in this Inspector."
 	e.inspector_marker_shape.item_selected.connect(e._change_marker_shape)
 	e.group_transform_panel=column(inspector)
 	heading(e.group_transform_panel,"RELATIVE GROUP TRANSFORM")

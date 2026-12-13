@@ -333,7 +333,7 @@ func update(e) -> void:
 	formation.visible=opponents.editable
 	updating=false
 func commit_settings(e) -> void:
-	if updating or not e.source_ready or e._editing_locked():return
+	if updating or e._setting_controls or not e.source_ready or e._editing_locked():return
 	laps.editable=e._option_value(mode)=="circuit"
 	if e.tool_name=="draw_race":e._update_context_panels();return
 	var race: Dictionary=e.authoring.race_at_id(e.source_id)

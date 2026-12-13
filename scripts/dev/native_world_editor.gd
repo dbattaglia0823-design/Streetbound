@@ -185,6 +185,9 @@ var dealership_settings: Control
 var inspector_tabs: TabContainer
 var settings_tabs: TabContainer
 var selection_fields: Control
+var inspector_context_fields: Control
+var inspector_name_fields: Control
+var terrain_creation_actions: Control
 var road_layer_settings: Control
 var settings_panel: PanelContainer
 var canvas_bar: PanelContainer
@@ -660,11 +663,41 @@ func _select_asset(entry: Dictionary) -> void:
 		_notice("Selected "+str(entry.name)+". Click to place with live artwork and collision.")
 
 
+## Reuse the actual control instances: selection editing has one home,
+## while creation tools retain the placement defaults in the left sidebar.
+func _route_context_fields(context: Dictionary,category: String) -> void:
+	if not is_instance_valid(inspector_context_fields):return
+	var selected_fields:=bool(context.selected_fields)
+	var old_setting:=_setting_controls
+	var old_inspector:=_updating_inspector
+	var old_race: bool=race_editor.updating
+	_setting_controls=true
+	_updating_inspector=true
+	race_editor.updating=true
+	var moved_to_inspector:=false
+	for pair in [[road_settings,"roads"],[terrain_settings,"regions"],[marker_settings,"markers"],[race_settings,"races"]]:
+		var panel: Control=pair[0]
+		var editing: bool=selected_fields and category==str(pair[1])
+		var target: Control=inspector_context_fields if editing else tool_options
+		if panel.get_parent()!=target:
+			# Reparenting can release keyboard focus. Suppress edit callbacks
+			# during the move so selecting a different object never commits
+			# the previous object's displayed values to the new object.
+			panel.reparent(target,false)
+			moved_to_inspector=moved_to_inspector or editing
+	_setting_controls=old_setting
+	_updating_inspector=old_inspector
+	race_editor.updating=old_race
+	inspector_context_fields.visible=selected_fields and category in ["roads","regions","markers","races"]
+	terrain_creation_actions.visible=tool_name=="draw_terrain"
+	if moved_to_inspector:inspector_tabs.current_tab=0
+
 func _update_context_panels() -> void:
 	if not is_instance_valid(tool_options):return
 	var record:=_selected_record()
 	var context:=EditorContext.resolve(tool_name,str(record.get("category","")),
 		str(record.get("item",{}).get("type","")),multi_selection.size())
+	_route_context_fields(context,str(record.get("category","")))
 	road_settings.visible=bool(context.road)
 	terrain_settings.visible=bool(context.terrain)
 	marker_settings.visible=bool(context.marker)
@@ -675,6 +708,7 @@ func _update_context_panels() -> void:
 	grid_button.visible=bool(context.snap)
 	building_snap_button.visible=bool(context.building_snap)
 	tool_help.text=str(context.help)
+	if bool(context.selection_actions):tool_help.text+="\n\nSelected object properties are in the Inspector on the right."
 	road_shapes.update(self)
 	race_editor.update(self)
 	marker_editor.update(self)
@@ -3195,6 +3229,8 @@ func _refresh_inspector() -> void:
 	if inspector_marker_shape.visible:
 		_select_road_option(inspector_marker_shape,str(record.item.get("properties",{}).get("editor_shape","circle")))
 	selection_fields.visible=exists
+	# Race setup owns the editable race name; do not show another input.
+	inspector_name_fields.visible=exists and record.get("category","")!="races"
 	inspector_collision.visible=exists and record.get("category","")=="props"
 	if inspector_collision.visible:
 		var collision_item: Dictionary=record.item
@@ -3211,7 +3247,7 @@ func _refresh_inspector() -> void:
 		inspector_traffic_enabled.set_pressed_no_signal(kind!="railway" and bool(record.item.get("trafficEnabled",default_traffic)))
 		inspector_traffic_enabled.disabled=_editing_locked() or kind=="railway"
 		if surface=="track":kind="track"
-		_select_road_option(inspector_road_type,_road_preset_for(record.item))
+		_select_road_option(road_preset,_road_preset_for(record.item))
 		_select_road_option(inspector_junction_start,str(record.item.get("junctionStart","auto")))
 		_select_road_option(inspector_junction_end,str(record.item.get("junctionEnd","auto")))
 		_select_road_option(inspector_junction_style,str(record.item.get("junctionStyle","rounded")))
@@ -3244,7 +3280,8 @@ func _refresh_inspector() -> void:
 		inspector_parking_direction.disabled=_editing_locked()
 	point_picker.visible=exists and record.category in ["roads","races","regions"]
 	remove_point_button.visible=point_picker.visible
-	add_point_button.visible=point_picker.visible
+	# Race setup already owns the Add checkpoint on road action.
+	add_point_button.visible=point_picker.visible and record.get("category","")!="races"
 	split_road_button.visible=point_picker.visible and record.category=="roads"
 	reconnect_road_button.visible=split_road_button.visible
 	connection_label.visible=split_road_button.visible
@@ -3299,6 +3336,7 @@ func _refresh_inspector() -> void:
 
 func _commit_inspector(field: String="name") -> void:
 	if _updating_inspector or not active or _editing_locked():return
+	if field=="name" and not inspector_name_fields.is_visible_in_tree():return
 	var record:=_selected_record()
 	if record.is_empty():return
 	var values: Dictionary={}
