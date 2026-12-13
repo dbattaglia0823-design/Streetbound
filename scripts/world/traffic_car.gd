@@ -38,8 +38,9 @@ var patrol_damage: RefCounted
 # Moving traffic is 10% larger in world units; the existing sprite-fit,
 # collision capsule, fallback art and ground shadow all follow these dimensions.
 const TRAFFIC_SIZE_MULTIPLIER := 1.10
-const BASE_LENGTH_PX := 76.0
-const BASE_WIDTH_PX := 38.0
+const BASE_LENGTH_PX := 84.0
+const BASE_WIDTH_PX := 35.0
+const Catalog = preload("res://scripts/vehicle/player_vehicle_catalog.gd")
 var length_px := BASE_LENGTH_PX * TRAFFIC_SIZE_MULTIPLIER
 var width_px := BASE_WIDTH_PX * TRAFFIC_SIZE_MULTIPLIER
 var recovering := false
@@ -73,8 +74,9 @@ static func patrol_models() -> Array[Dictionary]:
 
 func _ready() -> void:
 	if not patrol_model.is_empty():
-		length_px = float(patrol_model["length_m"]) * PPM
-		width_px = float(patrol_model["width_m"]) * PPM
+		var display_size := Catalog.display_size_px(patrol_model)
+		length_px = display_size.y
+		width_px = display_size.x
 		add_to_group("police_patrol")
 		patrol_damage=DamageState.new()
 		patrol_damage.set("max_health_points",maxi(1,int(patrol_model.get("max_health_points",2000))))
@@ -155,10 +157,13 @@ static func patrol_appearance(model: Dictionary) -> Dictionary:
 	var rect: Rect2i = _visible_alpha_bounds(pixels)
 	if rect.size.x < 2 or rect.size.y < 2:
 		return {}
+	var angle := deg_to_rad(float(model["sprite_rotation_degrees"]))
+	var aspect := Vector2(rect.size)
+	if absf(sin(angle))>.5:aspect=Vector2(aspect.y,aspect.x)
 	var art := {
 		"texture": texture, "region": rect,
-		"rotation": deg_to_rad(float(model["sprite_rotation_degrees"])),
-		"aspect": Vector2(rect.size), "source_aspect": Vector2(rect.size)
+		"rotation": angle,
+		"aspect": aspect, "source_aspect": Vector2(rect.size)
 	}
 	art_cache[path] = art
 	return art
@@ -176,11 +181,12 @@ func _add_sprite() -> void:
 	sprite.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 	sprite.rotation = float(art.rotation)
 	var aspect: Vector2 = art.aspect
-	sprite.scale = Vector2.ONE * minf(width_px / aspect.x, length_px / aspect.y)
+	var fit := Vector2(width_px / aspect.x,length_px / aspect.y)
+	sprite.scale = Vector2(fit.y,fit.x) if absf(sin(sprite.rotation))>.5 else fit
 	# Fit the real alpha-trimmed body rather than a one-size-fits-all hitbox.
 	# The capsule stays slightly inside the painted silhouette.
 	var shape := ($VehicleCollider as CollisionShape2D).shape as CapsuleShape2D
-	var actual_size := aspect * sprite.scale.x
+	var actual_size := aspect * fit
 	shape.radius = clampf(actual_size.x * 0.44, 8.0, width_px * 0.45)
 	shape.height = maxf(shape.radius * 2.1, actual_size.y * 0.95)
 	add_child(sprite)

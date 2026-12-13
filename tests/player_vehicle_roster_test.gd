@@ -104,8 +104,9 @@ func run() -> void:
 		var wheels := player.get_node("Art/Wheels")
 		var sprite := player.get_node("Art/Sprite") as Sprite2D
 		var bounds: Rect2 = wheels.visible_bounds
-		var expected_width: float = float(entry.width_m) * 20.0
-		var expected_length: float = float(entry.length_m) * 20.0
+		var display_size := Catalog.display_size_px(entry)
+		var expected_width: float = display_size.x
+		var expected_length: float = display_size.y
 		var good := absf(bounds.size.x - expected_width) < expected_width * 0.16 and \
 			absf(bounds.size.y - expected_length) < expected_length * 0.16 and \
 			shape.radius > 8.0 and shape.height > shape.radius * 2.0 and \

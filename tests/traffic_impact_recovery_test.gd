@@ -66,6 +66,9 @@ func run() -> void:
 			check("model_%02d_visible_bounds" % i,
 				sprite.region_rect.size.x > 4 and sprite.region_rect.size.y > 4,
 				sprite.region_rect)
+			var fitted := sprite.region_rect.size * sprite.scale
+			if absf(sin(sprite.rotation))>.5:fitted=Vector2(fitted.y,fitted.x)
+			check("model_%02d_normalized_size" % i,fitted.is_equal_approx(Vector2(float(car.get("width_px")),float(car.get("length_px")))),fitted)
 		var collider: CollisionShape2D = car.get_node_or_null("VehicleCollider")
 		check("model_%02d_has_live_collision" % i,
 			car.collision_layer == 1 and car.collision_mask == 3 and
@@ -95,7 +98,7 @@ func run() -> void:
 		check("patrol_role_%s" % model["id"], patrol.is_in_group("traffic_vehicle") and
 			patrol.is_in_group("police_patrol") and not patrol.is_in_group("police_vehicle") and
 			collider != null and not collider.disabled and
-			is_equal_approx(float(patrol.get("length_px")), float(model["length_m"]) * PPM))
+			is_equal_approx(float(patrol.get("length_px")), preload("res://scripts/vehicle/player_vehicle_catalog.gd").display_size_px(model).y))
 		var origin := patrol.position
 		patrol.call("move_traffic", Vector2.UP * 12.0, 0.1)
 		check("patrol_physical_movement_%s" % model["id"], patrol.position.distance_to(origin) > 1.0)

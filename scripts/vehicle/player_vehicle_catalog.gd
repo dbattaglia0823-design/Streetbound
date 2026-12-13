@@ -110,6 +110,15 @@ static func reference_label(entry: Dictionary) -> String:
 		str(entry.get("reference_trim",entry.get("model","")))]
 
 
+## Compress visual size differences around a typical road car without
+## altering reference specifications, mass, wheelbase or powertrain.
+## Keep larger utility vehicles recognizable and keep collision art aligned.
+static func display_size_px(entry: Dictionary) -> Vector2:
+	var width := clampf(1.90+(float(entry.get("width_m",1.90))-1.90)*.55,1.76,2.23)
+	var length := clampf(4.65+(float(entry.get("length_m",4.65))-4.65)*.55,3.85,5.45)
+	return Vector2(width,length)*PPM
+
+
 static func alpha_bounds(image: Image) -> Rect2i:
 	if image == null or image.is_empty():
 		return Rect2i()
@@ -497,8 +506,9 @@ static func select(player: VehicleController2D, entry: Dictionary) -> bool:
 	# Sources come from different generations and were cropped at different
 	# proportions. Fit width and length independently so the on-screen car,
 	# wheel anchors and physical measurements describe the same footprint.
-	var width_scale := float(entry.width_m) * PPM / src_width
-	var length_scale := float(entry.length_m) * PPM / src_length
+	var display_size := display_size_px(entry)
+	var width_scale := display_size.x / src_width
+	var length_scale := display_size.y / src_length
 	var sprite_scale := Vector2(length_scale, width_scale) if sideways else \
 		Vector2(width_scale, length_scale)
 	# Source vehicle sprites face toward +Y (down). The driving chassis faces
@@ -519,7 +529,7 @@ static func select(player: VehicleController2D, entry: Dictionary) -> bool:
 		maxf(0.1, float(entry.length_m)), 0.45, 0.78)
 	# Cache only the four UVs, not decoded images. Explicit artist hub
 	# overrides always win; all other cars use their own sprite's contour.
-	var body_size := Vector2(float(entry.width_m),float(entry.length_m))*PPM
+	var body_size := display_size
 	var fit_key := "%s|%s|%s|%s|%s"%[path,rect,angle,body_size,axle_fraction]
 	var fitted: Array[Vector2]=[]
 	if _wheel_fits.has(fit_key):
@@ -550,8 +560,8 @@ static func select(player: VehicleController2D, entry: Dictionary) -> bool:
 	if collider != null:
 		# Avoid changing the shared scene subresource in other instances.
 		var shape := CapsuleShape2D.new()
-		shape.radius = float(entry.width_m) * PPM * 0.425
-		shape.height = maxf(shape.radius * 2.05, float(entry.length_m) * PPM * 0.88)
+		shape.radius = display_size.x * 0.425
+		shape.height = maxf(shape.radius * 2.05, display_size.y * 0.88)
 		collider.shape = shape
 	player.reset_physics_interpolation()
 	return true

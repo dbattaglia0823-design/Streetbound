@@ -40,7 +40,10 @@ func run() -> void:
 		var body: Rect2 = rig.visible_bounds
 		var points: Array[Vector2] = rig._base_points
 		var profile: VehicleAppearanceProfile = rig.appearance
-		var expected := Vector2(float(entry.width_m), float(entry.length_m)) * Catalog.PPM
+		var expected := Catalog.display_size_px(entry)
+		check("normalized_display_range_"+id,expected.x>=35.0 and expected.x<=45.0 and expected.y>=77.0 and expected.y<=109.1,expected)
+		var collider := (player.get_node("CollisionShape2D") as CollisionShape2D).shape as CapsuleShape2D
+		check("normalized_collider_"+id,is_equal_approx(collider.radius,expected.x*.425) and is_equal_approx(collider.height,maxf(collider.radius*2.05,expected.y*.88)))
 		var valid: bool = body.has_area() and \
 			absf(body.size.x - expected.x) < expected.x * 0.17 and \
 			absf(body.size.y - expected.y) < expected.y * 0.17 and \
