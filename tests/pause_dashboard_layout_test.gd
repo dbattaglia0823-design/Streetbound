@@ -27,6 +27,8 @@ func _run() -> void:
 	check("navigation_contains_concept_sections",
 		["resume","map","events","career","cars","upgrades","settings","main_menu","quit","more"].all(
 			func(name: String) -> bool: return dash.nav_buttons.has(name)))
+	var quit_style := dash.nav_buttons["quit"].get_theme_stylebox("normal") as StyleBoxFlat
+	check("exit_game_has_red_danger_style",quit_style!=null and quit_style.bg_color==Color("#b51e30"))
 	check("events_selected_with_three_column_layout",
 		dash.section=="events" and
 		dash.get_node("Navigation").position.x < dash.content.position.x and

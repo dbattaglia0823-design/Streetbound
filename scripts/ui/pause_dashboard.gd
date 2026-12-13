@@ -319,6 +319,22 @@ func _style_navigation() -> void:
 		var button: Button = nav_buttons[key]
 		var selected: bool = key == section
 		RacingStyle.button(button,selected or key=="resume",17 if key!="more" else 15)
+		if key=="quit":
+			var normal := RacingStyle.surface(Color("#b51e30"),Color("#ff293e"),3)
+			normal.set_content_margin_all(6)
+			var hover := normal.duplicate() as StyleBoxFlat
+			hover.bg_color=Color("#d5293c")
+			var pressed := normal.duplicate() as StyleBoxFlat
+			pressed.bg_color=Color("#831424")
+			var focus := RacingStyle.surface(Color.TRANSPARENT,Color("#ffb0b8"),3)
+			focus.draw_center=false
+			focus.set_border_width_all(2)
+			button.add_theme_stylebox_override("normal",normal)
+			button.add_theme_stylebox_override("hover",hover)
+			button.add_theme_stylebox_override("pressed",pressed)
+			button.add_theme_stylebox_override("focus",focus)
+			for state in ["font_color","font_hover_color","font_pressed_color","font_focus_color"]:
+				button.add_theme_color_override(state,Color.WHITE)
 
 func _navigate(destination: String) -> void:
 	match destination:
