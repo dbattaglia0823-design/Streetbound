@@ -503,8 +503,17 @@ func _show_comparison(template: Dictionary) -> void:
 	duplicate_sell.disabled=spare.is_empty()
 	duplicate_sell.text="SELL SPARE" if spare.is_empty() else "SELL SPARE / "+Ownership.dollars(economy.duplicate_sale_price(spare))
 	comparison_title.tooltip_text=str(template.get("role",""))
-	comparison_stats.text=Parts.comparison_text(current,candidate)
-	comparison_stats.tooltip_text=comparison_stats.text
+	comparison_stats.clear()
+	var plain_lines := PackedStringArray()
+	for row in Parts.comparison_rows(current,candidate):
+		var direction := int(row.direction)
+		var line := str(row.text)
+		if not plain_lines.is_empty():comparison_stats.add_text("\n")
+		comparison_stats.push_color(Color("#43c98c") if direction>0 else Color("#ff626b") if direction<0 else INK)
+		comparison_stats.add_text(line)
+		comparison_stats.pop()
+		plain_lines.append(line)
+	comparison_stats.tooltip_text="\n".join(plain_lines)
 	comparison_stats.mouse_filter=Control.MOUSE_FILTER_STOP
 	var before := Parts.dyno(current)
 	var after := Parts.dyno(candidate)

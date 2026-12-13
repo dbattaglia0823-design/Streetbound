@@ -22,6 +22,13 @@ func stat(template_id: String, field: String) -> float:
 
 
 func _run() -> void:
+	check("comparison_higher_power_green",Parts.comparison_direction("engine_power_kw",100,120)==1)
+	check("comparison_lower_power_red",Parts.comparison_direction("engine_power_kw",120,100)==-1)
+	check("comparison_lower_weight_green",Parts.comparison_direction("mass_kg",1400,1300)==1)
+	check("comparison_slower_shift_red",Parts.comparison_direction("shift_duration",.1,.2)==-1)
+	check("comparison_lower_refill_green",Parts.comparison_direction("nitrous_recharge_seconds",20,15)==1)
+	check("comparison_unchanged_neutral",Parts.comparison_direction("engine_power_kw",100,100)==0)
+	check("comparison_gearing_tradeoff_neutral",Parts.comparison_direction("final_drive",3,4)==0)
 	var all_parts: Dictionary = Parts.all()
 	check("catalog_has_120_unique_templates",all_parts.size()==120)
 	check("only_six_live_upgrade_slots",Parts.SLOTS == ["engine","turbo","transmission","tires","suspension","nitrous"])

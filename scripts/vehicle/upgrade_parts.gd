@@ -314,25 +314,47 @@ static func dyno(config: VehicleConfig, samples: int = 32) -> Dictionary:
 	return {"rpm":rpm_values,"power_kw":powers,"torque_nm":torques,"peak_kw":peak_kw,"peak_nm":peak_nm}
 
 
-static func comparison_text(current: VehicleConfig, candidate: VehicleConfig) -> String:
-	var lines := PackedStringArray()
-	lines.append("CURRENT → WITH PART (other slots unchanged)")
-	lines.append("Rated power: %.0f → %.0f hp" % [current.engine_power_kw*1.341022,candidate.engine_power_kw*1.341022])
-	lines.append("Rated torque: %.0f → %.0f Nm" % [current.engine_torque_nm,candidate.engine_torque_nm])
-	lines.append("Mass: %.0f → %.0f kg" % [current.mass_kg,candidate.mass_kg])
-	lines.append("Power/weight: %.0f → %.0f hp/t" % [current.engine_power_kw*1341.022/current.mass_kg,candidate.engine_power_kw*1341.022/candidate.mass_kg])
+# Lower costs and durations are benefits; gearing and drift/handling
+# tradeoffs are not universally better in either direction.
+static func comparison_direction(key: String, before: float, after: float) -> int:
+	if is_equal_approx(before,after) or key in ["final_drive","rear_grip_balance","handbrake_drive_grip","handbrake_rotation_boost","max_steer_degrees"]:
+		return 0
+	var lower_is_better := key in ["mass_kg","impact_damage_factor","critical_power_loss_factor","mission_cargo_mass_factor","shift_duration","auto_shift_duration","boost_spool_seconds","nitrous_recharge_seconds"]
+	return (1 if after<before else -1) if lower_is_better else (1 if after>before else -1)
+
+
+static func _comparison_row(key: String, label: String, before: float, after: float, unit: String, decimals: int) -> Dictionary:
+	var format := "%.0f" if decimals==0 else "%.2f"
+	var old_text := format % before
+	var new_text := format % after
+	return {"text":"%s: %s → %s%s" % [label,old_text,new_text,unit],
+		"direction":0 if old_text==new_text else comparison_direction(key,before,after)}
+
+
+static func comparison_rows(current: VehicleConfig, candidate: VehicleConfig) -> Array[Dictionary]:
+	var rows: Array[Dictionary] = []
+	rows.append({"text":"CURRENT → WITH PART (other slots unchanged)","direction":0})
+	rows.append(_comparison_row("engine_power_kw","Rated power",current.engine_power_kw*1.341022,candidate.engine_power_kw*1.341022," hp",0))
+	rows.append(_comparison_row("engine_torque_nm","Rated torque",current.engine_torque_nm,candidate.engine_torque_nm," Nm",0))
+	rows.append(_comparison_row("mass_kg","Mass",current.mass_kg,candidate.mass_kg," kg",0))
+	rows.append(_comparison_row("power_weight","Power/weight",current.engine_power_kw*1341.022/current.mass_kg,candidate.engine_power_kw*1341.022/candidate.mass_kg," hp/t",0))
 	for key in FIELD_LABELS:
-		if key in ["engine_power_kw","engine_torque_nm","mass_kg"]:
-			continue
+		if key in ["engine_power_kw","engine_torque_nm","mass_kg"]:continue
 		var before := float(current.get(key))
 		var after := float(candidate.get(key))
 		if absf(before-after)>.0001:
-			lines.append("%s: %.2f → %.2f" % [FIELD_LABELS[key],before,after])
+			rows.append(_comparison_row(str(key),FIELD_LABELS[key],before,after,"",2))
 	var old_dyno := dyno(current)
 	var new_dyno := dyno(candidate)
-	lines.append("Modeled dyno peak: %.0f → %.0f hp" % [float(old_dyno.peak_kw)*1.341022,float(new_dyno.peak_kw)*1.341022])
-	return "\n".join(lines)
+	rows.append(_comparison_row("dyno_peak","Modeled dyno peak",float(old_dyno.peak_kw)*1.341022,float(new_dyno.peak_kw)*1.341022," hp",0))
+	return rows
 
+
+static func comparison_text(current: VehicleConfig, candidate: VehicleConfig) -> String:
+	var lines := PackedStringArray()
+	for row in comparison_rows(current,candidate):
+		lines.append(str(row.text))
+	return "\n".join(lines)
 
 
 static func reward_template(race_id: String, car_level: int,
