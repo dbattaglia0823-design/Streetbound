@@ -110,70 +110,16 @@ static func reference_label(entry: Dictionary) -> String:
 		str(entry.get("reference_trim",entry.get("model","")))]
 
 
-## Exact owner-authored target footprints from Testing Map's decorative cars.
-## Local X/Y before world rotation, including overall and per-axis scale.
-const TEST_MAP_DISPLAY_PX := {
-	"acura-integra-type-r": Vector2(48.96,105.12),
-	"acura-nsx": Vector2(46.56,108.72),
-	"acura-tlx": Vector2(55.01,118.56),
-	"alfa-romeo-giulia": Vector2(53.57,111.36),
-	"ariel-atom-500": Vector2(45.12,81.84),
-	"aston-martin-db11": Vector2(56.16,114.00),
-	"aston-martin-one-77": Vector2(67.20,110.40),
-	"aston-martin-rapide": Vector2(50.95,110.44),
-	"aston-martin-valyrie-amr-pro": Vector2(47.04,110.40),
-	"audi-r8": Vector2(51.22,106.32),
-	"audi-r8-lms": Vector2(48.00,110.40),
-	"audi-rs5": Vector2(53.57,113.28),
-	"audi-rs6-avante": Vector2(51.48,110.00),
-	"audi-sport-quattro-s1": Vector2(49.10,101.76),
-	"bmw-m4": Vector2(49.90,114.96),
-	"bmw-x5": Vector2(57.60,118.32),
-	"bugatti-bolide": Vector2(55.44,106.37),
-	"bugatti-centodieci": Vector2(63.02,111.96),
-	"bugatti-chiron": Vector2(63.65,108.96),
-	"bugatti-divo": Vector2(67.87,111.36),
-	"bugatti-mistral": Vector2(68.34,112.66),
-	"bugatti-tourbillon": Vector2(63.99,112.10),
-	"bugatti-veyron": Vector2(67.60,115.96),
-	"cadillac-ct5-v-blackwing": Vector2(49.63,118.80),
-	"chevrolet-camaro-z28": Vector2(50.95,116.40),
-	"dodge-charger-hellcat-redeye": Vector2(52.54,110.16),
-	"dodge-viper": Vector2(46.56,107.04),
-	"ferrari-488-gtb": Vector2(51.48,109.68),
-	"ferrari-f40": Vector2(47.28,104.64),
-	"ferrari-f80": Vector2(49.44,116.16),
-	"ferrari-fxx-k-evo": Vector2(49.20,117.60),
-	"ford-explorer": Vector2(48.00,121.20),
-	"ford-focus": Vector2(48.31,115.63),
-	"ford-gt": Vector2(40.00,95.20),
-	"ford-gt40-mk-ii": Vector2(42.72,97.44),
-	"ford-mustang-1965": Vector2(45.67,110.64),
-	"ford-mustang-dark-horse": Vector2(55.30,115.68),
-	"ford-mustang-gtd": Vector2(48.48,115.68),
-	"ford-mustang-svt-cobra-r": Vector2(44.64,111.84),
-	"ford-taurus": Vector2(46.56,123.60),
-	"gmc-hummer-ev": Vector2(48.40,121.22),
-	"hennessey-venom-gt": Vector2(47.04,111.84),
-	"honda-civic": Vector2(51.84,111.36),
-	"honda-s2000": Vector2(46.20,99.36),
-}
+## Scale the original catalog proportions, never the last displayed size.
+## X is local vehicle width after correcting the source sprite orientation.
+const VEHICLE_OVERALL_SCALE := 1.2
+const VEHICLE_X_SCALE := 1.1
 
+static func scale_vehicle_footprint(original: Vector2) -> Vector2:
+	return original * Vector2(VEHICLE_OVERALL_SCALE * VEHICLE_X_SCALE, VEHICLE_OVERALL_SCALE)
 
-## Class-calibrated display targets, separate from physical reference specs.
 static func display_size_px(entry: Dictionary) -> Vector2:
-	var id := str(entry.get("id",""))
-	if TEST_MAP_DISPLAY_PX.has(id):
-		return TEST_MAP_DISPLAY_PX[id]
-	var w := float(entry.get("width_m",1.90))
-	var l := float(entry.get("length_m",4.65))
-	match str(entry.get("kind","sport")):
-		"compact":return Vector2(clampf(48+(w-1.8)*20,44,53),clampf(108+(l-4.4)*20,98,116))
-		"sedan":return Vector2(clampf(52+(w-1.9)*24,46,58),clampf(116+(l-4.8)*19,105,132))
-		"suv":return Vector2(clampf(56+(w-2.0)*24,48,64),clampf(122+(l-4.95)*20,113,138))
-		"truck":return Vector2(clampf(61+(w-2.05)*24,54,73),clampf(133+(l-5.5)*20,120,145))
-		"hyper":return Vector2(clampf(57+(w-1.95)*30,48,68),clampf(111+(l-4.65)*20,99,121))
-	return Vector2(clampf(50+(w-1.85)*24,44,58),clampf(110+(l-4.6)*21,82,122))
+	return scale_vehicle_footprint(Vector2(float(entry.get("width_m",1.90)),float(entry.get("length_m",4.65))) * PPM)
 
 
 static func alpha_bounds(image: Image) -> Rect2i:

@@ -68,7 +68,10 @@ func run() -> void:
 				sprite.region_rect)
 			var fitted := sprite.region_rect.size * sprite.scale
 			if absf(sin(sprite.rotation))>.5:fitted=Vector2(fitted.y,fitted.x)
-			check("model_%02d_normalized_size" % i,fitted.is_equal_approx(Vector2(float(car.get("width_px")),float(car.get("length_px")))),fitted)
+			var art: Dictionary=CarScript.appearance_for(i)
+			var aspect: Vector2=art.aspect
+			var original:=aspect*minf(41.8/aspect.x,83.6/aspect.y)
+			check("model_%02d_original_proportions_scaled" % i,fitted.is_equal_approx(original*Vector2(1.32,1.20)) and fitted.is_equal_approx(Vector2(float(car.get("width_px")),float(car.get("length_px")))),fitted)
 		var collider: CollisionShape2D = car.get_node_or_null("VehicleCollider")
 		check("model_%02d_has_live_collision" % i,
 			car.collision_layer == 1 and car.collision_mask == 3 and

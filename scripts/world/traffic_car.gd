@@ -35,16 +35,14 @@ var model_index := 0
 # Separate from civilian slots so parked-car seeding never produces police.
 var patrol_model: Dictionary = {}
 var patrol_damage: RefCounted
-# Moving traffic is 10% larger in world units; the existing sprite-fit,
-# collision capsule, fallback art and ground shadow all follow these dimensions.
-const TRAFFIC_SIZE_MULTIPLIER := 1.10
-const BASE_LENGTH_PX := 100.0
-const BASE_WIDTH_PX := 46.0
-# Stable civilian model slots; larger utility traffic must not shrink to sedan size.
-const CIVILIAN_DISPLAY_PX := [Vector2(49,108),Vector2(48,107),Vector2(52,116),Vector2(56,119),Vector2(57,124),Vector2(54,124),Vector2(56,132),Vector2(52,117),Vector2(61,139),Vector2(67,145)]
+# Restore the pre-overhaul traffic artwork fit and scale its visible body
+# by the same factors as the playable fleet. Preserve authored sprite aspect.
+const TRAFFIC_SIZE_MULTIPLIER := 1.10 # Original pre-overhaul fit.
+const BASE_LENGTH_PX := 76.0
+const BASE_WIDTH_PX := 38.0
 const Catalog = preload("res://scripts/vehicle/player_vehicle_catalog.gd")
-var length_px := BASE_LENGTH_PX * TRAFFIC_SIZE_MULTIPLIER
-var width_px := BASE_WIDTH_PX * TRAFFIC_SIZE_MULTIPLIER
+var length_px := BASE_LENGTH_PX * TRAFFIC_SIZE_MULTIPLIER * Catalog.VEHICLE_OVERALL_SCALE
+var width_px := BASE_WIDTH_PX * TRAFFIC_SIZE_MULTIPLIER * Catalog.VEHICLE_OVERALL_SCALE * Catalog.VEHICLE_X_SCALE
 var recovering := false
 var elevation_m := 0.0
 var road_layer := 0
@@ -74,8 +72,17 @@ static func patrol_models() -> Array[Dictionary]:
 	return _patrol_models.duplicate(true)
 
 
+static func civilian_display_size_px(index: int) -> Vector2:
+	var original := Vector2(BASE_WIDTH_PX,BASE_LENGTH_PX)*TRAFFIC_SIZE_MULTIPLIER
+	var art := appearance_for(index)
+	if not art.is_empty():
+		var aspect: Vector2=art.aspect
+		original=aspect*minf(original.x/aspect.x,original.y/aspect.y)
+	return Catalog.scale_vehicle_footprint(original)
+
+
 func _ready() -> void:
-	var civilian_size: Vector2 = CIVILIAN_DISPLAY_PX[posmod(model_index,CIVILIAN_DISPLAY_PX.size())]
+	var civilian_size: Vector2 = civilian_display_size_px(model_index)
 	length_px=civilian_size.y
 	width_px=civilian_size.x
 	if not patrol_model.is_empty():

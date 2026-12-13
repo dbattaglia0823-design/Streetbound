@@ -57,8 +57,8 @@ func run() -> void:
 	check("player_collision_capsule",
 		(player.get_node("CollisionShape2D") as CollisionShape2D).shape is CapsuleShape2D)
 	var shape := (actor.get_node("VehicleCollider") as CollisionShape2D).shape as CapsuleShape2D
-	check("traffic_dimensions_match_calibrated_model",
-		Vector2(float(actor.get("width_px")),float(actor.get("length_px"))).is_equal_approx(TrafficCar.CIVILIAN_DISPLAY_PX[int(actor.get("model_index"))]),
+	check("traffic_dimensions_match_scaled_original",
+		Vector2(float(actor.get("width_px")),float(actor.get("length_px"))).is_equal_approx(TrafficCar.civilian_display_size_px(int(actor.get("model_index")))),
 		[actor.get("width_px"), actor.get("length_px")])
 	check("traffic_art_fitted_hitbox", shape.radius > 7.0 and
 		shape.radius <= float(actor.get("width_px")) * 0.45 + 0.01 and
@@ -71,7 +71,7 @@ func run() -> void:
 	if sprite!=null:
 		fitted=sprite.region_rect.size* sprite.scale
 		if absf(sin(sprite.rotation))>.5:fitted=Vector2(fitted.y,fitted.x)
-	check("traffic_sprite_matches_calibrated_footprint",sprite!=null and not art.is_empty() and fitted.is_equal_approx(Vector2(float(actor.get("width_px")),float(actor.get("length_px")))))
+	check("traffic_sprite_matches_scaled_footprint",sprite!=null and not art.is_empty() and fitted.is_equal_approx(Vector2(float(actor.get("width_px")),float(actor.get("length_px")))))
 	check("stopped_traffic_ahead_brakes",
 		flow._car_following(0, PPM * 16.0) < PPM * 16.0)
 	other.position = actor.position + Vector2.UP * PPM * 5.0

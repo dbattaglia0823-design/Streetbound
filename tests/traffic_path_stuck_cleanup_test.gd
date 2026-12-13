@@ -178,7 +178,7 @@ func _run() -> void:
 	check("real_traffic_update_removes_stuck_offscreen_body",
 		flow.agents.is_empty() and actor.is_queued_for_deletion())
 	check("removal_does_not_change_vehicle_size",
-		original_car_dimensions.is_equal_approx(Car.CIVILIAN_DISPLAY_PX[int(actor.get("model_index"))]) and
+		original_car_dimensions.is_equal_approx(Car.civilian_display_size_px(int(actor.get("model_index")))) and
 		original_car_dimensions.is_equal_approx(Vector2(float(actor.get("width_px")),float(actor.get("length_px")))))
 	# Moving an actual distance resets its stuck clock, preventing removal
 	# of slow but mobile vehicles outside the viewport.
