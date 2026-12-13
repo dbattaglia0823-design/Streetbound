@@ -73,6 +73,9 @@ var marquee_rect:=Rect2()
 var custom_terrain:=false
 ## Render the saved authoring geometry without editor handles during a drive.
 var runtime_playtest:=false
+var show_hitboxes:=false
+const HitboxScenery=preload("res://scripts/world/coast_scenery.gd")
+const HitboxGarage=preload("res://scripts/world/garage_geometry.gd")
 var preview_indices: Dictionary={}
 var scenery_rebuild_count:=0
 var _props_stamp:=-1
@@ -336,6 +339,7 @@ func update_prop_drag(preview: Dictionary) -> void:
 		preview_scenery.prop_list[int(preview_indices[id])].p=[at.x,at.y]
 		if preview.has("rotation"):preview_scenery.prop_list[int(preview_indices[id])].angle=deg_to_rad(float(preview.rotation))
 		drag_redraw_count+=1;drag_scenery.queue_redraw();drag_outline.queue_redraw()
+	if show_hitboxes:queue_redraw()
 	if is_instance_valid(preview_body):
 		for child in preview_body.get_children():
 			if str(child.get_meta("draft_prop_id",""))==id:
@@ -984,6 +988,75 @@ func _draw_draft_junctions(shoulder: bool, canvas: Node2D) -> void:
 		else:canvas.draw_colored_polygon(polygon,Color("#58656c"))
 		if not shoulder:JunctionFurniture.draw_junction(canvas,junction)
 
+# Draw world-space geometry only on this editor canvas. No global physics
+# debug flag: Test Drive and ordinary gameplay never inherit the overlay.
+func _hitbox_polygon(points: PackedVector2Array) -> void:
+	if points.size()<3 or not _visible_path(points,0.0):return
+	draw_colored_polygon(points,Color(1.0,.12,.18,.16))
+	var closed:=points.duplicate()
+	closed.append(points[0])
+	draw_polyline(closed,Color("#ff5260"),1.5/maxf(.003,zoom_level),true)
+
+
+func _hitbox_rect(center: Vector2, size: Vector2, angle: float) -> void:
+	var points:=PackedVector2Array()
+	for corner in [Vector2(-.5,-.5),Vector2(.5,-.5),Vector2(.5,.5),Vector2(-.5,.5)]:
+		points.append(center+(corner*size).rotated(angle))
+	_hitbox_polygon(points)
+
+
+func _hitbox_circle(center: Vector2,radius: float) -> void:
+	if radius<=0.0:return
+	var points:=PackedVector2Array()
+	for i in 32:points.append(center+Vector2.from_angle(TAU*float(i)/32.0)*radius)
+	_hitbox_polygon(points)
+
+
+func _draw_hitbox_view() -> void:
+	# Draft shapes are the actual editor collision objects, including rotated
+	# and alpha-fitted rectangles. Their collision layer can be zero in the
+	# standalone editor; that does not change the intended footprint.
+	if is_instance_valid(preview_body):
+		for child in preview_body.get_children():
+			if not child is CollisionShape2D or child.disabled:continue
+			var shape: Shape2D=child.shape
+			var at: Vector2=to_local(child.global_position)
+			if shape is RectangleShape2D:_hitbox_rect(at,shape.size,child.rotation)
+			elif shape is CircleShape2D:_hitbox_circle(at,shape.radius)
+	# Standalone map editing has no active gameplay physics chunks. Reuse
+	# the baked scenery data and the same footprint helper used by CoastChunk.
+	for prop in world.data.get("props",[]):
+		if HitboxScenery.editor_hidden.has(HitboxScenery.editor_key(prop)):continue
+		var kind:=str(prop.get("kind",""))
+		var solid:=bool(prop.get("editor_collision_enabled",bool(prop.get("solid",false)) or kind=="guardrail"))
+		if not solid or (not prop.has("editor_collision_enabled") and str(prop.get("asset_path","")).get_file().to_lower()=="gridlines.png"):continue
+		var center:=Vector2(float(prop.p[0]),float(prop.p[1]))*PPM
+		var size:=Vector2(float(prop.size[0]),float(prop.size[1]))*PPM
+		var angle:=float(prop.angle)
+		var view:=Rect2(camera_center-viewport_extents,viewport_extents*2.0)
+		if not view.grow(size.length()*.5+PPM).has_point(center):continue
+		if kind=="guardrail":
+			var path:=Guardrails.runtime_path_m(prop)
+			var rail_scale: Array=prop.get("guardrail_scale",[1.0,1.0])
+			var width:=float(prop.get("guardrail_width",.65))*maxf(float(rail_scale[0]),float(rail_scale[1]))
+			for i in range(1,path.size()):
+				var a:=path[i-1]
+				var b:=path[i]
+				_hitbox_rect((a+b)*.5*PPM,Vector2(a.distance_to(b)+.04,width)*PPM,(b-a).angle())
+		elif kind in ["tree","pine","palm","island"]:
+			_hitbox_circle(center,float(prop.radius)*PPM)
+		elif HitboxGarage.is_player_garage(prop):
+			for wall: Rect2 in HitboxGarage.wall_rects(HitboxGarage.size_of(prop)):
+				_hitbox_rect(center+wall.get_center().rotated(angle)*PPM,wall.size*PPM,angle)
+		else:
+			if BuildingSelection.is_building_kind(kind) and not prop.has("downtown_pilot_style"):
+				var texture:=Art.project_sprite(str(prop.asset_path),prop.get("asset_region",[])) if prop.has("asset_path") else Art.sprite_for_prop(prop)
+				var footprint:=BuildingSelection.selection_rect(texture,size)
+				center+=footprint.get_center().rotated(angle)
+				size=footprint.size
+			_hitbox_rect(center,size,angle)
+
+
 func _draw() -> void:
 	static_redraw_count+=1
 	if not is_instance_valid(world) or world.data.is_empty():
@@ -999,6 +1072,7 @@ func _draw() -> void:
 	for canvas in preview_junction_canvases:canvas.queue_redraw()
 	preview_alley_access.queue_redraw()
 	_draw_draft()
+	if show_hitboxes and not runtime_playtest and layer_flags.get("scenery",true):_draw_hitbox_view()
 	if not runtime_playtest and layer_flags.get("roads",true):
 		for path in _auto_rail_preview:
 			var pixels:=PackedVector2Array()

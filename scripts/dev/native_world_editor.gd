@@ -202,6 +202,7 @@ var inspector_rotation: SpinBox
 var inspector_road_facing: CheckBox
 var inspector_building_snap: CheckBox
 var inspector_collision: CheckBox
+var hitbox_view_button: Button
 var inspector_marker_shape: OptionButton
 var group_transform_panel: VBoxContainer
 var absolute_transform_panel: VBoxContainer
@@ -2328,6 +2329,12 @@ func _test_drive(cursor_spawn: Dictionary={}) -> void:
 		get_tree().remove_meta("streetbound_test_drive_source_hash")
 		get_tree().remove_meta("streetbound_editor_return_position")
 		_notice("Could not launch full-game Test Drive.")
+
+
+func _toggle_hitbox_view() -> void:
+	gizmos.show_hitboxes=not gizmos.show_hitboxes
+	hitbox_view_button.text="Hitboxes: ON" if gizmos.show_hitboxes else "Hitboxes: OFF"
+	gizmos.queue_redraw()
 
 
 func _toggle_lanes() -> void:
