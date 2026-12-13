@@ -5,9 +5,11 @@ const Weather = preload("res://scripts/world/weather_conditions.gd")
 const Lamps = preload("res://scripts/visual/vehicle_lights.gd")
 const LightBatch = preload("res://scripts/world/environment_light_batch.gd")
 const ROAD_MATERIAL = preload("res://scripts/world/road_surface.tres")
-const MAX_DROPS := 180
+const RainArt = preload("res://scripts/visual/rain_particle_art.gd")
+const MAX_DROPS := 360
+const MAX_DETAILED_SPLASHES := 24
 const MAX_REFLECTION_CARS := 18
-const RAIN_VIEW_RADIUS := 1450.0
+const RAIN_VIEW_RADIUS := 1450.0 # Fallback/teleport guard, not the emission area.
 const REFLECTION_RADIUS := 1500.0
 var world: Node2D
 var focus_vehicle: VehicleController2D
@@ -24,6 +26,7 @@ var _atmosphere: Dictionary={}
 var wetness:=0.0
 var fog_amount:=0.0
 var _rain:=0.0
+var _rain_clock:=0.0
 var _light_strength:=0.0
 var _fog: Polygon2D
 var _fog_material: ShaderMaterial
@@ -35,6 +38,8 @@ func _ready() -> void:
 	z_index = 5
 	physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
 	_rng.seed = 70391
+	RainArt.streak_texture()
+	texture_filter=CanvasItem.TEXTURE_FILTER_LINEAR
 	var unlit:=CanvasItemMaterial.new()
 	unlit.light_mode=CanvasItemMaterial.LIGHT_MODE_UNSHADED
 	material=unlit
@@ -101,6 +106,24 @@ func _refresh_reflections(focus: Vector2) -> void:
 		if reflection_opacity(wetness,surface)>0.0:
 			reflection_cars.append({"car":car,"surface":surface})
 
+## Screen-space sampling ensures rainfall fills the visible area at every
+## camera zoom/heading. Once emitted, each particle remains in world space.
+static func drop_limit(intensity: float,quality: float) -> int:
+	return ceili(float(MAX_DROPS)*clampf(intensity,0.0,1.0)*clampf(quality,0.0,1.0))
+
+func _spawn_drop(view: Rect2, inverse: Transform2D) -> void:
+	var depth:=_rng.randf()
+	var drift:=Vector2(92.0+sin(_rain_clock*.47)*42.0,360.0).normalized()
+	var fall_speed:=lerpf(230.0,690.0,depth)
+	var velocity:=inverse.basis_xform(drift*fall_speed)
+	var pixel_scale:=clampf(inverse.x.length(),.25,4.0)
+	var screen_point:=view.position+Vector2(_rng.randf_range(-36.0,view.size.x+36.0),_rng.randf_range(-36.0,view.size.y+36.0))
+	var life:=_rng.randf_range(.32,.62)
+	drops.append({"point":inverse*screen_point-velocity*.10,"velocity":velocity,
+		"age":0.0,"life":life,"length":lerpf(13.0,46.0,depth)*pixel_scale,
+		"width":lerpf(1.7,3.4,depth)*pixel_scale,"depth":depth,
+		"impact":depth<.70 and _rng.randf()<.46,"radius":_rng.randf_range(3.0,7.0)*pixel_scale})
+
 func _process(delta: float) -> void:
 	if not is_instance_valid(focus_vehicle):return
 	var focus: Vector2=focus_vehicle.global_position
@@ -110,6 +133,7 @@ func _process(delta: float) -> void:
 		return
 	var dt:=clampf(delta,0.0,.05)
 	if dt<=0.0:return
+	_rain_clock+=dt
 	# Small provider cache; legacy/static test providers keep immediate rain.
 	_sample_clock+=dt
 	if _sample_clock>=.18 or not world.has_method("atmosphere_at"):
@@ -151,14 +175,18 @@ func _process(delta: float) -> void:
 			if float(drop.age)>=float(drop.life):
 				drops.remove_at(i)
 				continue
-			drop.point=Vector2(drop.point)+Vector2(80.0,260.0)*dt
+			var flight:=float(drop.life)*.76 if bool(drop.impact) else float(drop.life)
+			var flight_dt:=clampf(flight-(float(drop.age)-dt),0.0,dt)
+			drop.point=Vector2(drop.point)+Vector2(drop.velocity)*flight_dt
 			drops[i]=drop
-		_budget=minf(_budget+dt*_rain*300.0*effects_scale,12.0)
-		while _budget>=1.0 and drops.size()<MAX_DROPS:
+		var limit:=drop_limit(_rain,effects_scale)
+		var view:=get_viewport().get_visible_rect()
+		var inverse:=get_viewport().get_canvas_transform().affine_inverse()
+		_budget=minf(_budget+dt*_rain*720.0*effects_scale,24.0)
+		while _budget>=1.0 and drops.size()<limit:
 			_budget-=1.0
-			drops.append({"point":focus+Vector2(_rng.randf_range(-RAIN_VIEW_RADIUS,RAIN_VIEW_RADIUS),_rng.randf_range(-RAIN_VIEW_RADIUS,RAIN_VIEW_RADIUS)),
-				"age":0.0,"life":_rng.randf_range(.24,.52),"length":_rng.randf_range(15.0,38.0)})
-		if drops.size()>=MAX_DROPS:_budget=0.0
+			_spawn_drop(view,inverse)
+		if drops.size()>=limit:_budget=0.0
 	queue_redraw()
 
 func _glint(p: Vector2,angle: float,width: float,length: float,tint: Color) -> void:
@@ -187,12 +215,18 @@ func _draw() -> void:
 		for local in Lamps.points_for(car):
 			var p:=anchor.to_global(local)-forward*16.0
 			_glint(p,angle,15.0,44.0,Color(1.0,.12,.18,opacity*(1.0 if brake_on else .48)))
+	var detailed:=0
 	for drop in drops:
 		var life:=float(drop.age)/float(drop.life)
-		var fade:=sin(life*PI)
 		var p: Vector2=drop.point
-		var length:=float(drop.length)
-		draw_line(p,p+Vector2(length*.25,length),Color(.69,.82,.94,fade*_rain*.34),1.2,true)
-		if life>.82:
-			var splash:=(life-.82)/.18
-			draw_arc(p,2.0+splash*6.0,0.0,TAU,10,Color(.69,.82,.94,(1.0-splash)*_rain*.18),1.0,true)
+		var depth:=float(drop.depth)
+		var tint:=Color(.65,.79,.92).lerp(Color(.87,.94,1.0),depth)
+		var flight:=.76 if bool(drop.impact) else 1.0
+		if life<flight:
+			var at:=life/flight
+			tint.a=sin(at*PI)*lerpf(.14,.52,depth)*lerpf(.55,1.0,_rain)
+			RainArt.streak(self,p,drop.velocity,float(drop.length),float(drop.width),tint)
+		else:
+			tint.a=.32*_rain
+			RainArt.splash(self,p,(life-flight)/(1.0-flight),float(drop.radius),tint,detailed<MAX_DETAILED_SPLASHES and effects_scale>=.75)
+			detailed+=1

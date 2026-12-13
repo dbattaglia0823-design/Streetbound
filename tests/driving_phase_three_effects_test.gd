@@ -81,6 +81,13 @@ func run() -> void:
 	check("weather_layer_is_world_aligned_and_bounded",
 		layer.top_level and layer.drops.size()<=WetVisuals.MAX_DROPS)
 	check("reflection_candidates_are_bounded",layer.reflection_cars.size()>0 and layer.reflection_cars.size()<=WetVisuals.MAX_REFLECTION_CARS)
+	check("rain_density_scales_with_intensity_and_graphics_setting",WetVisuals.drop_limit(1.0,1.0)==WetVisuals.MAX_DROPS and WetVisuals.drop_limit(.5,.5)==ceili(WetVisuals.MAX_DROPS*.25) and WetVisuals.drop_limit(0.0,1.0)==0)
+	for i in 30:layer._process(.05)
+	check("rain_particles_have_bounded_depth_and_motion",layer.drops.size()>0 and layer.drops.size()<=WetVisuals.MAX_DROPS and layer.drops.all(func(drop: Dictionary)->bool:return float(drop.depth)>=0.0 and float(drop.depth)<=1.0 and Vector2(drop.velocity).length()>0.0))
+	car.road_layer=-1
+	layer._process(.05)
+	check("tunnel_clears_rain_and_wet_road_overlay",layer.drops.is_empty() and layer.wetness==0.0 and layer.reflection_cars.is_empty())
+	car.road_layer=0
 	map.rain_intensity=0.0
 	layer._process(.05)
 	check("clearing_weather_clears_rain_particles",

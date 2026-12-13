@@ -4,10 +4,17 @@ var featured: TextureRect
 var elapsed:=0.0
 var launch_progress:=0.0
 var glow: GradientTexture2D
-const MAX_RAIN:=150
+const RainArt=preload("res://scripts/visual/rain_particle_art.gd")
+const MAX_RAIN:=320
+var rain_seeds: Array[Vector3]=[]
 
 func _ready() -> void:
 	mouse_filter=Control.MOUSE_FILTER_IGNORE
+	texture_filter=CanvasItem.TEXTURE_FILTER_LINEAR
+	RainArt.streak_texture()
+	var rng:=RandomNumberGenerator.new()
+	rng.seed=92713
+	for i in MAX_RAIN:rain_seeds.append(Vector3(rng.randf(),rng.randf(),rng.randf()))
 	var gradient:=Gradient.new()
 	gradient.offsets=PackedFloat32Array([0.0,.32,1.0])
 	gradient.colors=PackedColorArray([Color(1,1,1,.85),Color(1,1,1,.32),Color(1,1,1,0)])
@@ -46,8 +53,23 @@ func _draw() -> void:
 				draw_texture_rect(glow,Rect2(p-radius,radius*2.0),false,Color(.6,.75,.83,(1-u)*.23*thrust))
 				if i%2==0:
 					draw_line(p,p-heading*(12.0+u*30.0)*thrust,Color(.70,.83,.91,(1-u)*.30*thrust),1.2,true)
-	for i in MAX_RAIN:
-		var x:=fposmod(float(i)*73.618+elapsed*96.0,1600.0)
-		var y:=fposmod(float(i)*151.79+elapsed*375.0,900.0)
-		var length:=12.0+float(i%7)*4.0
-		draw_line(Vector2(x,y),Vector2(x+length*.26,y+length),Color(.65,.78,.9,.09+float(i%4)*.026),1.0,true)
+	var wind:=Vector2(95.0+sin(elapsed*.47)*36.0,390.0)
+	for i in rain_seeds.size():
+		var seed:=rain_seeds[i]
+		var depth:=seed.z
+		var motion:=wind*lerpf(.52,1.55,depth)
+		var x:=fposmod(seed.x*1700.0+elapsed*motion.x,1700.0)-50.0
+		var y:=fposmod(seed.y*1000.0+elapsed*motion.y,1000.0)-50.0
+		var p:=Vector2(x,y)
+		var tint:=Color(.65,.79,.92).lerp(Color(.91,.96,1.0),depth)
+		tint.a=lerpf(.09,.34,depth)
+		RainArt.streak(self,p,motion,lerpf(12.0,44.0,depth),lerpf(1.7,3.5,depth),tint)
+	# Sparse transient rings on the visible intersection, not on buildings.
+	for i in 44:
+		var seed:=rain_seeds[i]
+		var p:=Vector2(700.0+seed.x*900.0,seed.y*900.0)
+		var local: Vector2=(p-Vector2(1120,455)).rotated(deg_to_rad(32.0))
+		if not ((local.y>=-310.0 and local.y<=140.0) or (local.x>=60.0 and local.x<=420.0)):continue
+		var t:=fposmod(elapsed*1.1+seed.z,1.0)
+		if t<.48:
+			RainArt.splash(self,p,t/.48,lerpf(3.0,9.0,seed.z),Color(.76,.88,.98,.20),i%5==0)

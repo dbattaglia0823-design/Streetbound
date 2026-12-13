@@ -98,15 +98,21 @@ void fragment() {
 	if (surface_wetness>.005 && wet_mask>.005) {
 		float film=surface_wetness*wet_mask;
 		float patch=grain(world_pixel*vec2(.016,.031))*.65+grain(world_pixel*.007)*.35;
-		float pool=smoothstep(.52,.73,patch)*smoothstep(.23,.85,surface_wetness)*max(paved,concrete);
+		float pool=smoothstep(.49,.72,patch)*smoothstep(.18,.79,surface_wetness)*max(paved,concrete);
+		float edge=smoothstep(.47,.53,patch)*(1.0-smoothstep(.55,.62,patch))*smoothstep(.28,.85,surface_wetness)*max(paved,concrete);
 		COLOR.rgb*=1.0-film*.25-pool*.12;
-		COLOR.rgb+=vec3(.085,.115,.145)*film*(.24+pool*.9);
-		vec2 cell=world_pixel/46.0;
+		COLOR.rgb+=vec3(.085,.115,.145)*film*(.25+pool*1.15);
+		COLOR.rgb+=vec3(.030,.039,.049)*edge;
+		vec2 cell=world_pixel/34.0;
 		vec2 id=floor(cell);
 		vec2 center=vec2(hash21(id+3.7),hash21(id+19.2))*.60+.20;
-		float cycle=fract(TIME*.72+hash21(id+27.0));
-		float ring=1.0-smoothstep(.014,.043,abs(length(fract(cell)-center)-cycle*.34));
-		float fade=(1.0-cycle)*rainfall*pool*(1.0-smoothstep(.2,.55,length(fwidth(cell))));
-		COLOR.rgb+=vec3(.09,.12,.14)*ring*fade;
+		float cycle=fract(TIME*mix(.86,1.65,hash21(id+27.0))+hash21(id+63.0));
+		float dist=length(fract(cell)-center);
+		float radius=cycle*.34;
+		float aa=max(.012,length(fwidth(cell))*.5);
+		float ring=1.0-smoothstep(aa,aa+.024,abs(dist-radius));
+		float inner=1.0-smoothstep(aa,aa+.018,abs(dist-radius*.64));
+		float fade=pow(1.0-cycle,1.5)*rainfall*pool*(1.0-smoothstep(.15,.48,length(fwidth(cell))));
+		COLOR.rgb+=vec3(.12,.16,.19)*(ring+inner*.28)*fade;
 	}
 }
