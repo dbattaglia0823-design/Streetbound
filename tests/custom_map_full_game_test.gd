@@ -2,6 +2,8 @@ extends SceneTree
 ## An authored map must launch the REAL driving scene: same streamed junctions,
 ## AI lane network, audio, HUD, map, car menu and vehicle physics as Morrow Coast.
 const Library=preload("res://scripts/dev/native_map_library.gd")
+const Coast=preload("res://scripts/world/morrow_coast.gd")
+const Weather=preload("res://scripts/world/weather_conditions.gd")
 const Catalog=preload("res://scripts/vehicle/player_vehicle_catalog.gd")
 const Ownership=preload("res://scripts/vehicle/vehicle_ownership.gd")
 const TrafficCar=preload("res://scripts/world/traffic_car.gd")
@@ -34,7 +36,9 @@ func _run() -> void:
 	doc["regions"]=[
 		{"id":"region-perf-water","biome":"lake","points":[{"x":30,"y":30},{"x":170,"y":30},{"x":170,"y":170},{"x":30,"y":170}]},
 		{"id":"region-perf-dirt","biome":"dirt","points":[{"x":75,"y":75},{"x":130,"y":75},{"x":130,"y":130},{"x":75,"y":130}]},
-		{"id":"region-perf-distant","biome":"lake","points":[{"x":1000,"y":800},{"x":1100,"y":800},{"x":1100,"y":900},{"x":1000,"y":900}]}]
+		{"id":"region-perf-distant","biome":"lake","points":[{"x":1000,"y":800},{"x":1100,"y":800},{"x":1100,"y":900},{"x":1000,"y":900}]},
+		{"id":"region-gravel-contact","biome":"rock","points":[{"x":250,"y":650},{"x":350,"y":650},{"x":350,"y":750},{"x":250,"y":750}]},
+		{"id":"region-sand-contact","biome":"desert","points":[{"x":650,"y":650},{"x":750,"y":650},{"x":750,"y":750},{"x":650,"y":750}]}]
 	doc["markers"]=[
 		{"id":"marker-0","type":"player_spawn","name":"Spawn","x":480,"y":500,"rotation":90.0},
 		{"id":"marker-1","type":"mission","name":"Map Mission","x":480,"y":500,
@@ -79,6 +83,19 @@ func _run() -> void:
 	var nearby_candidates: PackedInt32Array=world._terrain_candidates(Vector2(100,100))
 	check("terrain_broad_phase_excludes_distant_region",nearby_candidates==PackedInt32Array([2,1,0]),nearby_candidates)
 	check("terrain_query_preserves_overlay_priority",world.surface_at(Vector2(100,100)*20).name=="DIRT")
+	var terrain_config:=VehicleConfig.new()
+	terrain_config.gravel_contact=1.38
+	terrain_config.dirt_contact=1.46
+	terrain_config.sand_contact=1.55
+	for sample in [[Vector2(100,100),"DIRT",.48],[Vector2(300,700),"GRAVEL",.58],[Vector2(700,700),"SAND",.40]]:
+		var contact: Dictionary=world.surface_at(Vector2(sample[0])*20.0)
+		var material: String=sample[1]
+		var road: Dictionary=Coast.road_contact(material)
+		check("terrain_matches_road_contact_"+material,contact==road and is_equal_approx(float(contact.grip),float(sample[2])),contact)
+		check("terrain_matches_road_equipment_and_rain_"+material,is_equal_approx(terrain_config.effective_surface_grip(str(contact.name),float(contact.grip))*Weather.grip_multiplier(str(contact.name),1.0),terrain_config.effective_surface_grip(material,float(road.grip))*Weather.grip_multiplier(material,1.0)))
+	for pair in [["sand","SAND"],["beach","SAND"],["gravel","GRAVEL"],["mountain","GRAVEL"]]:
+		check("terrain_alias_"+str(pair[0]),Coast.terrain_contact(str(pair[0]))==Coast.road_contact(str(pair[1])))
+	check("roads_override_underlying_terrain",world.surface_at(Vector2(500,500)*20.0).name=="ASPHALT")
 	check("terrain_query_preserves_underlying_water",world.surface_at(Vector2(45,45)*20).name=="WATER")
 	check("terrain_query_cross_cell_remains_correct",world.surface_at(Vector2(1050,850)*20).name=="WATER")
 	check("terrain_query_reuses_candidate_order",world._terrain_candidates(Vector2(100,100))==nearby_candidates)

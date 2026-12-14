@@ -91,7 +91,6 @@ var _junction_polygons: Array[PackedVector2Array] = []
 var _apron_grid: Dictionary = {}
 ## Per-road indexed curb cutouts for authored parking lots.
 var parking_road_openings: Dictionary = {}
-var _sand_polygons: Dictionary = {}
 var boardwalk_path := PackedVector2Array()
 ## Cached boardwalk coverage avoids expensive shoreline clipping in inland
 ## streamed cells; coverage is expanded to include planks and rail overhang.
@@ -252,13 +251,6 @@ func _initialize_archive(parsed: Variant, testing: bool, published: bool, prepar
 		station+=Vector2(float(segment.a[0]),float(segment.a[1])).distance_to(Vector2(float(segment.b[0]),float(segment.b[1])))
 		if has_road_elevation:
 			road_lengths_m[last_road] = station
-	for key in data.chunks:
-		for terrain in data.chunks[key].terrain:
-			if terrain.kind=="beach":
-				var polygon := PackedVector2Array()
-				for raw in terrain.points:
-					polygon.append(Vector2(float(raw[0]),float(raw[1])))
-				_sand_polygons[key]=polygon
 	for prop in data.props:
 		if not prop.kind in ["lot","forecourt"]:
 			continue
@@ -302,16 +294,17 @@ func _initialize_archive(parsed: Variant, testing: bool, published: bool, prepar
 				if not _apron_grid.has(key):
 					_apron_grid[key] = []
 				_apron_grid[key].append(prop)
-	if bool(data.get("editor_custom_test_drive",false)) or bool(data.get("editor_published_world",false)):
-		for region in data.terrain:
-			var shape:=PackedVector2Array()
-			for raw in region.points:shape.append(Vector2(float(raw[0]),float(raw[1])))
-			_custom_terrain_polygons.append(shape)
-			var bounds:=Rect2()
-			if not shape.is_empty():
-				bounds=Rect2(shape[0],Vector2.ZERO)
-				for vertex in shape:bounds=bounds.expand(vertex)
-			_custom_terrain_bounds.append(bounds)
+	# Index authored terrain in every world, not only custom Test Drive and
+	# published maps. Preserve the original source indices and priority.
+	for region in data.terrain:
+		var shape:=PackedVector2Array()
+		for raw in region.points:shape.append(Vector2(float(raw[0]),float(raw[1])))
+		_custom_terrain_polygons.append(shape)
+		var bounds:=Rect2()
+		if not shape.is_empty():
+			bounds=Rect2(shape[0],Vector2.ZERO)
+			for vertex in shape:bounds=bounds.expand(vertex)
+		_custom_terrain_bounds.append(bounds)
 	for i in data.junctions.size():
 		var j: Dictionary = data.junctions[i]
 		var polygon := PackedVector2Array()
@@ -1092,6 +1085,18 @@ static func road_contact(surface: String) -> Dictionary:
 		"SAND":return {"name":"SAND","grip":.40}
 	return {"name":"ASPHALT","grip":1.0}
 
+## Terrain and roads share the same physical surface identifiers and grip.
+## Cosmetic shoreline overlays do not override the underlying material.
+static func terrain_contact(kind: String) -> Dictionary:
+	match kind.to_lower():
+		"dirt":return road_contact("DIRT")
+		"gravel","rock","mountain":return road_contact("GRAVEL")
+		"sand","beach","desert":return road_contact("SAND")
+		"water","lake","ocean":return {"name":"WATER","grip":0.20}
+		"asphalt","city":return {"name":"ASPHALT","grip":0.93}
+		"foam","riverbank":return {}
+	return {"name":"GRASS","grip":0.68}
+
 func _junction_contact(junction: Dictionary,at_m: Vector2) -> Dictionary:
 	var arms: Array=junction.get("approaches",[])
 	if arms.size()==2:
@@ -1166,22 +1171,14 @@ func surface_at(position_px: Vector2) -> Dictionary:
 	if not loose_contact.is_empty():return loose_contact
 	if on_sidewalk:
 		return {"name":"ASPHALT","grip":0.93}
-	var chunk_key := "%d,%d" % [floori(point.x/chunk_m),floori(point.y/chunk_m)]
-	if _sand_polygons.has(chunk_key) and Geometry2D.is_point_in_polygon(point,_sand_polygons[chunk_key]):
-		return road_contact("SAND")
-	if bool(data.get("editor_custom_test_drive",false)) or bool(data.get("editor_published_world",false)):
-		# Most recently painted region wins; paved roads and junctions were
-		# already checked above. Preserve custom water/loose-surface handling.
-		for i in _terrain_candidates(point):
-			if Geometry2D.is_point_in_polygon(point,_custom_terrain_polygons[i]):
-				match str(data.terrain[i].kind):
-					"lake","ocean":return {"name":"WATER","grip":0.20}
-					"beach","desert":return road_contact("SAND")
-					"mountain","rock":return road_contact("GRAVEL")
-					"city","asphalt":return {"name":"ASPHALT","grip":0.93}
-					"dirt":return road_contact("DIRT")
-				break
-	return {"name":"GRASS","grip":0.68}
+	# Source-order terrain contact is independent of rendering/chunk clipping.
+	# Road strips and paved parking retain priority over underlying terrain.
+	for i in _terrain_candidates(point):
+		if not Geometry2D.is_point_in_polygon(point,_custom_terrain_polygons[i]):continue
+		var contact:=terrain_contact(str(data.terrain[i].kind))
+		if not contact.is_empty():return contact
+	return terrain_contact("grass")
+
 
 ## Lightweight wheel-contact elevation for visuals. The paved sidewalk is
 ## physically traversable and 0.93-grip; a 12 cm curb is represented only by
