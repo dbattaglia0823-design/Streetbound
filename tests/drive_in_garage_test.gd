@@ -113,6 +113,29 @@ func run() -> void:
 	check("guest_cannot_self_release_or_drive_while_awaiting_host",car.garage_ghost and car.garage_exit_pending and car.global_position==parked_position and car.linear_velocity==Vector2.ZERO)
 	car.set_garage_ghost(false)
 	car.garage_exit_host_controlled=false
+	# Cover the whole bounded exit search with a temporary obstacle.
+	var barricade:=StaticBody2D.new()
+	barricade.collision_layer=1
+	var barricade_shape:=CollisionShape2D.new()
+	var box:=RectangleShape2D.new()
+	box.size=Vector2(700,700)
+	barricade_shape.shape=box
+	barricade.add_child(barricade_shape)
+	root.add_child(barricade)
+	barricade.global_position=parked_position
+	car.set_garage_ghost(true)
+	car.request_garage_exit()
+	await physics_frame
+	car.step_vehicle(1.0/120.0,Vector4(1,0,1,0))
+	check("fully_blocked_exit_keeps_car_stationary",car.garage_ghost and car.garage_exit_pending and car.global_position==parked_position and car.linear_velocity==Vector2.ZERO and car.collision_mask==0)
+	var retry: float=car.get("_garage_retry_seconds")
+	car.request_garage_exit()
+	check("repeated_exit_requests_cannot_bypass_retry_limit",is_equal_approx(retry,float(car.get("_garage_retry_seconds"))))
+	barricade.queue_free()
+	await process_frame
+	await physics_frame
+	car.step_vehicle(0.3,Vector4(1,0,1,0))
+	check("blocked_exit_recovers_when_space_clears",not car.garage_ghost and car.global_position==parked_position and car.collision_layer!=0 and car.collision_mask!=0)
 	selector.open_menu()
 	check("rolling_car_opens_garage_and_pauses",
 		selector.overlay.visible and paused)

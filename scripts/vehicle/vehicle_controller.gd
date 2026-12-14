@@ -165,7 +165,7 @@ func update_garage_visual() -> void:
 		_garage_tag.text="CLEARING GARAGE" if garage_exit_pending else "IN GARAGE"
 
 func request_garage_exit() -> void:
-	if garage_ghost:
+	if garage_ghost and not garage_exit_pending:
 		garage_exit_pending=true
 		_garage_retry_seconds=0.0
 
