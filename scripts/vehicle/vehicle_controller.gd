@@ -278,7 +278,9 @@ static func steering_lock_radians(settings: VehicleConfig, speed: float, grip: f
 	safe*=(1.0+race_stability*.50)*(1.0+arcade_lock*lerpf(.35,.08,smoothstep(22.0,42.0,speed)))
 	safe*=1.0+.15*city_turn+.32*highway_turn
 	var slide_request:=maxf(hand*smoothstep(2.0,7.0,speed),smoothstep(deg_to_rad(9.0),deg_to_rad(24.0),absf(slip)))
-	return minf(minf(mechanical,lerpf(safe,deg_to_rad(26.0),slide_request))*brake_turn,deg_to_rad(70.0))
+	# Widen high-speed turns progressively without reducing parking lock or drift countersteer.
+	var highway_radius_scale := lerpf(1.0, 0.80, smoothstep(20.0, 45.0, speed) * (1.0 - slide_request))
+	return minf(minf(mechanical,lerpf(safe,deg_to_rad(26.0),slide_request))*brake_turn,deg_to_rad(70.0)) * highway_radius_scale
 
 
 func _clear_arcade_drift() -> void:
@@ -716,10 +718,8 @@ func _step_jump(dt: float) -> void:
 		if not surface_provider.jump_position_allowed(_jump,global_position,true):
 			_abort_jump()
 			return
-		var landing_impact := maxf(0.0,-jump_vertical_mps-4.0)
+		# Landing is a stunt, not a damaging collision. Obstacle contacts above still damage.
 		_clear_jump()
-		if landing_impact > 0.0:
-			damage_contact.emit(landing_impact,global_position,Vector2.ZERO,linear_velocity)
 		jump_finished.emit(true)
 
 
