@@ -281,10 +281,10 @@ func try_start(source: Dictionary, authored_offer: Dictionary = {}, crew_ids: Ar
 					if chosen.is_empty() or not bool(robbery_availability(chosen).get("available",false)):continue
 				robbery=candidate
 				break
-			if not robbery.is_empty() and not Rules.robbery_target_ids(authored_offer).is_empty():
-				authored_offer=Rules.with_robbery_target(authored_offer,str(robbery.id))
 		elif target_ids.size()==1:
 			robbery=_find_robbery_target(target_ids[0])
+		if not robbery.is_empty() and not Rules.robbery_target_ids(authored_offer).is_empty():
+			authored_offer=Rules.with_robbery_target(authored_offer,str(robbery.id))
 		if robbery.is_empty():
 			return {"result":"unlinked","message":"Robbery location is missing or disabled"}
 		if not Rules.robbery_profile(authored_offer).is_empty():
