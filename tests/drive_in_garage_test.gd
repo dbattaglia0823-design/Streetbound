@@ -88,54 +88,52 @@ func run() -> void:
 	check("crew_is_directly_accessible_in_garage",main.pause_menu.dashboard.nav_buttons.crew.visible and main.pause_menu.dashboard.content.has_node("GarageCrew"))
 	main.pause_menu.dashboard.show_section("crew")
 	check("garage_crew_uses_real_roster",main.pause_menu.dashboard.content.has_node("CrewCount"))
-	check("garage_ghost_disables_collision_and_fades_vehicle",car.garage_ghost and car.collision_layer==0 and car.collision_mask==0 and is_equal_approx(car.modulate.a,0.4) and car.get_node("GarageStatus").visible)
-	var parked_position: Vector2=car.global_position
+	check("garage_is_solid_and_fades_vehicle",car.garage_ghost and car.collision_layer&1!=0 and car.collision_mask!=0 and is_equal_approx(car.modulate.a,0.4) and car.get_node("GarageStatus").visible)
+	var parked_pose:=car.global_transform
+	var original_layer: int=car.get("_garage_bits").x
+	var original_mask: int=car.get("_garage_bits").y
 	car.step_vehicle(0.1,Vector4(1,0,1,0))
-	check("garage_ghost_locks_driving",car.global_position==parked_position and car.linear_velocity==Vector2.ZERO)
-	var blocker: VehicleController2D=load("res://scenes/vehicle.tscn").instantiate()
-	root.add_child(blocker)
-	blocker.set_physics_process(false)
-	blocker.global_transform=car.global_transform
+	check("garage_locks_driving",car.global_transform==parked_pose and car.linear_velocity==Vector2.ZERO)
+	car.reset_vehicle()
+	check("garage_blocks_reset",car.global_transform==parked_pose)
 	main.pause_menu.resume_game()
-	await physics_frame
+	# Release in physics, without searching for or relocating to another spot.
 	car.step_vehicle(1.0/120.0,Vector4.ZERO)
-	check("garage_exit_relocates_from_occupied_space",not car.garage_ghost and car.global_position.distance_to(parked_position)>1.0 and car.global_position.distance_to(parked_position)<=car.GARAGE_EXIT_RADIUS_M*PPM and car.garage_exit_clear())
-	check("garage_exit_restores_collision_after_clearance",not car.garage_ghost and car.collision_layer!=0 and car.collision_mask!=0 and not car.get_node("GarageStatus").visible)
-	blocker.queue_free()
-	await process_frame
-	await physics_frame
-	# Simulate a guest awaiting the reliable host-approved exit pose.
-	car.global_position=parked_position
-	car.garage_exit_host_controlled=true
+	check("garage_exit_preserves_pose_and_original_collision_bits",not car.garage_ghost and car.global_transform==parked_pose and car.collision_layer==original_layer and car.collision_mask==original_mask and not car.get_node("GarageStatus").visible)
+	# Exercise an online-style normally noncolliding vehicle with the same
+	# controller and a real incoming CharacterBody2D motion.
+	car.collision_layer=0
+	car.collision_mask=1
 	car.set_garage_ghost(true)
+	check("parked_online_car_is_solid",car.collision_layer&1!=0 and car.collision_mask==1)
+	var attacker: VehicleController2D=load("res://scenes/vehicle.tscn").instantiate()
+	root.add_child(attacker)
+	attacker.set_physics_process(false)
+	attacker.global_transform=parked_pose
+	var direction:=Vector2.RIGHT.rotated(car.rotation)
+	attacker.global_position+=direction*85.0
+	await physics_frame
+	var hit:=attacker.move_and_collide(-direction*100.0)
+	check("incoming_vehicle_hits_parked_car",hit!=null and hit.get_collider()==car)
+	check("impact_does_not_move_parked_car",car.global_transform==parked_pose)
+	attacker.queue_free()
+	await process_frame
+	# Also reject any externally assigned collision impulse or displacement.
+	car.linear_velocity=Vector2(20,10)
+	car.yaw_rate=2.0
+	car.global_position+=Vector2(5,3)
+	car.rotation+=0.1
+	car.step_vehicle(1.0/120.0,Vector4(1,0,1,0))
+	check("parked_pose_and_velocity_are_pinned",car.global_transform==parked_pose and car.linear_velocity==Vector2.ZERO and car.yaw_rate==0.0)
+	car.garage_exit_host_controlled=true
 	car.request_garage_exit()
 	car.step_vehicle(1.0,Vector4(1,0,1,0))
-	check("guest_cannot_self_release_or_drive_while_awaiting_host",car.garage_ghost and car.garage_exit_pending and car.global_position==parked_position and car.linear_velocity==Vector2.ZERO)
+	check("guest_remains_solid_and_locked_until_host_release",car.garage_ghost and car.garage_exit_pending and car.global_transform==parked_pose and car.collision_layer&1!=0)
 	car.set_garage_ghost(false)
+	check("online_exit_restores_normal_bits_without_relocation",car.collision_layer==0 and car.collision_mask==1 and car.global_transform==parked_pose)
 	car.garage_exit_host_controlled=false
-	# Cover the whole bounded exit search with a temporary obstacle.
-	var barricade:=StaticBody2D.new()
-	barricade.collision_layer=1
-	var barricade_shape:=CollisionShape2D.new()
-	var box:=RectangleShape2D.new()
-	box.size=Vector2(700,700)
-	barricade_shape.shape=box
-	barricade.add_child(barricade_shape)
-	root.add_child(barricade)
-	barricade.global_position=parked_position
-	car.set_garage_ghost(true)
-	car.request_garage_exit()
-	await physics_frame
-	car.step_vehicle(1.0/120.0,Vector4(1,0,1,0))
-	check("fully_blocked_exit_keeps_car_stationary",car.garage_ghost and car.garage_exit_pending and car.global_position==parked_position and car.linear_velocity==Vector2.ZERO and car.collision_mask==0)
-	var retry: float=car.get("_garage_retry_seconds")
-	car.request_garage_exit()
-	check("repeated_exit_requests_cannot_bypass_retry_limit",is_equal_approx(retry,float(car.get("_garage_retry_seconds"))))
-	barricade.queue_free()
-	await process_frame
-	await physics_frame
-	car.step_vehicle(0.3,Vector4(1,0,1,0))
-	check("blocked_exit_recovers_when_space_clears",not car.garage_ghost and car.global_position==parked_position and car.collision_layer!=0 and car.collision_mask!=0)
+	car.collision_layer=original_layer
+	car.collision_mask=original_mask
 	selector.open_menu()
 	check("rolling_car_opens_garage_and_pauses",
 		selector.overlay.visible and paused)

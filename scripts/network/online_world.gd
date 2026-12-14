@@ -312,7 +312,7 @@ func _refresh_roster_label() -> void:
 func garage_entry_allowed(id: int) -> bool:
 	if not online_session.hosting or not online_session.players.has(id):return false
 	var car:=local_vehicle if id==1 else peer_cars.get(id) as VehicleController2D
-	if not is_instance_valid(car) or car.is_airborne() or not InteractionSpeed.allowed(car.linear_velocity.length()):return false
+	if not is_instance_valid(car) or car.is_airborne() or not InteractionSpeed.allowed(car.linear_velocity.length()) or (not car.garage_ghost and not car.garage_footprint_clear()):return false
 	if is_instance_valid(shared_police) and int(shared_police.get("wanted_level"))>0:return false
 	if is_instance_valid(friend_robbery) and friend_robbery.call("busy"):return false
 	if is_instance_valid(friend_race) and str(friend_race.get("state")) in ["lobby","countdown","running"]:return false
@@ -365,8 +365,8 @@ func _garage_reply(accepted: bool,active: bool,point: Vector2,angle: float,seque
 	garage_request_pending=false
 	if not point.is_finite() or not is_finite(angle):return
 	if active or local_vehicle.garage_ghost:
-		# Reliable authoritative placement precedes collision restoration. Old
-		# unreliable snapshots must not pull the car back into the garage.
+		# Reliable host pose precedes input release. Old unreliable
+		# snapshots must not pull the car back to an earlier pose.
 		_last_received_sequence=maxi(_last_received_sequence,sequence)
 		targets.erase(online_session.own_id())
 		local_vehicle.global_position=point
@@ -486,7 +486,7 @@ func _process(dt: float) -> void:
 		var car := peer_cars[id] as VehicleController2D
 		if not online_session.hosting:
 			var samples: Array = histories.get(id, [])
-			var state: Array = RemoteBuffer.sample(
+			var state: Array = targets.get(id,[]) if car.garage_ghost else RemoteBuffer.sample(
 				samples, now_ms, _interpolation_delay_ms)
 			if state.size() == 6:
 				var lamp: Array=peer_light_states.get(id,[])
@@ -753,7 +753,7 @@ func _start_verified_police_pursuit(peer_id: int, level: int) -> bool:
 	if not online_session.hosting or not is_instance_valid(shared_police) or int(shared_police.get("wanted_level")) > 0 or not online_session.players.has(peer_id):
 		return false
 	var target: VehicleController2D = local_vehicle if peer_id == 1 else peer_cars.get(peer_id) as VehicleController2D
-	if not is_instance_valid(target) or not shared_police.call("set_shared_target", target):
+	if not is_instance_valid(target) or target.garage_ghost or not shared_police.call("set_shared_target", target):
 		return false
 	police_target_peer = peer_id
 	police_target_original_layer = target.collision_layer

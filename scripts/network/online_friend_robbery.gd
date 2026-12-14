@@ -118,7 +118,7 @@ func _connected(id: int) -> bool:
 	return session.players.has(id) and (id==1 or (session.world_ready_peers.has(id) and not session.disconnected_since.has(id))) and is_instance_valid(_car(id))
 
 func _near(car: VehicleController2D, marker: Dictionary, radius: float) -> bool:
-	return is_instance_valid(car) and not marker.is_empty() and ObjectiveLayer.matches(car,ObjectiveLayer.marker_layer(marker)) and Rules.arrived(car.global_position.distance_to(Vector2(float(marker.x),float(marker.y))*PPM)/PPM,car.linear_velocity.length(),radius)
+	return is_instance_valid(car) and not car.garage_ghost and not marker.is_empty() and ObjectiveLayer.matches(car,ObjectiveLayer.marker_layer(marker)) and Rules.arrived(car.global_position.distance_to(Vector2(float(marker.x),float(marker.y))*PPM)/PPM,car.linear_velocity.length(),radius)
 
 func _world_id() -> String:
 	return str(marker_source.get("world_id"))

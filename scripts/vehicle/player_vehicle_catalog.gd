@@ -555,7 +555,7 @@ static func select(player: VehicleController2D, entry: Dictionary) -> bool:
 		return false
 	var old_position := player.global_transform
 	player.config = make_configuration(entry)
-	player.reset_vehicle()
+	player.reset_vehicle(true)
 	player.global_transform = old_position
 	wheels.apply_appearance(appearance)
 	wheels.visible=not bool(entry.get("baked_wheels",false))

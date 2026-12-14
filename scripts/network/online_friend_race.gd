@@ -466,7 +466,7 @@ func _car_for(id: int) -> VehicleController2D:
 	return online_world.peer_cars.get(id) as VehicleController2D
 
 func _near_start(car: VehicleController2D) -> bool:
-	return is_instance_valid(car) and \
+	return is_instance_valid(car) and not car.garage_ghost and \
 		car.global_position.distance_to(start_m * PPM) <= active_stage_radius_m * PPM and \
 		car.linear_velocity.length() <= STAGE_MAX_SPEED_PX
 

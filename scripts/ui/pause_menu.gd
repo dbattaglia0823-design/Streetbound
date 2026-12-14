@@ -1192,6 +1192,7 @@ func open_garage() -> void:
 	if menu_state not in ["","paused"]:return
 	if menu_state.is_empty() and (get_tree().paused or get_node("/root/MenuNavigation").blocks_driving()):return
 	if not player_vehicle.garage_ghost:
+		if not player_vehicle.garage_footprint_clear():return
 		if online_session.active:
 			var network:=get_parent().get_node_or_null("OnlineWorld")
 			if not is_instance_valid(network) or not bool(network.call("request_local_garage",true)):return
