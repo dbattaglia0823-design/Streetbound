@@ -200,3 +200,8 @@ Authored/published map contracts, ordinary delivery contracts, specialist crew, 
 ## First-arrival co-op robbery — protocol 14
 
 The first participating driver to stop inside the existing pickup radius claims the minigame, whether host or guest. The host selects from authoritative vehicle positions each physics tick; simultaneous arrivals prefer the nearer car, then peer ID. Only the selected driver opens the shared popup and has driving input locked. The host reconstructs the deterministic session from the same seed, accepts bounded gameplay actions only from that driver for that job, and calculates loot itself; no client score is accepted. World and mission clocks continue. After collection, the robber and the existing host getaway car meet at pickup for payload transfer; the existing host capacity, police and split-reward rules remain. Other participants can continue driving and must still reach drop-off. All clients require protocol 14. Focused tests added; live host/guest verification pending.
+
+
+## Authored robbery location pools — protocol 15
+
+The co-op director discovers robbery offers at enabled map-authored contacts, including published worlds. The host assigns one reachable available target from the configured pool, replicates its stable ID, and keeps first-arrival minigame ownership. Guests derive the offer and target from their identical published world; no reward fields are sent. Custom jobs use the authored solo completion key and bounded split cash; the existing stock receipt behavior is preserved. NPC crew specialists, other contract types and local split-screen parity remain outside this change. CI and actual host/guest gameplay verification pending.

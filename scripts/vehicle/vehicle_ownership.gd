@@ -856,6 +856,16 @@ func record_coop_robbery(session_id: String, job_id: int, tier: String, risk: St
 		return {"result":"invalid"}
 	return record_driving_contract("coop-"+session_id+"-"+str(job_id),"morrow-coast::coop_"+tier,"robbery",offer,[],team_size,loot_fraction)
 
+## Caller resolves the authored offer from the verified local world, never RPC reward fields.
+func record_coop_authored_robbery(session_id: String,job_id: int,world_id: String,contact_id: String,offer: Dictionary,team_size: int,car_id: String,loot_fraction: float) -> Dictionary:
+	if not _valid_multiplayer_session_id(session_id) or job_id<1 or job_id>1000000000 or team_size<2 or team_size>4 or car_id!=active_id or not owns(car_id) or str(offer.get("kind",""))!="robbery":
+		return {"result":"invalid"}
+	if underground_reputation<DrivingContracts.required_rep(offer) or player_level()<int(offer.get("required_player_level",1)):
+		return {"result":"locked"}
+	var prerequisite:=str(offer.get("required_race_id",""))
+	if not prerequisite.is_empty() and completed_event_count(world_id+"::"+prerequisite)<=0:return {"result":"locked"}
+	return record_driving_contract("coop-"+session_id+"-"+str(job_id),world_id+"::"+contact_id+"_"+str(offer.get("id","")),"robbery",offer,[],team_size,loot_fraction)
+
 func record_driving_contract(run_id: String, event_key: String, kind: String, offer: Dictionary = {}, crew_ids: Array = [], team_size: int = 1, loot_fraction: float = 1.0) -> Dictionary:
 	if not is_finite(loot_fraction) or loot_fraction<=0.0 or loot_fraction>1.0 or (kind!="robbery" and loot_fraction!=1.0):
 		return {"result":"invalid_reward"}
@@ -887,7 +897,7 @@ func record_driving_contract(run_id: String, event_key: String, kind: String, of
 		return {"result":"already_completed"}
 	if not DrivingContracts.crew_ids_valid(offer,crew_ids,hired_crew,underground_reputation) or (not crew_ids.is_empty() and kind!="robbery"):
 		return {"result":"invalid_crew"}
-	if team_size<1 or team_size>4 or (team_size>1 and (kind!="robbery" or DrivingContracts.robbery_profile(offer).is_empty() or not crew_ids.is_empty())):
+	if team_size<1 or team_size>4 or (team_size>1 and (kind!="robbery" or not crew_ids.is_empty())):
 		return {"result":"invalid_team"}
 	var rewards: Dictionary = DrivingContracts.configured_reward(kind,offer)
 	var cash: int = floori(float(rewards.get("cash",0))/float(team_size))

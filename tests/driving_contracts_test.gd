@@ -192,6 +192,12 @@ func run() -> void:
 		"car_xp":420,"underground_rep":12,"wanted_level":3,
 		"time_limit_seconds":540,"required_player_level":1,
 		"required_underground_rep":0,"repeatable":false}
+	var pool_offer:=robbery_offer.duplicate(true)
+	pool_offer.robbery_marker_ids=["marker-11","marker-13"]
+	check("robbery_location_pool_preserves_legacy_id",Contracts.robbery_target_ids(pool_offer)==["marker-11","marker-13"])
+	var selected_pool:=Contracts.with_robbery_target(pool_offer,"marker-13")
+	check("robbery_pool_resolves_one_site_without_mutating_offer",selected_pool.robbery_marker_id=="marker-13" and not selected_pool.has("robbery_marker_ids") and pool_offer.robbery_marker_id=="marker-11")
+	check("robbery_pool_rejects_unknown_or_duplicate_targets",Contracts.with_robbery_target(pool_offer,"marker-99").is_empty() and Contracts.robbery_target_ids({"robbery_marker_ids":["marker-11","marker-11"]}).is_empty())
 	var courier_offer: Dictionary = {"id":"job_2","title":"Safe Parcel Delivery",
 		"kind":"courier","difficulty":"rookie","destination_marker_id":"marker-12",
 		"repeatable":true}

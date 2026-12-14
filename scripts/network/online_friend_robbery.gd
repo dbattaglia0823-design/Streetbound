@@ -2,6 +2,7 @@ extends Node2D
 ## Host-authoritative opt-in cooperative driving contract. One getaway driver
 ## (host) and 1-3 support drivers; existing shared police has one target.
 const Rules = preload("res://scripts/world/driving_contract_rules.gd")
+const ObjectiveLayer = preload("res://scripts/world/objective_layer.gd")
 const RobberyPopup = preload("res://scripts/robbery/robbery_popup.gd")
 const RobberySession = preload("res://scripts/robbery/robbery_session.gd")
 const PPM := 20.0
@@ -13,6 +14,9 @@ var economy: VehicleOwnership
 var marker_source: Node2D
 var contact: Dictionary = {}
 var offers: Dictionary = {}
+var offer_contacts: Dictionary={}
+var picker_contact_id: String=""
+var selected_target_id: String=""
 var locations: Dictionary = {}
 var participants: Dictionary = {}
 var state := "idle"
@@ -55,15 +59,14 @@ func _ready() -> void:
 		return
 	for marker in marker_source.get("markers"):
 		locations[str(marker.id)] = marker
-	contact = locations.get("marker-campaign-robbery-contact",{})
-	if contact.is_empty():
-		return
-	for offer in contact.get("properties",{}).get("offers",[]):
-		if not Rules.robbery_profile(offer).is_empty():
-			offers[str(offer.robbery_tier)] = offer
-	if offers.size()!=5:
-		contact.clear()
-		return
+	for marker in locations.values():
+		if str(marker.get("type",""))!="contract_contact":continue
+		for offer in marker.get("properties",{}).get("offers",[]):
+			if str(offer.get("kind",""))!="robbery" or not Rules.valid_offer(offer,marker,locations):continue
+			var key:=str(marker.id)+"/"+str(offer.id)
+			offers[key]=offer
+			offer_contacts[key]=marker
+	if offers.is_empty():return
 	var layer := CanvasLayer.new()
 	layer.layer = 5
 	add_child(layer)
@@ -80,8 +83,6 @@ func _ready() -> void:
 	var row := HBoxContainer.new()
 	body.add_child(row)
 	tier_picker = OptionButton.new()
-	for key in Rules.ROBBERY_ORDER:
-		tier_picker.add_item(str(Rules.ROBBERY_TIERS[key]["title"]))
 	row.add_child(tier_picker)
 	risk_picker = OptionButton.new()
 	for key in Rules.ROBBERY_RISKS:
@@ -117,10 +118,39 @@ func _connected(id: int) -> bool:
 	return session.players.has(id) and (id==1 or (session.world_ready_peers.has(id) and not session.disconnected_since.has(id))) and is_instance_valid(_car(id))
 
 func _near(car: VehicleController2D, marker: Dictionary, radius: float) -> bool:
-	return is_instance_valid(car) and not marker.is_empty() and Rules.arrived(car.global_position.distance_to(Vector2(float(marker.x),float(marker.y))*PPM)/PPM,car.linear_velocity.length(),radius)
+	return is_instance_valid(car) and not marker.is_empty() and ObjectiveLayer.matches(car,ObjectiveLayer.marker_layer(marker)) and Rules.arrived(car.global_position.distance_to(Vector2(float(marker.x),float(marker.y))*PPM)/PPM,car.linear_velocity.length(),radius)
+
+func _world_id() -> String:
+	return str(marker_source.get("world_id"))
 
 func _offer() -> Dictionary:
-	return Rules.with_robbery_risk(offers.get(tier,{}),risk)
+	var original: Dictionary=offers.get(tier,{})
+	if original.is_empty():return {}
+	var result:=original.duplicate(true) if Rules.robbery_profile(original).is_empty() else Rules.with_robbery_risk(original,risk)
+	return Rules.with_robbery_target(result,selected_target_id) if not selected_target_id.is_empty() else result
+
+func _nearby_contact(car: VehicleController2D) -> Dictionary:
+	var best: Dictionary={}
+	var distance:=INF
+	for marker in offer_contacts.values():
+		if not bool(marker_source.call("_enabled",marker)) or not _near(car,marker,READY_RADIUS_M):continue
+		var d:=car.global_position.distance_squared_to(Vector2(float(marker.x),float(marker.y))*PPM)
+		if d<distance:
+			best=marker
+			distance=d
+	return best
+
+func _refresh_picker() -> void:
+	var nearby:=_nearby_contact(_car(1))
+	var id:=str(nearby.get("id",""))
+	if id==picker_contact_id:return
+	picker_contact_id=id
+	tier_picker.clear()
+	for key in offers:
+		if str(offer_contacts[key].id)!=id:continue
+		tier_picker.add_item(str(offers[key].title))
+		tier_picker.set_item_metadata(tier_picker.item_count-1,key)
+	if tier_picker.item_count>0:tier_picker.select(0)
 
 func _marker(id: String) -> Dictionary:
 	return locations.get(id,{})
@@ -137,7 +167,10 @@ func _car_id(id: int) -> String:
 	return str(session.players.get(id,{}).get("car_id",""))
 
 func _eligible(offer: Dictionary) -> bool:
-	return not offer.is_empty() and economy.underground_reputation>=Rules.required_rep(offer) and economy.owns(economy.active_id)
+	if offer.is_empty() or not economy.owns(economy.active_id) or economy.underground_reputation<Rules.required_rep(offer) or economy.player_level()<int(offer.get("required_player_level",1)):return false
+	var prerequisite:=str(offer.get("required_race_id",""))
+	if not prerequisite.is_empty() and economy.completed_event_count(_world_id()+"::"+prerequisite)<=0:return false
+	return bool(offer.get("repeatable",true)) or int(economy.completed_driving_contracts.get(_world_id()+"::"+str(contact.get("id",""))+"_"+str(offer.get("id","")),0))==0
 
 func _host_action() -> void:
 	if not session.hosting:
@@ -145,17 +178,25 @@ func _host_action() -> void:
 	if state=="lobby":
 		_start()
 		return
-	if busy() or _race_busy() or not _police_clear() or not _near(_car(1),contact,READY_RADIUS_M):
-		return
-	tier = Rules.ROBBERY_ORDER[tier_picker.selected]
-	risk = Rules.ROBBERY_RISKS[risk_picker.selected]
+	if busy() or _race_busy() or not _police_clear():return
+	_refresh_picker()
+	if tier_picker.selected<0:return
+	tier=str(tier_picker.get_selected_metadata())
+	contact=offer_contacts.get(tier,{})
+	if not _near(_car(1),contact,READY_RADIUS_M):return
+	selected_target_id=""
+	risk="standard" if Rules.robbery_profile(offers.get(tier,{})).is_empty() else Rules.ROBBERY_RISKS[risk_picker.selected]
 	var offer := _offer()
 	if not _eligible(offer):
 		message = "REPUTATION REQUIREMENT NOT MET"
 		return
-	var availability := economy.robbery_availability("morrow-coast",offer)
-	if not bool(availability.available):
-		message = Rules.availability_text(availability)
+	var available:=false
+	for id in Rules.robbery_target_ids(offer):
+		if not _marker(id).is_empty() and bool(marker_source.call("_enabled",_marker(id))) and bool(economy.robbery_availability(_world_id(),Rules.with_robbery_target(offer,id)).available):
+			available=true
+			break
+	if not available:
+		message="NO AVAILABLE ROBBERY LOCATIONS"
 		return
 	var payload := Rules.robbery_payload(offer)
 	if not _car(1).can_carry_mission(payload.x,float(payload.y)):
@@ -222,22 +263,36 @@ func _start() -> void:
 		if str(participants[id].car_id)!=_car_id(int(id)):
 			message = "VEHICLE CHANGED / REJOIN LOBBY"
 			return
-	var target := _marker(str(offer.robbery_marker_id))
-	var dropoff := _marker(str(offer.destination_marker_id))
-	var hud: Node = marker_source.get("map_hud")
-	var guide: Node = hud.get("waypoints") if is_instance_valid(hud) else null
-	var planner: RefCounted = guide.get("planner") if is_instance_valid(guide) else null
-	if target.is_empty() or dropoff.is_empty() or planner==null:
-		message = "ROUTE UNAVAILABLE"
+	var dropoff:=_marker(str(offer.destination_marker_id))
+	var hud: Node=marker_source.get("map_hud")
+	var guide: Node=hud.get("waypoints") if is_instance_valid(hud) else null
+	var planner: RefCounted=guide.get("planner") if is_instance_valid(guide) else null
+	if dropoff.is_empty() or planner==null or not bool(marker_source.call("_enabled",dropoff)):
+		message="ROUTE UNAVAILABLE"
 		return
-	var a := Vector2(float(target.x),float(target.y))
-	var b := Vector2(float(dropoff.x),float(dropoff.y))
-	if (planner.call("plan",_car(1).global_position/PPM,a,Vector2.UP) as Dictionary).is_empty() or (planner.call("plan",a,b,Vector2.UP) as Dictionary).is_empty():
-		message = "ROUTE UNAVAILABLE"
+	var ids:=Rules.robbery_target_ids(offer)
+	ids.shuffle()
+	var selected: Dictionary={}
+	for id in ids:
+		var target:=_marker(id)
+		if target.is_empty() or not bool(marker_source.call("_enabled",target)):continue
+		var candidate:=Rules.with_robbery_target(offer,id)
+		if not bool(economy.robbery_availability(_world_id(),candidate).available):continue
+		var a:=Vector2(float(target.x),float(target.y))
+		var b:=Vector2(float(dropoff.x),float(dropoff.y))
+		var target_layer:=ObjectiveLayer.marker_layer(target)
+		if (planner.call("plan",_car(1).global_position/PPM,a,Vector2.UP,"","",_car(1).road_layer,target_layer) as Dictionary).is_empty():continue
+		if (planner.call("plan",a,b,Vector2.UP,"","",target_layer,ObjectiveLayer.marker_layer(dropoff)) as Dictionary).is_empty():continue
+		selected=candidate
+		break
+	if selected.is_empty():
+		message="NO AVAILABLE CONNECTED ROBBERY LOCATION"
 		return
-	if economy.reserve_robbery_location("morrow-coast",offer)!="ready":
-		message = "LOCATION UNAVAILABLE"
+	if economy.reserve_robbery_location(_world_id(),selected)!="ready":
+		message="LOCATION UNAVAILABLE"
 		return
+	selected_target_id=str(selected.robbery_marker_id)
+	offer=selected
 	seconds_left = Rules.configured_time("robbery",offer)
 	progress = 0.0
 	police_started = false
@@ -455,10 +510,12 @@ func _settle_minigame() -> void:
 func _begin_getaway() -> void:
 	var offer:=_offer()
 	var payload:=Rules.robbery_payload(offer)
-	if not _car(1).load_mission_payload(payload.x,float(payload.y)) or not network.call("_start_verified_police_pursuit",1,Rules.configured_wanted("robbery",offer)):
+	var heat:=Rules.configured_wanted("robbery",offer)
+	if (payload!=Vector2i.ZERO and not _car(1).load_mission_payload(payload.x,float(payload.y))) or (heat>0 and not network.call("_start_verified_police_pursuit",1,heat)):
 		_finish(false,"HANDOFF FAILED")
 		return
-	police_started=true
+	police_started=heat>0
+	escaped=heat==0
 	state="delivery"
 	message="Loot %d%% / all drivers reach drop-off after escape."%roundi(loot_fraction*100.0)
 	_publish()
@@ -481,7 +538,7 @@ func _finish(success: bool, reason: String) -> void:
 func _publish() -> void:
 	if not session.hosting:
 		return
-	var payload := {"id":job_id,"state":state,"tier":tier,"risk":risk,"participants":participants.duplicate(true),"seconds":maxf(0.0,seconds_left),"progress":progress,"loot_fraction":loot_fraction,"collector_id":collector_id,"message":message}
+	var payload := {"id":job_id,"state":state,"tier":tier,"risk":risk,"participants":participants.duplicate(true),"seconds":maxf(0.0,seconds_left),"progress":progress,"loot_fraction":loot_fraction,"collector_id":collector_id,"target_id":selected_target_id,"message":message}
 	if multiplayer.has_multiplayer_peer():
 		_receive.rpc(payload)
 	_apply(payload)
@@ -502,6 +559,9 @@ func _apply(payload: Dictionary) -> void:
 	if next_state=="results" and float(raw_fraction)<=0.0:return
 	if next_id<job_id or next_id<1 or next_state not in ["lobby","pickup","minigame","handoff","delivery","results","aborted"] or next_tier not in offers or next_risk not in Rules.ROBBERY_RISKS or not roster is Dictionary or roster.size()>4:
 		return
+	var next_target:=str(payload.get("target_id",""))
+	if next_state in ["pickup","minigame","handoff","delivery","results"] and not Rules.robbery_target_ids(offers[next_tier]).has(next_target):return
+	if not next_target.is_empty() and not Rules.robbery_target_ids(offers[next_tier]).has(next_target):return
 	var next_collector:=int(payload.get("collector_id",0))
 	if next_state in ["minigame","handoff","delivery","results"] and not roster.has(next_collector):return
 	if next_id!=job_id:
@@ -514,6 +574,8 @@ func _apply(payload: Dictionary) -> void:
 	job_id = next_id
 	state = next_state
 	tier = next_tier
+	contact=offer_contacts[tier]
+	selected_target_id=next_target
 	risk = next_risk
 	participants = roster.duplicate(true)
 	seconds_left = float(payload.get("seconds",0))
@@ -529,7 +591,12 @@ func _apply(payload: Dictionary) -> void:
 			_last_routed_stage = state
 			_route_local()
 		if state=="results" and participants.size()>=2 and participants[me] is Dictionary:
-			var receipt := economy.record_coop_robbery(str(session.reward_session_id),job_id,tier,risk,participants.size(),str(participants[me].get("car_id","")),loot_fraction)
+			var receipt: Dictionary={}
+			var offer:=_offer()
+			if str(contact.id)=="marker-campaign-robbery-contact":
+				receipt=economy.record_coop_robbery(str(session.reward_session_id),job_id,str(offer.get("robbery_tier","")),risk,participants.size(),str(participants[me].get("car_id","")),loot_fraction)
+			else:
+				receipt=economy.record_coop_authored_robbery(str(session.reward_session_id),job_id,_world_id(),str(contact.id),offer,participants.size(),str(participants[me].get("car_id","")),loot_fraction)
 			if str(receipt.result)=="completed":
 				message += " / +"+VehicleOwnership.dollars(int(receipt.cash))+" / +%d REP" % int(receipt.underground_rep)
 				consent_id = 0
@@ -544,7 +611,7 @@ func _route_local() -> void:
 	var hud: Node = marker_source.get("map_hud")
 	var guide: Node = hud.get("waypoints") if is_instance_valid(hud) else null
 	if is_instance_valid(guide) and not marker.is_empty():
-		guide.call("set_destination",Vector2(float(marker.x),float(marker.y)),str(marker.name))
+		guide.call("set_destination",Vector2(float(marker.x),float(marker.y)),str(marker.name),ObjectiveLayer.marker_layer(marker))
 
 func _process(dt: float) -> void:
 	if not is_instance_valid(panel) or not session.active:
@@ -561,10 +628,11 @@ func _refresh() -> void:
 	if not is_instance_valid(panel):
 		return
 	var me := int(session.own_id())
-	var nearby := _near(_car(me),contact,READY_RADIUS_M)
+	if session.hosting and not busy():_refresh_picker()
+	var nearby := not _nearby_contact(_car(me)).is_empty() if not busy() else _near(_car(me),contact,READY_RADIUS_M)
 	panel.visible = nearby or state=="lobby" or (busy() and participants.has(me)) or (state in ["results","aborted"] and participants.has(me) and Time.get_ticks_msec()<result_until_ms)
 	tier_picker.visible = session.hosting and not busy()
-	risk_picker.visible = tier_picker.visible
+	risk_picker.visible = tier_picker.visible and tier_picker.selected>=0 and not Rules.robbery_profile(offers.get(str(tier_picker.get_selected_metadata()),{})).is_empty()
 	host_button.visible = session.hosting and state not in ["pickup","minigame","handoff","delivery"]
 	host_button.text = "START TEAM ROBBERY" if state=="lobby" else "OFFER CO-OP"
 	host_button.disabled = not nearby or _race_busy() or (state=="lobby" and participants.size()<2)
@@ -576,11 +644,11 @@ func _refresh() -> void:
 	var title := "CO-OP ROBBERY / 2-4 DRIVERS"
 	if not offer.is_empty():
 		title += " / "+str(offer.title)
-	var detail := "Park at the underground fixer. Host chooses a contract."
+	var detail := "Park at a robbery contact. Host chooses a contract."
 	if busy():
 		detail = "%s / %d DRIVERS / %ds LEFT" % [state.to_upper(),participants.size(),ceili(seconds_left)]
 		if state=="pickup":
-			detail += " / STOP AT PICKUP"
+			detail += " / "+str(_marker(selected_target_id).get("name","PICKUP"))+" / STOP AT PICKUP"
 		elif state=="minigame":
 			detail += " / "+str(session.players.get(collector_id,{}).get("name","Driver"))+" COLLECTING LOOT"
 		elif state=="handoff":
