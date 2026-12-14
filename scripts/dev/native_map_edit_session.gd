@@ -2214,7 +2214,7 @@ func add_marker(position_m: Vector2, marker_kind: String = "checkpoint") -> Stri
 	var draft: Dictionary = doc.duplicate(true)
 	var info: Dictionary={}
 	if marker_kind=="garage":
-		var first:=not draft.markers.any(func(marker: Dictionary)->bool:return str(marker.get("type",""))=="garage")
+		var first: bool=not draft.markers.any(func(marker: Dictionary)->bool:return str(marker.get("type",""))=="garage")
 		info={"garage_default":first,"garage_requires_purchase":not first,"garage_required_level":1}
 		if not first:info.garage_price=25000
 	draft.markers.append({"id":id,"name":marker_kind.capitalize(),

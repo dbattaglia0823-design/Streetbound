@@ -44,8 +44,8 @@ func _run() -> void:
 	check("coop_invalid_loot_cannot_pay",robbery_economy.record_coop_robbery(session_id,4,"bank","standard",2,Ownership.STARTER_ID,0.0).result=="invalid_reward" and robbery_economy.record_coop_robbery(session_id,4,"bank","standard",2,Ownership.STARTER_ID,1.01).result=="invalid_reward" and robbery_economy.balance==unchanged)
 	check("coop_partial_receipt_cannot_replay",robbery_economy.record_coop_robbery(session_id,3,"bank","standard",2,Ownership.STARTER_ID,1.0).result=="invalid_or_duplicate")
 	var authored: Dictionary={"id":"job_pool","kind":"robbery","cash":4000,"repeatable":false,"robbery_marker_id":"marker-2"}
-	var custom:=robbery_economy.record_coop_authored_robbery(session_id,5,"custom-world","marker-1",authored,2,Ownership.STARTER_ID,0.5)
-	check("authored_coop_loot_split",custom.result=="completed" and int(custom.cash)==1000)
+	var custom_robbery:=robbery_economy.record_coop_authored_robbery(session_id,5,"custom-world","marker-1",authored,2,Ownership.STARTER_ID,0.5)
+	check("authored_coop_loot_split",custom_robbery.result=="completed" and int(custom_robbery.cash)==1000)
 	check("authored_coop_one_time_job_shared_with_solo",robbery_economy.record_coop_authored_robbery(session_id,6,"custom-world","marker-1",authored,2,Ownership.STARTER_ID,0.5).result=="already_completed")
 	check("winner_part_drop_guaranteed_and_invalid_placements_rejected",
 		Rewards.part_roll(session_id,2,"audi-rs3",1) and
