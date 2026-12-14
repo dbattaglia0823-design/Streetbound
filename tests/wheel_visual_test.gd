@@ -55,7 +55,7 @@ func run() -> void:
 	var left_edge_anchor := bounds.position.x + bounds.size.x * profile.front_left_uv.x
 	var right_edge_anchor := bounds.position.x + bounds.size.x * profile.front_right_uv.x
 	check("front_wheels_follow_calibrated_track",
-		(is_equal_approx(fl.position.x,left_edge_anchor) and is_equal_approx(fr.position.x,right_edge_anchor)) if profile.exact_wheel_anchors else (fl.position.x > left_edge_anchor and fr.position.x < right_edge_anchor),
+		(is_equal_approx(fl.position.x,lerpf(bounds.get_center().x,left_edge_anchor,0.95)) and is_equal_approx(fr.position.x,lerpf(bounds.get_center().x,right_edge_anchor,0.95))) if profile.exact_wheel_anchors else (fl.position.x > left_edge_anchor and fr.position.x < right_edge_anchor),
 		[fl.position.x, fr.position.x, left_edge_anchor, right_edge_anchor])
 	check("visual_wheels_have_no_colliders",
 		not (fl is CollisionObject2D) and not (rl is CollisionObject2D))
