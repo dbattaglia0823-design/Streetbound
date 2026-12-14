@@ -2,7 +2,7 @@ extends Node2D
 ## Host-authoritative opt-in cooperative driving contract. One getaway driver
 ## (host) and 1-3 support drivers; existing shared police has one target.
 const Rules = preload("res://scripts/world/driving_contract_rules.gd")
-const ObjectiveLayer = preload("res://scripts/world/objective_layer.gd")
+const ObjectiveLayer = preload("res://scripts/world/objective_road_layer.gd")
 const RobberyPopup = preload("res://scripts/robbery/robbery_popup.gd")
 const RobberySession = preload("res://scripts/robbery/robbery_session.gd")
 const PPM := 20.0
