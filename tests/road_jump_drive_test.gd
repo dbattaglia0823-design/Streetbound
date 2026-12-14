@@ -163,6 +163,8 @@ func _run() -> void:
 	check(RoadJump.accepts_launch(object_spec,before,after,Vector2(45,3),facing),"Object ramp allows high speed and angled travel")
 	check(not RoadJump.accepts_launch(object_spec,after,before,Vector2(-45,0),-facing),"Object ramp must be approached uphill")
 	world.deny_landing=false
+	var landing_damage: Array[float]=[]
+	car.damage_contact.connect(func(impact: float, _point: Vector2, _normal: Vector2, _motion: Vector2): landing_damage.append(impact))
 	var distances: Array[float]=[]
 	for speed in [10.0,30.0]:
 		place(car,Vector2(200,400),PI*.5,Vector2(speed,1.0))
@@ -175,6 +177,7 @@ func _run() -> void:
 		check(results==[true],"Physics ramp lands naturally")
 		check(is_equal_approx(initial_momentum.y,1.0),"Ramp preserves transverse momentum")
 		distances.append(car.position.x/20.0-200.0)
+	check(landing_damage.is_empty(),"Successful object ramp landings emit no damage contacts")
 	check(distances[1]>distances[0]*2.0,"Faster car travels farther without landing parameters")
 	# Exercise the actual indexed world, including a rotated, oversized lip
 	# crossing several spatial cells and intentionally stale baked metadata.
