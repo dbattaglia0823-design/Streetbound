@@ -2139,10 +2139,10 @@ func add_region(points_m: Array[Vector2], biome: String = "grass",barrier: bool=
 ## Create the complete linked contract in one undo transaction. No orphan
 ## markers are written while the user is still placing the objectives.
 func _append_event_marker(draft: Dictionary,kind: String,point: Vector2,label: String) -> String:
-	var used: Dictionary={}
-	for marker in draft.markers:used[str(marker.id)]=true
 	var number:=0
-	while used.has("marker-%d"%number):number+=1
+	for marker in draft.markers:
+		var suffix:=str(marker.id).trim_prefix("marker-")
+		if str(marker.id).begins_with("marker-") and suffix.is_valid_int():number=maxi(number,int(suffix)+1)
 	var id: String="marker-%d"%number
 	draft.markers.append({"id":id,"name":label,"type":kind,"x":point.x,"y":point.y,"rotation":0.0,"properties":{}})
 	return id

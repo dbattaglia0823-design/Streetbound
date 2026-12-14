@@ -184,6 +184,9 @@ func update_gate_controls(e) -> void:
 	var circuit: bool=e._option_value(mode)=="circuit"
 	if circuit:placing_finish=false
 	gate_step.text="1. Place START marker on a road" if count==0 else ("3. Click a road to place FINISH" if placing_finish else "2. Place CHECKPOINT %d, or finish the race"%count)
+	# Clicks already add checkpoints by default; only expose this button
+	# if the user wants to switch back from placing the finish.
+	checkpoint_gate_button.visible=placing_finish
 	checkpoint_gate_button.disabled=count==0 or count>=(99 if not circuit else 100)
 	finish_gate_button.text="Finish circuit at start" if circuit else "Place finish marker"
 	finish_gate_button.disabled=count<(3 if circuit else 1) or (not circuit and count>=100)
