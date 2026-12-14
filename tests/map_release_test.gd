@@ -1,6 +1,7 @@
 extends SceneTree
 const Library=preload("res://scripts/dev/native_map_library.gd")
 const Publication=preload("res://scripts/world/world_publication.gd")
+const Switcher=preload("res://scripts/dev/native_map_switcher.gd")
 const Compare=preload("res://scripts/dev/map_release_comparison.gd")
 var failures:=0
 func check(ok: bool,label: String) -> void:
@@ -16,6 +17,13 @@ func _initialize() -> void:
 	var original_bytes:=FileAccess.get_file_as_bytes(Library.folder().path_join(file))
 	doc.name="After"
 	check(Library.save(doc,file)==file and Library.backups(file).size()==1,"changed save backs up previous bytes")
+	var saved_sha:=FileAccess.get_sha256(Library.folder().path_join(file))
+	var active: Dictionary={"published":true,"id":file,"source":Library.backup_folder(file).path_join(Library.backups(file)[0])}
+	check(Switcher.needs_play_sync(active,file,saved_sha),"changed active map requires PLAY sync")
+	check(not Switcher.needs_play_sync(active,file,FileAccess.get_sha256(str(active.source))),"unchanged active map skips rebuild")
+	check(not Switcher.needs_play_sync(active,"other.world.json",saved_sha),"unrelated map never replaces PLAY")
+	check(not Switcher.needs_play_sync(Publication.default_world(),file,saved_sha),"first publication remains explicit")
+	check(not Switcher.needs_play_sync(active,file,""),"unreadable draft never synchronizes")
 	var backup:=Library.load_backup(file,Library.backups(file)[0])
 	check(Compare.equal_value(backup,original),"previous source content")
 	check(FileAccess.get_file_as_bytes(Library.backup_folder(file).path_join(Library.backups(file)[0]))==original_bytes,"exact previous source bytes")
