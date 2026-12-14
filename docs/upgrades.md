@@ -110,3 +110,8 @@ Enable **Settings → General → Developer Mode** and start a new offline drive
 ## Drive-in garage hub
 
 G or the authored garage interaction opens a dedicated Motor House dashboard at an accessible garage; it uses the actual equipped vehicle art in a schematic workshop bay. Collection, crew, career, catalog and performance lab are accessible from the garage; pause navigation retains map/events/career tracking/settings and offers GPS to an accessible garage. The existing solo quick-upgrade shortcut remains. Closing a collection or performance submenu opened from the garage returns to the hub. Solo pauses locally; online menus use local input locks, not global pause. Online tuning remains unsynchronized and is read-only for equipment changes; crew management edits the local roster but specialist bonuses are not yet integrated into co-op contracts. Local split-screen career management remains excluded. Runtime validation pending.
+
+
+## Garage vehicle protection (protocol 16)
+
+The garage hub and its collection/performance submenus retain a transient, stationary ghost vehicle: 40% opacity, no collision layers/masks, overhead IN GARAGE status, no driving or solo damage/fuel use. On exit the authoritative car waits for its collision footprint to clear, then restores its exact prior collision bits and fades back. Online guests request entry from the host; only host-observed parked cars at enabled garages outside races/robberies/pursuits can enter. Host snapshots replicate the state to other drivers. Guest release is acknowledged only after clearance. Existing online collision rules and split-screen career limitations are unchanged. CI/live tests pending.

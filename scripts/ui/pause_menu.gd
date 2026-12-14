@@ -1190,9 +1190,13 @@ func garage_access_allowed() -> bool:
 func open_garage() -> void:
 	if not garage_access_allowed():return
 	if menu_state not in ["","paused"]:return
-	if menu_state.is_empty():
-		if get_tree().paused or get_node("/root/MenuNavigation").blocks_driving():return
-		pause_game()
+	if menu_state.is_empty() and (get_tree().paused or get_node("/root/MenuNavigation").blocks_driving()):return
+	if not player_vehicle.garage_ghost:
+		if online_session.active:
+			var network:=get_parent().get_node_or_null("OnlineWorld")
+			if not is_instance_valid(network) or not bool(network.call("request_local_garage",true)):return
+		else:player_vehicle.set_garage_ghost(true)
+	if menu_state.is_empty():pause_game()
 	_show_page("garage")
 
 func route_to_garage() -> void:
@@ -1223,17 +1227,17 @@ func route_to_garage() -> void:
 
 func open_garage_collection() -> void:
 	if menu_state!="garage" or not garage_access_allowed():return
-	resume_game()
 	_garage_submenu=true
+	resume_game()
 	garage_selector.open_menu()
-	if not garage_selector.overlay.visible:_garage_submenu=false
+	if not garage_selector.overlay.visible:return_from_garage_submenu()
 
 func open_garage_upgrades() -> void:
 	if menu_state!="garage" or not garage_access_allowed() or not is_instance_valid(quick_upgrades):return
-	resume_game()
 	_garage_submenu=true
+	resume_game()
 	quick_upgrades.open_menu()
-	if not quick_upgrades.overlay.visible:_garage_submenu=false
+	if not quick_upgrades.overlay.visible:return_from_garage_submenu()
 
 func return_from_garage_submenu() -> void:
 	if not _garage_submenu:return
@@ -1257,6 +1261,11 @@ func pause_game() -> void:
 	_show_page("paused")
 
 func resume_game() -> void:
+	if not _garage_submenu and is_instance_valid(player_vehicle) and player_vehicle.garage_ghost:
+		if online_session.active:
+			var network:=get_parent().get_node_or_null("OnlineWorld")
+			if is_instance_valid(network):network.call("request_local_garage",false)
+		else:player_vehicle.request_garage_exit()
 	if is_instance_valid(dashboard):
 		dashboard.set_render_active(false)
 	overlay.visible = false

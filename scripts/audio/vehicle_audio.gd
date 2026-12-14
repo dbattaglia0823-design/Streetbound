@@ -410,6 +410,11 @@ func _process(dt: float) -> void:
 	if not is_instance_valid(vehicle) or vehicle.config == null:
 		return
 	_configure_engine()
+	if vehicle.garage_ghost:
+		for child in get_children():
+			if child is AudioStreamPlayer or child is AudioStreamPlayer2D:child.volume_db=-80.0
+		for voice in generic_recorded_engine.voices:voice.volume_db=-80.0
+		return
 	# Mute is a hard audio boundary, not a multi-frame fade. A quiet
 	# exponential tail is still audible and can leak across car changes.
 	if muted:

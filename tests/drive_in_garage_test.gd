@@ -88,7 +88,14 @@ func run() -> void:
 	check("crew_is_directly_accessible_in_garage",main.pause_menu.dashboard.nav_buttons.crew.visible and main.pause_menu.dashboard.content.has_node("GarageCrew"))
 	main.pause_menu.dashboard.show_section("crew")
 	check("garage_crew_uses_real_roster",main.pause_menu.dashboard.content.has_node("CrewCount"))
+	check("garage_ghost_disables_collision_and_fades_vehicle",car.garage_ghost and car.collision_layer==0 and car.collision_mask==0 and is_equal_approx(car.modulate.a,0.4) and car.get_node("GarageStatus").visible)
+	var parked_position: Vector2=car.global_position
+	car.step_vehicle(0.1,Vector4(1,0,1,0))
+	check("garage_ghost_locks_driving",car.global_position==parked_position and car.linear_velocity==Vector2.ZERO)
 	main.pause_menu.resume_game()
+	await physics_frame
+	await physics_frame
+	check("garage_exit_restores_collision_after_clearance",not car.garage_ghost and car.collision_layer!=0 and car.collision_mask!=0 and not car.get_node("GarageStatus").visible)
 	selector.open_menu()
 	check("rolling_car_opens_garage_and_pauses",
 		selector.overlay.visible and paused)

@@ -88,6 +88,95 @@ var spawn_transform := Transform2D.IDENTITY
 # Local HUD preference only; never changes physics or scoring eligibility.
 var show_drift_feedback := true
 var external_input := false
+## Garage protection is transient and independent of the saved vehicle config.
+var garage_ghost:=false
+var garage_exit_pending:=false
+var _garage_bits:=Vector2i.ZERO
+var _garage_alpha:=1.0
+var _garage_tag: Label
+var _garage_fade: Tween
+
+func _garage_stop() -> void:
+	command=Vector4.ZERO
+	linear_velocity=Vector2.ZERO
+	velocity=Vector2.ZERO
+	yaw_rate=0.0
+	longitudinal_speed=0.0
+	lateral_speed=0.0
+	throttle=0.0
+	brake=0.0
+	handbrake=0.0
+	nitrous_active=false
+	nitrous_requested=false
+	boost_psi=0.0
+	wheel_spin=0.0
+	draft_strength=0.0
+
+## Call only after garage access validation, or from a trusted host snapshot.
+func set_garage_ghost(active: bool) -> void:
+	if active==garage_ghost:return
+	if is_instance_valid(_garage_fade):_garage_fade.kill()
+	garage_ghost=active
+	garage_exit_pending=false
+	if active:
+		_garage_bits=Vector2i(collision_layer,collision_mask)
+		_garage_alpha=modulate.a
+		collision_layer=0
+		collision_mask=0
+		_garage_stop()
+		modulate.a=_garage_alpha*0.40
+		if not is_instance_valid(_garage_tag):
+			_garage_tag=Label.new()
+			_garage_tag.name="GarageStatus"
+			_garage_tag.text="IN GARAGE"
+			_garage_tag.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
+			_garage_tag.add_theme_font_size_override("font_size",18)
+			_garage_tag.add_theme_color_override("font_color",Color("#c5edfa"))
+			_garage_tag.add_theme_color_override("font_outline_color",Color("#101820"))
+			_garage_tag.add_theme_constant_override("outline_size",6)
+			_garage_tag.mouse_filter=Control.MOUSE_FILTER_IGNORE
+			_garage_tag.top_level=true
+			_garage_tag.z_index=90
+			add_child(_garage_tag)
+		_garage_tag.show()
+		update_garage_visual()
+	else:
+		collision_layer=_garage_bits.x
+		collision_mask=_garage_bits.y
+		if is_instance_valid(_garage_tag):_garage_tag.hide()
+		_garage_fade=create_tween()
+		_garage_fade.tween_property(self,"modulate:a",_garage_alpha,0.28)
+
+func update_garage_visual() -> void:
+	if garage_ghost and is_instance_valid(_garage_tag):
+		_garage_tag.rotation=0.0
+		_garage_tag.size=Vector2(180,28)
+		_garage_tag.global_position=global_position+Vector2(-90,-148)
+		_garage_tag.text="CLEARING GARAGE" if garage_exit_pending else "IN GARAGE"
+
+func request_garage_exit() -> void:
+	if garage_ghost:garage_exit_pending=true
+
+## Query the actual body shape, including otherwise noncolliding online cars.
+## An overlapping ghost may leave first; subsequent exits wait for it to move.
+func garage_exit_clear() -> bool:
+	if not is_inside_tree():return false
+	var collider:=get_node_or_null("CollisionShape2D") as CollisionShape2D
+	if collider==null or collider.shape==null:return false
+	var query:=PhysicsShapeQueryParameters2D.new()
+	query.shape=collider.shape
+	query.transform=collider.global_transform
+	query.collision_mask=_garage_bits.y|Elevation.collision_bits(7,elevation_m)
+	query.exclude=[get_rid()]
+	query.margin=2.0
+	if not get_world_2d().direct_space_state.intersect_shape(query,1).is_empty():return false
+	for node in get_tree().get_nodes_in_group("drafting_vehicle"):
+		if node==self or not node is VehicleController2D:continue
+		var other:=node as VehicleController2D
+		if other.garage_ghost or absf(other.elevation_m-elevation_m)>2.0 or other.global_position.distance_squared_to(global_position)>40000.0:continue
+		var shape_node:=other.get_node_or_null("CollisionShape2D") as CollisionShape2D
+		if shape_node!=null and shape_node.shape!=null and collider.shape.collide(collider.global_transform,shape_node.shape,shape_node.global_transform):return false
+	return true
 var _local_steer_intent := 0.0
 const MANUAL_STEER_DEADZONE := 0.02
 var command := Vector4.ZERO # throttle, brake, steer, handbrake; AI/test seam
@@ -494,6 +583,9 @@ static func player_steering_target(requested: float, assist: float, slide: float
 
 
 func _physics_process(dt: float) -> void:
+	if garage_ghost:
+		step_vehicle(dt,Vector4.ZERO)
+		return
 	if not external_input and get_node_or_null("/root/MenuNavigation")!=null and bool(get_node("/root/MenuNavigation").call("blocks_driving")):
 		command=Vector4.ZERO
 		_local_steer_intent=0.0
@@ -518,6 +610,8 @@ func _physics_process(dt: float) -> void:
 	step_vehicle(dt, command)
 
 func _set_elevation_contact(contact: Dictionary) -> void:
+	# Garage cars are stationary. Snapshot reconciliation must not restore their bits.
+	if garage_ghost:return
 	var prior_height := elevation_m
 	elevation_m = float(contact.get("height_m",0.0))
 	road_layer = int(contact.get("road_layer",0))
@@ -724,6 +818,11 @@ func _step_jump(dt: float) -> void:
 
 
 func step_vehicle(dt: float, controls: Vector4) -> void:
+	if garage_ghost:
+		_garage_stop()
+		update_garage_visual()
+		if garage_exit_pending and garage_exit_clear():set_garage_ghost(false)
+		return
 	if is_airborne():
 		_clear_arcade_drift()
 		_clear_awd_power_slide()

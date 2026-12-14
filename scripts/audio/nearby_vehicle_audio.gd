@@ -98,7 +98,7 @@ func _process(dt: float) -> void:
 		var motion := Vector2.ZERO
 		if source is VehicleController2D:
 			var car := source as VehicleController2D
-			if car.config == null:
+			if car.config == null or car.garage_ghost:
 				_silence(i)
 				continue
 			family = car.config.audio_family

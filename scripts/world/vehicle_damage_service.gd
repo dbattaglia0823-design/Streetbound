@@ -158,6 +158,7 @@ func _sync_upgrade_health() -> void:
 
 func _on_impact(speed_mps: float, _position_px: Vector2,
 		_normal: Vector2, _velocity_mps: Vector2) -> void:
+	if not is_instance_valid(player) or player.garage_ghost:return
 	_sync_car()
 	_sync_upgrade_health()
 	var applied: float = damage.register_impact(speed_mps, Time.get_ticks_msec() / 1000.0,clampf(player.config.impact_damage_factor,0.5,1.0))
@@ -407,7 +408,7 @@ func _physics_process(dt: float) -> void:
 		return
 	_sync_car()
 	_sync_upgrade_health()
-	if fuel.consume(dt, player.linear_velocity.length(), player.throttle) > 0.0:
+	if not player.garage_ghost and fuel.consume(dt, player.linear_velocity.length(), player.throttle) > 0.0:
 		player.fuel_drive_fraction = 0.0 if fuel.empty() else 1.0
 		if fuel.fraction() < 0.15 and not _low_fuel_warning:
 			_low_fuel_warning = true

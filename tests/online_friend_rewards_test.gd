@@ -16,7 +16,7 @@ func check(label: String, passed: bool) -> void:
 		failures.append(label)
 
 func _run() -> void:
-	check("location_pool_robberies_require_protocol_v15",Session.PROTOCOL_VERSION==15)
+	check("garage_ghost_requires_protocol_v16",Session.PROTOCOL_VERSION==16)
 	check("unrecognized_race_types_or_places_never_pay",
 		Rewards.payouts("forged",1).is_empty() and
 		Rewards.payouts("street",0).is_empty() and
