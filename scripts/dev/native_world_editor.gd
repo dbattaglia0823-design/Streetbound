@@ -1584,7 +1584,7 @@ func _start_backend() -> void:
 func _apply_draft() -> void:
 	if map_switcher.custom:
 		if not draft_points.is_empty() or not pending_drag.is_empty():_notice("Finish or cancel the current shape before saving.");return
-		map_switcher.save_current(self);return
+		map_switcher.save_current(self,true);return
 	if _editing_locked():
 		return
 	if not draft_points.is_empty() or not pending_drag.is_empty():
