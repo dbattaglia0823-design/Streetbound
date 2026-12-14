@@ -25,6 +25,7 @@ const AppearanceProfile = preload("res://scripts/vehicle/vehicle_appearance_prof
 @export_range(5.0, 40.0, 1.0) var steer_animation_speed := 20.0
 # Old profile gain (1.35x) over-rotated tires, especially at full lock.
 # These final safety multipliers apply even to pre-existing per-car profiles.
+const GLOBAL_TRACK_INSET := 0.95
 const VISUAL_STEER_GAIN := 0.76
 const VISUAL_STEER_LIMIT_DEGREES := 27.0
 const VISUAL_STEER_RESPONSE := 0.80
@@ -166,6 +167,7 @@ func _sync_wheels() -> void:
 		var point: Vector2 = points[i]
 		if appearance==null or not appearance.exact_wheel_anchors:
 			point.x = center_x + (point.x - center_x) * visual_track_scale * (rear_track_inset if i >= 2 else 1.0)
+		point.x = center_x + (point.x - center_x) * GLOBAL_TRACK_INSET
 		points[i] = point
 	if not is_instance_valid(front_left):
 		front_left = _make_wheel("FrontLeft", -1)
