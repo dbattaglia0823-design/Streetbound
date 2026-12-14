@@ -52,6 +52,10 @@ var comparison_graphs: Array[Line2D] = []
 var selected_slot := "engine"
 var last_car_id := ""
 var _owns_pause := false
+var pause_menu: CanvasLayer
+var _online_input_lock:=false
+var _prior_external_input:=false
+@onready var online_session: Node=get_node_or_null("/root/OnlineSession")
 var last_result := ""
 
 
@@ -577,8 +581,16 @@ func open_menu() -> void:
 		return
 	if overlay.visible or get_tree().paused:
 		return
-	_owns_pause = true
-	get_tree().paused = true
+	if get_node("/root/MenuNavigation").blocks_driving():return
+	if is_instance_valid(online_session) and online_session.active:
+		_prior_external_input=vehicle.external_input
+		_online_input_lock=true
+		vehicle.external_input=true
+		vehicle.command=Vector4.ZERO
+		vehicle.nitrous_requested=false
+	else:
+		_owns_pause = true
+		get_tree().paused = true
 	overlay.visible = true
 	launch_button.visible = false
 	last_result = ""
@@ -596,7 +608,11 @@ func close_menu() -> void:
 	if _owns_pause:
 		get_tree().paused = false
 	_owns_pause = false
+	if _online_input_lock:
+		_online_input_lock=false
+		if is_instance_valid(vehicle):vehicle.external_input=_prior_external_input
 	_resize()
+	if is_instance_valid(pause_menu):pause_menu.call("return_from_garage_submenu")
 
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -810,6 +826,10 @@ func _unequip_selected() -> void:
 
 
 func _change_equipment(uid: String,remove: bool) -> void:
+	if is_instance_valid(online_session) and online_session.active:
+		last_result="ONLINE TUNING IS NOT SYNCHRONIZED / CHANGE PARTS OFFLINE"
+		refresh()
+		return
 	if not is_instance_valid(economy) or not is_instance_valid(vehicle):
 		return
 	if selected_slot in Parts.BLACK_MARKET_SLOTS and not _market_service_allowed():

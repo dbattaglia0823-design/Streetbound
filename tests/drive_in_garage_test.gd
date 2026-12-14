@@ -83,6 +83,12 @@ func run() -> void:
 	check("exactly_15_mph_can_interact_with_garage",garage.can_switch())
 	car.linear_velocity = Vector2.RIGHT * 5.0
 	check("rolling_garage_access_does_not_require_stopping",garage.can_switch())
+	selector.open_hub()
+	check("physical_garage_opens_dedicated_workshop",paused and main.pause_menu.menu_state=="garage" and main.pause_menu.dashboard.content.has_node("WorkshopBay/WorkshopVehicle"))
+	check("crew_is_directly_accessible_in_garage",main.pause_menu.dashboard.nav_buttons.crew.visible and main.pause_menu.dashboard.content.has_node("GarageCrew"))
+	main.pause_menu.dashboard.show_section("crew")
+	check("garage_crew_uses_real_roster",main.pause_menu.dashboard.content.has_node("CrewCount"))
+	main.pause_menu.resume_game()
 	selector.open_menu()
 	check("rolling_car_opens_garage_and_pauses",
 		selector.overlay.visible and paused)

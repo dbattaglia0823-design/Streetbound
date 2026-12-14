@@ -73,6 +73,8 @@ var player_vehicle: Node2D:
 var vehicle_ownership
 var quick_upgrades: CanvasLayer
 var dashboard: Control
+var garage_selector: CanvasLayer
+var _garage_submenu:=false
 var vehicle_panel: Panel
 var vehicle_preview: TextureRect
 var vehicle_fallback: Label
@@ -1133,7 +1135,7 @@ func show_split_screen_error(message: String) -> void:
 
 
 func _show_page(page: String) -> void:
-	if page=="paused":
+	if page in ["paused","garage"]:
 		set_split_screen_active(split_screen_active)
 		_update_race_button()
 		_refresh_vehicle_panel()
@@ -1141,6 +1143,7 @@ func _show_page(page: String) -> void:
 			dashboard.vehicle = player_vehicle
 			dashboard.economy = vehicle_ownership
 			dashboard.upgrades = quick_upgrades
+			dashboard.set_garage_mode(page=="garage")
 			dashboard.refresh_on_open()
 	elif page == "multiplayer":
 		_refresh_multiplayer_page()
@@ -1148,7 +1151,7 @@ func _show_page(page: String) -> void:
 	overlay.visible = true
 	pause_screen.visible = page == "paused"
 	if is_instance_valid(dashboard):
-		dashboard.visible = page == "paused"
+		dashboard.visible = page in ["paused","garage"]
 		dashboard.set_render_active(page == "paused")
 	settings_screen.visible = page == "settings"
 	multiplayer_screen.visible = page == "multiplayer"
@@ -1158,7 +1161,7 @@ func _show_page(page: String) -> void:
 		_set_settings_tab("general")
 	var focused: Control
 	match page:
-		"paused":
+		"paused","garage":
 			focused = dashboard.nav_buttons.get("resume") if is_instance_valid(dashboard) else pause_screen.controls.get("resume")
 		"settings":
 			focused = settings_screen.controls.get("sfx_toggle")
@@ -1168,6 +1171,74 @@ func _show_page(page: String) -> void:
 			focused = confirmation_accept
 	if is_instance_valid(focused):
 		focused.grab_focus()
+
+func garage_access_allowed() -> bool:
+	if split_screen_active or not is_instance_valid(garage_selector) or not garage_selector._can_open_garage():return false
+	for service in get_tree().get_nodes_in_group("streetbound_police"):
+		if int(service.get("wanted_level"))>0:return false
+	for contract in get_tree().get_nodes_in_group("streetbound_contracts"):
+		if not (contract.get("active") as Dictionary).is_empty():return false
+	if is_instance_valid(active_race()):return false
+	var online_world:=get_parent().get_node_or_null("OnlineWorld")
+	if is_instance_valid(online_world):
+		var robbery: Node=online_world.get("friend_robbery")
+		var race: Node=online_world.get("friend_race")
+		if is_instance_valid(robbery) and robbery.call("busy"):return false
+		if is_instance_valid(race) and str(race.get("state")) in ["lobby","countdown","running"]:return false
+	return true
+
+func open_garage() -> void:
+	if not garage_access_allowed():return
+	if menu_state not in ["","paused"]:return
+	if menu_state.is_empty():
+		if get_tree().paused or get_node("/root/MenuNavigation").blocks_driving():return
+		pause_game()
+	_show_page("garage")
+
+func route_to_garage() -> void:
+	if garage_access_allowed():
+		open_garage()
+		return
+	var hud: Node=get_tree().get_first_node_in_group("streetbound_world_map_hud")
+	var guide: Node=hud.get("waypoints") if is_instance_valid(hud) else null
+	if not is_instance_valid(guide) or not is_instance_valid(player_vehicle):return
+	var best:=INF
+	var point: Dictionary={}
+	var markers: Node=get_parent().get_node_or_null("AuthoredMapMarkers")
+	if is_instance_valid(markers):
+		for marker in markers.get("markers"):
+			if str(marker.type)!="garage" or not bool(markers.call("_enabled",marker)):continue
+			var p:=Vector2(float(marker.x),float(marker.y))
+			var d:=player_vehicle.global_position.distance_squared_to(p*20.0)
+			if d<best:
+				best=d
+				point={"position":p,"name":str(marker.name),"layer":int(marker.get("properties",{}).get("road_layer",0))}
+	if is_instance_valid(garage_selector) and is_instance_valid(garage_selector.garage) and bool(garage_selector.garage.get("available")):
+		var garage: Node2D=garage_selector.garage
+		if player_vehicle.global_position.distance_squared_to(garage.global_position)<best:
+			point={"position":garage.global_position/20.0,"name":"Laurel Motor House","layer":0}
+	if not point.is_empty() and bool(guide.call("set_destination",point.position,point.name,point.layer)):
+		dashboard.show_section("map")
+		dashboard._refresh_map()
+
+func open_garage_collection() -> void:
+	if menu_state!="garage" or not garage_access_allowed():return
+	resume_game()
+	_garage_submenu=true
+	garage_selector.open_menu()
+	if not garage_selector.overlay.visible:_garage_submenu=false
+
+func open_garage_upgrades() -> void:
+	if menu_state!="garage" or not garage_access_allowed() or not is_instance_valid(quick_upgrades):return
+	resume_game()
+	_garage_submenu=true
+	quick_upgrades.open_menu()
+	if not quick_upgrades.overlay.visible:_garage_submenu=false
+
+func return_from_garage_submenu() -> void:
+	if not _garage_submenu:return
+	_garage_submenu=false
+	open_garage.call_deferred()
 
 func pause_game() -> void:
 	if online_session.active:
@@ -1307,12 +1378,13 @@ func _unhandled_input(event: InputEvent) -> void:
 		(event as InputEventKey).physical_keycode == KEY_ESCAPE)
 	if not event.is_action_pressed("pause") and not emergency_escape:
 		return
-	get_viewport().set_input_as_handled()
 	# A remapped Pause/Menu button also works on gamepads. Escape always
 	# remains the fail-safe to reach the settings menu again.
+	if menu_state.is_empty() and get_node("/root/MenuNavigation").blocks_driving():return
 	var menu_open: bool = get_tree().paused or (bool(online_session.active) and not menu_state.is_empty())
 	if menu_open and menu_state.is_empty():
 		return
+	get_viewport().set_input_as_handled()
 	if not menu_open:
 		pause_game()
 	elif menu_state == "settings" and settings_tab in ["controls","gameplay"]:

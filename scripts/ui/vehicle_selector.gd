@@ -25,6 +25,8 @@ var _rendered_ids: Array[String] = []
 var _thumb_cache: Dictionary = {}
 var _thumb_clock := 0.0
 var _paused_by_selector := false
+var _online_input_lock:=false
+var _prior_external_input:=false
 
 
 func _ready() -> void:
@@ -37,7 +39,7 @@ func _ready() -> void:
 	launch_button.position = Vector2(410.0, 24.0)
 	launch_button.custom_minimum_size = Vector2(330.0, 42.0)
 	RacingStyle.button(launch_button,true,16)
-	launch_button.pressed.connect(open_menu)
+	launch_button.pressed.connect(open_hub)
 	add_child(launch_button)
 	overlay = Control.new()
 	overlay.name = "VehicleCatalogOverlay"
@@ -278,11 +280,23 @@ func _update_garage_access() -> void:
 		launch_button.text = prompt_text
 
 
+func open_hub() -> void:
+	if allow_unrestricted_selection or not is_instance_valid(pause_menu):open_menu()
+	else:pause_menu.call("open_garage")
+
 func open_menu() -> void:
 	if overlay.visible or get_tree().paused or not _can_open_garage():
 		return
-	_paused_by_selector = true
-	get_tree().paused = true
+	if get_node("/root/MenuNavigation").blocks_driving():return
+	if online_session.active:
+		_prior_external_input=player.external_input
+		_online_input_lock=true
+		player.external_input=true
+		player.command=Vector4.ZERO
+		player.nitrous_requested=false
+	else:
+		_paused_by_selector = true
+		get_tree().paused = true
 	overlay.visible = true
 	launch_button.visible = false
 	search.clear()
@@ -311,6 +325,10 @@ func close_menu() -> void:
 	if _paused_by_selector:
 		get_tree().paused = false
 	_paused_by_selector = false
+	if _online_input_lock:
+		_online_input_lock=false
+		if is_instance_valid(player):player.external_input=_prior_external_input
+	if is_instance_valid(pause_menu):pause_menu.call("return_from_garage_submenu")
 
 
 func _choose(entry: Dictionary) -> void:
@@ -361,7 +379,7 @@ func _unhandled_input(event: InputEvent) -> void:
 		if overlay.visible:
 			close_menu()
 		else:
-			open_menu()
+			open_hub()
 		get_viewport().set_input_as_handled()
 	elif overlay.visible and (event.is_action_pressed("pause") or
 			(event is InputEventKey and (event as InputEventKey).pressed and

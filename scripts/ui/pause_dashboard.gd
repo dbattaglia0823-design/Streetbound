@@ -20,6 +20,7 @@ var economy
 var map_hud: Node
 var upgrades: CanvasLayer
 var section := "events"
+var garage_mode:=false
 var _career_second := -1
 var event_filter := "all"
 var _preview_courses_ready:=false
@@ -166,6 +167,9 @@ func _build_frame() -> void:
 		button.add_theme_constant_override("h_separation", 11)
 		button.add_theme_font_size_override("font_size", 21)
 		nav_buttons[key] = button
+	for key in ["garage","collection","crew"]:
+		nav_buttons[key]=_button(rail,"Nav_"+key,{"garage":"GARAGE","collection":"MY VEHICLES","crew":"CREW"}[key],Rect2(13,47,184,49),_navigate.bind(key))
+		nav_buttons[key].hide()
 	var more := _button(rail, "NavMore", "•••  More", Rect2(13, 576, 184, 50),
 		_navigate.bind("more"))
 	more.alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -340,6 +344,11 @@ func _navigate(destination: String) -> void:
 	match destination:
 		"resume":
 			menu.resume_game()
+		"collection":
+			menu.open_garage_collection()
+		"garage":
+			if garage_mode:show_section("garage")
+			else:menu.route_to_garage()
 		"settings":
 			menu.open_settings()
 		"main_menu":
@@ -350,7 +359,7 @@ func _navigate(destination: String) -> void:
 			show_section(destination)
 
 func show_section(which: String) -> void:
-	section = which if which in ["map", "events", "career", "crew", "cars", "upgrades", "more"] else "events"
+	section = which if which in ["map", "events", "career", "crew", "cars", "upgrades", "more","garage"] else "events"
 	_style_navigation()
 	car_rows.clear()
 	car_filtered.clear()
@@ -365,6 +374,8 @@ func show_section(which: String) -> void:
 		content.remove_child(child)
 		child.queue_free()
 	match section:
+		"garage":
+			_show_garage()
 		"events":
 			_show_events()
 		"career":
@@ -380,12 +391,61 @@ func show_section(which: String) -> void:
 		"more":
 			_show_more()
 
+func set_garage_mode(enabled: bool) -> void:
+	garage_mode=enabled
+	var keys: Array=["resume","garage","collection","upgrades","crew","career","cars"] if enabled else ["resume","map","events","career","garage","settings","main_menu","quit","more"]
+	for key in nav_buttons:
+		var button: Button=nav_buttons[key]
+		button.visible=keys.has(key)
+		if button.visible:button.position.y=47+keys.find(key)*58
+	nav_buttons.resume.text="LEAVE GARAGE" if enabled else "RESUME"
+	nav_buttons.garage.text="WORKSHOP" if enabled else "FIND GARAGE"
+	get_node("PauseHeader/Brand").text="STREETBOUND   /   GARAGE" if enabled else "STREETBOUND   /   PAUSED"
+	get_node("Navigation/BrowseCaption").text="MOTOR HOUSE" if enabled else "EXPLORE"
+	get_node("FooterInstructions").text="ESC  Leave garage   •   ENTER  Select   •   Manage your vehicles and crew" if enabled else "ESC  Back / Resume     •     ENTER  Select     •     Drive to an event to start"
+	get_node("AreaMapCard").visible=not enabled
+
+func _show_garage() -> void:
+	_heading("MOTOR HOUSE","YOUR GARAGE","Your vehicle, parts and crew in one place.")
+	var bay:=_panel(content,"WorkshopBay",Rect2(25,136,731,338),Color("#22282d"),Color("#68727a"))
+	var floor_rect:=ColorRect.new()
+	floor_rect.color=Color("#343b40")
+	floor_rect.position=Vector2(12,42)
+	floor_rect.size=Vector2(707,284)
+	floor_rect.mouse_filter=Control.MOUSE_FILTER_IGNORE
+	bay.add_child(floor_rect)
+	for i in range(1,7):
+		var seam:=ColorRect.new()
+		seam.color=Color("#262c31");seam.position=Vector2(12+i*100,42);seam.size=Vector2(2,284)
+		seam.mouse_filter=Control.MOUSE_FILTER_IGNORE;bay.add_child(seam)
+	for side in [0,1]:
+		var stripe:=ColorRect.new()
+		stripe.color=Color("#d6aa51");stripe.position=Vector2(218+side*294,58);stripe.size=Vector2(4,252)
+		stripe.mouse_filter=Control.MOUSE_FILTER_IGNORE;bay.add_child(stripe)
+	_panel(bay,"ToolCabinet",Rect2(29,65,125,95),Color("#53252a"),Color("#85868a"))
+	_label(bay,"Tools","TOOLS",Rect2(42,79,98,35),15)
+	_panel(bay,"PartsCabinet",Rect2(566,65,126,95),Color("#171d23"),Color("#85868a"))
+	_label(bay,"Parts","PARTS",Rect2(580,79,98,35),15)
+	_label(bay,"BayNumber","SERVICE BAY  /  01",Rect2(20,5,690,35),16,LIME)
+	var preview:=TextureRect.new()
+	preview.name="WorkshopVehicle"
+	preview.position=Vector2(230,49);preview.size=Vector2(270,270)
+	preview.expand_mode=TextureRect.EXPAND_IGNORE_SIZE
+	preview.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	preview.texture=car_image.texture
+	preview.mouse_filter=Control.MOUSE_FILTER_IGNORE
+	bay.add_child(preview)
+	_label(content,"WorkshopCar",car_name.text+"   /   "+car_power.text,Rect2(27,481,725,35),21,WHITE)
+	_button(content,"GarageCollection","MY VEHICLES",Rect2(26,531,232,67),_navigate.bind("collection"),true)
+	_button(content,"GarageUpgrades","PERFORMANCE",Rect2(274,531,232,67),show_section.bind("upgrades"))
+	_button(content,"GarageCrew","MANAGE CREW",Rect2(522,531,232,67),show_section.bind("crew"),true)
+
 func refresh_on_open() -> void:
 	_preview_courses_ready=true
 	_refresh_profile()
 	_refresh_car()
 	_refresh_map()
-	show_section("events")
+	show_section("garage" if garage_mode else "events")
 
 func _refresh_profile() -> void:
 	if not is_instance_valid(economy):
@@ -551,7 +611,7 @@ func _show_career() -> void:
 	_label(content,"FutureUnlocks",next_features,Rect2(28,511,725,47),13,MUTED,true)
 	var contact := _career_contact()
 	var route := _button(content,"FindFixer","SET GPS TO UNDERGROUND FIXER",Rect2(28,569,355,49),_career_route,true)
-	_button(content,"ManageCrew","MANAGE CREW",Rect2(395,569,356,49),show_section.bind("crew"),true)
+	_button(content,"ManageCrew","MANAGE CREW" if garage_mode else "FIND GARAGE / CREW",Rect2(395,569,356,49),show_section.bind("crew") if garage_mode else menu.route_to_garage,true)
 	route.disabled = contact.is_empty() or not is_instance_valid(map_hud) or not is_instance_valid(map_hud.get("waypoints") as Node)
 	if route.disabled:
 		route.text = "FIXER UNAVAILABLE ON THIS MAP"
@@ -578,6 +638,7 @@ func _refresh_career_availability() -> void:
 		label.tooltip_text = "Availability only; equipped vehicle capacity is checked at the contact."
 
 func _crew_management_available() -> bool:
+	if not garage_mode or not menu.garage_access_allowed():return false
 	for contract in get_tree().get_nodes_in_group("streetbound_contracts"):
 		if not (contract.get("active") as Dictionary).is_empty():
 			return false
@@ -624,7 +685,7 @@ func _show_crew() -> void:
 		var action := _button(card,"Action",caption,Rect2(482,9,235,45),_crew_action.bind(id))
 		action.disabled = not allowed or (not hired and status!="ready") or (hired and not assigned.has(id) and assigned.size()>=3)
 		action.tooltip_text = "Base bonus: %.0f%% shorter progress / %.0f%% bonus cash / +%d rep / %.0f%% extra time. Bonuses improve with crew level." % [float(member.speed)*100,float(member.cash)*100,int(member.rep),float(member.time)*100]
-	_button(content,"BackCareer","BACK TO CAREER",Rect2(25,582,731,46),show_section.bind("career"))
+	_button(content,"BackCareer","BACK TO CAREER",Rect2(25,582,731,46),show_section.bind("garage" if garage_mode else "career"))
 
 func _show_events() -> void:
 	filter_buttons.clear()
@@ -1076,8 +1137,10 @@ func _show_upgrades() -> void:
 
 func _open_upgrades() -> void:
 	if is_instance_valid(upgrades):
-		menu.resume_game()
-		upgrades.call("open_menu")
+		if garage_mode:menu.open_garage_upgrades()
+		else:
+			menu.resume_game()
+			upgrades.call("open_menu")
 
 func _show_more() -> void:
 	_heading("MORE", "Game Options",

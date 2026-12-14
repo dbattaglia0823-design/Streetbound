@@ -299,6 +299,7 @@ func _ready() -> void:
 	selector.allow_unrestricted_selection = proving_ground or map_test_drive
 	selector.inventory = vehicle_ownership
 	add_child(selector)
+	pause_menu.garage_selector=selector
 	selector.restore_selection()
 	if online_session.active and not proving_ground:
 		online_session.set_local_car(str(vehicle_ownership.active_id))
@@ -311,6 +312,7 @@ func _ready() -> void:
 		quick_upgrades.vehicle = vehicle
 		add_child(quick_upgrades)
 		pause_menu.quick_upgrades = quick_upgrades
+		quick_upgrades.pause_menu=pause_menu
 		if is_instance_valid(pause_menu.dashboard):
 			pause_menu.dashboard.upgrades = quick_upgrades
 	if not proving_ground and is_instance_valid(dealership_world):

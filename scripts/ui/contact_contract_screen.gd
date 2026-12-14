@@ -384,7 +384,7 @@ func _select_job(index: int) -> void:
 		var assigned: Array = economy.call("crew_for_offer",offer)
 		crew_toggle.visible = true
 		crew_toggle.disabled = assigned.is_empty()
-		crew_toggle.tooltip_text = "Assign hired specialists from Pause > Career > Crew. Unfilled slots use the default crew."
+		crew_toggle.tooltip_text = "Hire and assign specialists at a garage (G or Interact). Unfilled slots use the default crew."
 		if use_hired_crew and not assigned.is_empty():
 			crew = assigned
 			quote = economy.call("quote_crew",offer,crew)

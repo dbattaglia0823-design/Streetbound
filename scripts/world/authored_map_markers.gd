@@ -205,7 +205,7 @@ func activate() -> void:
 	var properties: Dictionary=_nearby.get("properties",{})
 	match kind:
 		"garage":
-			if is_instance_valid(selector):selector.open_menu()
+			if is_instance_valid(selector):selector.open_hub()
 		"dealership":
 			if properties.has("dealer_inventory") and str(properties.get("dealer_id","")).is_empty() and is_instance_valid(dealer_menu):
 				var point: Dictionary=_nearby
