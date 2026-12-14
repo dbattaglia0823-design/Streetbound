@@ -224,6 +224,7 @@ func _marker_dealer_access(point: Dictionary) -> bool:
 	return Rules.contains_interaction(point,player.global_position/PPM)
 
 func activate() -> void:
+	_nearby=nearest_marker()
 	if get_tree().paused or _nearby.is_empty() or (str(_nearby.type)!="garage" and not _enabled(_nearby)) or _is_busy() or not ObjectiveLayer.matches(player,ObjectiveLayer.marker_layer(_nearby)) or \
 			not InteractionSpeed.allowed(player.linear_velocity.length()):return
 	if not Rules.contains_interaction(_nearby,player.global_position/PPM):return
@@ -333,9 +334,9 @@ func _open_garage_purchase(marker: Dictionary) -> void:
 		destinations.remove_child(child);child.queue_free()
 	dialog_title.text=str(marker.name).to_upper()+" / PROPERTY"
 	var price:=int(info.get("garage_price",0))
-	message.text="Price: %s   |   Driver level: %d\n%s"%[economy.dollars(price),int(info.get("garage_required_level",1)),{"level_locked":"Increase your driver level to unlock.","locked":"Complete the required race first.","insufficient_funds":"Not enough cash.","available":"Purchase this garage to unlock its workshop and crew menu.","unavailable":"This garage is unavailable."}.get(status,"Already accessible.")]
+	message.text="Price: %s   |   Driver level: %d\nYour cash: %s   |   Your level: %d\n%s"%[VehicleOwnership.dollars(price),int(info.get("garage_required_level",1)),VehicleOwnership.dollars(int(economy.balance)),int(economy.player_level()),{"level_locked":"Increase your driver level to unlock.","locked":"Complete the required race first.","insufficient_funds":"Not enough cash.","available":"Purchase this garage to unlock its workshop and crew menu.","unavailable":"This garage is unavailable."}.get(status,"Already accessible.")]
 	var button:=Button.new()
-	button.text="Purchase garage — "+economy.dollars(price)
+	button.text="Purchase garage — "+VehicleOwnership.dollars(price)
 	button.disabled=status!="available"
 	button.pressed.connect(_buy_garage.bind(str(marker.id)))
 	destinations.add_child(button)

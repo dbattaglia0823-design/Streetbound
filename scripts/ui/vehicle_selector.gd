@@ -6,6 +6,7 @@ extends CanvasLayer
 const OwnershipModel = preload("res://scripts/vehicle/vehicle_ownership.gd")
 const Catalog = preload("res://scripts/vehicle/player_vehicle_catalog.gd")
 const RacingStyle = preload("res://scripts/ui/racing_menu_style.gd")
+const InteractionSpeed=preload("res://scripts/world/interaction_speed.gd")
 var player: VehicleController2D
 var driving_hud: CanvasLayer
 var pause_menu: CanvasLayer
@@ -260,9 +261,9 @@ func _can_open_garage() -> bool:
 	# Authored property access takes priority over the nearby legacy building.
 	if is_instance_valid(marker_source):
 		var marker: Dictionary=marker_source.call("nearby_garage_for",player)
-		if not marker.is_empty():return bool(marker_source.call("_enabled",marker)) and not bool(marker_source.call("_is_busy")) and player.linear_velocity.length()<=6.7056
+		if not marker.is_empty():return bool(marker_source.call("_enabled",marker)) and not bool(marker_source.call("_is_busy")) and InteractionSpeed.allowed(player.linear_velocity.length())
 	# The developer proving ground has no Morrow Coast building.
-	return remote_garage_allowed or (allow_unrestricted_selection if not is_instance_valid(garage) else garage.can_switch())
+	return (remote_garage_allowed and not is_instance_valid(marker_source)) or (allow_unrestricted_selection if not is_instance_valid(garage) else garage.can_switch())
 
 
 func _update_garage_access() -> void:
@@ -270,9 +271,12 @@ func _update_garage_access() -> void:
 		return
 	if is_instance_valid(marker_source):
 		var marker: Dictionary=marker_source.call("nearby_garage_for",player)
-		if not marker.is_empty() and not bool(marker_source.call("_enabled",marker)):
-			launch_button.hide();return
-	if remote_garage_allowed:
+		if not marker.is_empty():
+			launch_button.visible=bool(marker_source.call("_enabled",marker))
+			launch_button.disabled=not _can_open_garage()
+			launch_button.text="OPEN GARAGE  [ G ]"
+			return
+	if remote_garage_allowed and not is_instance_valid(marker_source):
 		launch_button.visible=true
 		launch_button.disabled=false
 		launch_button.text="OPEN GARAGE  [ G ]"
