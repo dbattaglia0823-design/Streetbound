@@ -99,12 +99,20 @@ func run() -> void:
 	main.pause_menu.resume_game()
 	await physics_frame
 	car.step_vehicle(1.0/120.0,Vector4.ZERO)
-	check("garage_exit_waits_when_vehicle_overlaps",car.garage_ghost and car.garage_exit_pending and car.collision_mask==0)
+	check("garage_exit_relocates_from_occupied_space",not car.garage_ghost and car.global_position.distance_to(parked_position)>1.0 and car.global_position.distance_to(parked_position)<=car.GARAGE_EXIT_RADIUS_M*PPM and car.garage_exit_clear())
+	check("garage_exit_restores_collision_after_clearance",not car.garage_ghost and car.collision_layer!=0 and car.collision_mask!=0 and not car.get_node("GarageStatus").visible)
 	blocker.queue_free()
 	await process_frame
 	await physics_frame
-	car.step_vehicle(1.0/120.0,Vector4.ZERO)
-	check("garage_exit_restores_collision_after_clearance",not car.garage_ghost and car.collision_layer!=0 and car.collision_mask!=0 and not car.get_node("GarageStatus").visible)
+	# Simulate a guest awaiting the reliable host-approved exit pose.
+	car.global_position=parked_position
+	car.garage_exit_host_controlled=true
+	car.set_garage_ghost(true)
+	car.request_garage_exit()
+	car.step_vehicle(1.0,Vector4(1,0,1,0))
+	check("guest_cannot_self_release_or_drive_while_awaiting_host",car.garage_ghost and car.garage_exit_pending and car.global_position==parked_position and car.linear_velocity==Vector2.ZERO)
+	car.set_garage_ghost(false)
+	car.garage_exit_host_controlled=false
 	selector.open_menu()
 	check("rolling_car_opens_garage_and_pauses",
 		selector.overlay.visible and paused)

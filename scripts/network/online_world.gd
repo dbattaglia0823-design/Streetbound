@@ -334,6 +334,7 @@ func request_local_garage(active: bool) -> bool:
 	if online_session.reconnecting:return false
 	if active and garage_request_pending:return false
 	garage_request_pending=active
+	if not active:local_vehicle.request_garage_exit()
 	_request_garage.rpc_id(1,active)
 	return false
 
@@ -349,16 +350,31 @@ func _request_garage(active: bool) -> void:
 		if accepted:
 			car.set_garage_ghost(true)
 			garage_guest_states[id]=true
-		_garage_reply.rpc_id(id,accepted,car.garage_ghost)
+		_send_garage_reply(id,car,accepted)
 	else:
 		car.request_garage_exit()
-		if not car.garage_ghost:_garage_reply.rpc_id(id,false,false)
+		if not car.garage_ghost:_send_garage_reply(id,car,false)
+
+func _send_garage_reply(id: int,car: VehicleController2D,accepted: bool) -> void:
+	_garage_reply.rpc_id(id,accepted,car.garage_ghost,car.global_position,car.rotation,_snapshot_sequence)
 
 @rpc("authority","reliable")
-func _garage_reply(accepted: bool,active: bool) -> void:
+func _garage_reply(accepted: bool,active: bool,point: Vector2,angle: float,sequence: int) -> void:
 	if online_session.hosting:return
 	var was_pending:=garage_request_pending
 	garage_request_pending=false
+	if not point.is_finite() or not is_finite(angle):return
+	if active or local_vehicle.garage_ghost:
+		# Reliable authoritative placement precedes collision restoration. Old
+		# unreliable snapshots must not pull the car back into the garage.
+		_last_received_sequence=maxi(_last_received_sequence,sequence)
+		targets.erase(online_session.own_id())
+		local_vehicle.global_position=point
+		local_vehicle.rotation=angle
+		local_vehicle.linear_velocity=Vector2.ZERO
+		local_vehicle.velocity=Vector2.ZERO
+		local_vehicle.reset_physics_interpolation()
+	local_vehicle.garage_exit_host_controlled=true
 	local_vehicle.set_garage_ghost(active)
 	var menu: Node=get_parent().get("pause_menu")
 	if not is_instance_valid(menu):return
@@ -375,7 +391,7 @@ func _physics_process(dt: float) -> void:
 			var car := peer_cars[id] as VehicleController2D
 			if garage_guest_states.has(id) and not car.garage_ghost:
 				garage_guest_states.erase(id)
-				if online_session.world_ready_peers.has(id) and not online_session.disconnected_since.has(id):_garage_reply.rpc_id(int(id),false,false)
+				if online_session.world_ready_peers.has(id) and not online_session.disconnected_since.has(id):_send_garage_reply(int(id),car,false)
 			if car.garage_ghost:
 				car.command=Vector4.ZERO
 				car.nitrous_requested=false
@@ -429,7 +445,7 @@ func _physics_process(dt: float) -> void:
 				_last_sent_nitrous = latest_nitrous
 				_input_heartbeat_elapsed = 0.0
 		var my_state: Array = targets.get(online_session.own_id(), [])
-		if my_state.size() >= 3:
+		if my_state.size() >= 3 and not local_vehicle.garage_ghost:
 			var authority_now: Vector2 = RemoteBuffer.projected_local_authority(
 				my_state, _last_rtt_ms)
 			var error_px: float = local_vehicle.global_position.distance_to(
@@ -618,9 +634,12 @@ func _receive_states(sequence: int, states: Dictionary) -> void:
 	if garage_payload is Dictionary:
 		for id in garage_payload:
 			if id is int and peer_cars.has(id) and garage_payload[id] is bool:
-				(peer_cars[id] as VehicleController2D).set_garage_ghost(garage_payload[id])
+				var replica:=peer_cars[id] as VehicleController2D
+				replica.garage_exit_host_controlled=true
+				replica.set_garage_ghost(garage_payload[id])
 			elif id==online_session.own_id() and garage_payload[id] is bool and not garage_request_pending and garage_payload[id] and not local_vehicle.garage_ghost:
 				# Rebound peer may still be waiting for physical clearance at the host.
+				local_vehicle.garage_exit_host_controlled=true
 				local_vehicle.set_garage_ghost(true)
 				request_local_garage(false)
 	var grade_payload: Variant = states.get(-4, {})

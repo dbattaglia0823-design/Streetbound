@@ -91,6 +91,12 @@ var external_input := false
 ## Garage protection is transient and independent of the saved vehicle config.
 var garage_ghost:=false
 var garage_exit_pending:=false
+# Guests and render replicas never choose their own physical exit.
+var garage_exit_host_controlled:=false
+var _garage_origin:=Vector2.ZERO
+var _garage_retry_seconds:=0.0
+const GARAGE_EXIT_RADIUS_M:=12.0
+const GARAGE_EXIT_STEP_M:=1.5
 var _garage_bits:=Vector2i.ZERO
 var _garage_alpha:=1.0
 var _garage_tag: Label
@@ -121,6 +127,8 @@ func set_garage_ghost(active: bool) -> void:
 	garage_ghost=active
 	garage_exit_pending=false
 	if active:
+		_garage_origin=global_position
+		_garage_retry_seconds=0.0
 		_garage_bits=Vector2i(collision_layer,collision_mask)
 		_garage_alpha=modulate.a
 		collision_layer=0
@@ -157,17 +165,23 @@ func update_garage_visual() -> void:
 		_garage_tag.text="CLEARING GARAGE" if garage_exit_pending else "IN GARAGE"
 
 func request_garage_exit() -> void:
-	if garage_ghost:garage_exit_pending=true
+	if garage_ghost:
+		garage_exit_pending=true
+		_garage_retry_seconds=0.0
 
-## Query the actual body shape, including otherwise noncolliding online cars.
-## An overlapping ghost may leave first; subsequent exits wait for it to move.
-func garage_exit_clear() -> bool:
+## Check the real footprint at a candidate without moving the car.
+## Include even ghosted/render-only vehicles, which have no collision bits.
+func garage_exit_clear(at: Vector2=Vector2.INF) -> bool:
 	if not is_inside_tree():return false
+	var point:=global_position if at==Vector2.INF else at
+	if not point.is_finite():return false
 	var collider:=get_node_or_null("CollisionShape2D") as CollisionShape2D
 	if collider==null or collider.shape==null:return false
+	var candidate:=collider.global_transform
+	candidate.origin+=point-global_position
 	var query:=PhysicsShapeQueryParameters2D.new()
 	query.shape=collider.shape
-	query.transform=collider.global_transform
+	query.transform=candidate
 	query.collision_mask=_garage_bits.y|Elevation.collision_bits(7,elevation_m)
 	query.exclude=[get_rid()]
 	query.margin=2.0
@@ -175,10 +189,67 @@ func garage_exit_clear() -> bool:
 	for node in get_tree().get_nodes_in_group("drafting_vehicle"):
 		if node==self or not node is VehicleController2D:continue
 		var other:=node as VehicleController2D
-		if other.garage_ghost or absf(other.elevation_m-elevation_m)>2.0 or other.global_position.distance_squared_to(global_position)>40000.0:continue
+		if absf(other.elevation_m-elevation_m)>2.0 or other.global_position.distance_squared_to(point)>40000.0:continue
 		var shape_node:=other.get_node_or_null("CollisionShape2D") as CollisionShape2D
-		if shape_node!=null and shape_node.shape!=null and collider.shape.collide(collider.global_transform,shape_node.shape,shape_node.global_transform):return false
+		if shape_node!=null and shape_node.shape!=null and collider.shape.collide(candidate,shape_node.shape,shape_node.global_transform):return false
 	return true
+
+func _garage_exit_surface_allowed(point: Vector2) -> bool:
+	if not is_instance_valid(surface_provider) or not surface_provider.has_method("surface_at"):return false
+	# The world archive provides bounds in metres. Never relocate outside it.
+	if "data" in surface_provider:
+		var data: Variant=surface_provider.get("data")
+		if data is Dictionary and data.get("size") is Array and data.size.size()==2:
+			var bounds:=Rect2(Vector2.ONE,Vector2(float(data.size[0]),float(data.size[1]))-Vector2.ONE*2.0)
+			if not bounds.has_point(point/PIXELS_PER_METER):return false
+	if surface_provider.has_method("elevation_at"):
+		var grade: Dictionary=surface_provider.call("elevation_at",point,_elevation_road,elevation_m)
+		if not grade.is_empty():
+			return absf(float(grade.get("height_m",INF))-elevation_m)<0.35 and int(grade.get("road_layer",0))==road_layer
+		if road_layer!=0 or absf(elevation_m)>0.35:return false
+	elif road_layer!=0:return false
+	var surface_contact: Dictionary=surface_provider.call("surface_at",point)
+	return str(surface_contact.get("name","")) in ["ASPHALT","CONCRETE","GRAVEL","DIRT","SAND"]
+
+## Never jump through a wall to escape a garage. Ignore player vehicles
+## along the sweep only: the destination still has to be entirely unoccupied.
+func _garage_exit_path_clear(point: Vector2) -> bool:
+	var collider:=get_node_or_null("CollisionShape2D") as CollisionShape2D
+	if collider==null or collider.shape==null:return false
+	var query:=PhysicsShapeQueryParameters2D.new()
+	query.shape=collider.shape
+	query.transform=collider.global_transform
+	query.motion=point-global_position
+	query.collision_mask=Elevation.collision_bits(1,elevation_m)|_garage_bits.y
+	var excluded: Array[RID]=[get_rid()]
+	for node in get_tree().get_nodes_in_group("drafting_vehicle"):
+		if node is VehicleController2D:excluded.append(node.get_rid())
+	query.exclude=excluded
+	query.margin=2.0
+	var fractions:=get_world_2d().direct_space_state.cast_motion(query)
+	return fractions.size()==2 and fractions[0]>=0.999
+
+## Deterministic bounded rings, anchored to the entry pose rather than
+## client commands. No valid nearby slot means remain immobile and retry.
+func find_garage_exit() -> Vector2:
+	if garage_exit_clear(_garage_origin):return _garage_origin
+	for ring in range(1,roundi(GARAGE_EXIT_RADIUS_M/GARAGE_EXIT_STEP_M)+1):
+		var radius:=float(ring)*GARAGE_EXIT_STEP_M*PIXELS_PER_METER
+		for sector in range(16):
+			var point:=_garage_origin+Vector2.RIGHT.rotated(rotation+float(sector)*TAU/16.0)*radius
+			if _garage_exit_surface_allowed(point) and garage_exit_clear(point) and _garage_exit_path_clear(point):return point
+	return Vector2.INF
+
+func _try_garage_exit() -> bool:
+	var point:=find_garage_exit()
+	if not point.is_finite():return false
+	# Relocate and restore the original bits in the same physics tick.
+	global_position=point
+	_garage_stop()
+	set_garage_ghost(false)
+	reset_physics_interpolation()
+	return true
+
 var _local_steer_intent := 0.0
 const MANUAL_STEER_DEADZONE := 0.02
 var command := Vector4.ZERO # throttle, brake, steer, handbrake; AI/test seam
@@ -823,7 +894,11 @@ func step_vehicle(dt: float, controls: Vector4) -> void:
 	if garage_ghost:
 		_garage_stop()
 		update_garage_visual()
-		if garage_exit_pending and garage_exit_clear():set_garage_ghost(false)
+		if garage_exit_pending and not garage_exit_host_controlled:
+			_garage_retry_seconds-=dt
+			if _garage_retry_seconds<=0.0:
+				_garage_retry_seconds=0.25
+				_try_garage_exit()
 		return
 	if is_airborne():
 		_clear_arcade_drift()
