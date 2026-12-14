@@ -143,6 +143,26 @@ func discard(id: String) -> bool:
 		bag.remove_at(i);return true
 	return false
 
+## Shared deterministic command validation for a remote minigame player.
+func apply_action(action: String, value: Variant) -> bool:
+	if not live():return false
+	match action:
+		"tool":
+			if not value is String or value not in ["Hands",tool]:return false
+			selected_tool=value
+			return true
+		"navigate":
+			return value is int and value in [-1,1] and navigate(value)
+		"rotate":
+			return value is int and rotate_tile(value)
+		"interact":
+			return interact()
+		"collect":
+			return value is String and value.length()<=16 and collect(value)
+		"discard":
+			return value is String and value.length()<=16 and discard(value)
+	return false
+
 func finish() -> float:
 	if ended:return 0.0
 	ended=true

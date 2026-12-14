@@ -195,3 +195,8 @@ The existing stock co-op board now uses the shared solo robbery popup for all fi
 ### Parity backlog (not complete)
 
 Authored/published map contracts, ordinary delivery contracts, specialist crew, guest-led and shared-interaction minigames, multiple simultaneous police pursuits, synchronized vehicle damage/fuel/services/upgrades, civilian traffic authority, split-screen career and complete online race career/escape requirements still require integration or verification. See AGENTS.md for the mandatory dual-mode standard. Do not treat these as fully implemented.
+
+
+## First-arrival co-op robbery — protocol 14
+
+The first participating driver to stop inside the existing pickup radius claims the minigame, whether host or guest. The host selects from authoritative vehicle positions each physics tick; simultaneous arrivals prefer the nearer car, then peer ID. Only the selected driver opens the shared popup and has driving input locked. The host reconstructs the deterministic session from the same seed, accepts bounded gameplay actions only from that driver for that job, and calculates loot itself; no client score is accepted. World and mission clocks continue. After collection, the robber and the existing host getaway car meet at pickup for payload transfer; the existing host capacity, police and split-reward rules remain. Other participants can continue driving and must still reach drop-off. All clients require protocol 14. Focused tests added; live host/guest verification pending.

@@ -1,6 +1,7 @@
 extends CanvasLayer
 ## Shared modal for all authored minigame profiles.
 signal finished(fraction: float, elapsed: float)
+signal action_performed(action: String, value: Variant)
 const Session=preload("res://scripts/robbery/robbery_session.gd")
 const ORANGE=Color("#f5a44d")
 const GREEN=Color("#84d5a2")
@@ -184,23 +185,28 @@ func _refresh() -> void:
 		entry.custom_minimum_size.y=28
 	_update_readout()
 
+func _act(action: String, value: Variant=null) -> void:
+	if session.apply_action(action,value):
+		action_performed.emit(action,value)
+		_schedule_refresh()
+
 func _choose_tool(value: String) -> void:
-	session.selected_tool=value;_schedule_refresh()
+	_act("tool",value)
 
 func _navigate(delta: int) -> void:
-	if session.navigate(delta):_schedule_refresh()
+	_act("navigate",delta)
 
 func _rotate(index: int) -> void:
-	if session.rotate_tile(index):_schedule_refresh()
+	_act("rotate",index)
 
 func _interact() -> void:
-	if session.interact():_schedule_refresh()
+	_act("interact")
 
 func take(id: String) -> void:
-	if session.collect(id):_schedule_refresh()
+	_act("collect",id)
 
 func _discard(id: String) -> void:
-	if session.discard(id):_schedule_refresh()
+	_act("discard",id)
 
 func _update_readout() -> void:
 	if not is_instance_valid(timer_label):return

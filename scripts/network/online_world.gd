@@ -302,7 +302,10 @@ func _physics_process(dt: float) -> void:
 	if online_session.hosting:
 		for id in peer_cars:
 			var car := peer_cars[id] as VehicleController2D
-			if Time.get_ticks_msec() - int(commands_at.get(id, 0)) > COMMAND_TIMEOUT_MS:
+			if is_instance_valid(friend_robbery) and friend_robbery.call("input_locked",int(id)):
+				car.command=Vector4(0.0,0.0,0.0,1.0)
+				car.nitrous_requested=false
+			elif Time.get_ticks_msec() - int(commands_at.get(id, 0)) > COMMAND_TIMEOUT_MS:
 				car.command = Vector4.ZERO
 				car.nitrous_requested = false
 		_snapshot_elapsed += dt
@@ -483,6 +486,11 @@ func _submit_controls(input_command: Vector4, nitrous: bool) -> void:
 			not online_session.world_ready_peers.has(sender) or not peer_cars.has(sender):
 		return
 	var car := peer_cars[sender] as VehicleController2D
+	if is_instance_valid(friend_robbery) and friend_robbery.call("input_locked",sender):
+		car.command=Vector4(0.0,0.0,0.0,1.0)
+		car.nitrous_requested=false
+		commands_at[sender]=Time.get_ticks_msec()
+		return
 	if is_instance_valid(friend_race) and friend_race.has_method("input_locked") and \
 			friend_race.call("input_locked", sender):
 		car.command = Vector4.ZERO

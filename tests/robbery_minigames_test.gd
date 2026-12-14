@@ -1,6 +1,7 @@
 extends SceneTree
 const Session=preload("res://scripts/robbery/robbery_session.gd")
 const RobberyPopup=preload("res://scripts/robbery/robbery_popup.gd")
+const Coop=preload("res://scripts/network/online_friend_robbery.gd")
 var failures:=0
 func check(label: String,ok: bool) -> void:
 	print("PASS " if ok else "FAIL ",label)
@@ -9,6 +10,22 @@ func _initialize() -> void:
 	call_deferred("run")
 func run() -> void:
 	check("ordinary contracts do not use minigames",not Session.supports({"kind":"courier"}) and not Session.supports({"kind":"getaway"}))
+	check("first guest can claim minigame",Coop.first_arrival({7:120.0})==7)
+	check("first host can claim minigame",Coop.first_arrival({1:120.0})==1)
+	check("same tick uses distance then peer id",Coop.first_arrival({1:120.0,7:20.0})==7 and Coop.first_arrival({7:20.0,1:20.0})==1)
+	check("no stopped participant no claim",Coop.first_arrival({})==0)
+	var authority=Session.new()
+	var predicted=Session.new()
+	authority.begin({"robbery_tier":"convenience"},2500,42)
+	predicted.begin({"robbery_tier":"convenience"},2500,42)
+	check("remote cannot collect closed display",not authority.apply_action("collect","0:0"))
+	check("remote cannot jump stations or submit money",not authority.apply_action("navigate",9) and not authority.apply_action("cash",999999))
+	for model in [authority,predicted]:
+		model.apply_action("interact",null)
+		model.apply_action("collect","0:0")
+	check("host independently reproduces guest loot",authority.cash()==predicted.cash() and authority.cash()>0 and not authority.apply_action("collect","0:0"))
+	authority.tick(100.0)
+	check("host rejects late action",not authority.apply_action("collect","0:1"))
 	check("unknown tier is rejected",not Session.supports({"kind":"robbery","robbery_tier":"invalid"}))
 	for tier in ["jewelry","convenience","pawn","bank","warehouse","generic"]:
 		var s=Session.new()
