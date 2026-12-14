@@ -12,6 +12,8 @@ Streetbound is an existing Godot driving game. Work from **this repository's cur
 
 ## Hard requirements
 
+- **Single-player and multiplayer parity is mandatory for all gameplay changes.** Design shared rules first, then implement and test solo, online host, online guest, and local split-screen where applicable. Preserve host authority, validate bounded client inputs, never trust client rewards, and cover disconnect/reset/cancellation/replay behavior. A solo-only implementation is not complete; explicitly document remaining parity gaps and do not mark them verified until regression and real multiplayer playtests pass. Editor-only tools may remain local; published content must work in both modes.
+
 - The playable project is Godot 4; CI uses Godot **4.6.3** and `project.godot` requests GL Compatibility, with fixed **120 Hz physics ticks**. Validate the exact environment; do not assume every test runs on a local install.
 - `scripts/vehicle/vehicle_controller.gd` owns the actual vehicle physics; race AI writes normalized commands. Preserve handling, unit conversions, save files, rebinding, wheel layers, collision rules and driving feel unless the task explicitly changes them.
 - Do not replace the real Morrow Coast world with Atlas Coast sample content or bypass the map author's explicit rebake pipeline.

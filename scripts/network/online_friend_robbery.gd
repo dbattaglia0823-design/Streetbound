@@ -2,6 +2,8 @@ extends Node2D
 ## Host-authoritative opt-in cooperative driving contract. One getaway driver
 ## (host) and 1-3 support drivers; existing shared police has one target.
 const Rules = preload("res://scripts/world/driving_contract_rules.gd")
+const RobberyPopup = preload("res://scripts/robbery/robbery_popup.gd")
+const RobberySession = preload("res://scripts/robbery/robbery_session.gd")
 const PPM := 20.0
 const RALLY_RADIUS_M := 28.0
 const READY_RADIUS_M := 24.0
@@ -19,6 +21,10 @@ var tier := ""
 var risk := "standard"
 var seconds_left := 0.0
 var progress := 0.0
+var loot_fraction := 0.0
+var robbery_popup: CanvasLayer
+var host_input_locked:=false
+var prior_external_input:=false
 var message := ""
 var consent_id := 0
 var police_started := false
@@ -97,7 +103,7 @@ func _button(parent: Control, label: String, action: Callable) -> Button:
 	return button
 
 func busy() -> bool:
-	return state in ["lobby","pickup","delivery"]
+	return state in ["lobby","pickup","minigame","delivery"]
 
 func _car(id: int) -> VehicleController2D:
 	return network.get("local_vehicle") as VehicleController2D if id==int(session.own_id()) else network.get("peer_cars").get(id) as VehicleController2D
@@ -157,6 +163,7 @@ func _host_action() -> void:
 	state = "lobby"
 	seconds_left = 90.0
 	progress = 0.0
+	loot_fraction = 0.0
 	_last_routed_stage = ""
 	message = "Friends must park nearby and explicitly join."
 	_publish()
@@ -238,7 +245,7 @@ func _start() -> void:
 	_publish()
 
 func _reset_detected(_id: int) -> void:
-	if state in ["pickup","delivery"]:
+	if state in ["pickup","minigame","delivery"]:
 		_finish(false,"PARTICIPANT RESET")
 
 func _clear_callbacks() -> void:
@@ -261,6 +268,7 @@ func _peer_lost(id: int) -> void:
 		_finish(false,"PARTICIPANT DISCONNECTED")
 
 func _session_closed(_reason: String) -> void:
+	_close_minigame()
 	if is_instance_valid(network.get("local_vehicle")):
 		network.local_vehicle.clear_mission_payload()
 	_clear_callbacks()
@@ -289,7 +297,7 @@ func _physics_process(dt: float) -> void:
 			_finish(false,"LOBBY EXPIRED")
 		return
 	for id in participants:
-		if not _connected(int(id)) or str(participants[id].car_id)!=_car_id(int(id)) or _car(int(id)).damage_drive_fraction<=0.0:
+		if not _connected(int(id)) or str(participants[id].car_id)!=_car_id(int(id)) or _car(int(id)).damage_drive_fraction<=0.0 or _car(int(id)).fuel_drive_fraction<=0.0:
 			_finish(false,"PARTICIPANT UNAVAILABLE")
 			return
 	seconds_left -= dt
@@ -302,24 +310,75 @@ func _physics_process(dt: float) -> void:
 			_finish(false,"POLICE BUSY")
 			return
 		if _all_near(_marker(str(offer.robbery_marker_id)),RALLY_RADIUS_M):
-			progress += dt
-		else:
-			progress = 0.0
-		if progress>=Rules.configured_robbery_hold(offer):
-			var payload := Rules.robbery_payload(offer)
-			if not _car(1).load_mission_payload(payload.x,float(payload.y)) or not network.call("_start_verified_police_pursuit",1,Rules.configured_wanted("robbery",offer)):
-				_finish(false,"HANDOFF FAILED")
-				return
-			police_started = true
-			state = "delivery"
-			message = "Host carries crew/cargo. All drivers reach drop-off after escape."
-			_publish()
+			_open_minigame(offer)
+	elif state=="minigame":
+		if not _police_clear() or not _near(_car(1),_marker(str(offer.robbery_marker_id)),RALLY_RADIUS_M):
+			_finish(false,"ROBBERY INTERRUPTED")
 	elif escaped and _police_clear() and _all_near(_marker(str(offer.destination_marker_id)),RALLY_RADIUS_M):
 		_finish(true,"TEAM DELIVERY COMPLETE")
+
+## The host plays the same deterministic solo minigame; support drivers
+## remain in the shared world. No guest RPC can submit loot or pause the host.
+func _open_minigame(offer: Dictionary) -> void:
+	if not session.hosting or state!="pickup" or is_instance_valid(robbery_popup):return
+	var car:=_car(1)
+	if not is_instance_valid(car) or not RobberySession.supports(offer):
+		_finish(false,"MINIGAME UNAVAILABLE")
+		return
+	prior_external_input=car.external_input
+	host_input_locked=true
+	car.external_input=true
+	car.command=Vector4(0.0,0.0,0.0,1.0)
+	car.nitrous_requested=false
+	state="minigame"
+	var popup: CanvasLayer=RobberyPopup.new()
+	robbery_popup=popup
+	add_child(popup)
+	popup.connect("finished",Callable(self,"_minigame_finished"))
+	if not bool(popup.call("start",offer,int(Rules.configured_reward("robbery",offer).cash),hash(str(session.reward_session_id)+":"+str(job_id)),1.0,str(_marker(str(offer.robbery_marker_id)).get("name","Robbery")),false)):
+		_finish(false,"MINIGAME UNAVAILABLE")
+		return
+	message="Host collecting loot / support drivers stay ready."
+	_publish()
+
+func _close_minigame() -> void:
+	if is_instance_valid(robbery_popup):
+		robbery_popup.call("cancel")
+	robbery_popup=null
+	if host_input_locked:
+		host_input_locked=false
+		var car:=_car(1) if is_instance_valid(session) and is_instance_valid(network) else null
+		if is_instance_valid(car):
+			car.command=Vector4.ZERO
+			car.nitrous_requested=false
+			car.external_input=prior_external_input
+
+func _minigame_finished(fraction: float,_elapsed: float) -> void:
+	if not session.hosting or state!="minigame":return
+	# The modal releases itself. The mission clock has already advanced in physics.
+	robbery_popup=null
+	_close_minigame()
+	if not is_finite(fraction) or fraction<=0.0 or fraction>1.0 or seconds_left<=0.0:
+		_finish(false,"ROBBERY FAILED / NO LOOT OR TIME")
+		return
+	var offer:=_offer()
+	if not _police_clear() or not _near(_car(1),_marker(str(offer.robbery_marker_id)),RALLY_RADIUS_M):
+		_finish(false,"ROBBERY INTERRUPTED")
+		return
+	var payload:=Rules.robbery_payload(offer)
+	if not _car(1).load_mission_payload(payload.x,float(payload.y)) or not network.call("_start_verified_police_pursuit",1,Rules.configured_wanted("robbery",offer)):
+		_finish(false,"HANDOFF FAILED")
+		return
+	loot_fraction=fraction
+	police_started=true
+	state="delivery"
+	message="Loot %d%% / all drivers reach drop-off after escape."%roundi(fraction*100.0)
+	_publish()
 
 func _finish(success: bool, reason: String) -> void:
 	if not busy():
 		return
+	_close_minigame()
 	state = "results" if success else "aborted"
 	result_until_ms = Time.get_ticks_msec()+5000
 	message = reason
@@ -333,7 +392,7 @@ func _finish(success: bool, reason: String) -> void:
 func _publish() -> void:
 	if not session.hosting:
 		return
-	var payload := {"id":job_id,"state":state,"tier":tier,"risk":risk,"participants":participants.duplicate(true),"seconds":maxf(0.0,seconds_left),"progress":progress,"message":message}
+	var payload := {"id":job_id,"state":state,"tier":tier,"risk":risk,"participants":participants.duplicate(true),"seconds":maxf(0.0,seconds_left),"progress":progress,"loot_fraction":loot_fraction,"message":message}
 	if multiplayer.has_multiplayer_peer():
 		_receive.rpc(payload)
 	_apply(payload)
@@ -349,7 +408,10 @@ func _apply(payload: Dictionary) -> void:
 	var next_tier := str(payload.get("tier",""))
 	var next_risk := str(payload.get("risk",""))
 	var roster: Variant = payload.get("participants",{})
-	if next_id<job_id or next_id<1 or next_state not in ["lobby","pickup","delivery","results","aborted"] or next_tier not in offers or next_risk not in Rules.ROBBERY_RISKS or not roster is Dictionary or roster.size()>4:
+	var raw_fraction: Variant=payload.get("loot_fraction",0.0)
+	if not (raw_fraction is float or raw_fraction is int) or not is_finite(float(raw_fraction)) or float(raw_fraction)<0.0 or float(raw_fraction)>1.0:return
+	if next_state=="results" and float(raw_fraction)<=0.0:return
+	if next_id<job_id or next_id<1 or next_state not in ["lobby","pickup","minigame","delivery","results","aborted"] or next_tier not in offers or next_risk not in Rules.ROBBERY_RISKS or not roster is Dictionary or roster.size()>4:
 		return
 	if next_id!=job_id:
 		_last_routed_stage = ""
@@ -362,6 +424,7 @@ func _apply(payload: Dictionary) -> void:
 	participants = roster.duplicate(true)
 	seconds_left = float(payload.get("seconds",0))
 	progress = float(payload.get("progress",0))
+	loot_fraction=float(raw_fraction)
 	message = str(payload.get("message","")).left(200)
 	var me := int(session.own_id())
 	if state=="aborted":
@@ -371,7 +434,7 @@ func _apply(payload: Dictionary) -> void:
 			_last_routed_stage = state
 			_route_local()
 		if state=="results" and participants.size()>=2 and participants[me] is Dictionary:
-			var receipt := economy.record_coop_robbery(str(session.reward_session_id),job_id,tier,risk,participants.size(),str(participants[me].get("car_id","")))
+			var receipt := economy.record_coop_robbery(str(session.reward_session_id),job_id,tier,risk,participants.size(),str(participants[me].get("car_id","")),loot_fraction)
 			if str(receipt.result)=="completed":
 				message += " / +"+VehicleOwnership.dollars(int(receipt.cash))+" / +%d REP" % int(receipt.underground_rep)
 				consent_id = 0
@@ -407,7 +470,7 @@ func _refresh() -> void:
 	panel.visible = nearby or state=="lobby" or (busy() and participants.has(me)) or (state in ["results","aborted"] and participants.has(me) and Time.get_ticks_msec()<result_until_ms)
 	tier_picker.visible = session.hosting and not busy()
 	risk_picker.visible = tier_picker.visible
-	host_button.visible = session.hosting and state not in ["pickup","delivery"]
+	host_button.visible = session.hosting and state not in ["pickup","minigame","delivery"]
 	host_button.text = "START TEAM ROBBERY" if state=="lobby" else "OFFER CO-OP"
 	host_button.disabled = not nearby or _race_busy() or (state=="lobby" and participants.size()<2)
 	join_button.visible = not session.hosting and state=="lobby"
@@ -422,11 +485,14 @@ func _refresh() -> void:
 	if busy():
 		detail = "%s / %d DRIVERS / %ds LEFT" % [state.to_upper(),participants.size(),ceili(seconds_left)]
 		if state=="pickup":
-			detail += " / %.1f of %.0fs" % [progress,Rules.configured_robbery_hold(offer)]
+			detail += " / STOP AT PICKUP"
+		elif state=="minigame":
+			detail += " / HOST COLLECTING LOOT"
 		if participants.size()>=2:
-			detail += " / "+VehicleOwnership.dollars(floori(float(Rules.configured_reward("robbery",offer).cash)/float(participants.size())))+" EACH"
+			detail += " / "+VehicleOwnership.dollars(floori(float(Rules.configured_reward("robbery",offer).cash)/float(participants.size())*(loot_fraction if state=="delivery" else 1.0)))+" EACH"
 	var feedback := message if busy() or Time.get_ticks_msec()<result_until_ms or state=="idle" else ""
 	status.text = title+"\n"+detail+("\n"+feedback if not feedback.is_empty() else "")
 
 func _exit_tree() -> void:
+	_close_minigame()
 	_clear_callbacks()

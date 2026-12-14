@@ -16,7 +16,7 @@ func check(label: String, passed: bool) -> void:
 		failures.append(label)
 
 func _run() -> void:
-	check("cooperative_robberies_require_protocol_v12",Session.PROTOCOL_VERSION==12)
+	check("interactive_cooperative_robberies_require_protocol_v13",Session.PROTOCOL_VERSION==13)
 	check("unrecognized_race_types_or_places_never_pay",
 		Rewards.payouts("forged",1).is_empty() and
 		Rewards.payouts("street",0).is_empty() and
@@ -38,6 +38,11 @@ func _run() -> void:
 	check("coop_duplicate_receipt_denied",robbery_economy.record_coop_robbery(session_id,1,"bank","standard",2,Ownership.STARTER_ID).result=="invalid_or_duplicate" and robbery_economy.balance==initial_cash+87500)
 	var four_way := robbery_economy.record_coop_robbery(session_id,2,"bank","maximum",4,Ownership.STARTER_ID)
 	check("coop_maximum_reward_is_bounded_and_split",four_way.result=="completed" and int(four_way.cash)==62500)
+	var partial := robbery_economy.record_coop_robbery(session_id,3,"bank","standard",2,Ownership.STARTER_ID,0.5)
+	check("coop_partial_loot_splits_cash",partial.result=="completed" and int(partial.cash)==43750)
+	var unchanged:=robbery_economy.balance
+	check("coop_invalid_loot_cannot_pay",robbery_economy.record_coop_robbery(session_id,4,"bank","standard",2,Ownership.STARTER_ID,0.0).result=="invalid_reward" and robbery_economy.record_coop_robbery(session_id,4,"bank","standard",2,Ownership.STARTER_ID,1.01).result=="invalid_reward" and robbery_economy.balance==unchanged)
+	check("coop_partial_receipt_cannot_replay",robbery_economy.record_coop_robbery(session_id,3,"bank","standard",2,Ownership.STARTER_ID,1.0).result=="invalid_or_duplicate")
 	check("winner_part_drop_guaranteed_and_invalid_placements_rejected",
 		Rewards.part_roll(session_id,2,"audi-rs3",1) and
 		not Rewards.part_roll(session_id,2,"audi-rs3",5))

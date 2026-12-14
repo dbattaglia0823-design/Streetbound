@@ -14,6 +14,7 @@ var content: VBoxContainer
 var bag_items: FlowContainer
 var previous_pause:=false
 var owns_pause:=false
+var modal_active:=false
 var refresh_pending:=false
 var title_text: String
 
@@ -50,14 +51,15 @@ class GlassVisual extends Control:
 		if broken:
 			draw_rect(Rect2(Vector2(12,12),size-Vector2(24,24)),Color("#131c22"),false,3)
 
-func start(offer: Dictionary,maximum_cash: int,seed_value: int,crew_factor: float,location: String) -> bool:
+func start(offer: Dictionary,maximum_cash: int,seed_value: int,crew_factor: float,location: String,pause_world: bool=true) -> bool:
 	if not session.begin(offer,maximum_cash,seed_value,crew_factor):return false
 	title_text=location
 	layer=30
 	process_mode=Node.PROCESS_MODE_ALWAYS
 	previous_pause=get_tree().paused
-	owns_pause=true
-	get_tree().paused=true
+	modal_active=true
+	owns_pause=pause_world
+	if pause_world:get_tree().paused=true
 	_build()
 	return true
 
@@ -208,13 +210,13 @@ func _update_readout() -> void:
 	bag_label.text="LOOT BAG  /  %d of %d slots"%[session.used(),session.capacity]
 
 func _process(dt: float) -> void:
-	if not owns_pause or session.ended:return
+	if not modal_active or session.ended:return
 	if session.tick(dt):
 		_finish();return
 	_update_readout()
 
 func _input(event: InputEvent) -> void:
-	if owns_pause and event is InputEventKey and event.pressed and not event.echo and event.keycode==KEY_ESCAPE:
+	if modal_active and event is InputEventKey and event.pressed and not event.echo and event.keycode==KEY_ESCAPE:
 		get_viewport().set_input_as_handled()
 		_finish()
 
@@ -232,6 +234,7 @@ func cancel() -> void:
 	queue_free()
 
 func _release_pause() -> void:
+	modal_active=false
 	if owns_pause:
 		owns_pause=false
 		if is_inside_tree():get_tree().paused=previous_pause

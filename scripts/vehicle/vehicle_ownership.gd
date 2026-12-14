@@ -846,13 +846,15 @@ func record_multiplayer_race(session_id: String, race_id: int, place: int,
 ## A map marker cannot alter payouts or claim a run twice.
 ## Called only for a host-confirmed participant by the online robbery director.
 ## Recompute bounded rewards locally; never accept arbitrary cash from RPCs.
-func record_coop_robbery(session_id: String, job_id: int, tier: String, risk: String, team_size: int, car_id: String) -> Dictionary:
+func record_coop_robbery(session_id: String, job_id: int, tier: String, risk: String, team_size: int, car_id: String, loot_fraction: float=1.0) -> Dictionary:
+	if not is_finite(loot_fraction) or loot_fraction<=0.0 or loot_fraction>1.0:
+		return {"result":"invalid_reward"}
 	if not _valid_multiplayer_session_id(session_id) or job_id<1 or job_id>1000000000 or team_size<2 or team_size>4 or car_id!=active_id or not owns(car_id):
 		return {"result":"invalid"}
 	var offer := DrivingContracts.with_robbery_risk(DrivingContracts.make_robbery_offer(tier,"marker-campaign-robbery-"+tier,"marker-campaign-robbery-dropoff"),risk)
 	if offer.is_empty():
 		return {"result":"invalid"}
-	return record_driving_contract("coop-"+session_id+"-"+str(job_id),"morrow-coast::coop_"+tier,"robbery",offer,[],team_size)
+	return record_driving_contract("coop-"+session_id+"-"+str(job_id),"morrow-coast::coop_"+tier,"robbery",offer,[],team_size,loot_fraction)
 
 func record_driving_contract(run_id: String, event_key: String, kind: String, offer: Dictionary = {}, crew_ids: Array = [], team_size: int = 1, loot_fraction: float = 1.0) -> Dictionary:
 	if not is_finite(loot_fraction) or loot_fraction<=0.0 or loot_fraction>1.0 or (kind!="robbery" and loot_fraction!=1.0):

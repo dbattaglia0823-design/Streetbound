@@ -48,5 +48,14 @@ func run() -> void:
 	popup.cancel()
 	check("cancel restores pause state",not paused)
 	await process_frame
+	var shared_popup=RobberyPopup.new()
+	root.add_child(shared_popup)
+	check("online modal does not pause world",shared_popup.start({"robbery_tier":"warehouse"},10000,42,1.0,"Online",false) and not paused)
+	var prior: float=shared_popup.session.remaining
+	shared_popup._process(0.25)
+	check("online modal timer runs",shared_popup.session.remaining<prior and not paused)
+	shared_popup.cancel()
+	check("online cancellation leaves world unpaused",not paused)
+	await process_frame
 	print("ROBBERY MINIGAMES: ", "PASS" if failures==0 else str(failures))
 	quit(0 if failures==0 else 1)
