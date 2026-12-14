@@ -20,7 +20,7 @@ func make_texture(canvas_size: Vector2i, opaque_area: Rect2i) -> ImageTexture:
 
 func inset_point(bounds: Rect2, uv: Vector2, track_scale: float) -> Vector2:
 	var point := bounds.position + bounds.size * uv
-	point.x = bounds.get_center().x + (point.x - bounds.get_center().x) * track_scale
+	point.x = bounds.get_center().x + (point.x - bounds.get_center().x) * track_scale * 0.95
 	return point
 
 
@@ -182,7 +182,7 @@ func run() -> void:
 	var exact: VehicleAppearanceProfile = compact.duplicate(true)
 	exact.exact_wheel_anchors=true
 	rig.apply_appearance(exact)
-	check("calibrated_hubs_are_not_inset_twice",fl.position.distance_to(rig.visible_bounds.position+rig.visible_bounds.size*exact.front_left_uv)<.01 and rr.position.distance_to(rig.visible_bounds.position+rig.visible_bounds.size*exact.rear_right_uv)<.01)
+	check("calibrated_hubs_receive_only_global_inset",fl.position.distance_to(inset_point(rig.visible_bounds, exact.front_left_uv, 1.0))<.01 and rr.position.distance_to(inset_point(rig.visible_bounds, exact.rear_right_uv, 1.0))<.01)
 	# Real repaired assets must still use the catalog, not a test-only rig.
 	for id: String in ["alfa-romeo-33-stradale", "bentley-bacalar", "hennessey-venom-gt", "honda-civic-type-r", "infiniti-g35", "rolls-royce-spectre"]:
 		var entry := Catalog.find_by_id(id)
