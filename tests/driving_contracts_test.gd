@@ -358,19 +358,25 @@ func run() -> void:
 	staged.set("started_car_id",str(economy.active_id))
 	vehicle.position=Vector2(robbery_site.x,robbery_site.y)*20.0
 	vehicle.linear_velocity=Vector2.ZERO
+	root.add_child(staged)
 	var balance_before_robbery:int=economy.balance
-	staged.call("_physics_process",3.0)
-	check("waiting_for_offscreen_crew_has_no_payout",economy.balance==balance_before_robbery
-		and str(staged.get("stage"))=="robbery")
-	staged.call("_physics_process",5.0)
-	check("robbery_handoff_triggers_police",str(staged.get("stage"))=="delivery"
+	staged.call("_physics_process",0.01)
+	var legacy_popup=staged.get("robbery_popup")
+	check("authored_robbery_opens_minigame_without_payout",is_instance_valid(legacy_popup) and economy.balance==balance_before_robbery and str(staged.get("stage"))=="minigame")
+	var legacy_earned:=0
+	if is_instance_valid(legacy_popup):
+		while legacy_popup.session.stations[0].hits>0:legacy_popup.session.interact()
+		legacy_popup.session.collect(str(legacy_popup.session.stations[0].items[0].id))
+		legacy_earned=legacy_popup.session.cash()
+		legacy_popup.call("_finish")
+	check("robbery_handoff_triggers_police",legacy_earned>0 and str(staged.get("stage"))=="delivery"
 		and int(test_officer.get("wanted_level"))==3)
 	vehicle.position=Vector2(contact_dropoff.x,contact_dropoff.y)*20.0
 	staged.call("_physics_process",0.02)
 	check("police_chase_blocks_robbery_payout",economy.balance==balance_before_robbery)
 	test_officer.set("wanted_level",0)
 	staged.call("_physics_process",0.02)
-	check("evade_and_dropoff_completes_robbery",economy.balance==balance_before_robbery+4000
+	check("evade_and_dropoff_completes_robbery",economy.balance==balance_before_robbery+legacy_earned
 		and (staged.get("active") as Dictionary).is_empty())
 	# Exercise a real in-game stage transition with a selected maximum mode.
 	vehicle.config.seating_capacity=5
@@ -389,7 +395,6 @@ func run() -> void:
 	var before_risk: int = economy.balance
 	check("payload_capacity_required_for_maximum", Contracts.robbery_payload(maximum)==Vector2i(2,162) and Contracts.capacity_reason(maximum,2,300)!="" and Contracts.capacity_reason(maximum,5,100)!="" and Contracts.capacity_reason(maximum,5,300)=="")
 	check("no_payload_before_handoff", vehicle.mission_payload_mass_kg()==0.0)
-	root.add_child(staged)
 	vehicle.position += Vector2(1000,0)
 	staged.call("_physics_process",0.01)
 	check("away_from_target_does_not_open_minigame",str(staged.get("stage"))=="robbery")

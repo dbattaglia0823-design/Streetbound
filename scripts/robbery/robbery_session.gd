@@ -1,6 +1,8 @@
 extends RefCounted
 ## Pure, deterministic minigame state. No access to the economy or world.
 const PROFILES = {
+	"generic":{"seconds":30.0,"capacity":12,"stations":["Collection A","Collection B","Collection C"],"gate":"display","tool":"Interact","items":[["Valuable bundle",7,2,"box"],["Cash bundle",6,1,"cash"],["Collectible",8,3,"diamond"]]},
+	"warehouse":{"seconds":45.0,"capacity":18,"stations":["Cargo A","Cargo B","Cargo C","Cargo D"],"gate":"display","tool":"Interact","items":[["Cargo crate",12,5,"box"],["Small package",6,2,"box"],["Valuable bundle",9,3,"box"],["Collectible",4,1,"diamond"]]},
 	"jewelry":{"seconds":35.0,"capacity":12,"stations":["Diamond display","Watch display","Gold display","Luxury collection"],"gate":"glass","tool":"Hammer","items":[["Diamond ring",8,1,"diamond"],["Gold necklace",6,2,"necklace"],["Luxury watch",9,2,"watch"],["Gemstone",5,1,"diamond"]]},
 	"convenience":{"seconds":20.0,"capacity":10,"stations":["Checkout A","Checkout B","Counter display"],"gate":"drawer","tool":"Interact","items":[["Cash bundle",6,1,"cash"],["Cash roll",3,1,"cash"],["Collectible pack",4,2,"box"]]},
 	"pawn":{"seconds":35.0,"capacity":15,"stations":["Front display","Collectibles","Electronics","Premium display"],"gate":"display","tool":"Interact","items":[["Vintage watch",8,2,"watch"],["Camera",6,3,"box"],["Gold chain",7,1,"necklace"],["Console",9,5,"box"],["Collectible",5,2,"diamond"]]},
@@ -23,17 +25,23 @@ var unlocked:=false
 var ended:=false
 var rng:=RandomNumberGenerator.new()
 
+static func profile_key(offer: Dictionary) -> String:
+	var selected:=str(offer.get("robbery_tier",""))
+	if not selected.is_empty():
+		return selected if selected!="generic" and PROFILES.has(selected) else ""
+	return "generic" if str(offer.get("kind",offer.get("contract_kind","")))=="robbery" else ""
+
 static func supports(offer: Dictionary) -> bool:
-	return PROFILES.has(str(offer.get("robbery_tier","")))
+	return not profile_key(offer).is_empty()
 
 static func duration(offer: Dictionary, crew_factor: float=1.0) -> float:
-	var profile: Dictionary=PROFILES.get(str(offer.get("robbery_tier","")),{})
+	var profile: Dictionary=PROFILES.get(profile_key(offer),{})
 	var risk_factor:=float({"quick":0.8,"standard":1.0,"maximum":1.2}.get(str(offer.get("robbery_risk","standard")),1.0))
 	return clampf(float(profile.get("seconds",25.0))*risk_factor/clampf(crew_factor,0.65,1.0),8.0,90.0)
 
 func begin(offer: Dictionary, maximum_cash: int, seed_value: int, crew_factor: float=1.0) -> bool:
 	if not supports(offer) or maximum_cash<=0:return false
-	tier=str(offer.robbery_tier)
+	tier=profile_key(offer)
 	var profile: Dictionary=PROFILES[tier]
 	rng.seed=seed_value
 	stations.clear();bag.clear();circuit.clear();targets.clear()

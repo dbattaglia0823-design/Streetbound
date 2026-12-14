@@ -342,3 +342,8 @@ The player collision event now identifies the exact struck patrol, in addition t
 
 ### Police local pursuit driving
 Police-only driver mode uses continuous route updates without rearming reaction time, shorter lookahead, heading-dependent speed, braking near the destination and bounded physical reverse recovery. On the same elevation, a short three-ray car-width clearance check permits pursuit of an observed off-road target; blocked routes fall back to the directed road network without discarding a usable previous route. Search still uses the last sighting, never the hidden player location. Standard race drivers retain their existing behavior. Tests cover steering commands, replan continuity, clearance and elevation. Live chase performance and CI remain pending.
+
+
+## Interactive robbery contracts — current implementation
+
+Solo robbery contracts use the timed loot minigame for all five stock tiers, including warehouse, and a generic collection profile for legacy authored robberies without a tier. Authored rewards, heat, progression, repeatability and IDs are unchanged; collected loot determines the cash fraction and payment still requires an escape and drop-off. Courier, smuggling and getaway jobs are unchanged. Co-op uses its existing host-authoritative timed pickup, not a shared minigame. Latest-head CI and live playtesting are required.

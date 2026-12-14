@@ -505,6 +505,7 @@ func _run() -> void:
 		session.undo() and session.doc.regions[-1].get("drawOrder")==-2 and
 		session.redo() and session.doc.regions[-1].get("drawOrder")==3 and
 		not session.set_prop_draw_order(native_region,11) and session.set_prop_draw_order(native_region,0) and
+		session.doc.regions[-1].get("drawOrder")==0 and session.set_prop_draw_order(native_region,-1) and
 		not session.doc.regions[-1].has("drawOrder"))
 	session.discard_changes()
 	var vertex_region:=session.add_region(corners)
@@ -561,7 +562,7 @@ func _run() -> void:
 	editor._refresh_authoring()
 	check("draw_order_control_enables_for_terrain",
 		editor.inspector_draw_order.editable and
-		int(editor.inspector_draw_order.value)==int(terrain_source.get("drawOrder",0)))
+		int(editor.inspector_draw_order.value)==int(terrain_source.get("drawOrder",-1)))
 	editor.source_id=""
 	editor._refresh_authoring()
 	editor._fit_map()

@@ -306,6 +306,8 @@ func try_start(source: Dictionary, authored_offer: Dictionary = {}, crew_ids: Ar
 	destination = target.duplicate(true)
 	robbery_target = robbery.duplicate(true)
 	offer_settings = authored_offer.duplicate(true)
+	# Legacy direct markers lack an offer kind; preserve their reward fields.
+	if kind=="robbery":offer_settings["kind"]="robbery"
 	mission_crew = crew_ids.duplicate()
 	stage = "robbery" if kind == "robbery" else "delivery"
 	loot_fraction=1.0

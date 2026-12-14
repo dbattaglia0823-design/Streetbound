@@ -8,9 +8,11 @@ func check(label: String,ok: bool) -> void:
 func _initialize() -> void:
 	call_deferred("run")
 func run() -> void:
-	for tier in ["jewelry","convenience","pawn","bank"]:
+	check("ordinary contracts do not use minigames",not Session.supports({"kind":"courier"}) and not Session.supports({"kind":"getaway"}))
+	check("unknown tier is rejected",not Session.supports({"kind":"robbery","robbery_tier":"invalid"}))
+	for tier in ["jewelry","convenience","pawn","bank","warehouse","generic"]:
 		var s=Session.new()
-		check(tier+" begins",s.begin({"robbery_tier":tier},10000,42))
+		check(tier+" begins",s.begin({"kind":"robbery"} if tier=="generic" else {"robbery_tier":tier},10000,42))
 		check(tier+" starts empty",s.cash()==0 and s.used()==0 and s.max_points>0)
 		if tier=="bank":
 			check("bank locked before puzzle",not s.navigate(1) and not s.collect("0:0"))

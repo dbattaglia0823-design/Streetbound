@@ -97,7 +97,9 @@ func _refresh_reflections(focus: Vector2) -> void:
 	for item in candidates:
 		if not item is Node2D or not is_instance_valid(item) or seen.has(item.get_instance_id()):continue
 		seen[item.get_instance_id()]=true
-		if not item.is_visible_in_tree() or int(item.get("road_layer"))!=0 or item.global_position.distance_squared_to(focus)>REFLECTION_RADIUS*REFLECTION_RADIUS:continue
+		# Some group members are visual proxies without road-layer metadata.
+		var road_layer: Variant=item.get("road_layer")
+		if not item.is_visible_in_tree() or road_layer==null or int(road_layer)!=0 or item.global_position.distance_squared_to(focus)>REFLECTION_RADIUS*REFLECTION_RADIUS:continue
 		nearby.append(item)
 	nearby.sort_custom(func(a: Node2D,b: Node2D)->bool:return a.global_position.distance_squared_to(focus)<b.global_position.distance_squared_to(focus))
 	for i in mini(MAX_REFLECTION_CARS,nearby.size()):
