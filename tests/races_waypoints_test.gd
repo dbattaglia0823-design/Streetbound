@@ -160,6 +160,16 @@ func run() -> void:
 	map._select_race(game.extra_races[1])
 	check("atlas_race_selection_routes_to_actual_start",gps.active and gps.destination_name==game.extra_races[1].race_title and gps.destination_m==game.extra_races[1].start_m)
 	check("race_markers_exist_on_atlas_and_minimap",map.full_view.activity_overlay.races.size()==7 and map.mini_view.activity_overlay.races.size()==7)
+	map._refresh_atlas()
+	map.atlas_category.select(1)
+	map._filter_atlas()
+	check("atlas_race_filter_displays_only_races",not map.full_view.activity_overlay.atlas_entries.is_empty() and map.full_view.activity_overlay.atlas_entries.all(func(row: Dictionary)->bool:return row.category=="Races"))
+	map.atlas_search.text="zz-no-matching-destination"
+	map._filter_atlas()
+	check("atlas_search_filters_pins_and_list",map.full_view.activity_overlay.atlas_entries.is_empty())
+	map.atlas_search.text=""
+	map.atlas_category.select(0)
+	map._filter_atlas()
 	var view: Control=map.full_view
 	var old_target: Vector2=gps.destination_m
 	view._gui_input(mouse(Vector2(400,300),true))

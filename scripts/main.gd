@@ -279,6 +279,7 @@ func _ready() -> void:
 		world_hud.set_script(WorldHudScript)
 		world_hud.world = ground
 		world_hud.vehicle = vehicle
+		world_hud.economy=vehicle_ownership
 		# Solo event menus must not start locally timed/rewarded races
 		# during a shared player-hosted friend session.
 		if not online_session.active:
@@ -353,6 +354,7 @@ func _ready() -> void:
 					authored_map_markers.races.append(builtin_race)
 		add_child(authored_map_markers)
 		selector.marker_source=authored_map_markers
+		if is_instance_valid(world_hud_ref):world_hud_ref.marker_source=authored_map_markers
 	# Single-player only: host-authoritative multiplayer damage/police requires
 	# its own synchronized state and is excluded from this first vertical slice.
 	if not proving_ground and not online_session.active:

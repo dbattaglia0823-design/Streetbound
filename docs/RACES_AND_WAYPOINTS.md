@@ -41,3 +41,8 @@ graph, so saved road edits generate updated event routes on the next world load.
 ## Compact free-roam HUD
 
 The mini map is now a 244px map inside a 4px border (252px overall); circular and square modes still share the same isolated render viewport and preserve player, route, enemy and activity markers. District, street, scale and waypoint captions are removed from the minimap, while full atlas controls/details remain. Progression is shown in the pause dashboard, not a separate driving overlay. The bottom-left cluster uses live condition-service HP and fuel/EV charge in a 42px strip; the strip is omitted where solo resources are unavailable. Police and contract cards stack only when relevant; contract result feedback fades after its existing notice timer, service hints are contextual. Online wanted UI is target-specific. No physics or reward rules changed. CI and visual review pending.
+
+
+### Searchable career atlas
+
+The full atlas includes category, status and name filters, plus colored selectable pins for races, contact offers, garages, services, travel and places. Clicking a row or filtered pin uses the real road GPS with the authored road layer; unlocked and completed states derive from career rules, while online authored entries are navigation/local-career previews rather than host admission guarantees. Hover a row for authored rewards, difficulty, heat, price and requirements where applicable. Baked background POI graphics and minimap behavior remain unchanged. Multiple offers sharing one contact may overlap on the map; the individual list rows remain selectable. Added focused atlas filtering tests; CI and visual verification pending.

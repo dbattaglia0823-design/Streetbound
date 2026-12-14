@@ -5,6 +5,8 @@ var map_view: Control
 var waypoints: Node
 var races: Array[Node2D]=[]
 var contacts: Array[Dictionary]=[]
+var atlas_mode:=false
+var atlas_entries: Array[Dictionary]=[]
 var on_map:=true
 var _clock:=0.0
 
@@ -36,6 +38,30 @@ func contact_at(local_point: Vector2) -> Dictionary:
 			result=marker
 	return result
 
+func atlas_entry_at(local_point: Vector2) -> Dictionary:
+	var best: Dictionary={}
+	var distance:=18.0
+	for entry in atlas_entries:
+		var gap:=mapped(entry.point).distance_to(local_point)
+		if gap<distance:distance=gap;best=entry
+	return best
+
+func _draw_atlas(clip: Rect2,density: float) -> void:
+	for entry in atlas_entries:
+		var point:=mapped(entry.point)
+		if not clip.has_point(point):continue
+		var color: Color={"Races":Color("#4edee4"),"Contracts":Color("#dbaa59"),"Garages":Color("#79c4a2"),"Services":Color("#b29ce6"),"Travel":Color("#8eb7ee"),"Places":Color("#c9d7b4")}.get(entry.category,Color.WHITE)
+		if entry.state=="locked":color=Color("#9b9185")
+		if entry.state=="completed":color=Color("#9bd49d")
+		var code: String={"Races":"R","Contracts":"C","Garages":"G","Services":"S","Travel":"T","Places":"P"}.get(entry.category,"?")
+		draw_circle(point,11.0*density,Color("#263332"))
+		draw_circle(point,9.0*density,color)
+		draw_string(ThemeDB.fallback_font,point+Vector2(-4,4)*density,code,HORIZONTAL_ALIGNMENT_LEFT,-1,roundi(12*density),Color("#172528"))
+		# Keep overview uncluttered; labels become visible on zoom.
+		if map_view.pixels_per_m>map_view.fit_scale*2.5:
+			draw_string_outline(ThemeDB.fallback_font,point+Vector2(12,3)*density,str(entry.title),HORIZONTAL_ALIGNMENT_LEFT,-1,roundi(11*density),3,Color("#172528"))
+			draw_string(ThemeDB.fallback_font,point+Vector2(12,3)*density,str(entry.title),HORIZONTAL_ALIGNMENT_LEFT,-1,roundi(11*density),color)
+
 func _draw() -> void:
 	if not is_instance_valid(waypoints):return
 	var nav: RefCounted=waypoints.navigation
@@ -59,42 +85,44 @@ func _draw() -> void:
 			var a:=mapped(points[i-1]);var b:=mapped(points[i])
 			if not clip.has_point(a) and not clip.has_point(b) and not Rect2(a,b-a).abs().intersects(clip):continue
 			draw_line(a,b,Color("443522"),5.5*density,true);draw_line(a,b,GPS_COLOR,3*density,true)
-	for marker in contacts:
-		var contact_point:=mapped(Vector2(float(marker.x),float(marker.y)))
-		if not clip.has_point(contact_point):
-			continue
-		var glyph_size: float=(5.5 if map_view.miniature else 9.0)*density
-		draw_circle(contact_point,glyph_size+2.0*density,Color("262d2b"))
-		draw_circle(contact_point,glyph_size,Color("dbaa59"))
-		draw_circle(contact_point+Vector2(0,-2)*density,2.2*density,Color("283035"))
-		draw_rect(Rect2(contact_point+Vector2(-3,1)*density,Vector2(6,4)*density),Color("283035"))
-		if not map_view.miniature:
-			var font:=ThemeDB.fallback_font
-			var font_size:=maxi(1,roundi(11.0*density))
-			draw_string(font,contact_point+Vector2(13,3)*density,
-				str(marker.get("name","Contact")),HORIZONTAL_ALIGNMENT_LEFT,-1,
-				font_size,Color("f6d49b"))
-	for race in races:
-		if not is_instance_valid(race) or not bool(race.get("available")):continue
-		var p:=mapped(race.get("start_m"))
-		if not clip.has_point(p):continue
-		var radius: float=(6.0 if map_view.miniature else 10.0)*density
-		draw_circle(p,radius+2*density,Color("103c43"));draw_circle(p,radius,Color("4edee4"))
-		draw_line(p+Vector2(-3,4)*density,p+Vector2(-3,-5)*density,Color("15373c"),1.5*density,true)
-		for x in 3:
-			for y in 2:
-				if (x+y)%2==0:draw_rect(Rect2(p+Vector2(-2+x*2,-5+y*2)*density,Vector2(2,2)*density),Color("15373c"))
-		if not map_view.miniature:
-			var font:=ThemeDB.fallback_font
-			var title:=str(race.get("race_title"))
-			# Text must scale with the map source, not shrink when the
-			# high-resolution pause texture is downsampled to a card.
-			var font_size := maxi(1, roundi(12.0 * density))
-			var at:=p+Vector2(14,4)*density
-			draw_string_outline(font,at,title,HORIZONTAL_ALIGNMENT_LEFT,-1,
-				font_size,maxi(1,roundi(3.0*density)),Color("15373c"))
-			draw_string(font,at,title,HORIZONTAL_ALIGNMENT_LEFT,-1,
-				font_size,Color("eaffed"))
+	if atlas_mode:_draw_atlas(clip,density)
+	else:
+		for marker in contacts:
+			var contact_point:=mapped(Vector2(float(marker.x),float(marker.y)))
+			if not clip.has_point(contact_point):
+				continue
+			var glyph_size: float=(5.5 if map_view.miniature else 9.0)*density
+			draw_circle(contact_point,glyph_size+2.0*density,Color("262d2b"))
+			draw_circle(contact_point,glyph_size,Color("dbaa59"))
+			draw_circle(contact_point+Vector2(0,-2)*density,2.2*density,Color("283035"))
+			draw_rect(Rect2(contact_point+Vector2(-3,1)*density,Vector2(6,4)*density),Color("283035"))
+			if not map_view.miniature:
+				var font:=ThemeDB.fallback_font
+				var font_size:=maxi(1,roundi(11.0*density))
+				draw_string(font,contact_point+Vector2(13,3)*density,
+					str(marker.get("name","Contact")),HORIZONTAL_ALIGNMENT_LEFT,-1,
+					font_size,Color("f6d49b"))
+		for race in races:
+			if not is_instance_valid(race) or not bool(race.get("available")):continue
+			var p:=mapped(race.get("start_m"))
+			if not clip.has_point(p):continue
+			var radius: float=(6.0 if map_view.miniature else 10.0)*density
+			draw_circle(p,radius+2*density,Color("103c43"));draw_circle(p,radius,Color("4edee4"))
+			draw_line(p+Vector2(-3,4)*density,p+Vector2(-3,-5)*density,Color("15373c"),1.5*density,true)
+			for x in 3:
+				for y in 2:
+					if (x+y)%2==0:draw_rect(Rect2(p+Vector2(-2+x*2,-5+y*2)*density,Vector2(2,2)*density),Color("15373c"))
+			if not map_view.miniature:
+				var font:=ThemeDB.fallback_font
+				var title:=str(race.get("race_title"))
+				# Text must scale with the map source, not shrink when the
+				# high-resolution pause texture is downsampled to a card.
+				var font_size := maxi(1, roundi(12.0 * density))
+				var at:=p+Vector2(14,4)*density
+				draw_string_outline(font,at,title,HORIZONTAL_ALIGNMENT_LEFT,-1,
+					font_size,maxi(1,roundi(3.0*density)),Color("15373c"))
+				draw_string(font,at,title,HORIZONTAL_ALIGNMENT_LEFT,-1,
+					font_size,Color("eaffed"))
 	if waypoints.active:
 		var p:=mapped(waypoints.destination_m)
 		if clip.has_point(p):
