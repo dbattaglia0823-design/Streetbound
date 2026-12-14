@@ -92,9 +92,18 @@ func run() -> void:
 	var parked_position: Vector2=car.global_position
 	car.step_vehicle(0.1,Vector4(1,0,1,0))
 	check("garage_ghost_locks_driving",car.global_position==parked_position and car.linear_velocity==Vector2.ZERO)
+	var blocker: VehicleController2D=load("res://scenes/vehicle.tscn").instantiate()
+	root.add_child(blocker)
+	blocker.set_physics_process(false)
+	blocker.global_transform=car.global_transform
 	main.pause_menu.resume_game()
 	await physics_frame
+	car.step_vehicle(1.0/120.0,Vector4.ZERO)
+	check("garage_exit_waits_when_vehicle_overlaps",car.garage_ghost and car.garage_exit_pending and car.collision_mask==0)
+	blocker.queue_free()
+	await process_frame
 	await physics_frame
+	car.step_vehicle(1.0/120.0,Vector4.ZERO)
 	check("garage_exit_restores_collision_after_clearance",not car.garage_ghost and car.collision_layer!=0 and car.collision_mask!=0 and not car.get_node("GarageStatus").visible)
 	selector.open_menu()
 	check("rolling_car_opens_garage_and_pauses",

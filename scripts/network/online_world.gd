@@ -196,14 +196,13 @@ func _peer_suspended(peer_id: int) -> void:
 		car.command = Vector4.ZERO
 		car.nitrous_requested = false
 		car.request_garage_exit()
-	garage_guest_states.erase(peer_id)
 
 func _rebind_peer_car(previous_id: int, current_id: int) -> void:
 	if not online_session.hosting or previous_id == current_id:
 		return
 	# Server remains authoritative: transfer the SAME physics object rather
 	# than instantiating a replacement car at the default spawn location.
-	for mapping in [peer_cars, peer_models, peer_labels, commands_at]:
+	for mapping in [peer_cars, peer_models, peer_labels, commands_at,garage_guest_states]:
 		if mapping.has(previous_id):
 			mapping[current_id] = mapping[previous_id]
 			mapping.erase(previous_id)
@@ -244,6 +243,8 @@ func _reconnect_finished() -> void:
 	_last_rtt_ms = 0.0
 	_interpolation_delay_ms = 55
 	garage_request_pending=false
+	var pause: Node=get_parent().get("pause_menu")
+	if is_instance_valid(pause) and str(pause.get("menu_state"))=="garage":pause.call("resume_game")
 	if is_instance_valid(local_vehicle):
 		local_vehicle.set_garage_ghost(false)
 		local_vehicle.command = Vector4.ZERO
@@ -618,6 +619,10 @@ func _receive_states(sequence: int, states: Dictionary) -> void:
 		for id in garage_payload:
 			if id is int and peer_cars.has(id) and garage_payload[id] is bool:
 				(peer_cars[id] as VehicleController2D).set_garage_ghost(garage_payload[id])
+			elif id==online_session.own_id() and garage_payload[id] is bool and not garage_request_pending and garage_payload[id] and not local_vehicle.garage_ghost:
+				# Rebound peer may still be waiting for physical clearance at the host.
+				local_vehicle.set_garage_ghost(true)
+				request_local_garage(false)
 	var grade_payload: Variant = states.get(-4, {})
 	var contact_payload: Variant = states.get(-5, {})
 	for id in states:

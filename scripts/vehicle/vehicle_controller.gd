@@ -115,7 +115,9 @@ func _garage_stop() -> void:
 ## Call only after garage access validation, or from a trusted host snapshot.
 func set_garage_ghost(active: bool) -> void:
 	if active==garage_ghost:return
-	if is_instance_valid(_garage_fade):_garage_fade.kill()
+	if is_instance_valid(_garage_fade):
+		_garage_fade.kill()
+		modulate.a=_garage_alpha
 	garage_ghost=active
 	garage_exit_pending=false
 	if active:

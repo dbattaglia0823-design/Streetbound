@@ -1173,7 +1173,7 @@ func _show_page(page: String) -> void:
 		focused.grab_focus()
 
 func garage_access_allowed() -> bool:
-	if split_screen_active or not is_instance_valid(garage_selector) or not garage_selector._can_open_garage():return false
+	if split_screen_active or not is_instance_valid(player_vehicle) or player_vehicle.is_airborne() or player_vehicle.garage_exit_pending or not is_instance_valid(garage_selector) or not garage_selector._can_open_garage():return false
 	for service in get_tree().get_nodes_in_group("streetbound_police"):
 		if int(service.get("wanted_level"))>0:return false
 	for contract in get_tree().get_nodes_in_group("streetbound_contracts"):
@@ -1242,7 +1242,11 @@ func open_garage_upgrades() -> void:
 func return_from_garage_submenu() -> void:
 	if not _garage_submenu:return
 	_garage_submenu=false
-	open_garage.call_deferred()
+	_reopen_garage_after_submenu.call_deferred()
+
+func _reopen_garage_after_submenu() -> void:
+	open_garage()
+	if menu_state!="garage" and is_instance_valid(player_vehicle) and player_vehicle.garage_ghost:resume_game()
 
 func pause_game() -> void:
 	if online_session.active:
