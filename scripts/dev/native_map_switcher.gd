@@ -59,7 +59,8 @@ func build(e,parent: Node) -> void:
 	height=e._number(fields,"Height m",600,24000,1800);height.step=100;height.value=1800
 	base=e._options(fields,"Base terrain",["grass","forest","beach","desert","ocean"])
 	dialog.confirmed.connect(func():create_map(e))
-## Publishing is separate from Save (draft source) and F6 (sandbox test).
+## Explicit Save updates an already-active custom world; F6 remains a sandbox.
+## First publication or switching PLAY worlds still requires confirmation.
 ## This workflow writes a real res:// release world and a switchable manifest.
 func build_publish_ui(e,parent: Node) -> void:
 	parent.add_child(HSeparator.new())
@@ -119,7 +120,12 @@ func build_publish_ui(e,parent: Node) -> void:
 func _refresh_publication_ui() -> void:
 	if not is_instance_valid(publication_status):return
 	var active: Dictionary=WorldPublication.current()
-	publication_status.text="PLAY loads: "+str(active.name)+("\nCustom map ready to publish." if custom else "\nSelect a saved custom map to publish.")
+	var status_text := "\nSelect a saved custom map to publish."
+	if custom:
+		status_text="\nCustom map ready to publish."
+		if bool(active.get("published",false)) and current_file==str(active.get("id","")):
+			status_text="\nSaved source differs from PLAY. Save to update." if needs_play_sync(active,current_file,FileAccess.get_sha256(Library.folder().path_join(current_file))) else "\nSaved source matches PLAY. Save updates this world."
+	publication_status.text="PLAY loads: "+str(active.name)+status_text
 	publish_button.disabled=not custom
 	import_published_button.disabled=not bool(active.get("published",false))
 	if is_instance_valid(delete_button):delete_button.disabled=not custom or current_file==str(active.get("id",""))
@@ -218,12 +224,12 @@ func _can_publish(e) -> bool:
 		return false
 	return true
 
-func _publish(e,restore_default: bool) -> void:
+func _publish(e,restore_default: bool,source_already_saved: bool=false) -> bool:
 	if not restore_default:
-		if not _can_publish(e) or not save_current(e):return
+		if not _can_publish(e) or (not source_already_saved and not save_current(e)):return false
 	if not FileAccess.file_exists(PUBLISHER):
 		e._notice("Missing production publisher script. No game files were changed.")
-		return
+		return false
 	var project: String=ProjectSettings.globalize_path("res://")
 	var backups: String=ProjectSettings.globalize_path(Library.folder().path_join("publish-backups"))
 	var args:=PackedStringArray([ProjectSettings.globalize_path(PUBLISHER),
@@ -239,8 +245,8 @@ func _publish(e,restore_default: bool) -> void:
 	var result: int=OS.execute(program,args,output,true)
 	_refresh_publication_ui()
 	if result!=0:
-		e._notice("Game world was NOT changed: "+str(output).left(280))
-		return
+		e._notice("Draft saved; game world was NOT changed: "+str(output).left(280) if not restore_default else "Game world was NOT changed: "+str(output).left(280))
+		return false
 	var detail: Variant=JSON.parse_string(str(output[0]).strip_edges()) if not output.is_empty() else {}
 	if restore_default:
 		e._notice("Morrow Coast is the active game world. Published maps and backups were preserved.")
@@ -249,6 +255,7 @@ func _publish(e,restore_default: bool) -> void:
 		e._notice("Published %s to PLAY: %d roads, %d junctions, %d races. Return to the title menu to play it."%[
 			str(summary.get("name",e.authoring.doc.name)),int(summary.get("roads",0)),
 			int(summary.get("junctions",0)),int(summary.get("races",0))])
+	return true
 
 func _change_weather(e,index: int) -> void:
 	if not custom or not e.source_ready or e._editing_locked():
@@ -493,7 +500,14 @@ func activate(e,doc: Dictionary,file: String,load_journal: bool=true) -> void:
 	revision=-1;drag_revision="";e._refresh_authoring();e._fit_map();update_view(e)
 	if not removed_art.is_empty():e._notice("Asset issues (%d): %s. Missing individual placements retained; retired sheets removed."%[removed_art.size(),removed_art[0]])
 	elif before_cleanup!=e.authoring.doc:e._notice("Moved assets relinked. Save to retain their new paths.")
-func save_current(e) -> bool:
+## Only an explicit save of the same published map may synchronize PLAY.
+## Compare exact saved bytes with the immutable published source, not display names.
+static func needs_play_sync(active: Dictionary,file: String,saved_sha: String) -> bool:
+	if not bool(active.get("published",false)) or file.is_empty() or file!=str(active.get("id","")) or saved_sha.is_empty():return false
+	var published_source: String=str(active.get("source",""))
+	return not published_source.is_empty() and FileAccess.get_sha256(published_source)!=saved_sha
+
+func save_current(e,sync_play: bool=false) -> bool:
 	if not custom:return true
 	if not e.authoring._valid_source(e.authoring.doc):e._notice("Map validation failed; saved version was kept.");return false
 	# Validate the exact JSON representation the next editor/Test Drive will
@@ -503,7 +517,14 @@ func save_current(e) -> bool:
 		e._notice("Map failed saved-format validation; previous file kept. Review road bounds and tunnel grades.");return false
 	var file:=Library.save(e.authoring.doc,current_file)
 	if file.is_empty():e._notice("Could not save map; your unsaved draft is still open.");return false
-	current_file=file;e.authoring.accepted_remote(e.authoring.doc.duplicate(true));save_recovery(e);reload_list();e._notice("Saved "+str(e.authoring.doc.name)+".");return true
+	current_file=file;e.authoring.accepted_remote(e.authoring.doc.duplicate(true));save_recovery(e);reload_list()
+	_refresh_publication_ui()
+	if sync_play and needs_play_sync(WorldPublication.current(),file,FileAccess.get_sha256(Library.folder().path_join(file))):
+		# A failed compile leaves the draft saved and the previous PLAY archive active.
+		_publish(e,false,true)
+	else:
+		e._notice("Saved "+str(e.authoring.doc.name)+".")
+	return true
 func save_recovery(e) -> void:
 	if current_file.is_empty() or recovery_revision==e.authoring.edit_revision:return
 	recovery_revision=e.authoring.edit_revision
