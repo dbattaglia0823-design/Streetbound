@@ -96,6 +96,18 @@ const TerrainHeight=preload("res://scripts/world/authored_height_field.gd")
 var landscape_dialog: AcceptDialog
 var landscape_fields: Dictionary={}
 var landscape_mode: OptionButton
+var landscape_help: Label
+const LANDSCAPE_MODE_FIELDS := {
+	"raise":["radius","amount"],
+	"lower":["radius","amount"],
+	"smooth":["radius","amount"],
+	"flatten":["radius","amount","level"],
+	"paint":["radius","biome"],
+	"vegetation":["radius","vegetation","density","seed"],
+	"grade selected road":["radius","level"],
+	"river":["river_width","bank","depth"],
+	"import heightmap":["import_min","import_max"]
+}
 var landscape_file: FileDialog
 var landscape_settings: Dictionary={}
 var landscape_session: RefCounted
@@ -3872,9 +3884,11 @@ func _open_landscape() -> void:
 		landscape_dialog=AcceptDialog.new();landscape_dialog.title="Terrain and landscaping"
 		landscape_dialog.ok_button_text="Activate tool";landscape_dialog.process_mode=Node.PROCESS_MODE_ALWAYS
 		root_ui.add_child(landscape_dialog)
-		var scroll:=ScrollContainer.new();scroll.custom_minimum_size=Vector2(480,430);landscape_dialog.add_child(scroll)
+		var scroll:=ScrollContainer.new();scroll.custom_minimum_size=Vector2(480,255);landscape_dialog.add_child(scroll)
+		scroll.horizontal_scroll_mode=ScrollContainer.SCROLL_MODE_DISABLED
 		var panel:=VBoxContainer.new();panel.size_flags_horizontal=Control.SIZE_EXPAND_FILL;scroll.add_child(panel)
-		landscape_mode=_options(panel,"Landscape mode",["raise","lower","smooth","flatten","paint","vegetation","grade selected road","river"])
+		landscape_mode=_options(panel,"Landscape mode",["raise","lower","smooth","flatten","paint","vegetation","grade selected road","river","import heightmap"])
+		landscape_mode.item_selected.connect(func(_index: int):_refresh_landscape_fields())
 		landscape_fields["radius"]=_number(panel,"Brush radius m",5,1000,100)
 		landscape_fields["amount"]=_number(panel,"Height change m / strength %",1,100,25)
 		landscape_fields["level"]=_number(panel,"Target height m",-1200,1200,0)
@@ -3887,15 +3901,47 @@ func _open_landscape() -> void:
 		landscape_fields["depth"]=_number(panel,"Channel depth m",1,100,8)
 		landscape_fields["import_min"]=_number(panel,"Import minimum m",-1200,1200,0)
 		landscape_fields["import_max"]=_number(panel,"Import maximum m",-1200,1200,300)
-		_btn("Import grayscale heightmap",panel,_open_heightmap)
-		var help:=Label.new();help.text="Click to stamp brushes. River: click centreline points, then Finish. Grading uses selected road. Heights affect visual relief, not vehicle Z physics."
-		help.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART;panel.add_child(help)
+		landscape_help=Label.new()
+		landscape_help.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
+		panel.add_child(landscape_help)
 		landscape_dialog.confirmed.connect(_activate_landscape)
-	landscape_dialog.popup_centered(Vector2i(520,510))
+	_refresh_landscape_fields()
+	landscape_dialog.popup_centered(Vector2i(520,335))
+
+## Visibility and settings collection share one mode-to-field mapping. Hidden
+## controls retain their values for the next visit but never affect another tool.
+func _refresh_landscape_fields() -> void:
+	var mode:=_option_value(landscape_mode)
+	var relevant: Array=LANDSCAPE_MODE_FIELDS.get(mode,[])
+	for key in landscape_fields:
+		var control: Control=landscape_fields[key]
+		control.visible=relevant.has(key)
+	var amount: SpinBox=landscape_fields["amount"]
+	var height_brush:=mode in ["raise","lower"]
+	amount.prefix="Height change m " if height_brush else "Strength % "
+	amount.tooltip_text="Height change per stamp in metres" if height_brush else "Brush blending strength (percent)"
+	var radius: SpinBox=landscape_fields["radius"]
+	radius.prefix="Grading radius m " if mode=="grade selected road" else "Brush radius m "
+	radius.tooltip_text="Grading influence around the selected road" if mode=="grade selected road" else "Brush radius in metres"
+	landscape_help.text=str({
+		"raise":"Click the map to raise visual terrain within the brush radius.",
+		"lower":"Click the map to lower visual terrain within the brush radius.",
+		"smooth":"Click to smooth visual terrain. Higher strength blends more strongly.",
+		"flatten":"Click to blend visual terrain toward the target height.",
+		"paint":"Click to paint a circular patch of the selected material.",
+		"vegetation":"Click to place vegetation with the selected density and seed.",
+		"grade selected road":"Select a road first. Activating grades the visual terrain around it toward the target height.",
+		"river":"Click centreline points, then Finish to create the channel and banks.",
+		"import heightmap":"Choose a grayscale image. Dark pixels map to the minimum height and light pixels to the maximum."
+	}.get(mode,""))
+	if mode in ["raise","lower","smooth","flatten","grade selected road","import heightmap"]:
+		landscape_help.text+=" Heights affect visual relief, not vehicle Z physics."
+	landscape_dialog.ok_button_text="Choose heightmap..." if mode=="import heightmap" else ("Grade selected road" if mode=="grade selected road" else "Activate tool")
 
 func _collect_landscape() -> Dictionary:
-	var settings: Dictionary={"mode":_option_value(landscape_mode)}
-	for key in landscape_fields:
+	var mode:=_option_value(landscape_mode)
+	var settings: Dictionary={"mode":mode}
+	for key in LANDSCAPE_MODE_FIELDS.get(mode,[]):
 		var control: Control=landscape_fields[key]
 		settings[key]=control.value if control is SpinBox else _option_value(control)
 	return settings
@@ -3905,6 +3951,8 @@ func _activate_landscape() -> void:
 	landscape_settings=_collect_landscape()
 	landscape_session=authoring
 	var mode: String=landscape_settings.mode
+	if mode=="import heightmap":
+		_open_heightmap();return
 	if mode=="grade selected road":
 		var road: Dictionary=authoring.road_at_id(source_id)
 		if road.is_empty():_notice("Select a road before grading its terrain.");return
@@ -3952,7 +4000,7 @@ func _landscape_stamp(at: Vector2) -> void:
 		if not ids.is_empty():_refresh_authoring();_notice("Placed %d vegetation objects."%ids.size())
 		else:_notice(authoring.last_error)
 		return
-	var field:=TerrainHeight.apply(authoring.doc.get("terrainHeight",{}),Vector2(authoring.doc.world.width,authoring.doc.world.height),at,radius,float(landscape_settings.amount),mode,float(landscape_settings.level))
+	var field:=TerrainHeight.apply(authoring.doc.get("terrainHeight",{}),Vector2(authoring.doc.world.width,authoring.doc.world.height),at,radius,float(landscape_settings.amount),mode,float(landscape_settings.get("level",0.0)))
 	if authoring.set_terrain_height(field):_refresh_authoring();_notice("Applied visual height brush.")
 	else:_notice(authoring.last_error)
 

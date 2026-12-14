@@ -111,6 +111,39 @@ func run() -> void:
 			and e.race_settings.visible==(tool=="draw_race"))
 		check("empty_inspector_"+tool,not e.selection_fields.visible and not e.prop_transforms.visible)
 	check("empty_selection_hides_object_actions",not e.edit_actions.visible)
+	# Real popup: switching modes changes visibility immediately, does not
+	# activate brushes or alter the draft, and preserves each input value.
+	var landscape_before:=JSON.stringify(e.authoring.doc)
+	var previous_tool: String=e.tool_name
+	e._open_landscape()
+	var expected_fields: Dictionary={
+		"raise":["radius","amount"],"lower":["radius","amount"],
+		"smooth":["radius","amount"],"flatten":["radius","amount","level"],
+		"paint":["radius","biome"],"vegetation":["radius","vegetation","density","seed"],
+		"grade selected road":["radius","level"],"river":["river_width","bank","depth"],
+		"import heightmap":["import_min","import_max"]
+	}
+	e.landscape_fields.river_width.value=48
+	for i in e.landscape_mode.item_count:
+		e.landscape_mode.select(i)
+		e.landscape_mode.item_selected.emit(i)
+		var mode: String=str(e.landscape_mode.get_item_metadata(i))
+		var visible_fields: Array=[]
+		for field in e.landscape_fields:
+			if e.landscape_fields[field].visible:visible_fields.append(field)
+		var relevant: Array=expected_fields[mode].duplicate()
+		relevant.sort();visible_fields.sort()
+		var collected: Dictionary=e._collect_landscape()
+		collected.erase("mode")
+		var collected_keys: Array=collected.keys()
+		collected_keys.sort()
+		check("landscape_only_relevant_fields_"+mode,visible_fields==relevant and collected_keys==relevant)
+		if mode in ["raise","lower","smooth","flatten"]:
+			check("landscape_amount_label_"+mode,str(e.landscape_fields.amount.prefix).begins_with("Height change" if mode in ["raise","lower"] else "Strength"))
+		if mode=="river":check("landscape_retains_river_width",float(collected.river_width)==48.0)
+		if mode=="import heightmap":check("heightmap_has_dedicated_action",e.landscape_dialog.ok_button_text=="Choose heightmap...")
+	e.landscape_dialog.hide()
+	check("landscape_switching_does_not_edit_or_activate",JSON.stringify(e.authoring.doc)==landscape_before and e.tool_name==previous_tool)
 	check("creation_panels_start_in_tool_settings",e.road_settings.get_parent()==e.tool_options and e.terrain_settings.get_parent()==e.tool_options and e.marker_settings.get_parent()==e.tool_options and e.race_settings.get_parent()==e.tool_options)
 	e.source_id="road-0";e.source_anchor=-1;e._refresh_authoring()
 	check("selected_road_only_exposes_road_settings",e.road_settings.visible and
