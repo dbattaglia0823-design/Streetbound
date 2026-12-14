@@ -416,6 +416,8 @@ func _select_job(index: int) -> void:
 	timing_label.text = "TIME LIMIT: %dm %02ds   /   POLICE HEAT: %d / 5" % [
 		int(time_seconds) / 60, int(time_seconds) % 60, wanted]
 	if RobberySession.supports(offer):
+		var locations:=Rules.robbery_target_ids(offer).size()
+		if locations>1:description_label.text+="\n%d possible robbery locations. One available site is assigned per run."%locations
 		timing_label.text += "   /   ROBBERY: %.0fs" % RobberySession.duration(offer,float(quote.get("hold_factor",1.0)))
 		description_label.text += "\nCollect loot in a timed interactive minigame. Cash depends on your performance; escape and deliver to secure it."
 	elif not profile.is_empty():

@@ -504,12 +504,18 @@ export function normalizeWorld(raw){
            Math.hypot(destination.x-marker.x,destination.y-marker.y)>15000)
           throw new TypeError('Job requires connected dropoff marker between 100m and 15km');
         if(offer.kind==='robbery'){
-          const target=byMarkerId.get(offer.robbery_marker_id);
-          if(!target||target.type!=='robbery_target'||target.id===destination.id||
-             Math.hypot(target.x-marker.x,target.y-marker.y)<100||
-             Math.hypot(target.x-destination.x,target.y-destination.y)<100)
-            throw new TypeError('Robbery requires a separate target at least 100m from pickup and dropoff');
-        }else if(offer.robbery_marker_id)throw new TypeError('Non-robbery job has robbery target');
+          const ids=offer.robbery_marker_ids??[offer.robbery_marker_id];
+          if(!Array.isArray(ids)||ids.length<1||ids.length>16||ids.some(id=>typeof id!=='string'||!id||id.length>120)||new Set(ids).size!==ids.length||
+             (offer.robbery_marker_ids!==undefined&&offer.robbery_marker_id!==undefined&&offer.robbery_marker_id!==ids[0]))
+            throw new TypeError('Invalid robbery location pool (1–16 unique targets)');
+          for(const id of ids){
+            const target=byMarkerId.get(id);
+            if(!target||target.type!=='robbery_target'||target.id===destination.id||
+               Math.hypot(target.x-marker.x,target.y-marker.y)<100||
+               Math.hypot(target.x-destination.x,target.y-destination.y)<100)
+              throw new TypeError('Robbery requires a separate target at least 100m from pickup and dropoff');
+          }
+        }else if(offer.robbery_marker_id||offer.robbery_marker_ids!==undefined)throw new TypeError('Non-robbery job has robbery target');
       }
     }
     if(info.enabled!==undefined&&typeof info.enabled!=='boolean')throw new TypeError('Invalid marker enabled flag');

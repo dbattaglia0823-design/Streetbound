@@ -682,7 +682,12 @@ function refreshContactEditor(marker){
   $('contact-offer-kind').value=kind;
   $('contact-offer-difficulty').value=offer.difficulty??'rookie';
   populateContractChoices('contact-offer-destination',contactEligibleDropoffs(marker),offer.destination_marker_id);
+  const targetSelect=$('contact-offer-target');
+  targetSelect.multiple=true;targetSelect.size=5;
   populateContractChoices('contact-offer-target',contactEligibleTargets(marker,offer.destination_marker_id),offer.robbery_marker_id);
+  const selectedTargets=offer.robbery_marker_ids??[offer.robbery_marker_id];
+  for(const option of targetSelect.options)option.selected=selectedTargets.includes(option.value);
+  targetSelect.title='Select one or more robbery locations (Ctrl/Command-click). One is assigned per run.';
   $('contact-target-field').hidden=kind!=='robbery';
   $('contact-wait-field').hidden=kind!=='robbery';
   $('contact-offer-radius').value=offer.arrival_radius_m??12;
@@ -1852,17 +1857,25 @@ $('contact-offer-destination').addEventListener('change',e=>{
   if(!marker)return;
   changeContactOffer(offer=>{
     const next={...offer,destination_marker_id:destId};
-    if(next.kind==='robbery'&&!contactEligibleTargets(marker,destId).some(t=>t.id===next.robbery_marker_id)){
-      const target=contactEligibleTargets(marker,destId)[0];
-      if(!target)throw new Error('Place a robbery target at least 100m from both contact and dropoff.');
-      next.robbery_marker_id=target.id;
+    if(next.kind==='robbery'){
+      const eligible=contactEligibleTargets(marker,destId);
+      const ids=(next.robbery_marker_ids??[next.robbery_marker_id]).filter(id=>eligible.some(t=>t.id===id));
+      if(!ids.length&&eligible.length)ids.push(eligible[0].id);
+      if(!ids.length)throw new Error('Place a robbery target at least 100m from both contact and dropoff.');
+      next.robbery_marker_id=ids[0];
+      if(ids.length>1)next.robbery_marker_ids=ids;else delete next.robbery_marker_ids;
     }
     return next;
   },'Updated contract dropoff.');
 });
 $('contact-offer-target').addEventListener('change',e=>
-  changeContactOffer(offer=>({...offer,robbery_marker_id:e.target.value}),
-    'Changed robbery target.'));
+  changeContactOffer(offer=>{
+    const ids=Array.from(e.target.selectedOptions,o=>o.value).filter(Boolean);
+    if(!ids.length||ids.length>16)throw new Error('Select 1–16 robbery locations.');
+    const next={...offer,robbery_marker_id:ids[0]};
+    if(ids.length>1)next.robbery_marker_ids=ids;else delete next.robbery_marker_ids;
+    return next;
+  },'Changed robbery location pool.'));
 $('contact-offer-kind').addEventListener('change',e=>{
   const kind=e.target.value,marker=selection?getEntity(doc,selection.id)?.item:null;
   if(!marker)return;
@@ -1873,7 +1886,7 @@ $('contact-offer-kind').addEventListener('change',e=>{
       const targets=contactEligibleTargets(marker,offer.destination_marker_id);
       if(!targets.length)throw new Error('Place a robbery target 100m from the contact and dropoff first.');
       next.robbery_marker_id=targets[0].id;
-    }else delete next.robbery_marker_id;
+    }else {delete next.robbery_marker_id;delete next.robbery_marker_ids;}
     return next;
   },'Changed contract type and loaded default difficulty rewards.');
 });

@@ -17,6 +17,8 @@ var type_input: OptionButton
 var difficulty_input: OptionButton
 var dropoff_input: OptionButton
 var target_input: OptionButton
+var extra_targets: ItemList
+var extra_target_label: Label
 var repeat_input: CheckBox
 var cash_input: SpinBox
 var player_xp_input: SpinBox
@@ -158,7 +160,14 @@ func build(parent: Node) -> void:
 	preset.pressed.connect(_apply_difficulty_preset)
 	jobs.add_child(preset)
 	dropoff_input=_choice(jobs,"Getaway / delivery destination",[])
-	target_input=_choice(jobs,"Robbery target (robbery jobs only)",[])
+	target_input=_choice(jobs,"Primary robbery location",[])
+	extra_target_label=Label.new()
+	extra_target_label.text="Additional locations (Ctrl-click; max 16 total)"
+	jobs.add_child(extra_target_label)
+	extra_targets=ItemList.new()
+	extra_targets.select_mode=ItemList.SELECT_MULTI
+	extra_targets.custom_minimum_size.y=120
+	jobs.add_child(extra_targets)
 	repeat_input=CheckBox.new()
 	repeat_input.text="Repeatable contract"
 	repeat_input.button_pressed=true
@@ -198,6 +207,8 @@ func _show_selected_controls(enabled: bool) -> void:
 		elif element is CheckBox:
 			(element as CheckBox).disabled=not enabled
 	target_input.visible=enabled and _value(type_input)=="robbery"
+	extra_targets.visible=target_input.visible
+	extra_target_label.visible=target_input.visible
 	robbery_wait_input.visible=enabled and _value(type_input)=="robbery"
 	status.visible=true
 
@@ -208,6 +219,7 @@ func _populate_locations(e) -> void:
 	for race in e.authoring.doc.get("races",[]):
 		required_race_input.add_item(str(race.get("name",race.get("id","Race"))))
 		required_race_input.set_item_metadata(required_race_input.item_count-1,str(race.get("id","")))
+	extra_targets.clear()
 	for input in [dropoff_input,target_input]:
 		input.clear()
 		input.add_item("Select a map marker")
@@ -219,6 +231,9 @@ func _populate_locations(e) -> void:
 		var menu: OptionButton=target_input if kind=="robbery_target" else dropoff_input
 		menu.add_item(str(item.get("name","Destination"))+"  ["+str(item.get("id",""))+"]")
 		menu.set_item_metadata(menu.item_count-1,str(item.get("id","")))
+		if kind=="robbery_target":
+			extra_targets.add_item(str(item.get("name","Location"))+" ["+str(item.id)+"]")
+			extra_targets.set_item_metadata(extra_targets.item_count-1,str(item.id))
 
 func open_for(e, marker: Dictionary) -> void:
 	_reloading=true
@@ -262,7 +277,11 @@ func _load_selected() -> void:
 	_pick(type_input,kind)
 	_pick(difficulty_input,str(offer.get("difficulty","rookie")))
 	_pick(dropoff_input,str(offer.get("destination_marker_id","")))
-	_pick(target_input,str(offer.get("robbery_marker_id","")))
+	var target_ids:=Rules.robbery_target_ids(offer)
+	_pick(target_input,target_ids[0] if not target_ids.is_empty() else "")
+	extra_targets.deselect_all()
+	for i in extra_targets.item_count:
+		if target_ids.size()>1 and target_ids.slice(1).has(str(extra_targets.get_item_metadata(i))):extra_targets.select(i,false)
 	repeat_input.button_pressed=bool(offer.get("repeatable",true))
 	arrival_radius_input.value=int(offer.get("arrival_radius_m",12))
 	robbery_wait_input.value=int(offer.get("robbery_hold_seconds",7))
@@ -277,6 +296,8 @@ func _load_selected() -> void:
 	required_rep_input.value=int(offer.get("required_underground_rep",0))
 	_pick(required_race_input,str(offer.get("required_race_id","")))
 	target_input.visible=kind=="robbery"
+	extra_targets.visible=target_input.visible
+	extra_target_label.visible=target_input.visible
 	robbery_wait_input.visible=kind=="robbery"
 	status.text="Job ID: "+str(offer.get("id",""))+" — stable for saved career progress."
 
@@ -293,9 +314,18 @@ func _commit_selected() -> void:
 	offer.repeatable=repeat_input.button_pressed
 	offer.destination_marker_id=_value(dropoff_input)
 	if offer.kind=="robbery":
-		offer.robbery_marker_id=_value(target_input)
+		var target_ids: Array[String]=[]
+		var primary:=_value(target_input)
+		if not primary.is_empty():target_ids.append(primary)
+		for i in extra_targets.get_selected_items():
+			var id:=str(extra_targets.get_item_metadata(i))
+			if not target_ids.has(id):target_ids.append(id)
+		offer.robbery_marker_id=target_ids[0] if not target_ids.is_empty() else ""
+		if target_ids.size()>1:offer.robbery_marker_ids=target_ids
+		else:offer.erase("robbery_marker_ids")
 	else:
 		offer.erase("robbery_marker_id")
+		offer.erase("robbery_marker_ids")
 	offer.cash=int(cash_input.value)
 	offer.player_xp=int(player_xp_input.value)
 	offer.car_xp=int(car_xp_input.value)
@@ -329,6 +359,8 @@ func _on_kind_changed(_index: int) -> void:
 	wanted_input.value=Rules.wanted_level(kind)
 	duration_input.value=Rules.time_limit(kind)
 	target_input.visible=kind=="robbery"
+	extra_targets.visible=target_input.visible
+	extra_target_label.visible=target_input.visible
 	robbery_wait_input.visible=kind=="robbery"
 
 func _add_job() -> void:

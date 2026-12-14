@@ -347,3 +347,8 @@ Police-only driver mode uses continuous route updates without rearming reaction 
 ## Interactive robbery contracts — current implementation
 
 Solo robbery contracts use the timed loot minigame for all five stock tiers, including warehouse, and a generic collection profile for legacy authored robberies without a tier. Authored rewards, heat, progression, repeatability and IDs are unchanged; collected loot determines the cash fraction and payment still requires an escape and drop-off. Courier, smuggling and getaway jobs are unchanged. Co-op uses its existing host-authoritative timed pickup, not a shared minigame. Latest-head CI and live playtesting are required.
+
+
+## Robbery location pools
+
+Contact jobs may specify 1–16 unique robbery target markers, using the legacy `robbery_marker_id` plus optional `robbery_marker_ids` (first entry matches primary). One reachable, enabled target is randomly assigned per accepted solo job; profile cooldowns apply to the selected site. The contract ID, reward, drop-off and minigame remain unchanged. Existing single-target maps remain compatible. Native and browser authoring, Godot and Python validation recognize pools. CI and live testing pending.

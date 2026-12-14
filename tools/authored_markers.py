@@ -124,13 +124,19 @@ def validate_markers(markers,races,dealers,width,height):
                         raise ValueError('Invalid contract setting '+field)
             drop=linked(marker,offer.get('destination_marker_id'),'contract_dropoff')
             if offer['kind']=='robbery':
-                target_id=offer.get('robbery_marker_id')
-                target=by_id.get(target_id) if isinstance(target_id,str) else None
-                if target is None or target['type']!='robbery_target':
-                    raise ValueError('Missing robbery target')
-                if min(math.hypot(marker['x']-target['x'],marker['y']-target['y']),
-                       math.hypot(drop['x']-target['x'],drop['y']-target['y']))<100:
-                    raise ValueError('Robbery locations must be separated by 100 m')
-            elif offer.get('robbery_marker_id'):
+                ids=offer.get('robbery_marker_ids',[offer.get('robbery_marker_id')])
+                if (not isinstance(ids,list) or not 1<=len(ids)<=16 or
+                    any(not isinstance(i,str) or not i or len(i)>120 for i in ids) or
+                    len(set(ids))!=len(ids) or
+                    ('robbery_marker_ids' in offer and 'robbery_marker_id' in offer and offer['robbery_marker_id']!=ids[0])):
+                    raise ValueError('Invalid robbery location pool')
+                for target_id in ids:
+                    target=by_id.get(target_id)
+                    if target is None or target['type']!='robbery_target':
+                        raise ValueError('Missing robbery target')
+                    if min(math.hypot(marker['x']-target['x'],marker['y']-target['y']),
+                           math.hypot(drop['x']-target['x'],drop['y']-target['y']))<100:
+                        raise ValueError('Robbery locations must be separated by 100 m')
+            elif offer.get('robbery_marker_id') or 'robbery_marker_ids' in offer:
                 raise ValueError('Only robberies use robbery targets')
     return result

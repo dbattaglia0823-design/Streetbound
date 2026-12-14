@@ -131,7 +131,13 @@ func _rotation_clock() -> int:
 func robbery_availability(offer: Dictionary) -> Dictionary:
 	if not is_instance_valid(economy) or not is_instance_valid(marker_source):
 		return {}
-	return economy.call("robbery_availability",str(marker_source.get("world_id")),offer,-1,_rotation_clock())
+	var best: Dictionary={}
+	for id in Rules.robbery_target_ids(offer):
+		if _find_robbery_target(id).is_empty():continue
+		var candidate: Dictionary=economy.call("robbery_availability",str(marker_source.get("world_id")),Rules.with_robbery_target(offer,id),-1,_rotation_clock())
+		if bool(candidate.get("available",false)):return candidate
+		if best.is_empty() or int(candidate.get("cooldown",0))<int(best.get("cooldown",0)):best=candidate
+	return best if not best.is_empty() else {"available":false,"rotation_seconds":0}
 
 func offer_lock_reason(contact: Dictionary, offer: Dictionary) -> String:
 	if not is_instance_valid(economy):
@@ -183,7 +189,9 @@ func try_start_offer(contact: Dictionary, selected: Dictionary, risk: String = "
 	for field in ["interaction_shape","interaction_points"]:
 		if contact.get("properties",{}).has(field):props[field]=contact.properties[field]
 	if str(selected.get("kind","")) == "robbery":
-		props["robbery_marker_id"] = str(selected.get("robbery_marker_id",""))
+		var ids:=Rules.robbery_target_ids(selected)
+		props["robbery_marker_id"]=ids[0]
+		if ids.size()>1:props["robbery_marker_ids"]=ids
 	var source := {"id":str(contact.get("id",""))+"_"+str(selected.get("id","")),
 		"name":str(selected.get("title","Driving job")),
 		"type":"contract","x":float(contact.get("x",0)),
@@ -254,7 +262,29 @@ func try_start(source: Dictionary, authored_offer: Dictionary = {}, crew_ids: Ar
 		return {"result":"vehicle_capacity","message":capacity_lock}
 	var robbery: Dictionary = {}
 	if kind == "robbery":
-		robbery = _find_robbery_target(str(props.get("robbery_marker_id","")))
+		var target_ids:=Rules.robbery_target_ids(props)
+		if target_ids.size()>1:
+			var pool_guide:=_waypoints()
+			var pool_planner: RefCounted=pool_guide.get("planner") if is_instance_valid(pool_guide) else null
+			if pool_planner==null:return {"result":"navigation_unavailable"}
+			target_ids.shuffle()
+			for id in target_ids:
+				var candidate:=_find_robbery_target(id)
+				if candidate.is_empty():continue
+				var point:=Vector2(float(candidate.x),float(candidate.y))
+				var layer:=ObjectiveLayer.marker_layer(candidate)
+				if not _road_accessible(point,layer):continue
+				if (pool_planner.call("plan",player.global_position/PPM,point,Vector2.UP.rotated(player.rotation),"","",player.road_layer,layer) as Dictionary).is_empty():continue
+				if (pool_planner.call("plan",point,Vector2(float(target.x),float(target.y)),Vector2.UP,"","",layer,ObjectiveLayer.marker_layer(target)) as Dictionary).is_empty():continue
+				if not Rules.robbery_profile(authored_offer).is_empty():
+					var chosen:=Rules.with_robbery_target(authored_offer,id)
+					if chosen.is_empty() or not bool(robbery_availability(chosen).get("available",false)):continue
+				robbery=candidate
+				break
+			if not robbery.is_empty() and not Rules.robbery_target_ids(authored_offer).is_empty():
+				authored_offer=Rules.with_robbery_target(authored_offer,str(robbery.id))
+		elif target_ids.size()==1:
+			robbery=_find_robbery_target(target_ids[0])
 		if robbery.is_empty():
 			return {"result":"unlinked","message":"Robbery location is missing or disabled"}
 		if not Rules.robbery_profile(authored_offer).is_empty():

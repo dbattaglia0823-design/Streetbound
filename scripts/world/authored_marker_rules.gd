@@ -114,7 +114,9 @@ static func interaction_ranges(marker: Dictionary, markers: Array) -> Array[floa
 			var offers: Array=properties.get("offers",[])
 			if str(source.get("type",""))=="contract":offers=[properties]
 			for offer in offers:
-				if str(offer.get(field,""))!=str(marker.get("id","")):continue
+				if kind=="robbery_target":
+					if not Contracts.robbery_target_ids(offer).has(str(marker.get("id",""))):continue
+				elif str(offer.get(field,""))!=str(marker.get("id","")):continue
 				var radius:=Contracts.configured_arrival_radius(offer)
 				if not result.has(radius):result.append(radius)
 		result.sort()

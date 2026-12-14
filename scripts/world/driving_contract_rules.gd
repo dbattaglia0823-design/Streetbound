@@ -63,6 +63,26 @@ const LOCATION_COOLDOWNS := {"convenience":360,"pawn":480,"jewelry":600,"warehou
 const MAX_LOCATION_COOLDOWN := 1200
 const MAX_SAVED_LOCATIONS := 1024
 
+const MAX_ROBBERY_TARGETS := 16
+
+## Alternative targets, not consecutive objectives.
+static func robbery_target_ids(offer: Dictionary) -> Array[String]:
+	var result: Array[String]=[]
+	var raw: Variant=offer.get("robbery_marker_ids",[offer.get("robbery_marker_id","")])
+	if not raw is Array or raw.is_empty() or raw.size()>MAX_ROBBERY_TARGETS:return result
+	for id in raw:
+		if not id is String or id.is_empty() or id.length()>120 or result.has(id):return []
+		result.append(id)
+	if offer.has("robbery_marker_ids") and offer.has("robbery_marker_id") and offer.robbery_marker_id!=result[0]:return []
+	return result
+
+static func with_robbery_target(offer: Dictionary,id: String) -> Dictionary:
+	if not robbery_target_ids(offer).has(id):return {}
+	var chosen:=offer.duplicate(true)
+	chosen.erase("robbery_marker_ids")
+	chosen["robbery_marker_id"]=id
+	return chosen
+
 static func location_cooldown(offer: Dictionary) -> int:
 	return int(LOCATION_COOLDOWNS.get(str(offer.get("robbery_tier","")),0))
 
@@ -347,16 +367,15 @@ static func valid_offer(offer: Dictionary, contact: Dictionary, markers_by_id: D
 	if not contact_pos.is_finite() or not dropoff_pos.is_finite() or 			contact_pos.distance_to(dropoff_pos) < MIN_TRIP_M or 			contact_pos.distance_to(dropoff_pos) > MAX_TRIP_M:
 		return false
 	if kind == "robbery":
-		var target_id := str(offer.get("robbery_marker_id",""))
-		if not markers_by_id.has(target_id):
-			return false
-		var target: Dictionary = markers_by_id[target_id]
-		if str(target.get("type","")) != "robbery_target" or target_id == dropoff_id:
-			return false
-		var target_pos := Vector2(float(target.get("x",INF)),float(target.get("y",INF)))
-		if not target_pos.is_finite() or contact_pos.distance_to(target_pos) < MIN_TRIP_M or 				target_pos.distance_to(dropoff_pos) < MIN_TRIP_M:
-			return false
-	elif offer.has("robbery_marker_id") and not str(offer.robbery_marker_id).is_empty():
+		var target_ids:=robbery_target_ids(offer)
+		if target_ids.is_empty():return false
+		for target_id in target_ids:
+			if not markers_by_id.has(target_id):return false
+			var target: Dictionary=markers_by_id[target_id]
+			if str(target.get("type",""))!="robbery_target" or target_id==dropoff_id:return false
+			var target_pos:=Vector2(float(target.get("x",INF)),float(target.get("y",INF)))
+			if not target_pos.is_finite() or contact_pos.distance_to(target_pos)<MIN_TRIP_M or target_pos.distance_to(dropoff_pos)<MIN_TRIP_M:return false
+	elif offer.has("robbery_marker_ids") or (offer.has("robbery_marker_id") and not str(offer.robbery_marker_id).is_empty()):
 		return false
 	return true
 

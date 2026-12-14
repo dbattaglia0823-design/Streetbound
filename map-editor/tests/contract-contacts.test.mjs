@@ -110,3 +110,13 @@ test('Oversized and invalid contact personality or briefing metadata are rejecte
     assert.throws(()=>normalizeWorld(doc));
   }
 });
+
+ test('Robbery location pools round trip and reject invalid alternatives',()=>{
+  const doc=source();doc.markers.push(marker('marker-5','robbery_target',450,220));
+  doc.markers[0].properties.offers[0]={...robbery,robbery_marker_ids:['marker-2','marker-5']};
+  assert.deepEqual(parseWorld(serializeWorld(normalizeWorld(doc))).markers,doc.markers);
+  for(const ids of [[],['marker-2','marker-2'],['marker-2','missing'],['marker-2','marker-3'],['marker-5','marker-2']]){
+    doc.markers[0].properties.offers[0].robbery_marker_ids=ids;
+    assert.throws(()=>normalizeWorld(doc));
+  }
+});

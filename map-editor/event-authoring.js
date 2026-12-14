@@ -69,15 +69,19 @@ export function offerWarnings(contact,offer,markers){
     if(trip>15000)reasons.push('Drop-off must be within 15 km of the contact.');
   }
   if(offer.kind==='robbery'){
-    const target=location(offer.robbery_marker_id,'robbery_target');
-    if(!target)reasons.push('Choose a robbery target marker.');
-    if(target&&Math.hypot(target.x-contact.x,target.y-contact.y)<100)
-      reasons.push('Robbery target must be 100 m from the contact.');
-    if(target&&drop&&Math.hypot(target.x-drop.x,target.y-drop.y)<100)
-      reasons.push('Robbery target and escape drop-off must be 100 m apart.');
+    const ids=offer.robbery_marker_ids??[offer.robbery_marker_id];
+    if(!Array.isArray(ids)||!ids.length||ids.length>16||new Set(ids).size!==ids.length)reasons.push('Select 1–16 unique robbery locations.');
+    else for(const id of ids){
+      const target=location(id,'robbery_target');
+      if(!target)reasons.push('Choose a robbery target marker.');
+      if(target&&Math.hypot(target.x-contact.x,target.y-contact.y)<100)
+        reasons.push('Robbery target must be 100 m from the contact.');
+      if(target&&drop&&Math.hypot(target.x-drop.x,target.y-drop.y)<100)
+        reasons.push('Robbery target and escape drop-off must be 100 m apart.');
+    }
   }
   if(!(offer.title||'').trim())reasons.push('Enter a job title.');
-  if(offer.kind==='robbery'&&!offer.robbery_marker_id)
+  if(offer.kind==='robbery'&&!offer.robbery_marker_id&&!offer.robbery_marker_ids?.length)
     reasons.push('Select a robbery target for the crew.');
   if(offer.arrival_radius_m!==undefined&&
      (!Number.isInteger(offer.arrival_radius_m)||offer.arrival_radius_m<6||
