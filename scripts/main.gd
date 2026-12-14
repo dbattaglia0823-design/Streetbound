@@ -114,6 +114,14 @@ func _ready() -> void:
 	vehicle.position = Vector2(0, 500) if proving_ground else ground.spawn_position()
 	vehicle.rotation = 0.0 if proving_ground else ground.spawn_rotation()
 	vehicle.surface_provider = ground
+	# Preferred garage spawn applies to offline career launch, not the
+	# editor cursor or the host's authoritative friend-lobby spawn.
+	var garage_spawn: Dictionary={}
+	if not proving_ground and not map_test_drive and not online_session.active and not online_session.joining:
+		garage_spawn=_preferred_garage_spawn()
+		if not garage_spawn.is_empty():
+			vehicle.position=garage_spawn.position
+			vehicle.rotation=garage_spawn.rotation
 	var cursor: Dictionary=get_tree().get_meta("streetbound_test_drive_cursor",{}) if map_test_drive else {}
 	if get_tree().has_meta("streetbound_test_drive_cursor"):get_tree().remove_meta("streetbound_test_drive_cursor")
 	var cursor_contact: Dictionary={}
@@ -127,7 +135,7 @@ func _ready() -> void:
 				if cursor.has("validation"):vehicle.rotation=float(cursor.get("rotation",vehicle.rotation))
 	# A cursor-spawned Test Drive must have its real collision cell ready
 	# before the player enters the tree, not one frame after physics starts.
-	if not proving_ground and not cursor.is_empty():
+	if not proving_ground and (not cursor.is_empty() or not garage_spawn.is_empty()):
 		ground.stream_at(vehicle.position)
 		ground._build_chunk(Vector2i((vehicle.position/20.0/float(ground.chunk_m)).floor()))
 	add_child(vehicle)
@@ -589,3 +597,32 @@ func _return_from_test_drive() -> void:
 	for marker in ["streetbound_test_drive_archive","streetbound_test_drive_map","streetbound_editor_test_drive","streetbound_test_drive_cursor","streetbound_test_drive_source_hash"]:
 		if get_tree().has_meta(marker):get_tree().remove_meta(marker)
 	get_tree().change_scene_to_file("res://scenes/world_editor.tscn")
+
+
+## Conservative ground-road spawn. A bad/deleted property cannot strand a
+## player: the compiled map's original spawn remains the fallback.
+func _preferred_garage_spawn() -> Dictionary:
+	var world_id:=str(ground.data.get("editor_world_id","morrow-coast"))
+	var marker: Dictionary=vehicle_ownership.preferred_garage(world_id,ground.data.get("editor_markers",[]))
+	if marker.is_empty() or int(marker.get("properties",{}).get("road_layer",0))!=0:return {}
+	var centre:=Vector2(float(marker.x),float(marker.y))
+	var road: Dictionary=ground.nearest_road_at(centre*20.0,40.0)
+	if road.is_empty() or float(road.road_width_m)<6.0:return {}
+	var tangent: Vector2=road.tangent
+	for offset in [0.0,6.0,-6.0,12.0,-12.0,18.0,-18.0]:
+		var at: Vector2=road.closest_point_px+tangent*float(offset)*20.0+road.normal*float(road.road_width_m)*5.0
+		var point:=at/20.0
+		if point.distance_to(centre)>45.0 or not Rect2(Vector2(4,4),Vector2(float(ground.data.size[0])-8,float(ground.data.size[1])-8)).has_point(point):continue
+		var nearest: Dictionary=ground.nearest_road_at(at,8.0)
+		if nearest.is_empty() or int(nearest.road_id)!=int(road.road_id) or float(nearest.distance_to_center_m)>float(nearest.road_width_m)*.5-1.8:continue
+		var grade: Dictionary=ground.elevation_at(at,-1,0.0)
+		if not grade.is_empty() and absf(float(grade.get("height_m",0)))>.25:continue
+		if str(ground.surface_at(at).get("name","")) not in ["ASPHALT","CONCRETE","GRAVEL","DIRT","SAND"]:continue
+		var clear:=true
+		for prop in ground.data.get("props",[]):
+			if not bool(prop.get("solid",false)):continue
+			var prop_point:=Vector2(float(prop.p[0]),float(prop.p[1]))
+			var radius:=maxf(float(prop.get("radius",0)),Vector2(float(prop.size[0]),float(prop.size[1])).length()*.5)
+			if prop_point.distance_to(point)<radius+3.5:clear=false;break
+		if clear:return {"position":at,"rotation":tangent.angle()+PI*.5}
+	return {}

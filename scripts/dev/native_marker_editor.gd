@@ -30,6 +30,7 @@ var garage_fields: VBoxContainer
 var garage_default: CheckBox
 var garage_cost: SpinBox
 var garage_level: SpinBox
+var garage_tier: OptionButton
 var contract_kind_input: OptionButton
 var contract_destination_input: OptionButton
 var feedback: Label
@@ -93,6 +94,9 @@ func build(e,panel: Node) -> void:
 	garage_cost.step=1
 	garage_level=e._number(garage_fields,"Required player level",1,100,1)
 	garage_level.step=1
+	_text_label(garage_fields,"GARAGE TIER")
+	garage_tier=e._options(garage_fields,"Tier",Rules.GARAGE_TIERS)
+	garage_tier.tooltip_text="Starter / Street / Performance / Underground / Headquarters. Higher tiers discount crew recruitment."
 	garage_default.toggled.connect(func(enabled: bool):
 		garage_cost.editable=not enabled
 		garage_level.editable=not enabled
@@ -338,6 +342,7 @@ func open_for(e,id: String,offer_id: String="") -> void:
 	garage_level.value=float(info.get("garage_required_level",1))
 	garage_cost.editable=not garage_default.button_pressed
 	garage_level.editable=not garage_default.button_pressed
+	_select_value(garage_tier,str(info.get("garage_tier","starter")))
 	contact_editor.fields.visible=str(type_input.get_selected_metadata())=="contract_contact"
 	contact_editor.open_for(e,marker,offer_id)
 	_refresh_type_fields()
@@ -419,6 +424,7 @@ func save(e) -> void:
 		if chosen.is_empty():info.erase(pair[1])
 		else:info[pair[1]]=chosen
 	if str(type_input.get_selected_metadata())=="garage":
+		info.garage_tier=str(garage_tier.get_selected_metadata())
 		info.garage_default=garage_default.button_pressed
 		info.garage_required_level=1 if garage_default.button_pressed else int(garage_level.value)
 		info.garage_requires_purchase=not garage_default.button_pressed and garage_cost.value>0
@@ -431,7 +437,7 @@ func save(e) -> void:
 				if str(other.id)!=marker_id and str(other.type)=="garage" and bool(other.get("properties",{}).get("garage_default",false)):
 					feedback.text="Another garage is the starter. Uncheck its default setting first.";return
 	else:
-		for field in ["garage_default","garage_required_level","garage_requires_purchase","garage_price"]:info.erase(field)
+		for field in ["garage_default","garage_required_level","garage_requires_purchase","garage_price","garage_tier"]:info.erase(field)
 	if str(type_input.get_selected_metadata())!="dealership" or not str(info.get("dealer_id","")).is_empty():info.erase("dealer_inventory")
 	if str(type_input.get_selected_metadata())=="contract":
 		info["contract_kind"]=str(contract_kind_input.get_selected_metadata())

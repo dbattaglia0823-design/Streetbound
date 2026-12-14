@@ -405,8 +405,25 @@ func set_garage_mode(enabled: bool) -> void:
 	get_node("FooterInstructions").text="ESC  Leave garage   •   ENTER  Select   •   Manage your vehicles and crew" if enabled else "ESC  Back / Resume     •     ENTER  Select     •     Drive to an event to start"
 	get_node("AreaMapCard").visible=not enabled
 
+func _current_garage() -> Dictionary:
+	var markers: Node=menu.get_parent().get_node_or_null("AuthoredMapMarkers")
+	if not is_instance_valid(markers):return {}
+	return markers.call("nearby_garage_for",vehicle)
+
+func _garage_world_id() -> String:
+	var markers: Node=menu.get_parent().get_node_or_null("AuthoredMapMarkers")
+	return str(markers.get("world_id")) if is_instance_valid(markers) else ""
+
+func _set_garage_spawn() -> void:
+	if not garage_mode or not menu.garage_access_allowed():return
+	var marker:=_current_garage()
+	if not marker.is_empty() and economy.set_preferred_garage(_garage_world_id(),marker):show_section("garage")
+
 func _show_garage() -> void:
-	_heading("MOTOR HOUSE","YOUR GARAGE","Your vehicle, parts and crew in one place.")
+	var marker:=_current_garage()
+	var tier:=str(marker.get("properties",{}).get("garage_tier","starter")).capitalize()
+	var discount: int=economy.garage_crew_discount(_garage_world_id(),marker)
+	_heading(tier.to_upper()+" GARAGE",str(marker.get("name","YOUR GARAGE")).to_upper(),"Your vehicle, parts and crew in one place. Crew hiring discount: %d%%."%discount)
 	var bay:=_panel(content,"WorkshopBay",Rect2(25,136,731,338),Color("#22282d"),Color("#68727a"))
 	var floor_rect:=ColorRect.new()
 	floor_rect.color=Color("#343b40")
@@ -435,7 +452,11 @@ func _show_garage() -> void:
 	preview.texture=car_image.texture
 	preview.mouse_filter=Control.MOUSE_FILTER_IGNORE
 	bay.add_child(preview)
-	_label(content,"WorkshopCar",car_name.text+"   /   "+car_power.text,Rect2(27,481,725,35),21,WHITE)
+	_label(content,"WorkshopCar",car_name.text+"   /   "+car_power.text,Rect2(27,481,444,35),19,WHITE)
+	var spawn_selected: bool=not marker.is_empty() and str(economy.preferred_garages.get(_garage_world_id(),""))==str(marker.id)
+	var spawn_button:=_button(content,"PreferredGarage","PREFERRED SPAWN" if spawn_selected else "SET SPAWN",Rect2(488,481,265,35),_set_garage_spawn)
+	spawn_button.disabled=marker.is_empty() or spawn_selected
+	spawn_button.tooltip_text="Use this garage on your next solo launch, if a safe road spawn is available."
 	_button(content,"GarageCollection","MY VEHICLES",Rect2(26,531,232,67),_navigate.bind("collection"),true)
 	_button(content,"GarageUpgrades","PERFORMANCE",Rect2(274,531,232,67),show_section.bind("upgrades"))
 	_button(content,"GarageCrew","MANAGE CREW",Rect2(522,531,232,67),show_section.bind("crew"),true)
@@ -656,7 +677,7 @@ func _crew_action(id: String) -> void:
 	if economy.hired_crew.has(id):
 		economy.toggle_preferred_crew(id)
 	else:
-		economy.hire_crew(id)
+		economy.hire_crew(id,_garage_world_id(),_current_garage())
 	_refresh_profile()
 	show_section("crew")
 
@@ -676,11 +697,11 @@ func _show_crew() -> void:
 		var card := _panel(content,"Crew_"+id,Rect2(25,165+i*68,731,63))
 		_label(card,"Member",str(member.name)+" / "+str(member.role)+" / LV "+str(level),
 			Rect2(12,2,470,28),15,WHITE)
-		var detail := "%d%% CUT / %d REP / %s" % [roundi(float(member.cut)*100),int(CrimeCareer.CAREER_ACCESS[member.gate]),"$"+_money(int(member.fee))]
+		var detail := "%d%% CUT / %d REP / %s" % [roundi(float(member.cut)*100),int(CrimeCareer.CAREER_ACCESS[member.gate]),"$"+_money(int(economy.crew_hire_fee(id,_garage_world_id(),_current_garage())))]
 		if hired:
 			detail = "%d%% CUT / %d XP / %s" % [roundi(float(member.cut)*100),int(economy.hired_crew[id]),"PRIORITY "+str(assigned.find(id)+1) if assigned.has(id) else "RESERVE"]
 		_label(card,"Detail",detail,Rect2(12,30,470,29),12,MUTED)
-		var status: String = economy.crew_hire_status(id)
+		var status: String = economy.crew_hire_status(id,_garage_world_id(),_current_garage())
 		var caption := "UNASSIGN" if assigned.has(id) else ("ASSIGN" if hired else ("HIRE" if status=="ready" else status.to_upper().replace("_"," ")))
 		var action := _button(card,"Action",caption,Rect2(482,9,235,45),_crew_action.bind(id))
 		action.disabled = not allowed or (not hired and status!="ready") or (hired and not assigned.has(id) and assigned.size()>=3)

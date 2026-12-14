@@ -20,6 +20,8 @@ const SETTINGS_PATH := "user://streetbound_pause_settings.cfg"
 var balance := STARTING_CASH
 var owned: Dictionary = {STARTER_ID: true}
 var owned_garages: Dictionary = {}
+var preferred_garages: Dictionary={}
+const GARAGE_CREW_DISCOUNT={"starter":0,"street":5,"performance":10,"underground":15,"headquarters":20}
 var active_id := STARTER_ID
 var player_xp := 0
 var car_xp: Dictionary = {}
@@ -152,6 +154,10 @@ static func garage_key(world_id: String, marker_id: String) -> String:
 
 
 func _load_garages(file: ConfigFile) -> void:
+	var preferences: Variant=file.get_value("properties","preferred_garages",{})
+	if preferences is Dictionary:
+		for world in preferences:
+			if world is String and preferences[world] is String and not garage_key(world,preferences[world]).is_empty() and preferred_garages.size()<2048:preferred_garages[world]=preferences[world]
 	var entries: Variant = file.get_value("properties","owned_garages",[])
 	if not entries is Array:return
 	for key in entries:
@@ -181,6 +187,34 @@ func garage_status(world_id: String,marker: Dictionary) -> String:
 	var price: Variant=info.get("garage_price",0)
 	if typeof(price) not in [TYPE_INT,TYPE_FLOAT] or not is_finite(float(price)) or float(price)!=floorf(float(price)) or float(price)<1 or float(price)>1000000000:return "unavailable"
 	return "insufficient_funds" if balance<int(price) else "available"
+
+func set_preferred_garage(world_id: String,marker: Dictionary) -> bool:
+	if garage_status(world_id,marker)!="owned":return false
+	var previous: Dictionary=preferred_garages.duplicate()
+	if preferred_garages.size()>=2048 and not preferred_garages.has(world_id):return false
+	preferred_garages[world_id]=str(marker.id)
+	if not save():preferred_garages=previous;return false
+	changed.emit()
+	return true
+
+func preferred_garage(world_id: String,markers: Array) -> Dictionary:
+	var identity:=str(preferred_garages.get(world_id,""))
+	var starter: Dictionary={}
+	for entry in markers:
+		if not entry is Dictionary:continue
+		var marker: Dictionary=entry.get("marker",entry)
+		if str(marker.get("type",""))!="garage" or garage_status(world_id,marker)!="owned":continue
+		if str(marker.id)==identity:return marker
+		if bool(marker.get("properties",{}).get("garage_default",false)):starter=marker
+	return starter
+
+func garage_crew_discount(world_id: String,marker: Dictionary) -> int:
+	if garage_status(world_id,marker)!="owned":return 0
+	return int(GARAGE_CREW_DISCOUNT.get(str(marker.get("properties",{}).get("garage_tier","starter")),0))
+
+func crew_hire_fee(id: String,world_id: String="",marker: Dictionary={}) -> int:
+	if not DrivingContracts.CREW.has(id):return 0
+	return roundi(float(DrivingContracts.CREW[id]["fee"])*(1.0-float(garage_crew_discount(world_id,marker))/100.0))
 
 func purchase_garage(world_id: String, marker: Dictionary) -> String:
 	var status:=garage_status(world_id,marker)
@@ -590,7 +624,7 @@ func _load_crew(file: ConfigFile) -> void:
 			if id is String and hired_crew.has(id) and not preferred_crew.has(id) and preferred_crew.size()<DrivingContracts.CREW_MAX_ACTIVE:
 				preferred_crew.append(id)
 
-func crew_hire_status(id: String) -> String:
+func crew_hire_status(id: String,world_id: String="",marker: Dictionary={}) -> String:
 	if not DrivingContracts.CREW.has(id):
 		return "unknown_member"
 	if hired_crew.has(id):
@@ -598,15 +632,15 @@ func crew_hire_status(id: String) -> String:
 	var member: Dictionary = DrivingContracts.CREW[id]
 	if not underground_access(str(member.gate)):
 		return "rep_locked"
-	if balance < int(member.fee):
+	if balance < crew_hire_fee(id,world_id,marker):
 		return "insufficient_funds"
 	return "ready"
 
-func hire_crew(id: String) -> String:
-	var status := crew_hire_status(id)
+func hire_crew(id: String,world_id: String="",marker: Dictionary={}) -> String:
+	var status := crew_hire_status(id,world_id,marker)
 	if status != "ready":
 		return status
-	var fee := int(DrivingContracts.CREW[id]["fee"])
+	var fee := crew_hire_fee(id,world_id,marker)
 	balance -= fee
 	hired_crew[id] = 0
 	if not save():
@@ -1001,6 +1035,7 @@ func save() -> bool:
 	file.set_value("economy", "owned_ids", owned.keys())
 	file.set_value("economy", "active_id", active_id)
 	file.set_value("properties","owned_garages",owned_garages.keys())
+	file.set_value("properties","preferred_garages",preferred_garages)
 	file.set_value("progression","player_xp",player_xp)
 	file.set_value("progression","car_xp",car_xp)
 	file.set_value("progression","best_quarter_mile",best_quarter_mile)

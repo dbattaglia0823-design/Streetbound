@@ -117,6 +117,9 @@ func _run() -> void:
 	buyer.balance=30000
 	check("garage_purchase_unlocks_and_debits_once",buyer.purchase_garage("map-a",paid)=="purchased" and buyer.balance==5000 and MarkerRules.unlocked(paid,buyer,"map-a"))
 	check("garage_purchase_is_map_scoped_and_idempotent",buyer.purchase_garage("map-a",paid)=="owned" and buyer.balance==5000 and not MarkerRules.unlocked(paid,buyer,"map-b"))
+	paid.properties.garage_tier="headquarters"
+	check("garage_tier_discount_only_for_owned_property",buyer.garage_crew_discount("map-a",paid)==20 and buyer.garage_crew_discount("map-b",paid)==0)
+	check("preferred_spawn_requires_access_and_is_map_scoped",buyer.set_preferred_garage("map-a",paid) and not buyer.set_preferred_garage("map-b",paid) and buyer.preferred_garage("map-a",[starter,paid]).id==paid.id and buyer.preferred_garage("map-b",[starter,paid]).id==starter.id)
 	var profile:=ConfigFile.new()
 	profile.set_value("properties","owned_garages",buyer.owned_garages.keys())
 	var reloaded:=Economy.new(false)

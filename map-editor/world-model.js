@@ -439,6 +439,7 @@ export function normalizeWorld(raw){
   for(const marker of result.markers){
     if(marker.type==='player_spawn')playerSpawns++;
     const info=marker.properties??{};
+    if(info.garage_tier!==undefined&&(marker.type!=='garage'||!['starter','street','performance','underground','headquarters'].includes(info.garage_tier)))throw new TypeError('Invalid garage tier');
     for(const key of ['garage_default','garage_requires_purchase']){
       if(info[key]!==undefined&&(marker.type!=='garage'||typeof info[key]!=='boolean'))throw new TypeError('Invalid garage flag: '+key);
     }

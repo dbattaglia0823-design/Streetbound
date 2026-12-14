@@ -49,6 +49,8 @@ def validate_markers(markers,races,dealers,width,height):
             raise ValueError('Invalid marker enabled flag')
         if 'garage_requires_purchase' in info and (marker['type']!='garage' or type(info['garage_requires_purchase']) is not bool):
             raise ValueError('Invalid garage purchase requirement')
+        if 'garage_tier' in info and (marker['type']!='garage' or info['garage_tier'] not in ('starter','street','performance','underground','headquarters')):
+            raise ValueError('Invalid garage tier')
         if 'garage_default' in info and (marker['type']!='garage' or type(info['garage_default']) is not bool):
             raise ValueError('Invalid starter garage flag')
         if 'garage_required_level' in info:

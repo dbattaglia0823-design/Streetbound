@@ -6,6 +6,7 @@ const TYPES=["player_spawn","home","garage","dealership","mission","fast_travel"
 	"traffic_spawn","arrested_spawn","fuel","checkpoint","race_start","finish","contract","contract_dropoff","contract_contact","robbery_target","custom"]
 const EventRules=preload("res://scripts/world/authored_event_rules.gd")
 const Contracts=preload("res://scripts/world/driving_contract_rules.gd")
+const GARAGE_TIERS=["starter","street","performance","underground","headquarters"]
 
 static func valid_inventory(value: Variant) -> bool:
 	if not value is Array or value.size()>1000:return false
@@ -32,6 +33,7 @@ static func valid(marker: Dictionary) -> bool:
 	if properties.has("dealer_inventory") and (kind!="dealership" or not str(properties.get("dealer_id","")).is_empty() or not valid_inventory(properties.dealer_inventory)):return false
 	if properties.has("enabled") and typeof(properties.enabled)!=TYPE_BOOL:return false
 	if properties.has("garage_requires_purchase") and (kind!="garage" or typeof(properties.garage_requires_purchase)!=TYPE_BOOL):return false
+	if properties.has("garage_tier") and (kind!="garage" or not properties.garage_tier is String or properties.garage_tier not in GARAGE_TIERS):return false
 	if properties.has("garage_default") and (kind!="garage" or typeof(properties.garage_default)!=TYPE_BOOL):return false
 	if properties.has("garage_required_level"):
 		var level: Variant=properties.garage_required_level
