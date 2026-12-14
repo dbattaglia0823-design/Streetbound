@@ -6,7 +6,7 @@ const PATH := "res://data/upgrade_parts.json"
 const Progress = preload("res://scripts/vehicle/race_progression.gd")
 const Powertrain = preload("res://scripts/vehicle/powertrain_dynamics.gd")
 const SLOTS := ["engine","turbo","transmission","tires","suspension","nitrous"]
-# Separate purchase-only slots preserve the 120-template race loot catalog.
+# Separate purchase-only slots remain separate from the race loot catalog.
 const BLACK_MARKET_SLOTS := ["chassis","bumpers","protection","cargo"]
 const BLACK_MARKET := {
 	"bm-chassis-reinforced": {
@@ -149,6 +149,7 @@ const FIELD_LABELS := {
 	"yaw_damping":"STABILITY","max_steer_degrees":"STEERING ANGLE",
 	"steering_response":"TURN-IN","countersteer_assist":"COUNTERSTEER",
 	"tire_grip":"TIRE GRIP","handbrake_drive_grip":"SLIDE TRACTION",
+	"gravel_contact":"GRAVEL GRIP","dirt_contact":"DIRT GRIP","sand_contact":"SAND GRIP","paved_contact":"PAVED GRIP",
 	"launch_grip_bonus":"LAUNCH GRIP",
 	"high_speed_stability":"HIGH-SPEED STABILITY",
 	"drift_control":"DRIFT CONTROL",
@@ -249,6 +250,9 @@ static func apply_to_config(config: VehicleConfig, parts: Array[Dictionary]) -> 
 				"grip":config.tire_tread_style="grip"
 				"drift":config.tire_tread_style="drift"
 				"all-round":config.tire_tread_style="allround"
+				"gravel":config.tire_tread_style="gravel"
+				"dirt":config.tire_tread_style="dirt"
+				"sand":config.tire_tread_style="sand"
 		var mods: Dictionary = part.get("modifiers",{})
 		for raw_key in mods:
 			var key := str(raw_key)
@@ -290,6 +294,8 @@ static func apply_to_config(config: VehicleConfig, parts: Array[Dictionary]) -> 
 				"critical_power_loss_factor": value = clampf(value,0.5,1.0)
 				"mission_cargo_mass_factor": value = clampf(value,0.8,1.0)
 				"tire_grip": value = clampf(value,0.5,3.0)
+				"gravel_contact","dirt_contact","sand_contact": value = clampf(value,0.5,2.0)
+				"paved_contact": value = clampf(value,0.5,1.0)
 				"rear_grip_balance": value = clampf(value,0.55,1.8)
 				"cornering_stiffness": value = clampf(value,30000.0,250000.0)
 				"yaw_damping": value = clampf(value,0.5,3.5)

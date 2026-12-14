@@ -240,7 +240,7 @@ func run() -> void:
 	verify_assisted_drift()
 	verify_drift_momentum_and_exit()
 	var all=Parts.all()
-	check("catalog_keeps_120_parts",all.size()==120,all.size())
+	check("catalog_has_150_parts",all.size()==150,all.size())
 	for id in MODELS:
 		var entry: Dictionary=Catalog.find_by_id(id)
 		check("known_vehicle_"+id,not entry.is_empty(),id)

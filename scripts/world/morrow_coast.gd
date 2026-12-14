@@ -1087,9 +1087,9 @@ func _terrain_candidates(point: Vector2) -> PackedInt32Array:
 
 static func road_contact(surface: String) -> Dictionary:
 	match surface.to_upper():
-		"GRAVEL":return {"name":"GRAVEL","grip":.75}
-		"DIRT":return {"name":"DIRT","grip":.62}
-		"SAND":return {"name":"SAND","grip":.60}
+		"GRAVEL":return {"name":"GRAVEL","grip":.58}
+		"DIRT":return {"name":"DIRT","grip":.48}
+		"SAND":return {"name":"SAND","grip":.40}
 	return {"name":"ASPHALT","grip":1.0}
 
 func _junction_contact(junction: Dictionary,at_m: Vector2) -> Dictionary:
@@ -1168,7 +1168,7 @@ func surface_at(position_px: Vector2) -> Dictionary:
 		return {"name":"ASPHALT","grip":0.93}
 	var chunk_key := "%d,%d" % [floori(point.x/chunk_m),floori(point.y/chunk_m)]
 	if _sand_polygons.has(chunk_key) and Geometry2D.is_point_in_polygon(point,_sand_polygons[chunk_key]):
-		return {"name":"SAND","grip":0.60}
+		return road_contact("SAND")
 	if bool(data.get("editor_custom_test_drive",false)) or bool(data.get("editor_published_world",false)):
 		# Most recently painted region wins; paved roads and junctions were
 		# already checked above. Preserve custom water/loose-surface handling.
@@ -1176,10 +1176,10 @@ func surface_at(position_px: Vector2) -> Dictionary:
 			if Geometry2D.is_point_in_polygon(point,_custom_terrain_polygons[i]):
 				match str(data.terrain[i].kind):
 					"lake","ocean":return {"name":"WATER","grip":0.20}
-					"beach","desert":return {"name":"SAND","grip":0.60}
-					"mountain","rock":return {"name":"GRAVEL","grip":0.75}
+					"beach","desert":return road_contact("SAND")
+					"mountain","rock":return road_contact("GRAVEL")
 					"city","asphalt":return {"name":"ASPHALT","grip":0.93}
-					"dirt":return {"name":"DIRT","grip":0.62}
+					"dirt":return road_contact("DIRT")
 				break
 	return {"name":"GRASS","grip":0.68}
 

@@ -1,6 +1,6 @@
 {
   "version": 4,
-  "notes": "Rebalanced specialist parts; all 120 templates available from compatible race rewards. Stable IDs and five rarity gates preserved.",
+  "notes": "150 specialist templates available from compatible race rewards. Original IDs and five rarity gates preserved. Loose-surface tires and suspension use terrain-specific contact modifiers.",
   "slots": [
     "engine",
     "turbo",
@@ -2245,6 +2245,576 @@
         "technical",
         "circuit"
       ],
+      "race_drop_enabled": true
+    },
+    {
+      "id": "tires-gravel-common",
+      "slot": "tires",
+      "rarity": "Common",
+      "specialty": "Gravel",
+      "name": "Common Gravel Block Tires",
+      "modifiers": {
+        "gravel_contact": 0.1596,
+        "dirt_contact": 0.0672,
+        "sand_contact": 0.042,
+        "paved_contact": -0.0797
+      },
+      "reward_sources": [
+        "technical",
+        "sprint"
+      ],
+      "role": "Chunky gravel tread for traction on loose stones, with reduced paved-road bite.",
+      "race_drop_enabled": true
+    },
+    {
+      "id": "tires-gravel-uncommon",
+      "slot": "tires",
+      "rarity": "Uncommon",
+      "specialty": "Gravel",
+      "name": "Uncommon Gravel Block Tires",
+      "modifiers": {
+        "gravel_contact": 0.2128,
+        "dirt_contact": 0.0896,
+        "sand_contact": 0.056,
+        "paved_contact": -0.0846
+      },
+      "reward_sources": [
+        "technical",
+        "sprint"
+      ],
+      "role": "Chunky gravel tread for traction on loose stones, with reduced paved-road bite.",
+      "race_drop_enabled": true
+    },
+    {
+      "id": "tires-gravel-rare",
+      "slot": "tires",
+      "rarity": "Rare",
+      "specialty": "Gravel",
+      "name": "Rare Gravel Block Tires",
+      "modifiers": {
+        "gravel_contact": 0.266,
+        "dirt_contact": 0.112,
+        "sand_contact": 0.07,
+        "paved_contact": -0.0895
+      },
+      "reward_sources": [
+        "technical",
+        "sprint"
+      ],
+      "role": "Chunky gravel tread for traction on loose stones, with reduced paved-road bite.",
+      "race_drop_enabled": true
+    },
+    {
+      "id": "tires-gravel-epic",
+      "slot": "tires",
+      "rarity": "Epic",
+      "specialty": "Gravel",
+      "name": "Epic Gravel Block Tires",
+      "modifiers": {
+        "gravel_contact": 0.323,
+        "dirt_contact": 0.136,
+        "sand_contact": 0.085,
+        "paved_contact": -0.0947
+      },
+      "reward_sources": [
+        "technical",
+        "sprint"
+      ],
+      "role": "Chunky gravel tread for traction on loose stones, with reduced paved-road bite.",
+      "race_drop_enabled": true
+    },
+    {
+      "id": "tires-gravel-legendary",
+      "slot": "tires",
+      "rarity": "Legendary",
+      "specialty": "Gravel",
+      "name": "Legendary Gravel Block Tires",
+      "modifiers": {
+        "gravel_contact": 0.38,
+        "dirt_contact": 0.16,
+        "sand_contact": 0.1,
+        "paved_contact": -0.1
+      },
+      "reward_sources": [
+        "technical",
+        "sprint"
+      ],
+      "role": "Chunky gravel tread for traction on loose stones, with reduced paved-road bite.",
+      "race_drop_enabled": true
+    },
+    {
+      "id": "tires-dirt-common",
+      "slot": "tires",
+      "rarity": "Common",
+      "specialty": "Dirt",
+      "name": "Common Dirt Rally Tires",
+      "modifiers": {
+        "gravel_contact": 0.063,
+        "dirt_contact": 0.1932,
+        "sand_contact": 0.0546,
+        "paved_contact": -0.0877
+      },
+      "reward_sources": [
+        "technical",
+        "sprint"
+      ],
+      "role": "Open rally tread for loose soil and dirt racing, with reduced paved-road bite.",
+      "race_drop_enabled": true
+    },
+    {
+      "id": "tires-dirt-uncommon",
+      "slot": "tires",
+      "rarity": "Uncommon",
+      "specialty": "Dirt",
+      "name": "Uncommon Dirt Rally Tires",
+      "modifiers": {
+        "gravel_contact": 0.084,
+        "dirt_contact": 0.2576,
+        "sand_contact": 0.0728,
+        "paved_contact": -0.0931
+      },
+      "reward_sources": [
+        "technical",
+        "sprint"
+      ],
+      "role": "Open rally tread for loose soil and dirt racing, with reduced paved-road bite.",
+      "race_drop_enabled": true
+    },
+    {
+      "id": "tires-dirt-rare",
+      "slot": "tires",
+      "rarity": "Rare",
+      "specialty": "Dirt",
+      "name": "Rare Dirt Rally Tires",
+      "modifiers": {
+        "gravel_contact": 0.105,
+        "dirt_contact": 0.322,
+        "sand_contact": 0.091,
+        "paved_contact": -0.0984
+      },
+      "reward_sources": [
+        "technical",
+        "sprint"
+      ],
+      "role": "Open rally tread for loose soil and dirt racing, with reduced paved-road bite.",
+      "race_drop_enabled": true
+    },
+    {
+      "id": "tires-dirt-epic",
+      "slot": "tires",
+      "rarity": "Epic",
+      "specialty": "Dirt",
+      "name": "Epic Dirt Rally Tires",
+      "modifiers": {
+        "gravel_contact": 0.1275,
+        "dirt_contact": 0.391,
+        "sand_contact": 0.1105,
+        "paved_contact": -0.1042
+      },
+      "reward_sources": [
+        "technical",
+        "sprint"
+      ],
+      "role": "Open rally tread for loose soil and dirt racing, with reduced paved-road bite.",
+      "race_drop_enabled": true
+    },
+    {
+      "id": "tires-dirt-legendary",
+      "slot": "tires",
+      "rarity": "Legendary",
+      "specialty": "Dirt",
+      "name": "Legendary Dirt Rally Tires",
+      "modifiers": {
+        "gravel_contact": 0.15,
+        "dirt_contact": 0.46,
+        "sand_contact": 0.13,
+        "paved_contact": -0.11
+      },
+      "reward_sources": [
+        "technical",
+        "sprint"
+      ],
+      "role": "Open rally tread for loose soil and dirt racing, with reduced paved-road bite.",
+      "race_drop_enabled": true
+    },
+    {
+      "id": "tires-sand-common",
+      "slot": "tires",
+      "rarity": "Common",
+      "specialty": "Sand",
+      "name": "Common Sand Paddle Tires",
+      "modifiers": {
+        "gravel_contact": 0.042,
+        "dirt_contact": 0.0588,
+        "sand_contact": 0.231,
+        "paved_contact": -0.1195
+      },
+      "reward_sources": [
+        "technical",
+        "sprint"
+      ],
+      "role": "Wide paddle tread for sand traction at the expense of paved-road handling.",
+      "race_drop_enabled": true
+    },
+    {
+      "id": "tires-sand-uncommon",
+      "slot": "tires",
+      "rarity": "Uncommon",
+      "specialty": "Sand",
+      "name": "Uncommon Sand Paddle Tires",
+      "modifiers": {
+        "gravel_contact": 0.056,
+        "dirt_contact": 0.0784,
+        "sand_contact": 0.308,
+        "paved_contact": -0.1269
+      },
+      "reward_sources": [
+        "technical",
+        "sprint"
+      ],
+      "role": "Wide paddle tread for sand traction at the expense of paved-road handling.",
+      "race_drop_enabled": true
+    },
+    {
+      "id": "tires-sand-rare",
+      "slot": "tires",
+      "rarity": "Rare",
+      "specialty": "Sand",
+      "name": "Rare Sand Paddle Tires",
+      "modifiers": {
+        "gravel_contact": 0.07,
+        "dirt_contact": 0.098,
+        "sand_contact": 0.385,
+        "paved_contact": -0.1342
+      },
+      "reward_sources": [
+        "technical",
+        "sprint"
+      ],
+      "role": "Wide paddle tread for sand traction at the expense of paved-road handling.",
+      "race_drop_enabled": true
+    },
+    {
+      "id": "tires-sand-epic",
+      "slot": "tires",
+      "rarity": "Epic",
+      "specialty": "Sand",
+      "name": "Epic Sand Paddle Tires",
+      "modifiers": {
+        "gravel_contact": 0.085,
+        "dirt_contact": 0.119,
+        "sand_contact": 0.4675,
+        "paved_contact": -0.1421
+      },
+      "reward_sources": [
+        "technical",
+        "sprint"
+      ],
+      "role": "Wide paddle tread for sand traction at the expense of paved-road handling.",
+      "race_drop_enabled": true
+    },
+    {
+      "id": "tires-sand-legendary",
+      "slot": "tires",
+      "rarity": "Legendary",
+      "specialty": "Sand",
+      "name": "Legendary Sand Paddle Tires",
+      "modifiers": {
+        "gravel_contact": 0.1,
+        "dirt_contact": 0.14,
+        "sand_contact": 0.55,
+        "paved_contact": -0.15
+      },
+      "reward_sources": [
+        "technical",
+        "sprint"
+      ],
+      "role": "Wide paddle tread for sand traction at the expense of paved-road handling.",
+      "race_drop_enabled": true
+    },
+    {
+      "id": "suspension-gravel-common",
+      "slot": "suspension",
+      "rarity": "Common",
+      "specialty": "Gravel",
+      "name": "Common Gravel Rally Suspension",
+      "modifiers": {
+        "gravel_contact": 0.0672,
+        "dirt_contact": 0.0378,
+        "sand_contact": 0.021,
+        "paved_contact": -0.0478
+      },
+      "reward_sources": [
+        "technical",
+        "sprint"
+      ],
+      "role": "Compliant gravel suspension improves tire contact over loose stones.",
+      "race_drop_enabled": true
+    },
+    {
+      "id": "suspension-gravel-uncommon",
+      "slot": "suspension",
+      "rarity": "Uncommon",
+      "specialty": "Gravel",
+      "name": "Uncommon Gravel Rally Suspension",
+      "modifiers": {
+        "gravel_contact": 0.0896,
+        "dirt_contact": 0.0504,
+        "sand_contact": 0.028,
+        "paved_contact": -0.0508
+      },
+      "reward_sources": [
+        "technical",
+        "sprint"
+      ],
+      "role": "Compliant gravel suspension improves tire contact over loose stones.",
+      "race_drop_enabled": true
+    },
+    {
+      "id": "suspension-gravel-rare",
+      "slot": "suspension",
+      "rarity": "Rare",
+      "specialty": "Gravel",
+      "name": "Rare Gravel Rally Suspension",
+      "modifiers": {
+        "gravel_contact": 0.112,
+        "dirt_contact": 0.063,
+        "sand_contact": 0.035,
+        "paved_contact": -0.0537
+      },
+      "reward_sources": [
+        "technical",
+        "sprint"
+      ],
+      "role": "Compliant gravel suspension improves tire contact over loose stones.",
+      "race_drop_enabled": true
+    },
+    {
+      "id": "suspension-gravel-epic",
+      "slot": "suspension",
+      "rarity": "Epic",
+      "specialty": "Gravel",
+      "name": "Epic Gravel Rally Suspension",
+      "modifiers": {
+        "gravel_contact": 0.136,
+        "dirt_contact": 0.0765,
+        "sand_contact": 0.0425,
+        "paved_contact": -0.0568
+      },
+      "reward_sources": [
+        "technical",
+        "sprint"
+      ],
+      "role": "Compliant gravel suspension improves tire contact over loose stones.",
+      "race_drop_enabled": true
+    },
+    {
+      "id": "suspension-gravel-legendary",
+      "slot": "suspension",
+      "rarity": "Legendary",
+      "specialty": "Gravel",
+      "name": "Legendary Gravel Rally Suspension",
+      "modifiers": {
+        "gravel_contact": 0.16,
+        "dirt_contact": 0.09,
+        "sand_contact": 0.05,
+        "paved_contact": -0.06
+      },
+      "reward_sources": [
+        "technical",
+        "sprint"
+      ],
+      "role": "Compliant gravel suspension improves tire contact over loose stones.",
+      "race_drop_enabled": true
+    },
+    {
+      "id": "suspension-dirt-common",
+      "slot": "suspension",
+      "rarity": "Common",
+      "specialty": "Dirt",
+      "name": "Common Dirt Rally Suspension",
+      "modifiers": {
+        "gravel_contact": 0.0336,
+        "dirt_contact": 0.084,
+        "sand_contact": 0.0294,
+        "paved_contact": -0.0558
+      },
+      "reward_sources": [
+        "technical",
+        "sprint"
+      ],
+      "role": "Long-travel rally suspension improves contact over rough dirt.",
+      "race_drop_enabled": true
+    },
+    {
+      "id": "suspension-dirt-uncommon",
+      "slot": "suspension",
+      "rarity": "Uncommon",
+      "specialty": "Dirt",
+      "name": "Uncommon Dirt Rally Suspension",
+      "modifiers": {
+        "gravel_contact": 0.0448,
+        "dirt_contact": 0.112,
+        "sand_contact": 0.0392,
+        "paved_contact": -0.0592
+      },
+      "reward_sources": [
+        "technical",
+        "sprint"
+      ],
+      "role": "Long-travel rally suspension improves contact over rough dirt.",
+      "race_drop_enabled": true
+    },
+    {
+      "id": "suspension-dirt-rare",
+      "slot": "suspension",
+      "rarity": "Rare",
+      "specialty": "Dirt",
+      "name": "Rare Dirt Rally Suspension",
+      "modifiers": {
+        "gravel_contact": 0.056,
+        "dirt_contact": 0.14,
+        "sand_contact": 0.049,
+        "paved_contact": -0.0627
+      },
+      "reward_sources": [
+        "technical",
+        "sprint"
+      ],
+      "role": "Long-travel rally suspension improves contact over rough dirt.",
+      "race_drop_enabled": true
+    },
+    {
+      "id": "suspension-dirt-epic",
+      "slot": "suspension",
+      "rarity": "Epic",
+      "specialty": "Dirt",
+      "name": "Epic Dirt Rally Suspension",
+      "modifiers": {
+        "gravel_contact": 0.068,
+        "dirt_contact": 0.17,
+        "sand_contact": 0.0595,
+        "paved_contact": -0.0663
+      },
+      "reward_sources": [
+        "technical",
+        "sprint"
+      ],
+      "role": "Long-travel rally suspension improves contact over rough dirt.",
+      "race_drop_enabled": true
+    },
+    {
+      "id": "suspension-dirt-legendary",
+      "slot": "suspension",
+      "rarity": "Legendary",
+      "specialty": "Dirt",
+      "name": "Legendary Dirt Rally Suspension",
+      "modifiers": {
+        "gravel_contact": 0.08,
+        "dirt_contact": 0.2,
+        "sand_contact": 0.07,
+        "paved_contact": -0.07
+      },
+      "reward_sources": [
+        "technical",
+        "sprint"
+      ],
+      "role": "Long-travel rally suspension improves contact over rough dirt.",
+      "race_drop_enabled": true
+    },
+    {
+      "id": "suspension-sand-common",
+      "slot": "suspension",
+      "rarity": "Common",
+      "specialty": "Sand",
+      "name": "Common Sand Long-Travel Suspension",
+      "modifiers": {
+        "gravel_contact": 0.021,
+        "dirt_contact": 0.042,
+        "sand_contact": 0.0924,
+        "paved_contact": -0.0717
+      },
+      "reward_sources": [
+        "technical",
+        "sprint"
+      ],
+      "role": "Soft long-travel suspension helps maintain contact on deep sand.",
+      "race_drop_enabled": true
+    },
+    {
+      "id": "suspension-sand-uncommon",
+      "slot": "suspension",
+      "rarity": "Uncommon",
+      "specialty": "Sand",
+      "name": "Uncommon Sand Long-Travel Suspension",
+      "modifiers": {
+        "gravel_contact": 0.028,
+        "dirt_contact": 0.056,
+        "sand_contact": 0.1232,
+        "paved_contact": -0.0761
+      },
+      "reward_sources": [
+        "technical",
+        "sprint"
+      ],
+      "role": "Soft long-travel suspension helps maintain contact on deep sand.",
+      "race_drop_enabled": true
+    },
+    {
+      "id": "suspension-sand-rare",
+      "slot": "suspension",
+      "rarity": "Rare",
+      "specialty": "Sand",
+      "name": "Rare Sand Long-Travel Suspension",
+      "modifiers": {
+        "gravel_contact": 0.035,
+        "dirt_contact": 0.07,
+        "sand_contact": 0.154,
+        "paved_contact": -0.0805
+      },
+      "reward_sources": [
+        "technical",
+        "sprint"
+      ],
+      "role": "Soft long-travel suspension helps maintain contact on deep sand.",
+      "race_drop_enabled": true
+    },
+    {
+      "id": "suspension-sand-epic",
+      "slot": "suspension",
+      "rarity": "Epic",
+      "specialty": "Sand",
+      "name": "Epic Sand Long-Travel Suspension",
+      "modifiers": {
+        "gravel_contact": 0.0425,
+        "dirt_contact": 0.085,
+        "sand_contact": 0.187,
+        "paved_contact": -0.0853
+      },
+      "reward_sources": [
+        "technical",
+        "sprint"
+      ],
+      "role": "Soft long-travel suspension helps maintain contact on deep sand.",
+      "race_drop_enabled": true
+    },
+    {
+      "id": "suspension-sand-legendary",
+      "slot": "suspension",
+      "rarity": "Legendary",
+      "specialty": "Sand",
+      "name": "Legendary Sand Long-Travel Suspension",
+      "modifiers": {
+        "gravel_contact": 0.05,
+        "dirt_contact": 0.1,
+        "sand_contact": 0.22,
+        "paved_contact": -0.09
+      },
+      "reward_sources": [
+        "technical",
+        "sprint"
+      ],
+      "role": "Soft long-travel suspension helps maintain contact on deep sand.",
       "race_drop_enabled": true
     }
   ]

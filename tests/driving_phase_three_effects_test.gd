@@ -4,15 +4,18 @@ const VehicleScene = preload("res://scenes/vehicle.tscn")
 const Conditions = preload("res://scripts/world/weather_conditions.gd")
 const Dust = preload("res://scripts/visual/driving_dust.gd")
 const Crashes = preload("res://scripts/visual/crash_effects.gd")
+const Parts = preload("res://scripts/vehicle/upgrade_parts.gd")
+const Coast = preload("res://scripts/world/morrow_coast.gd")
 const WetVisuals = preload("res://scripts/visual/wet_road_effects.gd")
 var failures: Array[String] = []
 
 class Surface extends Node2D:
 	var rain_intensity := 0.0
+	var road_surface: String="ASPHALT"
 	func get_rain_intensity() -> float:
 		return rain_intensity
 	func surface_at(_p: Vector2) -> Dictionary:
-		return {"name":"ASPHALT","grip":1.0}
+		return Coast.road_contact(road_surface)
 
 func _initialize() -> void:
 	call_deferred("run")
@@ -63,6 +66,31 @@ func run() -> void:
 	check("vehicle_uses_provider_wet_grip_at_physics_tick",
 		is_equal_approx(dry,1.0) and
 		is_equal_approx(car.surface_grip,Conditions.grip_multiplier("ASPHALT",1.0)))
+	var baseline: VehicleConfig=car.config.duplicate(true)
+	map.rain_intensity=0.0
+	for terrain in ["GRAVEL","DIRT","SAND"]:
+		map.road_surface=terrain
+		car.config=baseline.duplicate(true)
+		car.step_vehicle(1.0/120.0,Vector4.ZERO)
+		var stock_grip:=car.surface_grip
+		var expected: Dictionary=Coast.road_contact(terrain)
+		check("reduced_stock_grip_"+terrain,is_equal_approx(stock_grip,float(expected.grip)) and stock_grip<.60)
+		var key: String=str(terrain).to_lower()
+		Parts.apply_to_config(car.config,[Parts.get_part("tires-"+key+"-legendary"),Parts.get_part("suspension-"+key+"-legendary")])
+		car.step_vehicle(1.0/120.0,Vector4.ZERO)
+		var tuned:=car.surface_grip
+		check("installed_terrain_parts_change_live_contact_"+terrain,tuned>stock_grip and tuned<1.0)
+		map.rain_intensity=1.0
+		car.step_vehicle(1.0/120.0,Vector4.ZERO)
+		check("rain_still_reduces_upgraded_terrain_grip_"+terrain,car.surface_grip<tuned)
+		map.rain_intensity=0.0
+		map.road_surface="ASPHALT"
+		car.step_vehicle(1.0/120.0,Vector4.ZERO)
+		check("specialist_parts_trade_paved_grip_"+terrain,car.surface_grip<1.0)
+	car.config=baseline
+	map.road_surface="ASPHALT"
+	map.rain_intensity=1.0
+	car.step_vehicle(1.0/120.0,Vector4.ZERO)
 	var dust: Node2D=car.get_node("DrivingDust")
 	car.linear_velocity=Vector2.UP*26.0
 	car.wheel_spin=0.0

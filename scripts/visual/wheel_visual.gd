@@ -24,7 +24,7 @@ func _draw() -> void:
 		return
 	var groove := Color("#101315")
 	var edge := Color("#60676a")
-	var count := 5 if tread_style=="grip" else 6
+	var count := 5 if tread_style in ["grip","dirt","sand"] else 6
 	for i in count:
 		var y := lerpf(-h*.32,h*.32,float(i)/float(count-1))
 		var bend := h*.045
@@ -33,6 +33,14 @@ func _draw() -> void:
 				draw_polyline(PackedVector2Array([Vector2(-w*.32,y-bend),Vector2(0,y+bend),Vector2(w*.32,y-bend)]),groove,1.1,true)
 			"drift":
 				draw_line(Vector2(-w*.32,y+bend),Vector2(w*.32,y-bend),groove,1.15,true)
+			"gravel":
+				draw_line(Vector2(-w*.36,y-bend),Vector2(-w*.08,y+bend),groove,1.5,true)
+				draw_line(Vector2(w*.08,y-bend),Vector2(w*.36,y+bend),groove,1.5,true)
+				draw_line(Vector2(-w*.08,y+bend),Vector2(w*.08,y-bend),groove,1.1,true)
+			"dirt":
+				draw_polyline(PackedVector2Array([Vector2(-w*.38,y-bend),Vector2(0,y+bend*1.4),Vector2(w*.38,y-bend)]),groove,1.7,true)
+			"sand":
+				draw_line(Vector2(-w*.38,y-bend),Vector2(w*.38,y+bend),groove,1.8,true)
 			"allround":
 				draw_line(Vector2(-w*.32,y),Vector2(-w*.06,y+bend),groove,1.1,true)
 				draw_line(Vector2(w*.06,y-bend),Vector2(w*.32,y),groove,1.1,true)

@@ -63,6 +63,12 @@ enum Drivetrain { FWD, RWD, AWD }
 ## This is a gameplay calibration parameter, not a factory measurement.
 @export_range(0.25, 1.1, 0.01) var center_of_gravity_height_m: float = 0.52
 @export var tire_grip: float = 1.15
+## Multiplicative surface contact; tires and suspension combine on their
+## supported surfaces. Default 1.0 keeps existing paved builds unchanged.
+@export var gravel_contact: float = 1.0
+@export var dirt_contact: float = 1.0
+@export var sand_contact: float = 1.0
+@export var paved_contact: float = 1.0
 ## Artwork only; no effect on tire dynamics.
 @export var tire_tread_style: String = "street"
 ## Hidden service-braking compound bonus, independent of launch and handbrake.
@@ -115,3 +121,15 @@ enum Drivetrain { FWD, RWD, AWD }
 @export var drag_area: float = 0.7
 @export var rolling_resistance: float = 0.015
 @export var collision_restitution: float = 0.16
+
+## Apply to the provider's road grip before weather and tire-force allocation.
+## Surface equipment cannot turn loose roads into higher-grip-than-dry asphalt.
+func effective_surface_grip(surface: String, base_grip: float) -> float:
+	var factor:=1.0
+	match surface:
+		"GRAVEL":factor=gravel_contact
+		"DIRT":factor=dirt_contact
+		"SAND":factor=sand_contact
+		"ASPHALT","CONCRETE":factor=paved_contact
+		_:return base_grip
+	return clampf(base_grip*factor,0.0,1.0)

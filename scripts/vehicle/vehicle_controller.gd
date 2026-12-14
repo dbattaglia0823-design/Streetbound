@@ -764,10 +764,10 @@ func step_vehicle(dt: float, controls: Vector4) -> void:
 			_set_elevation_contact({})
 		var info: Dictionary = surface_provider.surface_at(global_position) if contact.is_empty() else contact
 		surface = info.name
-		surface_grip = float(info.grip) * Weather.grip_multiplier(surface, Weather.rain_at(surface_provider,global_position))
+		surface_grip = config.effective_surface_grip(surface,float(info.grip)) * Weather.grip_multiplier(surface, Weather.rain_at(surface_provider,global_position))
 	else:
 		surface = "ASPHALT"
-		surface_grip = 1.0
+		surface_grip = config.effective_surface_grip(surface,1.0)
 	# External AI/touch commands are untrusted inputs; prevent extra grip/torque
 	# when a caller supplies values outside the intended normalized range.
 	throttle = clampf(controls.x, 0.0, 1.0)

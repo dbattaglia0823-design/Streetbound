@@ -188,7 +188,7 @@ func refresh_tread() -> void:
 	var style := vehicle.config.tire_tread_style if is_instance_valid(vehicle) and vehicle.config!=null else "street"
 	if style==_tread_style or not is_instance_valid(front_left):return
 	_tread_style=style
-	var width_factor := 1.18 if style=="drag" else 1.08 if style=="drift" else 1.04 if style=="grip" else 1.0
+	var width_factor := 1.18 if style in ["drag","sand"] else 1.08 if style in ["drift","gravel","dirt"] else 1.04 if style=="grip" else 1.0
 	for wheel in [front_left,front_right,rear_left,rear_right]:
 		wheel.set("tire_size",Vector2(tire_size.x*width_factor,tire_size.y))
 		wheel.set("tread_style",style)

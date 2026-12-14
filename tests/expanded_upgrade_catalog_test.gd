@@ -38,7 +38,7 @@ func _run() -> void:
 	check("comparison_unchanged_neutral",Parts.comparison_direction("engine_power_kw",100,100)==0)
 	check("comparison_gearing_tradeoff_neutral",Parts.comparison_direction("final_drive",3,4)==0)
 	var all_parts: Dictionary = Parts.all()
-	check("catalog_has_120_unique_templates",all_parts.size()==120)
+	check("catalog_has_150_unique_templates",all_parts.size()==150)
 	check("only_six_live_upgrade_slots",Parts.SLOTS == ["engine","turbo","transmission","tires","suspension","nitrous"])
 	var complete := true
 	for slot in Parts.SLOTS:
@@ -50,8 +50,9 @@ func _run() -> void:
 					continue
 				count += 1
 				specialties[str(part.specialty)] = true
-			complete = complete and count==4 and specialties.size()==4
-	check("four_distinct_variants_in_each_of_five_rarities_per_category",complete)
+			var expected:=7 if slot in ["tires","suspension"] else 4
+			complete = complete and count==expected and specialties.size()==expected
+	check("all_specializations_in_each_of_five_rarities",complete)
 	var legacy := 0
 	var future := 0
 	var modifiers_valid := true
@@ -74,7 +75,7 @@ func _run() -> void:
 		for field in mods:
 			modifiers_valid = modifiers_valid and Parts.FIELD_LABELS.has(str(field)) and \
 				(typeof(mods[field]) == TYPE_FLOAT or typeof(mods[field]) == TYPE_INT)
-	check("all_120_specialist_templates_can_drop",legacy==120 and future==0,
+	check("all_150_specialist_templates_can_drop",legacy==150 and future==0,
 		[legacy,future])
 	check("new_modifier_fields_all_supported_by_physics",modifiers_valid)
 	check("all_parts_tagged_for_active_reward_pools",event_metadata_valid)
@@ -228,6 +229,28 @@ func _run() -> void:
 			drag_tire,load_n,0.65,1.0,"GRASS",0.0),
 			Powertrain.traction_force_n(
 			drag_tire,load_n,0.65,1.0,"GRASS",35.0)))
+	# Every loose-surface family leads its matching tire/suspension category.
+	var surfaces:=["GRAVEL","DIRT","SAND"]
+	var base_grips:=[.58,.48,.40]
+	for i in surfaces.size():
+		var terrain: String=surfaces[i]
+		var key:=terrain.to_lower()
+		var base_grip: float=base_grips[i]
+		var previous:=base_grip
+		for rarity in Parts.RARITIES:
+			var suffix: String="-"+str(rarity).to_lower()
+			var tire: Dictionary=Parts.get_part("tires-"+key+suffix)
+			var suspension: Dictionary=Parts.get_part("suspension-"+key+suffix)
+			var terrain_build: VehicleConfig=Catalog.make_configuration(starter)
+			Parts.apply_to_config(terrain_build,[tire,suspension])
+			var effective:=terrain_build.effective_surface_grip(terrain,base_grip)
+			check("terrain_build_progression_"+key+suffix,not tire.is_empty() and not suspension.is_empty() and effective>previous and effective<1.0 and terrain_build.paved_contact<1.0 and terrain_build.tire_tread_style==key)
+			previous=effective
+			var other_build: VehicleConfig=Catalog.make_configuration(starter)
+			var other: String=str(surfaces[(i+1)%surfaces.size()]).to_lower()
+			Parts.apply_to_config(other_build,[Parts.get_part("tires-"+other+suffix),Parts.get_part("suspension-"+other+suffix)])
+			check("matching_terrain_build_beats_other_"+key+suffix,effective>other_build.effective_surface_grip(terrain,base_grip))
+		check("stock_contact_unchanged_"+key,is_equal_approx(stock.effective_surface_grip(terrain,base_grip),base_grip))
 	var rapid: VehicleConfig = Catalog.make_configuration(starter)
 	var endurance: VehicleConfig = Catalog.make_configuration(starter)
 	Parts.apply_to_config(rapid,[Parts.get_part("nitrous-rapid-refill-legendary")])
