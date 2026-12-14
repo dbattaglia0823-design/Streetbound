@@ -291,7 +291,7 @@ func _populate_links(e,source: Dictionary) -> void:
 	_select_value(required_input,str(info.get("required_race","")))
 	_select_value(dealer_input,str(info.get("dealer_id","")))
 
-func open_for(e,id: String) -> void:
+func open_for(e,id: String,offer_id: String="") -> void:
 	if not e.source_ready or e._editing_locked():return
 	var marker: Dictionary=e.authoring.marker_at_id(id)
 	if marker.is_empty():
@@ -310,7 +310,7 @@ func open_for(e,id: String) -> void:
 	weight_input.value=float(info.get("traffic_weight",3))
 	_populate_links(e,marker)
 	contact_editor.fields.visible=str(type_input.get_selected_metadata())=="contract_contact"
-	contact_editor.open_for(e,marker)
+	contact_editor.open_for(e,marker,offer_id)
 	_refresh_type_fields()
 	dialog.popup_centered()
 

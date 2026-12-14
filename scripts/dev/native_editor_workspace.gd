@@ -129,3 +129,22 @@ static func crossing_clearance(a: Dictionary,b: Dictionary) -> float:
 			var h:=absf(_segment_height(a,i,p.distance_to(hit)/maxf(.001,p.distance_to(q)))-_segment_height(b,j,r.distance_to(hit)/maxf(.001,r.distance_to(s))))
 			best=h if best<0 else minf(best,h)
 	return best
+
+## Stable identities, not display names: contacts can contain several jobs
+## and multiple races or contracts may share a title.
+static func event_entries(doc: Dictionary,kind: String) -> Array[Dictionary]:
+	var entries: Array[Dictionary]=[]
+	for race in doc.get("races",[]):
+		if kind=="races":entries.append({"id":str(race.id),"offer_id":"","title":str(race.get("name",race.id)),"detail":str(race.get("mode","race"))})
+	if kind=="contracts":
+		for marker in doc.get("markers",[]):
+			var type:=str(marker.get("type",""))
+			if type=="contract":
+				entries.append({"id":str(marker.id),"offer_id":"","title":str(marker.get("name",marker.id)),"detail":str(marker.get("properties",{}).get("contract_kind","courier"))})
+			elif type=="contract_contact":
+				for offer in marker.get("properties",{}).get("offers",[]):
+					entries.append({"id":str(marker.id),"offer_id":str(offer.id),"title":str(offer.get("title",offer.id)),"detail":str(marker.get("name",marker.id))+" / "+str(offer.get("kind",""))})
+				if marker.get("properties",{}).get("offers",[]).is_empty():
+					entries.append({"id":str(marker.id),"offer_id":"","title":str(marker.get("name",marker.id)),"detail":"Contact / no contracts"})
+	entries.sort_custom(func(a: Dictionary,b: Dictionary)->bool:return (str(a.title)+" "+str(a.id)+" "+str(a.offer_id)).naturalnocasecmp_to(str(b.title)+" "+str(b.id)+" "+str(b.offer_id))<0)
+	return entries

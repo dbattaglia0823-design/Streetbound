@@ -83,7 +83,7 @@ var career_prerequisites: ItemList
 var _career_car_ids: Array[String]=[]
 var _career_race_ids: Array[String]=[]
 func build(e,parent: Node) -> void:
-	e._btn("Create race",parent,func():begin_route(e)).tooltip_text="Place linked start, checkpoints and finish markers."
+	e._btn("Races & contracts",parent,e.open_event_browser).tooltip_text="Browse named races and contracts."
 	panel=VBoxContainer.new();parent.add_child(panel)
 	var heading:=Label.new();heading.text="RACE SETUP";panel.add_child(heading)
 	race_list=OptionButton.new();race_list.fit_to_longest_item=false;panel.add_child(race_list)
@@ -91,7 +91,7 @@ func build(e,parent: Node) -> void:
 		if updating:return
 		var id:=str(race_list.get_item_metadata(index))
 		if id.is_empty():begin_route(e);return
-		e._choose_tool("move_prop");e.source_id=id;e.source_anchor=-1;e._refresh_authoring())
+		e._event_focus(id,0))
 	edit_button=e._btn("Edit Race...",panel,func():open_selected(e))
 	edit_button.tooltip_text="Open the full editor for the selected placed race, enemy vehicle pool, race format and rewards."
 	title=LineEdit.new();title.placeholder_text="Race name";title.text="New race";title.max_length=80;panel.add_child(title)
@@ -112,7 +112,7 @@ func build(e,parent: Node) -> void:
 	formation=e._options(panel,"Formation",Grid.FORMATIONS)
 	gate_controls=VBoxContainer.new();panel.add_child(gate_controls)
 	gate_step=Label.new();gate_step.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART;gate_controls.add_child(gate_step)
-	checkpoint_gate_button=e._btn("Place checkpoint",gate_controls,func():select_checkpoint_gate(e))
+	checkpoint_gate_button=e._btn("Continue checkpoints",gate_controls,func():select_checkpoint_gate(e))
 	finish_gate_button=e._btn("Place finish marker",gate_controls,func():select_finish_gate(e))
 	grid_edit_fields=VBoxContainer.new();panel.add_child(grid_edit_fields)
 	grid_slot=OptionButton.new();grid_slot.tooltip_text="Select the player or a specific AI grid slot to move.";grid_edit_fields.add_child(grid_slot)
@@ -121,7 +121,7 @@ func build(e,parent: Node) -> void:
 	e._btn("Place grid slot on map",grid_edit_fields,func():begin_grid(e)).tooltip_text="Click the map to place the chosen player or AI starting position. Drag an existing grid marker to move it."
 	e._btn("Auto-arrange grid",grid_edit_fields,func():auto_grid(e)).tooltip_text="Reset all positions to the selected formation behind/alongside the route start."
 	route_edit_fields=VBoxContainer.new();panel.add_child(route_edit_fields)
-	e._btn("Add checkpoint on road",route_edit_fields,func():begin_checkpoint(e)).tooltip_text="Select a gate then click a road to insert the next checkpoint in that order. A sprint keeps its finish last."
+	e._btn("Add checkpoint",route_edit_fields,func():begin_checkpoint(e)).tooltip_text="Select a gate then click a road to insert the next checkpoint in that order. A sprint keeps its finish last."
 	objective_index=e._number(route_edit_fields,"Objective number (1 = start)",1,100,1)
 	objective_index.step=1
 	objective_layer=e._number(route_edit_fields,"Objective road layer (6 m)",-2,2,0)

@@ -65,6 +65,11 @@ static func build(e) -> void:
 	world_scroll.horizontal_scroll_mode=ScrollContainer.SCROLL_MODE_DISABLED
 	left_tabs.add_child(world_scroll)
 	var world_settings:=column(world_scroll);world_settings.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+	var events_scroll:=ScrollContainer.new();events_scroll.name="Events"
+	events_scroll.horizontal_scroll_mode=ScrollContainer.SCROLL_MODE_DISABLED
+	left_tabs.add_child(events_scroll)
+	var events:=column(events_scroll);events.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+	e.build_event_browser(events)
 	heading(settings,"TOOL / PLACEMENT SETTINGS")
 	e.mode_label=Label.new();e.mode_label.text="SELECT / EDIT";settings.add_child(e.mode_label)
 	e.hitbox_view_button=e._btn("Hitboxes: OFF",settings,e._toggle_hitbox_view)
@@ -79,13 +84,12 @@ static func build(e) -> void:
 	e.building_snap_button=e._btn("Building edges: on",settings,e._toggle_building_snap)
 	e.building_snap_button.tooltip_text="Snap building walls and corners exactly together, ignoring the grid. Buildings may overlap intentionally. Hold Alt to bypass all snaps."
 	var extra:=OptionButton.new();extra.name="AdditionalTools";extra.fit_to_longest_item=false
-	for item in [["More tools…",""],["Draw race route","draw_race"],["Draw sidewalk","draw_sidewalk"],["Draw guardrail","draw_guardrail"],["Place stunt ramp","place:stunt_ramp"],["Circular road","place_circle_road"],["Dealership areas & stock","dealership_manager"]]:
+	for item in [["More tools…",""],["Draw sidewalk","draw_sidewalk"],["Draw guardrail","draw_guardrail"],["Place stunt ramp","place:stunt_ramp"],["Circular road","place_circle_road"],["Dealership areas & stock","dealership_manager"]]:
 		extra.add_item(item[0]);extra.set_item_metadata(extra.item_count-1,item[1])
 	extra.item_selected.connect(func(index: int)->void:
 		var tool:=str(extra.get_item_metadata(index))
 		extra.select(0)
 		if tool=="dealership_manager":e._open_dealership_editor()
-		elif tool=="draw_race":e.race_editor.begin_route(e)
 		elif not tool.is_empty():e._choose_tool(tool))
 	settings.add_child(extra)
 	e.map_switcher.build_publish_ui(e,world_settings)
@@ -212,7 +216,7 @@ static func build(e) -> void:
 	e.terrain_settings.add_child(mountain_help)
 	e.marker_settings=column(e.tool_options);heading(e.marker_settings,"GAME MARKER")
 	e.marker_kind=e._options(e.marker_settings,"Marker type",preload("res://scripts/world/authored_marker_rules.gd").TYPES.filter(func(kind):return kind not in ["race_start","checkpoint","finish"]))
-	e._btn("Create race markers...",e.marker_settings,func():e.race_editor.begin_route(e)).tooltip_text="Place start, checkpoints and finish together as one linked race."
+	e._btn("Races & contracts",e.marker_settings,e.open_event_browser).tooltip_text="Browse and place linked race and contract objectives in Events."
 	e.marker_editor.build(e,e.marker_settings)
 	e.asset_dock=PanelContainer.new();e.asset_dock.name="NativeAssetBrowser"
 	e.asset_dock.add_theme_stylebox_override("panel",StyleBoxEmpty.new());settings.add_child(e.asset_dock)

@@ -13,6 +13,7 @@ const HISTORY_BUDGET_BYTES := 32*1024*1024
 const RaceDefinition=preload("res://scripts/world/authored_race_definition.gd")
 const EventRules=preload("res://scripts/world/authored_event_rules.gd")
 const MarkerRules=preload("res://scripts/world/authored_marker_rules.gd")
+const ContractRules=preload("res://scripts/world/driving_contract_rules.gd")
 const RaceGrid=preload("res://scripts/world/race_start_grid.gd")
 const RoadShapes=preload("res://scripts/dev/road_shape_geometry.gd")
 const Sidewalks=preload("res://scripts/dev/sidewalk_topology.gd")
@@ -2134,6 +2135,76 @@ func add_region(points_m: Array[Vector2], biome: String = "grass",barrier: bool=
 		draft.regions[-1]["barrier"]=true;draft.regions[-1].name="Mountain barrier"
 	return id if _commit(draft) else ""
 
+
+## Create the complete linked contract in one undo transaction. No orphan
+## markers are written while the user is still placing the objectives.
+func _append_event_marker(draft: Dictionary,kind: String,point: Vector2,label: String) -> String:
+	var used: Dictionary={}
+	for marker in draft.markers:used[str(marker.id)]=true
+	var number:=0
+	while used.has("marker-%d"%number):number+=1
+	var id: String="marker-%d"%number
+	draft.markers.append({"id":id,"name":label,"type":kind,"x":point.x,"y":point.y,"rotation":0.0,"properties":{}})
+	return id
+
+func create_event_contract(kind: String,contact_pos: Vector2,dropoff_pos: Vector2,robbery_pos: Vector2=Vector2.INF,contact_id: String="") -> Dictionary:
+	if not ContractRules.valid_kind(kind) or not _in_bounds(contact_pos) or not _in_bounds(dropoff_pos) or (kind=="robbery" and not _in_bounds(robbery_pos)):
+		last_error="Place each contract objective inside the map.";return {}
+	var draft:=doc.duplicate(true)
+	if contact_id.is_empty():contact_id=_append_event_marker(draft,"contract_contact",contact_pos,"Contract Contact")
+	var contact: Dictionary={}
+	for marker in draft.markers:
+		if str(marker.id)==contact_id:contact=marker;break
+	if str(contact.get("type",""))!="contract_contact":
+		last_error="Select a valid contract contact.";return {}
+	var info: Dictionary=contact.get("properties",{})
+	var offers: Array=info.get("offers",[])
+	if offers.size()>=ContractRules.MAX_OFFERS:
+		last_error="This contact already has eight contracts.";return {}
+	var used: Dictionary={}
+	for offer in offers:used[str(offer.id)]=true
+	var number:=1
+	while used.has("job_%d"%number):number+=1
+	var offer:=ContractRules.configured_reward(kind,{})
+	offer.merge({"id":"job_%d"%number,"title":kind.capitalize()+" Contract","kind":kind,"difficulty":"rookie","repeatable":true,"time_limit_seconds":int(ContractRules.TIME_LIMIT_SECONDS[kind]),"wanted_level":int(ContractRules.WANTED[kind]),"arrival_radius_m":12},true)
+	offer.destination_marker_id=_append_event_marker(draft,"contract_dropoff",dropoff_pos,"Contract Drop-off")
+	if kind=="robbery":offer.robbery_marker_id=_append_event_marker(draft,"robbery_target",robbery_pos,"Robbery Location")
+	offers.append(offer)
+	info.offers=offers
+	contact.properties=info
+	var markers: Dictionary={}
+	for marker in draft.markers:markers[str(marker.id)]=marker
+	if not ContractRules.valid_contact(contact,markers):
+		last_error="Contract locations must be valid and at least 100 m apart.";return {}
+	if not _commit(draft):return {}
+	return {"id":contact_id,"offer_id":str(offer.id),"title":str(offer.title),"detail":str(contact.name)+" / "+kind}
+
+func place_contract_objective(contact_id: String,offer_id: String,kind: String,point: Vector2) -> String:
+	if not _in_bounds(point) or kind not in ["contract_dropoff","robbery_target"]:
+		last_error="Place a valid objective inside the map.";return ""
+	var draft:=doc.duplicate(true)
+	var contact: Dictionary={}
+	for marker in draft.markers:
+		if str(marker.id)==contact_id:contact=marker;break
+	var offer: Dictionary={}
+	for job in contact.get("properties",{}).get("offers",[]):
+		if str(job.id)==offer_id:offer=job;break
+	if offer.is_empty() or (kind=="robbery_target" and str(offer.kind)!="robbery"):
+		last_error="Select an appropriate contract first.";return ""
+	var id:=_append_event_marker(draft,kind,point,"Robbery Location" if kind=="robbery_target" else "Contract Drop-off")
+	if kind=="contract_dropoff":offer.destination_marker_id=id
+	else:
+		var ids:=ContractRules.robbery_target_ids(offer)
+		if ids.size()>=ContractRules.MAX_ROBBERY_TARGETS:
+			last_error="Maximum 16 robbery locations.";return ""
+		ids.append(id)
+		offer.robbery_marker_id=ids[0]
+		offer.robbery_marker_ids=ids
+	var markers: Dictionary={}
+	for marker in draft.markers:markers[str(marker.id)]=marker
+	if not ContractRules.valid_contact(contact,markers):
+		last_error="Locations must be at least 100 m apart. No marker was created.";return ""
+	return id if _commit(draft) else ""
 
 func add_marker(position_m: Vector2, marker_kind: String = "checkpoint") -> String:
 	if not _in_bounds(position_m) or marker_kind not in MarkerRules.TYPES:

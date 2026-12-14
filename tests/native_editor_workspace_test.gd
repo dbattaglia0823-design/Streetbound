@@ -151,6 +151,26 @@ func run() -> void:
 	if not e.authoring.doc.races.is_empty():
 		e.source_id=str(e.authoring.doc.races[0].id);e._refresh_authoring()
 		check("selected_race_settings_in_inspector_without_duplicate_name",e.inspector_context_fields.is_ancestor_of(e.race_settings) and e.race_settings.visible and not e.inspector_name_fields.visible and not e.add_point_button.visible)
+	e.open_event_browser()
+	check("events_tab_lists_races_and_contracts",e.settings_tabs.current_tab==2 and e.event_lists.races.item_count==e.authoring.doc.races.size() and e.event_lists.contracts.item_count>0)
+	if e.event_lists.races.item_count>0:
+		var entry: Dictionary=e.event_lists.races.get_item_metadata(0)
+		var race: Dictionary=e.authoring.race_at_id(str(entry.id))
+		e._event_selected(0,"races")
+		check("event_race_focuses_start",e.source_id==entry.id and e.editor_camera.global_position.is_equal_approx(Vector2(race.points[0].x,race.points[0].y)*e.PPM))
+	var before_events: String=JSON.stringify(e.authoring.doc)
+	var bad: Dictionary=e.authoring.create_event_contract("robbery",Vector2(200,200),Vector2(210,210),Vector2(400,400))
+	check("invalid_event_placement_is_atomic",bad.is_empty() and JSON.stringify(e.authoring.doc)==before_events)
+	var created: Dictionary=e.authoring.create_event_contract("robbery",Vector2(200,200),Vector2(400,200),Vector2(300,400))
+	check("guided_event_creates_linked_contact_job",not created.is_empty())
+	if not created.is_empty():
+		var job: Dictionary=e.authoring.marker_at_id(str(created.id)).properties.offers[0]
+		check("guided_event_creates_both_objective_markers",not e.authoring.marker_at_id(str(job.destination_marker_id)).is_empty() and not e.authoring.marker_at_id(str(job.robbery_marker_id)).is_empty())
+		var extra: String=e.authoring.place_contract_objective(str(created.id),str(created.offer_id),"robbery_target",Vector2(600,400))
+		check("event_add_robbery_location_links_without_manual_picker",not extra.is_empty() and e.authoring.marker_at_id(str(created.id)).properties.offers[0].robbery_marker_ids.has(extra))
+		if not extra.is_empty():e._undo()
+		e._undo()
+		check("event_undo_removes_linked_markers_and_job",JSON.stringify(e.authoring.doc)==before_events)
 	e._choose_tool("pan")
 	check("pan_hides_previous_road_settings",not e.road_settings.visible and not e.selection_fields.visible)
 	e._choose_tool("move_prop")

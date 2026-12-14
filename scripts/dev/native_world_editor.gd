@@ -244,6 +244,15 @@ var terrain_expand_button: Button
 var entity_search: LineEdit
 var entity_list: ItemList
 var _entity_revision:=-1
+var event_tabs: TabContainer
+var event_lists: Dictionary={}
+var event_search: LineEdit
+var event_status: Label
+var event_kind: OptionButton
+var event_actions: Dictionary={}
+var event_selection: Dictionary={}
+var event_placement: Dictionary={}
+var _event_stamp: Array=[]
 var _updating_inspector:=false
 var layer_flags: Dictionary={"terrain":true,"roads":true,"scenery":true,"markers":true,"grid":false}
 var _landmark_visibility: Dictionary={}
@@ -1131,6 +1140,7 @@ func _open_dealership_editor() -> void:
 func _choose_tool(mode: String) -> void:
 	if _editing_locked():
 		return
+	event_placement.clear()
 	relocate_gate_mode=false
 	if mode!="measure":workspace_tools.clear_measure()
 	if not source_ready and mode != "inspect":
@@ -1211,6 +1221,7 @@ func _refresh_authoring() -> void:
 	_update_context_panels()
 	_refresh_inspector()
 	_refresh_entity_list()
+	_refresh_event_browser()
 	if source_ready:
 		gizmos.dealership_records=authoring.dealership_list() if not map_switcher.custom else []
 		gizmos.road_width_scale=float(world.data.get("road_width_scale",1.0))/float(authoring.doc.get("morrowRoadWidthScale",1.0))
@@ -1797,6 +1808,8 @@ func _source_click(world_px: Vector2) -> void:
 		return
 	var focus:=get_viewport().gui_get_focus_owner()
 	if focus!=null:focus.release_focus()
+	if not event_placement.is_empty():
+		_event_place_at(world_px);return
 	if tool_name=="measure":
 		workspace_tools.measure_click(world_px/PPM);return
 	if tool_name=="landscape_brush":
@@ -2480,6 +2493,8 @@ func _unhandled_input(event: InputEvent) -> void:
 				_consume_input()
 				return
 			if active and (key.keycode == KEY_ESCAPE or key.physical_keycode == KEY_ESCAPE):
+				if not event_placement.is_empty():
+					_choose_tool("move_prop");open_event_browser();_consume_input();return
 				if tool_name in ["race_grid","race_checkpoint","landscape_brush","draw_river","measure"]:
 					if not pending_drag.is_empty() or not draft_points.is_empty():_cancel_gesture()
 					else:_choose_tool("move_prop")
@@ -3525,6 +3540,182 @@ func _nudge_selected(direction: Vector2,large: bool=false) -> void:
 		destination=snapped.position;values["rotation"]=snapped.rotation
 	if authoring.edit_entity(source_id,values,destination,source_anchor):_refresh_authoring()
 	else:_notice(authoring.last_error)
+
+## One browser for saved races, individual contact jobs and legacy contracts.
+func build_event_browser(parent: VBoxContainer) -> void:
+	event_search=LineEdit.new()
+	event_search.placeholder_text="Find race or contract..."
+	parent.add_child(event_search)
+	event_search.text_changed.connect(func(_value: String):_refresh_event_browser(true))
+	event_tabs=TabContainer.new()
+	parent.add_child(event_tabs)
+	for kind in ["races","contracts"]:
+		var page:=VBoxContainer.new()
+		page.name=kind.capitalize()
+		event_tabs.add_child(page)
+		var list:=ItemList.new()
+		list.name=kind.capitalize()+"List"
+		list.custom_minimum_size.y=240
+		list.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+		page.add_child(list)
+		event_lists[kind]=list
+		list.item_selected.connect(_event_selected.bind(kind))
+		list.item_activated.connect(func(_index: int):_event_edit())
+		if kind=="races":
+			_btn("New race",page,func():race_editor.begin_route(self))
+			event_actions["race_edit"]=_btn("Edit selected race",page,_event_edit)
+			event_actions["checkpoint"]=_btn("Add checkpoint",page,_event_add_checkpoint)
+			event_actions["redraw"]=_btn("Redraw route",page,_event_redraw)
+		else:
+			event_kind=_options(page,"New contract type",["courier","smuggling","getaway","robbery"])
+			_btn("New contract / place locations",page,_event_new_contract)
+			event_actions["contract_edit"]=_btn("Edit selected contract",page,_event_edit)
+			event_actions["dropoff"]=_btn("Place new drop-off",page,_event_link_marker.bind("contract_dropoff"))
+			event_actions["robbery"]=_btn("Add robbery location",page,_event_link_marker.bind("robbery_target"))
+			event_actions["focus_dropoff"]=_btn("Go to drop-off",page,_event_focus_link.bind("contract_dropoff"))
+			event_actions["focus_robbery"]=_btn("Go to robbery location",page,_event_focus_link.bind("robbery_target"))
+	event_status=Label.new()
+	event_status.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
+	parent.add_child(event_status)
+	event_status.text="Select a name to focus the map. Double-click to edit."
+	event_tabs.tab_changed.connect(func(_index: int):event_selection.clear();_refresh_event_browser(true))
+
+func open_event_browser() -> void:
+	if is_instance_valid(settings_tabs):settings_tabs.current_tab=2
+	_refresh_event_browser(true)
+
+func _refresh_event_browser(force: bool=false) -> void:
+	if not source_ready or not is_instance_valid(event_tabs):return
+	var stamp: Array=[authoring.get_instance_id(),authoring.edit_revision,event_search.text]
+	if force or stamp!=_event_stamp:
+		_event_stamp=stamp
+		var query:=event_search.text.strip_edges().to_lower()
+		for kind in event_lists:
+			var list: ItemList=event_lists[kind]
+			list.clear()
+			for entry in WorkspaceData.event_entries(authoring.doc,kind):
+				if not query.is_empty() and query not in (str(entry.title)+" "+str(entry.detail)).to_lower():continue
+				var index:=list.add_item(str(entry.title))
+				list.set_item_metadata(index,entry)
+				list.set_item_tooltip(index,str(entry.detail))
+				var accessible:=_workspace_selectable(str(entry.id))
+				list.set_item_disabled(index,not accessible)
+				if entry.id==event_selection.get("id","") and entry.offer_id==event_selection.get("offer_id","") and accessible:list.select(index)
+	var kind: String="races" if event_tabs.current_tab==0 else "contracts"
+	var selected: bool=not event_selection.is_empty() and _workspace_selectable(str(event_selection.get("id","")))
+	var race: Dictionary=authoring.race_at_id(str(event_selection.get("id",""))) if selected else {}
+	var offer:=_event_offer()
+	for key in ["race_edit","checkpoint","redraw"]:event_actions[key].disabled=race.is_empty()
+	event_actions.contract_edit.disabled=not selected or kind!="contracts"
+	for key in ["dropoff","focus_dropoff"]:event_actions[key].disabled=offer.is_empty()
+	for key in ["robbery","focus_robbery"]:event_actions[key].disabled=str(offer.get("kind",""))!="robbery"
+
+func _event_offer() -> Dictionary:
+	if not source_ready:return {}
+	var contact: Dictionary=authoring.marker_at_id(str(event_selection.get("id","")))
+	for offer in contact.get("properties",{}).get("offers",[]):
+		if str(offer.id)==str(event_selection.get("offer_id","")):return offer
+	return {}
+
+func _event_focus(id: String,gate: int=-1) -> bool:
+	if not source_ready or _editing_locked() or not _workspace_selectable(id):return false
+	_choose_tool("move_prop")
+	source_id=id;source_anchor=gate
+	var record:=_selected_record()
+	if record.is_empty():return false
+	editor_camera.global_position=_record_position(record)*PPM
+	_refresh_authoring();_update_view(true)
+	if is_instance_valid(inspector_tabs):inspector_tabs.current_tab=0
+	open_event_browser()
+	return true
+
+func _event_selected(index: int,kind: String) -> void:
+	var list: ItemList=event_lists[kind]
+	if index<0 or index>=list.item_count:return
+	var entry: Dictionary=list.get_item_metadata(index)
+	event_selection=entry.duplicate()
+	if _event_focus(str(entry.id),0 if kind=="races" else -1):
+		event_status.text=str(entry.title)+" • "+str(entry.detail)
+
+func _event_edit() -> void:
+	var id:=str(event_selection.get("id",""))
+	if id.is_empty() or not _workspace_selectable(id):return
+	if event_tabs.current_tab==0:race_editor.open_for(self,id)
+	else:marker_editor.open_for(self,id,str(event_selection.get("offer_id","")))
+
+func _event_add_checkpoint() -> void:
+	var id:=str(event_selection.get("id",""))
+	if not _event_focus(id):return
+	# Default inserts before the sprint finish; clicking a gate in the
+	# Inspector still allows insertion after a specific selected checkpoint.
+	race_editor.begin_checkpoint(self)
+
+func _event_redraw() -> void:
+	var id:=str(event_selection.get("id",""))
+	if _event_focus(id,0):race_editor.begin_route(self,id)
+
+func _event_new_contract() -> void:
+	if not source_ready or _editing_locked():return
+	_choose_tool("place_marker")
+	event_placement={"action":"new","kind":_option_value(event_kind),"points":[],"contact_id":"","session":authoring.get_instance_id()}
+	open_event_browser()
+	_event_step("Click a contact location (or an existing contact marker).")
+
+func _event_link_marker(kind: String) -> void:
+	var offer:=_event_offer()
+	if offer.is_empty() or _editing_locked():return
+	var contact_id:=str(event_selection.id)
+	_choose_tool("place_marker")
+	event_placement={"action":"link","kind":kind,"contact_id":contact_id,"offer_id":str(offer.id),"session":authoring.get_instance_id()}
+	open_event_browser()
+	_event_step("Click the map to place and link the "+("drop-off" if kind=="contract_dropoff" else "robbery location")+". Esc cancels.")
+
+func _event_focus_link(kind: String) -> void:
+	var offer:=_event_offer()
+	if offer.is_empty():return
+	var id:=str(offer.get("destination_marker_id","")) if kind=="contract_dropoff" else str(offer.get("robbery_marker_id",""))
+	if not id.is_empty():_event_focus(id)
+
+func _event_step(message: String) -> void:
+	event_status.text=message
+	_notice(message)
+
+func _event_place_at(world_px: Vector2) -> void:
+	if event_placement.get("session")!=authoring.get_instance_id():
+		event_placement.clear();_notice("Map changed. Start the event placement again.");return
+	var point:=_snap_point(world_px/PPM)
+	var state:=event_placement
+	if state.action=="link":
+		var marker: String=authoring.place_contract_objective(str(state.contact_id),str(state.offer_id),str(state.kind),point)
+		if marker.is_empty():_event_step(authoring.last_error);return
+		event_placement.clear()
+		_event_focus(marker)
+		_event_step("Location placed and linked. Edit the contract to review its objectives.")
+		return
+	var points: Array=state.points
+	if points.is_empty():
+		var hit:=_pick_source_marker(world_px)
+		var contact: Dictionary=authoring.marker_at_id(str(hit.get("id","")))
+		if str(contact.get("type",""))=="contract_contact":
+			state.contact_id=str(contact.id)
+			point=Vector2(float(contact.x),float(contact.y))
+		points.append(point)
+		_event_step("Click the contract drop-off (at least 100 m from the contact).")
+		return
+	if points.size()==1:
+		if point.distance_to(points[0])<100.0:_event_step("Drop-off must be at least 100 m from the contact.");return
+		if state.kind=="robbery":
+			points.append(point)
+			_event_step("Click the first robbery location (100 m from contact and drop-off).")
+			return
+	var dropoff: Vector2=points[1] if points.size()>1 else point
+	var robbery: Vector2=point if state.kind=="robbery" else Vector2.INF
+	var result: Dictionary=authoring.create_event_contract(str(state.kind),points[0],dropoff,robbery,str(state.contact_id))
+	if result.is_empty():_event_step(authoring.last_error);return
+	event_placement.clear()
+	event_selection=result
+	_event_focus(str(result.id))
+	_event_edit()
 
 func _refresh_entity_list(force: bool=false) -> void:
 	if not source_ready or not is_instance_valid(entity_list):return

@@ -235,7 +235,7 @@ func _populate_locations(e) -> void:
 			extra_targets.add_item(str(item.get("name","Location"))+" ["+str(item.id)+"]")
 			extra_targets.set_item_metadata(extra_targets.item_count-1,str(item.id))
 
-func open_for(e, marker: Dictionary) -> void:
+func open_for(e, marker: Dictionary,offer_id: String="") -> void:
 	_reloading=true
 	offers.clear()
 	var info: Dictionary=marker.get("properties",{})
@@ -248,6 +248,8 @@ func open_for(e, marker: Dictionary) -> void:
 	bio_input.text=str(info.get("contact_bio",""))
 	_populate_locations(e)
 	selected_index=0 if not offers.is_empty() else -1
+	for i in offers.size():
+		if str(offers[i].id)==offer_id:selected_index=i;break
 	_rebuild_picker()
 	_load_selected()
 	_reloading=false
