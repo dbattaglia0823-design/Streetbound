@@ -200,19 +200,20 @@ func _accessible_garage_at() -> String:
 		return ""
 	if is_instance_valid(authored_markers) and authored_markers.is_inside_tree() and authored_markers.has_method("_is_busy") and bool(authored_markers.call("_is_busy")):
 		return ""
-	if is_instance_valid(garage) and garage.has_method("can_switch") and bool(garage.call("can_switch")):
-		return "builtin:laurel"
 	if is_instance_valid(authored_markers):
 		var raw: Variant = authored_markers.get("markers")
 		var world_id := str(authored_markers.get("world_id"))
 		if raw is Array:
 			for marker in raw:
 				if not marker is Dictionary or str(marker.get("type","")) != "garage":continue
-				if not bool(marker.get("properties",{}).get("enabled",true)) or not MarkerRules.unlocked(marker,economy,world_id):continue
+				if not bool(marker.get("properties",{}).get("enabled",true)):continue
 				if not marker.has("x") or not marker.has("y"):continue
 				if not ObjectiveLayer.matches(player,ObjectiveLayer.marker_layer(marker)):continue
 				if MarkerRules.contains_interaction(marker,player.global_position/20.0):
+					if not MarkerRules.unlocked(marker,economy,world_id):return ""
 					return "marker:"+world_id+":"+str(marker.get("id",marker.get("name","garage")))
+	if is_instance_valid(garage) and garage.has_method("can_switch") and bool(garage.call("can_switch")):
+		return "builtin:laurel"
 	return ""
 
 

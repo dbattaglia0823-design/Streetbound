@@ -454,6 +454,32 @@ func _run_command() -> void:
 	var action: Callable=commands[int(list.get_item_metadata(i))][1]
 	dialog.hide();action.call_deferred()
 
+func measure_selection() -> void:
+	if not _ready_to_edit():return
+	var panel:=_new("Selection measurements",Vector2i(490,240))
+	var total:=0
+	for id in _ids():
+		var road: Dictionary=e.authoring.road_at_id(id)
+		var race: Dictionary=e.authoring.race_at_id(id)
+		var region: Dictionary=e.authoring.region_at_id(id)
+		if not road.is_empty():
+			var metrics:=Data.road_metrics(road)
+			_text(panel,"%s: %.1f m / width %.1f m"%[str(road.name),float(metrics.length),float(road.width)])
+		elif not race.is_empty() or not region.is_empty():
+			var item: Dictionary=race if not race.is_empty() else region
+			var points: Array[Vector2]=[]
+			for point in item.points:points.append(Vector2(float(point.x),float(point.y)))
+			var metrics:=Data.measure(points)
+			var closed_length: float=float(metrics.length)+points[0].distance_to(points[-1]) if points.size()>1 else 0.0
+			if not race.is_empty():
+				var length: float=closed_length*int(race.get("laps",1)) if str(race.mode)=="circuit" else float(metrics.length)
+				_text(panel,"%s: %.1f m (checkpoint polyline; not routed distance)"%[str(item.name),length])
+			else:_text(panel,"%s: %.1f m² / perimeter %.1f m"%[str(item.name),float(metrics.area),closed_length])
+		else:continue
+		total+=1
+	if total==0:_text(panel,"Select a road, race or terrain region first.")
+	_show()
+
 func measure_roads() -> void:
 	var ids:=_ids()
 	var roads: Array=[]

@@ -97,6 +97,9 @@ static func unlocked(marker: Dictionary,economy: Object,world_id: String) -> boo
 	var required: String=str(marker.get("properties",{}).get("required_race",""))
 	if not required.is_empty() and economy!=null and economy.completed_event_count(EventRules.event_key(world_id,required))<=0:return false
 	if str(marker.get("type",""))=="garage":
+		var info: Dictionary=marker.get("properties",{})
+		# Legacy free facilities do not need a purchase identity.
+		if not bool(info.get("garage_requires_purchase",false)) and int(info.get("garage_required_level",1))==1:return true
 		if is_instance_valid(economy) and economy.has_method("garage_status"):return str(economy.call("garage_status",world_id,marker))=="owned"
 		return not bool(marker.get("properties",{}).get("garage_requires_purchase",false)) and int(marker.get("properties",{}).get("garage_required_level",1))<=1
 	return true

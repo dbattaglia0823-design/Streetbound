@@ -2640,6 +2640,62 @@ func batch_entities(ids: Array[String], delta: Vector2, operation: String) -> Ar
 	return result
 
 
+## Copy a race on its original road alignment or a contact offer with
+## independently editable objective markers. One undo removes the whole copy.
+func duplicate_event(identity: String,offer_id: String="") -> Dictionary:
+	var draft: Dictionary=doc.duplicate(true)
+	var race: Dictionary=race_at_id(identity)
+	if not race.is_empty():
+		var copy: Dictionary=race.duplicate(true)
+		copy.id=next_id("races","race")
+		copy.name=(str(race.name)+" copy").left(120)
+		draft.races.append(copy)
+		if not _commit(draft):return {}
+		return {"id":str(copy.id),"offer_id":"","title":str(copy.name),"detail":str(copy.mode)}
+	var contact: Dictionary={}
+	for marker in draft.markers:
+		if str(marker.id)==identity:contact=marker;break
+	if str(contact.get("type",""))!="contract_contact":
+		last_error="Select an individual contract from a contact.";return {}
+	var offers: Array=contact.get("properties",{}).get("offers",[])
+	if offers.size()>=ContractRules.MAX_OFFERS:
+		last_error="Contact has reached its contract limit.";return {}
+	var original: Dictionary={}
+	var used: Dictionary={}
+	for offer in offers:
+		used[str(offer.id)]=true
+		if str(offer.id)==offer_id:original=offer
+	if original.is_empty():return {}
+	var copy: Dictionary=original.duplicate(true)
+	var number:=1
+	while used.has("job_%d"%number):number+=1
+	copy.id="job_%d"%number
+	copy.title=(str(original.title)+" copy").left(80)
+	var destination: Dictionary=marker_at_id(str(original.get("destination_marker_id","")))
+	if destination.is_empty():return {}
+	copy.destination_marker_id=_copy_event_objective(draft,destination)
+	if str(copy.kind)=="robbery":
+		var ids: Array[String]=[]
+		for id in ContractRules.robbery_target_ids(original):
+			var target: Dictionary=marker_at_id(id)
+			if target.is_empty():return {}
+			ids.append(_copy_event_objective(draft,target))
+		if ids.is_empty():return {}
+		copy.robbery_marker_id=ids[0]
+		if ids.size()>1 or original.has("robbery_marker_ids"):copy.robbery_marker_ids=ids
+	offers.append(copy)
+	contact.properties.offers=offers
+	if not _commit(draft):return {}
+	return {"id":identity,"offer_id":str(copy.id),"title":str(copy.title),"detail":str(contact.name)+" / "+str(copy.kind)}
+
+func _copy_event_objective(draft: Dictionary,marker: Dictionary) -> String:
+	var id:=_append_event_marker(draft,str(marker.type),Vector2(float(marker.x),float(marker.y)),(str(marker.name)+" copy").left(120))
+	var clone: Dictionary=marker.duplicate(true)
+	clone.id=id;clone.name=(str(marker.name)+" copy").left(120)
+	clone.erase("hidden");clone.erase("replaces")
+	draft.markers[-1]=clone
+	return id
+
 func duplicate_entity(identity: String) -> String:
 	for category in ["roads","regions","props","markers","races"]:
 		for item in doc.get(category,[]):

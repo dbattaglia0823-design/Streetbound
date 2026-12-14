@@ -261,6 +261,7 @@ var event_lists: Dictionary={}
 var event_search: LineEdit
 var event_status: Label
 var event_kind: OptionButton
+var event_location_kind: OptionButton
 var event_actions: Dictionary={}
 var event_objectives: Dictionary={}
 var event_selection: Dictionary={}
@@ -3563,12 +3564,12 @@ func _nudge_selected(direction: Vector2,large: bool=false) -> void:
 ## One browser for saved races, individual contact jobs and legacy contracts.
 func build_event_browser(parent: VBoxContainer) -> void:
 	event_search=LineEdit.new()
-	event_search.placeholder_text="Find race, contract or garage..."
+	event_search.placeholder_text="Find race, contract or location..."
 	parent.add_child(event_search)
 	event_search.text_changed.connect(func(_value: String):_refresh_event_browser(true))
 	event_tabs=TabContainer.new()
 	parent.add_child(event_tabs)
-	for kind in ["races","contracts","garages"]:
+	for kind in ["races","contracts","garages","locations"]:
 		var page:=VBoxContainer.new()
 		page.name=kind.capitalize()
 		event_tabs.add_child(page)
@@ -3580,6 +3581,11 @@ func build_event_browser(parent: VBoxContainer) -> void:
 		event_lists[kind]=list
 		list.item_selected.connect(_event_selected.bind(kind))
 		list.item_activated.connect(func(_index: int):_event_edit())
+		if kind=="locations":
+			event_location_kind=_options(page,"Location type",["dealership","fuel","fast_travel","home","arrested_spawn","player_spawn","custom"])
+			_btn("New location",page,_event_new_location)
+			event_actions.location_edit=_btn("Edit selected location",page,_event_edit)
+			continue
 		if kind=="garages":
 			_btn("New garage / place entrance",page,_event_new_garage)
 			event_actions["garage_edit"]=_btn("Edit selected garage",page,_event_edit)
@@ -3593,12 +3599,14 @@ func build_event_browser(parent: VBoxContainer) -> void:
 		if kind=="races":
 			_btn("New race",page,func():race_editor.begin_route(self))
 			event_actions["race_edit"]=_btn("Edit selected race",page,_event_edit)
+			event_actions.race_duplicate=_btn("Duplicate race",page,_event_duplicate)
 			event_actions["checkpoint"]=_btn("Add checkpoint",page,_event_add_checkpoint)
 			event_actions["redraw"]=_btn("Redraw route",page,_event_redraw)
 		else:
 			event_kind=_options(page,"New contract type",["courier","smuggling","getaway","robbery"])
 			_btn("New contract / place locations",page,_event_new_contract)
 			event_actions["contract_edit"]=_btn("Edit selected contract",page,_event_edit)
+			event_actions.contract_duplicate=_btn("Duplicate contract",page,_event_duplicate)
 			event_actions["dropoff"]=_btn("Place new drop-off",page,_event_link_marker.bind("contract_dropoff"))
 			event_actions["robbery"]=_btn("Add robbery location",page,_event_link_marker.bind("robbery_target"))
 	event_status=Label.new()
@@ -3635,13 +3643,15 @@ func _refresh_event_browser(force: bool=false) -> void:
 				var accessible:=_workspace_selectable(str(entry.id))
 				list.set_item_disabled(index,not accessible)
 				if entry.id==event_selection.get("id","") and entry.offer_id==event_selection.get("offer_id","") and accessible:list.select(index)
-	var kind: String=["races","contracts","garages"][clampi(event_tabs.current_tab,0,2)]
+	var kind: String=["races","contracts","garages","locations"][clampi(event_tabs.current_tab,0,3)]
 	var identity:=str(event_selection.get("id",""))
 	var selected: bool=not identity.is_empty() and _workspace_selectable(identity)
 	var race: Dictionary=authoring.race_at_id(identity) if selected else {}
 	var contact: Dictionary=authoring.marker_at_id(identity) if selected else {}
 	var offer:=_event_offer() if selected else {}
-	for key in ["race_edit","checkpoint","redraw"]:event_actions[key].disabled=race.is_empty()
+	event_actions.location_edit.disabled=kind!="locations" or str(contact.get("type","")) not in ["dealership","fuel","fast_travel","home","arrested_spawn","player_spawn","custom"]
+	event_actions.contract_duplicate.disabled=offer.is_empty()
+	for key in ["race_edit","checkpoint","redraw","race_duplicate"]:event_actions[key].disabled=race.is_empty()
 	event_actions.garage_edit.disabled=kind!="garages" or str(contact.get("type",""))!="garage"
 	event_actions.contract_edit.disabled=contact.is_empty() or kind!="contracts" or (not str(event_selection.get("offer_id","")).is_empty() and offer.is_empty())
 	event_actions.dropoff.disabled=offer.is_empty()
@@ -3736,6 +3746,23 @@ func _event_redraw() -> void:
 	var id:=str(event_selection.get("id",""))
 	if _event_focus(id,0):race_editor.begin_route(self,id)
 
+func _event_duplicate() -> void:
+	if not source_ready or _editing_locked():return
+	var id:=str(event_selection.get("id",""))
+	if not _workspace_selectable(id):return
+	var result: Dictionary=authoring.duplicate_event(id,str(event_selection.get("offer_id","")))
+	if result.is_empty():_event_step(authoring.last_error);return
+	event_selection=result
+	_event_focus(str(result.id),0 if event_tabs.current_tab==0 else -1)
+	_event_edit()
+
+func _event_new_location() -> void:
+	if not source_ready or _editing_locked():return
+	_choose_tool("place_marker")
+	event_placement={"action":"location","kind":_option_value(event_location_kind),"session":authoring.get_instance_id()}
+	open_event_browser()
+	_event_step("Click to place the location, then configure it.")
+
 func _event_new_garage() -> void:
 	if not source_ready or _editing_locked():return
 	_choose_tool("place_marker")
@@ -3775,11 +3802,11 @@ func _event_place_at(world_px: Vector2) -> void:
 		event_placement.clear();_notice("Map changed. Start the event placement again.");return
 	var point:=_snap_point(world_px/PPM)
 	var state:=event_placement
-	if state.action=="garage":
-		var id: String=authoring.add_marker(point,"garage")
+	if state.action in ["garage","location"]:
+		var id: String=authoring.add_marker(point,"garage" if state.action=="garage" else str(state.kind))
 		if id.is_empty():_event_step(authoring.last_error);return
 		event_placement.clear()
-		event_selection={"id":id,"offer_id":"","title":"Garage","detail":"Garage"}
+		event_selection={"id":id,"offer_id":"","title":str(authoring.marker_at_id(id).name),"detail":str(authoring.marker_at_id(id).type)}
 		_event_focus(id)
 		marker_editor.open_for(self,id)
 		return

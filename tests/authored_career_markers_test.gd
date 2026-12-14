@@ -130,5 +130,17 @@ func _run() -> void:
 	check("garage_invalid_price_and_level_rejected",not MarkerRules.valid(marker("bad","garage",{"garage_price":0,"garage_requires_purchase":true})) and not MarkerRules.valid(marker("bad2","garage",{"garage_required_level":101})))
 	var garage_id:=session.add_marker(Vector2(350,350),"garage")
 	check("new_garage_is_configurable_and_undoable",not garage_id.is_empty() and bool(session.marker_at_id(garage_id).properties.garage_requires_purchase) and session.undo() and session.marker_at_id(garage_id).is_empty())
+	var race_copy: Dictionary=session.duplicate_event("race-1")
+	check("race_duplicate_preserves_route_and_has_new_id",not race_copy.is_empty() and race_copy.id!="race-1" and session.race_at_id(str(race_copy.id)).points==session.race_at_id("race-1").points)
+	if not race_copy.is_empty():session.undo()
+	var job: Dictionary=session.create_event_contract("robbery",Vector2(200,200),Vector2(400,200),Vector2(300,400))
+	if not job.is_empty():
+		var original: Dictionary=session.marker_at_id(str(job.id)).properties.offers[0]
+		var before_copy:=JSON.stringify(session.doc)
+		var copied: Dictionary=session.duplicate_event(str(job.id),str(job.offer_id))
+		var offers: Array=session.marker_at_id(str(job.id)).properties.offers
+		check("contract_duplicate_copies_linked_objectives",not copied.is_empty() and offers.size()==2 and offers[1].id!=original.id and offers[1].destination_marker_id!=original.destination_marker_id and offers[1].robbery_marker_id!=original.robbery_marker_id)
+		if not copied.is_empty():check("duplicate_contract_undo_is_atomic",session.undo() and JSON.stringify(session.doc)==before_copy)
+	else:check("duplicate_contract_fixture",false)
 	print("AUTHORED CAREER & MARKERS: ","PASS" if failures.is_empty() else "FAIL "+str(failures))
 	quit(0 if failures.is_empty() else 1)

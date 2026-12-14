@@ -263,6 +263,8 @@ static func build(e) -> void:
 	e._btn("Prefabs",actions,e._open_prefabs)
 	e._btn("Build city",actions,e._open_construction)
 	e._btn("Landscape",actions,e._open_landscape)
+	e._btn("Measure",actions,e.workspace_tools.begin_measure).tooltip_text="Click map points to measure length, area and angles."
+	e._btn("Measure selection",actions,e.workspace_tools.measure_selection).tooltip_text="Read the selected road, race or terrain dimensions."
 	e._btn("Tools  Ctrl+K",actions,e._open_workspace_commands)
 	e.finish_button=e._btn("Finish  Enter",actions,e._finish_shape);e.finish_button.custom_minimum_size.x=80
 	e.cancel_button=e._btn("Cancel",actions,e._cancel_gesture);e.cancel_button.custom_minimum_size.x=53
