@@ -49,6 +49,16 @@ def validate_markers(markers,races,dealers,width,height):
             raise ValueError('Invalid marker enabled flag')
         if 'garage_requires_purchase' in info and (marker['type']!='garage' or type(info['garage_requires_purchase']) is not bool):
             raise ValueError('Invalid garage purchase requirement')
+        if 'garage_default' in info and (marker['type']!='garage' or type(info['garage_default']) is not bool):
+            raise ValueError('Invalid starter garage flag')
+        if 'garage_required_level' in info:
+            level=info['garage_required_level']
+            if marker['type']!='garage' or type(level) not in (int,float) or not math.isfinite(level) or level!=int(level) or not 1<=level<=100:
+                raise ValueError('Invalid garage level')
+        if info.get('garage_default',False) and (not info.get('enabled',True) or info.get('garage_requires_purchase',False) or 'garage_price' in info or info.get('garage_required_level',1)!=1 or info.get('required_race')):
+            raise ValueError('Starter garage must be enabled, free and level one')
+        if info.get('garage_requires_purchase',False) and 'garage_price' not in info:
+            raise ValueError('Purchasable garage needs a price')
         if 'garage_price' in info:
             price=info['garage_price']
             if marker['type']!='garage' or type(price) not in (int,float) or not math.isfinite(price) or price!=int(price) or not 1<=price<=1000000000:
@@ -63,6 +73,8 @@ def validate_markers(markers,races,dealers,width,height):
         if type(weight) not in (int,float) or not math.isfinite(weight) or not 1<=weight<=10 or weight!=int(weight):
             raise ValueError(f"Invalid marker traffic priority on {marker['id']} ({marker.get('name','')}): {weight!r}; expected a whole number from 1 to 10")
         result.append(marker)
+        if sum(m.get("type")=="garage" and m.get("properties",{}).get("garage_default",False) for m in result)>1:
+            raise ValueError("Only one starter garage may be configured")
     if spawns>1:raise ValueError('Only one player spawn is supported')
     by_id={m['id']:m for m in result}
     def linked(origin,identity,kind):

@@ -33,6 +33,9 @@ var message: Label
 var dialog_title: Label
 var _nearby: Dictionary={}
 var _dialog_open:=false
+var _garage_purchase_open:=false
+var _garage_dialog_online:=false
+var _garage_previous_input:=false
 var _clock:=0.0
 var world_id: String="morrow-coast"
 var enable_stock_robberies := false
@@ -127,6 +130,14 @@ func _enabled(marker: Dictionary) -> bool:
 	return bool(marker.get("properties",{}).get("enabled",true)) and Rules.unlocked(marker,economy,world_id)
 
 func _is_busy() -> bool:
+	var network:=get_parent().get_node_or_null("OnlineWorld")
+	if is_instance_valid(network):
+		var robbery: Node=network.get("friend_robbery")
+		var race: Node=network.get("friend_race")
+		if is_instance_valid(robbery) and robbery.call("busy"):return true
+		if is_instance_valid(race) and str(race.get("state")) in ["lobby","countdown","running"]:return true
+		var police: Node=network.get("shared_police")
+		if is_instance_valid(police) and int(police.get("wanted_level"))>0:return true
 	for service in get_tree().get_nodes_in_group("streetbound_police"):
 		if int(service.get("wanted_level"))>0:return true
 	for race in races:
@@ -134,13 +145,26 @@ func _is_busy() -> bool:
 	if is_instance_valid(contracts) and not (contracts.get("active") as Dictionary).is_empty():return true
 	return false
 
+## Use the same physical test on the local driver and host-simulated guests.
+func nearby_garage_for(car: VehicleController2D) -> Dictionary:
+	if not is_instance_valid(car):return {}
+	var nearest: Dictionary={}
+	var distance:=INF
+	for marker in markers:
+		if str(marker.type)!="garage" or not bool(marker.get("properties",{}).get("enabled",true)):continue
+		if not ObjectiveLayer.matches(car,ObjectiveLayer.marker_layer(marker)) or not Rules.contains_interaction(marker,car.global_position/PPM):continue
+		var d:=car.global_position.distance_squared_to(_point(marker)*PPM)
+		if d<distance:nearest=marker;distance=d
+	return nearest
+
 func nearest_marker() -> Dictionary:
 	if not is_instance_valid(player):return {}
 	var closest:=INF
 	var found: Dictionary={}
 	for marker in markers:
 		if str(marker.type) in ["player_spawn","home","traffic_spawn","arrested_spawn","contract_dropoff","robbery_target"]:continue
-		if not _enabled(marker) or not ObjectiveLayer.matches(player,ObjectiveLayer.marker_layer(marker)):continue
+		if not bool(marker.get("properties",{}).get("enabled",true)) or not ObjectiveLayer.matches(player,ObjectiveLayer.marker_layer(marker)):continue
+		if str(marker.type)!="garage" and not _enabled(marker):continue
 		var distance: float=player.global_position.distance_to(_point(marker)*PPM)/PPM
 		if Rules.contains_interaction(marker,player.global_position/PPM) and distance<closest:
 			closest=distance
@@ -154,7 +178,8 @@ func _process(dt: float) -> void:
 	_clock=0.0
 	_nearby=nearest_marker()
 	if is_instance_valid(selector):
-		selector.remote_garage_allowed=not _nearby.is_empty() and str(_nearby.type)=="garage" and not _is_busy() and InteractionSpeed.allowed(player.linear_velocity.length())
+		var garage:=nearby_garage_for(player)
+		selector.remote_garage_allowed=not garage.is_empty() and _enabled(garage) and not _is_busy() and InteractionSpeed.allowed(player.linear_velocity.length())
 	if _dialog_open or (is_instance_valid(contact_screen) and bool(contact_screen.get("is_open"))):
 		prompt.visible=false
 		return
@@ -169,6 +194,7 @@ func _process(dt: float) -> void:
 			"fast_travel":"FAST TRAVEL","fuel":"SERVICE / FUEL", 
 			"race_start":"RACE ROUTE","checkpoint":"CHECKPOINT",
 			"finish":"FINISH","custom":"MAP WAYPOINT","contract":"DRIVING JOB","contract_contact":"TALK TO CONTACT"}.get(kind,"INTERACT")
+		if kind=="garage" and not _enabled(_nearby):hint="GARAGE FOR SALE / INFO"
 		prompt.text=str(_nearby.get("name",kind)).to_upper()+"  /  "+hint+"  [ F ]"
 		prompt.disabled=not InteractionSpeed.allowed(player.linear_velocity.length())
 
@@ -198,14 +224,16 @@ func _marker_dealer_access(point: Dictionary) -> bool:
 	return Rules.contains_interaction(point,player.global_position/PPM)
 
 func activate() -> void:
-	if get_tree().paused or _nearby.is_empty() or not _enabled(_nearby) or _is_busy() or not ObjectiveLayer.matches(player,ObjectiveLayer.marker_layer(_nearby)) or \
+	if get_tree().paused or _nearby.is_empty() or (str(_nearby.type)!="garage" and not _enabled(_nearby)) or _is_busy() or not ObjectiveLayer.matches(player,ObjectiveLayer.marker_layer(_nearby)) or \
 			not InteractionSpeed.allowed(player.linear_velocity.length()):return
 	if not Rules.contains_interaction(_nearby,player.global_position/PPM):return
 	var kind: String=str(_nearby.type)
 	var properties: Dictionary=_nearby.get("properties",{})
 	match kind:
 		"garage":
-			if is_instance_valid(selector):selector.open_hub()
+			if _enabled(_nearby):
+				if is_instance_valid(selector):selector.open_hub()
+			else:_open_garage_purchase(_nearby)
 		"dealership":
 			if properties.has("dealer_inventory") and str(properties.get("dealer_id","")).is_empty() and is_instance_valid(dealer_menu):
 				var point: Dictionary=_nearby
@@ -292,6 +320,52 @@ func _safe_destination(marker: Dictionary) -> bool:
 		if centre.distance_to(p)<radius+3.0:return false
 	return true
 
+func _garage_purchase_access(marker: Dictionary) -> bool:
+	if not is_instance_valid(player) or not is_instance_valid(economy) or player.is_airborne() or _is_busy() or not InteractionSpeed.allowed(player.linear_velocity.length()):return false
+	var actual:=nearby_garage_for(player)
+	return not actual.is_empty() and str(actual.id)==str(marker.get("id",""))
+
+func _open_garage_purchase(marker: Dictionary) -> void:
+	if _dialog_open or not _garage_purchase_access(marker) or get_node("/root/MenuNavigation").blocks_driving():return
+	var info: Dictionary=marker.get("properties",{})
+	var status: String=economy.garage_status(world_id,marker)
+	for child in destinations.get_children():
+		destinations.remove_child(child);child.queue_free()
+	dialog_title.text=str(marker.name).to_upper()+" / PROPERTY"
+	var price:=int(info.get("garage_price",0))
+	message.text="Price: %s   |   Driver level: %d\n%s"%[economy.dollars(price),int(info.get("garage_required_level",1)),{"level_locked":"Increase your driver level to unlock.","locked":"Complete the required race first.","insufficient_funds":"Not enough cash.","available":"Purchase this garage to unlock its workshop and crew menu.","unavailable":"This garage is unavailable."}.get(status,"Already accessible.")]
+	var button:=Button.new()
+	button.text="Purchase garage — "+economy.dollars(price)
+	button.disabled=status!="available"
+	button.pressed.connect(_buy_garage.bind(str(marker.id)))
+	destinations.add_child(button)
+	_dialog_open=true
+	_garage_purchase_open=true
+	var session:=get_node_or_null("/root/OnlineSession")
+	_garage_dialog_online=is_instance_valid(session) and bool(session.active)
+	if _garage_dialog_online:
+		_garage_previous_input=player.external_input
+		player.external_input=true
+		player.command=Vector4.ZERO
+		player.nitrous_requested=false
+	else:get_tree().paused=true
+	panel.visible=true
+	button.grab_focus()
+
+func _buy_garage(identity: String) -> void:
+	if not _garage_purchase_open:return
+	var marker:=nearby_garage_for(player)
+	if str(marker.get("id",""))!=identity or not _garage_purchase_access(marker):
+		message.text="Return to the garage while stopped and outside active events.";return
+	var result: String=economy.purchase_garage(world_id,marker)
+	if result!="purchased":
+		message.text="Purchase unavailable: "+result.replace("_"," ").capitalize();return
+	_close_travel()
+	_nearby=marker
+	if is_instance_valid(selector):
+		selector.remote_garage_allowed=true
+		selector.open_hub()
+
 func _show_info(marker: Dictionary,fallback: String) -> void:
 	if _dialog_open:return
 	for child in destinations.get_children():
@@ -349,4 +423,8 @@ func _close_travel() -> void:
 	if not _dialog_open:return
 	panel.visible=false
 	_dialog_open=false
-	get_tree().paused=false
+	if _garage_purchase_open and _garage_dialog_online:
+		if is_instance_valid(player):player.external_input=_garage_previous_input
+	else:get_tree().paused=false
+	_garage_purchase_open=false
+	_garage_dialog_online=false

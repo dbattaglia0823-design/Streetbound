@@ -439,6 +439,14 @@ export function normalizeWorld(raw){
   for(const marker of result.markers){
     if(marker.type==='player_spawn')playerSpawns++;
     const info=marker.properties??{};
+    for(const key of ['garage_default','garage_requires_purchase']){
+      if(info[key]!==undefined&&(marker.type!=='garage'||typeof info[key]!=='boolean'))throw new TypeError('Invalid garage flag: '+key);
+    }
+    if(info.garage_required_level!==undefined&&(marker.type!=='garage'||!Number.isInteger(info.garage_required_level)||info.garage_required_level<1||info.garage_required_level>100))throw new TypeError('Invalid garage level');
+    if(info.garage_price!==undefined&&(marker.type!=='garage'||!Number.isInteger(info.garage_price)||info.garage_price<1||info.garage_price>1000000000))throw new TypeError('Invalid garage price');
+    if(info.garage_requires_purchase&&!info.garage_price)throw new TypeError('Purchasable garage needs a price');
+    if(info.garage_default&&(info.enabled===false||info.garage_requires_purchase||info.garage_price!==undefined||(info.garage_required_level??1)!==1||info.required_race))throw new TypeError('Starter garage must be enabled, free and level one');
+    if(info.garage_default&&result.markers.filter(m=>m.type==='garage'&&m.properties?.garage_default).length>1)throw new TypeError('Only one starter garage per map');
     if(info.description!==undefined&&(typeof info.description!=='string'||info.description.length>500))
       throw new TypeError('Invalid map marker description');
     for(const field of ['race_id','required_race']){

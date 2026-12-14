@@ -318,9 +318,12 @@ func garage_entry_allowed(id: int) -> bool:
 	if is_instance_valid(friend_race) and str(friend_race.get("state")) in ["lobby","countdown","running"]:return false
 	var markers:=get_parent().get_node_or_null("AuthoredMapMarkers")
 	if is_instance_valid(markers):
-		for marker in markers.get("markers"):
-			if str(marker.get("type",""))!="garage" or not bool(markers.call("_enabled",marker)):continue
-			if ObjectiveLayer.matches(car,ObjectiveLayer.marker_layer(marker)) and MarkerRules.contains_interaction(marker,car.global_position/20.0):return true
+		var marker: Dictionary=markers.call("nearby_garage_for",car)
+		if not marker.is_empty():
+			# Career profiles are local to each peer, not a shared host wallet.
+			# Host validates the physical parked state; each client's normal
+			# garage menu independently enforces its own local entitlement.
+			return id!=1 or bool(markers.call("_enabled",marker))
 	var garage: Node=get_parent().get("player_garage")
 	return is_instance_valid(garage) and bool(garage.get("available")) and car.can_reach_ground_marker() and GarageGeometry.is_parked(garage.get("garage_prop"),car.global_position,car.linear_velocity.length())
 

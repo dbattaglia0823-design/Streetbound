@@ -105,5 +105,20 @@ func _run() -> void:
 	check("marker_stock_rejects_unknown_and_duplicate_ids",not session.set_marker_dealer_stock(standalone,["missing-car"]) and not session.set_marker_dealer_stock(standalone,[stock_id,stock_id]))
 	check("custom_dealers_exclude_morrow_defaults",session.dealership_list().size()==1)
 	check("marker_stock_undo_restores_previous_state",session.undo() and not session.marker_at_id(standalone).properties.has("dealer_inventory"))
+	var starter:=marker("garage-starter","garage",{"garage_default":true,"garage_required_level":1,"garage_requires_purchase":false})
+	var paid:=marker("garage-paid","garage",{"garage_required_level":3,"garage_requires_purchase":true,"garage_price":25000})
+	var buyer:=Economy.new(false)
+	check("starter_is_free_and_accessible",MarkerRules.valid(starter) and buyer.garage_status("map-a",starter)=="owned" and buyer.purchase_garage("map-a",starter)=="owned" and buyer.balance==Economy.STARTING_CASH)
+	check("second_default_rejected",not MarkerRules.valid_links([starter,marker("garage-other","garage",starter.properties)],[],[]))
+	check("level_gate_blocks_purchase_without_debit",buyer.purchase_garage("map-a",paid)=="level_locked" and buyer.balance==Economy.STARTING_CASH)
+	paid.properties.garage_required_level=1
+	buyer.balance=20000
+	check("garage_insufficient_funds",buyer.purchase_garage("map-a",paid)=="insufficient_funds" and buyer.balance==20000)
+	buyer.balance=30000
+	check("garage_purchase_unlocks_and_debits_once",buyer.purchase_garage("map-a",paid)=="purchased" and buyer.balance==5000 and MarkerRules.unlocked(paid,buyer,"map-a"))
+	check("garage_purchase_is_map_scoped_and_idempotent",buyer.purchase_garage("map-a",paid)=="owned" and buyer.balance==5000 and not MarkerRules.unlocked(paid,buyer,"map-b"))
+	check("garage_invalid_price_and_level_rejected",not MarkerRules.valid(marker("bad","garage",{"garage_price":0,"garage_requires_purchase":true})) and not MarkerRules.valid(marker("bad2","garage",{"garage_required_level":101})))
+	var garage_id:=session.add_marker(Vector2(350,350),"garage")
+	check("new_garage_is_configurable_and_undoable",not garage_id.is_empty() and bool(session.marker_at_id(garage_id).properties.garage_requires_purchase) and session.undo() and session.marker_at_id(garage_id).is_empty())
 	print("AUTHORED CAREER & MARKERS: ","PASS" if failures.is_empty() else "FAIL "+str(failures))
 	quit(0 if failures.is_empty() else 1)

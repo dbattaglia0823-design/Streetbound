@@ -3551,12 +3551,12 @@ func _nudge_selected(direction: Vector2,large: bool=false) -> void:
 ## One browser for saved races, individual contact jobs and legacy contracts.
 func build_event_browser(parent: VBoxContainer) -> void:
 	event_search=LineEdit.new()
-	event_search.placeholder_text="Find race or contract..."
+	event_search.placeholder_text="Find race, contract or garage..."
 	parent.add_child(event_search)
 	event_search.text_changed.connect(func(_value: String):_refresh_event_browser(true))
 	event_tabs=TabContainer.new()
 	parent.add_child(event_tabs)
-	for kind in ["races","contracts"]:
+	for kind in ["races","contracts","garages"]:
 		var page:=VBoxContainer.new()
 		page.name=kind.capitalize()
 		event_tabs.add_child(page)
@@ -3568,6 +3568,10 @@ func build_event_browser(parent: VBoxContainer) -> void:
 		event_lists[kind]=list
 		list.item_selected.connect(_event_selected.bind(kind))
 		list.item_activated.connect(func(_index: int):_event_edit())
+		if kind=="garages":
+			_btn("New garage / place entrance",page,_event_new_garage)
+			event_actions["garage_edit"]=_btn("Edit selected garage",page,_event_edit)
+			continue
 		var objective:=OptionButton.new()
 		objective.fit_to_longest_item=false
 		objective.tooltip_text="Select a linked objective to focus on the map."
@@ -3619,13 +3623,14 @@ func _refresh_event_browser(force: bool=false) -> void:
 				var accessible:=_workspace_selectable(str(entry.id))
 				list.set_item_disabled(index,not accessible)
 				if entry.id==event_selection.get("id","") and entry.offer_id==event_selection.get("offer_id","") and accessible:list.select(index)
-	var kind: String="races" if event_tabs.current_tab==0 else "contracts"
+	var kind: String=["races","contracts","garages"][clampi(event_tabs.current_tab,0,2)]
 	var identity:=str(event_selection.get("id",""))
 	var selected: bool=not identity.is_empty() and _workspace_selectable(identity)
 	var race: Dictionary=authoring.race_at_id(identity) if selected else {}
 	var contact: Dictionary=authoring.marker_at_id(identity) if selected else {}
 	var offer:=_event_offer() if selected else {}
 	for key in ["race_edit","checkpoint","redraw"]:event_actions[key].disabled=race.is_empty()
+	event_actions.garage_edit.disabled=kind!="garages" or str(contact.get("type",""))!="garage"
 	event_actions.contract_edit.disabled=contact.is_empty() or kind!="contracts" or (not str(event_selection.get("offer_id","")).is_empty() and offer.is_empty())
 	event_actions.dropoff.disabled=offer.is_empty()
 	event_actions.robbery.disabled=str(offer.get("kind",""))!="robbery"
@@ -3719,6 +3724,13 @@ func _event_redraw() -> void:
 	var id:=str(event_selection.get("id",""))
 	if _event_focus(id,0):race_editor.begin_route(self,id)
 
+func _event_new_garage() -> void:
+	if not source_ready or _editing_locked():return
+	_choose_tool("place_marker")
+	event_placement={"action":"garage","session":authoring.get_instance_id()}
+	open_event_browser()
+	_event_step("Click the garage entrance / parking area. Then set name, price and unlock level.")
+
 func _event_new_contract() -> void:
 	if not source_ready or _editing_locked():return
 	_choose_tool("place_marker")
@@ -3751,6 +3763,14 @@ func _event_place_at(world_px: Vector2) -> void:
 		event_placement.clear();_notice("Map changed. Start the event placement again.");return
 	var point:=_snap_point(world_px/PPM)
 	var state:=event_placement
+	if state.action=="garage":
+		var id: String=authoring.add_marker(point,"garage")
+		if id.is_empty():_event_step(authoring.last_error);return
+		event_placement.clear()
+		event_selection={"id":id,"offer_id":"","title":"Garage","detail":"Garage"}
+		_event_focus(id)
+		marker_editor.open_for(self,id)
+		return
 	if state.action=="link":
 		var marker: String=authoring.place_contract_objective(str(state.contact_id),str(state.offer_id),str(state.kind),point)
 		if marker.is_empty():_event_step(authoring.last_error);return

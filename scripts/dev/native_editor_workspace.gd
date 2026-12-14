@@ -136,6 +136,12 @@ static func event_entries(doc: Dictionary,kind: String) -> Array[Dictionary]:
 	var entries: Array[Dictionary]=[]
 	for race in doc.get("races",[]):
 		if kind=="races":entries.append({"id":str(race.id),"offer_id":"","title":str(race.get("name",race.id)),"detail":str(race.get("mode","race"))})
+	if kind=="garages":
+		for marker in doc.get("markers",[]):
+			if str(marker.get("type",""))!="garage":continue
+			var info: Dictionary=marker.get("properties",{})
+			var detail: String="Starter garage" if bool(info.get("garage_default",false)) else "Level %d / $%d"%[int(info.get("garage_required_level",1)),int(info.get("garage_price",0))] if bool(info.get("garage_requires_purchase",false)) else "Free / Level %d"%int(info.get("garage_required_level",1))
+			entries.append({"id":str(marker.id),"offer_id":"","title":str(marker.get("name",marker.id)),"detail":detail})
 	if kind=="contracts":
 		for marker in doc.get("markers",[]):
 			var type:=str(marker.get("type",""))

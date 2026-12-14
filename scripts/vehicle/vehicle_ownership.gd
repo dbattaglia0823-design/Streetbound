@@ -166,8 +166,25 @@ func owns_garage(world_id: String, marker_id: String) -> bool:
 	return not key.is_empty() and (developer_mode or owned_garages.has(key))
 
 
-# Future purchase UI must supply the actual validated map garage marker.
+## Local career entitlement; the caller supplies a real map marker, not a UI price.
+func garage_status(world_id: String,marker: Dictionary) -> String:
+	var info: Dictionary=marker.get("properties",{})
+	var identity:=str(marker.get("id",""))
+	if garage_key(world_id,identity).is_empty() or str(marker.get("type",""))!="garage" or not bool(info.get("enabled",true)):return "unavailable"
+	if bool(info.get("garage_default",false)):return "owned"
+	var required:=str(info.get("required_race",""))
+	if not required.is_empty() and completed_event_count(EventRules.event_key(world_id,required))<=0:return "locked"
+	var level: Variant=info.get("garage_required_level",1)
+	if typeof(level) not in [TYPE_INT,TYPE_FLOAT] or not is_finite(float(level)) or float(level)!=floorf(float(level)) or float(level)<1 or float(level)>100:return "unavailable"
+	if player_level()<int(level):return "level_locked"
+	if not bool(info.get("garage_requires_purchase",false)) or owns_garage(world_id,identity):return "owned"
+	var price: Variant=info.get("garage_price",0)
+	if typeof(price) not in [TYPE_INT,TYPE_FLOAT] or not is_finite(float(price)) or float(price)!=floorf(float(price)) or float(price)<1 or float(price)>1000000000:return "unavailable"
+	return "insufficient_funds" if balance<int(price) else "available"
+
 func purchase_garage(world_id: String, marker: Dictionary) -> String:
+	var status:=garage_status(world_id,marker)
+	if status!="available":return status
 	var info: Dictionary = marker.get("properties",{})
 	var key := garage_key(world_id,str(marker.get("id","")))
 	if key.is_empty() or str(marker.get("type",""))!="garage" or not bool(info.get("enabled",true)) or not bool(info.get("garage_requires_purchase",false)):return "unavailable"

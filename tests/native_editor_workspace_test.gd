@@ -158,6 +158,16 @@ func run() -> void:
 		var race: Dictionary=e.authoring.race_at_id(str(entry.id))
 		e._event_selected(0,"races")
 		check("event_race_focuses_start",e.source_id==entry.id and e.editor_camera.global_position.is_equal_approx(Vector2(race.points[0].x,race.points[0].y)*e.PPM))
+	e.event_tabs.current_tab=2
+	e._refresh_event_browser(true)
+	var garage_count: int=e.authoring.doc.markers.filter(func(m: Dictionary):return str(m.type)=="garage").size()
+	check("garage_browser_lists_all_authored_garages",e.event_lists.garages.item_count==garage_count)
+	if garage_count>0:
+		var garage_entry: Dictionary=e.event_lists.garages.get_item_metadata(0)
+		var garage_marker: Dictionary=e.authoring.marker_at_id(str(garage_entry.id))
+		e._event_selected(0,"garages")
+		check("garage_browser_focuses_marker",e.source_id==garage_entry.id and e.editor_camera.global_position.is_equal_approx(Vector2(garage_marker.x,garage_marker.y)*e.PPM))
+	e.event_tabs.current_tab=0
 	var before_events: String=JSON.stringify(e.authoring.doc)
 	var bad: Dictionary=e.authoring.create_event_contract("robbery",Vector2(200,200),Vector2(210,210),Vector2(400,400))
 	check("invalid_event_placement_is_atomic",bad.is_empty() and JSON.stringify(e.authoring.doc)==before_events)

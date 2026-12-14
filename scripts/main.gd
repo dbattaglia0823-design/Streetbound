@@ -344,6 +344,7 @@ func _ready() -> void:
 				if is_instance_valid(builtin_race):
 					authored_map_markers.races.append(builtin_race)
 		add_child(authored_map_markers)
+		selector.marker_source=authored_map_markers
 	# Single-player only: host-authoritative multiplayer damage/police requires
 	# its own synchronized state and is excluded from this first vertical slice.
 	if not proving_ground and not online_session.active:

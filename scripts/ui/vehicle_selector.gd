@@ -253,9 +253,14 @@ func _refresh_owned_cars() -> void:
 
 
 var remote_garage_allowed:=false
+var marker_source: Node
 var allow_unrestricted_selection:=true
 
 func _can_open_garage() -> bool:
+	# Authored property access takes priority over the nearby legacy building.
+	if is_instance_valid(marker_source):
+		var marker: Dictionary=marker_source.call("nearby_garage_for",player)
+		if not marker.is_empty():return bool(marker_source.call("_enabled",marker)) and not bool(marker_source.call("_is_busy")) and player.linear_velocity.length()<=6.7056
 	# The developer proving ground has no Morrow Coast building.
 	return remote_garage_allowed or (allow_unrestricted_selection if not is_instance_valid(garage) else garage.can_switch())
 
@@ -263,6 +268,10 @@ func _can_open_garage() -> bool:
 func _update_garage_access() -> void:
 	if overlay == null or overlay.visible or launch_button == null:
 		return
+	if is_instance_valid(marker_source):
+		var marker: Dictionary=marker_source.call("nearby_garage_for",player)
+		if not marker.is_empty() and not bool(marker_source.call("_enabled",marker)):
+			launch_button.hide();return
 	if remote_garage_allowed:
 		launch_button.visible=true
 		launch_button.disabled=false

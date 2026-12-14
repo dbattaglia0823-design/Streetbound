@@ -32,6 +32,12 @@ static func valid(marker: Dictionary) -> bool:
 	if properties.has("dealer_inventory") and (kind!="dealership" or not str(properties.get("dealer_id","")).is_empty() or not valid_inventory(properties.dealer_inventory)):return false
 	if properties.has("enabled") and typeof(properties.enabled)!=TYPE_BOOL:return false
 	if properties.has("garage_requires_purchase") and (kind!="garage" or typeof(properties.garage_requires_purchase)!=TYPE_BOOL):return false
+	if properties.has("garage_default") and (kind!="garage" or typeof(properties.garage_default)!=TYPE_BOOL):return false
+	if properties.has("garage_required_level"):
+		var level: Variant=properties.garage_required_level
+		if kind!="garage" or typeof(level) not in [TYPE_INT,TYPE_FLOAT] or not is_finite(float(level)) or float(level)!=floorf(float(level)) or float(level)<1 or float(level)>100:return false
+	if bool(properties.get("garage_default",false)) and (not bool(properties.get("enabled",true)) or bool(properties.get("garage_requires_purchase",false)) or properties.has("garage_price") or int(properties.get("garage_required_level",1))!=1 or not str(properties.get("required_race","")).is_empty()):return false
+	if bool(properties.get("garage_requires_purchase",false)) and not properties.has("garage_price"):return false
 	if properties.has("garage_price"):
 		var price: Variant = properties.garage_price
 		if kind!="garage" or typeof(price) not in [TYPE_INT,TYPE_FLOAT] or not is_finite(float(price)) or float(price)!=floorf(float(price)) or float(price)<1 or float(price)>1000000000:return false
@@ -61,6 +67,7 @@ static func valid_links(markers: Array,races: Array,dealers: Array) -> bool:
 	var dealer_ids: Dictionary={}
 	for dealer in dealers:dealer_ids[str(dealer.get("id",""))]=true
 	var spawns:=0
+	var default_garages:=0
 	var by_id: Dictionary={}
 	for marker in markers:
 		if not marker is Dictionary:return false
@@ -71,6 +78,7 @@ static func valid_links(markers: Array,races: Array,dealers: Array) -> bool:
 		if not marker is Dictionary or not valid(marker):return false
 		if str(marker.type)=="player_spawn":spawns+=1
 		var info: Dictionary=marker.get("properties",{})
+		if str(marker.type)=="garage" and bool(info.get("garage_default",false)):default_garages+=1
 		for name in ["race_id","required_race"]:
 			if not str(info.get(name,"")).is_empty() and not event_ids.has(str(info[name])):return false
 		if not str(info.get("dealer_id","")).is_empty() and not dealer_ids.has(str(info.dealer_id)):return false
@@ -83,13 +91,14 @@ static func valid_links(markers: Array,races: Array,dealers: Array) -> bool:
 			var destination_id:=str(info.get("destination_marker_id",""))
 			if not destination_id.is_empty():
 				if not by_id.has(destination_id) or not Contracts.valid_link(marker,by_id[destination_id]):return false
-	return spawns<=1
+	return spawns<=1 and default_garages<=1
 
 static func unlocked(marker: Dictionary,economy: Object,world_id: String) -> bool:
 	var required: String=str(marker.get("properties",{}).get("required_race",""))
 	if not required.is_empty() and economy!=null and economy.completed_event_count(EventRules.event_key(world_id,required))<=0:return false
-	if str(marker.get("type",""))=="garage" and bool(marker.get("properties",{}).get("garage_requires_purchase",false)):
-		return is_instance_valid(economy) and economy.has_method("owns_garage") and bool(economy.call("owns_garage",world_id,str(marker.get("id",""))))
+	if str(marker.get("type",""))=="garage":
+		if is_instance_valid(economy) and economy.has_method("garage_status"):return str(economy.call("garage_status",world_id,marker))=="owned"
+		return not bool(marker.get("properties",{}).get("garage_requires_purchase",false)) and int(marker.get("properties",{}).get("garage_required_level",1))<=1
 	return true
 
 
