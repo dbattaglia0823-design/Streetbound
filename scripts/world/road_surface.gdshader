@@ -92,13 +92,13 @@ void fragment() {
 			float dust=smoothstep(.46,.79,mottling)*coarse_aa;
 			float clods=smoothstep(.57,.86,medium)*medium_aa;
 			float relief=(grain((world_pixel-vec2(2.0,3.0))*.065)-medium)*medium_aa;
-			float compact=(broad-.5)*.050+(mottling-.5)*.075*coarse_aa;
-			soil=mix(vec3(.435,.305,.193),vec3(.525,.386,.258),.42+dust*.38);
+			float compact=(broad-.5)*.050+(mottling-.5)*.045*coarse_aa;
+			soil=mix(vec3(.435,.305,.193),vec3(.477,.345,.223),.42+dust*.26);
 			soil+=vec3(compact+(loose-.5)*.045*visible+(fine-.5)*.045*anti_alias);
 			soil-=vec3(.047,.036,.025)*clods;
-			soil+=vec3(.055,.041,.024)*relief;
+			soil+=vec3(.035,.026,.017)*relief;
 			float embedded=step(.72,hash21(index+vec2(19.0,71.0)));
-			soil+=vec3(.095,.079,.057)*stone*embedded*visible;
+			soil+=vec3(.035,.027,.018)*stone*embedded*visible;
 			soil-=vec3(.065,.048,.034)*shadow*embedded*visible;
 		}
 		soil-=vec3(.075,.058,.037)*dirt_edge;
