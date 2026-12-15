@@ -76,6 +76,17 @@ func run() -> void:
 	var circle:=Network.new()
 	circle.build({"roads":[{"kind":"local","surface":"ASPHALT","name":"Loop","start":"same","end":"same","width":10,"lanes":2,"points":loop}],"junctions":[]})
 	check("closed_road_traffic_continues_without_dead_end_or_fake_turn",circle.edges.size()==2 and circle.edges[0].next.has(0) and circle.edges[1].next.has(1))
+	var loop_doc: Array=[]
+	var loop_points: Array=[]
+	for point in loop:loop_points.append({"x":point[0],"y":point[1]})
+	loop_doc.append({"id":"road-0","name":"Closed main road","roadClass":"city","surface":"asphalt","width":10,"lanes":2,"smooth":false,"points":loop_points})
+	loop_doc.append({"id":"road-1","name":"Seam branch","roadClass":"city","surface":"asphalt","width":10,"lanes":2,"smooth":false,"points":[{"x":285,"y":200},{"x":235,"y":200}]})
+	var seam_data:=Preview.build_data({"roads":[]},loop_doc,[])
+	check("closed_road_preview_has_three_approaches_at_seam",seam_data.junctions.size()==1 and seam_data.junctions[0].approaches.size()==3)
+	var mixed_doc: Array=[{"id":"road-0","name":"Paved","roadClass":"city","surface":"asphalt","width":10,"lanes":2,"smooth":false,"points":[{"x":100,"y":100},{"x":200,"y":100}]},{"id":"road-1","name":"Dirt","roadClass":"country","surface":"dirt","width":12,"lanes":2,"smooth":false,"points":[{"x":200,"y":100},{"x":300,"y":130}]}]
+	var mixed_data:=Preview.build_data({"roads":[]},mixed_doc,[])
+	var mixed: Dictionary=mixed_data.junctions[0] if mixed_data.junctions.size()==1 else {}
+	check("mixed_surface_preview_meets_at_identical_seam",bool(mixed.get("road_end_join",false)) and mixed.road_end_halves[0][2]==mixed.road_end_halves[1][3] and mixed.road_end_halves[0][3]==mixed.road_end_halves[1][2])
 	var road_doc: Array=[{"id":"road-0","name":"Main","roadClass":"city","surface":"asphalt","width":12,"lanes":2,"smooth":false,"points":[{"x":100,"y":200},{"x":500,"y":200}]},
 		{"id":"road-1","name":"Side","roadClass":"city","surface":"asphalt","width":10,"lanes":2,"smooth":false,"points":[{"x":300,"y":100},{"x":300,"y":200}]}]
 	var draft:=Preview.build_data({"roads":[]},road_doc,[])

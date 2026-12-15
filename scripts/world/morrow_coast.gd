@@ -1099,6 +1099,13 @@ static func terrain_contact(kind: String) -> Dictionary:
 
 func _junction_contact(junction: Dictionary,at_m: Vector2) -> Dictionary:
 	var arms: Array=junction.get("approaches",[])
+	if bool(junction.get("road_end_join",false)) and arms.size()==2:
+		var halves: Array=junction.get("road_end_halves",[])
+		if halves.size()==2:
+			for i in 2:
+				var patch:=PackedVector2Array()
+				for raw in halves[i]:patch.append(Vector2(raw[0],raw[1]))
+				if Geometry2D.is_point_in_polygon(at_m,patch):return road_contact(str(data.roads[int(arms[i].road)].surface))
 	if arms.size()==2:
 		var a: Dictionary=arms[0]
 		var b: Dictionary=arms[1]

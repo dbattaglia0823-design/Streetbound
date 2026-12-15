@@ -85,7 +85,7 @@ static func draw_road_end_join(canvas: CanvasItem,junction: Dictionary,roads: Di
 		var color:=shoulder_color(surface)
 		var width: float=LOOSE_SHOULDER_PX*2.0
 		if color.a<=0.0 and kind=="alley":color=Color("#77736b");width=10.0
-		if color.a<=0.0:
+		if color.a<=0.0 and kind in ["city","local","arterial"]:
 			var walk: float=Walkways.width_px(road)
 			if walk>0.0:color=Walkways.SIDEWALK_BASE;width=walk*2.0+2.0
 		if color.a<=0.0:continue

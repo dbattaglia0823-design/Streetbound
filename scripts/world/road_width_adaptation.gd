@@ -46,6 +46,7 @@ static func adapt(world_data: Dictionary) -> void:
 		for approach in junction.get("approaches", []):
 			approach["width"] = roundf(float(approach.width) * ratio * 1000.0) / 1000.0
 		junction["radius"] = float(junction.radius) * apron_ratio
+		if bool(junction.get("road_end_join",false)):_adapt_end_seam(junction)
 	# Buildings and stationary landscape decorations receive a modest
 	# footprint reduction so widened roads keep at least their original
 	# roadside clearance. Their artwork and physical collision both read
@@ -93,3 +94,33 @@ static func _reindex_roads(world_data: Dictionary) -> void:
 						if not surface.has(key):surface[key]=[]
 						surface[key].append(index)
 					elif chunks.has(key):chunks[key].segments.append(index)
+
+
+## Retain exact mouth widths and the shared seam after legacy road widening.
+## Scaling a patch radially would move the mouths off their road stations.
+static func _adapt_end_seam(junction: Dictionary) -> void:
+	var arms: Array=junction.get("approaches",[])
+	if arms.size()!=2:return
+	var a: Dictionary=arms[0]
+	var b: Dictionary=arms[1]
+	var da:=Vector2(a.direction[0],a.direction[1])
+	var db:=Vector2(b.direction[0],b.direction[1])
+	var pa:=Vector2(a.p[0],a.p[1])
+	var pb:=Vector2(b.p[0],b.p[1])
+	var center:=Vector2(junction.p[0],junction.p[1])
+	var axis: Vector2=(da-db).normalized()
+	var normal:=axis.orthogonal()
+	var half: float=(float(a.width)+float(b.width))*.25/maxf(.5,absf(axis.dot(da)))
+	var left:=center+normal*half
+	var right:=center-normal*half
+	var ar:=pa-da.orthogonal()*float(a.width)*.5
+	var al:=pa+da.orthogonal()*float(a.width)*.5
+	var br:=pb-db.orthogonal()*float(b.width)*.5
+	var bl:=pb+db.orthogonal()*float(b.width)*.5
+	junction.road_end_halves=[[[ar.x,ar.y],[al.x,al.y],[left.x,left.y],[right.x,right.y]],[[br.x,br.y],[bl.x,bl.y],[right.x,right.y],[left.x,left.y]]]
+	junction.shared_seam=[[left.x,left.y],[right.x,right.y]]
+	junction.polygon=[[ar.x,ar.y],[al.x,al.y],[left.x,left.y],[br.x,br.y],[bl.x,bl.y],[right.x,right.y]]
+	junction.curbs=[[[al.x,al.y],[left.x,left.y],[br.x,br.y]],[[bl.x,bl.y],[right.x,right.y],[ar.x,ar.y]]]
+	var radius:=0.0
+	for vertex in [ar,al,left,br,bl,right]:radius=maxf(radius,center.distance_to(vertex))
+	junction.radius=radius+2.0
