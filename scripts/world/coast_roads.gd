@@ -762,6 +762,8 @@ static func surface_draw_z(order: int, default_z: int) -> int:
 
 
 func _draw() -> void:
+	if render_stage==6:
+		_junction_sidewalk_foundations()
 	if render_stage==5:
 		_draw_alley_access()
 		return
