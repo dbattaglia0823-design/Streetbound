@@ -402,8 +402,9 @@ func _run() -> void:
 	check("redo_restores_both_joined_road_endpoints",session.redo() and
 		Vector2(float(session.road_at_id("road-1").points[0].x),
 			float(session.road_at_id("road-1").points[0].y)).distance_to(new_end)<0.01)
-	check("reject_unsafe_road_teleport",
-		not session.move_road_point("road-0",0,old_end+Vector2(2000,0)))
+	# A long move is valid when its destination and the resulting geometry are valid.
+	check("reject_nonfinite_road_destination",
+		not session.move_road_point("road-0",0,Vector2.INF))
 	check("reject_out_of_bounds_edits",
 		not session.move_road_point("road-0",0,Vector2(-20,0)))
 	var before_count: int = session.doc.props.size()
@@ -441,6 +442,12 @@ func _run() -> void:
 		session.resize_prop(id,1.15) and
 		absf(float(session.prop_at_id(id).rotation)-15)<0.01 and
 		absf(float(session.prop_at_id(id).scale)-Session.DEFAULT_ASSET_SCALE*1.15)<0.01)
+	check("single_asset_can_move_over_350_metres",
+		session.move_prop(id,Vector2(2920,3210)) and
+		Vector2(session.prop_at_id(id).x,session.prop_at_id(id).y)==Vector2(2920,3210))
+	check("group_asset_can_move_over_350_metres",
+		not session.batch_entities([id],Vector2(-600,0),"move").is_empty() and
+		Vector2(session.prop_at_id(id).x,session.prop_at_id(id).y)==Vector2(2320,3210))
 	check("authored_asset_deletion_undo_and_redo",
 		session.delete_prop(id) and session.prop_at_id(id).is_empty() and
 		session.undo() and not session.prop_at_id(id).is_empty() and
