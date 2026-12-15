@@ -15,7 +15,10 @@ func check(label: String, condition: bool) -> void:
 		failures.append(label)
 
 func _run() -> void:
-	check("street_grid_protocol_v12", Session.PROTOCOL_VERSION == 12)
+	check("street_grid_uses_current_protocol",
+		Session.PROTOCOL_VERSION >= 18 and Session.compatible_protocol(Session.PROTOCOL_VERSION))
+	check("street_grid_rejects_obsolete_and_future_protocols",
+		not Session.compatible_protocol(12) and not Session.compatible_protocol(Session.PROTOCOL_VERSION+1))
 	var nav := Navigation.new()
 	nav.setup(PackedVector2Array([
 		Vector2(0,0),Vector2(350,0),Vector2(350,350),
