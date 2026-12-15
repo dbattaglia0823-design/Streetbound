@@ -1,8 +1,7 @@
 extends RefCounted
-## Editor-only footprint picking. Building sprites may contain large transparent
-## margins; neither the drawn selection outline nor click picking should use
-## those margins as selectable geometry. This NEVER changes baked collisions,
-## snapping dimensions or the saved world/asset footprint.
+## Shared artwork footprint fitting for selection and static collisions.
+## Bounds are normalized to the texture actually drawn, then scaled to the
+## current instance dimensions; no authored size or sprite is modified.
 const ALPHA_THRESHOLD := 0.18
 const SAMPLE_GRID := 160
 static var _bounds_by_texture: Dictionary = {}
@@ -68,3 +67,47 @@ static func hit_gap(point: Vector2, center: Vector2, angle: float,
 	var local: Vector2=(point-center).rotated(-angle)
 	var closest: Vector2=local.clamp(bounds.position,bounds.end)
 	return local.distance_to(closest)
+
+## Project industrial assets include containers and trailers; vehicle artwork
+## is already cropped and oriented by CoastArt, so fit that exact texture.
+static func uses_collision_fit(kind: String, path: String="") -> bool:
+	var lower:=path.to_lower()
+	return is_building_kind(kind) or kind in ["decorative_vehicle","parked_car","industrial_prop","shipping_container","container","trailer"] or lower.begins_with("vehicles/") or "container" in lower.get_file() or "trailer" in lower.get_file()
+
+static func collision_rect(texture: Texture2D, full_size: Vector2, kind: String, path: String="") -> Rect2:
+	if not uses_collision_fit(kind,path):return Rect2(-full_size*.5,full_size)
+	if is_building_kind(kind) and not ("container" in path.to_lower().get_file() or "trailer" in path.to_lower().get_file()):
+		return selection_rect(texture,full_size)
+	var bounds:=_solid_bounds(texture)
+	return Rect2((bounds.position-Vector2(.5,.5))*full_size,bounds.size*full_size)
+
+static var _solid_bounds_cache: Dictionary={}
+static func _solid_bounds(texture: Texture2D) -> Rect2:
+	var whole:=Rect2(0,0,1,1)
+	if texture==null:return whole
+	var key:=texture.get_instance_id()
+	if _solid_bounds_cache.has(key):return _solid_bounds_cache[key]
+	var image:=texture.get_image()
+	if image==null or image.is_empty():return whole
+	if image.is_compressed() and image.decompress()!=OK:return whole
+	var w:=image.get_width()
+	var h:=image.get_height()
+	var left:=w;var right:=-1;var top:=h;var bottom:=-1
+	# Ignore translucent shadows, and omit isolated pixels by requiring
+	# at least one percent of the perpendicular dimension per scanline.
+	var rows:=PackedInt32Array();rows.resize(h)
+	var cols:=PackedInt32Array();cols.resize(w)
+	for y in h:
+		for x in w:
+			if image.get_pixel(x,y).a>=.65:
+				rows[y]+=1;cols[x]+=1
+	for y in h:
+		if rows[y]>=maxi(1,ceili(w*.01)):top=mini(top,y);bottom=maxi(bottom,y)
+	for x in w:
+		if cols[x]>=maxi(1,ceili(h*.01)):left=mini(left,x);right=maxi(right,x)
+	var bounds:=whole
+	if right>=left and bottom>=top:
+		bounds=Rect2(Vector2(float(left)/w,float(top)/h),Vector2(float(right-left+1)/w,float(bottom-top+1)/h))
+	if _solid_bounds_cache.size()>=1024:_solid_bounds_cache.clear()
+	_solid_bounds_cache[key]=bounds
+	return bounds
