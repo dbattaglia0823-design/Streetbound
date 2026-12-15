@@ -17,7 +17,13 @@ func check(label: String, condition: bool) -> void:
 		failures.append(label)
 
 func _run() -> void:
-	check("published_map_network_protocol_v12", Session.PROTOCOL_VERSION == 12)
+	# Published maps require the current wire protocol, not its historical version.
+	check("published_map_accepts_current_protocol",
+		Session.PROTOCOL_VERSION >= 18 and Session.compatible_protocol(Session.PROTOCOL_VERSION))
+	check("published_map_rejects_obsolete_and_future_protocols",
+		not Session.compatible_protocol(12) and
+		not Session.compatible_protocol(Session.PROTOCOL_VERSION - 1) and
+		not Session.compatible_protocol(Session.PROTOCOL_VERSION + 1))
 	var local: Dictionary = Publication.network_identity()
 	check("default_world_has_real_sha256", local.has("id") and
 		str(local.get("sha256","")).length() == 64)
