@@ -1,7 +1,7 @@
 class_name UpgradeParts
 extends RefCounted
 ## Authoritative, data-driven part templates shared by garage, loot and physics.
-## All parts have fixed rolled stats, not random unbounded modifiers.
+## Catalog templates define baseline stats; earned inventory copies carry bounded rolls.
 const PATH := "res://data/upgrade_parts.json"
 const Progress = preload("res://scripts/vehicle/race_progression.gd")
 const Powertrain = preload("res://scripts/vehicle/powertrain_dynamics.gd")
@@ -180,6 +180,56 @@ static func all() -> Dictionary:
 
 static func get_part(template_id: String) -> Dictionary:
 	return BLACK_MARKET[template_id].duplicate(true) if BLACK_MARKET.has(template_id) else all().get(template_id,{})
+
+
+# Roll the existing template's modifiers independently, including negative
+# trade-offs and absolute values. No new physics fields are accepted from saves.
+# Store integer roll seeds rather than arbitrary client-supplied stat dictionaries.
+# Version 1 intentionally uses a modest +/-20% baseline range pending balancing.
+const ROLL_VERSION := 1
+const ROLL_MIN := 0.8
+const ROLL_MAX := 1.2
+const MAX_ROLL_SEED := 2147483647
+
+static func make_item(template_id: String, uid: String, reward_token: String = "") -> Dictionary:
+	var item := {"uid":uid,"template":template_id}
+	if reward_token.is_empty() or is_black_market(get_part(template_id)):
+		return item
+	item["roll_version"] = ROLL_VERSION
+	item["roll_seed"] = (int(("%s|%s|%s|loot-v1" % [reward_token,uid,template_id]).hash()) & MAX_ROLL_SEED)
+	return item
+
+
+static func normalize_item(raw: Dictionary) -> Dictionary:
+	var item := {"uid":str(raw.get("uid","")),"template":str(raw.get("template",""))}
+	var version: Variant = raw.get("roll_version",0)
+	var seed: Variant = raw.get("roll_seed",-1)
+	if typeof(version)==TYPE_INT and version==ROLL_VERSION and typeof(seed)==TYPE_INT and seed>=0 and seed<=MAX_ROLL_SEED and not is_black_market(get_part(str(item.template))):
+		item["roll_version"] = ROLL_VERSION
+		item["roll_seed"] = seed
+	return item
+
+
+static func resolve_item(raw: Dictionary) -> Dictionary:
+	var item := normalize_item(raw)
+	var part := get_part(str(item.template)).duplicate(true)
+	if part.is_empty():
+		return {}
+	part["item_uid"] = str(item.uid)
+	if not item.has("roll_seed"):
+		return part
+	var rng := RandomNumberGenerator.new()
+	rng.seed = int(item.roll_seed)
+	var mods: Dictionary = part.get("modifiers",{})
+	var keys: Array = mods.keys()
+	keys.sort()
+	for key in keys:
+		var baseline := float(mods[key])
+		mods[key] = snappedf(baseline * rng.randf_range(ROLL_MIN,ROLL_MAX),0.000001)
+	part["modifiers"] = mods
+	part["rolled"] = true
+	part["finish"] = rng.randi_range(0,3)
+	return part
 
 
 static func in_slot(slot: String) -> Array[Dictionary]:

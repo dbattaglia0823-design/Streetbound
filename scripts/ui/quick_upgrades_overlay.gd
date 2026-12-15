@@ -48,6 +48,9 @@ var comparison_stats: RichTextLabel
 var comparison_axes: Array[Label] = []
 var duplicate_sell: Button
 var comparison_template_id := ""
+var comparison_item_uid := ""
+var show_catalog := false
+var catalog_toggle: Button
 var comparison_graphs: Array[Line2D] = []
 var selected_slot := "engine"
 var last_car_id := ""
@@ -272,10 +275,18 @@ func _part_tile(button: Button, template: Dictionary, state: String, _detail: St
 	disabled_style.bg_color = UPGRADE_PANEL
 	button.add_theme_stylebox_override("disabled",disabled_style)
 	_tile_icon(button,selected_slot,Vector2(58,5),32)
+	# Cosmetic variation is local to the part card, never a vehicle physics input.
+	if template.has("finish"):
+		var finishes := [Color("#b8c7d8"),Color("#e1b88e"),Color("#93c9c4"),Color("#c2a9d8")]
+		for child in button.get_children():
+			if child is TextureRect:
+				child.modulate = finishes[int(template.finish)]
 	var title := _tile_label(button,str(template.get("name","PART")),11,INK,Rect2(5,40,140,42),true)
 	title.name="PartName"
 	var rarity_label := _tile_label(button,rarity.to_upper(),10,tint,Rect2(5,83,140,14))
 	rarity_label.name="PartRarity"
+	if bool(template.get("rolled",false)):
+		rarity_label.text = rarity.to_upper()+" · #"+str(template.get("item_uid","")).trim_prefix("up-")
 	var rows := Parts.summary(template).split("   /   ",false)
 	# Allocate every stat a non-overlapping row, including future parts with
 	# more modifiers. Keep the existing price and status at the bottom.
@@ -422,7 +433,8 @@ func _build_picker() -> void:
 		Vector2(24,15),Vector2(415,41))
 	_make_button(picker,"✕",Vector2(485,18),Vector2(43,38),_controller_close_picker)
 	picker_status = _label(picker,"SELECT AN OWNED PART",12,SUBTLE,
-		Vector2(24,64),Vector2(490,38))
+		Vector2(24,64),Vector2(344,38))
+	catalog_toggle = _make_button(picker,"CATALOG",Vector2(378,66),Vector2(150,32),_toggle_catalog)
 	var scroll := ScrollContainer.new()
 	scroll.name = "OwnedPartScroll"
 	scroll.position = Vector2(22,115)
@@ -502,6 +514,7 @@ func _show_comparison(template: Dictionary) -> void:
 	economy.apply_car_upgrades(current,car_id)
 	var candidate := _candidate_config(template)
 	comparison_template_id=str(template.get("id",""))
+	comparison_item_uid=str(template.get("item_uid",""))
 	comparison_title.text=str(template.get("name","UPGRADE"))
 	var spare := _sale_candidate()
 	duplicate_sell.disabled=spare.is_empty()
@@ -539,9 +552,8 @@ func _show_comparison(template: Dictionary) -> void:
 func _sale_candidate() -> String:
 	if not is_instance_valid(economy):
 		return ""
-	for item in economy.upgrade_inventory:
-		if str(item.template)==comparison_template_id and economy.duplicate_sale_price(str(item.uid))>0:
-			return str(item.uid)
+	if not comparison_item_uid.is_empty() and economy.duplicate_sale_price(comparison_item_uid)>0:
+		return comparison_item_uid
 	return ""
 
 
@@ -643,7 +655,7 @@ func _part_in_slot(slot: String) -> Dictionary:
 	var uid := economy.equipped_uid(str(economy.active_id),slot)
 	if uid.is_empty():
 		return {}
-	return Parts.get_part(str(economy.get_upgrade_item(uid).get("template","")))
+	return Parts.resolve_item(economy.get_upgrade_item(uid))
 
 
 func _load_car_preview() -> void:
@@ -724,11 +736,18 @@ func _close_picker() -> void:
 		picker.visible = false
 
 
+func _toggle_catalog() -> void:
+	show_catalog = not show_catalog
+	_refresh_picker()
+
+
 func _refresh_picker() -> void:
 	var car_id := str(economy.active_id)
 	var part := _part_in_slot(selected_slot)
 	var market := selected_slot in Parts.BLACK_MARKET_SLOTS
-	picker_title.text = "BLACK MARKET / "+selected_slot.to_upper() if market else str(SLOT_NAMES[selected_slot])+"  /  OWNED PARTS"
+	picker_title.text = "BLACK MARKET / "+selected_slot.to_upper() if market else str(SLOT_NAMES[selected_slot])+("  /  CATALOG" if show_catalog else "  /  INVENTORY")
+	catalog_toggle.visible = not market
+	catalog_toggle.text = "INVENTORY" if show_catalog else "CATALOG"
 	picker_status.text = "EQUIPPED: "+(
 		"STOCK" if part.is_empty() else str(part.get("name","UPGRADE")))
 	picker_remove.disabled = economy.equipped_uid(car_id,selected_slot).is_empty() or (market and not _market_service_allowed())
@@ -742,8 +761,18 @@ func _refresh_picker() -> void:
 		var order_b := Parts.RARITIES.find(str(b.rarity))
 		return order_a < order_b if order_a != order_b else \
 			str(a.specialty) < str(b.specialty))
-	if not variants.is_empty():
-		_show_comparison(part if not part.is_empty() else variants[0])
+	if not part.is_empty():
+		_show_comparison(part)
+	else:
+		var preview_part: Dictionary = {}
+		for item in economy.upgrade_inventory:
+			var candidate := Parts.resolve_item(item)
+			if str(candidate.get("slot",""))==selected_slot:
+				preview_part = candidate
+				break
+		if preview_part.is_empty() and not variants.is_empty() and (market or show_catalog):
+			preview_part = variants[0]
+		_show_comparison(preview_part)
 	for template in variants:
 		var owned_items: Array[Dictionary] = []
 		for item in economy.upgrade_inventory:
@@ -751,7 +780,7 @@ func _refresh_picker() -> void:
 				owned_items.append(item)
 		var summary := Parts.summary(template)
 		var short_summary := summary.split("   /   ")[0]
-		if owned_items.is_empty() or market:
+		if market or (show_catalog and owned_items.is_empty()):
 			var preview := Button.new()
 			preview.name = "Unowned_"+str(template.id).replace("-","_")
 			if market:
@@ -770,29 +799,25 @@ func _refresh_picker() -> void:
 				_connect_comparison(preview,template)
 				_part_tile(preview,template,source,short_summary)
 				continue
-		# One card per template; prefer installed UID, then an available spare.
-		# Copies remain in inventory for other cars and are never deleted.
-		if owned_items.is_empty():continue
-		var equipped := economy.equipped_uid(car_id,selected_slot)
-		var chosen: Dictionary = owned_items[0]
+		## Each owned copy has its own roll, UID and comparison.
 		for item in owned_items:
-			var candidate := str(item.get("uid",""))
-			if candidate == equipped:
-				chosen = item
-				break
-			if economy.can_install_part(car_id,candidate) == "ready":chosen = item
-		for item in [chosen]:
+			var rolled_part := Parts.resolve_item(item)
+			var rolled_summary := Parts.summary(rolled_part)
 			var uid := str(item.get("uid",""))
 			var status := economy.can_install_part(car_id,uid)
 			var currently := economy.equipped_uid(car_id,selected_slot)==uid
 			var state := "INSTALLED" if currently else ("OWNED" if status=="ready" else status.to_upper().replace("_"," "))
 			var option := Button.new()
 			option.name = "Part_"+uid.replace("-","_")
-			option.tooltip_text = "%s\n%s\n%s · %d owned" % [str(template.name),summary,state,owned_items.size()]
+			option.tooltip_text = "%s · %s\n%s\n%s · %s" % [str(rolled_part.name),str(rolled_part.rarity),rolled_summary,state,uid]
 			option.disabled = currently or status!="ready" or (market and not _market_service_allowed())
 			option.pressed.connect(_install_uid.bind(uid))
-			_connect_comparison(option,template)
-			_part_tile(option,template,state+" ×"+str(owned_items.size()) if owned_items.size()>1 else state,short_summary)
+			_connect_comparison(option,rolled_part)
+			_part_tile(option,rolled_part,state,rolled_summary.split("   /   ")[0])
+	if picker_parts.get_child_count()==0:
+		var empty := Label.new()
+		empty.text = "No owned parts. Complete races to earn loot."
+		picker_parts.add_child(empty)
 
 func _market_service_allowed() -> bool:
 	if not is_instance_valid(vehicle) or vehicle.linear_velocity.length() > 1.5:
