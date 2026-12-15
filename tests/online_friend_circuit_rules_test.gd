@@ -15,8 +15,8 @@ func check(label: String, condition: bool) -> void:
 		failures.append(label)
 
 func _run() -> void:
-	check("protocol_v12_retains_circuit_event_RPC_shape",
-		Session.PROTOCOL_VERSION == 12)
+	check("current_protocol_preserves_circuit_compatibility",
+		Session.PROTOCOL_VERSION >= 18 and Session.compatible_protocol(Session.PROTOCOL_VERSION) and not Session.compatible_protocol(12) and not Session.compatible_protocol(Session.PROTOCOL_VERSION+1))
 	var nav := Navigation.new()
 	var corners := PackedVector2Array([
 		Vector2(0.0, 0.0),
