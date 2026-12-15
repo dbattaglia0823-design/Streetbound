@@ -14,6 +14,7 @@ uniform float terrain_shadow_strength : hint_range(0.0, 1.0) = 1.0;
 const vec2 SUN_DIRECTION = vec2(-0.65,-0.76);
 const vec2 RELIEF_EXTENT = vec2(2800.0,2400.0);
 varying vec2 world_m;
+varying vec4 terrain_vertex_color;
 
 float hash21(vec2 p) {
 	vec3 h = fract(vec3(p.xyx) * 0.1031);
