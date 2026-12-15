@@ -338,7 +338,7 @@ def make_archive(doc):
             for y in range(max(0,math.floor(min(ys)/CHUNK)),min(math.ceil(height/CHUNK),math.floor(max(ys)/CHUNK)+1)):
                 polygon=clip_rect(t["points"],x*CHUNK,y*CHUNK,min(width,(x+1)*CHUNK),min(height,(y+1)*CHUNK))
                 if len(polygon)>=3:
-                    entry=dict(kind=t["kind"],color=t["color"],points=polygon)
+                    entry=dict(kind=t["kind"],color=t["color"],points=polygon,source_index=source_index)
                     for field in ("barrier","elevation","editor_draw_order","editor_base_terrain"):
                         if field in t:entry[field]=t[field]
                     chunks[f"{x},{y}"]["terrain"].append(entry)
