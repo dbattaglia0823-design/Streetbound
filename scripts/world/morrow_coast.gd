@@ -1042,6 +1042,7 @@ func jump_at_motion(car: VehicleController2D, previous: Vector2, present: Vector
 		if session and (session.get("active") or session.get("joining")):
 			return {}
 		if bool(spec.get("object_ramp",false)):return spec
+		if car != vehicle:return {}
 		for race in get_tree().get_nodes_in_group("streetbound_race"):
 			if str(race.get("state")) in ["countdown","running","racing","staged"]:return {}
 		for pursuit in get_tree().get_nodes_in_group("streetbound_police"):
