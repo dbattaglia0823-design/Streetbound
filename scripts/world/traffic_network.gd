@@ -127,7 +127,7 @@ static func ambient_allowed(road: Dictionary) -> bool:
 	return SPEEDS.has(kind) and kind!="alley" and str(road.get("surface","ASPHALT")) not in ["GRAVEL","DIRT","SAND"]
 
 ## Ambient traffic excludes alleys by default. Player navigation and police routes may use them.
-func build(data: Dictionary, for_navigation: bool=false, for_police: bool=false) -> void:
+func build(data: Dictionary, for_navigation: bool=false, for_police: bool=false, for_racing: bool=false) -> void:
 	_include_alley_access=for_navigation or for_police
 	edges.clear()
 	candidate_grid.clear()
@@ -283,7 +283,51 @@ func build(data: Dictionary, for_navigation: bool=false, for_police: bool=false)
 		if outgoing_ends.has(endpoint):
 			_link_turns(incoming_ends[endpoint],outgoing_ends[endpoint],-1,"none")
 			if turnarounds.has(endpoint):_link_turnaround(incoming_ends[endpoint],outgoing_ends[endpoint],turnarounds[endpoint],str(endpoint))
+	if for_racing:_link_stunt_gaps(data)
 	_mark_through_routes()
+
+# Only authored ramp props can bridge disconnected race lanes. Ordinary
+# GPS, ambient traffic and police graphs never receive airborne links.
+func _link_stunt_gaps(data: Dictionary) -> void:
+	var base_count:=edges.size()
+	var linked: Dictionary={}
+	for ramp in data.get("jumps",[]):
+		if not bool(ramp.get("object_ramp",false)):continue
+		var lip:=_raw_point(ramp.p)*PPM
+		var direction:=_raw_point(ramp.direction).normalized()
+		var width:=float(ramp.width_m)*PPM
+		for i in base_count:
+			var source: Dictionary=edges[i]
+			if bool(source.connector) or absf(float(source.end_height_m))>.1:continue
+			var end: Vector2=source.points[-1]
+			var tangent: Vector2=(end-source.points[-2]).normalized()
+			var approach:=lip-end
+			if tangent.dot(direction)<.97 or absf(approach.cross(direction))>width*.5 or absf(approach.dot(direction))>float(ramp.length_m)*PPM+PPM*3:continue
+			var best:=-1
+			var best_distance:=INF
+			for j in base_count:
+				var target: Dictionary=edges[j]
+				if bool(target.connector) or int(target.road)==int(source.road) or absf(float(target.start_height_m))>.1:continue
+				var start: Vector2=target.points[0]
+				var landing_tangent: Vector2=(target.points[1]-start).normalized()
+				var gap:=start-lip
+				var distance:=gap.dot(direction)/PPM
+				if distance<3.0 or distance>62.0 or landing_tangent.dot(direction)<.97 or absf(gap.cross(direction))>width*.5:continue
+				if (start-end).dot(direction)<=0.0 or distance>=best_distance:continue
+				best=j;best_distance=distance
+			if best<0 or linked.has(Vector2i(i,best)):continue
+			var target: Dictionary=edges[best]
+			var path:=PackedVector2Array([end,lip,target.points[0]])
+			# Skip a repeated point at the lip.
+			if end.distance_to(lip)<.1:path.remove_at(0)
+			var id:=_add_edge({"road":source.road,"direction":source.direction,"lane":source.lane,
+				"connector":true,"points":path,"speed_px":PPM*26.0,
+				"grade_road":false,"start_height_m":0.0,"end_height_m":0.0,
+				"kind":"connector","turn":"straight","stunt_jump":true})
+			edges[id].next=[best]
+			source.next.append(id)
+			linked[Vector2i(i,best)]=true
+			connector_count+=1
 
 func _isolated_endpoint(at: Vector2,cells: Dictionary) -> bool:
 	var cell:=Vector2i((at/.5).floor())

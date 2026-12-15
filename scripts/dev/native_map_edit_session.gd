@@ -26,7 +26,6 @@ const DEFAULT_ASSET_SCALE := 2.0
 const DEFAULT_VEHICLE_SCENERY_SCALE := 1.0
 const CUSTOM_MAX_ROADS := 360
 const CUSTOM_MAX_PROPS := 8000
-const MAX_DRAG_M := 350.0
 const ART: Dictionary = {
 	"parking":{"type":"parking","assetId":"","size":Vector2(38,28)},
 	"stunt_ramp":{"type":"stunt_ramp","assetId":"","size":Vector2(5,8)},
@@ -880,9 +879,6 @@ func move_road_point(road_id: String, point_index: int, destination_m: Vector2,
 		return false
 	var from := Vector2(float(target.points[point_index].x),
 		float(target.points[point_index].y))
-	if from.distance_to(destination_m) > MAX_DRAG_M:
-		last_error = "Road point moved more than 350m; choose a closer location."
-		return false
 	var draft: Dictionary = doc.duplicate(true)
 	var touching_endpoint: bool = (point_index == 0 or point_index == target.points.size()-1) and not bool(target.get("independentEnds",false))
 	for road in draft.roads:
@@ -920,6 +916,53 @@ func _new_prop_id() -> String:
 			return key
 	return ""
 
+# Editor-local preferences survive switching maps and restarting the game.
+const ASSET_SIZE_DEFAULTS_PATH := "user://streetbound-asset-size-defaults.cfg"
+
+static func asset_size_key(prop: Dictionary) -> String:
+	var path:=str(prop.get("assetPath",""))
+	if not path.is_empty():
+		return "project:"+path
+	var asset:=str(prop.get("assetId",""))
+	if not asset.is_empty():return "asset:"+asset
+	return ""
+
+static func save_asset_size_default(prop: Dictionary, config_path: String=ASSET_SIZE_DEFAULTS_PATH) -> bool:
+	var key:=asset_size_key(prop)
+	if key.is_empty():return false
+	var values: Dictionary={}
+	for field in ["scale","scaleX","scaleY"]:
+		var value:=float(prop.get(field,1.0))
+		if not is_finite(value) or value<.2 or value>5.0:return false
+		values[field]=value
+	var size: Array=prop.get("assetSize",[])
+	if size.size()==2 and not str(prop.get("assetPath","")).is_empty():
+		values["assetSize"]=size.duplicate()
+	var config:=ConfigFile.new()
+	var err:=config.load(config_path)
+	if err!=OK and err!=ERR_FILE_NOT_FOUND:return false
+	config.set_value("sizes",key.sha256_text(),values)
+	return config.save(config_path)==OK
+
+static func apply_asset_size_default(prop: Dictionary, config_path: String=ASSET_SIZE_DEFAULTS_PATH) -> void:
+	var key:=asset_size_key(prop)
+	if key.is_empty():return
+	var config:=ConfigFile.new()
+	if config.load(config_path)!=OK:return
+	var stored: Variant=config.get_value("sizes",key.sha256_text(),{})
+	if not stored is Dictionary:return
+	var candidate:=prop.duplicate(true)
+	for field in ["scale","scaleX","scaleY"]:
+		var value: Variant=stored.get(field,1.0)
+		if not (value is float or value is int) or not is_finite(float(value)) or float(value)<.2 or float(value)>5.0:return
+		candidate[field]=float(value)
+	var size: Variant=stored.get("assetSize",[])
+	if size is Array and size.size()==2 and candidate.has("assetPath"):
+		for axis in 2:
+			if not (size[axis] is float or size[axis] is int) or not is_finite(float(size[axis])) or float(size[axis])<=0.0 or float(size[axis])>100.0:return
+		candidate["assetSize"]=size.duplicate()
+	prop.merge(candidate,true)
+
 func add_prop(art_kind: String, position_m: Vector2) -> String:
 	if not ART.has(art_kind) or not _scenery_point_allowed(position_m) or doc.props.size() >= prop_limit():
 		last_error = "Choose a supported game asset inside Morrow Coast."
@@ -935,6 +978,7 @@ func add_prop(art_kind: String, position_m: Vector2) -> String:
 		"x":position_m.x,"y":position_m.y,"rotation":0.0,
 		"scale":DEFAULT_ASSET_SCALE,"assetId":str(entry.assetId)
 	})
+	apply_asset_size_default(draft.props[-1])
 	return identity if _commit(draft) else ""
 
 
@@ -973,6 +1017,7 @@ func add_project_prop(relative_path: String, art_type: String, position_m: Vecto
 		"assetPath":relative_path,"assetSize":[footprint.x,footprint.y],
 		"assetCollision":"solid" if art_type=="decorative_vehicle" else collision_mode
 	}
+	apply_asset_size_default(prop)
 	draft.props.append(prop)
 	return identity if _commit(draft) else ""
 
@@ -1205,9 +1250,6 @@ func move_prop(prop_id: String, destination_m: Vector2, grid_m: float = 1.0,
 	if not _scenery_point_allowed(destination_m):
 		return false
 	var original := Vector2(float(item.x),float(item.y))
-	if original.distance_to(destination_m)>MAX_DRAG_M:
-		last_error = "Asset moved more than 350m; use smaller steps."
-		return false
 	var draft: Dictionary = doc.duplicate(true)
 	for prop in draft.props:
 		if str(prop.id)==prop_id:
@@ -2565,9 +2607,6 @@ func batch_entities(ids: Array[String], delta: Vector2, operation: String) -> Ar
 	var result: Array[String]=[]
 	if ids.is_empty() or not delta.is_finite() or operation not in ["move","duplicate","delete"]:
 		last_error="Invalid group selection or operation."
-		return result
-	if operation=="move" and delta.length()>MAX_DRAG_M:
-		last_error="Group movement is limited to 350 metres per edit."
 		return result
 	var chosen: Dictionary={}
 	for id in ids:chosen[id]=true

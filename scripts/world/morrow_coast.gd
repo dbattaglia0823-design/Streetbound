@@ -1021,7 +1021,7 @@ func _index_jump(spec: Dictionary) -> void:
 
 
 func jump_at_motion(car: VehicleController2D, previous: Vector2, present: Vector2) -> Dictionary:
-	if _jump_cells.is_empty() or car != vehicle or absf(car.elevation_m) > .01 or car.is_airborne():
+	if _jump_cells.is_empty() or (car != vehicle and not car.is_in_group("race_opponent")) or absf(car.elevation_m) > .01 or car.is_airborne():
 		return {}
 	var reach:=Vector2(RoadJump.footprint_reach(car,Vector2.RIGHT),RoadJump.footprint_reach(car,Vector2.DOWN))*PPM
 	var low:=Vector2i(((previous.min(present)-reach)/(PPM*64.0)).floor())
@@ -1042,6 +1042,7 @@ func jump_at_motion(car: VehicleController2D, previous: Vector2, present: Vector
 		if session and (session.get("active") or session.get("joining")):
 			return {}
 		if bool(spec.get("object_ramp",false)):return spec
+		if car != vehicle:return {}
 		for race in get_tree().get_nodes_in_group("streetbound_race"):
 			if str(race.get("state")) in ["countdown","running","racing","staged"]:return {}
 		for pursuit in get_tree().get_nodes_in_group("streetbound_police"):

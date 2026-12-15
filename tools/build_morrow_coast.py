@@ -1096,7 +1096,7 @@ for terrain_index,t in sorted(enumerate(TERRAIN),key=lambda pair:pair[1].get("ed
         for y in range(y0,y1+1):
             clipped=clip_rect(points,x*CHUNK,y*CHUNK,min(WIDTH,(x+1)*CHUNK),min(HEIGHT,(y+1)*CHUNK))
             if len(clipped)>=3:
-                fragment=dict(kind=t["kind"],color=t["color"],points=clipped)
+                fragment=dict(kind=t["kind"],color=t["color"],points=clipped,source_index=terrain_index)
                 for key in ("barrier","elevation","authoring_id","editor_draw_order"):
                     if key in t:fragment[key]=t[key]
                 CHUNKS[f"{x},{y}"]["terrain"].append(fragment)

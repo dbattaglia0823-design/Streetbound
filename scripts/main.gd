@@ -212,7 +212,7 @@ func _ready() -> void:
 		var race_network: RefCounted = null
 		if not authored_definitions.is_empty():
 			race_network = preload("res://scripts/world/traffic_network.gd").new()
-			race_network.build(ground.data,true)
+			race_network.build(ground.data,true,false,true)
 		for definition in authored_definitions:
 			var event:=Node2D.new()
 			event.set_script(AuthoredRaceScript)

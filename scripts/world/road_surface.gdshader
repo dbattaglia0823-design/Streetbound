@@ -80,13 +80,42 @@ void fragment() {
 		vec3 aggregate_color=mix(vec3(.44,.45,.46),vec3(.61,.62,.63),broad);
 		aggregate_color+=(stone*.24-shadow*.13)*visible*step(.13,hash21(index));
 		aggregate_color+=(loose-.5)*.035;
-		// Muted, compact soil: soften broad light spots and use fine grain.
-		vec3 soil=vec3(.47,.33,.205)+(broad-.5)*.033+(loose-.5)*.023+(fine-.5)*.027*anti_alias;
-		soil-=vec3(.10,.075,.045)*dirt_edge;
+		vec3 soil=vec3(.43,.32,.21);
+		vec3 sand_color=vec3(.76,.65,.43);
 		aggregate_color-=vec3(.105)*gravel_edge;
-		float ripple=sin(world_pixel.x*.085+world_pixel.y*.044+broad*2.6)*.014*anti_alias;
-		vec3 sand_color=vec3(.76,.65,.43)+(broad-.5)*.045+(fine-.5)*.038*anti_alias+ripple;
-		sand_color-=vec3(.11,.095,.065)*sand_edge;
+		if(max(dirt,sand)>.01){
+		// Use the same metre-space palette and noise scales as mountain_ground.
+		// Roads are compacted versions of the surrounding natural material.
+		vec2 at=world_pixel/20.0;
+		float terrain_broad=grain(at*.027);
+		float terrain_medium=grain(at*.16);
+		float grit=(grain(at*10.0)-.5)*(1.0-smoothstep(.4,1.2,length(fwidth(at*10.0))));
+		float micro=(grain(at*22.0)-.5)*(1.0-smoothstep(.38,1.15,length(fwidth(at*22.0))));
+		float detail=(grain(at*2.6+vec2(18.1,7.3))-.5)*(1.0-smoothstep(.38,1.15,length(fwidth(at*2.6))));
+		soil=mix(vec3(.35,.25,.16),vec3(.52,.39,.25),terrain_broad);
+		soil+=vec3(grit*.085+micro*.045+detail*.045);
+		soil+=vec3(.035,.027,.018)*stone*visible*step(.72,hash21(index+vec2(19.0,71.0)));
+		soil-=vec3(.045,.034,.023)*shadow*visible*step(.72,hash21(index+vec2(19.0,71.0)));
+		soil*=mix(.94,1.0,dirt_edge);
+		float dune_phase=at.y*1.15+at.x*.32+terrain_medium*1.7;
+		float ripple_fade=1.0-smoothstep(.65,1.6,fwidth(dune_phase));
+		sand_color=mix(vec3(.70,.58,.37),vec3(.87,.77,.55),terrain_broad);
+		sand_color+=vec3(.028,.023,.014)*sin(dune_phase)*ripple_fade*.45;
+		sand_color+=vec3(grit*.065+micro*.035)+vec3(.05,.037,.022)*detail;
+		sand_color*=vec3(1.08,.95,.82);
+		sand_color*=mix(.94,1.0,sand_edge);
+		// Match broad terrain hill shading, but soften relief on compact roads.
+		vec2 h0=at*.012+vec2(19.0,7.0);
+		vec2 h1=at*.038+vec2(5.0,38.0);
+		vec2 delta=vec2(.012,0.0);
+		vec2 slope=vec2(grain(h0+delta.xy)-grain(h0-delta.xy),grain(h0+delta.yx)-grain(h0-delta.yx))/.024*.88;
+		slope+=vec2(grain(h1+delta.xy)-grain(h1-delta.xy),grain(h1+delta.yx)-grain(h1-delta.yx))/.024*.49;
+		vec3 sun=normalize(vec3(-.65,-.76,.75));
+		float soil_light=clamp(1.0+(dot(normalize(vec3(-slope*.70,1.0)),sun)-sun.z)*.69,.59,1.25);
+		float sand_light=clamp(1.0+(dot(normalize(vec3(-slope*.58,1.0)),sun)-sun.z)*.69,.59,1.25);
+		soil*=mix(1.0,soil_light,.82);
+		sand_color*=mix(1.0,sand_light,.82);
+		}
 		vec3 material=mix(mix(aggregate_color,soil,dirt),sand_color,sand);
 		COLOR.rgb=mix(COLOR.rgb,material,clamp(loose_mask*road_detail,0.0,1.0));
 	}

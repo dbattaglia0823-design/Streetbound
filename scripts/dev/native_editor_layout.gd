@@ -396,6 +396,8 @@ static func build(e) -> void:
 	for spin in [e.inspector_rotation,e.inspector_scale,e.inspector_scale_x,e.inspector_scale_y]:TransformArrows.attach(spin)
 	e.asset_dimensions_label=heading(e.prop_transforms,"")
 	e._btn("Reset asset size",e.prop_transforms,e._reset_asset_size)
+	e.asset_default_size_button=e._btn("Set default size",e.prop_transforms,e._set_default_asset_size)
+	e.asset_default_size_button.tooltip_text="Remember this asset’s current scale and X/Y size for future placements across maps."
 	for pair in [[e.inspector_rotation,"rotation"],[e.inspector_scale,"scale"],[e.inspector_scale_x,"scaleX"],[e.inspector_scale_y,"scaleY"]]:
 		var field_name: String=pair[1]
 		pair[0].value_changed.connect(func(_value: float)->void:e._commit_inspector(field_name))

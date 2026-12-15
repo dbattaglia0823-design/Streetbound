@@ -486,8 +486,8 @@ func _rebuild_preview_collisions() -> void:
 		var collider := CollisionShape2D.new()
 		var size := _prop_size(prop)
 		var offset := Vector2.ZERO
-		if BuildingSelection.is_building_kind(kind):
-			var footprint := BuildingSelection.selection_rect(_prop_texture(prop),size)
+		if BuildingSelection.uses_collision_fit(kind,str(prop.get("assetPath",""))):
+			var footprint := BuildingSelection.collision_rect(_prop_texture(prop),size,kind,str(prop.get("assetPath","")))
 			size=footprint.size
 			offset=footprint.get_center()
 		if trunk_radius > 0:
@@ -911,14 +911,15 @@ func _ready() -> void:
 		canvas.draw.connect(_paint_draft_road_band.bind(order,canvas))
 		add_child(canvas)
 		preview_road_canvases[order]=canvas
-	for shoulder in [true,false]:
-		var canvas:=Node2D.new()
-		canvas.z_as_relative=false
-		canvas.z_index=1 if shoulder else 4
-		canvas.material=preload("res://scripts/world/road_surface.tres")
-		canvas.draw.connect(_draw_draft_junctions.bind(shoulder,canvas))
-		add_child(canvas)
-		preview_junction_canvases.append(canvas)
+	for band in [4,7,8,9,10,11,12,13,14,15,16]:
+		for shoulder in [true,false]:
+			var canvas:=Node2D.new()
+			canvas.z_as_relative=false
+			canvas.z_index=1 if shoulder and band==4 else band
+			canvas.material=preload("res://scripts/world/road_surface.tres")
+			canvas.draw.connect(_draw_draft_junctions.bind(shoulder,canvas,band))
+			add_child(canvas)
+			preview_junction_canvases.append(canvas)
 	preview_alley_access=Node2D.new()
 	preview_alley_access.z_as_relative=false;preview_alley_access.z_index=5
 	preview_alley_access.draw.connect(_paint_draft_alley_access)
@@ -955,12 +956,13 @@ func _visible_point(p: Vector2) -> bool:
 	return absf(p.x-camera_center.x) < viewport_extents.x + PPM*75.0 and \
 		absf(p.y-camera_center.y) < viewport_extents.y + PPM*75.0
 
-func _draw_draft_junctions(shoulder: bool, canvas: Node2D) -> void:
+func _draw_draft_junctions(shoulder: bool, canvas: Node2D, band: int) -> void:
 	if not has_visual_topology() or not layer_flags.get("roads",true):return
 	var source_roads: Dictionary={}
 	for road in draft_doc.get("roads",[]):source_roads[int(str(road.id).trim_prefix("road-"))]=road
 	for junction in visual_junctions():
 		if bool(junction.get("alley_access",false)):continue
+		if Roads.junction_draw_z(junction,source_roads)!=band:continue
 		var filter_layer:=int(layer_flags.get("road_isolation_layer",99))
 		if filter_layer!=99 and int(junction.get("road_layer",0))!=filter_layer:continue
 		var changed:=false
@@ -1003,8 +1005,16 @@ func _draw_draft_junctions(shoulder: bool, canvas: Node2D) -> void:
 			if not shoulder:Roads.junction_pavement(canvas,polygon,junction,source_roads)
 			continue
 		if shoulder:
-			for outline in Geometry2D.offset_polygon(polygon,PPM*1.5,Geometry2D.JOIN_ROUND):
-				canvas.draw_colored_polygon(outline,Color("#ccc4ab"))
+			for i in junction.get("curbs",[]).size():
+				var arms: Array=junction.get("approaches",[])
+				if arms.is_empty():continue
+				var first: Dictionary=source_roads.get(int(arms[i%arms.size()].road),{})
+				var second: Dictionary=source_roads.get(int(arms[(i+1)%arms.size()].road),{})
+				var walk:=maxf(draft_sidewalk_width(first),draft_sidewalk_width(second))
+				if walk<=0.0:continue
+				var corner:=PackedVector2Array()
+				for p in junction.curbs[i]:corner.append(Vector2(p[0],p[1])*PPM)
+				if corner.size()>=2:canvas.draw_polyline(corner,Color("#ccc4ab"),walk*2.0,true)
 		else:Roads.junction_pavement(canvas,polygon,junction,source_roads)
 		if not shoulder and not has_loose:JunctionFurniture.draw_junction(canvas,junction)
 
@@ -1069,9 +1079,9 @@ func _draw_hitbox_view() -> void:
 			for wall: Rect2 in HitboxGarage.wall_rects(HitboxGarage.size_of(prop)):
 				_hitbox_rect(center+wall.get_center().rotated(angle)*PPM,wall.size*PPM,angle)
 		else:
-			if BuildingSelection.is_building_kind(kind) and not prop.has("downtown_pilot_style"):
+			if BuildingSelection.uses_collision_fit(kind,str(prop.get("asset_path",""))) and not prop.has("downtown_pilot_style"):
 				var texture:=Art.project_sprite(str(prop.asset_path),prop.get("asset_region",[])) if prop.has("asset_path") else Art.sprite_for_prop(prop)
-				var footprint:=BuildingSelection.selection_rect(texture,size)
+				var footprint:=BuildingSelection.collision_rect(texture,size,kind,str(prop.get("asset_path","")))
 				center+=footprint.get_center().rotated(angle)
 				size=footprint.size
 			_hitbox_rect(center,size,angle)

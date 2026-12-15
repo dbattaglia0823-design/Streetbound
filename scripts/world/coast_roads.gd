@@ -455,6 +455,17 @@ func _railway_crossing_signs(road: Dictionary) -> void:
 			draw_line(at+Vector2(-8,8),at+Vector2(8,-8),Color("f2eee3"),4.0,true)
 
 
+# Subtle, unpainted wheel-worn corridors follow the actual road curve.
+# Keep them inside the dirt surface; the shader supplies granular relief.
+func _dirt_wear(path: PackedVector2Array,width: float) -> void:
+	if path.size()<2:return
+	for lane in [-.23,.23]:
+		for wheel in [-1.0,1.0]:
+			var offset:=width*float(lane)+float(wheel)*minf(13.0,width*.10)
+			var rut:=_offset(path,offset)
+			draw_polyline(rut,Color(.23,.15,.085,.095),minf(width*.11,18.0),true)
+			draw_polyline(rut,Color(.31,.21,.12,.10),minf(width*.055,8.0),true)
+
 func _roads(stage: int, batches: Array[Dictionary]) -> void:
 	for batch in batches:
 		if editor_hidden.has(int(batch.road.get("id",-1))):continue
@@ -539,12 +550,15 @@ func _roads(stage: int, batches: Array[Dictionary]) -> void:
 			if r.has("bend_gaps"):
 				for section in Clip.parts(path,float(batch.phase),r.bend_gaps):
 					draw_polyline(section.path,pavement_color(str(r.surface)),width,true)
-					if not miniature_detail:_road_wear(section.path,r,width,float(section.phase))
+					if not miniature_detail:
+						if str(r.surface)=="DIRT":_dirt_wear(section.path,width)
+						elif not gravel:_road_wear(section.path,r,width,float(section.phase))
 				continue
 			if layer < 0:
 				draw_polyline(path,Color("505960"),width,true)
 				continue
 			draw_polyline(path,pavement_color(str(r.surface)),width,true)
+			if str(r.surface)=="DIRT" and not miniature_detail:_dirt_wear(path,width)
 			if not gravel and not miniature_detail:
 				_road_wear(path, r, width, float(batch.phase))
 				# Dark lane wear tracks look like painted stripes on narrow alleys.
@@ -761,9 +775,18 @@ static func surface_draw_z(order: int, default_z: int) -> int:
 	return order if order < 0 else (6 + order if order > 0 else default_z)
 
 
+# Connected surface junctions inherit the highest approach's visual band.
+# Physical elevation is deliberately independent of authored draw order.
+static func junction_draw_z(junction: Dictionary,roads: Dictionary) -> int:
+	var z:=4
+	for id in junction.get("roads",[]):
+		var road: Dictionary=roads.get(int(id),{})
+		var order:=int(road.get("editor_draw_order",road.get("drawOrder",0)))
+		z=maxi(z,surface_draw_z(order,3))
+	return z
+
 func _draw() -> void:
-	if render_stage==6:
-		_junction_sidewalk_foundations()
+	if render_stage==6:_junction_sidewalk_foundations()
 	if render_stage==5:
 		_draw_alley_access()
 		return

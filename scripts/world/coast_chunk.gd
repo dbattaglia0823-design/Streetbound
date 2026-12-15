@@ -28,6 +28,81 @@ static func terrain_uvs(count: int, kind: String) -> PackedVector2Array:
 	result.resize(count)
 	result.fill(Vector2(float(TERRAIN_TAGS.get(kind,2)),0.0))
 	return result
+# Shared world-space feather masks, generated once per source polygon rather
+# than per clipped chunk. RGB remains white; red stores normalized distance.
+static var _feather_cache: Dictionary={}
+static func feather_field(points: PackedVector2Array) -> Dictionary:
+	if points.size()<3:return {}
+	var key:=var_to_str(points)
+	if _feather_cache.has(key):return _feather_cache[key]
+	var bounds:=Rect2(points[0],Vector2.ZERO)
+	for p in points:bounds=bounds.expand(p)
+	var cell:=maxf(1.0,maxf(bounds.size.x,bounds.size.y)/256.0)
+	bounds=bounds.grow(cell*2.0)
+	var w:=maxi(4,ceili(bounds.size.x/cell))
+	var h:=maxi(4,ceili(bounds.size.y/cell))
+	bounds.size=Vector2(w,h)*cell
+	var distances:=PackedFloat32Array()
+	distances.resize(w*h)
+	distances.fill(0.0)
+	for y in h:
+		var at:=bounds.position.y+(float(y)+.5)*cell
+		var crossings: Array[float]=[]
+		for i in points.size():
+			var a:=points[i];var b:=points[(i+1)%points.size()]
+			if (a.y>at)!=(b.y>at):crossings.append(a.x+(at-a.y)*(b.x-a.x)/(b.y-a.y))
+		crossings.sort()
+		for i in range(0,crossings.size()-1,2):
+			for x in range(maxi(0,ceili((crossings[i]-bounds.position.x)/cell-.5)),mini(w,ceili((crossings[i+1]-bounds.position.x)/cell-.5))):
+				distances[y*w+x]=100000.0
+	for y in range(1,h-1):
+		for x in range(1,w-1):
+			var i:=y*w+x
+			distances[i]=minf(distances[i],minf(minf(distances[i-1],distances[i-w])+1.0,minf(distances[i-w-1],distances[i-w+1])+1.4142))
+	for y in range(h-2,0,-1):
+		for x in range(w-2,0,-1):
+			var i:=y*w+x
+			distances[i]=minf(distances[i],minf(minf(distances[i+1],distances[i+w])+1.0,minf(distances[i+w-1],distances[i+w+1])+1.4142))
+	var image:=Image.create(w,h,false,Image.FORMAT_RF)
+	for y in h:
+		for x in w:image.set_pixel(x,y,Color(clampf((distances[y*w+x]-.5)*cell/18.0,0.0,1.0),0,0))
+	var result: Dictionary={"texture":ImageTexture.create_from_image(image),"bounds":bounds}
+	if _feather_cache.size()>=128:_feather_cache.clear()
+	_feather_cache[key]=result
+	return result
+
+static func feathered_kind(kind: String) -> bool:
+	return kind in ["grass","meadow","town","forest","mountain","rock","beach","sand","farmland","field","desert","dirt","gravel","highland"]
+
+static func draw_feathered_terrain(canvas: CanvasItem,polygon: PackedVector2Array,color: Color,kind: String,source: PackedVector2Array,origin: Vector2) -> void:
+	# Preserve the known-working one-texel material tag. The distance mask
+	# lives in a separate sampler, never in the polygon's primary texture.
+	var field:=feather_field(source) if feathered_kind(kind) else {}
+	if field.is_empty():
+		canvas.draw_polygon(polygon,PackedColorArray([color]),terrain_uvs(polygon.size(),kind),terrain_texture())
+		return
+	var parent_material: ShaderMaterial=canvas.material as ShaderMaterial
+	if parent_material==null and canvas.use_parent_material:
+		parent_material=canvas.get_parent().material as ShaderMaterial
+	if parent_material==null:
+		canvas.draw_polygon(polygon,PackedColorArray([color]),terrain_uvs(polygon.size(),kind),terrain_texture())
+		return
+	var mesh_name: String="FeatheredTerrain_%s"%str(hash([polygon,kind,color,source]))
+	if canvas.has_node(NodePath(mesh_name)):return
+	var mesh:=Polygon2D.new()
+	mesh.name=mesh_name
+	mesh.polygon=polygon
+	mesh.color=color
+	mesh.texture=terrain_texture()
+	mesh.uv=terrain_uvs(polygon.size(),kind)
+	var shader:=parent_material.duplicate() as ShaderMaterial
+	var bounds: Rect2=field.bounds
+	shader.set_shader_parameter("terrain_feather_enabled",true)
+	shader.set_shader_parameter("terrain_feather_mask",field.texture)
+	shader.set_shader_parameter("terrain_feather_rect",Vector4(bounds.position.x,bounds.position.y,bounds.size.x,bounds.size.y))
+	mesh.material=shader
+	canvas.add_child.call_deferred(mesh)
+
 const GarageGeometry = preload("res://scripts/world/garage_geometry.gd")
 const Scenery = preload("res://scripts/world/coast_scenery.gd")
 const Roads = preload("res://scripts/world/coast_roads.gd")
@@ -141,6 +216,7 @@ func setup(owner_world: Node2D, index: Vector2i, data: Dictionary) -> void:
 		ground_polys.append({"points": polygon, "color": Color(terrain.color),"kind":terrain.kind,
 			"uvs":terrain_uvs(polygon.size(),str(terrain.kind)),
 			"draw_order":int(terrain.get("editor_draw_order",-1)),
+			"source_index":int(terrain.get("source_index",-1)),
 			"base_layer":bool(terrain.get("editor_base_terrain",false)) or (ground_polys.is_empty() and bool(world.data.get("editor_custom_world",false)))})
 	for prop_index in data.get("props", []):
 		var prop: Dictionary=world.data.props[int(prop_index)]
@@ -713,9 +789,9 @@ func _build_collisions() -> void:
 		else:
 			var box := RectangleShape2D.new()
 			box.size = Vector2(float(prop.size[0]), float(prop.size[1])) * PPM
-			if CollisionFootprint.is_building_kind(str(prop.kind)) and not prop.has("downtown_pilot_style"):
+			if CollisionFootprint.uses_collision_fit(str(prop.kind),str(prop.get("asset_path",""))) and not prop.has("downtown_pilot_style"):
 				var texture := CollisionArt.project_sprite(str(prop.asset_path),prop.get("asset_region",[])) if prop.has("asset_path") else CollisionArt.sprite_for_prop(prop)
-				var footprint := CollisionFootprint.selection_rect(texture,box.size)
+				var footprint := CollisionFootprint.collision_rect(texture,box.size,str(prop.kind),str(prop.get("asset_path","")))
 				box.size=footprint.size
 				offset=footprint.get_center()
 			collider.shape = box
@@ -777,7 +853,11 @@ func _draw_terrain() -> void:
 func _draw_terrain_band(canvas: Node2D,records: Array) -> void:
 	for terrain in records:
 		if terrain.points.size()>=3:
-			canvas.draw_polygon(terrain.points,PackedColorArray([terrain.color]),terrain.uvs,terrain_texture())
+			var source:=PackedVector2Array()
+			var index:=int(terrain.get("source_index",-1))
+			if index>=0 and index<world.data.terrain.size():
+				for p in world.data.terrain[index].points:source.append(Vector2(p[0],p[1]))
+			draw_feathered_terrain(canvas,terrain.points,terrain.color,str(terrain.kind),source,origin_m)
 
 
 func ground_kind_at(local_point: Vector2) -> String:
