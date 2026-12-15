@@ -2,6 +2,7 @@ extends RefCounted
 ## Signed layers are spaced six metres apart. Ramps interpolate by road station.
 const HEIGHT_M := 6.0
 const MAX_LAYER := 2
+const SURFACE_VEHICLE_Z := 8
 # Absolute canvas order for the underground composite. Chunk offsets must
 # never move the road behind the surface occluder.
 const UNDERGROUND_BACKDROP_Z := 41
