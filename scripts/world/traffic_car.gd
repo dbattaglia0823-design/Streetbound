@@ -98,7 +98,9 @@ func _ready() -> void:
 	collision_mask = 3
 	add_to_group("traffic_vehicle")
 	physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
-	z_index = 2
+	# Traffic is nested under AmbientTraffic; use absolute canvas order.
+	z_as_relative = false
+	z_index = Elevation.SURFACE_VEHICLE_Z
 	var shape_node := CollisionShape2D.new()
 	shape_node.name = "VehicleCollider"
 	# Hide the debug shape without removing its physics registration.
@@ -262,7 +264,7 @@ func set_lane_grade(world: Node2D, road: int, height_m: float, graded: bool) -> 
 	road_layer = Elevation.layer_for_height(height_m)
 	collision_layer = Elevation.collision_bits(1,height_m)
 	collision_mask = Elevation.collision_bits(3,height_m)
-	z_index = 2+(Elevation.UNDERGROUND_VEHICLE_OFFSET if road_layer<0 else road_layer*16)
+	z_index = Elevation.SURFACE_VEHICLE_Z+(Elevation.UNDERGROUND_VEHICLE_OFFSET if road_layer<0 else road_layer*16)
 	set_meta("traffic_height_m",height_m)
 	if graded:
 		refresh_grade_visibility()
