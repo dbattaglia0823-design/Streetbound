@@ -189,13 +189,27 @@ func setup(owner_world: Node2D, index: Vector2i, data: Dictionary) -> void:
 				if not ordered_roads.has(order):ordered_roads[order]=[]
 				ordered_roads[order].append(batch)
 			else:default_batches.append(batch)
+		# A junction must cover its highest ordered approach, otherwise the
+		# approach's later pavement and sidewalk pass cuts through the join.
+		var raised_junctions: Dictionary={}
+		var default_junctions: Array[Dictionary]=[]
+		for junction in junctions_by_layer.get(layer,[]):
+			var junction_z:=4
+			if int(layer)==0 and not bool(junction.get("alley_access",false)):
+				for road_id in junction.get("roads",[]):
+					var order:=int(world.data.roads[int(road_id)].get("editor_draw_order",0))
+					junction_z=maxi(junction_z,Roads.surface_draw_z(order,3))
+			if junction_z>4:
+				if not raised_junctions.has(junction_z):raised_junctions[junction_z]=[]
+				raised_junctions[junction_z].append(junction)
+			else:default_junctions.append(junction)
 		for stage in 4:
 			var roads := Node2D.new()
 			roads.set_script(preload("res://scripts/world/coast_roads.gd"))
 			roads.world=world
 			roads.origin_m=origin_m
 			roads.road_batches.assign(batches_by_layer.get(layer,[]) if stage==3 else default_batches)
-			roads.junction_list.assign(junctions_by_layer.get(layer,[]))
+			roads.junction_list.assign(default_junctions)
 			roads.render_stage=stage
 			roads.miniature_detail=miniature_detail
 			roads.extent_px = (Vector2.ONE*world.chunk_m if render_extent_m == Vector2.ZERO else render_extent_m)*PPM
@@ -219,6 +233,17 @@ func setup(owner_world: Node2D, index: Vector2i, data: Dictionary) -> void:
 			ordered.extent_px=(Vector2.ONE*world.chunk_m if render_extent_m==Vector2.ZERO else render_extent_m)*PPM
 			ordered.z_index=Roads.surface_draw_z(int(order),3)
 			add_child(ordered)
+		for junction_z in raised_junctions:
+			var join:=Node2D.new()
+			join.name="OrderedJunction_%s"%str(junction_z)
+			join.set_script(Roads)
+			join.world=world;join.origin_m=origin_m
+			join.junction_list.assign(raised_junctions[junction_z])
+			join.render_stage=6
+			join.miniature_detail=miniature_detail
+			join.extent_px=(Vector2.ONE*world.chunk_m if render_extent_m==Vector2.ZERO else render_extent_m)*PPM
+			join.z_index=int(junction_z)
+			add_child(join)
 	# A single cached sidewalk-access pass, above kerbs but below scenery.
 	if batches_by_layer.has(0) and batches_by_layer[0].any(func(b: Dictionary)->bool:return str(b.road.kind)=="alley"):
 		var access:=Node2D.new()
