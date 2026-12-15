@@ -236,6 +236,7 @@ var inspector_parking_direction: OptionButton
 var inspector_scale: SpinBox
 var inspector_scale_x: SpinBox
 var inspector_scale_y: SpinBox
+var asset_default_size_button: Button
 var inspector_draw_order: SpinBox
 var draw_order_hint: Label
 var point_picker: OptionButton
@@ -3267,6 +3268,15 @@ func _record_position(record: Dictionary) -> Vector2:
 		return center/item.points.size()
 	return Vector2(item.x,item.y)
 
+func _set_default_asset_size() -> void:
+	if _editing_locked():return
+	var record:=_selected_record()
+	if record.get("category","")!="props" or multi_selection.size()>1:return
+	var item: Dictionary=record.item
+	if EditSession.save_asset_size_default(item):
+		_notice("Default size saved for "+str(item.get("name","asset"))+". Future placements will use this size.")
+	else:_notice("Unable to save a default size for this asset.")
+
 func _refresh_inspector() -> void:
 	if not is_instance_valid(inspector_name):return
 	_updating_inspector=true
@@ -3359,6 +3369,8 @@ func _refresh_inspector() -> void:
 			asset_dimensions_label.text="Footprint: %.2f × %.2f m"%[size.x,size.y]
 			var path_prop:=str(item.get("type","")) in ["sidewalk","guardrail"]
 			prop_transforms.visible=not path_prop
+			asset_default_size_button.visible=not path_prop and not EditSession.asset_size_key(item).is_empty() and multi_selection.size()<=1
+			asset_default_size_button.disabled=_editing_locked()
 			var building:=RoadBuildingSnap.supports(item)
 			inspector_road_facing.visible=building;inspector_road_front.visible=building
 			inspector_building_snap.visible=building
