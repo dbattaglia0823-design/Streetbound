@@ -91,7 +91,11 @@ func _run() -> void:
 		oncoming_cap < curved_speed,oncoming_cap)
 	lead.rotation = PI * 0.5
 	lead_agent.speed = 0.0
-	lead.position += Vector2.DOWN * PPM * 5.0
+	## The wider 1.2x/1.1x traffic fleet can overlap a 3m offset at
+	# this bend. Place the adjacent body beyond both current sensing
+	# envelopes, not at the old pre-rescale center-to-center distance.
+	var clear_px := (float(actor.width_px)+float(lead.width_px))*0.5 + PPM*1.5
+	lead.position = origin + Vector2.RIGHT*clear_px + Vector2.UP*PPM*2.0
 	follower.path_scan_clock = 0.0
 	var adjacent_speed: float = flow._path_aware_speed(follower,PPM*14.0)
 	check("adjacent_cars_not_on_route_do_not_cause_false_braking",
