@@ -75,10 +75,33 @@ static func feathered_kind(kind: String) -> bool:
 	return kind in ["grass","meadow","town","forest","mountain","rock","beach","sand","farmland","field","desert","dirt","gravel","highland"]
 
 static func draw_feathered_terrain(canvas: CanvasItem,polygon: PackedVector2Array,color: Color,kind: String,source: PackedVector2Array,origin: Vector2) -> void:
-	# Keep the original normalized material UV tags. A separate mask texture
-	# encoded into out-of-range UVs is not reliable in the canvas renderer.
-	# Until a dedicated material-mask pass is validated, favor visible terrain.
-	canvas.draw_polygon(polygon,PackedColorArray([color]),terrain_uvs(polygon.size(),kind),terrain_texture())
+	# Preserve the known-working one-texel material tag. The distance mask
+	# lives in a separate sampler, never in the polygon's primary texture.
+	var field:=feather_field(source) if feathered_kind(kind) else {}
+	if field.is_empty():
+		canvas.draw_polygon(polygon,PackedColorArray([color]),terrain_uvs(polygon.size(),kind),terrain_texture())
+		return
+	var parent_material: ShaderMaterial=canvas.material as ShaderMaterial
+	if parent_material==null and canvas.use_parent_material:
+		parent_material=canvas.get_parent().material as ShaderMaterial
+	if parent_material==null:
+		canvas.draw_polygon(polygon,PackedColorArray([color]),terrain_uvs(polygon.size(),kind),terrain_texture())
+		return
+	var mesh_name: String="FeatheredTerrain_%s"%str(hash([polygon,kind,color,source]))
+	if canvas.has_node(NodePath(mesh_name)):return
+	var mesh:=Polygon2D.new()
+	mesh.name=mesh_name
+	mesh.polygon=polygon
+	mesh.color=color
+	mesh.texture=terrain_texture()
+	mesh.uv=terrain_uvs(polygon.size(),kind)
+	var shader:=parent_material.duplicate() as ShaderMaterial
+	var bounds: Rect2=field.bounds
+	shader.set_shader_parameter("terrain_feather_enabled",true)
+	shader.set_shader_parameter("terrain_feather_mask",field.texture)
+	shader.set_shader_parameter("terrain_feather_rect",Vector4(bounds.position.x,bounds.position.y,bounds.size.x,bounds.size.y))
+	mesh.material=shader
+	canvas.add_child.call_deferred(mesh)
 
 const GarageGeometry = preload("res://scripts/world/garage_geometry.gd")
 const Scenery = preload("res://scripts/world/coast_scenery.gd")
