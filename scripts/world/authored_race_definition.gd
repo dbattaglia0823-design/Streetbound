@@ -9,7 +9,7 @@ const MAX_REWARD_CASH:=1000000
 const MAX_REWARD_XP:=100000
 static func valid_rewards_and_opponents(race: Dictionary) -> bool:
 	var pool: Variant=race.get("opponent_pool",[])
-	if not pool is Array or pool.size()>128:return false
+	if not pool is Array or pool.size()>Catalog.all().size():return false
 	var seen: Dictionary={}
 	for vehicle_id in pool:
 		if not vehicle_id is String or str(vehicle_id).is_empty() or seen.has(vehicle_id):return false
