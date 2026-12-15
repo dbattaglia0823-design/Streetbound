@@ -51,6 +51,8 @@ var comparison_template_id := ""
 var comparison_item_uid := ""
 var show_catalog := false
 var catalog_toggle: Button
+var part_lock: Button
+var rarity_filter: OptionButton
 var comparison_graphs: Array[Line2D] = []
 var selected_slot := "engine"
 var last_car_id := ""
@@ -285,8 +287,10 @@ func _part_tile(button: Button, template: Dictionary, state: String, _detail: St
 	title.name="PartName"
 	var rarity_label := _tile_label(button,rarity.to_upper(),10,tint,Rect2(5,83,140,14))
 	rarity_label.name="PartRarity"
-	if bool(template.get("rolled",false)):
-		rarity_label.text = rarity.to_upper()+" · #"+str(template.get("item_uid","")).trim_prefix("up-")
+	if template.has("item_uid"):
+		rarity_label.text = rarity.to_upper()+" · #"+str(template.item_uid).trim_prefix("up-")
+	if bool(template.get("locked",false)):
+		state = "LOCKED / "+state
 	var rows := Parts.summary(template).split("   /   ",false)
 	# Allocate every stat a non-overlapping row, including future parts with
 	# more modifiers. Keep the existing price and status at the bottom.
@@ -435,10 +439,19 @@ func _build_picker() -> void:
 	picker_status = _label(picker,"SELECT AN OWNED PART",12,SUBTLE,
 		Vector2(24,64),Vector2(344,38))
 	catalog_toggle = _make_button(picker,"CATALOG",Vector2(378,66),Vector2(150,32),_toggle_catalog)
+	rarity_filter = OptionButton.new()
+	rarity_filter.name = "RarityFilter"
+	rarity_filter.position = Vector2(22,110)
+	rarity_filter.size = Vector2(506,30)
+	rarity_filter.add_item("ALL RARITIES")
+	for rarity in Parts.RARITIES:
+		rarity_filter.add_item(str(rarity).to_upper())
+	rarity_filter.item_selected.connect(_filter_rarity)
+	picker.add_child(rarity_filter)
 	var scroll := ScrollContainer.new()
 	scroll.name = "OwnedPartScroll"
-	scroll.position = Vector2(22,115)
-	scroll.size = Vector2(506,312)
+	scroll.position = Vector2(22,148)
+	scroll.size = Vector2(506,279)
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	picker.add_child(scroll)
 	picker_parts = GridContainer.new()
@@ -490,7 +503,9 @@ func _build_comparison_panel() -> void:
 			comparison_panel.add_child(graph)
 			comparison_graphs.append(graph)
 	_label(comparison_panel,"GRAY: CURRENT   RED: PART",10,SUBTLE,Vector2(12,447),Vector2(246,20))
-	duplicate_sell = _make_button(comparison_panel,"SELL SPARE",Vector2(12,483),Vector2(246,32),_sell_previewed_duplicate)
+	part_lock = _make_button(comparison_panel,"LOCK",Vector2(12,483),Vector2(84,32),_toggle_part_lock)
+	part_lock.disabled=true
+	duplicate_sell = _make_button(comparison_panel,"SELL SPARE",Vector2(102,483),Vector2(156,32),_sell_previewed_duplicate)
 	duplicate_sell.disabled=true
 
 
@@ -515,6 +530,8 @@ func _show_comparison(template: Dictionary) -> void:
 	var candidate := _candidate_config(template)
 	comparison_template_id=str(template.get("id",""))
 	comparison_item_uid=str(template.get("item_uid",""))
+	part_lock.disabled = comparison_item_uid.is_empty()
+	part_lock.text = "UNLOCK" if bool(template.get("locked",false)) else "LOCK"
 	comparison_title.text=str(template.get("name","UPGRADE"))
 	var spare := _sale_candidate()
 	duplicate_sell.disabled=spare.is_empty()
@@ -547,6 +564,19 @@ func _show_comparison(template: Dictionary) -> void:
 			for i in values.size():
 				points.append(Vector2(12.0+246.0*(float(rpms[i])-rpm_low)/maxf(1.0,rpm_high-rpm_low),(342.0 if metric==0 else 444.0)-70.0*float(values[i])/maxf(1.0,peak)))
 			comparison_graphs[metric*2+series].points=points
+
+
+func _toggle_part_lock() -> void:
+	if comparison_item_uid.is_empty():
+		return
+	var uid := comparison_item_uid
+	var item := economy.get_upgrade_item(uid)
+	if item.is_empty():
+		return
+	var result := economy.set_part_locked(uid,not bool(item.get("locked",false)))
+	last_result = result.to_upper().replace("_"," ")
+	refresh()
+	_show_comparison(Parts.resolve_item(economy.get_upgrade_item(uid)))
 
 
 func _sale_candidate() -> String:
@@ -721,6 +751,7 @@ func _open_slot(slot: String) -> void:
 	if not QUICK_SLOTS.has(slot) and not Parts.BLACK_MARKET_SLOTS.has(slot):
 		return
 	selected_slot = slot
+	rarity_filter.select(0)
 	picker.visible = true
 	refresh()
 
@@ -736,6 +767,10 @@ func _close_picker() -> void:
 		picker.visible = false
 
 
+func _filter_rarity(_index: int) -> void:
+	_refresh_picker()
+
+
 func _toggle_catalog() -> void:
 	show_catalog = not show_catalog
 	_refresh_picker()
@@ -745,8 +780,9 @@ func _refresh_picker() -> void:
 	var car_id := str(economy.active_id)
 	var part := _part_in_slot(selected_slot)
 	var market := selected_slot in Parts.BLACK_MARKET_SLOTS
-	picker_title.text = "BLACK MARKET / "+selected_slot.to_upper() if market else str(SLOT_NAMES[selected_slot])+("  /  CATALOG" if show_catalog else "  /  INVENTORY")
+	picker_title.text = "BLACK MARKET / "+selected_slot.to_upper() if market else str(SLOT_NAMES[selected_slot])+("  /  CATALOG" if show_catalog else "  /  OWNED PARTS")
 	catalog_toggle.visible = not market
+	rarity_filter.visible = not market
 	catalog_toggle.text = "INVENTORY" if show_catalog else "CATALOG"
 	picker_status.text = "EQUIPPED: "+(
 		"STOCK" if part.is_empty() else str(part.get("name","UPGRADE")))
@@ -759,7 +795,7 @@ func _refresh_picker() -> void:
 	variants.sort_custom(func(a: Dictionary,b: Dictionary) -> bool:
 		var order_a := Parts.RARITIES.find(str(a.rarity))
 		var order_b := Parts.RARITIES.find(str(b.rarity))
-		return order_a < order_b if order_a != order_b else \
+		return order_a > order_b if order_a != order_b else \
 			str(a.specialty) < str(b.specialty))
 	if not part.is_empty():
 		_show_comparison(part)
@@ -774,6 +810,8 @@ func _refresh_picker() -> void:
 			preview_part = variants[0]
 		_show_comparison(preview_part)
 	for template in variants:
+		if not market and rarity_filter.selected>0 and str(template.rarity)!=str(Parts.RARITIES[rarity_filter.selected-1]):
+			continue
 		var owned_items: Array[Dictionary] = []
 		for item in economy.upgrade_inventory:
 			if str(item.get("template","")) == str(template.id):
@@ -816,7 +854,7 @@ func _refresh_picker() -> void:
 			_part_tile(option,rolled_part,state,rolled_summary.split("   /   ")[0])
 	if picker_parts.get_child_count()==0:
 		var empty := Label.new()
-		empty.text = "No owned parts. Complete races to earn loot."
+		empty.text = "No matching parts." if rarity_filter.selected>0 else "No owned parts. Complete races to earn loot."
 		picker_parts.add_child(empty)
 
 func _market_service_allowed() -> bool:

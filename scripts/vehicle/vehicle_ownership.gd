@@ -388,11 +388,34 @@ func purchase_black_market(template_id: String) -> String:
 	return "purchased"
 
 
+## Protect a specific owned copy, including rolls equipped on another car.
+## Keep lock changes transactional like the other inventory operations.
+func set_part_locked(uid: String, locked: bool) -> String:
+	var item := get_upgrade_item(uid)
+	if item.is_empty():
+		return "unknown_part"
+	var was_locked := bool(item.get("locked",false))
+	if was_locked == locked:
+		return "locked" if locked else "unlocked"
+	if locked:
+		item["locked"] = true
+	else:
+		item.erase("locked")
+	if not save():
+		if was_locked:
+			item["locked"] = true
+		else:
+			item.erase("locked")
+		return "save_failed"
+	changed.emit()
+	return "locked" if locked else "unlocked"
+
+
 ## Sell only an unequipped spare of a template, never a player's last
 ## copy or a part installed on another car. Price is canonical by rarity.
 func duplicate_sale_price(uid: String) -> int:
 	var item := get_upgrade_item(uid)
-	if item.is_empty() or not equipped_by(uid).is_empty():
+	if item.is_empty() or bool(item.get("locked",false)) or not equipped_by(uid).is_empty():
 		return 0
 	var part := Parts.get_part(str(item.template))
 	if part.is_empty() or Parts.is_black_market(part):

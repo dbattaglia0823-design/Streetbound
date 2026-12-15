@@ -202,6 +202,8 @@ static func make_item(template_id: String, uid: String, reward_token: String = "
 
 static func normalize_item(raw: Dictionary) -> Dictionary:
 	var item := {"uid":str(raw.get("uid","")),"template":str(raw.get("template",""))}
+	if typeof(raw.get("locked",false))==TYPE_BOOL and bool(raw.get("locked",false)):
+		item["locked"] = true
 	var version: Variant = raw.get("roll_version",0)
 	var seed: Variant = raw.get("roll_seed",-1)
 	if typeof(version)==TYPE_INT and version==ROLL_VERSION and typeof(seed)==TYPE_INT and seed>=0 and seed<=MAX_ROLL_SEED and not is_black_market(get_part(str(item.template))):
@@ -216,6 +218,7 @@ static func resolve_item(raw: Dictionary) -> Dictionary:
 	if part.is_empty():
 		return {}
 	part["item_uid"] = str(item.uid)
+	part["locked"] = bool(item.get("locked",false))
 	if not item.has("roll_seed"):
 		return part
 	var rng := RandomNumberGenerator.new()
