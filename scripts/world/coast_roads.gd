@@ -775,7 +775,18 @@ static func surface_draw_z(order: int, default_z: int) -> int:
 	return order if order < 0 else (6 + order if order > 0 else default_z)
 
 
+# Connected surface junctions inherit the highest approach's visual band.
+# Physical elevation is deliberately independent of authored draw order.
+static func junction_draw_z(junction: Dictionary,roads: Dictionary) -> int:
+	var z:=4
+	for id in junction.get("roads",[]):
+		var road: Dictionary=roads.get(int(id),{})
+		var order:=int(road.get("editor_draw_order",road.get("drawOrder",0)))
+		z=maxi(z,surface_draw_z(order,3))
+	return z
+
 func _draw() -> void:
+	if render_stage==6:_junction_sidewalk_foundations()
 	if render_stage==5:
 		_draw_alley_access()
 		return
