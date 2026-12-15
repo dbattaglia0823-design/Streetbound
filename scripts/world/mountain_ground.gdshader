@@ -14,7 +14,9 @@ uniform float terrain_shadow_strength : hint_range(0.0, 1.0) = 1.0;
 const vec2 SUN_DIRECTION = vec2(-0.65,-0.76);
 const vec2 RELIEF_EXTENT = vec2(2800.0,2400.0);
 varying vec2 world_m;
-varying vec4 terrain_vertex_color;
+uniform bool terrain_feather_enabled = false;
+uniform sampler2D terrain_feather_mask : filter_linear, repeat_disable;
+uniform vec4 terrain_feather_rect = vec4(0.0,0.0,1.0,1.0);
 
 float hash21(vec2 p) {
 	vec3 h = fract(vec3(p.xyx) * 0.1031);
@@ -123,7 +125,6 @@ vec3 paved_surface(vec2 at, int kind, vec3 paint) {
 }
 
 void vertex() {
-	terrain_vertex_color=COLOR;
 	world_m = (MODEL_MATRIX * vec4(VERTEX, 0.0, 1.0)).xy / 20.0;
 }
 
@@ -137,13 +138,12 @@ void fragment() {
     // Only polygon UVs >= 2 select a terrain material (no color guessing).
     if (UV.x >= 1.5) {
         int kind = int(round(UV.x));
-        bool feathered=UV.y>=1.99;
-        vec3 paint = feathered ? terrain_vertex_color.rgb : COLOR.rgb;
-        if(feathered){
-            vec2 field_uv=vec2((UV.x-float(kind))/.45,UV.y-2.0);
-            float distance=texture(TEXTURE,clamp(field_uv,vec2(0.0),vec2(1.0))).r;
-            float breakup=(field_noise(world_m*.12)-.5)*.20;
-            COLOR.a=terrain_vertex_color.a*smoothstep(0.0,1.0,clamp(distance+breakup*sin(distance*3.14159),0.0,1.0));
+        vec3 paint = COLOR.rgb;
+        if (terrain_feather_enabled) {
+            vec2 field_uv=(world_m-terrain_feather_rect.xy)/terrain_feather_rect.zw;
+            float edge_distance=texture(terrain_feather_mask,clamp(field_uv,vec2(0.0),vec2(1.0))).r;
+            float breakup=(field_noise(world_m*.12)-.5)*.30;
+            COLOR.a*=smoothstep(0.0,1.0,clamp(edge_distance+breakup*sin(edge_distance*3.14159),0.0,1.0));
         }
         if (kind==11 || kind==16) {
             vec3 pavement = paved_surface(world_m,kind,paint);
