@@ -1976,6 +1976,21 @@ func _source_click(world_px: Vector2) -> void:
 	if tool_name not in ["anchor","move_prop"]:
 		select_at(world_px)
 		return
+	# Selected race grid markers are directly draggable in Select/Edit.
+	# If a player slot coincides with START, the explicit grid tool remains
+	# available for either operation; Alt prioritizes the route gate.
+	if tool_name=="move_prop" and road_selection_layer==99 and not Input.is_physical_key_pressed(KEY_ALT):
+		var grid_handle:=_pick_race_grid_handle(world_px)
+		if not grid_handle.is_empty():
+			var choice:=int(grid_handle.index)+1
+			if choice<race_editor.grid_slot.item_count:
+				race_editor.grid_slot.select(choice)
+				race_editor._sync_rotation(self)
+			pending_drag=grid_handle
+			pending_drag.grab=world_px
+			pending_drag.to=grid_handle.from
+			_refresh_authoring()
+			return
 	var area_handle: Dictionary=_pick_marker_area_handle(world_px) if tool_name=="move_prop" and road_selection_layer==99 else {}
 	if not area_handle.is_empty():
 		pending_drag=area_handle;pending_drag.grab=world_px;pending_drag.to=area_handle.from
@@ -1988,7 +2003,7 @@ func _source_click(world_px: Vector2) -> void:
 			source_id=race_id;source_anchor=-1
 			selected={};gizmos.set_selection({})
 			_refresh_authoring()
-			_notice("Race selected. Drag checkpoints or edit race type, opponent count and route in Tool Settings.")
+			_notice("Race selected. Drag PLAYER or AI start markers independently; Alt-drag a coincident checkpoint. Edit grid rotation in Tool Settings.")
 			return
 	if not race_handle.is_empty():
 		selected={};gizmos.set_selection({})
@@ -4660,7 +4675,7 @@ func _toggle_building_snap() -> void:
 func _pick_race_grid_handle(at: Vector2) -> Dictionary:
 	if not source_ready or not layer_flags.markers:return {}
 	var race: Dictionary=authoring.race_at_id(source_id)
-	if race.is_empty():return {}
+	if race.is_empty() or not _workspace_selectable(source_id):return {}
 	var slots: Array=[]
 	var starting: Dictionary=race.get("player_start",{})
 	if starting.is_empty():starting=preload("res://scripts/world/race_start_grid.gd").player_slot(race)
