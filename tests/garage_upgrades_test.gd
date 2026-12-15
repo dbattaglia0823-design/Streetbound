@@ -20,7 +20,36 @@ func check(name: String, passed: bool, detail: Variant = "") -> void:
 		failures.append(name)
 
 
+func check_rolled_inventory() -> void:
+	var id := "engine-street-common"
+	var base := Parts.get_part(id)
+	var old := Parts.resolve_item({"uid":"up-1","template":id})
+	check("legacy_roll_remains_fixed",old.modifiers == base.modifiers)
+	var item := Parts.make_item(id,"up-2","test-run-0001")
+	var rolled := Parts.resolve_item(item)
+	check("seed_round_trip_reproduces_roll",rolled == Parts.resolve_item(Parts.normalize_item(item)))
+	var bounded := true
+	for key in base.modifiers:
+		var v := float(base.modifiers[key])
+		bounded = bounded and float(rolled.modifiers[key]) >= minf(v*0.8,v*1.2)-0.000001 and float(rolled.modifiers[key]) <= maxf(v*0.8,v*1.2)+0.000001
+	check("rolled_stats_stay_in_bounds",bounded and rolled.modifiers != base.modifiers)
+	var second := Parts.make_item(id,"up-3","test-run-0002")
+	check("duplicate_rolls_vary",Parts.resolve_item(second).modifiers != rolled.modifiers)
+	check("invalid_seed_falls_back",Parts.resolve_item({"uid":"up-2","template":id,"roll_seed":-1,"roll_version":1}).modifiers == base.modifiers)
+	var loot := Ownership.new(false)
+	loot.upgrade_inventory.append(item)
+	loot.upgrade_inventory.append(second)
+	loot.car_xp[loot.active_id] = Progress.car_threshold(10)
+	check("rolled_copy_installs",loot.install_part(loot.active_id,"up-2")=="installed")
+	check("equipped_stats_use_individual_roll",loot.installed_templates(loot.active_id)[0].modifiers == rolled.modifiers)
+	check("lock_specific_spare",loot.set_part_locked("up-3",true)=="locked")
+	check("locked_spare_cannot_sell",loot.duplicate_sale_price("up-3")==0 and loot.sell_duplicate_part("up-3")=="not_sellable")
+	check("lock_survives_normalization",bool(Parts.normalize_item(loot.get_upgrade_item("up-3")).get("locked",false)))
+	check("unlocked_spare_can_sell",loot.set_part_locked("up-3",false)=="unlocked" and loot.duplicate_sale_price("up-3")>0)
+
+
 func run() -> void:
+	check_rolled_inventory()
 	# Developer Mode must use the real catalogs and must never save its grants.
 	var had_career:=FileAccess.file_exists(Ownership.SAVE_PATH)
 	var career_hash:=FileAccess.get_sha256(Ownership.SAVE_PATH) if had_career else ""
@@ -243,7 +272,8 @@ func run() -> void:
 	persisted.owned[second_car] = true
 	persisted.car_xp[second_car] = Progress.car_threshold(30)
 	persisted.upgrade_inventory = [{"uid":"up-12","template":"tires-grip-rare"},
-		{"uid":"up-13","template":"suspension-drift-uncommon"}]
+		Parts.make_item("suspension-drift-uncommon","up-13","save-test-run")]
+	persisted.upgrade_inventory[1]["locked"] = true
 	persisted.next_part_uid = 14
 	persisted.upgrade_loadouts = {second_car:{"tires":"up-12"}}
 	check("upgrades_persist_to_existing_ownership_file",persisted.save())
@@ -251,6 +281,7 @@ func run() -> void:
 	check("saved_inventory_restores_both_unique_parts",
 		reloaded.upgrade_inventory.size() == 2 and \
 		reloaded.get_upgrade_item("up-12").template == "tires-grip-rare")
+	check("saved_roll_and_lock_restore",Parts.resolve_item(reloaded.get_upgrade_item("up-13"))==Parts.resolve_item(persisted.get_upgrade_item("up-13")) and bool(reloaded.get_upgrade_item("up-13").get("locked",false)))
 	check("per_car_loadout_restores_at_eligible_level",
 		reloaded.equipped_uid(second_car,"tires") == "up-12" and \
 		reloaded.installed_templates(second_car).size() == 1 and \

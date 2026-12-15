@@ -39,8 +39,10 @@ var picker_status: Label
 var picker_parts: GridContainer
 var slot_captions: Dictionary = {}
 var _icon_cache: Dictionary = {}
-const TILE_SIZE := 150.0
-const TILE_HEIGHT := 218.0
+const TILE_SIZE := 210.0
+const TILE_HEIGHT := 150.0
+const PAGE_SIZE := 36
+const INVENTORY_ACCENT := Color("#c64cff")
 var picker_remove: Button
 var comparison_panel: Panel
 var comparison_title: Label
@@ -48,6 +50,25 @@ var comparison_stats: RichTextLabel
 var comparison_axes: Array[Label] = []
 var duplicate_sell: Button
 var comparison_template_id := ""
+var comparison_item_uid := ""
+var show_catalog := false
+var catalog_toggle: Button
+var part_lock: Button
+var rarity_filter: OptionButton
+var inventory_search: LineEdit
+var inventory_sort: OptionButton
+var inventory_locked: CheckButton
+var inventory_categories: Dictionary = {}
+var inventory_summary: Label
+var page_text: Label
+var page_back: Button
+var page_next: Button
+var inventory_page := 0
+var inventory_equip: Button
+var comparison_art: TextureRect
+var comparison_rarity: Label
+var comparison_role: Label
+var inventory_feedback: Label
 var comparison_graphs: Array[Line2D] = []
 var selected_slot := "engine"
 var last_car_id := ""
@@ -173,6 +194,13 @@ func _make_button(parent: Node, title: String, at: Vector2,
 func _part_icon(slot: String) -> Texture2D:
 	if _icon_cache.has(slot):
 		return _icon_cache[slot] as Texture2D
+	# Reusable artwork cropped from the owner-approved inventory concept.
+	var art_path := "res://assets/ui/inventory/"+slot+".webp"
+	if ResourceLoader.exists(art_path,"Texture2D"):
+		var art := load(art_path) as Texture2D
+		if art != null:
+			_icon_cache[slot] = art
+			return art
 	var shapes: Dictionary = {
 		"engine": '<path d="M9 38l17-16 38 2 15 14-7 30-42 10L9 63z" fill="url(#dark)"/><path d="M23 22l13-10 35 8 6 14-40 6z" fill="url(#steel)"/><path d="M13 34l24 6-5 31-19-8z" fill="url(#metal)"/><path d="M38 41l37-8-6 28-35 10z" fill="url(#steel)"/><path d="M28 24l11-8 25 7-9 9z" fill="#29343c"/><path d="M41 18l-6 9m14-7l-6 9m14-7l-6 9" stroke="#a6bdc7" stroke-width="3"/><path d="M42 46l27-6m-29 13l27-6m-29 13l27-6" stroke="#465864" stroke-width="3"/><circle cx="23" cy="56" r="9" fill="url(#steel)"/><circle cx="23" cy="56" r="4" fill="#28333d"/><path d="M12 40l-5 2v14l6 2M71 27l8 1 4 10" fill="none" stroke="#bccbd1" stroke-width="4"/>',
 		"turbo": '<path d="M46 12q24 0 30 18l-2 15-14-4q2 22-18 31Q12 79 7 50 3 23 28 15z" fill="url(#steel)"/><path d="M60 16h19v20H62z" fill="url(#metal)"/><ellipse cx="80" cy="26" rx="5" ry="10" fill="#2a3842"/><circle cx="36" cy="44" r="25" fill="url(#dark)"/><circle cx="36" cy="44" r="20" fill="url(#steel)"/><g fill="#405360"><path d="M36 26q9 9 2 17l-2 1-4-15z" transform="rotate(0 36 44)"/><path d="M36 26q9 9 2 17l-2 1-4-15z" transform="rotate(40 36 44)"/><path d="M36 26q9 9 2 17l-2 1-4-15z" transform="rotate(80 36 44)"/><path d="M36 26q9 9 2 17l-2 1-4-15z" transform="rotate(120 36 44)"/><path d="M36 26q9 9 2 17l-2 1-4-15z" transform="rotate(160 36 44)"/><path d="M36 26q9 9 2 17l-2 1-4-15z" transform="rotate(200 36 44)"/><path d="M36 26q9 9 2 17l-2 1-4-15z" transform="rotate(240 36 44)"/><path d="M36 26q9 9 2 17l-2 1-4-15z" transform="rotate(280 36 44)"/><path d="M36 26q9 9 2 17l-2 1-4-15z" transform="rotate(320 36 44)"/></g><circle cx="36" cy="44" r="5" fill="url(#metal)"/><path d="M16 62q11 10 24 6" stroke="#e5edf2" fill="none" stroke-width="2"/>',
@@ -262,37 +290,49 @@ func _part_tile(button: Button, template: Dictionary, state: String, _detail: St
 	button.clip_contents=true
 	button.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 	button.text = ""
-	_style_button(button,state.begins_with("INSTALLED"))
+	_style_button(button,false)
 	var rarity := str(template.get("rarity","Common"))
 	var tint := Parts.rarity_color(rarity)
-	var normal := button.get_theme_stylebox("normal").duplicate() as StyleBoxFlat
-	normal.border_color = ORANGE if state.begins_with("INSTALLED") else tint
+	var normal := _panel_style(UPGRADE_PANEL,tint,2,7)
+	normal.set_content_margin_all(0)
+	var hover := normal.duplicate() as StyleBoxFlat
+	hover.bg_color = Color("#202331")
+	hover.shadow_color = Color(tint,.45)
+	hover.shadow_size = 4
 	button.add_theme_stylebox_override("normal",normal)
-	var disabled_style := normal.duplicate() as StyleBoxFlat
-	disabled_style.bg_color = UPGRADE_PANEL
-	button.add_theme_stylebox_override("disabled",disabled_style)
-	_tile_icon(button,selected_slot,Vector2(58,5),32)
-	var title := _tile_label(button,str(template.get("name","PART")),11,INK,Rect2(5,40,140,42),true)
+	button.add_theme_stylebox_override("hover",hover)
+	button.add_theme_stylebox_override("pressed",hover)
+	button.add_theme_stylebox_override("disabled",normal)
+	var focus := _panel_style(Color.TRANSPARENT,Color.WHITE,2,7)
+	focus.draw_center = false
+	button.add_theme_stylebox_override("focus",focus)
+	var title := _tile_label(button,str(template.get("name","PART")),15,INK,Rect2(7,4,196,24))
 	title.name="PartName"
-	var rarity_label := _tile_label(button,rarity.to_upper(),10,tint,Rect2(5,83,140,14))
+	var rarity_text := rarity.to_upper()
+	if template.has("item_uid"):
+		rarity_text += "  ·  #"+str(template.item_uid).trim_prefix("up-")
+	var rarity_label := _tile_label(button,rarity_text,12,tint,Rect2(7,29,196,18))
 	rarity_label.name="PartRarity"
+	_tile_icon(button,str(template.get("slot",selected_slot)),Vector2(5,49),76)
+	if template.has("finish"):
+		var finishes := [Color.WHITE,Color("#ffe4c4"),Color("#c8eaff"),Color("#edd2ff")]
+		var icon := button.get_node("PartIcon") as TextureRect
+		icon.modulate = finishes[int(template.finish)]
 	var rows := Parts.summary(template).split("   /   ",false)
-	# Allocate every stat a non-overlapping row, including future parts with
-	# more modifiers. Keep the existing price and status at the bottom.
-	var row_height := minf(14.0,84.0/maxf(1.0,float(rows.size())))
+	var row_height := minf(19.0,78.0/maxf(1.0,float(rows.size())))
 	for i in rows.size():
-		var stat := _tile_label(button,rows[i],11,SUBTLE,Rect2(5,99+i*row_height,140,row_height))
+		var stat := _tile_label(button,rows[i],12,INK,Rect2(83,49+i*row_height,120,row_height))
+		stat.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
 		stat.name="PartStat%d"%i
-	if selected_slot in Parts.BLACK_MARKET_SLOTS and state!="INSTALLED":
-		var price := _tile_label(button,Ownership.dollars(int(template.get("price_usd",0))),11,INK,Rect2(5,184,140,14))
-		price.name="PartPrice"
-	var footer := _tile_label(button,state,11,ORANGE if state.begins_with("INSTALLED") or state == "BUY" else SUBTLE,Rect2(5,198,140,16))
+	if bool(template.get("locked",false)):
+		state = "LOCKED / "+state
+	if selected_slot in Parts.BLACK_MARKET_SLOTS and state=="BUY":
+		state += " / "+Ownership.dollars(int(template.get("price_usd",0)))
+	var footer := _tile_label(button,state,11,Color("#52e79c") if state.contains("INSTALLED") else SUBTLE,Rect2(7,130,196,16))
 	footer.name="PartState"
 	picker_parts.add_child(button)
 	_fit_tile_text(button)
-	# Refit once deferred theme/text layout has settled on both engine versions.
 	_fit_tile_text.call_deferred(button)
-
 
 func _accent_line(parent: Control, points: PackedVector2Array, color: Color, width: float = 1.0) -> void:
 	var line := Line2D.new()
@@ -413,74 +453,136 @@ func _build_layout() -> void:
 func _build_picker() -> void:
 	picker = Panel.new()
 	picker.name = "PartPicker"
-	picker.position = Vector2(316,99)
-	picker.size = Vector2(550,480)
-	picker.add_theme_stylebox_override("panel",_panel_style(
-		UPGRADE_PANEL,ORANGE,1,3))
+	picker.position = Vector2.ZERO
+	picker.size = DESIGN
+	picker.add_theme_stylebox_override("panel",_panel_style(Color("#0b0e15"),INVENTORY_ACCENT,1,6))
 	frame.add_child(picker)
-	picker_title = _label(picker,"EQUIPPED PARTS",21,INK,
-		Vector2(24,15),Vector2(415,41))
-	_make_button(picker,"✕",Vector2(485,18),Vector2(43,38),_controller_close_picker)
-	picker_status = _label(picker,"SELECT AN OWNED PART",12,SUBTLE,
-		Vector2(24,64),Vector2(490,38))
+	picker_title = _label(picker,"INVENTORY / OWNED PARTS",25,INK,Vector2(15,6),Vector2(680,40))
+	inventory_summary = _label(picker,"",14,Color("#46d9f5"),Vector2(704,10),Vector2(316,32))
+	_make_button(picker,"CLOSE",Vector2(1054,9),Vector2(112,34),close_menu)
+	inventory_search = LineEdit.new()
+	inventory_search.name="InventorySearch"
+	inventory_search.placeholder_text="Search parts..."
+	inventory_search.position=Vector2(154,53)
+	inventory_search.size=Vector2(218,32)
+	inventory_search.text_changed.connect(_search_inventory)
+	picker.add_child(inventory_search)
+	inventory_sort = OptionButton.new()
+	inventory_sort.name="InventorySort"
+	inventory_sort.position=Vector2(380,53)
+	inventory_sort.size=Vector2(142,32)
+	for title in ["RARITY","NEWEST","NAME"]:
+		inventory_sort.add_item(title)
+	inventory_sort.item_selected.connect(_filter_rarity)
+	picker.add_child(inventory_sort)
+	rarity_filter = OptionButton.new()
+	rarity_filter.name="RarityFilter"
+	rarity_filter.position=Vector2(530,53)
+	rarity_filter.size=Vector2(144,32)
+	rarity_filter.add_item("ALL RARITIES")
+	for rarity in Parts.RARITIES:
+		rarity_filter.add_item(str(rarity).to_upper())
+	rarity_filter.item_selected.connect(_filter_rarity)
+	picker.add_child(rarity_filter)
+	inventory_locked=CheckButton.new()
+	inventory_locked.name="LockedOnly"
+	inventory_locked.text="LOCKED"
+	inventory_locked.position=Vector2(682,53)
+	inventory_locked.size=Vector2(146,32)
+	inventory_locked.toggled.connect(_filter_locked)
+	picker.add_child(inventory_locked)
+	catalog_toggle = _make_button(picker,"CATALOG",Vector2(850,53),Vector2(150,32),_toggle_catalog)
+	_make_button(picker,"BUILD",Vector2(1008,53),Vector2(158,32),_controller_close_picker)
+	_label(picker,"PARTS",13,SUBTLE,Vector2(12,55),Vector2(135,30))
+	for i in QUICK_SLOTS.size():
+		var slot := str(QUICK_SLOTS[i])
+		var category := _make_button(picker,str(SLOT_NAMES[slot]),Vector2(10,94+i*64),Vector2(136,58),_open_slot.bind(slot))
+		category.name="InventoryCategory_"+slot
+		category.add_theme_font_size_override("font_size",13)
+		category.icon=_part_icon(slot)
+		category.add_theme_constant_override("icon_max_width",26)
+		inventory_categories[slot]=category
+	_label(picker,"BLACK MARKET",11,SUBTLE,Vector2(10,482),Vector2(136,20))
+	for i in Parts.BLACK_MARKET_SLOTS.size():
+		var slot := str(Parts.BLACK_MARKET_SLOTS[i])
+		var category := _make_button(picker,slot.to_upper(),Vector2(10,506+i*28),Vector2(136,26),_open_slot.bind(slot))
+		category.add_theme_font_size_override("font_size",11)
+		inventory_categories[slot]=category
+	picker_status = _label(picker,"",13,SUBTLE,Vector2(154,86),Vector2(674,29))
 	var scroll := ScrollContainer.new()
 	scroll.name = "OwnedPartScroll"
-	scroll.position = Vector2(22,115)
-	scroll.size = Vector2(506,312)
-	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	scroll.position=Vector2(154,118)
+	scroll.size=Vector2(674,456)
+	scroll.horizontal_scroll_mode=ScrollContainer.SCROLL_MODE_DISABLED
 	picker.add_child(scroll)
-	picker_parts = GridContainer.new()
-	picker_parts.columns = 3
-	picker_parts.name = "OwnedParts"
-	picker_parts.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	picker_parts=GridContainer.new()
+	picker_parts.columns=3
+	picker_parts.name="OwnedParts"
+	picker_parts.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 	picker_parts.add_theme_constant_override("h_separation",8)
 	picker_parts.add_theme_constant_override("v_separation",8)
 	scroll.add_child(picker_parts)
-	picker_remove = _make_button(picker,"REMOVE INSTALLED PART",
-		Vector2(22,435),Vector2(506,32),_unequip_selected)
+	page_back=_make_button(picker,"‹ PREV",Vector2(154,578),Vector2(100,30),_inventory_step.bind(-1))
+	page_text=_center_label(picker,"",12,SUBTLE,Vector2(260,578),Vector2(458,30))
+	page_next=_make_button(picker,"NEXT ›",Vector2(724,578),Vector2(104,30),_inventory_step.bind(1))
 	_build_comparison_panel()
-	picker.visible = false
+	inventory_equip=_make_button(picker,"EQUIP",Vector2(154,616),Vector2(154,34),_equip_preview)
+	inventory_equip.add_theme_stylebox_override("normal",_panel_style(Color("#c4a700"),Color("#ffe14d"),2,5))
+	inventory_equip.add_theme_color_override("font_color",Color("#101317"))
+	part_lock=_make_button(picker,"LOCK",Vector2(316,616),Vector2(112,34),_toggle_part_lock)
+	duplicate_sell=_make_button(picker,"SELL SPARE",Vector2(436,616),Vector2(194,34),_sell_previewed_duplicate)
+	picker_remove=_make_button(picker,"UNEQUIP",Vector2(638,616),Vector2(190,34),_unequip_selected)
+	inventory_feedback=_label(picker,"",12,SUBTLE,Vector2(850,616),Vector2(316,34))
+	inventory_equip.disabled=true
+	part_lock.disabled=true
+	duplicate_sell.disabled=true
+	picker.visible=false
 
 
 func _build_comparison_panel() -> void:
-	comparison_panel = Panel.new()
-	comparison_panel.name = "PerformanceComparison"
-	comparison_panel.position = Vector2(-282,0)
-	comparison_panel.z_index=1
-	comparison_panel.size = Vector2(270,520)
-	comparison_panel.add_theme_stylebox_override("panel",_panel_style(UPGRADE_PANEL,ORANGE,1,3))
+	comparison_panel=Panel.new()
+	comparison_panel.name="PerformanceComparison"
+	comparison_panel.position=Vector2(840,94)
+	comparison_panel.size=Vector2(326,514)
+	comparison_panel.add_theme_stylebox_override("panel",_panel_style(UPGRADE_PANEL,INVENTORY_ACCENT,1,7))
 	picker.add_child(comparison_panel)
-	comparison_title = _label(comparison_panel,"COMPARE PART",16,INK,Vector2(12,10),Vector2(246,40))
-	comparison_stats = RichTextLabel.new()
-	comparison_stats.position=Vector2(12,54)
-	comparison_stats.size=Vector2(246,160)
+	comparison_title=_label(comparison_panel,"SELECT A PART",20,INK,Vector2(12,6),Vector2(302,31))
+	comparison_rarity=_label(comparison_panel,"",13,SUBTLE,Vector2(12,38),Vector2(302,22))
+	comparison_art=TextureRect.new()
+	comparison_art.position=Vector2(12,62)
+	comparison_art.size=Vector2(96,96)
+	comparison_art.expand_mode=TextureRect.EXPAND_IGNORE_SIZE
+	comparison_art.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	comparison_art.mouse_filter=Control.MOUSE_FILTER_IGNORE
+	comparison_panel.add_child(comparison_art)
+	comparison_role=_label(comparison_panel,"",12,SUBTLE,Vector2(116,62),Vector2(198,96))
+	comparison_role.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
+	_label(comparison_panel,"STAT COMPARISON",14,INK,Vector2(12,159),Vector2(302,22))
+	comparison_stats=RichTextLabel.new()
+	comparison_stats.position=Vector2(12,185)
+	comparison_stats.size=Vector2(302,141)
 	comparison_stats.add_theme_color_override("default_color",INK)
-	comparison_stats.add_theme_font_size_override("normal_font_size",11)
-	comparison_stats.text="Hover or focus a part"
+	comparison_stats.add_theme_font_size_override("normal_font_size",13)
 	comparison_stats.scroll_active=true
 	comparison_stats.fit_content=false
 	comparison_panel.add_child(comparison_stats)
-	_label(comparison_panel,"MODELED DYNO / FULL LOAD",12,INK,Vector2(12,220),Vector2(246,24))
-	comparison_axes.append(_label(comparison_panel,"POWER / HP",10,SUBTLE,Vector2(12,248),Vector2(246,20)))
-	comparison_axes.append(_label(comparison_panel,"TORQUE / NM",10,SUBTLE,Vector2(12,350),Vector2(246,20)))
-	for y in [268.0,370.0]:
+	_label(comparison_panel,"MODELED DYNO  /  CURRENT vs SELECTED",12,INK,Vector2(12,328),Vector2(302,21))
+	comparison_axes.append(_label(comparison_panel,"POWER / HP",10,SUBTLE,Vector2(12,350),Vector2(302,17)))
+	comparison_axes.append(_label(comparison_panel,"TORQUE / NM",10,SUBTLE,Vector2(12,425),Vector2(302,17)))
+	for y in [368.0,443.0]:
 		var backdrop := ColorRect.new()
 		backdrop.position=Vector2(12,y)
-		backdrop.size=Vector2(246,74)
+		backdrop.size=Vector2(302,54)
 		backdrop.color=Color(.04,.05,.07,.9)
 		backdrop.mouse_filter=Control.MOUSE_FILTER_IGNORE
 		comparison_panel.add_child(backdrop)
-		for color in [SUBTLE,ORANGE]:
+		for color in [SUBTLE,INVENTORY_ACCENT]:
 			var graph := Line2D.new()
 			graph.width=2.0
 			graph.antialiased=true
 			graph.default_color=color
 			comparison_panel.add_child(graph)
 			comparison_graphs.append(graph)
-	_label(comparison_panel,"GRAY: CURRENT   RED: PART",10,SUBTLE,Vector2(12,447),Vector2(246,20))
-	duplicate_sell = _make_button(comparison_panel,"SELL SPARE",Vector2(12,483),Vector2(246,32),_sell_previewed_duplicate)
-	duplicate_sell.disabled=true
-
 
 func _candidate_config(template: Dictionary) -> VehicleConfig:
 	var car_id := str(economy.active_id)
@@ -502,7 +604,19 @@ func _show_comparison(template: Dictionary) -> void:
 	economy.apply_car_upgrades(current,car_id)
 	var candidate := _candidate_config(template)
 	comparison_template_id=str(template.get("id",""))
-	comparison_title.text=str(template.get("name","UPGRADE"))
+	comparison_item_uid=str(template.get("item_uid",""))
+	part_lock.disabled = comparison_item_uid.is_empty()
+	part_lock.text = "UNLOCK" if bool(template.get("locked",false)) else "LOCK"
+	comparison_title.text=str(template.get("name","SELECT A PART"))
+	var rarity := str(template.get("rarity",""))
+	var tint := Parts.rarity_color(rarity)
+	comparison_rarity.text=rarity.to_upper()+"  ·  "+str(template.get("item_uid","CATALOG")) if not template.is_empty() else ""
+	comparison_rarity.add_theme_color_override("font_color",tint)
+	comparison_panel.add_theme_stylebox_override("panel",_panel_style(UPGRADE_PANEL,tint,1,7))
+	comparison_art.texture=_part_icon(str(template.get("slot",selected_slot))) if not template.is_empty() else null
+	comparison_role.text=str(template.get("role","Choose an owned part to compare it against your current vehicle."))
+	var online: bool=is_instance_valid(online_session) and bool(online_session.active)
+	inventory_equip.disabled=online or comparison_item_uid.is_empty() or economy.can_install_part(car_id,comparison_item_uid)!="ready" or economy.equipped_uid(car_id,selected_slot)==comparison_item_uid or (selected_slot in Parts.BLACK_MARKET_SLOTS and not _market_service_allowed())
 	var spare := _sale_candidate()
 	duplicate_sell.disabled=spare.is_empty()
 	duplicate_sell.text="SELL SPARE" if spare.is_empty() else "SELL SPARE / "+Ownership.dollars(economy.duplicate_sale_price(spare))
@@ -532,16 +646,28 @@ func _show_comparison(template: Dictionary) -> void:
 			var rpms: PackedFloat32Array = before.rpm if series==0 else after.rpm
 			var points := PackedVector2Array()
 			for i in values.size():
-				points.append(Vector2(12.0+246.0*(float(rpms[i])-rpm_low)/maxf(1.0,rpm_high-rpm_low),(342.0 if metric==0 else 444.0)-70.0*float(values[i])/maxf(1.0,peak)))
+				points.append(Vector2(12.0+302.0*(float(rpms[i])-rpm_low)/maxf(1.0,rpm_high-rpm_low),(422.0 if metric==0 else 497.0)-50.0*float(values[i])/maxf(1.0,peak)))
 			comparison_graphs[metric*2+series].points=points
+
+
+func _toggle_part_lock() -> void:
+	if comparison_item_uid.is_empty():
+		return
+	var uid := comparison_item_uid
+	var item := economy.get_upgrade_item(uid)
+	if item.is_empty():
+		return
+	var result := economy.set_part_locked(uid,not bool(item.get("locked",false)))
+	last_result = result.to_upper().replace("_"," ")
+	refresh()
+	_show_comparison(Parts.resolve_item(economy.get_upgrade_item(uid)))
 
 
 func _sale_candidate() -> String:
 	if not is_instance_valid(economy):
 		return ""
-	for item in economy.upgrade_inventory:
-		if str(item.template)==comparison_template_id and economy.duplicate_sale_price(str(item.uid))>0:
-			return str(item.uid)
+	if not comparison_item_uid.is_empty() and economy.duplicate_sale_price(comparison_item_uid)>0:
+		return comparison_item_uid
 	return ""
 
 
@@ -556,8 +682,16 @@ func _sell_previewed_duplicate() -> void:
 
 
 func _connect_comparison(button: Button,template: Dictionary) -> void:
-	button.mouse_entered.connect(_show_comparison.bind(template))
+	# Mouse clicks select the item; gamepad focus previews it. Neither equips.
 	button.focus_entered.connect(_show_comparison.bind(template))
+	button.pressed.connect(_show_comparison.bind(template))
+	if button.disabled:
+		button.mouse_entered.connect(_show_comparison.bind(template))
+
+
+func _equip_preview() -> void:
+	if not inventory_equip.disabled and not comparison_item_uid.is_empty():
+		_install_uid(comparison_item_uid)
 
 
 func _resize() -> void:
@@ -595,7 +729,8 @@ func open_menu() -> void:
 	launch_button.visible = false
 	last_result = ""
 	_close_picker()
-	refresh()
+	show_catalog=false
+	_open_slot("engine")
 	_resize()
 
 
@@ -643,7 +778,7 @@ func _part_in_slot(slot: String) -> Dictionary:
 	var uid := economy.equipped_uid(str(economy.active_id),slot)
 	if uid.is_empty():
 		return {}
-	return Parts.get_part(str(economy.get_upgrade_item(uid).get("template","")))
+	return Parts.resolve_item(economy.get_upgrade_item(uid))
 
 
 func _load_car_preview() -> void:
@@ -709,6 +844,10 @@ func _open_slot(slot: String) -> void:
 	if not QUICK_SLOTS.has(slot) and not Parts.BLACK_MARKET_SLOTS.has(slot):
 		return
 	selected_slot = slot
+	inventory_page=0
+	comparison_item_uid=""
+	inventory_search.text=""
+	rarity_filter.select(0)
 	picker.visible = true
 	refresh()
 
@@ -724,75 +863,136 @@ func _close_picker() -> void:
 		picker.visible = false
 
 
+func _filter_rarity(_index: int) -> void:
+	inventory_page=0
+	_refresh_picker()
+
+
+func _search_inventory(_query: String) -> void:
+	inventory_page=0
+	_refresh_picker()
+
+
+func _filter_locked(_locked: bool) -> void:
+	inventory_page=0
+	_refresh_picker()
+
+
+func _inventory_step(delta: int) -> void:
+	inventory_page=maxi(0,inventory_page+delta)
+	_refresh_picker()
+	var scroll := picker_parts.get_parent() as ScrollContainer
+	scroll.scroll_vertical=0
+
+
+func _toggle_catalog() -> void:
+	show_catalog = not show_catalog
+	inventory_page=0
+	_refresh_picker()
+
+
+func _inventory_matches(part: Dictionary) -> bool:
+	var query := inventory_search.text.strip_edges().to_lower()
+	return query.is_empty() or query in (str(part.get("name",""))+" "+str(part.get("item_uid",""))+" "+Parts.summary(part)).to_lower()
+
+
 func _refresh_picker() -> void:
 	var car_id := str(economy.active_id)
 	var part := _part_in_slot(selected_slot)
 	var market := selected_slot in Parts.BLACK_MARKET_SLOTS
-	picker_title.text = "BLACK MARKET / "+selected_slot.to_upper() if market else str(SLOT_NAMES[selected_slot])+"  /  OWNED PARTS"
-	picker_status.text = "EQUIPPED: "+(
-		"STOCK" if part.is_empty() else str(part.get("name","UPGRADE")))
-	picker_remove.disabled = economy.equipped_uid(car_id,selected_slot).is_empty() or (market and not _market_service_allowed())
+	var previous_uid := comparison_item_uid
+	picker_title.text = "STREETBOUND / "+("BLACK MARKET" if market else "INVENTORY")
+	inventory_summary.text="%s / %d of 2500 parts"%[str(Catalog.find_by_id(car_id).get("display_name","CAR")),economy.upgrade_inventory.size()]
+	catalog_toggle.visible=not market
+	rarity_filter.visible=not market
+	inventory_locked.visible=not market
+	inventory_sort.visible=not market
+	catalog_toggle.text="INVENTORY" if show_catalog else "CATALOG"
+	picker_status.text=("%s / "%str(SLOT_NAMES.get(selected_slot,selected_slot.to_upper())))+("CATALOG" if show_catalog and not market else "OWNED PARTS")+"  ·  EQUIPPED: "+("STOCK" if part.is_empty() else str(part.name))
+	picker_title.text += " / OWNED PARTS" if not show_catalog and not market else ""
+	picker_remove.disabled=economy.equipped_uid(car_id,selected_slot).is_empty() or (market and not _market_service_allowed()) or (is_instance_valid(online_session) and bool(online_session.active))
+	inventory_feedback.text=last_result
+	var counts: Dictionary={}
+	var by_template: Dictionary={}
+	for item in economy.upgrade_inventory:
+		var template_id := str(item.get("template",""))
+		var base := Parts.get_part(template_id)
+		var slot := str(base.get("slot",""))
+		counts[slot]=int(counts.get(slot,0))+1
+		if not by_template.has(template_id):
+			by_template[template_id]=[]
+		by_template[template_id].append(item)
+	for slot in inventory_categories:
+		var category: Button=inventory_categories[slot]
+		category.text="%s (%d)"%[str(SLOT_NAMES.get(slot,slot.to_upper())),int(counts.get(slot,0))]
+		_style_button(category,slot==selected_slot)
+		if slot==selected_slot:
+			category.add_theme_stylebox_override("normal",_panel_style(Color("#311946"),INVENTORY_ACCENT,2,5))
 	for child in picker_parts.get_children():
 		picker_parts.remove_child(child)
 		child.queue_free()
-	# Preview every available reward; actual equipment requires an owned UID.
-	var variants: Array[Dictionary] = Parts.in_slot(selected_slot)
-	variants.sort_custom(func(a: Dictionary,b: Dictionary) -> bool:
-		var order_a := Parts.RARITIES.find(str(a.rarity))
-		var order_b := Parts.RARITIES.find(str(b.rarity))
-		return order_a < order_b if order_a != order_b else \
-			str(a.specialty) < str(b.specialty))
-	if not variants.is_empty():
-		_show_comparison(part if not part.is_empty() else variants[0])
-	for template in variants:
-		var owned_items: Array[Dictionary] = []
-		for item in economy.upgrade_inventory:
-			if str(item.get("template","")) == str(template.id):
-				owned_items.append(item)
-		var summary := Parts.summary(template)
-		var short_summary := summary.split("   /   ")[0]
-		if owned_items.is_empty() or market:
-			var preview := Button.new()
-			preview.name = "Unowned_"+str(template.id).replace("-","_")
+	var entries: Array[Dictionary]=[]
+	for template in Parts.in_slot(selected_slot):
+		if not market and rarity_filter.selected>0 and str(template.rarity)!=str(Parts.RARITIES[rarity_filter.selected-1]):
+			continue
+		var owned_items: Array=by_template.get(str(template.id),[])
+		if market or (show_catalog and owned_items.is_empty()):
+			if _inventory_matches(template) and (market or not inventory_locked.button_pressed):
+				entries.append({"part":template,"uid":"","number":0})
+		for item in owned_items:
+			var resolved := Parts.resolve_item(item)
+			if not market and inventory_locked.button_pressed and not bool(resolved.get("locked",false)):
+				continue
+			if _inventory_matches(resolved):
+				entries.append({"part":resolved,"uid":str(item.uid),"number":int(str(item.uid).trim_prefix("up-"))})
+	entries.sort_custom(func(a: Dictionary,b: Dictionary) -> bool:
+		if inventory_sort.selected==1 and int(a.number)!=int(b.number):
+			return int(a.number)>int(b.number)
+		if inventory_sort.selected==2 and str(a.part.name)!=str(b.part.name):
+			return str(a.part.name).naturalnocasecmp_to(str(b.part.name))<0
+		var ra := Parts.RARITIES.find(str(a.part.rarity))
+		var rb := Parts.RARITIES.find(str(b.part.rarity))
+		if ra!=rb:return ra>rb
+		if str(a.part.name)!=str(b.part.name):return str(a.part.name)<str(b.part.name)
+		return int(a.number)>int(b.number))
+	var pages := maxi(1,ceili(float(entries.size())/PAGE_SIZE))
+	inventory_page=clampi(inventory_page,0,pages-1)
+	page_back.disabled=inventory_page==0
+	page_next.disabled=inventory_page>=pages-1
+	page_text.text="%d parts  ·  PAGE %d / %d"%[entries.size(),inventory_page+1,pages]
+	var preview_part: Dictionary={}
+	for i in range(inventory_page*PAGE_SIZE,mini(entries.size(),(inventory_page+1)*PAGE_SIZE)):
+		var row: Dictionary=entries[i]
+		var template: Dictionary=row.part
+		var uid := str(row.uid)
+		if preview_part.is_empty() or (not previous_uid.is_empty() and uid==previous_uid):
+			preview_part=template
+		var option := Button.new()
+		var state := "NOT OWNED"
+		if uid.is_empty():
+			option.name="Unowned_"+str(template.id).replace("-","_")
 			if market:
 				var purchase_status := economy.black_market_purchase_status(str(template.id))
-				var state := "BUY" if purchase_status=="ready" else purchase_status.to_upper().replace("_"," ")
-				preview.disabled = purchase_status!="ready" or not _market_service_allowed()
-				preview.pressed.connect(_purchase_market.bind(str(template.id)))
-				preview.tooltip_text = "%s\n%s\n%d REP · %s" % [str(template.name),summary,int(template.required_rep),state]
-				_connect_comparison(preview,template)
-				_part_tile(preview,template,state,Ownership.dollars(int(template.price_usd)))
+				state="BUY" if purchase_status=="ready" else purchase_status.to_upper().replace("_"," ")
+				option.disabled=purchase_status!="ready" or not _market_service_allowed()
+				option.pressed.connect(_purchase_market.bind(str(template.id)),CONNECT_DEFERRED)
 			else:
-				var source := "NOT OWNED"
-				var sources: Array=template.get("reward_sources",[])
-				preview.tooltip_text = "%s\n%s\n%s\nREWARDS: %s\n%s" % [str(template.name),summary,str(template.get("role","")),", ".join(sources),source]
-				preview.disabled = true
-				_connect_comparison(preview,template)
-				_part_tile(preview,template,source,short_summary)
-				continue
-		# One card per template; prefer installed UID, then an available spare.
-		# Copies remain in inventory for other cars and are never deleted.
-		if owned_items.is_empty():continue
-		var equipped := economy.equipped_uid(car_id,selected_slot)
-		var chosen: Dictionary = owned_items[0]
-		for item in owned_items:
-			var candidate := str(item.get("uid",""))
-			if candidate == equipped:
-				chosen = item
-				break
-			if economy.can_install_part(car_id,candidate) == "ready":chosen = item
-		for item in [chosen]:
-			var uid := str(item.get("uid",""))
+				option.disabled=true
+		else:
+			option.name="Part_"+uid.replace("-","_")
 			var status := economy.can_install_part(car_id,uid)
-			var currently := economy.equipped_uid(car_id,selected_slot)==uid
-			var state := "INSTALLED" if currently else ("OWNED" if status=="ready" else status.to_upper().replace("_"," "))
-			var option := Button.new()
-			option.name = "Part_"+uid.replace("-","_")
-			option.tooltip_text = "%s\n%s\n%s · %d owned" % [str(template.name),summary,state,owned_items.size()]
-			option.disabled = currently or status!="ready" or (market and not _market_service_allowed())
-			option.pressed.connect(_install_uid.bind(uid))
-			_connect_comparison(option,template)
-			_part_tile(option,template,state+" ×"+str(owned_items.size()) if owned_items.size()>1 else state,short_summary)
+			state="INSTALLED" if economy.equipped_uid(car_id,selected_slot)==uid else ("OWNED" if status=="ready" else status.to_upper().replace("_"," "))
+			# Even level-locked and equipped items can be inspected or protected.
+			option.disabled=false
+		var summary := Parts.summary(template)
+		option.tooltip_text="%s · %s\n%s\n%s"%[str(template.name),str(template.rarity),summary,state]
+		_connect_comparison(option,template)
+		_part_tile(option,template,state,summary)
+	if entries.is_empty():
+		var empty := Label.new()
+		empty.text="No matching parts. Complete races to earn loot."
+		picker_parts.add_child(empty)
+	_show_comparison(preview_part)
 
 func _market_service_allowed() -> bool:
 	if not is_instance_valid(vehicle) or vehicle.linear_velocity.length() > 1.5:

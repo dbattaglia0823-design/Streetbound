@@ -160,11 +160,13 @@ func _run() -> void:
 	check("winning_online_race_adds_cash_and_both_xp_tracks",
 		winner.get("result","")=="completed" and economy.balance>old_balance and
 		economy.player_xp>0 and int(economy.car_xp.get(Ownership.STARTER_ID,0))>0)
-	check("winner_part_is_actual_owned_upgrade_template",
-		not winner.get("part",{}).is_empty() and
-		economy.upgrade_inventory.size()==1 and
-		Parts.get_part(str(economy.upgrade_inventory[0].template)) ==
-			winner.get("part",{}))
+	var awarded_item := economy.get_upgrade_item(str(winner.get("part_uid","")))
+	check("winner_part_is_actual_owned_rolled_upgrade",
+		not awarded_item.is_empty() and economy.upgrade_inventory.size()==1 and
+		awarded_item.has("roll_seed") and
+		not Parts.get_part(str(awarded_item.get("template",""))).is_empty() and
+		bool(winner.get("part",{}).get("rolled",false)) and
+		Parts.resolve_item(awarded_item)==winner.get("part",{}))
 	var before_replay: int = economy.balance
 	var inventory_size: int = economy.upgrade_inventory.size()
 	check("same_or_prior_host_race_is_never_paid_twice",
@@ -203,6 +205,11 @@ func _run() -> void:
 		int(restored.car_xp.get(Ownership.STARTER_ID,0)) ==
 			int(saved.car_xp.get(Ownership.STARTER_ID,0)) and
 		restored.get_upgrade_item(str(first.get("part_uid",""))) != {})
+	var restored_item := restored.get_upgrade_item(str(first.get("part_uid","")))
+	check("reload_preserves_exact_multiplayer_item_roll",
+		restored_item.has("roll_seed") and
+		restored_item==saved.get_upgrade_item(str(first.get("part_uid",""))) and
+		Parts.resolve_item(restored_item)==first.get("part",{}))
 	check("relaunch_replay_of_same_lobby_race_pays_zero",
 		restored.record_multiplayer_race(persistent_id,6,1,27000,"circuit",
 			Ownership.STARTER_ID).get("result","")=="already_claimed" and

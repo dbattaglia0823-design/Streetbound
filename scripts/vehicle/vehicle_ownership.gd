@@ -141,7 +141,7 @@ func enter_developer_mode(online: bool = false) -> bool:
 	templates.sort()
 	for template_id in templates:
 		for copy in DEVELOPER_PART_COPIES:
-			upgrade_inventory.append({"uid":"up-%d"%next_part_uid,"template":str(template_id)})
+			upgrade_inventory.append(Parts.make_item(str(template_id),"up-%d"%next_part_uid,"developer-sandbox"))
 			next_part_uid+=1
 	changed.emit()
 	return true
@@ -278,7 +278,7 @@ func can_use_upgrade(id: String, rarity: String) -> bool:
 
 func _load_upgrades(file: ConfigFile) -> void:
 	# Prior saves do not contain this section. Never accept unknown template IDs
-	# or equip items owned by no car; all modifiers come from our catalog.
+	# or equip items owned by no car; rolled items use validated deterministic seeds.
 	next_part_uid = maxi(1,int(file.get_value("upgrades","next_uid",1)))
 	var seen_ids: Dictionary = {}
 	var raw_items: Variant = file.get_value("upgrades","inventory",[])
@@ -292,7 +292,7 @@ func _load_upgrades(file: ConfigFile) -> void:
 				seen_ids.has(uid) or Parts.get_part(template_id).is_empty():
 				continue
 			seen_ids[uid] = true
-			upgrade_inventory.append({"uid":uid,"template":template_id})
+			upgrade_inventory.append(Parts.normalize_item(raw))
 			next_part_uid = maxi(next_part_uid,int(uid.substr(3))+1)
 	var assigned: Dictionary = {}
 	var loadouts: Variant = file.get_value("upgrades","loadouts",{})
@@ -342,7 +342,7 @@ func installed_templates(car_id: String) -> Array[Dictionary]:
 	for slot in Parts.all_slots():
 		var item := get_upgrade_item(equipped_uid(car_id,slot))
 		if not item.is_empty():
-			var template := Parts.get_part(str(item.template))
+			var template := Parts.resolve_item(item)
 			if not template.is_empty():
 				result.append(template)
 	return result
@@ -388,11 +388,34 @@ func purchase_black_market(template_id: String) -> String:
 	return "purchased"
 
 
+## Protect a specific owned copy, including rolls equipped on another car.
+## Keep lock changes transactional like the other inventory operations.
+func set_part_locked(uid: String, locked: bool) -> String:
+	var item := get_upgrade_item(uid)
+	if item.is_empty():
+		return "unknown_part"
+	var was_locked := bool(item.get("locked",false))
+	if was_locked == locked:
+		return "locked" if locked else "unlocked"
+	if locked:
+		item["locked"] = true
+	else:
+		item.erase("locked")
+	if not save():
+		if was_locked:
+			item["locked"] = true
+		else:
+			item.erase("locked")
+		return "save_failed"
+	changed.emit()
+	return "locked" if locked else "unlocked"
+
+
 ## Sell only an unequipped spare of a template, never a player's last
 ## copy or a part installed on another car. Price is canonical by rarity.
 func duplicate_sale_price(uid: String) -> int:
 	var item := get_upgrade_item(uid)
-	if item.is_empty() or not equipped_by(uid).is_empty():
+	if item.is_empty() or bool(item.get("locked",false)) or not equipped_by(uid).is_empty():
 		return 0
 	var part := Parts.get_part(str(item.template))
 	if part.is_empty() or Parts.is_black_market(part):
@@ -502,9 +525,9 @@ func _award_part_for_race(race_id: String, car_level_after: int, event_type: Str
 		return {}
 	var uid := "up-%d" % next_part_uid
 	next_part_uid += 1
-	var item := {"uid":uid,"template":str(part.id)}
+	var item := Parts.make_item(str(part.id),uid,race_id)
 	upgrade_inventory.append(item)
-	return part
+	return Parts.resolve_item(item)
 
 
 func required_player_level(entry: Dictionary) -> int:
@@ -874,7 +897,9 @@ func record_multiplayer_race(session_id: String, race_id: int, place: int,
 		part = Parts.reward_template(receipt_key,level_for_car(car_id),kind)
 		if not part.is_empty():
 			part_uid = "up-%d" % next_part_uid
-			upgrade_inventory.append({"uid":part_uid,"template":str(part.id)})
+			var item := Parts.make_item(str(part.id),part_uid,receipt_key)
+			upgrade_inventory.append(item)
+			part = Parts.resolve_item(item)
 			next_part_uid += 1
 	multiplayer_claims[session_id] = race_id
 	if not save():
