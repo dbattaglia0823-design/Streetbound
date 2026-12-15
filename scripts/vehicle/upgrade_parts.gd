@@ -250,10 +250,10 @@ static func slot_name(slot: String) -> String:
 
 static func rarity_color(rarity: String) -> Color:
 	match rarity:
-		"Uncommon": return Color("#9adaaa")
-		"Rare": return Color("#81c8f3")
-		"Epic": return Color("#d6adf8")
-		"Legendary": return Color("#f9c881")
+		"Uncommon": return Color("#55dc88")
+		"Rare": return Color("#20bfff")
+		"Epic": return Color("#d34cff")
+		"Legendary": return Color("#ffd33d")
 	return Color("#d6ddd5")
 
 

@@ -70,7 +70,11 @@ func _run() -> void:
 	await process_frame
 	await process_frame
 	check("picker_uses_three_column_inventory_grid",quick.picker_parts is GridContainer and quick.picker_parts.columns == 3)
+	check("inventory_uses_three_panel_full_screen",quick.picker.position==Vector2.ZERO and quick.inventory_categories.size()==Parts.all_slots().size() and quick.comparison_panel.position.x>quick.picker_parts.get_parent().position.x)
 	check("inventory_defaults_to_individual_owned_copies",not quick.show_catalog and quick.picker_parts.get_child_count()==4 and quick.picker_parts.has_node("Part_up_101") and quick.picker_parts.has_node("Part_up_106"))
+	for slot in Parts.SLOTS:
+		var art_path := "res://assets/ui/inventory/"+str(slot)+".webp"
+		check("inventory_art_imports_"+str(slot),ResourceLoader.exists(art_path,"Texture2D") and load(art_path) is Texture2D)
 	quick.rarity_filter.select(3)
 	quick._filter_rarity(3)
 	check("inventory_rare_filter_shows_only_rare_copy",quick.picker_parts.get_child_count()==1 and quick.picker_parts.has_node("Part_up_102"))
@@ -92,13 +96,13 @@ func _run() -> void:
 		var art := button.get_node_or_null("PartIcon") as TextureRect
 		var title:=button.get_node_or_null("PartName") as Label
 		var state:=button.get_node_or_null("PartState") as Label
-		var valid: bool=button.custom_minimum_size.y>button.custom_minimum_size.x and art!=null and art.texture!=null and art.size.x<=34.0 and title!=null and state!=null
+		var valid: bool=button.custom_minimum_size.x>button.custom_minimum_size.y and art!=null and art.texture!=null and art.size.x>=70.0 and title!=null and state!=null
 		if valid:
 			var bounds := Rect2(Vector2.ZERO,button.custom_minimum_size)
 			var art_rect := tile_bounds(art)
 			var title_rect := tile_bounds(title)
 			var footer_rect := tile_bounds(state)
-			valid = art_rect.end.y<=title_rect.position.y+.01 and title_rect.end.y<=footer_rect.position.y+.01
+			valid = bounds.grow(.01).encloses(art_rect) and title_rect.end.y<=art_rect.position.y+.01 and art_rect.end.y<=footer_rect.position.y+.01
 			var occupied: Array[Rect2] = [art_rect]
 			for child in button.get_children():
 				if not child is Label:
@@ -128,12 +132,19 @@ func _run() -> void:
 		elif button.name.begins_with("Unowned_"):
 			unowned_buttons += 1
 			all_unowned_disabled = all_unowned_disabled and button.disabled
-	check("all_part_tiles_have_small_icons_and_in_frame_text",all_tiles_fit_and_illustrated)
+	check("all_part_tiles_have_large_art_and_in_frame_text",all_tiles_fit_and_illustrated)
 	check("catalog_lists_all_20_templates_and_individual_owned_copies",
 		quick.picker.visible and quick.show_catalog and quick.picker_parts.get_child_count() == 21 and
 		owned_buttons == 4 and unowned_buttons == 17 and all_unowned_disabled)
 	quick._toggle_catalog()
-	quick._install_uid("up-101")
+	quick.inventory_search.text="Lightweight"
+	quick._search_inventory("Lightweight")
+	check("search_filters_owned_names",quick.picker_parts.get_child_count()==1 and quick.picker_parts.has_node("Part_up_105"))
+	quick.inventory_search.text=""
+	quick._search_inventory("")
+	quick._show_comparison(Parts.resolve_item(test_economy.get_upgrade_item("up-101")))
+	check("selecting_part_does_not_equip",test_economy.equipped_uid(Ownership.STARTER_ID,"engine").is_empty() and not quick.inventory_equip.disabled)
+	quick._equip_preview()
 	check("first_part_installs_from_overlay",
 		test_economy.equipped_uid(Ownership.STARTER_ID,"engine") == "up-101" and
 		car.config.engine_power_kw > before_power)
