@@ -118,7 +118,7 @@ def authored_races(doc,width,height):
         for field in ('category','difficulty','repeatable'):
             if field in race:entry[field]=race[field]
         pool=race.get('opponent_pool',[])
-        if not isinstance(pool,list) or len(pool)>128 or any(
+        if not isinstance(pool,list) or len(pool)>len(vehicle_ids()) or any(
             not isinstance(car,str) or car not in vehicle_ids() for car in pool
         ) or len(pool)!=len(set(pool)):
             raise ValueError('Race opponent pool must contain unique IDs from the current vehicle catalog')

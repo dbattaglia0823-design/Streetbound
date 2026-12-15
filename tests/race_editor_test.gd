@@ -81,6 +81,30 @@ func run() -> void:
 		form.online_cash.editable and
 		form.online_preview.text.contains("$250,000,000") and
 		form.online_preview.text.contains("25% PART"))
+	check("race_editor_has_dedicated_ai_tab",tab_titles.has("AI Opponents"))
+	form.pool_search.clear()
+	form.pool_brand.select(0)
+	form._refresh_pool()
+	form._select_visible_pool()
+	check("full_catalog_pool_exceeds_old_limit",form.selected_pool.size()>128 and form.selected_pool.size()==form.pool_list.item_count)
+	var definition_script=load("res://scripts/world/authored_race_definition.gd")
+	check("full_catalog_pool_validates",definition_script.valid_rewards_and_opponents({"opponent_pool":form.selected_pool}))
+	form._clear_pool()
+	for index in form.pool_brand.item_count:
+		if form.pool_brand.get_item_text(index)=="Audi":form.pool_brand.select(index);break
+	form._refresh_pool()
+	var only_audi: bool=form.pool_list.item_count>0
+	for index in form.pool_list.item_count:
+		if not form.pool_list.get_item_text(index).begins_with("Audi "):only_audi=false
+	check("manufacturer_filter_limits_visible_models",only_audi)
+	form.pool_sort.select(1)
+	form._refresh_pool()
+	var descending:=true
+	for index in range(1,form.pool_list.item_count):
+		if form.pool_list.get_item_text(index-1).to_lower()<form.pool_list.get_item_text(index).to_lower():descending=false
+	check("opponent_catalog_descending_sort",descending)
+	form.pool_brand.select(0)
+	form.pool_sort.select(0)
 	form.pool_search.text="Audi RS3";form._refresh_pool()
 	var audi_found:=false
 	for i in form.pool_list.item_count:

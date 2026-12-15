@@ -16,7 +16,12 @@ func check(label: String, passed: bool) -> void:
 		failures.append(label)
 
 func _run() -> void:
-	check("solid_garage_requires_protocol_v18",Session.PROTOCOL_VERSION==18)
+	check("solid_garage_requires_compatible_current_protocol",
+		Session.PROTOCOL_VERSION >= 18 and Session.compatible_protocol(Session.PROTOCOL_VERSION))
+	check("solid_garage_rejects_older_and_future_protocols",
+		not Session.compatible_protocol(17) and
+		not Session.compatible_protocol(Session.PROTOCOL_VERSION - 1) and
+		not Session.compatible_protocol(Session.PROTOCOL_VERSION + 1))
 	check("unrecognized_race_types_or_places_never_pay",
 		Rewards.payouts("forged",1).is_empty() and
 		Rewards.payouts("street",0).is_empty() and

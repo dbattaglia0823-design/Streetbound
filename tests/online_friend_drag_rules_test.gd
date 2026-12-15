@@ -13,8 +13,11 @@ func check(label: String, passed: bool) -> void:
 		failures.append(label)
 
 func _run() -> void:
-	check("protocol_v12_rejects_old_unsynchronized_race_clients",
-		Session.PROTOCOL_VERSION == 12)
+	check("current_protocol_accepts_matching_clients",Session.PROTOCOL_VERSION >= 18 and Session.compatible_protocol(Session.PROTOCOL_VERSION))
+	var rejects_old := true
+	for version in range(1,Session.PROTOCOL_VERSION):
+		rejects_old = rejects_old and not Session.compatible_protocol(version)
+	check("protocol_rejects_all_old_unsynchronized_race_clients",rejects_old and not Session.compatible_protocol(Session.PROTOCOL_VERSION+1))
 	for count in range(2, 5):
 		var slots: Array[Vector2] = []
 		var heading := Vector2(1.0, 0.0)
