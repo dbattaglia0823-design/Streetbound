@@ -137,7 +137,14 @@ void fragment() {
     // Only polygon UVs >= 2 select a terrain material (no color guessing).
     if (UV.x >= 1.5) {
         int kind = int(round(UV.x));
-        vec3 paint = COLOR.rgb;
+        bool feathered=UV.y>=1.99;
+        vec3 paint = feathered ? terrain_vertex_color.rgb : COLOR.rgb;
+        if(feathered){
+            vec2 field_uv=vec2((UV.x-float(kind))/.45,UV.y-2.0);
+            float distance=texture(TEXTURE,clamp(field_uv,vec2(0.0),vec2(1.0))).r;
+            float breakup=(field_noise(world_m*.12)-.5)*.20;
+            COLOR.a=terrain_vertex_color.a*smoothstep(0.0,1.0,clamp(distance+breakup*sin(distance*3.14159),0.0,1.0));
+        }
         if (kind==11 || kind==16) {
             vec3 pavement = paved_surface(world_m,kind,paint);
             vec3 flat_base = kind==16 ? vec3(.265,.281,.295) : vec3(.655,.651,.620);
