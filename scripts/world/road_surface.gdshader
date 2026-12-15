@@ -80,9 +80,28 @@ void fragment() {
 		vec3 aggregate_color=mix(vec3(.44,.45,.46),vec3(.61,.62,.63),broad);
 		aggregate_color+=(stone*.24-shadow*.13)*visible*step(.13,hash21(index));
 		aggregate_color+=(loose-.5)*.035;
-		// Muted, compact soil: soften broad light spots and use fine grain.
-		vec3 soil=vec3(.47,.33,.205)+(broad-.5)*.033+(loose-.5)*.023+(fine-.5)*.027*anti_alias;
-		soil-=vec3(.10,.075,.045)*dirt_edge;
+		// Packed earth: multiple physical scales, muted clay and dry dust,
+		// broken clods and embedded stones with small directional relief.
+		// World coordinates keep the detail seamless between streamed cells.
+		vec3 soil=vec3(.48,.345,.225);
+		if(dirt>.01){
+			float mottling=grain(world_pixel*.027);
+			float medium=grain(world_pixel*.065);
+			float medium_aa=1.0-smoothstep(.65,1.8,length(fwidth(world_pixel*.065)));
+			float coarse_aa=1.0-smoothstep(.7,2.0,length(fwidth(world_pixel*.027)));
+			float dust=smoothstep(.46,.79,mottling)*coarse_aa;
+			float clods=smoothstep(.57,.86,medium)*medium_aa;
+			float relief=(grain((world_pixel-vec2(2.0,3.0))*.065)-medium)*medium_aa;
+			float compact=(broad-.5)*.050+(mottling-.5)*.075*coarse_aa;
+			soil=mix(vec3(.435,.305,.193),vec3(.525,.386,.258),.42+dust*.38);
+			soil+=vec3(compact+(loose-.5)*.045*visible+(fine-.5)*.045*anti_alias);
+			soil-=vec3(.047,.036,.025)*clods;
+			soil+=vec3(.055,.041,.024)*relief;
+			float embedded=step(.72,hash21(index+vec2(19.0,71.0)));
+			soil+=vec3(.095,.079,.057)*stone*embedded*visible;
+			soil-=vec3(.065,.048,.034)*shadow*embedded*visible;
+		}
+		soil-=vec3(.075,.058,.037)*dirt_edge;
 		aggregate_color-=vec3(.105)*gravel_edge;
 		float ripple=sin(world_pixel.x*.085+world_pixel.y*.044+broad*2.6)*.014*anti_alias;
 		vec3 sand_color=vec3(.76,.65,.43)+(broad-.5)*.045+(fine-.5)*.038*anti_alias+ripple;
