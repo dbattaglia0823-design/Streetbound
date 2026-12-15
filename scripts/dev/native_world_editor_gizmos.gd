@@ -486,8 +486,8 @@ func _rebuild_preview_collisions() -> void:
 		var collider := CollisionShape2D.new()
 		var size := _prop_size(prop)
 		var offset := Vector2.ZERO
-		if BuildingSelection.is_building_kind(kind):
-			var footprint := BuildingSelection.selection_rect(_prop_texture(prop),size)
+		if BuildingSelection.uses_collision_fit(kind,str(prop.get("assetPath",""))):
+			var footprint := BuildingSelection.collision_rect(_prop_texture(prop),size,kind,str(prop.get("assetPath","")))
 			size=footprint.size
 			offset=footprint.get_center()
 		if trunk_radius > 0:
