@@ -66,6 +66,32 @@ static func draw_loose_shoulder(canvas: CanvasItem,path: PackedVector2Array,widt
 static func _junction_material(surface: String,shoulder: bool) -> Color:
 	return shoulder_color(surface) if shoulder else pavement_color(surface)
 
+## An angled two-road end join has two actual road extensions, not a
+## separately surfaced intersection apron. Both halves share identical vertices.
+static func draw_road_end_join(canvas: CanvasItem,junction: Dictionary,roads: Dictionary,origin: Vector2=Vector2.ZERO,shoulder: bool=false) -> void:
+	var halves: Array=junction.get("road_end_halves",[])
+	if halves.size()!=2:return
+	for i in 2:
+		var road: Dictionary=roads.get(int(junction.approaches[i].road),{})
+		var surface:=str(road.get("surface","ASPHALT")).to_upper()
+		var patch:=PackedVector2Array()
+		for raw in halves[i]:patch.append((Vector2(raw[0],raw[1])-origin)*PPM)
+		if not shoulder:
+			canvas.draw_colored_polygon(patch,pavement_color(surface))
+			continue
+		# Only the two outer road edges receive a shoulder. Never draw
+		# one across the material seam or across the road mouth.
+		var kind:=str(road.get("kind",road.get("roadClass","")))
+		var color:=shoulder_color(surface)
+		var width: float=LOOSE_SHOULDER_PX*2.0
+		if color.a<=0.0 and kind=="alley":color=Color("#77736b");width=10.0
+		if color.a<=0.0:
+			var walk: float=Walkways.width_px(road)
+			if walk>0.0:color=Walkways.SIDEWALK_BASE;width=walk*2.0+2.0
+		if color.a<=0.0:continue
+		canvas.draw_line(patch[1],patch[2],color,width,true)
+		canvas.draw_line(patch[3],patch[0],color,width,true)
+
 ## Shared material fill for both gameplay and editor junctions. In a
 ## two-arm mixed-surface join, split the actual junction polygon between
 ## the mouths instead of laying asphalt across the loose road.
@@ -679,6 +705,11 @@ func _junction_sidewalk_foundations() -> void:
 		var has_loose:=false
 		for road_id in j.get("roads",[]):
 			if Walkways.is_loose(world.data.roads[int(road_id)]):has_loose=true;break
+		if bool(j.get("road_end_join",false)):
+			var seam_roads: Dictionary={}
+			for id in j.roads:seam_roads[int(id)]=world.data.roads[int(id)]
+			draw_road_end_join(self,j,seam_roads,origin_m,true)
+			continue
 		if has_loose:
 			var approach_roads: Dictionary={}
 			for id in j.roads:approach_roads[int(id)]=world.data.roads[int(id)]
@@ -695,8 +726,10 @@ func _junction_sidewalk_foundations() -> void:
 				for p in j.bend_path:bend.append(point(p))
 				if bend.size()>=2:
 					var width:=float(j.approaches[0].width)*PPM
-					draw_polyline(bend,Color("777a70"),width+35,true)
-					draw_polyline(bend,Color("96958a"),width+23,true)
+					if main.kind=="alley" and other.kind=="alley":draw_polyline(bend,Color("77736b"),width+10,true)
+					else:
+						draw_polyline(bend,Color("777a70"),width+35,true)
+						draw_polyline(bend,Color("96958a"),width+23,true)
 				continue
 		# Foundation-only sidewalk aprons: every pavement pass covers them.
 		for i in j.curbs.size():
@@ -800,6 +833,9 @@ func _draw() -> void:
 			var road: Dictionary=world.data.roads[int(road_id)]
 			approach_roads[int(road_id)]=road
 			if Walkways.is_loose(road):has_loose=true
+		if bool(j.get("road_end_join",false)):
+			draw_road_end_join(self,j,approach_roads,origin_m)
+			continue
 		junction_pavement(self,polygon,j,approach_roads,origin_m)
 		if bool(j.get("track_access",false)) or has_loose:continue
 		if bool(j.get("continuous_bend",false)):

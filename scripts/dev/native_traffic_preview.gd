@@ -158,6 +158,31 @@ static func _try_event(events: Array,cells: Dictionary,roads: Array,p: Vector2,a
 		var alley_access: bool=(str(roads[a].kind)=="alley")!=(str(roads[b].kind)=="alley")
 		_event(events,cells,p,a,b,first,alley_access)
 
+static func _closed_road(road: Dictionary) -> bool:
+	return road.points.size()>=4 and _point(road.points[0]).distance_to(_point(road.points[-1]))<.12
+
+static func _end_seam(arms: Array,center: Vector2) -> Dictionary:
+	var a: Dictionary=arms[0]
+	var b: Dictionary=arms[1]
+	var da:=_point(a.direction)
+	var db:=_point(b.direction)
+	var axis: Vector2=(da-db).normalized()
+	if axis.length_squared()<.5:return {}
+	var normal:=axis.orthogonal()
+	var half: float=(float(a.width)+float(b.width))*.25/maxf(.5,absf(axis.dot(da)))
+	var left:=center+normal*half
+	var right:=center-normal*half
+	var ar:=_point(a.p)-da.orthogonal()*float(a.width)*.5
+	var al:=_point(a.p)+da.orthogonal()*float(a.width)*.5
+	var br:=_point(b.p)-db.orthogonal()*float(b.width)*.5
+	var bl:=_point(b.p)+db.orthogonal()*float(b.width)*.5
+	var outline:=PackedVector2Array([ar,al,left,br,bl,right])
+	if Geometry2D.triangulate_polygon(outline).is_empty() or Geometry2D.triangulate_polygon(PackedVector2Array([ar,al,left,right])).is_empty() or Geometry2D.triangulate_polygon(PackedVector2Array([br,bl,right,left])).is_empty():return {}
+	var polygon: Array=[]
+	for point in outline:polygon.append([point.x,point.y])
+	return {"polygon":polygon,"curbs":[[[al.x,al.y],[left.x,left.y],[br.x,br.y]],[[bl.x,bl.y],[right.x,right.y],[ar.x,ar.y]]],
+		"halves":[[[ar.x,ar.y],[al.x,al.y],[left.x,left.y],[right.x,right.y]],[[br.x,br.y],[bl.x,bl.y],[right.x,right.y],[left.x,left.y]]],"seam":[[left.x,left.y],[right.x,right.y]]}
+
 static func _junctions(roads: Array) -> Array:
 	var grid: Dictionary={}
 	var events: Array=[];var cells: Dictionary={};var tested: Dictionary={}
@@ -208,15 +233,20 @@ static func _junctions(roads: Array) -> Array:
 		var end_join: bool=event.roads.size()==2
 		for identity in event.roads:
 			var candidate: Dictionary=roads[int(identity)]
-			if minf(center.distance_to(_point(candidate.points[0])),center.distance_to(_point(candidate.points[-1])))>maxf(1.0,minf(4.0,float(candidate.width)*.25)):end_join=false
+			if _closed_road(candidate) or minf(center.distance_to(_point(candidate.points[0])),center.distance_to(_point(candidate.points[-1])))>maxf(1.0,minf(4.0,float(candidate.width)*.25)):end_join=false
 		for identity in event.roads:
 			var road: Dictionary=roads[int(identity)]
 			var station:=_project(road,center)
 			for side in [-1,1]:
-				var available: float=station if side<0 else float(road._stations[-1])-station
+				var origin: float=station
+				var total: float=road._stations[-1]
+				if _closed_road(road):
+					if station<.12 and side<0:origin=total
+					elif total-station<.12 and side>0:origin=0.0
+				var available: float=origin if side<0 else total-origin
 				if available<.5 or (end_join and available<=maxf(1.0,minf(4.0,float(road.width)*.25))):continue
-				arms.append({"road":int(identity),"side":side,"origin":station,"available":available,
-					"direction":(_sample(road,station+side*minf(5,available))-_sample(road,station)).normalized(),"width":float(road.width)})
+				arms.append({"road":int(identity),"side":side,"origin":origin,"available":available,
+					"direction":(_sample(road,origin+side*minf(5,available))-_sample(road,origin)).normalized(),"width":float(road.width)})
 		var has_track:=false
 		var has_access:=false
 		for arm in arms:
@@ -276,6 +306,11 @@ static func _junctions(roads: Array) -> Array:
 			var rb: Dictionary=roads[int(arms[1].road)]
 			var dot := Vector2(arms[0].direction).dot(Vector2(arms[1].direction))
 			continuous_bend=dot>=-.9995 and dot<=.45 and absf(float(ra.width)-float(rb.width))<.1 and int(ra.lanes)==int(rb.lanes) and ra.surface==rb.surface and ra.surface in ["ASPHALT","CONCRETE","GRAVEL","DIRT","SAND"] and flat_surface(ra) and flat_surface(rb) and ra.get("junctionStyle","rounded")!="square" and rb.get("junctionStyle","rounded")!="square" and ra.get("junctionStart" if int(arms[0].side)>0 else "junctionEnd","auto")!="square" and rb.get("junctionStart" if int(arms[1].side)>0 else "junctionEnd","auto")!="square" and minf(float(arms[0].available),float(arms[1].available))>=float(ra.width)*1.15
+		var direct_end_join:=false
+		if end_join and arms.size()==2 and not track_access and not bool(event.alley_access) and merge.is_empty() and not lane_transition and int(event.layer)==0:
+			var first: Dictionary=roads[int(arms[0].road)]
+			var second: Dictionary=roads[int(arms[1].road)]
+			direct_end_join=Vector2(arms[0].direction).dot(arms[1].direction)<.45 and flat_surface(first) and flat_surface(second) and (first.surface!=second.surface or (first.kind=="alley" and second.kind=="alley"))
 		var common_bend_cap:=INF
 		if continuous_bend:
 			for arm in arms:
@@ -299,6 +334,7 @@ static func _junctions(roads: Array) -> Array:
 			var setback:=minf(60 if lane_transition else 40,minf(clearance,float(arm.available)*.7))
 			# Opposite bends on a short connector must never consume the same pavement.
 			if continuous_bend:setback=minf(setback,common_bend_cap)
+			elif direct_end_join:setback=minf(setback,minf(maxf(2.0,float(arm.width)*.85),float(arm.available)*.46))
 			arm.station=float(arm.origin)+int(arm.side)*setback
 			var p:=_sample(road,float(arm.station))
 			var direction:=(_sample(road,float(arm.station)+int(arm.side)*.4)-_sample(road,float(arm.station)-int(arm.side)*.4)).normalized()
@@ -306,6 +342,7 @@ static func _junctions(roads: Array) -> Array:
 			mouth.append(p+normal);mouth.append(p-normal)
 			arm.control="stop" if arms.size()>=3 else "none"
 			arm.p=[p.x,p.y];arm.direction=direction
+			arm["origin_station"]=arm.origin
 			arm.erase("origin");arm.erase("available")
 		for arm in arms:
 			var direction: Vector2=arm.direction
@@ -346,6 +383,10 @@ static func _junctions(roads: Array) -> Array:
 					curbs=[right,left]
 				else:continuous_bend=false
 			else:continuous_bend=false
+		var seam: Dictionary={}
+		if direct_end_join and not continuous_bend:
+			seam=_end_seam(arms,center)
+			if not seam.is_empty():polygon=seam.polygon;curbs=seam.curbs
 		var control:="lane_transition" if lane_transition else "none"
 		if arms.size()>=3:
 			var ranks: Array=[]
@@ -382,6 +423,10 @@ static func _junctions(roads: Array) -> Array:
 			junction["continuous_bend"]=true
 			junction["bend_path"]=bend_path
 			junction["curbs"]=curbs
+		if not seam.is_empty():
+			junction["road_end_join"]=true
+			junction["road_end_halves"]=seam.halves
+			junction["shared_seam"]=seam.seam
 		if track_access:junction["track_access"]=true
 		if minor:junction["street_access"]=true
 		if bool(event.alley_access):

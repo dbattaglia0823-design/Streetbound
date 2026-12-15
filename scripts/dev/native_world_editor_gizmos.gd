@@ -675,14 +675,16 @@ func _draw_draft() -> void:
 			var total := 0.0
 			for i in range(1,line.size()):total+=line[i-1].distance_to(line[i])/PPM
 			for junction in visual_junctions():
-				if bool(junction.get("track_access",false)):
-					for arm in junction.approaches:
-						if int(arm.road)!=numeric_id:continue
-						var station:=float(arm.station)
+				if bool(junction.get("alley_access",false)):continue
+				for arm in junction.approaches:
+					if int(arm.road)!=numeric_id:continue
+					var station:=float(arm.station)
+					var origin:=float(arm.get("origin_station",-1.0))
+					if origin<0.0:
 						var center:=Vector2(junction.p[0],junction.p[1])*PPM
 						var along:=0.0
 						var nearest:=INF
-						var origin:=0.0
+						origin=0.0
 						for i in range(1,line.size()):
 							var q:=Geometry2D.get_closest_point_to_segment(center,line[i-1],line[i])
 							var d:=q.distance_squared_to(center)
@@ -690,12 +692,9 @@ func _draw_draft() -> void:
 								nearest=d
 								origin=along+line[i-1].distance_to(q)/PPM
 							along+=line[i-1].distance_to(line[i])/PPM
-						gaps.append([maxf(0.0,minf(origin,station)-.5),minf(total,maxf(origin,station)+.5)])
-				if not bool(junction.get("continuous_bend",false)):continue
-				for arm in junction.approaches:
-					if int(arm.road)!=numeric_id:continue
-					var station:=float(arm.station)
-					bend_gaps.append([0.0,station] if int(arm.side)>0 else [station,total])
+					gaps.append([maxf(0.0,minf(origin,station)-.5),minf(total,maxf(origin,station)+.5)])
+					if bool(junction.get("continuous_bend",false)) or bool(junction.get("road_end_join",false)):
+						bend_gaps.append([0.0,station] if int(arm.side)>0 else [station,total])
 		bend_gaps.sort_custom(func(a: Array,b: Array)->bool:return float(a[0])<float(b[0]))
 		gaps.append_array(bend_gaps)
 		gaps.sort_custom(func(a: Array,b: Array)->bool:return float(a[0])<float(b[0]))
@@ -974,6 +973,9 @@ func _draw_draft_junctions(shoulder: bool, canvas: Node2D) -> void:
 		var has_loose:=false
 		for id in junction.roads:
 			if AutoWalkways.is_loose(source_roads.get(int(id),{})):has_loose=true;break
+		if bool(junction.get("road_end_join",false)):
+			Roads.draw_road_end_join(canvas,junction,source_roads,Vector2.ZERO,shoulder)
+			continue
 		if shoulder and has_loose:
 			for outline in Geometry2D.offset_polygon(polygon,Roads.LOOSE_SHOULDER_PX,Geometry2D.JOIN_ROUND):
 				Roads.junction_pavement(canvas,outline,junction,source_roads,Vector2.ZERO,true)
@@ -988,6 +990,8 @@ func _draw_draft_junctions(shoulder: bool, canvas: Node2D) -> void:
 			if shoulder:
 				var walk:=draft_sidewalk_width(main)
 				if walk>0.0:_draw_preview_sidewalks(bend,width,walk,canvas)
+				elif str(main.get("roadClass","city"))=="alley" and bend.size()>=2:
+					canvas.draw_polyline(bend,Color("#77736b"),width+10.0,true)
 				elif str(main.get("roadClass","city"))!="city" and bend.size()>=2:
 					canvas.draw_polyline(bend,Color("#777a70"),width+35.0,true)
 					canvas.draw_polyline(bend,Color("#96958a"),width+23.0,true)

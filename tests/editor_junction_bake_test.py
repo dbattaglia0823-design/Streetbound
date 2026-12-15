@@ -31,7 +31,20 @@ assert junction_fixture('driveway').get('corner_style')!='square'
 assert max(map(len,junction_fixture('driveway')['curbs']))>=13
 assert junction_fixture('driveway',square=True)['corner_style']=='square'
 assert junction_fixture('gravel','GRAVEL')['roads']==[0,1]
-print('ROUNDED MIXED ROAD CONNECTIONS: PASS')
+# Closed circular road has two arms even where the sampled path closes.
+loop=[[100,100],[160,100],[200,140],[160,180],[100,180],[100,100]]
+branch=[[50,100],[100,100]]
+roads=[dict(id=0,name='Loop',start='a',end='a',kind='local',surface='ASPHALT',width=10,lanes=2,points=loop),
+       dict(id=1,name='Branch',start='b',end='a',kind='local',surface='ASPHALT',width=10,lanes=2,points=branch)]
+segments=[dict(road=i,a=a,b=b) for i,r in enumerate(roads) for a,b in zip(r['points'],r['points'][1:])]
+junctions,connections,_=build_junctions(roads,{'a':loop[0],'b':branch[0]},segments,{'1,1':list(range(len(segments)))})
+assert len(junctions)==1 and len(junctions[0]['approaches'])==3,junctions
+assert {a['side'] for a in junctions[0]['approaches'] if a['road']==0}=={-1,1}
+assert any(a==0 for a,b in roads[0]['marking_gaps']) and any(b>200 for a,b in roads[0]['marking_gaps'])
+mixed=junction_fixture('gravel','GRAVEL',shallow=True)
+assert mixed['road_end_join'] and mixed['road_end_halves'][0][2:]==mixed['road_end_halves'][1][2:][::-1]
+assert all(simple_polygon(half) for half in mixed['road_end_halves'])
+print('ROUNDED MIXED ROAD CONNECTIONS AND CLOSED ROAD SEAMS: PASS')
 doc=json.loads((ROOT/'.runtime/road-edit-audit/junction-source.json').read_text())
 with tempfile.TemporaryDirectory(prefix='streetbound-junction-') as temporary:
     work=Path(temporary);shutil.copytree(ROOT/'tools',work/'tools',ignore=shutil.ignore_patterns('__pycache__'))

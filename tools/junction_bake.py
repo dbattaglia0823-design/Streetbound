@@ -57,6 +57,31 @@ def project(road,p):
     return best
 
 
+def closed_road(road):
+    return len(road['points']) >= 4 and distance(road['points'][0], road['points'][-1]) < .12
+
+
+def end_seam(arms, center):
+    """Two road-owned extensions with one identical, material-safe edge."""
+    a,b=arms
+    da,db=a['direction'],b['direction']
+    axis=unit([0,0],[da[k]-db[k] for k in (0,1)])
+    if sum(x*x for x in axis)<.5:return None
+    normal=[-axis[1],axis[0]]
+    cosine=max(.5,abs(sum(axis[k]*da[k] for k in (0,1))))
+    half=(a['width']+b['width'])*.25/cosine
+    left=[center[k]+normal[k]*half for k in (0,1)]
+    right=[center[k]-normal[k]*half for k in (0,1)]
+    def mouth(arm):
+        d=arm['direction']; n=[-d[1],d[0]]
+        return [[arm['p'][k]+side*n[k]*arm['width']*.5 for k in (0,1)] for side in (-1,1)]
+    ar,al=mouth(a); br,bl=mouth(b)
+    halves=[[ar,al,left,right],[br,bl,right,left]]
+    polygon=clean_polygon([ar,al,left,br,bl,right])
+    if not simple_polygon(polygon) or not all(simple_polygon(clean_polygon(h)) for h in halves):return None
+    return polygon,[[al,left,br],[bl,right,ar]],halves,[left,right]
+
+
 def clean_polygon(points):
     result=[]
     for p in points:
@@ -292,13 +317,13 @@ def build_junctions(roads,nodes,segments,grid,allow_footprint_joins=False):
                     # do not join parallel roads merely because shoulders touch.
                     q=[seg['a'][k]+t*(seg['b'][k]-seg['a'][k]) for k in (0,1)]
                     if gap>min(4.0,min(road['width'],other['width'])*.25) or min(distance(q,other['points'][0]),distance(q,other['points'][-1]))>.12:continue
-                if (road['surface'] in ('DIRT','GRAVEL','SAND')) != (other['surface'] in ('DIRT','GRAVEL','SAND')):continue
                 if gap>road['width']*.5+other['width']*.5:continue
                 q=[seg['a'][k]+t*(seg['b'][k]-seg['a'][k]) for k in (0,1)]
                 if join_layer(seg['road'],q)!=layer:continue
                 tangent=unit(seg['a'],seg['b'])
                 angle=abs(outward[0]*tangent[1]-outward[1]*tangent[0])
                 at_end=min(distance(q,other['points'][0]),distance(q,other['points'][-1]))<.12
+                if (road['surface'] in ('DIRT','GRAVEL','SAND')) != (other['surface'] in ('DIRT','GRAVEL','SAND')) and not at_end:continue
                 toward=unit(p,q)
                 if sum(outward[k]*toward[k] for k in (0,1))<.35:continue
                 if not at_end and angle<.27:continue
@@ -321,14 +346,20 @@ def build_junctions(roads,nodes,segments,grid,allow_footprint_joins=False):
         arms=[]
         # Two nearly coincident road ends are one corner, not a four-way
         # intersection with tiny unusable legs beyond the meeting point.
-        end_join=len(ids)==2 and all(min(distance(center,roads[i]['points'][0]),distance(center,roads[i]['points'][-1]))<=max(1.0,min(4.0,roads[i]['width']*.25)) for i in ids)
+        end_join=len(ids)==2 and all(not closed_road(roads[i]) and min(distance(center,roads[i]['points'][0]),distance(center,roads[i]['points'][-1]))<=max(1.0,min(4.0,roads[i]['width']*.25)) for i in ids)
         for road_id in ids:
             road=roads[road_id]; _,station=project(road,center)
             for side in [-1,1]:
-                available=station if side<0 else road['_stations'][-1]-station
+                origin=station
+                total=road['_stations'][-1]
+                # At a closed spline's seam both ends are real approaches.
+                if closed_road(road):
+                    if station<.12 and side<0:origin=total
+                    elif total-station<.12 and side>0:origin=0
+                available=origin if side<0 else total-origin
                 if available<.5 or (end_join and available<=max(1.0,min(4.0,road['width']*.25))):continue
-                out=unit(sample(road,station),sample(road,station+side*min(5,available)))
-                arms.append(dict(road=road_id,side=side,origin_station=station,
+                out=unit(sample(road,origin),sample(road,origin+side*min(5,available)))
+                arms.append(dict(road=road_id,side=side,origin_station=origin,
                                  direction=out,available=available,width=road['width']))
         track_access=any(roads[i]['kind']=='track' for i in ids) and any(roads[i]['kind']!='track' for i in ids)
         merge=None if alley_access or track_access else ramp_merge(roads,arms)
@@ -369,6 +400,7 @@ def build_junctions(roads,nodes,segments,grid,allow_footprint_joins=False):
         if not track_access and len(arms)==2 and dot<-.9995 and abs(arms[0]['width']-arms[1]['width'])<.1 and not lane_transition and not minor:
             if distance(sample(roads[arms[0]['road']],arms[0]['origin_station']),sample(roads[arms[1]['road']],arms[1]['origin_station']))<.12:
                 continue  # genuinely coincident straight ends need no patch
+        direct_end_join=(end_join and len(arms)==2 and not track_access and not alley_access and not merge and not lane_transition and e['layer']==0 and dot<.45 and all(flat_surface(roads[a['road']]) for a in arms) and (roads[arms[0]['road']]['surface']!=roads[arms[1]['road']]['surface'] or all(roads[a['road']]['kind']=='alley' for a in arms)))
         common_bend_cap=min((min(a['available']*.70,roads[a['road']]['_stations'][-1]*.46) for a in arms),default=0.0) if continuous_bend else 0.0
         for arm in arms:
             clearance=1.0 if minor else base
@@ -390,6 +422,7 @@ def build_junctions(roads,nodes,segments,grid,allow_footprint_joins=False):
             arm['setback']=min(60 if lane_transition else 40,clearance,arm['available']*.70)
             road=roads[arm['road']]
             if continuous_bend:arm['setback']=min(arm['setback'],common_bend_cap)
+            elif direct_end_join:arm['setback']=min(arm['setback'],max(2.0,arm['width']*.85),arm['available']*.46)
             arm['station']=max(0,min(road['_stations'][-1],arm['origin_station']+arm['side']*arm['setback']))
             arm['p']=sample(road,arm['station'])
             arm['direction']=unit(sample(road,arm['station']-arm['side']*.4),sample(road,arm['station']+arm['side']*.4))
@@ -491,6 +524,10 @@ def build_junctions(roads,nodes,segments,grid,allow_footprint_joins=False):
             else:
                 continuous_bend=False
                 bend_path=[]
+        seam=None
+        if direct_end_join and not continuous_bend:
+            seam=end_seam(arms,center)
+            if seam:polygon,curbs,_,_=seam
         polygon=clean_polygon(polygon)
         if not simple_polygon(polygon):
             # Curved acute approaches can overlap their own tangent mouths.
@@ -510,7 +547,7 @@ def build_junctions(roads,nodes,segments,grid,allow_footprint_joins=False):
         for arm in arms:
             road=roads[arm['road']]
             s=arm['origin_station']; end=arm['station']
-            if continuous_bend:
+            if continuous_bend or seam:
                 endpoint=0 if arm['side']==1 else road['_stations'][-1]
                 road.setdefault('bend_gaps',[]).append([min(endpoint,end),max(endpoint,end)])
                 s=endpoint
@@ -522,6 +559,10 @@ def build_junctions(roads,nodes,segments,grid,allow_footprint_joins=False):
                       radius=radius,control=control,kind='lane_transition' if lane_transition else 'merge' if merge else ('crossroads' if len(arms)>=4 else ('t_junction' if len(arms)==3 else 'bend')),**(merge or {}))
         if track_access:junction['track_access']=True
         if continuous_bend:junction['continuous_bend']=True; junction['bend_path']=bend_path
+        if seam:
+            junction['road_end_join']=True
+            junction['road_end_halves']=seam[2]
+            junction['shared_seam']=seam[3]
         if tunnel_continuation:junction['tunnel_continuation']=True
         if minor:junction['street_access']=True
         if alley_access:
