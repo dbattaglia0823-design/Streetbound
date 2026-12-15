@@ -1071,7 +1071,7 @@ func _draw_hitbox_view() -> void:
 		else:
 			if BuildingSelection.uses_collision_fit(kind,str(prop.get("asset_path",""))) and not prop.has("downtown_pilot_style"):
 				var texture:=Art.project_sprite(str(prop.asset_path),prop.get("asset_region",[])) if prop.has("asset_path") else Art.sprite_for_prop(prop)
-				var footprint:=BuildingSelection.selection_rect(texture,size)
+				var footprint:=BuildingSelection.collision_rect(texture,size,kind,str(prop.get("asset_path","")))
 				center+=footprint.get_center().rotated(angle)
 				size=footprint.size
 			_hitbox_rect(center,size,angle)
