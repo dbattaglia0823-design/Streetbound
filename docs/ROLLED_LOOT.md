@@ -9,3 +9,7 @@ This branch preserves all existing template IDs, six race equipment slots and fo
 - Not yet implemented: new equipment slots, unique effects, crafting, recalibration, gear score, contract loot and garage facilities. Existing career and vehicle XP remain unchanged.
 
 Validation: initial 4.4.1 career tests passed the physics and persistence assertions but failed the old picker-title contract; other jobs failed on a missing UID for a new test script. The follow-up preserves the owned-parts label and integrates roll, lock and reload assertions into the existing garage suite, removing the separate script. CI rerun and actual solo and multiplayer playtests remain pending.
+
+## Follow-up CI triage
+
+The second run passed Godot resource UID validation, car-specific physics, sound, the expanded catalog and garage roll/lock/persistence checks. The quick-upgrade overlay test still expected a catalog-first screen. It now checks both inventory-first and the explicit catalog toggle, plus separate copies and the rarity filter. The multiplayer admission check now exercises the same exact-version predicate used by the host (protocol 18, not a stale 12 literal). The traffic fixture places its adjacent car outside the current enlarged vehicle sensing envelope; no safety margin or live physics was weakened. The native workspace test handles maps with no authored races and creates an undoable draft fixture to retain race UI coverage. macOS was cancelled with no job log available; new runs are required. These follow-up fixes are not yet runtime verified.

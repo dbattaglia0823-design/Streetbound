@@ -3,6 +3,7 @@ extends SceneTree
 const Ownership = preload("res://scripts/vehicle/vehicle_ownership.gd")
 const Progress = preload("res://scripts/vehicle/race_progression.gd")
 const Catalog = preload("res://scripts/vehicle/player_vehicle_catalog.gd")
+const Parts = preload("res://scripts/vehicle/upgrade_parts.gd")
 var failures: Array[String] = []
 
 func _initialize() -> void:
@@ -45,7 +46,8 @@ func _run() -> void:
 		{"uid":"up-102","template":"engine-street-rare"},
 		{"uid":"up-103","template":"turbo-balanced-common"},
 		{"uid":"up-104","template":"nitrous-sprint-common"},
-		{"uid":"up-105","template":"engine-lightweight-common"}
+		{"uid":"up-105","template":"engine-lightweight-common"},
+		Parts.make_item("engine-street-common","up-106","overlay-roll-copy")
 	]
 	quick.economy = test_economy
 	# Use a deterministic starter car; no real save is changed.
@@ -68,6 +70,15 @@ func _run() -> void:
 	await process_frame
 	await process_frame
 	check("picker_uses_three_column_inventory_grid",quick.picker_parts is GridContainer and quick.picker_parts.columns == 3)
+	check("inventory_defaults_to_individual_owned_copies",not quick.show_catalog and quick.picker_parts.get_child_count()==4 and quick.picker_parts.has_node("Part_up_101") and quick.picker_parts.has_node("Part_up_106"))
+	quick.rarity_filter.select(3)
+	quick._filter_rarity(3)
+	check("inventory_rare_filter_shows_only_rare_copy",quick.picker_parts.get_child_count()==1 and quick.picker_parts.has_node("Part_up_102"))
+	quick.rarity_filter.select(0)
+	quick._filter_rarity(0)
+	quick._toggle_catalog()
+	await process_frame
+	await process_frame
 	var preview_before := car.config.engine_power_kw
 	var preview_inventory := test_economy.upgrade_inventory.duplicate(true)
 	quick._show_comparison(preload("res://scripts/vehicle/upgrade_parts.gd").get_part("engine-high-rpm-legendary"))
@@ -118,9 +129,10 @@ func _run() -> void:
 			unowned_buttons += 1
 			all_unowned_disabled = all_unowned_disabled and button.disabled
 	check("all_part_tiles_have_small_icons_and_in_frame_text",all_tiles_fit_and_illustrated)
-	check("picker_lists_all_20_variants_and_owned_parts",
-		quick.picker.visible and quick.picker_parts.get_child_count() == 20 and
-		owned_buttons == 3 and unowned_buttons == 17 and all_unowned_disabled)
+	check("catalog_lists_all_20_templates_and_individual_owned_copies",
+		quick.picker.visible and quick.show_catalog and quick.picker_parts.get_child_count() == 21 and
+		owned_buttons == 4 and unowned_buttons == 17 and all_unowned_disabled)
+	quick._toggle_catalog()
 	quick._install_uid("up-101")
 	check("first_part_installs_from_overlay",
 		test_economy.equipped_uid(Ownership.STARTER_ID,"engine") == "up-101" and
@@ -165,8 +177,12 @@ func _run() -> void:
 	# and enables temporary torque without spawning a new car.
 	quick._open_slot("nitrous")
 	quick._install_uid("up-104")
-	check("nitrous_picker_shows_all_future_reward_variants",
+	check("nitrous_inventory_shows_only_owned_copy",
+		quick.picker_parts.get_child_count()==1 and quick.picker_parts.has_node("Part_up_104"))
+	quick._toggle_catalog()
+	check("nitrous_catalog_shows_all_future_reward_variants",
 		quick.picker_parts.get_child_count()==20)
+	quick._toggle_catalog()
 	check("nitrous_slot_installs_real_tank",
 		car.config.nitrous_capacity_seconds > 1.0 and
 		car.config.nitrous_torque_fraction > 0.0 and
