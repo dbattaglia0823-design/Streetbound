@@ -5,6 +5,7 @@ const LivingWorldScript=preload("res://scripts/world/living_world.gd")
 const GroundScript = preload("res://scripts/world/proving_ground.gd")
 const CoastScript = preload("res://scripts/world/morrow_coast.gd")
 const WorldPublication=preload("res://scripts/world/world_publication.gd")
+const RoadElevation = preload("res://scripts/world/road_elevation.gd")
 const TrafficFlowScript = preload("res://scripts/world/traffic_flow.gd")
 const WorldHudScript = preload("res://scripts/world/world_map_hud.gd")
 const CameraScript = preload("res://scripts/camera/driving_camera.gd")
@@ -138,6 +139,7 @@ func _ready() -> void:
 	if not proving_ground and (not cursor.is_empty() or not garage_spawn.is_empty()):
 		ground.stream_at(vehicle.position)
 		ground._build_chunk(Vector2i((vehicle.position/20.0/float(ground.chunk_m)).floor()))
+	if not proving_ground:vehicle.z_index = RoadElevation.SURFACE_VEHICLE_Z
 	add_child(vehicle)
 	if not cursor_contact.is_empty():vehicle.reconcile_road_contact(int(cursor_contact.road),float(cursor_contact.height_m))
 	vehicle.add_to_group("player_vehicle")
@@ -160,8 +162,6 @@ func _ready() -> void:
 		traffic.world = ground
 		traffic.player = vehicle
 		ground.add_child(traffic)
-		# World roads/traffic stay below the player in the 2D draw stack.
-		vehicle.z_index = 8
 		# Morrow-only facilities are not spawned off the edges of a custom map.
 		# The vehicle menu remains usable anywhere in Test Drive.
 		if not custom_game_world:
