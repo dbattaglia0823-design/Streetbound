@@ -59,6 +59,10 @@ var online_car_xp: SpinBox
 var online_part_chance: SpinBox
 var online_preview: Label
 var pool_search: LineEdit
+var pool_brand: OptionButton
+var pool_sort: OptionButton
+var pool_selected_only: CheckBox
+var pool_actions: HBoxContainer
 var pool_list: ItemList
 var pool_summary: Label
 var dialog_message: Label
@@ -357,6 +361,8 @@ func _form_label(parent: Node, text_value: String) -> Label:
 	label.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
 	label.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 	label.add_theme_font_size_override("font_size",12)
+	if text_value==text_value.to_upper() and not text_value.is_empty():
+		label.add_theme_color_override("font_color",Color("#8ec5ff"))
 	parent.add_child(label)
 	return label
 
@@ -364,8 +370,18 @@ func _form_column(parent: Node, width: float) -> VBoxContainer:
 	var column:=VBoxContainer.new()
 	column.custom_minimum_size.x=width
 	column.size_flags_horizontal=Control.SIZE_EXPAND_FILL
-	column.add_theme_constant_override("separation",6)
-	parent.add_child(column)
+	column.add_theme_constant_override("separation",10)
+	var card:=PanelContainer.new()
+	card.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+	var style:=StyleBoxFlat.new()
+	style.bg_color=Color("#202936")
+	style.border_color=Color("#394b60")
+	style.set_border_width_all(1)
+	style.set_corner_radius_all(8)
+	for side in [SIDE_LEFT,SIDE_TOP,SIDE_RIGHT,SIDE_BOTTOM]:style.set_content_margin(side,12)
+	card.add_theme_stylebox_override("panel",style)
+	parent.add_child(card)
+	card.add_child(column)
 	return column
 
 # A scrollable page isolates column/content minimum sizes from the Window.
@@ -400,6 +416,7 @@ func _build_dialog(e) -> void:
 	dialog.process_mode=Node.PROCESS_MODE_ALWAYS
 	e.add_child(dialog)
 	var body:=VBoxContainer.new()
+	body.add_theme_constant_override("separation",12)
 	dialog.add_child(body)
 	var tabs:=TabContainer.new()
 	tabs.name="RaceEditTabs"
@@ -407,7 +424,7 @@ func _build_dialog(e) -> void:
 	tabs.size_flags_vertical=Control.SIZE_EXPAND_FILL
 	body.add_child(tabs)
 	var columns:=_dialog_page(tabs,"Race Setup")
-	var basics:=_form_column(columns,230)
+	var basics:=_form_column(columns,280)
 	_form_label(basics,"RACE SETTINGS")
 	dialog_name=LineEdit.new();dialog_name.max_length=80
 	dialog_name.placeholder_text="Race name";basics.add_child(dialog_name)
@@ -419,35 +436,16 @@ func _build_dialog(e) -> void:
 	basics.add_child(dialog_type)
 	dialog_type.item_selected.connect(func(_index: int)->void:_update_dialog_type())
 	dialog_laps=e._number(basics,"Laps (circuit)",1,20,1);dialog_laps.step=1
-	dialog_opponents=e._number(basics,"AI opponents (0-6)",0,Grid.MAX_RIVALS,2);dialog_opponents.step=1
 	_form_label(basics,"Starting grid")
 	dialog_formation=e._options(basics,"Formation",Grid.FORMATIONS)
 	dialog_radius=e._number(basics,"Checkpoint radius m",4,60,16)
 	dialog_start_radius=e._number(basics,"Start circle m",3,30,8)
 	dialog_time_limit=e._number(basics,"Time limit sec (0=off)",0,7200,0)
 	# Put the actual career level field on the first page, rather than hiding it.
-	career_level=e._number(basics,"Required driver level (1 = unlocked)",1,100,1);career_level.step=1
+	career_level=e._number(basics,"Driver level (1 = unlocked)",1,100,1);career_level.step=1
 	career_level.tooltip_text="Minimum driver level to enter this solo career race."
 	var route_note:=_form_label(basics,"Routes and checkpoint positions are edited on the map. Circuits need at least three gates.")
 	route_note.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
-	var enemies:=_form_column(columns,275)
-	_form_label(enemies,"POSSIBLE ENEMY VEHICLES")
-	pool_search=LineEdit.new()
-	pool_search.placeholder_text="Search the live vehicle catalog..."
-	pool_search.text_changed.connect(func(_value: String)->void:_refresh_pool())
-	enemies.add_child(pool_search)
-	pool_list=ItemList.new()
-	pool_list.select_mode=ItemList.SELECT_MULTI
-	pool_list.size_flags_vertical=Control.SIZE_EXPAND_FILL
-	pool_list.custom_minimum_size.y=210
-	enemies.add_child(pool_list)
-	pool_list.multi_selected.connect(_pool_selected)
-	var pool_actions:=HBoxContainer.new();enemies.add_child(pool_actions)
-	e._btn("All shown",pool_actions,_select_visible_pool)
-	e._btn("Clear pool",pool_actions,_clear_pool)
-	pool_summary=_form_label(enemies,"No models selected — match the player's car")
-	var pool_hint:=_form_label(enemies,"Ctrl-click to add/remove models. Enemy vehicles are drawn from this pool each race; their stats and artwork use the current car catalog.")
-	pool_hint.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
 	var awards:=_form_column(columns,200)
 	_form_label(awards,"REWARDS ON WIN")
 	dialog_cash=e._number(awards,"Cash $",0,1000000,0);dialog_cash.step=1
@@ -457,6 +455,45 @@ func _build_dialog(e) -> void:
 	multiplayer_rewards_button.tooltip_text="Configure first-place multiplayer cash, driver XP, car XP and upgrade-part drop chance on this race."
 	var win_hint:=_form_label(awards,"Paid once per completed run: beat the AI or finish a solo time trial. Losses, false starts and quit runs award nothing.")
 	win_hint.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
+	var enemy_page:=_dialog_page(tabs,"AI Opponents")
+	var enemies:=_form_column(enemy_page,360)
+	_form_label(enemies,"OPPONENT LINEUP")
+	dialog_opponents=e._number(enemies,"AI opponents (0-6)",0,Grid.MAX_RIVALS,2);dialog_opponents.step=1
+	dialog_opponents.value_changed.connect(func(_value: float):_update_dialog_type())
+	pool_summary=_form_label(enemies,"")
+	pool_search=LineEdit.new()
+	pool_search.placeholder_text="Search manufacturer or model..."
+	pool_search.text_changed.connect(func(_value: String)->void:_refresh_pool())
+	enemies.add_child(pool_search)
+	pool_brand=OptionButton.new()
+	pool_brand.fit_to_longest_item=false
+	pool_brand.add_item("All manufacturers")
+	var brands: Array[String]=[]
+	for car in Catalog.all():
+		var brand:=str(car.get("brand",""))
+		if not brand.is_empty() and not brands.has(brand):brands.append(brand)
+	brands.sort()
+	for brand in brands:pool_brand.add_item(brand)
+	enemies.add_child(pool_brand)
+	pool_brand.item_selected.connect(func(_index: int):_refresh_pool())
+	pool_sort=OptionButton.new()
+	for caption in ["Name A–Z","Name Z–A","Power: high to low","Weight: low to high","Price: low to high","Price: high to low"]:pool_sort.add_item(caption)
+	enemies.add_child(pool_sort)
+	pool_sort.item_selected.connect(func(_index: int):_refresh_pool())
+	pool_selected_only=CheckBox.new()
+	pool_selected_only.text="Show selected vehicles only"
+	enemies.add_child(pool_selected_only)
+	pool_selected_only.toggled.connect(func(_enabled: bool):_refresh_pool())
+	pool_list=ItemList.new()
+	pool_list.select_mode=ItemList.SELECT_TOGGLE
+	pool_list.size_flags_vertical=Control.SIZE_EXPAND_FILL
+	pool_list.custom_minimum_size.y=240
+	enemies.add_child(pool_list)
+	pool_list.multi_selected.connect(_pool_selected)
+	pool_actions=HBoxContainer.new();enemies.add_child(pool_actions)
+	e._btn("Select shown",pool_actions,_select_visible_pool)
+	e._btn("Clear pool",pool_actions,_clear_pool)
+	_form_label(enemies,"Click vehicles to toggle selection. Filters never clear the pool. Each new race randomly draws its AI lineup from the selected models.")
 	var career:=_dialog_page(tabs,"Career & Unlocks")
 	var rules:=_form_column(career,260)
 	_form_label(rules,"CAREER PROGRESSION")
@@ -552,7 +589,12 @@ func _update_dialog_type() -> void:
 	dialog_opponents.editable=not solo
 	dialog_formation.disabled=solo
 	pool_list.mouse_filter=Control.MOUSE_FILTER_IGNORE if solo else Control.MOUSE_FILTER_STOP
-	pool_summary.text="Solo time trial — no enemy cars" if solo else ("%d available vehicle models"%selected_pool.size() if not selected_pool.is_empty() else "No pool — opponents copy player car")
+	pool_summary.text="Solo time trial — no enemy cars" if solo else ("%d eligible models  /  %d AI per race"%[selected_pool.size(),int(dialog_opponents.value)] if not selected_pool.is_empty() else "Empty pool — opponents copy player car")
+	pool_search.editable=not solo
+	pool_brand.disabled=solo
+	pool_sort.disabled=solo
+	pool_selected_only.disabled=solo
+	for action in pool_actions.get_children():action.disabled=solo
 	_update_online_rewards()
 
 func _update_online_rewards() -> void:
@@ -644,6 +686,9 @@ func open_for(e,id: String) -> void:
 	selected_pool.clear()
 	for vehicle_id in race.get("opponent_pool",[]):
 		selected_pool.append(str(vehicle_id))
+	pool_brand.select(0)
+	pool_sort.select(0)
+	pool_selected_only.set_pressed_no_signal(false)
 	pool_search.clear()
 	dialog_message.text=""
 	_refresh_pool()
@@ -656,8 +701,12 @@ func _refresh_pool() -> void:
 	pool_syncing=true
 	pool_list.clear()
 	var query:=pool_search.text.to_lower().strip_edges()
-	for vehicle in Catalog.all():
+	var vehicles:=Catalog.all().duplicate()
+	vehicles.sort_custom(_pool_less)
+	for vehicle in vehicles:
 		var id:=str(vehicle.get("id",""))
+		if pool_brand.selected>0 and str(vehicle.get("brand",""))!=pool_brand.get_item_text(pool_brand.selected):continue
+		if pool_selected_only.button_pressed and not selected_pool.has(id):continue
 		var label_text:=str(vehicle.get("display_name",id))
 		if not query.is_empty() and not (label_text+" "+id).to_lower().contains(query):
 			continue
@@ -668,11 +717,27 @@ func _refresh_pool() -> void:
 	pool_syncing=false
 	_update_dialog_type()
 
+func _pool_less(a: Dictionary,b: Dictionary) -> bool:
+	var an:=str(a.get("display_name",a.id)).to_lower()
+	var bn:=str(b.get("display_name",b.id)).to_lower()
+	var key: String=""
+	match pool_sort.selected:
+		1:return an>bn
+		2:key="power_kw"
+		3:key="mass_kg"
+		4,5:key="price_usd"
+	if not key.is_empty():
+		var av:=float(a.get(key,0))
+		var bv:=float(b.get(key,0))
+		if av!=bv:return av>bv if pool_sort.selected in [2,5] else av<bv
+	return an<bn
+
 func _pool_selected(index: int,is_selected: bool) -> void:
-	if pool_syncing:return
+	if pool_syncing or str(dialog_type.get_selected_metadata())=="time_trial":return
 	var id:=str(pool_list.get_item_metadata(index))
 	if is_selected and not selected_pool.has(id):selected_pool.append(id)
 	elif not is_selected:selected_pool.erase(id)
+	if pool_selected_only.button_pressed:_refresh_pool.call_deferred()
 	_update_dialog_type()
 
 func _select_visible_pool() -> void:
@@ -683,6 +748,7 @@ func _select_visible_pool() -> void:
 	_refresh_pool()
 
 func _clear_pool() -> void:
+	if str(dialog_type.get_selected_metadata())=="time_trial":return
 	selected_pool.clear()
 	_refresh_pool()
 
