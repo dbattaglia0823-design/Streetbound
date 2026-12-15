@@ -43,6 +43,14 @@ func _run() -> void:
 	sprint["multiplayer_reward_player_xp"]=2600
 	sprint["multiplayer_reward_car_xp"]=1300
 	sprint["multiplayer_reward_part_chance"]=45
+	var catalog=preload("res://scripts/vehicle/player_vehicle_catalog.gd")
+	var rules=preload("res://scripts/world/authored_event_rules.gd")
+	var s_ids: Array[String]=catalog.ids_in_class("S")
+	var class_race: Dictionary=sprint.duplicate(true)
+	class_race["required_vehicle_ids"]=s_ids
+	var class_record: Dictionary=Race.authored_event_spec(class_race,nav)
+	check("online_authored_race_preserves_class_selected_vehicle_ids",not s_ids.is_empty() and class_record.get("reward_settings",{}).get("required_vehicle_ids",[])==s_ids)
+	check("shared_race_model_eligibility_accepts_members_rejects_nonmembers",not s_ids.is_empty() and rules.vehicle_allowed(class_race,s_ids[0]) and not rules.vehicle_allowed(class_race,"acura-integra") and not rules.vehicle_allowed(class_race,"unknown-car") and rules.vehicle_allowed({},"acura-integra"))
 	var record: Dictionary = Race.authored_event_spec(sprint,nav)
 	check("custom_sprint_has_world_route_and_gate_sequence",record.get("kind","")=="street" and
 		record.get("length",0.0) >= 500.0 and record.get("gates",[]).size() >= 8)

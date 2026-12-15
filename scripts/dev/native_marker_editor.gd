@@ -42,6 +42,7 @@ var stock_button: Button
 var stock_dialog: ConfirmationDialog
 var stock_search: LineEdit
 var stock_sort: OptionButton
+var stock_class: OptionButton
 var stock_list: ItemList
 var stock_count: Label
 var stock_ids: Dictionary={}
@@ -162,6 +163,8 @@ func _build_stock(e) -> void:
 	_text_label(panel,"Select vehicles from the full playable catalog. Ctrl-click to add or remove entries.")
 	stock_search=LineEdit.new();stock_search.placeholder_text="Search vehicle name or model ID";panel.add_child(stock_search)
 	stock_search.text_changed.connect(func(_text: String):_refresh_stock_list())
+	stock_class=Catalog.Classes.filter_option();panel.add_child(stock_class)
+	stock_class.item_selected.connect(func(_index: int):_refresh_stock_list())
 	stock_sort=OptionButton.new()
 	stock_sort.name="StockSort"
 	for option in ["A-Z", "Z-A", "Price High", "Price Low"]:stock_sort.add_item(option)
@@ -176,6 +179,13 @@ func _build_stock(e) -> void:
 		for i in stock_list.item_count:stock_ids.erase(str(stock_list.get_item_metadata(i)))
 		_refresh_stock_list())
 	e._btn("Clear stock",buttons,func():stock_ids.clear();_refresh_stock_list())
+	var class_actions:=HBoxContainer.new();panel.add_child(class_actions)
+	e._btn("Add class",class_actions,func():
+		for id in Catalog.ids_in_class(str(stock_class.get_selected_metadata())):stock_ids[id]=true
+		_refresh_stock_list())
+	e._btn("Remove class",class_actions,func():
+		for id in Catalog.ids_in_class(str(stock_class.get_selected_metadata())):stock_ids.erase(id)
+		_refresh_stock_list())
 	stock_list=ItemList.new();stock_list.select_mode=ItemList.SELECT_MULTI
 	stock_list.size_flags_vertical=Control.SIZE_EXPAND_FILL
 	panel.add_child(stock_list)
@@ -211,10 +221,11 @@ func _refresh_stock_list() -> void:
 	stock_list.clear()
 	var query:=stock_search.text.strip_edges().to_lower()
 	for car in sorted_stock(Catalog.all(),stock_sort.selected):
+		if not Catalog.Classes.matches(car,stock_class):continue
 		var id:=str(car.id)
 		var caption:=str(car.get("display_name",id))
 		if not query.is_empty() and query not in (caption+" "+id).to_lower():continue
-		stock_list.add_item("%s  |  $%s"%[caption,str(car.get("price_usd",0))])
+		stock_list.add_item("%s  |  $%s"%[Catalog.Classes.caption(car),str(car.get("price_usd",0))])
 		stock_list.set_item_metadata(stock_list.item_count-1,id)
 		if stock_ids.has(id):stock_list.select(stock_list.item_count-1,false)
 	stock_count.text="%d vehicles selected"%stock_ids.size()

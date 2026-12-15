@@ -105,3 +105,12 @@ test('Driver level gates accept 1 through 100 and reject invalid values',()=>{
   }
   for(const level of [0,101,1.5,-1])assert.throws(()=>normalizeWorld({...createWorld(),races:[{...race,required_player_level:level}]}));
 });
+
+test('Full class selections can round-trip all current catalogue cars',()=>{
+  const ids=Array.from({length:256},(_,i)=>`car-${i}`);
+  const full={...configured,opponent_pool:ids,required_vehicle_ids:ids};
+  assert.deepEqual(parseWorld(serializeWorld(normalizeWorld({...createWorld(),races:[full]}))).races,[full]);
+  const oversized=Array.from({length:513},(_,i)=>`car-${i}`);
+  assert.throws(()=>normalizeWorld({...createWorld(),races:[{...full,opponent_pool:oversized}]}));
+  assert.throws(()=>normalizeWorld({...createWorld(),races:[{...full,required_vehicle_ids:oversized}]}));
+});

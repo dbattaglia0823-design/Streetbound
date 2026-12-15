@@ -3,6 +3,7 @@ const ObjectiveLayer=preload("res://scripts/world/objective_road_layer.gd")
 ## Host-authoritative friend drag, circuit and street races. The host stages, times and
 ## validates vehicles; network peers can only request a ready/forfeit action.
 ## No multiplayer awards or client-supplied transforms/results are accepted.
+const EventRules = preload("res://scripts/world/authored_event_rules.gd")
 const Grid = preload("res://scripts/world/race_start_grid.gd")
 const Standings = preload("res://scripts/network/online_race_standings.gd")
 const Rewards = preload("res://scripts/network/online_race_rewards.gd")
@@ -498,6 +499,9 @@ func _on_cancel_pressed() -> void:
 	elif state == "running":
 		_request_forfeit.rpc_id(1, race_id)
 
+func _eligible_model(id: int) -> bool:
+	return EventRules.vehicle_allowed(active_reward_settings,str(session.players.get(id,{}).get("car_id","")))
+
 func _host_offer() -> void:
 	if is_instance_valid(online_world.friend_robbery) and online_world.friend_robbery.call("busy"):
 		return
@@ -507,6 +511,10 @@ func _host_offer() -> void:
 	var chosen := _nearest_available_event(_car_for(1))
 	if chosen.is_empty() or not _configure_event(chosen) or \
 			not _near_start(_car_for(1)):
+		return
+	if not _eligible_model(1):
+		_status = "CURRENT VEHICLE IS NOT ELIGIBLE FOR THIS RACE"
+		_refresh_ui()
 		return
 	race_id += 1
 	state = "lobby"
@@ -523,6 +531,10 @@ func _host_set_ready(id: int, ready: bool) -> void:
 			(ready and not _near_start(_car_for(id))):
 		return
 	if ready:
+		if not _eligible_model(id):
+			_status = "Driver vehicle is not eligible for this race."
+			_publish()
+			return
 		if not entries.has(id) and entries.size() >= session.MAX_PLAYERS:
 			return
 		entries[id] = {"name": str(session.players[id].get("name", "Driver")),
@@ -560,6 +572,11 @@ func _host_start() -> void:
 		if not bool(entries[id].get("ready", false)) or \
 				not _is_connected(int(id)) or not _near_start(_car_for(int(id))):
 			_status = "All racers must be parked at the event start, ready, and connected."
+			_publish()
+			return
+	for id in entries:
+		if not _eligible_model(int(id)):
+			_status = "A driver selected an ineligible vehicle. Change vehicles before starting."
 			_publish()
 			return
 	var ids: Array = entries.keys()
@@ -1028,6 +1045,12 @@ func _on_roster() -> void:
 		for id in entries.keys():
 			if not session.players.has(id) and state == "lobby":
 				entries.erase(id)
+			elif state in ["countdown","running"] and session.players.has(id) and not active_reward_settings.get("required_vehicle_ids",[]).is_empty():
+				if str(session.players[id].get("car_id","")) != str(entries[id].get("car_id","")):
+					if state == "countdown":
+						_host_cancel()
+						return
+					_host_forfeit(int(id),"Vehicle changed during race")
 		_publish()
 
 func _on_peer_suspended(id: int) -> void:
@@ -1123,6 +1146,8 @@ func _refresh_ui() -> void:
 				"\nPark by the race start. Host: NEW FRIEND RACE." + \
 				"\nDrag, circuit or street sprint. " + _session_standings_line() + \
 				"\n" + _reward_preview(nearby_event)
+			if not EventRules.vehicle_allowed(race_events.get(nearby_event,{}).get("reward_settings",{}),str(session.players.get(me,{}).get("car_id",""))):
+				status_label.text += "\nCURRENT VEHICLE IS NOT ELIGIBLE"
 		"lobby":
 			var listed := []
 			for id in entries:

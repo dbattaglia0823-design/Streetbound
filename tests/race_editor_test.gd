@@ -92,6 +92,22 @@ func run() -> void:
 		if str(form.pool_list.get_item_metadata(i))=="acura-integra":
 			form._pool_selected(i,true);acura_found=true;break
 	check("race_pool_search_keeps_selection_across_filters",audi_found and acura_found and form.selected_pool.size()==2)
+	# Whole-class selection ignores the current name search and preserves
+	# individual selections in other bands.
+	var class_catalog=preload("res://scripts/vehicle/player_vehicle_catalog.gd")
+	var s_ids: Array[String]=class_catalog.ids_in_class("S")
+	form.pool_class.select(6)
+	form._change_pool_class(true)
+	check("race_pool_adds_entire_class_with_search_active",s_ids.size()>0 and s_ids.all(func(car_id):return form.selected_pool.has(car_id)))
+	form._change_pool_class(true)
+	check("race_pool_class_is_idempotent",form.selected_pool.size()==s_ids.size()+2)
+	form._change_pool_class(false)
+	check("race_pool_remove_class_preserves_other_models",form.selected_pool.size()==2 and form.selected_pool.has("audi-rs3") and form.selected_pool.has("acura-integra"))
+	form.career_class.select(6)
+	form._change_career_class(true)
+	check("race_player_eligibility_adds_entire_class",form._career_car_ids.size()==s_ids.size() and s_ids.all(func(car_id):return form._career_car_ids.has(car_id)))
+	form._change_career_class(false)
+	check("race_player_eligibility_remove_class",form._career_car_ids.is_empty())
 	var history_before: int=e.authoring.history.size()
 	form._save_dialog(e)
 	var configured: Dictionary=e.authoring.race_at_id(id)

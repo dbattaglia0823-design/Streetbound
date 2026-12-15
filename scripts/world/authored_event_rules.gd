@@ -28,7 +28,7 @@ static func valid_event(race: Dictionary) -> bool:
 		if not id is String or not id.begins_with("race-") or seen.has(id) or id==race.get("id",""):return false
 		seen[id]=true
 	var vehicles: Variant=race.get("required_vehicle_ids",[])
-	if not vehicles is Array or vehicles.size()>128:return false
+	if not vehicles is Array or vehicles.size()>Catalog.Classes.MAX_SELECTION:return false
 	seen.clear()
 	for id in vehicles:
 		if not id is String or seen.has(id) or Catalog.find_by_id(id).is_empty():return false
@@ -60,6 +60,12 @@ static func _walk(id: String,events: Dictionary,marks: Dictionary) -> bool:
 static func event_key(world_id: String,race_id: String) -> String:
 	return world_id+"::"+race_id
 
+## Empty is unrestricted, including legacy races. Non-empty lists use exact
+## canonical vehicle IDs published by the class selection editor.
+static func vehicle_allowed(race: Dictionary, vehicle_id: String) -> bool:
+	var allowed: Variant = race.get("required_vehicle_ids", [])
+	return allowed is Array and (allowed.is_empty() or (allowed.has(vehicle_id) and not Catalog.find_by_id(vehicle_id).is_empty()))
+
 static func lock_reason(race: Dictionary,economy: Object,world_id: String="morrow-coast") -> String:
 	if economy==null:return ""
 	var event_id:=event_key(world_id,str(race.get("id","")))
@@ -71,8 +77,7 @@ static func lock_reason(race: Dictionary,economy: Object,world_id: String="morro
 		return "REQUIRES VEHICLE LEVEL %d"%int(race.required_car_level)
 	if int(race.get("required_underground_rep",0))>0 and int(economy.get("underground_reputation"))<int(race.get("required_underground_rep",0)):
 		return "REQUIRES UNDERGROUND REP %d"%int(race.get("required_underground_rep",0))
-	var allowed: Array=race.get("required_vehicle_ids",[])
-	if not allowed.is_empty() and not allowed.has(str(economy.active_id)):
+	if not vehicle_allowed(race,str(economy.active_id)):
 		return "CURRENT VEHICLE IS NOT ELIGIBLE"
 	for prerequisite in race.get("prerequisite_races",[]):
 		if economy.completed_event_count(event_key(world_id,str(prerequisite)))==0:

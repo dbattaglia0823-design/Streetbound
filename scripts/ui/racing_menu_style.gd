@@ -1,5 +1,6 @@
 extends RefCounted
 ## Shared racing-menu presentation; no changes to navigation or saved settings.
+const Classes = preload("res://scripts/vehicle/vehicle_performance_class.gd")
 const INK := Color("#101318")
 const PANEL := Color("#20262e")
 const EDGE := Color("#48515c")
@@ -169,7 +170,7 @@ static func show_vehicle(widgets: Dictionary,entry: Dictionary,config: VehicleCo
 		var path:=str(entry.get("texture",""))
 		photo.texture=load(path) as Texture2D if ResourceLoader.exists(path,"Texture2D") else null
 		widgets.id=id
-	name_label.text=str(entry.display_name)
+	name_label.text=Classes.caption(entry)
 	var power:=config.engine_power_kw if config!=null else float(entry.power_kw)
 	var torque:=config.engine_torque_nm if config!=null else float(entry.torque_nm)
 	var mass:=config.mass_kg if config!=null else float(entry.mass_kg)

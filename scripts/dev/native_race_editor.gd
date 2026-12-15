@@ -59,6 +59,8 @@ var online_car_xp: SpinBox
 var online_part_chance: SpinBox
 var online_preview: Label
 var pool_search: LineEdit
+var pool_class: OptionButton
+var career_class: OptionButton
 var pool_list: ItemList
 var pool_summary: Label
 var dialog_message: Label
@@ -436,6 +438,8 @@ func _build_dialog(e) -> void:
 	pool_search.placeholder_text="Search the live vehicle catalog..."
 	pool_search.text_changed.connect(func(_value: String)->void:_refresh_pool())
 	enemies.add_child(pool_search)
+	pool_class=Catalog.Classes.filter_option();enemies.add_child(pool_class)
+	pool_class.item_selected.connect(func(_index: int):_refresh_pool())
 	pool_list=ItemList.new()
 	pool_list.select_mode=ItemList.SELECT_MULTI
 	pool_list.size_flags_vertical=Control.SIZE_EXPAND_FILL
@@ -445,6 +449,9 @@ func _build_dialog(e) -> void:
 	var pool_actions:=HBoxContainer.new();enemies.add_child(pool_actions)
 	e._btn("All shown",pool_actions,_select_visible_pool)
 	e._btn("Clear pool",pool_actions,_clear_pool)
+	var class_actions:=HBoxContainer.new();enemies.add_child(class_actions)
+	e._btn("Add class",class_actions,_change_pool_class.bind(true))
+	e._btn("Remove class",class_actions,_change_pool_class.bind(false))
 	pool_summary=_form_label(enemies,"No models selected — match the player's car")
 	var pool_hint:=_form_label(enemies,"Ctrl-click to add/remove models. Enemy vehicles are drawn from this pool each race; their stats and artwork use the current car catalog.")
 	pool_hint.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
@@ -484,6 +491,12 @@ func _build_dialog(e) -> void:
 		elif not chosen:_career_race_ids.erase(id))
 	locks.add_child(career_prerequisites)
 	_form_label(locks,"ELIGIBLE PLAYER VEHICLES (none = all owned cars)")
+	career_class=Catalog.Classes.filter_option();locks.add_child(career_class)
+	career_class.item_selected.connect(func(_index: int):_refresh_career_cars())
+	var eligible_actions:=HBoxContainer.new();locks.add_child(eligible_actions)
+	e._btn("Add class",eligible_actions,_change_career_class.bind(true))
+	e._btn("Remove class",eligible_actions,_change_career_class.bind(false))
+	e._btn("Clear",eligible_actions,func():_career_car_ids.clear();_refresh_career_cars())
 	career_require_cars=ItemList.new()
 	career_require_cars.select_mode=ItemList.SELECT_MULTI
 	career_require_cars.custom_minimum_size.y=150
@@ -635,15 +648,12 @@ func open_for(e,id: String) -> void:
 		var index:=career_prerequisites.item_count-1
 		career_prerequisites.set_item_metadata(index,str(other.id))
 		if _career_race_ids.has(str(other.id)):career_prerequisites.select(index,false)
-	career_require_cars.clear()
-	for car in Catalog.all():
-		career_require_cars.add_item(str(car.get("display_name",car.id)))
-		var index:=career_require_cars.item_count-1
-		career_require_cars.set_item_metadata(index,str(car.id))
-		if _career_car_ids.has(str(car.id)):career_require_cars.select(index,false)
+	career_class.select(0)
+	_refresh_career_cars()
 	selected_pool.clear()
 	for vehicle_id in race.get("opponent_pool",[]):
 		selected_pool.append(str(vehicle_id))
+	pool_class.select(0)
 	pool_search.clear()
 	dialog_message.text=""
 	_refresh_pool()
@@ -656,17 +666,47 @@ func _refresh_pool() -> void:
 	pool_syncing=true
 	pool_list.clear()
 	var query:=pool_search.text.to_lower().strip_edges()
-	for vehicle in Catalog.all():
+	for vehicle in Catalog.by_class():
+		if not Catalog.Classes.matches(vehicle,pool_class):continue
 		var id:=str(vehicle.get("id",""))
 		var label_text:=str(vehicle.get("display_name",id))
 		if not query.is_empty() and not (label_text+" "+id).to_lower().contains(query):
 			continue
-		pool_list.add_item(label_text)
+		pool_list.add_item(Catalog.Classes.caption(vehicle))
 		var index:=pool_list.item_count-1
 		pool_list.set_item_metadata(index,id)
 		if selected_pool.has(id):pool_list.select(index,false)
 	pool_syncing=false
 	_update_dialog_type()
+
+func _refresh_career_cars() -> void:
+	if not is_instance_valid(career_require_cars):return
+	career_require_cars.clear()
+	for car in Catalog.by_class():
+		if not Catalog.Classes.matches(car,career_class):continue
+		career_require_cars.add_item(Catalog.Classes.caption(car))
+		var index:=career_require_cars.item_count-1
+		career_require_cars.set_item_metadata(index,str(car.id))
+		if _career_car_ids.has(str(car.id)):career_require_cars.select(index,false)
+
+func _change_class(ids: Array[String], picker: OptionButton, add: bool) -> void:
+	var band:=str(picker.get_selected_metadata())
+	if band.is_empty():
+		dialog_message.text="Choose a class first (E–S)."
+		return
+	for id in Catalog.ids_in_class(band):
+		if add and not ids.has(id):ids.append(id)
+		elif not add:ids.erase(id)
+	dialog_message.text="Class %s %s — %d models selected."%[band,"added" if add else "removed",ids.size()]
+
+func _change_pool_class(add: bool) -> void:
+	if str(dialog_type.get_selected_metadata())=="time_trial":return
+	_change_class(selected_pool,pool_class,add)
+	_refresh_pool()
+
+func _change_career_class(add: bool) -> void:
+	_change_class(_career_car_ids,career_class,add)
+	_refresh_career_cars()
 
 func _pool_selected(index: int,is_selected: bool) -> void:
 	if pool_syncing:return

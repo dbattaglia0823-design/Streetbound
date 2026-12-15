@@ -6,6 +6,7 @@ const Locator=preload("res://scripts/world/asset_locator.gd")
 const PendingAudio = preload("res://scripts/audio/pending_vehicle_audio.gd")
 # Explicit dependency so Godot cold-start parsing never needs the global class cache.
 const AppearanceProfileScript = preload("res://scripts/vehicle/vehicle_appearance_profile.gd")
+const Classes = preload("res://scripts/vehicle/vehicle_performance_class.gd")
 const CATALOG_PATH := "res://data/player_vehicle_catalog.json"
 const ADDITIONS_PATH := "res://data/player_vehicle_additions.json"
 const PPM := 20.0
@@ -66,8 +67,18 @@ static func all() -> Array[Dictionary]:
 			value["texture"]=resolved
 			value["reference_price_usd"]=int(value.get("price_usd",0))
 			value["price_usd"]=game_price_usd(int(value.reference_price_usd))
+			value["performance_score"] = Classes.score(value)
+			value["performance_class"] = Classes.class_for_score(int(value.performance_score))
 			_vehicles.append(value)
 	return _vehicles
+
+
+static func by_class() -> Array[Dictionary]:
+	return Classes.sorted_roster(all())
+
+
+static func ids_in_class(band: String) -> Array[String]:
+	return Classes.ids_in_class(all(), band)
 
 
 static func find_by_id(id: String) -> Dictionary:

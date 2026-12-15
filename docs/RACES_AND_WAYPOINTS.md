@@ -46,3 +46,31 @@ The mini map is now a 244px map inside a 4px border (252px overall); circular an
 ### Searchable career atlas
 
 The full atlas includes category, status and name filters, plus colored selectable pins for races, contact offers, garages, services, travel and places. Clicking a row or filtered pin uses the real road GPS with the authored road layer; unlocked and completed states derive from career rules, while online authored entries are navigation/local-career previews rather than host admission guarantees. Hover a row for authored rewards, difficulty, heat, price and requirements where applicable. Baked background POI graphics and minimap behavior remain unchanged. Multiple offers sharing one contact may overlap on the map; the individual list rows remain selectable. Added focused atlas filtering tests; CI and visual verification pending.
+
+## Stock vehicle performance classes (E–S)
+
+The shared catalog assigns every playable vehicle a stock performance score:
+0.60 × power in kW/tonne + 0.15 × torque in Nm/tonne + 80 × (tire grip − 1)
++ 5 × (brake force / mass − 8), rounded to the nearest integer (minimum zero).
+Fixed bands are E (<100), D (100–149), C (150–219), B (220–319), A
+(320–449), S (450+). Price, model type, rarity, ownership and installed parts
+do not determine stock class. The 256 stock definitions produce E=13, D=70,
+C=68, B=45, A=37, S=23. This is a stat heuristic, not a measured lap-time ranking.
+
+Native **Edit Race**: choose a Class E–S filter in Possible Enemy Vehicles or
+Eligible Player Vehicles, then **Add class** / **Remove class**. Selection
+includes every current member of that class regardless of text search; individual
+model selection is still available and each ID appears only once. The authoring
+format saves the resulting explicit model IDs, preserving existing maps and
+manual overrides. Existing empty lists retain unrestricted player eligibility
+or the player-model AI fallback. Newly introduced/rebalanced models require
+reapplying a class selection to update a previously authored roster. The
+bounded maximum is 512 IDs per race list across native, Python and browser
+validation. Publish map edits through the ordinary Save to Game workflow.
+
+Garage, dealership, pause car browser and dealership stock editors have class
+filters/badges; established price ordering remains available. Online friend
+races check the published model list on the host at offer, ready and start;
+restricted races reject model changes during staging/running. Stock class does
+not modify physics, economy, traffic, or installed parts. Existing split-screen
+uses the same catalog model; it has no independent authored race queue.
