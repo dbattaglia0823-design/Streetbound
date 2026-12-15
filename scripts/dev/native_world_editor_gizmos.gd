@@ -1069,7 +1069,7 @@ func _draw_hitbox_view() -> void:
 			for wall: Rect2 in HitboxGarage.wall_rects(HitboxGarage.size_of(prop)):
 				_hitbox_rect(center+wall.get_center().rotated(angle)*PPM,wall.size*PPM,angle)
 		else:
-			if BuildingSelection.is_building_kind(kind) and not prop.has("downtown_pilot_style"):
+			if BuildingSelection.uses_collision_fit(kind,str(prop.get("asset_path",""))) and not prop.has("downtown_pilot_style"):
 				var texture:=Art.project_sprite(str(prop.asset_path),prop.get("asset_region",[])) if prop.has("asset_path") else Art.sprite_for_prop(prop)
 				var footprint:=BuildingSelection.selection_rect(texture,size)
 				center+=footprint.get_center().rotated(angle)
