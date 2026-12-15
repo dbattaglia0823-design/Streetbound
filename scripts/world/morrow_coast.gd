@@ -1021,7 +1021,7 @@ func _index_jump(spec: Dictionary) -> void:
 
 
 func jump_at_motion(car: VehicleController2D, previous: Vector2, present: Vector2) -> Dictionary:
-	if _jump_cells.is_empty() or car != vehicle or absf(car.elevation_m) > .01 or car.is_airborne():
+	if _jump_cells.is_empty() or (car != vehicle and not car.is_in_group("race_opponent")) or absf(car.elevation_m) > .01 or car.is_airborne():
 		return {}
 	var reach:=Vector2(RoadJump.footprint_reach(car,Vector2.RIGHT),RoadJump.footprint_reach(car,Vector2.DOWN))*PPM
 	var low:=Vector2i(((previous.min(present)-reach)/(PPM*64.0)).floor())
