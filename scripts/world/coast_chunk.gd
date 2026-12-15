@@ -75,21 +75,10 @@ static func feathered_kind(kind: String) -> bool:
 	return kind in ["grass","meadow","town","forest","mountain","rock","beach","sand","farmland","field","desert","dirt","gravel","highland"]
 
 static func draw_feathered_terrain(canvas: CanvasItem,polygon: PackedVector2Array,color: Color,kind: String,source: PackedVector2Array,origin: Vector2) -> void:
-	var field:=feather_field(source) if feathered_kind(kind) else {}
-	if field.is_empty():
-		canvas.draw_polygon(polygon,PackedColorArray([color]),terrain_uvs(polygon.size(),kind),terrain_texture())
-		return
-	var bounds: Rect2=field.bounds
-	var uvs:=PackedVector2Array()
-	var tag:=float(TERRAIN_TAGS.get(kind,2))
-	var texture: Texture2D=field.texture
-	var size:=texture.get_size()
-	for p in polygon:
-		var uv: Vector2=(p/PPM+origin-bounds.position)/bounds.size
-		# Canvas draw_polygon accepts texture pixel coordinates; normalized
-		# shader UV carries material tag plus the distance-field coordinates.
-		uvs.append(Vector2(tag+uv.x*.45,2.0+uv.y)*size)
-	canvas.draw_polygon(polygon,PackedColorArray([color]),uvs,texture)
+	# Keep the original normalized material UV tags. A separate mask texture
+	# encoded into out-of-range UVs is not reliable in the canvas renderer.
+	# Until a dedicated material-mask pass is validated, favor visible terrain.
+	canvas.draw_polygon(polygon,PackedColorArray([color]),terrain_uvs(polygon.size(),kind),terrain_texture())
 
 const GarageGeometry = preload("res://scripts/world/garage_geometry.gd")
 const Scenery = preload("res://scripts/world/coast_scenery.gd")
