@@ -916,6 +916,53 @@ func _new_prop_id() -> String:
 			return key
 	return ""
 
+# Editor-local preferences survive switching maps and restarting the game.
+const ASSET_SIZE_DEFAULTS_PATH := "user://streetbound-asset-size-defaults.cfg"
+
+static func asset_size_key(prop: Dictionary) -> String:
+	var path:=str(prop.get("assetPath",""))
+	if not path.is_empty():
+		return "project:"+path
+	var asset:=str(prop.get("assetId",""))
+	if not asset.is_empty():return "asset:"+asset
+	return ""
+
+static func save_asset_size_default(prop: Dictionary, config_path: String=ASSET_SIZE_DEFAULTS_PATH) -> bool:
+	var key:=asset_size_key(prop)
+	if key.is_empty():return false
+	var values: Dictionary={}
+	for field in ["scale","scaleX","scaleY"]:
+		var value:=float(prop.get(field,1.0))
+		if not is_finite(value) or value<.2 or value>5.0:return false
+		values[field]=value
+	var size: Array=prop.get("assetSize",[])
+	if size.size()==2 and not str(prop.get("assetPath","")).is_empty():
+		values["assetSize"]=size.duplicate()
+	var config:=ConfigFile.new()
+	var err:=config.load(config_path)
+	if err!=OK and err!=ERR_FILE_NOT_FOUND:return false
+	config.set_value("sizes",key.sha256_text(),values)
+	return config.save(config_path)==OK
+
+static func apply_asset_size_default(prop: Dictionary, config_path: String=ASSET_SIZE_DEFAULTS_PATH) -> void:
+	var key:=asset_size_key(prop)
+	if key.is_empty():return
+	var config:=ConfigFile.new()
+	if config.load(config_path)!=OK:return
+	var stored: Variant=config.get_value("sizes",key.sha256_text(),{})
+	if not stored is Dictionary:return
+	var candidate:=prop.duplicate(true)
+	for field in ["scale","scaleX","scaleY"]:
+		var value: Variant=stored.get(field,1.0)
+		if not (value is float or value is int) or not is_finite(float(value)) or float(value)<.2 or float(value)>5.0:return
+		candidate[field]=float(value)
+	var size: Variant=stored.get("assetSize",[])
+	if size is Array and size.size()==2 and candidate.has("assetPath"):
+		for axis in 2:
+			if not (size[axis] is float or size[axis] is int) or not is_finite(float(size[axis])) or float(size[axis])<=0.0 or float(size[axis])>100.0:return
+		candidate["assetSize"]=size.duplicate()
+	prop.merge(candidate,true)
+
 func add_prop(art_kind: String, position_m: Vector2) -> String:
 	if not ART.has(art_kind) or not _scenery_point_allowed(position_m) or doc.props.size() >= prop_limit():
 		last_error = "Choose a supported game asset inside Morrow Coast."
@@ -931,6 +978,7 @@ func add_prop(art_kind: String, position_m: Vector2) -> String:
 		"x":position_m.x,"y":position_m.y,"rotation":0.0,
 		"scale":DEFAULT_ASSET_SCALE,"assetId":str(entry.assetId)
 	})
+	apply_asset_size_default(draft.props[-1])
 	return identity if _commit(draft) else ""
 
 
@@ -969,6 +1017,7 @@ func add_project_prop(relative_path: String, art_type: String, position_m: Vecto
 		"assetPath":relative_path,"assetSize":[footprint.x,footprint.y],
 		"assetCollision":"solid" if art_type=="decorative_vehicle" else collision_mode
 	}
+	apply_asset_size_default(prop)
 	draft.props.append(prop)
 	return identity if _commit(draft) else ""
 
