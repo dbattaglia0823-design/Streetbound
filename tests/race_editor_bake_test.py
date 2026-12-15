@@ -3,7 +3,7 @@ import json,shutil,subprocess,sys,tempfile
 from pathlib import Path
 ROOT=Path(__file__).resolve().parents[1]
 sys.path.insert(0,str(ROOT/'tools'))
-from authored_races import authored_races
+from authored_races import authored_races, vehicle_ids
 doc=json.loads((ROOT/'.runtime/race-editor-test/source.json').read_text())
 expected=doc['races'][0]
 with tempfile.TemporaryDirectory(prefix='streetbound-race-') as tmp:
@@ -61,3 +61,10 @@ assert retained['multiplayer_reward_player_xp']==2800000
 assert retained['multiplayer_reward_car_xp']==1600000
 print('RACE EDITOR HIGH-PAYOUT VALIDATION: PASS')
 print('RACE EDITOR VALIDATION: PASS')
+
+# The eligible catalog is independent of the six physical grid slots.
+full=json.loads(json.dumps(doc))
+full['races'][0]['opponent_pool']=sorted(vehicle_ids())
+assert len(full['races'][0]['opponent_pool'])>128
+assert authored_races(full,doc['world']['width'],doc['world']['height'])[0]['opponent_pool']==full['races'][0]['opponent_pool']
+print('RACE EDITOR FULL CATALOG POOL: PASS')
