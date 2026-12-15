@@ -123,6 +123,7 @@ vec3 paved_surface(vec2 at, int kind, vec3 paint) {
 }
 
 void vertex() {
+	terrain_vertex_color=COLOR;
 	world_m = (MODEL_MATRIX * vec4(VERTEX, 0.0, 1.0)).xy / 20.0;
 }
 
