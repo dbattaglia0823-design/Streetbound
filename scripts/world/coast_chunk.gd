@@ -766,7 +766,7 @@ func _build_collisions() -> void:
 			box.size = Vector2(float(prop.size[0]), float(prop.size[1])) * PPM
 			if CollisionFootprint.uses_collision_fit(str(prop.kind),str(prop.get("asset_path",""))) and not prop.has("downtown_pilot_style"):
 				var texture := CollisionArt.project_sprite(str(prop.asset_path),prop.get("asset_region",[])) if prop.has("asset_path") else CollisionArt.sprite_for_prop(prop)
-				var footprint := CollisionFootprint.selection_rect(texture,box.size)
+				var footprint := CollisionFootprint.collision_rect(texture,box.size,str(prop.kind),str(prop.get("asset_path","")))
 				box.size=footprint.size
 				offset=footprint.get_center()
 			collider.shape = box
