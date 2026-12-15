@@ -88,6 +88,15 @@ func run() -> void:
 	check("ambient_traffic_attached_to_morrow_scene",traffic!=null)
 	if traffic!=null:
 		traffic.enabled=false
+		var probe:=CharacterBody2D.new()
+		probe.set_script(load("res://scripts/world/traffic_car.gd"))
+		traffic.add_child(probe)
+		check("traffic_absolute_draw_height_matches_player",not probe.z_as_relative and probe.z_index==main.vehicle.z_index)
+		probe.set_lane_grade(main.ground,0,6.0,true)
+		check("traffic_elevated_draw_height_matches_player_band",probe.z_index==main.vehicle.z_index+16)
+		probe.set_lane_grade(main.ground,0,0.0,false)
+		check("traffic_returns_to_player_draw_height",probe.z_index==main.vehicle.z_index)
+		probe.free()
 		check("live_morrow_has_routes",traffic.network.edges.size()>40,
 			traffic.network.edges.size())
 		check("live_morrow_intersections_linked",traffic.network.connector_count>10,
