@@ -22,6 +22,7 @@ var wallet: Label
 var driver_level: Label
 var finance_panel: PanelContainer
 var search: LineEdit
+var class_filter: OptionButton
 var count_label: Label
 var feedback: Label
 var grid: GridContainer
@@ -133,6 +134,9 @@ func _ready() -> void:
 	RacingStyle.field(search)
 	search.text_changed.connect(_filter)
 	vertical.add_child(search)
+	class_filter=Catalog.Classes.filter_option()
+	vertical.add_child(class_filter)
+	class_filter.item_selected.connect(func(_index: int):_filter(search.text))
 	feedback = Label.new()
 	feedback.name = "PurchaseFeedback"
 	feedback.text = "Select a vehicle to purchase."
@@ -234,7 +238,7 @@ func _show_shop(site: Dictionary) -> void:
 	_active_shop = site
 	heading.text = str(site.name).to_upper()
 	heading.tooltip_text=heading.text
-	tier_label.text="CLASS  /  "+str(site.tier).to_upper()
+	tier_label.text="DEALER TYPE  /  "+str(site.tier).to_upper()
 	feedback.text = "Select a vehicle to purchase."
 	_paused_here = true
 	get_tree().paused = true
@@ -313,7 +317,7 @@ func _add_card(entry: Dictionary) -> void:
 	picture.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	column.add_child(picture)
 	var name := Label.new()
-	name.text = str(entry.display_name)
+	name.text = Catalog.Classes.caption(entry)
 	name.add_theme_font_size_override("font_size",17)
 	name.clip_text = true
 	name.text_overrun_behavior=TextServer.OVERRUN_TRIM_ELLIPSIS
@@ -437,7 +441,7 @@ func _filter(query: String) -> void:
 	var shown := 0
 	for item in cards:
 		var entry: Dictionary = item.entry
-		var matches := needle.is_empty() or needle in str(entry.display_name).to_lower()
+		var matches := Catalog.Classes.matches(entry,class_filter) and (needle.is_empty() or needle in str(entry.display_name).to_lower())
 		(item.panel as Control).visible = matches
 		if matches:
 			shown += 1

@@ -106,7 +106,7 @@ def authored_races(doc,width,height):
             raise ValueError('Underground reputation requires an illegal race')
         for field in ('prerequisite_races','required_vehicle_ids'):
             choices=race.get(field,[])
-            if not isinstance(choices,list) or len(choices)>(16 if field=='prerequisite_races' else 128) or (
+            if not isinstance(choices,list) or len(choices)>(16 if field=='prerequisite_races' else 512) or (
                 any(not isinstance(value,str) for value in choices) or len(choices)!=len(set(choices))):
                 raise ValueError('Invalid '+field)
             if field=='required_vehicle_ids' and any(value not in vehicle_ids() for value in choices):
@@ -118,7 +118,7 @@ def authored_races(doc,width,height):
         for field in ('category','difficulty','repeatable'):
             if field in race:entry[field]=race[field]
         pool=race.get('opponent_pool',[])
-        if not isinstance(pool,list) or len(pool)>128 or any(
+        if not isinstance(pool,list) or len(pool)>512 or any(
             not isinstance(car,str) or car not in vehicle_ids() for car in pool
         ) or len(pool)!=len(set(pool)):
             raise ValueError('Race opponent pool must contain unique IDs from the current vehicle catalog')

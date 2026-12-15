@@ -880,7 +880,7 @@ func _refresh_vehicle_panel() -> void:
 	if is_instance_valid(vehicle_ownership):
 		active_id = str(vehicle_ownership.active_id)
 	var entry: Dictionary = VehicleCatalog.find_by_id(active_id)
-	vehicle_name_label.text = str(entry.get("display_name", "CURRENT VEHICLE"))
+	vehicle_name_label.text = VehicleCatalog.Classes.caption(entry) if not entry.is_empty() else "CURRENT VEHICLE"
 	vehicle_power_label.text = "%.0f HP" % (config.engine_power_kw * 1.341022)
 	vehicle_torque_label.text = "%.0f Nm" % config.engine_torque_nm
 	vehicle_weight_label.text = "%.0f kg" % config.mass_kg

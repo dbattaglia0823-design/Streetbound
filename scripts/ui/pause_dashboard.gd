@@ -56,6 +56,7 @@ var car_filtered: Array[Dictionary] = []
 var car_row_parent: VBoxContainer
 var car_load_more: Button
 var car_search: LineEdit
+var car_class: OptionButton
 var car_scroller: ScrollContainer
 var car_count_label: Label
 # Small, lazily created previews avoid loading all vehicle art on pause.
@@ -513,6 +514,7 @@ func _refresh_car() -> void:
 	car_level.text = "CAR LV %d" % economy.active_car_level() if is_instance_valid(economy) else "FREE DRIVE"
 	car_power.text = "%.0f HP" % (config.engine_power_kw * 1.341022)
 	car_drive.text = ["FWD", "RWD", "AWD"][clampi(int(config.drivetrain), 0, 2)]
+	if not entry.is_empty():car_drive.text += "  /  CLASS " + Catalog.Classes.class_for(entry)
 	car_grip.text = "%.2f μ" % config.tire_grip
 	car_weight.text = "%.0f kg  •  %.0f Nm  •  HEALTH %d" % [config.mass_kg, config.engine_torque_nm, config.max_health_points]
 	var path: String = str(entry.get("texture", ""))
@@ -949,10 +951,15 @@ func _show_cars() -> void:
 	car_search.name = "CarSearch"
 	car_search.placeholder_text = "Search by car or dealership"
 	car_search.position = Vector2(25, 150)
-	car_search.size = Vector2(521, 42)
+	car_search.size = Vector2(365, 42)
 	RacingStyle.field(car_search)
 	car_search.add_theme_font_size_override("font_size", 16)
 	content.add_child(car_search)
+	car_class=Catalog.Classes.filter_option()
+	car_class.position=Vector2(400,150)
+	car_class.size=Vector2(146,42)
+	content.add_child(car_class)
+	car_class.item_selected.connect(func(_index: int):_filter_cars(car_search.text))
 	car_count_label = _label(content, "CarCount", "",
 		Rect2(562, 153, 190, 34), 12, LIME)
 	car_count_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
@@ -1002,7 +1009,7 @@ func _add_car_row(parent: VBoxContainer, entry: Dictionary) -> void:
 	picture.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	picture.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	row.add_child(picture)
-	_label(row, "CarName", str(entry.get("display_name", "Unknown vehicle")),
+	_label(row, "CarName", Catalog.Classes.caption(entry),
 		Rect2(122, 8, 375, 28), 18, WHITE)
 	_label(row, "CarSpecs", "%.0f HP  •  %s  •  %s  •  HEALTH %d" % [
 		float(entry.get("power_kw", 0.0)) * 1.341022,
@@ -1051,8 +1058,8 @@ func _filter_cars(query: String) -> void:
 	car_filtered.clear()
 	for entry in _sorted_cars():
 		var site := _car_dealership_site(entry)
-		if needle.is_empty() or needle in str(entry.get("display_name", "")).to_lower() or \
-				needle in str(site.get("name", "")).to_lower():
+		if Catalog.Classes.matches(entry,car_class) and (needle.is_empty() or needle in str(entry.get("display_name", "")).to_lower() or \
+				needle in str(site.get("name", "")).to_lower()):
 			car_filtered.append(entry)
 	car_count_label.text = "%d / %d CARS" % [car_filtered.size(), Catalog.all().size()]
 	car_scroller.scroll_vertical = 0

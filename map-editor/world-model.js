@@ -309,7 +309,7 @@ export function normalizeWorld(raw){
           throw new TypeError('Race type does not match its route or rivals');
       }
       const pool=r.opponent_pool??[];
-      if(!Array.isArray(pool)||pool.length>128||pool.some(id=>typeof id!=='string'||!idOk(id))||new Set(pool).size!==pool.length)
+      if(!Array.isArray(pool)||pool.length>512||pool.some(id=>typeof id!=='string'||!idOk(id))||new Set(pool).size!==pool.length)
         throw new TypeError('Invalid race opponent vehicle IDs');
       if(r.opponent_pool!==undefined)entry.opponent_pool=[...pool];
       for(const [key,max] of [['reward_cash',1000000],['reward_player_xp',100000],['reward_car_xp',100000]])
@@ -349,7 +349,7 @@ export function normalizeWorld(raw){
       for(const field of ['prerequisite_races','required_vehicle_ids']){
         if(r[field]===undefined)continue;
         const items=r[field];
-        if(!Array.isArray(items)||items.length>(field==='prerequisite_races'?16:128)||
+        if(!Array.isArray(items)||items.length>(field==='prerequisite_races'?16:512)||
           items.some(id=>typeof id!=='string'||!idOk(id))||new Set(items).size!==items.length||
           (field==='prerequisite_races'&&items.includes(r.id)))throw new TypeError('Invalid '+field);
         entry[field]=[...items];

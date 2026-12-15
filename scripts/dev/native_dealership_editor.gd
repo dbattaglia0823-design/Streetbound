@@ -17,6 +17,7 @@ var depth_spin: SpinBox
 var style: OptionButton
 var stock_mode: OptionButton
 var stock_search: LineEdit
+var stock_class: OptionButton
 var stock: ItemList
 var count: Label
 var selected_id := ""
@@ -106,6 +107,11 @@ func build(e) -> void:
 	stock_search.placeholder_text = "Search all cars in the catalog..."
 	stock_search.text_changed.connect(func(_value: String) -> void: _refresh_stock())
 	stock_panel.add_child(stock_search)
+	stock_class=Catalog.Classes.filter_option();stock_panel.add_child(stock_class)
+	stock_class.item_selected.connect(func(_index: int):_refresh_stock())
+	var class_actions:=HBoxContainer.new();stock_panel.add_child(class_actions)
+	e._btn("Add class",class_actions,_change_stock_class.bind(true))
+	e._btn("Remove class",class_actions,_change_stock_class.bind(false))
 	stock = ItemList.new()
 	stock.select_mode = ItemList.SELECT_MULTI
 	stock.size_flags_vertical = Control.SIZE_EXPAND_FILL
@@ -246,18 +252,29 @@ func _refresh_stock() -> void:
 	stock.mouse_filter = Control.MOUSE_FILTER_STOP if manual else Control.MOUSE_FILTER_IGNORE
 	var selected_ids: Array = shop.get("inventory",[]) if manual else []
 	var count_total := 0
-	for car in Catalog.all():
+	for car in Catalog.by_class():
+		if not Catalog.Classes.matches(car,stock_class):continue
 		var id := str(car.get("id",""))
 		var title := str(car.get("display_name",id))
 		if not stock_search.text.is_empty() and stock_search.text.to_lower() not in (title+" "+id).to_lower():
 			continue
-		stock.add_item("%s  |  $%s"%[title,str(car.get("price_usd",0))])
+		stock.add_item("%s  |  $%s"%[Catalog.Classes.caption(car),str(car.get("price_usd",0))])
 		stock.set_item_metadata(stock.item_count-1,id)
 		if id in selected_ids:
 			stock.select(stock.item_count-1,false)
 		count_total += 1
 	count.text=("%d visible models  ·  %d selected"%[count_total,selected_ids.size()]) if manual else 		("%d catalog models; automatic assignment by dealership ID"%count_total)
 	_syncing = false
+
+func _change_stock_class(add: bool) -> void:
+	if _syncing or str(_source().get("inventory_mode","automatic"))!="manual":return
+	var band:=str(stock_class.get_selected_metadata())
+	if band.is_empty():return
+	var ids: Array=_source().get("inventory",[]).duplicate()
+	for id in Catalog.ids_in_class(band):
+		if add and not ids.has(id):ids.append(id)
+		elif not add:ids.erase(id)
+	_save({"inventory":ids})
 
 func _stock_changed(_index: int,_selected_now: bool) -> void:
 	if _syncing:

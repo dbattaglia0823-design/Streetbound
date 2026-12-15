@@ -81,7 +81,7 @@ func refresh() -> void:
 		player_level, "MAX LEVEL" if player_level >= 100 else \
 		"%d XP TO NEXT" % Progress.player_xp_remaining(economy.player_xp)]
 	car_label.text = "%s  /  CAR LV %d/50  /  %s" % [
-		str(entry.get("display_name","CAR")).to_upper(),car_level,
+		(Catalog.Classes.caption(entry) if not entry.is_empty() else "CAR").to_upper(),car_level,
 		"MAX XP" if car_level >= 50 else
 		"%d XP TO NEXT" % Progress.car_xp_remaining(int(economy.car_xp.get(car_id,0)))]
 	player_bar.value = Progress.player_level_progress(economy.player_xp)*100.0

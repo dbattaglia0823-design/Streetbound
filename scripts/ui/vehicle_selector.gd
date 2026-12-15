@@ -18,6 +18,7 @@ var launch_button: Button
 var scroll: ScrollContainer
 var grid: GridContainer
 var search: LineEdit
+var class_filter: OptionButton
 var title_label: Label
 var spotlight: Dictionary={}
 var gallery: HBoxContainer
@@ -95,6 +96,9 @@ func _ready() -> void:
 	RacingStyle.field(search)
 	search.text_changed.connect(_apply_filter)
 	column.add_child(search)
+	class_filter=Catalog.Classes.filter_option()
+	column.add_child(class_filter)
+	class_filter.item_selected.connect(func(_index: int):_apply_filter(search.text))
 	title_label = Label.new()
 	title_label.add_theme_font_size_override("font_size", 13)
 	column.add_child(title_label)
@@ -129,7 +133,7 @@ func _ready() -> void:
 func _ensure_owned_cards() -> void:
 	var available: Array[Dictionary] = []
 	var current_ids: Array[String] = []
-	for entry in Catalog.all():
+	for entry in Catalog.by_class():
 		if is_instance_valid(inventory) and not inventory.owns(str(entry.id)):
 			continue
 		available.append(entry)
@@ -184,7 +188,7 @@ func _create_card(entry: Dictionary) -> void:
 	button.add_child(health_label)
 	var label := Label.new()
 	label.name = "VehicleName"
-	label.text = str(entry.display_name)
+	label.text = Catalog.Classes.caption(entry)
 	label.position = Vector2(12, 151)
 	label.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_WIDE)
 	label.offset_left = 12
@@ -228,7 +232,7 @@ func _apply_filter(query: String) -> void:
 	var visible_count := 0
 	for item in cards:
 		var entry: Dictionary = item.entry
-		var keep := (needle.is_empty() or needle in str(entry.display_name).to_lower()) and \
+		var keep := Catalog.Classes.matches(entry,class_filter) and (needle.is_empty() or needle in str(entry.display_name).to_lower()) and \
 			(not is_instance_valid(inventory) or inventory.owns(str(entry.id)))
 		(item.button as Button).visible = keep
 		if keep:

@@ -679,7 +679,7 @@ func refresh() -> void:
 		last_car_id = str(economy.active_id)
 		_load_car_preview()
 	car_name.text = "%s   /   CAR LV %d" % [
-		str(entry.get("display_name","CAR")).to_upper(),economy.active_car_level()]
+		Catalog.Classes.caption(entry).to_upper(),economy.active_car_level()]
 	header_car_name.text = car_name.text
 	for market_slot in Parts.BLACK_MARKET_SLOTS:
 		var market_button := frame.get_node_or_null("BlackMarket_"+str(market_slot)) as Button
