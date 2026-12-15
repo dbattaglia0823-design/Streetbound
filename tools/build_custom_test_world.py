@@ -330,7 +330,8 @@ def make_archive(doc):
         radius=float(junction["radius"])+max(8, max((roads[i].get("sidewalk_width_m",0)+2 for i in junction["roads"]),default=0))
         for key in cells((x-radius,y-radius,x+radius,y+radius),CHUNK):
             chunks[key]["junctions"].append(i)
-    for t in terrain[:1]+sorted(terrain[1:],key=lambda t:t.get("editor_draw_order",-1)):
+    for source_index in [0]+sorted(range(1,len(terrain)),key=lambda i:terrain[i].get("editor_draw_order",-1)):
+        t=terrain[source_index]
         xs=[p[0] for p in t["points"]]
         ys=[p[1] for p in t["points"]]
         for x in range(max(0,math.floor(min(xs)/CHUNK)),min(math.ceil(width/CHUNK),math.floor(max(xs)/CHUNK)+1)):
