@@ -359,13 +359,17 @@ func _reject_peer(peer_id: int, reason: String) -> void:
 			multiplayer.multiplayer_peer.disconnect_peer(peer_id)
 	)
 
+static func compatible_protocol(version: int) -> bool:
+	return version == PROTOCOL_VERSION
+
+
 @rpc("any_peer", "reliable")
 func _request_admission(version: int, name_value: String, invite_secret: String,
 		resume_token: String, client_world: Dictionary) -> void:
 	if not hosting:
 		return
 	var sender := multiplayer.get_remote_sender_id()
-	if version != PROTOCOL_VERSION:
+	if not compatible_protocol(version):
 		_reject_peer(sender, "Game versions are incompatible.")
 		return
 	if not WorldPublication.same_network_identity(world_identity, client_world):

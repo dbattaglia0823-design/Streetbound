@@ -60,7 +60,11 @@ func run() -> void:
 				points[0].x < points[1].x and points[2].x < points[3].x
 			var uv: Array[Vector2]=[profile.front_left_uv,profile.front_right_uv,profile.rear_left_uv,profile.rear_right_uv]
 			for i in 4:
-				valid = valid and body.grow(2.0).has_point(points[i]) and points[i].distance_to(body.position+body.size*uv[i])<.01
+				# Exact authored UV anchor, followed by the intentional global
+				# visual track inset. Retain the longitudinal coordinate.
+				var expected_hub := body.position+body.size*uv[i]
+				expected_hub.x = body.get_center().x+(expected_hub.x-body.get_center().x)*0.95
+				valid = valid and body.grow(2.0).has_point(points[i]) and points[i].distance_to(expected_hub)<.01
 		if not valid:
 			shape_alerts.append(id + " silhouette=" + str(body.size) +
 				" expected=" + str(expected) + " hubs=" + str(points))

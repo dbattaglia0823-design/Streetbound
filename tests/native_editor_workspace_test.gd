@@ -181,16 +181,30 @@ func run() -> void:
 	if not e.authoring.doc.markers.is_empty():
 		e.source_id=str(e.authoring.doc.markers[0].id);e._refresh_authoring()
 		check("selected_marker_settings_in_inspector",e.inspector_context_fields.is_ancestor_of(e.marker_settings) and e.marker_settings.visible and not e.marker_kind.visible)
-	if not e.authoring.doc.races.is_empty():
-		e.source_id=str(e.authoring.doc.races[0].id);e._refresh_authoring()
+	var temporary_race := false
+	var authored_races: Array = e.authoring.doc.get("races",[])
+	if authored_races.is_empty():
+		e.open_event_browser()
+		check("event_browser_handles_map_without_authored_races",e.event_lists.races.item_count==0)
+		var route: Array[Vector2] = [Vector2(100,100),Vector2(300,100)]
+		var fixture: String = e.authoring.save_race(route,{"name":"Workspace regression race","mode":"sprint","laps":1,"reward_cash":500,"reward_player_xp":200,"reward_car_xp":100,"category":"street","difficulty":"amateur","repeatable":true,"required_player_level":1,"required_car_level":1,"prerequisite_races":[],"required_vehicle_ids":[]})
+		temporary_race = not fixture.is_empty()
+		check("race_fixture_created_in_draft_only",temporary_race)
+		authored_races = e.authoring.doc.get("races",[])
+	if not authored_races.is_empty():
+		e.source_id=str(authored_races[0].id);e._refresh_authoring()
 		check("selected_race_settings_in_inspector_without_duplicate_name",e.inspector_context_fields.is_ancestor_of(e.race_settings) and e.race_settings.visible and not e.inspector_name_fields.visible and not e.add_point_button.visible)
 	e.open_event_browser()
-	check("events_tab_lists_races_and_contracts",e.settings_tabs.current_tab==2 and e.event_lists.races.item_count==e.authoring.doc.races.size() and e.event_lists.contracts.item_count>0)
+	check("events_tab_lists_races_and_contracts",e.settings_tabs.current_tab==2 and e.event_lists.races.item_count==authored_races.size() and e.event_lists.contracts.item_count==preload("res://scripts/dev/native_editor_workspace.gd").event_entries(e.authoring.doc,"contracts").size())
 	if e.event_lists.races.item_count>0:
 		var entry: Dictionary=e.event_lists.races.get_item_metadata(0)
 		var race: Dictionary=e.authoring.race_at_id(str(entry.id))
 		e._event_selected(0,"races")
 		check("event_race_focuses_start",e.source_id==entry.id and e.editor_camera.global_position.is_equal_approx(Vector2(race.points[0].x,race.points[0].y)*e.PPM))
+	if temporary_race:
+		e._undo()
+		e._refresh_event_browser(true)
+		check("temporary_race_undo_restores_empty_browser",e.event_lists.races.item_count==0)
 	e.event_tabs.current_tab=2
 	e._refresh_event_browser(true)
 	var garage_count: int=e.authoring.doc.markers.filter(func(m: Dictionary):return str(m.type)=="garage").size()
