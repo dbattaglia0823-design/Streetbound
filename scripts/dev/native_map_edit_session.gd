@@ -26,7 +26,6 @@ const DEFAULT_ASSET_SCALE := 2.0
 const DEFAULT_VEHICLE_SCENERY_SCALE := 1.0
 const CUSTOM_MAX_ROADS := 360
 const CUSTOM_MAX_PROPS := 8000
-const MAX_DRAG_M := 350.0
 const ART: Dictionary = {
 	"parking":{"type":"parking","assetId":"","size":Vector2(38,28)},
 	"stunt_ramp":{"type":"stunt_ramp","assetId":"","size":Vector2(5,8)},
@@ -880,9 +879,6 @@ func move_road_point(road_id: String, point_index: int, destination_m: Vector2,
 		return false
 	var from := Vector2(float(target.points[point_index].x),
 		float(target.points[point_index].y))
-	if from.distance_to(destination_m) > MAX_DRAG_M:
-		last_error = "Road point moved more than 350m; choose a closer location."
-		return false
 	var draft: Dictionary = doc.duplicate(true)
 	var touching_endpoint: bool = (point_index == 0 or point_index == target.points.size()-1) and not bool(target.get("independentEnds",false))
 	for road in draft.roads:
@@ -1205,9 +1201,6 @@ func move_prop(prop_id: String, destination_m: Vector2, grid_m: float = 1.0,
 	if not _scenery_point_allowed(destination_m):
 		return false
 	var original := Vector2(float(item.x),float(item.y))
-	if original.distance_to(destination_m)>MAX_DRAG_M:
-		last_error = "Asset moved more than 350m; use smaller steps."
-		return false
 	var draft: Dictionary = doc.duplicate(true)
 	for prop in draft.props:
 		if str(prop.id)==prop_id:
@@ -2565,9 +2558,6 @@ func batch_entities(ids: Array[String], delta: Vector2, operation: String) -> Ar
 	var result: Array[String]=[]
 	if ids.is_empty() or not delta.is_finite() or operation not in ["move","duplicate","delete"]:
 		last_error="Invalid group selection or operation."
-		return result
-	if operation=="move" and delta.length()>MAX_DRAG_M:
-		last_error="Group movement is limited to 350 metres per edit."
 		return result
 	var chosen: Dictionary={}
 	for id in ids:chosen[id]=true
