@@ -57,3 +57,11 @@ map used a removed sheet, replace or delete those placed objects before baking.
 Legacy `assets/Buildings` references remain supported while you migrate
 existing maps. Avoid moving those originals until the placed references have
 been updated; this change does not migrate already-saved paths.
+
+## Original Blender landmarks
+
+The **Crown and Chip Casino** is available in Buildings / City Buildings as
+an individual overhead WebP with a 36 × 26 m solid footprint. Place it through
+the normal asset picker and bake the selected map. The editable 3D master,
+generator and exterior preview are in [art-source/casino](../../art-source/casino/README.md);
+they are excluded from Godot imports. No stock map placement is forced.

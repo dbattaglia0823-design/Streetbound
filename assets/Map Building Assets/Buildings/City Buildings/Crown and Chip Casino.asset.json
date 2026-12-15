@@ -1,0 +1,6 @@
+{
+  "name": "Crown and Chip Casino",
+  "type": "building",
+  "collision": "solid",
+  "worldSize": [36, 26]
+}

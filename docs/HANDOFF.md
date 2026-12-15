@@ -1,5 +1,16 @@
 # Streetbound — current development handoff
 
+## Casino landmark artwork — 2026-12-15
+
+Original Crown and Chip Casino Blender exterior, transparent overhead WebP and
+36 × 26 m solid map-asset metadata. Both map builders discover the individual
+asset through the existing catalog; the game uses its shared scenery renderer
+and fitted collision, with no new gameplay or 3D runtime. Existing maps remain
+unchanged until the author places and bakes it. The 8 catalog/bake tests and 6
+browser project-asset tests passed; an isolated Godot 4.7.2 runtime probe loaded
+the image and fitted the collider. Full 4.6.3 CI/live-map checks remain pending.
+See [editable artwork and validation](../art-source/casino/README.md).
+
 ## Gameplay QA — 2026-12-05
 
 Unified runner, bounded HTML/JSON reports, F7 export feedback, deterministic

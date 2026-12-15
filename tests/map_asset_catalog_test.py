@@ -98,6 +98,44 @@ class MapAssetCatalogTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             building_file("Map Building Assets/Sprite Sheets/cargo.png", self.root)
 
+    def test_casino_catalog_and_baked_footprint(self):
+        """The original overhead casino is an ordinary, solid project asset."""
+        from build_custom_test_world import make_archive
+        import math
+
+        root = Path(__file__).resolve().parents[1]
+        relative = "Map Building Assets/Buildings/City Buildings/Crown and Chip Casino.webp"
+        asset = resolve_asset(relative, asset_id(relative), root)
+        self.assertEqual(asset["name"], "Crown and Chip Casino")
+        self.assertEqual(asset["type"], "building")
+        self.assertEqual(asset["collision"], "solid")
+        self.assertEqual(asset["worldSize"], [36, 26])
+        self.assertAlmostEqual(asset["width"] / asset["height"], 36 / 26, places=2)
+        self.assertIn(asset["id"], {entry["id"] for entry in catalog(root)})
+        prop = dict(id="prop-casino-fixture", type=asset["type"], name=asset["name"],
+                    x=500, y=500, scale=1.5, scaleX=1.2, scaleY=.8, rotation=90,
+                    assetId=asset["id"], assetPath=asset["path"],
+                    assetSize=asset["worldSize"], assetCollision=asset["collision"])
+        doc = {
+            "format": "gdt.racing-world", "version": 2, "customMap": True,
+            "name": "Casino asset test", "world": {"width": 1000, "height": 1000,
+                "base": "grass", "seed": 21},
+            "roads": [{"id": "road-0", "name": "Test Street", "roadClass": "city",
+                "surface": "asphalt", "width": 12, "lanes": 2,
+                "points": [{"x": 100, "y": 400}, {"x": 900, "y": 400}]}],
+            "regions": [], "props": [prop], "assets": [], "races": [],
+            "markers": [{"id": "marker-0", "type": "player_spawn",
+                         "x": 250, "y": 400, "rotation": 90}],
+        }
+        before = json.dumps(doc, sort_keys=True)
+        archive = make_archive(doc)
+        self.assertEqual(json.dumps(doc, sort_keys=True), before)
+        baked = next(p for p in archive["props"] if p.get("authoring_id") == prop["id"])
+        self.assertTrue(baked["solid"])
+        self.assertEqual(baked["asset_path"], relative)
+        self.assertEqual(baked["size"], [64.8, 31.2])
+        self.assertAlmostEqual(baked["angle"], math.pi / 2)
+
     def test_shipped_map_library_uses_standalone_art(self):
         root = Path(__file__).resolve().parents[1]
         base = root / 'assets' / 'Map Building Assets'
