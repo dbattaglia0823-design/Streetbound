@@ -583,6 +583,7 @@ func _open_multiplayer_rewards() -> void:
 			return
 
 func _update_dialog_type() -> void:
+	if not is_instance_valid(pool_actions):return
 	var kind:=str(dialog_type.get_selected_metadata())
 	var solo:=kind=="time_trial"
 	dialog_laps.editable=kind=="circuit"
@@ -697,7 +698,7 @@ func open_for(e,id: String) -> void:
 	dialog.popup_centered_clamped(dialog_target_size(e.get_viewport().get_visible_rect().size),0.90)
 
 func _refresh_pool() -> void:
-	if not is_instance_valid(pool_list):return
+	if not is_instance_valid(pool_list) or not is_instance_valid(pool_sort):return
 	pool_syncing=true
 	pool_list.clear()
 	var query:=pool_search.text.to_lower().strip_edges()
