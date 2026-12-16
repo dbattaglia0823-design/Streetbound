@@ -1,5 +1,11 @@
 name: Toolkit runtime art comparison
 on:
+  push:
+    branches: [main]
+    paths:
+      - 'scripts/world/coast_art.gd'
+      - 'tests/toolkit_runtime_art_test.gd'
+      - '.github/workflows/toolkit-runtime-art.yml'
   pull_request:
     paths:
       - 'assets/ToolkitArt/**'
@@ -24,6 +30,8 @@ jobs:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
+      - name: Select the procedural world used by the generated-art test
+        run: cp tests/fixtures/morrow-default.json worlds/active-world.json
       - name: Check pack hashes and persistent identifiers
         run: |
           python3 tests/resource_uid_test.py

@@ -67,6 +67,16 @@ func run() -> void:
 	game.vehicle_ownership.persist_enabled=false
 	if is_instance_valid(game.get("living_world")):game.living_world.persist=false
 	game.vehicle.set_physics_process(false)
+	var canopy_count:=0
+	for prop in world.data.props:
+		if Art.generated_canopy(prop)!=null:
+			canopy_count+=1
+			if canopy_count==1:
+				var saved: Dictionary=prop.duplicate(true)
+				saved["editor_source_id"]="tree-explicit"
+				check("preserve_authored_tree",Art.generated_canopy(saved)==null)
+				check("laurel_uses_shared_resolver",Art.sprite_for_prop(prop)==Art.generated_canopy(prop))
+	check("compiled_canopy_variants",canopy_count>0,canopy_count)
 	var eligible:=0
 	var selected: Dictionary={}
 	for prop in world.data.get("props",[]):

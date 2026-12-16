@@ -126,7 +126,18 @@ static func toolkit_sprite(prop: Dictionary) -> Texture2D:
  if kind=="tree" and ratio>=.8 and ratio<=1.3:return TOOLKIT_TREES[posmod(floori(float(seed_value)/4.0),TOOLKIT_TREES.size())]
  return null
 
+## Existing trunks use a circular collider independent of canopy pixels.
+## Leave assigned artwork, landmarks, shrubs and fitted solids untouched.
+static func generated_canopy(prop: Dictionary) -> Texture2D:
+ if prop.get("kind","")!="tree" or prop.get("asset_kind","tree")!="tree":return null
+ if prop.has("asset_path") or prop.has("authoring_id") or prop.has("editor_source_id") or prop.has("poi") or prop.has("downtown_pilot_style"):return null
+ if posmod(int(prop.get("seed",0)),4)!=1:return null
+ return project_sprite("Map Building Assets/Nature/Breakwater/Bay Laurel.webp")
+
 static func sprite_for_prop(prop: Dictionary) -> Texture2D:
+ if prop.get("kind","")=="tree":
+  var canopy:=generated_canopy(prop)
+  if canopy!=null:return canopy
  var candidate:=toolkit_sprite(prop)
  if candidate!=null:return candidate
  return sprite(str(prop.get("asset_kind",prop.get("kind",""))),int(prop.get("seed",0)))

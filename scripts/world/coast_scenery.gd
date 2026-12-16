@@ -542,6 +542,10 @@ func _draw_prop(prop: Dictionary) -> void:
 	var sprite: Texture2D = Art.sprite_for_prop(prop)
 	if sprite!=null:
 		var tint := Color.WHITE
+		if kind in ["tree","pine","palm"]:
+			# Preserve authored sprites above. Vary neighbouring procedural trees.
+			var growth:=float(posmod(seed_value*17,31))/30.0
+			tint=Color(.83,.91,.88).lerp(Color(1.0,.985,.87),growth)
 		if kind in ["house","building","warehouse"]:
 			tint = Color(1.0,0.98,0.94) if seed_value%2==0 else Color(0.94,0.98,1.0)
 		draw_texture_rect(sprite,Rect2(-size/2,size),false,tint)
