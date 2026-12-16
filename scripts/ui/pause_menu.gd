@@ -55,7 +55,7 @@ var context_title: Label
 var context_copy: Label
 var volume_readout: Label
 var graphics_controls: Dictionary={}
-const GRAPHICS_DEFAULTS: Dictionary={"fps_limit":0,"vsync":true,"minimap_fps":60,"scenery_shadows":true,"world_detail":100,"rain_effects":100,"traffic_density":100,"adaptive_streaming":true,"optimized_ai":true,"performance_overlay":false}
+const GRAPHICS_DEFAULTS: Dictionary={"lighting":100,"particles":100,"vegetation":true,"reflections":true,"grading":true,"camera_fx":true,"fps_limit":0,"vsync":true,"minimap_fps":60,"scenery_shadows":true,"world_detail":100,"rain_effects":100,"traffic_density":100,"adaptive_streaming":true,"optimized_ai":true,"performance_overlay":false}
 var display_mode_label: Label
 var display_mode_select: OptionButton
 var controls_page: Control
@@ -591,7 +591,7 @@ func _build_graphics_page() -> void:
 	graphics_page.add_child(column)
 	var preset:=OptionButton.new()
 	preset.name="PerformancePreset";preset.size_flags_horizontal=Control.SIZE_EXPAND_FILL
-	for label in ["Custom","High quality","Balanced","Performance","144+ FPS (full detail)"]:preset.add_item(label)
+	for label in ["Custom","High","Medium","Low","144+ FPS (full detail)","Ultra"]:preset.add_item(label)
 	preset.item_selected.connect(_select_graphics_preset)
 	_settings_button(preset)
 	column.add_child(preset)
@@ -601,7 +601,9 @@ func _build_graphics_page() -> void:
 	_graphics_option(column,"Ambient traffic density (solo)","traffic_density",[["100%",100],["75%",75],["50%",50],["25%",25]])
 	_graphics_option(column,"Surface detail","world_detail",[["High",100],["Balanced",50],["Basic",0]])
 	_graphics_option(column,"Rain visual density","rain_effects",[["100%",100],["75%",75],["50%",50],["25%",25]])
-	for entry in [["Vertical sync","vsync"],["Scenery shadows","scenery_shadows"],["Adaptive streaming","adaptive_streaming"],["Optimized remote AI scans","optimized_ai"],["Performance overlay (F7)","performance_overlay"]]:
+	_graphics_option(column,"Lighting","lighting",[["Full",100],["Soft",65],["Minimal",25]])
+	_graphics_option(column,"Driving particles","particles",[["Ultra",125],["High",100],["Medium",65],["Low",35]])
+	for entry in [["Reflections","reflections"],["Ground foliage","vegetation"],["Paint and storm effects","grading"],["Camera shake","camera_fx"],["Vertical sync","vsync"],["Scenery shadows","scenery_shadows"],["Adaptive streaming","adaptive_streaming"],["Optimized remote AI scans","optimized_ai"],["Performance overlay (F7)","performance_overlay"]]:
 		var toggle:=CheckButton.new()
 		toggle.text=str(entry[0]);toggle.name=str(entry[1])
 		toggle.toggled.connect(_graphics_toggle.bind(str(entry[1])))
@@ -635,9 +637,12 @@ func _select_graphics_preset(index: int) -> void:
 	if index==0:return
 	var values:=GRAPHICS_DEFAULTS.duplicate()
 	if index==2:
+		values.lighting=65;values.particles=65
 		values.fps_limit=60;values.minimap_fps=60;values.rain_effects=75;values.world_detail=50
 	elif index==3:
+		values.lighting=25;values.particles=35;values.reflections=false;values.grading=false;values.vegetation=false
 		values.fps_limit=60;values.minimap_fps=30;values.rain_effects=50;values.world_detail=0;values.traffic_density=75;values.scenery_shadows=false
+	elif index==5:values.particles=125
 	# Do not silently change the diagnostic overlay or display preference.
 	values.performance_overlay=settings_store.get_setting("performance_overlay")
 	values.vsync=settings_store.get_setting("vsync")
@@ -659,7 +664,16 @@ func _sync_graphics_controls() -> void:
 				if control.get_item_metadata(i)==settings_store.get_setting(key):
 					control.select(i);break
 
+const Finish=preload("res://scripts/visual/motor_finish.gd")
 func _apply_graphics_settings() -> void:
+	Finish.lamp_power=float(settings_store.get_setting("lighting"))*.01
+	Finish.particles=float(settings_store.get_setting("particles"))*.01
+	Finish.reflections=bool(settings_store.get_setting("reflections"))
+	Finish.grading=bool(settings_store.get_setting("grading"))
+	Finish.camera_fx=bool(settings_store.get_setting("camera_fx"))
+	var changed:=Finish.vegetation!=bool(settings_store.get_setting("vegetation"))
+	Finish.vegetation=bool(settings_store.get_setting("vegetation"))
+	RenderingServer.global_shader_parameter_set("motor_finish",1.0 if Finish.grading else 0.0)
 	RenderingServer.global_shader_parameter_set("world_detail",clampf(float(settings_store.get_setting("world_detail"))/100.0,0.0,1.0))
 	Engine.max_fps=clampi(int(settings_store.get_setting("fps_limit")),0,240)
 	if DisplayServer.get_name()!="headless" and not OS.has_feature("web"):
@@ -669,6 +683,9 @@ func _apply_graphics_settings() -> void:
 	if not is_instance_valid(player_vehicle):return
 	var ground: Node=(player_vehicle as VehicleController2D).surface_provider if player_vehicle is VehicleController2D else null
 	if not is_instance_valid(ground):return
+	if changed and ground is MorrowCoast:
+		for chunk in (ground as MorrowCoast).chunks.values():
+			if is_instance_valid(chunk.terrain_canvas):chunk.terrain_canvas.queue_redraw()
 	if ground.has_method("set_scenery_shadows"):
 		ground.call("set_scenery_shadows",bool(settings_store.get_setting("scenery_shadows")))
 		ground.set("adaptive_streaming",bool(settings_store.get_setting("adaptive_streaming")))

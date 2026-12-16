@@ -225,6 +225,7 @@ func _physics_process(dt: float) -> void:
 	_impact_time += dt
 	impact_strength = maxf(0.0, impact_strength - dt * 4.0)
 	var shake := impact_strength * 9.0 + _shift_pulse*.75 + _nitrous_pulse*.34
+	if not preload("res://scripts/visual/motor_finish.gd").camera_fx:shake=0.0
 	offset = Vector2(sin(_impact_time * 73.0), cos(_impact_time * 57.0)) * shake
 	if global_position.distance_to(transform_now.origin) > MAX_FOLLOW_DISTANCE_PX + 1.0:
 		global_position = transform_now.origin

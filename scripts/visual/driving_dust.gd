@@ -1,6 +1,9 @@
 extends Node2D
 ## Bounded tire smoke and surface dust from the car's actual wheel hubs.
 ## Existing TireMarks2D owns the continuous drivable-world rubber trails.
+const Finish=preload("res://scripts/visual/motor_finish.gd")
+var _airborne:=false
+var _pool:Array[Dictionary]=[]
 const MAX_PUFFS := 48
 const ToolkitFX = preload("res://scripts/visual/toolkit_particle_art.gd")
 const Weather = preload("res://scripts/world/weather_conditions.gd")
@@ -76,6 +79,7 @@ func _process(delta: float) -> void:
 		var puff: Dictionary = puffs[i]
 		puff["age"] = float(puff["age"]) + dt
 		if float(puff["age"]) >= float(puff["life"]):
+			_pool.append(puff)
 			puffs.remove_at(i)
 			continue
 		puff["point"] = Vector2(puff["point"]) + Vector2(puff["drift"]) * dt
@@ -89,16 +93,21 @@ func _process(delta: float) -> void:
 		var right := Vector2.RIGHT.rotated(vehicle.rotation)
 		measured_slip = atan2(vehicle.linear_velocity.dot(right),
 			maxf(absf(vehicle.linear_velocity.dot(forward)),1.0))
-	var rain := Weather.rain_at(vehicle.surface_provider)
+	var rain := maxf(Finish.moisture*.72,Weather.rain_at(vehicle.surface_provider,vehicle.global_position)) if vehicle.road_layer>=0 else 0.0
 	var spray := Weather.spray_strength(vehicle.surface,speed,rain)
 	var smoke := tire_smoke_strength(speed, measured_slip,
 		vehicle.wheel_spin, maxf(vehicle.handbrake,vehicle.handbrake_grip_loss), vehicle.surface)
 	# Wet tires throw water rather than endless dry-road burnout smoke.
 	var strength := maxf(smoke * (1.0 - rain * 0.70), spray)
-	if strength < 0.03:
+	var flying:=vehicle.is_airborne()
+	if _airborne and not flying and speed>2.0:
+		_emission=4.0
+		strength=maxf(strength,.58)
+	_airborne=flying
+	if flying or strength < 0.03:
 		_emission = 0.0
 	else:
-		_emission = minf(_emission + dt * strength * 46.0, 5.0)
+		_emission = minf(_emission + dt * strength * 46.0 * Finish.particles, 5.0)
 		while _emission >= 1.0 and puffs.size() < MAX_PUFFS:
 			_emission -= 1.0
 			_spawn_puff(vehicle.surface, rain, spray > 0.04 and _rng.randf() < spray / maxf(strength,0.01))
@@ -113,7 +122,11 @@ func _spawn_puff(surface: String, rain: float = 0.0, water: bool = false) -> voi
 	var kind := "water" if water else "stone" if surface == "GRAVEL" and _rng.randf() < 0.32 else "dust"
 	var drift := vehicle.linear_velocity * VehicleController2D.PIXELS_PER_METER * 0.11
 	drift += Vector2(_rng.randf_range(-25.0, 25.0), _rng.randf_range(-25.0, 25.0))
-	puffs.append({
+	if water:
+		drift+=Vector2(signf((point-vehicle.global_position).rotated(-vehicle.rotation).x)*72,46).rotated(vehicle.rotation)
+	var puff:Dictionary={} if _pool.is_empty() else _pool.pop_back()
+	puff.clear()
+	puff.merge({
 		"point": point,
 		"drift": drift,
 		"age": 0.0,
@@ -125,6 +138,7 @@ func _spawn_puff(surface: String, rain: float = 0.0, water: bool = false) -> voi
 		"kind": kind,
 		"color": Color(.64,.79,.90) if water else dust_color(surface).darkened(rain*.20)
 	})
+	puffs.append(puff)
 
 func _draw() -> void:
 	for puff in puffs:
@@ -137,6 +151,7 @@ func _draw() -> void:
 			if ToolkitFX.enabled:
 				var drift: Vector2 = puff["drift"]
 				var angle := drift.angle()-PI*.5 if drift.length_squared()>.01 else 0.0
+				draw_line(point,point+drift.normalized()*radius*1.6,Color(.84,.91,1.0,fade*.49),1.3,true)
 				ToolkitFX.paint(self,ToolkitFX.SPRAY,point,radius,progress,angle,Color(1.0,1.0,1.0,.75*fade))
 				continue
 			tint.a = 0.40 * fade

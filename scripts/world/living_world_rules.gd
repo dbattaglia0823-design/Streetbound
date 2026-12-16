@@ -39,7 +39,8 @@ static func traffic_factor(seconds: float) -> float:
 static func tint(seconds: float) -> Color:
 	var h:=hour(seconds)
 	var daylight:=smoothstep(5.0,8.0,h)*(1.0-smoothstep(18.0,21.0,h))
-	return Color(.48,.54,.72).lerp(Color.WHITE,daylight)
+	var rim:=maxf(1.0-smoothstep(0.0,2.5,absf(h-6.9)),1.0-smoothstep(0.0,2.6,absf(h-18.9)))
+	return Color(.38,.47,.66).lerp(Color.WHITE,daylight).lerp(Color(1.0,.76,.58),rim*.67)
 
 ## Smooth spatial and temporal weather fronts. Interpolated noise is based
 ## on world coordinates and simulation time, not frame order or real UTC.

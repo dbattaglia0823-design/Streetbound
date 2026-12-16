@@ -1,6 +1,7 @@
 extends Node2D
 ## World-aligned rain, localized lamp glints and a single soft mist sheet.
 ## Cosmetic only: surface/weather grip stays with VehicleController2D.
+const Finish=preload("res://scripts/visual/motor_finish.gd")
 const Weather = preload("res://scripts/world/weather_conditions.gd")
 const Lamps = preload("res://scripts/visual/vehicle_lights.gd")
 const LightBatch = preload("res://scripts/world/environment_light_batch.gd")
@@ -79,6 +80,7 @@ func _clear_weather() -> void:
 	ROAD_MATERIAL.set_shader_parameter("rainfall",0.0)
 
 func _exit_tree() -> void:
+	Finish.sample_world(12.0,0.0,0.0)
 	RenderingServer.global_shader_parameter_set("world_wetness",0.0)
 	ROAD_MATERIAL.set_shader_parameter("surface_wetness",0.0)
 	ROAD_MATERIAL.set_shader_parameter("rainfall",0.0)
@@ -90,7 +92,7 @@ func _surface_at(p: Vector2) -> String:
 
 func _refresh_reflections(focus: Vector2) -> void:
 	reflection_cars.clear()
-	if wetness<=.06:return
+	if wetness<=.06 or not Finish.reflections:return
 	var nearby: Array[Node2D]=[]
 	var seen: Dictionary={}
 	var candidates:=get_tree().get_nodes_in_group("drafting_vehicle")
@@ -132,6 +134,7 @@ func _process(delta: float) -> void:
 	if not is_instance_valid(focus_vehicle):return
 	var focus: Vector2=focus_vehicle.global_position
 	var editor: Node=world.get_parent().get_node_or_null("NativeWorldEditor") if is_instance_valid(world) and world.get_parent()!=null else null
+	if focus_vehicle.road_layer<0:Finish.sample_world(12.0,1.0,0.0)
 	if (is_instance_valid(editor) and bool(editor.get("active"))) or focus_vehicle.road_layer<0:
 		_clear_weather()
 		return
@@ -148,19 +151,24 @@ func _process(delta: float) -> void:
 		fog_amount=clampf(float(_atmosphere.get("fog",0.0)),0.0,.34)
 		var daylight:=world.get_parent().get_node_or_null("WorldDaylight") as CanvasModulate if world.get_parent()!=null else null
 		var darkness:=1.0-daylight.color.get_luminance() if is_instance_valid(daylight) else float(_atmosphere.get("cloud",0.0))*.28
+		var hour:=fposmod(float(world.get_meta("sky_seconds",43200.0)),86400.0)/3600.0
+		Finish.sample_world(hour,darkness,wetness)
 		_light_strength=clampf(.22+darkness*1.4,.22,1.0)
-		RenderingServer.global_shader_parameter_set("world_wetness",wetness)
-		ROAD_MATERIAL.set_shader_parameter("surface_wetness",wetness)
+		RenderingServer.global_shader_parameter_set("world_wetness",wetness if Finish.reflections else 0.0)
+		ROAD_MATERIAL.set_shader_parameter("surface_wetness",wetness if Finish.reflections else 0.0)
 		ROAD_MATERIAL.set_shader_parameter("rainfall",_rain)
-	if wetness<=.01 and _rain<=.01 and fog_amount<=.01:
-		_clear_weather()
+	var dry:=focus_vehicle.surface in ["DIRT","SAND","GRAVEL"] and wetness<.04
+	var storm:=smoothstep(.78,.98,_rain)
+	var pulse:=storm*pow(maxf(0.0,cos(_rain_clock*.57+sin(_rain_clock*.31))),180.0) if Finish.grading else 0.0
+	if wetness<=.01 and _rain<=.01 and fog_amount<=.01 and not dry:
+		if _was_wet:_clear_weather()
 		return
 	_was_wet=true
 	_fog.position=focus
-	_fog.visible=fog_amount>.015
+	_fog.visible=(fog_amount>.015 or dry or storm>.01) and effects_scale>0.0
 	if _fog.visible:
-		_fog_material.set_shader_parameter("fog_amount",fog_amount)
-		_fog_material.set_shader_parameter("fog_tint",Color(.66,.74,.82).lerp(Color(.30,.40,.53),_light_strength*.7))
+		_fog_material.set_shader_parameter("fog_amount",minf(.40,fog_amount+.085*storm+.19*pulse+(.076 if dry else 0.0))*effects_scale)
+		_fog_material.set_shader_parameter("fog_tint",Color(.78,.60,.38) if dry else Color(.66,.74,.82).lerp(Color(.30,.40,.53),_light_strength*.7).lerp(Color(.87,.92,1.0),pulse))
 	if focus.distance_to(_last_focus)>1800.0:
 		drops.clear()
 		_budget=0.0

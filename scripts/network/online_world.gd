@@ -66,6 +66,29 @@ var police_histories: Dictionary = {}
 var police_status: Label
 var police_panel: PanelContainer
 
+# Optional host sky metadata. No economy clock, event scheduling or
+# local rain RNG on clients. The map still owns the grip baseline.
+const Sky=preload("res://scripts/world/living_world_rules.gd")
+var sky_seconds:=Sky.START
+var _sky_light:CanvasModulate
+var _sky_sample:=0.0
+
+static func valid_sky(payload:Variant) -> bool:
+	return payload is Vector2 and payload.is_finite() and payload.x>=0.0 and payload.x<Sky.DAY and payload.y>=0.0 and payload.y<=1.0
+
+func _update_sky(dt:float) -> void:
+	if not world is MorrowCoast:return
+	sky_seconds=fposmod(sky_seconds+dt*Sky.RATE,Sky.DAY)
+	_sky_sample-=dt
+	if _sky_sample>0.0:return
+	_sky_sample=.18
+	if not is_instance_valid(_sky_light):
+		_sky_light=CanvasModulate.new()
+		_sky_light.name="WorldDaylight"
+		world.get_parent().add_child(_sky_light)
+	world.set_meta("sky_seconds",sky_seconds)
+	_sky_light.color=Sky.weather_tint(sky_seconds,(world as MorrowCoast).rain_intensity)
+
 func _ready() -> void:
 	name = "OnlineWorld"
 	online_session.roster_changed.connect(_sync_peers)
@@ -389,6 +412,7 @@ func _garage_reply(accepted: bool,active: bool,point: Vector2,angle: float,seque
 func _physics_process(dt: float) -> void:
 	if not online_session.active:
 		return
+	_update_sky(dt)
 	if online_session.hosting:
 		for id in peer_cars:
 			var car := peer_cars[id] as VehicleController2D
@@ -429,6 +453,7 @@ func _physics_process(dt: float) -> void:
 			states[-3] = _police_snapshot()
 			states[-4] = grades # Host-authored signed road heights; no client authority.
 			states[-5] = contacts # Baked road identity for local guest reconciliation.
+			if world is MorrowCoast:states[-7]=Vector2(sky_seconds,(world as MorrowCoast).rain_intensity)
 			states[-6] = garages # Host-authored garage status, not client cosmetics.
 			for id in online_session.world_ready_peers:
 				if online_session.players.has(id):
@@ -612,6 +637,10 @@ func _receive_states(sequence: int, states: Dictionary) -> void:
 			sequence <= _last_received_sequence:
 		return
 	_last_received_sequence = sequence
+	var sky_payload:Variant=states.get(-7)
+	if world is MorrowCoast and valid_sky(sky_payload):
+		sky_seconds=sky_payload.x
+		(world as MorrowCoast).set_rain_intensity(sky_payload.y)
 	var now_ms := Time.get_ticks_msec()
 	var police_payload: Variant = states.get(-3, {})
 	if police_payload is Dictionary and police_payload.has("vehicles"):

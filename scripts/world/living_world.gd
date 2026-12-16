@@ -203,6 +203,7 @@ func _process(dt: float) -> void:
 func _refresh() -> void:
 	var shared:=_shared()
 	var atmosphere:=atmosphere_at(player.global_position)
+	world.set_meta("sky_seconds",Rules.START if shared else seconds)
 	light.color=Color.WHITE if shared else Rules.weather_tint(seconds,float(atmosphere.cloud))
 	canvas.visible=not shared
 	rest_button.visible=not get_tree().paused and _allowed()

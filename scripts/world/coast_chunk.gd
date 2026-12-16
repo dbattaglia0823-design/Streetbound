@@ -474,6 +474,7 @@ func setup(owner_world: Node2D, index: Vector2i, data: Dictionary) -> void:
 			shadows.prop_list = shadow_props
 			shadows.origin_m = origin_m
 			shadows.z_index = 5
+			sun_shadows=shadows
 			add_child(shadows)
 		if not above_road_props.is_empty():
 			var scenery := Node2D.new()
@@ -586,7 +587,9 @@ func redraw_mountains() -> void:
 
 ## Called once when a cached chunk enters/exits the active play ring,
 ## never per render frame. Dormant collisions keep their shapes for reuse.
+var sun_shadows:Node2D
 func set_environment_night(amount: float, wetness: float=0.0) -> void:
+	if stream_active and is_instance_valid(sun_shadows) and sun_shadows.visible:sun_shadows.call("refresh_sun")
 	if is_instance_valid(environment_lights):environment_lights.call("set_night",amount if stream_active else 0.0,wetness if stream_active else 0.0)
 
 func set_scenery_shadows(enabled: bool) -> void:
@@ -877,7 +880,7 @@ func _draw_terrain() -> void:
 			terrain_canvas.draw_polygon(terrain.points,PackedColorArray([terrain.color]),terrain.uvs,terrain_texture())
 	# Decorative strokes are cached with the chunk draw list, never spawned as
 	# nodes or moved each frame. Roads are painted in the later stages.
-	if render_extent_m==Vector2.ZERO and not miniature_detail:_draw_ground_foliage()
+	if render_extent_m==Vector2.ZERO and not miniature_detail and preload("res://scripts/visual/motor_finish.gd").vegetation:_draw_ground_foliage()
 
 
 func _draw_terrain_band(canvas: Node2D,records: Array) -> void:

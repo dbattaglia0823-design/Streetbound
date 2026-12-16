@@ -139,7 +139,7 @@ func _process(delta: float) -> void:
 	# Blue nitrous exhaust is tied to the real installed/active kit, not
 	# the N key by itself. Keep per-car emission and particle counts fixed.
 	if vehicle.nitrous_active:
-		_nitrous_clock += dt*36.0
+		_nitrous_clock += dt*36.0*preload("res://scripts/visual/motor_finish.gd").particles
 		while _nitrous_clock>=1.0 and particles.size()<MAX_PARTICLES:
 			_nitrous_clock-=1.0
 			_spawn("nitrous")
@@ -153,6 +153,11 @@ func _process(delta: float) -> void:
 
 
 func _draw() -> void:
+	if is_instance_valid(vehicle) and vehicle.nitrous_active and combustion_enabled(vehicle.config):
+		for tip in _tip_contacts():
+			var span:=Vector2(33,66)
+			draw_texture_rect(preload("res://scripts/visual/motor_finish.gd").texture(),Rect2(tip+Vector2(0,13)-span*.5,span),false,Color(.12,.49,1.0,.56))
+			draw_colored_polygon(PackedVector2Array([tip+Vector2(-3,0),tip+Vector2(3,0),tip+Vector2(0,19)]),Color(.69,.92,1,.94))
 	for puff in particles:
 		var age: float=float(puff.age)/maxf(float(puff.life),.001)
 		var fade := pow(1.0-age,1.1)
