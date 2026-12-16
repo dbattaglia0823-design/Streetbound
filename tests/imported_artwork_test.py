@@ -24,12 +24,12 @@ class ImportedArtworkTest(unittest.TestCase):
 
     def test_default_buildings_use_current_png_library(self):
         source = ART.read_text(encoding="utf-8")
-        block = source.split("const BUILDING_ART :=", 1)[1].split("static var textures:", 1)[0]
+        block = source.split("const BUILDING_ART :=", 1)[1].split("const Locator", 1)[0]
         paths = re.findall(r'"([^"]+\.png)"', block)
         self.assertGreater(len(paths), 20)
         for name in paths:
-            self.assertTrue((ROOT / "assets/Buildings" / name).is_file(), name)
-        self.assertIn('return project_sprite("Buildings/"+str(available[index]))', source)
+            self.assertTrue((ROOT / "assets" / name).is_file(), name)
+        self.assertIn('return project_sprite(str(available[index]))', source)
         self.assertNotIn('"building": index = 3', source)
 
 

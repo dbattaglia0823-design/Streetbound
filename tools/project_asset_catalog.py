@@ -195,7 +195,7 @@ def catalog(root=ROOT):
 def resolve_asset(relative, identifier, root=ROOT):
     """Validate a saved ID against actual individual artwork."""
     actual = building_file(relative, root)
-    canonical = actual.relative_to(root / 'assets').as_posix()
+    canonical = actual.relative_to((root / 'assets').resolve()).as_posix()
     if identifier in {asset_id(relative), asset_id(canonical)}:
         width, height = dimensions(actual)
         if not (0 < width <= 16384 and 0 < height <= 16384):

@@ -76,7 +76,7 @@ class MapAssetCatalogTests(unittest.TestCase):
         # A direct path wins even when another file has the same basename.
         duplicate = self.base / "Other" / "Corner Shop.png"
         fake_png(duplicate)
-        self.assertEqual(building_file(relative, self.root), new)
+        self.assertEqual(building_file(relative, self.root), new.resolve())
         with self.assertRaisesRegex(ValueError, "multiple exact filename matches"):
             building_file(old, self.root)
         new.unlink()

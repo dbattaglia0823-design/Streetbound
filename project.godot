@@ -33,11 +33,5 @@ LanDiscovery="*res://scripts/network/lan_discovery.gd"
 
 [shader_globals]
 
-world_detail={
-"type": "float",
-"value": 1.0
-}
-world_wetness={
-"type": "float",
-"value": 0.0
-}
+world_detail={"type": "float", "value": 1.0}
+world_wetness={"type": "float", "value": 0.0}
