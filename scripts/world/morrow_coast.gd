@@ -76,6 +76,7 @@ var bridge_diagnostics: Dictionary={}
 var mountain_diagnostics: Dictionary={}
 var mountain_art_cache: Dictionary={}
 var max_chunk_build_usec := 0
+var slowest_chunk:Dictionary={}
 var stream_build_usec := 0
 var mark_clock := 0.0
 ## 0 = clear, 1 = heavy rain. Optional on any published or Test Drive archive.
@@ -592,6 +593,10 @@ func _build_chunk(index: Vector2i) -> void:
 	instance.set_scenery_shadows(scenery_shadows or editor_render_only)
 	chunk_build_count += 1
 	instance.build_microseconds=Time.get_ticks_usec()-started
+	if instance.build_microseconds>max_chunk_build_usec:
+		slowest_chunk=instance.build_phases.duplicate()
+		slowest_chunk["cell"]=key
+		slowest_chunk["attach_us"]=instance.build_microseconds-int(slowest_chunk.geometry_us)-int(slowest_chunk.collision_us)
 	max_chunk_build_usec = maxi(max_chunk_build_usec,instance.build_microseconds)
 	stream_build_usec += instance.build_microseconds
 	if profile_enabled:

@@ -36,9 +36,11 @@ func _measure_frames(game: Node,label: String,count: int,drive: bool=false) -> D
 		"distance_m":game.vehicle.global_position.distance_to(origin)/20.0,
 		"traffic":world.get_node("AmbientTraffic").agents.size(),
 		"chunk_builds":world.chunk_build_count,"chunk_reuses":world.cached_chunk_reuses,
-		"worst_chunk_ms":float(world.max_chunk_build_usec)/1000.0}
+		"slowest_chunk":world.slowest_chunk,"worst_chunk_ms":float(world.max_chunk_build_usec)/1000.0}
 
 func _run() -> void:
+	report["adapter"]=RenderingServer.get_video_adapter_name()
+	report["viewport"]=str(root.size)
 	report["renderer"]=DisplayServer.get_name()
 	report["physics_hz"]=Engine.physics_ticks_per_second
 	report["target_fps"]=144

@@ -163,6 +163,7 @@ var show_terrain:=true:
 var collider_body: StaticBody2D
 var collision_shape_count := 0
 var setup_complete := false
+var build_phases:Dictionary={}
 var setup_error := ""
 var environment_lights: Node2D
 
@@ -555,6 +556,8 @@ func setup(owner_world: Node2D, index: Vector2i, data: Dictionary) -> void:
 	geometry_overlay.z_index = 45
 	geometry_overlay.visible = bool(world.debug_geometry_enabled)
 	add_child(geometry_overlay)
+	var coll_start:=Time.get_ticks_usec()
+	build_phases["geometry_us"]=coll_start-started
 	if not map_render_only:
 		_build_collisions()
 		_build_excavation_walls()
@@ -562,6 +565,7 @@ func setup(owner_world: Node2D, index: Vector2i, data: Dictionary) -> void:
 		_build_rail_portal_barriers()
 		_build_rail_terminal_barriers()
 	build_microseconds = Time.get_ticks_usec() - started
+	build_phases["collision_us"]=Time.get_ticks_usec()-coll_start
 	setup_complete=true
 
 func update_grade_visibility(layer: int, overhead: int) -> void:
@@ -811,8 +815,12 @@ func _build_collisions() -> void:
 			var box := RectangleShape2D.new()
 			box.size = Vector2(float(prop.size[0]), float(prop.size[1])) * PPM
 			if CollisionFootprint.uses_collision_fit(str(prop.kind),str(prop.get("asset_path",""))) and not prop.has("downtown_pilot_style"):
+				var art_start:=Time.get_ticks_usec()
 				var texture := CollisionArt.project_sprite(str(prop.asset_path),prop.get("asset_region",[])) if prop.has("asset_path") else CollisionArt.sprite_for_prop(prop)
+				var fit_start:=Time.get_ticks_usec()
+				build_phases["textures_us"]=int(build_phases.get("textures_us",0))+fit_start-art_start
 				var footprint := CollisionFootprint.collision_rect(texture,box.size,str(prop.kind),str(prop.get("asset_path","")))
+				build_phases["fit_us"]=int(build_phases.get("fit_us",0))+Time.get_ticks_usec()-fit_start
 				box.size=footprint.size
 				offset=footprint.get_center()
 			collider.shape = box

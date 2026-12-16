@@ -23,6 +23,7 @@ func check(label: String, passed: bool, detail: Variant = "") -> void:
 		failures.append(label)
 
 func run() -> void:
+	check("sky_payload_is_bounded",OnlineWorld.valid_sky(Vector2(1234,.8)) and not OnlineWorld.valid_sky(Vector2(NAN,.7)) and not OnlineWorld.valid_sky(Vector2(-1,.5)) and not OnlineWorld.valid_sky(Vector2(20,1.2)) and not OnlineWorld.valid_sky({}))
 	var world := TestSurface.new()
 	root.add_child(world)
 	var player := VehicleScene.instantiate() as VehicleController2D

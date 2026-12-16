@@ -62,9 +62,11 @@ func run() -> void:
 		camera.zoom=Vector2.ONE*float(v[2])
 		camera.reset_physics_interpolation()
 		world.set_rain_intensity(v[4])
+		world.set_meta("sky_seconds",v[3]*3600.0)
 		sky.color=preload("res://scripts/world/living_world_rules.gd").weather_tint(v[3]*3600.0,v[4])
 		car.rotation=PI*.5+float(v[6])
 		car.surface=v[7]
+		car.longitudinal_speed=v[5]
 		car.linear_velocity=Vector2(v[5],0)
 		car.wheel_spin=.84 if label=="burnout" else 0.0
 		car.nitrous_active=label=="boost"
