@@ -32,6 +32,7 @@ func sync_body_rest_pose() -> void:
 	_body_sprite = get_node_or_null("Sprite") as Sprite2D
 	if is_instance_valid(_body_sprite):
 		_sprite_rest_position = _body_sprite.position
+		_body_sprite.material=preload("res://scripts/visual/motor_finish.gd").enamel()
 		_sprite_rest_rotation = _body_sprite.rotation
 		_sprite_rest_scale = _body_sprite.scale
 	position = Vector2.ZERO

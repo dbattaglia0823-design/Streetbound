@@ -5,7 +5,6 @@ const Rules=preload("res://scripts/world/environment_finishing_rules.gd")
 const Scenery=preload("res://scripts/world/coast_scenery.gd")
 const PPM:=20.0
 const MAX_SOURCES:=72
-static var glow_texture: GradientTexture2D
 static var glow_material: CanvasItemMaterial
 var world: Node2D
 var details: Node2D
@@ -19,14 +18,7 @@ var reflection_sources: Array[Dictionary]=[]
 var reflection_prepared:=false
 
 static func texture() -> GradientTexture2D:
-	if glow_texture==null:
-		var gradient:=Gradient.new()
-		gradient.offsets=PackedFloat32Array([0.0,.18,.50,1.0])
-		gradient.colors=PackedColorArray([Color(1,1,1,.95),Color(1,1,1,.72),Color(1,1,1,.22),Color(1,1,1,0)])
-		glow_texture=GradientTexture2D.new();glow_texture.width=64;glow_texture.height=64
-		glow_texture.gradient=gradient;glow_texture.fill=GradientTexture2D.FILL_RADIAL
-		glow_texture.fill_from=Vector2(.5,.5);glow_texture.fill_to=Vector2(1,.5)
-	return glow_texture
+	return preload("res://scripts/visual/motor_finish.gd").texture()
 
 func _ready() -> void:
 	visible=false
@@ -44,6 +36,8 @@ func _ready() -> void:
 	add_child(reflection_canvas)
 
 func set_night(amount: float, wetness: float=0.0) -> void:
+	amount*=preload("res://scripts/visual/motor_finish.gd").lamp_power
+	if not preload("res://scripts/visual/motor_finish.gd").reflections:wetness=0.0
 	visible=amount>.015
 	if not visible:return
 	if not prepared:

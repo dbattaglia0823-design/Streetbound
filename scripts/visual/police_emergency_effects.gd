@@ -46,6 +46,7 @@ static func _stream() -> AudioStreamWAV:
 	return siren_stream
 
 func _ready() -> void:
+	material=preload("res://scripts/visual/motor_finish.gd").emission()
 	z_index = 4
 	process_priority = 10
 	voice = AudioStreamPlayer2D.new()
@@ -83,6 +84,8 @@ func _draw() -> void:
 			continue
 		var center := Vector2(float(side)*half_width*0.55,roof_y)
 		var tint := Color(0.13,0.35,1.0) if blue_side else Color(1.0,0.08,0.08)
+		var reach:=Vector2(202,161)
+		draw_texture_rect(preload("res://scripts/visual/motor_finish.gd").texture(),Rect2(center+Vector2(side*37,0)-reach*.5,reach),false,Color(tint,.35*preload("res://scripts/visual/motor_finish.gd").lamp_power))
 		draw_circle(center,half_width*1.5,Color(tint,0.13))
 		draw_circle(center,half_width*0.65,Color(tint,0.42))
 		draw_rect(Rect2(center-Vector2(half_width*0.42,2.0),Vector2(half_width*0.84,4.0)),tint)

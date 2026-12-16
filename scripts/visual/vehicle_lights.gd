@@ -49,14 +49,21 @@ func _ready() -> void:
 	if not is_instance_valid(vehicle):
 		vehicle=get_parent() as Node2D
 	z_index=3
-	# Vehicle sprites already include their own lamps. Keep anchor helpers
-	# for compatibility but disable the extra glow and per-frame updates.
+	material=Finish.emission()
 	_refresh()
-	hide()
-	set_process(false)
 
-func _process(_delta: float) -> void:
-	_refresh()
+const Finish=preload("res://scripts/visual/motor_finish.gd")
+var _power:=-1.0
+var _distance_clock:=0.0
+var _culled:=false
+
+func _process(dt: float) -> void:
+	_distance_clock-=dt
+	if _distance_clock<=0.0:
+		_distance_clock=.18
+		_culled=not get_viewport_rect().grow(520).has_point(get_global_transform_with_canvas().origin)
+		visible=not _culled
+	if not _culled:_refresh()
 
 func _refresh() -> void:
 	if not is_instance_valid(vehicle):
@@ -74,10 +81,14 @@ func _refresh() -> void:
 	else:
 		next_brake=bool(vehicle.get("brake_lights_on"))
 		next_reverse=bool(vehicle.get("reverse_lights_on"))
+	var covered:=vehicle is VehicleController2D and (vehicle as VehicleController2D).road_layer<0
+	var power:=snappedf((1.0 if covered else maxf(Finish.night,Finish.moisture*.42))*Finish.lamp_power,.05)
+	if _ready_to_draw and not is_instance_valid(art) and braking==next_brake and reversing==next_reverse and power==_power:return
 	var next_points:=points_for(vehicle)
 	var next_front:=points_for(vehicle,true)
-	if _ready_to_draw and next_brake==braking and next_reverse==reversing and next_points==rear_points and next_front==front_points:
+	if _ready_to_draw and power==_power and next_brake==braking and next_reverse==reversing and next_points==rear_points and next_front==front_points:
 		return
+	_power=power
 	braking=next_brake
 	reversing=next_reverse
 	rear_points=next_points
@@ -85,5 +96,24 @@ func _refresh() -> void:
 	_ready_to_draw=true
 	queue_redraw()
 
+func _bloom(at:Vector2,span:Vector2,tint:Color) -> void:
+	draw_texture_rect(Finish.texture(),Rect2(at-span*.5,span),false,tint)
+
 func _draw() -> void:
-	pass
+	if not _ready_to_draw:return
+	var cold:=Color(.79,.92,1.0)
+	for point in front_points:
+		if _power>.02:
+			var side:=signf(point.x)
+			# Overlapping feathered pools avoid hard cone edges and extra viewports.
+			_bloom(point+Vector2(side*21,-126),Vector2(148,322),Color(cold,.17*_power))
+			_bloom(point+Vector2(side*5,-43),Vector2(59,136),Color(cold,.24*_power))
+			_bloom(point,Vector2(29,21),Color(cold,.52*_power))
+		draw_line(point-Vector2(3,0),point+Vector2(3,0),Color(cold,.14+.75*_power),2.1,true)
+	for point in rear_points:
+		var tint:=cold if reversing else Color(1,.077,.026)
+		var bright:=1.0 if braking or reversing else .22+.22*_power
+		draw_line(point-Vector2(3.6,0),point+Vector2(3.6,0),Color(tint,bright),2.4,true)
+		_bloom(point,Vector2(29,20),Color(tint,bright*.77))
+		if braking or reversing:
+			_bloom(point+Vector2(0,21),Vector2(57,94),Color(tint,.13+.19*_power))

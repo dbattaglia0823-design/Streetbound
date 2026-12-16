@@ -2,6 +2,7 @@ extends Node2D
 ## Cached canvas drawing; only regenerated when size or compound changes.
 @export var tire_size := Vector2(10.0,21.0)
 @export_range(-1,1,2) var side := 1
+var phase:=0
 var tread_style := "street"
 
 func _draw() -> void:
@@ -15,6 +16,9 @@ func _draw() -> void:
 	draw_style_box(rubber,box)
 	var w := tire_size.x
 	var h := tire_size.y
+	var rotor:=Vector2(-float(side)*w*.43,0)
+	draw_line(rotor-Vector2(0,h*.24),rotor+Vector2(0,h*.24),Color("#9a9fa3"),1.6,true)
+	draw_line(rotor,rotor+Vector2(0,h*.14),Color("#ba4828"),1.9,true)
 	var shoulder := float(side)*w*.38
 	draw_line(Vector2(shoulder,-h*.34),Vector2(shoulder,h*.34),Color("#62696c"),.85,true)
 	draw_rect(Rect2(Vector2(-w*.29,-h*.40),Vector2(w*.58,h*.80)),Color("#393e41"))
@@ -22,11 +26,11 @@ func _draw() -> void:
 		# Continuous smooth rubber; no grooves or seams.
 		draw_line(Vector2(-w*.12,-h*.35),Vector2(-w*.12,h*.35),Color("#4b5053"),.7,true)
 		return
-	var groove := Color("#101315")
+	var groove := Color("#101315") if phase<4 else Color("#303437")
 	var edge := Color("#60676a")
 	var count := 5 if tread_style in ["grip","dirt","sand"] else 6
 	for i in count:
-		var y := lerpf(-h*.32,h*.32,float(i)/float(count-1))
+		var y := lerpf(-h*.32,h*.32,(float(i)+float(phase%4)*.25)/float(count))
 		var bend := h*.045
 		match tread_style:
 			"grip":

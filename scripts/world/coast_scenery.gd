@@ -649,7 +649,7 @@ func _draw_prop(prop: Dictionary) -> void:
 				Color(.06,.09,.10,.22),9.0)
 			draw_set_transform(center,float(prop.angle)+angle)
 			draw_texture_rect_region(art.texture,Rect2(-fitted*.5,fitted),
-				Rect2(art.region),Color.WHITE)
+				Rect2(art.region),Color(1,.976,1,1))
 		else:
 			_rounded(Rect2(-size*.5,size),color,9.0)
 		return

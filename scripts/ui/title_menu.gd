@@ -124,6 +124,7 @@ func _build_shell() -> void:
 	weather_art.size=DESIGN_SIZE
 	shell.add_child(weather_art)
 	featured = TextureRect.new()
+	featured.material=preload("res://scripts/visual/motor_finish.gd").enamel(true)
 	featured.name = "FeaturedVehicle"
 	featured.texture = FeaturedCar
 	featured.expand_mode = TextureRect.EXPAND_IGNORE_SIZE

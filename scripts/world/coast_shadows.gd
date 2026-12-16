@@ -1,5 +1,5 @@
 extends Node2D
-## One cached shadow canvas per streamed chunk, consistent northwest light.
+## One cached shadow canvas per streamed chunk, sampled sun direction.
 ## Procedural buildings, trees and gardens cast depth as well as atlas sprites.
 const Art = preload("res://scripts/world/coast_art.gd")
 const Scenery = preload("res://scripts/world/coast_scenery.gd")
@@ -10,7 +10,13 @@ var origin_m := Vector2.ZERO
 func _ready() -> void:
 	texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 
+var _last_sun:=Vector2.ZERO
+func refresh_sun() -> void:
+	if _last_sun.distance_squared_to(preload("res://scripts/visual/motor_finish.gd").sun)>.0025:
+		queue_redraw()
+
 func _draw() -> void:
+	_last_sun=preload("res://scripts/visual/motor_finish.gd").sun
 	for prop in prop_list:
 		if Scenery.editor_hidden.has(Scenery.editor_key(prop)):
 			continue
@@ -30,7 +36,7 @@ func _draw() -> void:
 		var span:=minf(size.x,size.y)
 		var rise:=minf(span*.48,56.0) if vegetation else minf(span*.28,86.0)
 		if kind in ["road_prop","industrial_prop"]:rise=minf(span*.52,31.0)
-		var projection := Vector2(.65,.76)*rise
+		var projection := preload("res://scripts/visual/motor_finish.gd").sun*rise
 		var angle := float(prop.angle)
 		# Keep projected building silhouettes consistent with the custom art.
 		# Otherwise the old workshop atlas casts a mismatched shadow beside

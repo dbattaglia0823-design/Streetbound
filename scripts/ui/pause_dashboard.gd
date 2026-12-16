@@ -207,6 +207,7 @@ func _build_frame() -> void:
 	photo_background.color = Color("#242a31")
 	car.add_child(photo_background)
 	car_image = TextureRect.new()
+	car_image.material=preload("res://scripts/visual/motor_finish.gd").enamel(true)
 	car_image.name = "EquippedCarImage"
 	car_image.position = Vector2(22, 38)
 	car_image.size = Vector2(147, 102)

@@ -31,12 +31,12 @@ func _draw() -> void:
 	var width := capsule.radius*1.2+spread
 	var length := capsule.height*0.56+spread
 	for layer in 3:
-		var fade := (0.075-float(layer)*0.018)/(1.0+height_m*.16)
+		var fade := (0.125-float(layer)*0.031)/(1.0+height_m*.16)
 		if height_m>0.0:fade*=1.35
 		var rx := width+float(2-layer)*5.0
 		var ry := length+float(2-layer)*7.0
 		var outline := PackedVector2Array()
-		var offset := Vector2(6.0,9.0)
+		var offset := preload("res://scripts/visual/motor_finish.gd").sun.rotated(-vehicle.global_rotation)*(10.0+height_m*5.0)
 		for step in 32:
 			var angle := TAU*float(step)/32.0
 			outline.append(offset+Vector2(cos(angle)*rx,sin(angle)*ry))

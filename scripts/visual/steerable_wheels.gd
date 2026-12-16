@@ -226,6 +226,7 @@ func _make_wheel(wheel_name: String, wheel_side: int) -> Node2D:
 	return wheel
 
 
+var tread_cycle:=0.0
 func _process(delta: float) -> void:
 	if not is_instance_valid(vehicle) or not is_instance_valid(front_left):
 		return
@@ -233,6 +234,13 @@ func _process(delta: float) -> void:
 	var dt := minf(delta, 0.05)
 	if dt <= 0.0:
 		return
+	# Quantize tread travel and suppress aliasing at road speed.
+	tread_cycle=fposmod(tread_cycle+vehicle.longitudinal_speed*dt*5.0,1.0)
+	var phase:=floori(tread_cycle*4.0) if absf(vehicle.longitudinal_speed)<7.0 else 4
+	for tire in [front_left,front_right,rear_left,rear_right]:
+		if tire.get("phase")!=phase:
+			tire.set("phase",phase)
+			tire.queue_redraw()
 	# The physical steering angle already includes speed limits, reversing,
 	# self-centering and slip. Visual gain only makes it visible at game zoom.
 	var steering_limit := deg_to_rad(minf(max_visual_steer_degrees,

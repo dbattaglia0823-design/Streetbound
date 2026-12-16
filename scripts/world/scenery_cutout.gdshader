@@ -4,6 +4,9 @@ shader_type canvas_item;
 // service aprons painted #464f52 also receive seamless procedural asphalt
 // grain in world coordinates, without spawning extra nodes or decals.
 varying vec2 world_px;
+varying float parked;
+global uniform vec4 motor_sky;
+global uniform float motor_finish;
 uniform float parking_asphalt_detail : hint_range(0.0, 1.5) = 1.0;
 uniform sampler2D toolkit_asphalt : repeat_enable, filter_linear;
 uniform sampler2D toolkit_concrete : repeat_enable, filter_linear;
@@ -22,10 +25,15 @@ float soft_noise(vec2 p) {
 		mix(hash21(k+vec2(0.0,1.0)),hash21(k+vec2(1.0,1.0)),f.x),f.y);
 }
 void vertex() {
+	parked=float(COLOR.g>.972 && COLOR.g<.98 && COLOR.r>.99 && COLOR.b>.99);
 	world_px = (MODEL_MATRIX * vec4(VERTEX,0.0,1.0)).xy;
 }
 void fragment() {
 	COLOR.a = smoothstep(0.12,0.90,COLOR.a);
+	if(parked>.5){
+		float band=smoothstep(.55,.99,sin(dot(world_px,vec2(.026,.011))));
+		COLOR.rgb+=motor_finish*vec3(.073,.105,.13)*(band*(.68+motor_sky.w)+motor_sky.z*.38);
+	}
 	vec3 asphalt = vec3(70.0,79.0,82.0)/255.0; // #464f52
 	vec3 roadway = vec3(88.0,101.0,108.0)/255.0; // #58656c
 	float paved = max(1.0 - smoothstep(0.012,0.035,distance(COLOR.rgb,asphalt)),

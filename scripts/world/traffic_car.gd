@@ -189,6 +189,7 @@ func _add_sprite() -> void:
 		return
 	var sprite := Sprite2D.new()
 	sprite.name = "VehicleArtwork"
+	sprite.material=preload("res://scripts/visual/motor_finish.gd").enamel()
 	sprite.texture = art.texture
 	sprite.region_enabled = true
 	sprite.region_rect = Rect2(art.region)
