@@ -81,4 +81,6 @@ static func paint(canvas: CanvasItem,path: PackedVector2Array,width: float,stati
 				inner[i-1].lerp(inner[i],b),inner[i-1].lerp(inner[i],a)])
 			for polygon in stripe_polygons(quad):
 				canvas.draw_colored_polygon(polygon,RED if bool(part.red) else WHITE)
-	
+		# Fine continuous concrete lip and contact seam, clipped with the stripes.
+		canvas.draw_polyline(outer,Color(.10,.095,.09,.40),3.0,true)
+		canvas.draw_polyline(inner,Color(.98,.97,.88,.78),2.0,true)

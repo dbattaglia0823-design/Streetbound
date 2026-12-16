@@ -1283,6 +1283,9 @@ func _paint_draft_road_band(order: int, canvas: Node2D) -> void:
 		var line: PackedVector2Array=entry.line
 		var road_width: float=entry.width
 		if str(road.get("roadClass",""))=="railway":continue
+		if zoom_level>=.10:
+			for section in RailClip.parts(line,0.0,entry.rail_gaps):
+				Roads.draw_lane_shading(canvas,section.path,road_width,road)
 		if preload("res://scripts/world/track_kerbs.gd").is_track(road) and str(road.surface) not in ["gravel","dirt","sand"]:
 			for section in RailClip.parts(line,0.0,entry.rail_gaps):
 				preload("res://scripts/world/track_kerbs.gd").paint(canvas,section.path,road_width,float(section.phase))

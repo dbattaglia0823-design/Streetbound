@@ -1,4 +1,5 @@
 shader_type canvas_item;
+#include "res://scripts/world/surface_fields.gdshaderinc"
 // Preserve the illustrated scenery atlas's alpha cleanup. Parking lots and
 // service aprons painted #464f52 also receive seamless procedural asphalt
 // grain in world coordinates, without spawning extra nodes or decals.
@@ -39,7 +40,11 @@ void fragment() {
 		// Preserve classification computed from the base palette above.
 		COLOR.rgb += vec3(detail*fade*toolkit_detail_strength*parking_asphalt_detail);
 	}
-	if (paved > 0.01) {
+	if (max(paved,concrete)>.01) {
+        vec3 fields=material_relief(world_px/20.0);
+        COLOR.rgb=mix(COLOR.rgb,weathered_paving(COLOR.rgb,fields,paved,world_wetness),max(paved,concrete));
+    }
+    if (paved > 0.01) {
 		float broad = soft_noise(world_px * 0.0033);
 		float medium = soft_noise(world_px * 0.027);
 		float fade = 1.0-smoothstep(0.42,1.15,length(fwidth(world_px*.36)));

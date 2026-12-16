@@ -58,10 +58,42 @@ static func shoulder_color(surface: String) -> Color:
 		"SAND":return Color("#b59a65")
 	return Color.TRANSPARENT
 
+## Two indexed rails with shared vertices. Bounded miters keep adjacent faces
+## welded around bends. All distances and alpha falloff use world pixels.
+static func edge_band(canvas: CanvasItem,path: PackedVector2Array,inner: float,outer: float,ink: Color) -> void:
+	if path.size()<2:return
+	var vertices:=PackedVector2Array()
+	var colors:=PackedColorArray()
+	var indices:=PackedInt32Array()
+	for side in [-1.0,1.0]:
+		var a:=Walkways.offset(path,float(side)*inner)
+		var b:=Walkways.offset(path,float(side)*outer)
+		for i in path.size():
+			var start:=vertices.size()
+			vertices.append(a[i])
+			vertices.append(b[i])
+			colors.append(ink)
+			colors.append(Color(ink,0.0))
+			if i>0:
+				indices.append_array(PackedInt32Array([start-2,start-1,start,start,start-1,start+1]))
+	RenderingServer.canvas_item_add_triangle_array(canvas.get_canvas_item(),indices,vertices,colors)
+
+static func draw_lane_shading(canvas: CanvasItem,path: PackedVector2Array,width: float,road: Dictionary) -> void:
+	var kind:=str(road.get("kind",road.get("roadClass","")))
+	var edge:=width*.5
+	if Walkways.is_loose(road):
+		edge_band(canvas,path,edge,edge-minf(20.0,width*.16),Color(.19,.13,.08,.19))
+	elif kind=="alley":
+		edge_band(canvas,path,edge,edge-12.0,Color(.10,.09,.08,.36))
+	elif kind in ["local","arterial","city"] and Walkways.width_px(road)>0.0:
+		edge_band(canvas,path,edge,edge-16.0,Color(.048,.058,.061,.48))
+	elif TrackKerbs.is_track(road):
+		edge_band(canvas,path,edge-TrackKerbs.KERB_WIDTH,edge-TrackKerbs.KERB_WIDTH-11.0,Color(.08,.09,.10,.31))
+
 static func draw_loose_shoulder(canvas: CanvasItem,path: PackedVector2Array,width: float,surface: String) -> void:
 	if path.size()<2:return
 	var color:=shoulder_color(surface)
-	if color.a>0.0:canvas.draw_polyline(path,color,width+LOOSE_SHOULDER_PX*2.0,true)
+	if color.a>0.0:edge_band(canvas,path,width*.5-2.0,width*.5+LOOSE_SHOULDER_PX,color)
 
 static func _junction_material(surface: String,shoulder: bool) -> Color:
 	return shoulder_color(surface) if shoulder else pavement_color(surface)
@@ -577,6 +609,8 @@ func _roads(stage: int, batches: Array[Dictionary]) -> void:
 			# mouth even when the main road path itself remains continuous.
 			for piece in batch.markings:
 				var visible_path: PackedVector2Array = piece.path
+				if not miniature_detail and layer==0 and not open_cut and not urban:
+					draw_lane_shading(self,visible_path,width,r)
 				if urban and walk_width > 0.0 and visible_path.size() >= 2:
 					for side in [-1.0, 1.0]:
 						# Junctions are already removed from visible_path.
@@ -584,9 +618,13 @@ func _roads(stage: int, batches: Array[Dictionary]) -> void:
 						# painted edge line nearest their driveway.
 						for section in Clip.parts(visible_path,
 								float(piece.phase), _dealer_curb_gaps(r, float(side))):
+							if not miniature_detail:
+								var lip:=Walkways.offset(section.path,float(side)*(width*.5-2.5))
+								draw_polyline(lip,Color(.045,.055,.06,.40),7.5,true)
 							draw_polyline(Walkways.offset(section.path,
 								float(side) * (width * 0.5 + 1.5)),
 								Color("c8c5b9"), 4.0, true)
+							if not bool(r.get("markings",true)):continue
 							draw_polyline(_offset(section.path,
 								float(side) * (width * .5 - 7.0)),
 								PAINT_WHITE, 3.0 if r.kind=="arterial" else 2.4, true)
@@ -786,7 +824,11 @@ static func junction_draw_z(junction: Dictionary,roads: Dictionary) -> int:
 	return z
 
 func _draw() -> void:
-	if render_stage==6:_junction_sidewalk_foundations()
+	# Raised foundations belong under their approach surfaces. Their final
+	# junction pass must never stamp a sidewalk over the finished lane.
+	if render_stage==7:
+		_junction_sidewalk_foundations()
+		return
 	if render_stage==5:
 		_draw_alley_access()
 		return
@@ -888,6 +930,8 @@ func _draw() -> void:
 		for curve in j.curbs:
 			var path := PackedVector2Array()
 			for p in curve: path.append(point(p))
+			if path.size()<2:continue
+			if not miniature_detail:draw_polyline(path,Color(.045,.055,.06,.36),11.0,true)
 			draw_polyline(path,Color("c6c3b8"),4.0,true)
 		JunctionFurniture.draw_junction(self,j,origin_m,PPM,world.data.roads)
 		for arm in j.approaches:

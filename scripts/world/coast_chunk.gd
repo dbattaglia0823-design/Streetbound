@@ -297,6 +297,16 @@ func setup(owner_world: Node2D, index: Vector2i, data: Dictionary) -> void:
 				else:
 					deck_art.append(roads)
 			add_child(roads)
+		for junction_z in raised_junctions:
+			var foundation:=Node2D.new()
+			foundation.set_script(Roads)
+			foundation.world=world
+			foundation.origin_m=origin_m
+			foundation.junction_list.assign(raised_junctions[junction_z])
+			foundation.render_stage=7
+			foundation.miniature_detail=miniature_detail
+			foundation.z_index=int(junction_z)
+			add_child(foundation)
 		for order in ordered_roads:
 			var ordered:=Node2D.new()
 			ordered.name="RoadDrawOrder_%s"%str(order)

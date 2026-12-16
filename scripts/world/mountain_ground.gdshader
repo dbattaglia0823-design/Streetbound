@@ -1,4 +1,5 @@
 shader_type canvas_item;
+#include "res://scripts/world/surface_fields.gdshaderinc"
 uniform bool terrain_cut_enabled = false;
 uniform bool authored_height_enabled = false;
 uniform sampler2D authored_height : filter_linear, repeat_disable;

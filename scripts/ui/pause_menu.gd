@@ -55,7 +55,7 @@ var context_title: Label
 var context_copy: Label
 var volume_readout: Label
 var graphics_controls: Dictionary={}
-const GRAPHICS_DEFAULTS: Dictionary={"fps_limit":0,"vsync":true,"minimap_fps":60,"scenery_shadows":true,"rain_effects":100,"traffic_density":100,"adaptive_streaming":true,"optimized_ai":true,"performance_overlay":false}
+const GRAPHICS_DEFAULTS: Dictionary={"fps_limit":0,"vsync":true,"minimap_fps":60,"scenery_shadows":true,"world_detail":100,"rain_effects":100,"traffic_density":100,"adaptive_streaming":true,"optimized_ai":true,"performance_overlay":false}
 var display_mode_label: Label
 var display_mode_select: OptionButton
 var controls_page: Control
@@ -599,6 +599,7 @@ func _build_graphics_page() -> void:
 	_graphics_option(column,"Frame rate limit","fps_limit",[["Unlimited",0],["30 FPS",30],["60 FPS",60],["120 FPS",120],["144 FPS",144],["240 FPS",240]])
 	_graphics_option(column,"Minimap refresh","minimap_fps",[["Every frame",0],["60 FPS",60],["30 FPS",30]])
 	_graphics_option(column,"Ambient traffic density (solo)","traffic_density",[["100%",100],["75%",75],["50%",50],["25%",25]])
+	_graphics_option(column,"Surface detail","world_detail",[["High",100],["Balanced",50],["Basic",0]])
 	_graphics_option(column,"Rain visual density","rain_effects",[["100%",100],["75%",75],["50%",50],["25%",25]])
 	for entry in [["Vertical sync","vsync"],["Scenery shadows","scenery_shadows"],["Adaptive streaming","adaptive_streaming"],["Optimized remote AI scans","optimized_ai"],["Performance overlay (F7)","performance_overlay"]]:
 		var toggle:=CheckButton.new()
@@ -634,9 +635,9 @@ func _select_graphics_preset(index: int) -> void:
 	if index==0:return
 	var values:=GRAPHICS_DEFAULTS.duplicate()
 	if index==2:
-		values.fps_limit=60;values.minimap_fps=60;values.rain_effects=75
+		values.fps_limit=60;values.minimap_fps=60;values.rain_effects=75;values.world_detail=50
 	elif index==3:
-		values.fps_limit=60;values.minimap_fps=30;values.rain_effects=50;values.traffic_density=75;values.scenery_shadows=false
+		values.fps_limit=60;values.minimap_fps=30;values.rain_effects=50;values.world_detail=0;values.traffic_density=75;values.scenery_shadows=false
 	# Do not silently change the diagnostic overlay or display preference.
 	values.performance_overlay=settings_store.get_setting("performance_overlay")
 	values.vsync=settings_store.get_setting("vsync")
@@ -659,6 +660,7 @@ func _sync_graphics_controls() -> void:
 					control.select(i);break
 
 func _apply_graphics_settings() -> void:
+	RenderingServer.global_shader_parameter_set("world_detail",clampf(float(settings_store.get_setting("world_detail"))/100.0,0.0,1.0))
 	Engine.max_fps=clampi(int(settings_store.get_setting("fps_limit")),0,240)
 	if DisplayServer.get_name()!="headless" and not OS.has_feature("web"):
 		DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_ENABLED if bool(settings_store.get_setting("vsync")) else DisplayServer.VSYNC_DISABLED)

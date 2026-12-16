@@ -1,4 +1,5 @@
 shader_type canvas_item;
+#include "res://scripts/world/surface_fields.gdshaderinc"
 varying vec2 world_pixel;
 // Shared bounded tile detail; no decals or additional canvas nodes.
 uniform float surface_wetness : hint_range(0.0, 1.0) = 0.0;
@@ -121,7 +122,21 @@ void fragment() {
 	}
 	}
 	COLOR.rgb += vec3(toolkit_delta);
-	// Film and irregular standing water on road material only. Paint is
+	if (max(paved,concrete)>.01 && world_detail>.0) {
+        vec3 relief=material_relief(world_pixel/20.0);
+        vec3 finish=weathered_paving(COLOR.rgb,relief,paved,0.0);
+        // Cool, dense bitumen and warm, chalky concrete. Paint is a separate pass.
+        finish-=vec3(.047,.056,.055)*paved;
+        finish-=vec3(.052,.054,.047)*concrete;
+        COLOR.rgb=mix(COLOR.rgb,finish,clamp(max(paved,concrete)*road_detail,0.0,1.0));
+    }
+    if (loose_mask>.01) {
+        vec3 chips=material_relief(world_pixel/20.0);
+        COLOR.rgb+=vec3(chips.b)*(.055*dirt+.033*sand+.16*gravel)*road_detail;
+        float shoulder=max(gravel_edge,max(dirt_edge,sand_edge));
+        COLOR.a*=1.0-shoulder*clamp(.15+chips.b*.65,.0,.52);
+    }
+    // Film and irregular standing water on road material only. Paint is
 	// intentionally left readable. No screen copy or extra render pass.
 	float wet_mask=max(max(paved,concrete),max(sand*.18,max(gravel*.25,dirt*.38)));
 	if (surface_wetness>.005 && wet_mask>.005) {

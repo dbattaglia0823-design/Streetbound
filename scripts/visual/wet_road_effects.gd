@@ -74,10 +74,12 @@ func _clear_weather() -> void:
 	_sample_clock=1.0
 	_reflection_clock=1.0
 	if is_instance_valid(_fog):_fog.hide()
+	RenderingServer.global_shader_parameter_set("world_wetness",0.0)
 	ROAD_MATERIAL.set_shader_parameter("surface_wetness",0.0)
 	ROAD_MATERIAL.set_shader_parameter("rainfall",0.0)
 
 func _exit_tree() -> void:
+	RenderingServer.global_shader_parameter_set("world_wetness",0.0)
 	ROAD_MATERIAL.set_shader_parameter("surface_wetness",0.0)
 	ROAD_MATERIAL.set_shader_parameter("rainfall",0.0)
 
@@ -147,6 +149,7 @@ func _process(delta: float) -> void:
 		var daylight:=world.get_parent().get_node_or_null("WorldDaylight") as CanvasModulate if world.get_parent()!=null else null
 		var darkness:=1.0-daylight.color.get_luminance() if is_instance_valid(daylight) else float(_atmosphere.get("cloud",0.0))*.28
 		_light_strength=clampf(.22+darkness*1.4,.22,1.0)
+		RenderingServer.global_shader_parameter_set("world_wetness",wetness)
 		ROAD_MATERIAL.set_shader_parameter("surface_wetness",wetness)
 		ROAD_MATERIAL.set_shader_parameter("rainfall",_rain)
 	if wetness<=.01 and _rain<=.01 and fog_amount<=.01:
