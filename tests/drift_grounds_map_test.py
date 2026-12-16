@@ -39,6 +39,7 @@ class DriftGrounds(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         cls.source=json.loads(MAP.read_text(encoding="utf-8"))
+        cls.original_manifest=(ROOT/"worlds/active-world.json").read_bytes()
         cls.baked=make_archive(cls.source)
 
     def test_three_practice_zones_and_small_footprint(self):
@@ -130,9 +131,12 @@ class DriftGrounds(unittest.TestCase):
         all_entities=[item for collection in ("roads","regions","props","markers","races")
                       for item in source[collection]]
         self.assertEqual(len({e["id"] for e in all_entities}),len(all_entities))
-        active=json.loads((ROOT/"worlds/active-world.json").read_text())
-        self.assertEqual(active["mode"],"morrow",
-                         "Starter map is not automatically published as the game world.")
+        active=(ROOT/"worlds/active-world.json").read_bytes()
+        self.assertEqual(active,self.original_manifest,
+                         "Baking a starter map must not overwrite the selected game world.")
+        manifest=json.loads(active)
+        self.assertIn(manifest["mode"],("morrow","published"))
+        self.assertTrue((ROOT/manifest["archive"].removeprefix("res://")).is_file())
 
 
 if __name__=="__main__":
