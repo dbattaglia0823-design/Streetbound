@@ -1,0 +1,42 @@
+name: Environment model review
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - 'art-source/environment/build.py'
+      - 'art-source/environment/kit.json'
+      - 'art-source/environment/stage.py'
+      - '.github/workflows/environment-art.yml'
+permissions:
+  contents: read
+jobs:
+  bake:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        group: [0, 1, 2]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: art-source/environment
+      - name: Install Blender and WebP encoder
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install --no-install-recommends -y blender python3-pil
+      - name: Render editable models at game scale
+        run: |
+          blender -b --factory-startup -noaudio -t 4 --python-exit-code 1 --python art-source/environment/build.py -- stage ${{ matrix.group }} > /tmp/build.log 2>&1 || { tail -80 /tmp/build.log; exit 1; }
+          tail -6 /tmp/build.log
+          test "$(find stage -name '*.blend' | wc -l)" -eq 6
+          /usr/bin/python3 art-source/environment/stage.py stage --preview
+      - uses: actions/upload-artifact@v4
+        with:
+          name: environment-models-${{ matrix.group }}
+          path: |
+            stage/*.blend
+            stage/*.webp
+            stage/*.asset.json
+          retention-days: 3
