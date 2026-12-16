@@ -1,0 +1,60 @@
+name: Nightshift paired Godot captures
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/nightshift.yml'
+      - 'tests/nightshift_capture.gd'
+      - 'scripts/visual/**'
+      - 'scripts/world/living_world_rules.gd'
+permissions:
+  contents: read
+concurrency:
+  group: nightshift-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  compare:
+    strategy:
+      fail-fast: false
+      matrix:
+        build: [before, after]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 18
+    steps:
+      - uses: actions/checkout@v4
+      - if: matrix.build == 'before'
+        run: |
+          cp tests/nightshift_capture.gd* /tmp/
+          git fetch --depth=1 origin 36a26d51c1b623ac5c4a9b86f8757357733546bb
+          git checkout --detach FETCH_HEAD
+          cp /tmp/nightshift_capture.gd* tests/
+      - uses: actions/cache@v4
+        with:
+          path: Godot_v4.6.3-stable_linux.x86_64
+          key: godot-linux-4.6.3-${{ runner.arch }}-v1
+      - name: Import game and verify scripts
+        run: |
+          set -eo pipefail
+          if ! test -x ./Godot_v4.6.3-stable_linux.x86_64; then
+            curl -fL --retry 3 -o godot.zip https://github.com/godotengine/godot/releases/download/4.6.3-stable/Godot_v4.6.3-stable_linux.x86_64.zip
+            unzip -q godot.zip
+            chmod +x Godot_v4.6.3-stable_linux.x86_64
+          fi
+          if ! command -v xvfb-run >/dev/null; then
+            sudo apt-get update -qq
+            sudo apt-get install -y -qq xvfb xauth
+          fi
+          ./Godot_v4.6.3-stable_linux.x86_64 --headless --path . --editor --import --quit 2>&1 | tee /tmp/import.log
+          ! grep -E 'SCRIPT ERROR:|ERROR: Failed to load script|Parse Error:' /tmp/import.log
+      - name: Stage fixed inputs and capture the live viewport
+        env:
+          LIBGL_ALWAYS_SOFTWARE: '1'
+        run: |
+          set -eo pipefail
+          mkdir -p .runtime
+          python3 tools/build_custom_test_world.py --source tests/fixtures/breakwater.world.json --output .runtime/breakwater.json
+          cp tests/fixtures/morrow-default.json worlds/active-world.json
+          timeout 420s xvfb-run -a ./Godot_v4.6.3-stable_linux.x86_64 --audio-driver Dummy --path . --fixed-fps 30 --script res://tests/nightshift_capture.gd 2>&1 | tee /tmp/capture.log
+          grep -q 'NIGHTSHIFT PASS' /tmp/capture.log
+          ! grep -E 'SCRIPT ERROR:|SHADER ERROR:|^ERROR:|^FAIL ' /tmp/capture.log
