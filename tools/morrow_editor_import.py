@@ -426,6 +426,10 @@ def _authoring_props(doc, width=BASE_WIDTH, height=BASE_HEIGHT):
 
 
 def set_road_draw_order(road, source):
+    if source.get("markings") is False and road.get("kind") not in ("railway", "alley") and road.get("surface") not in ("DIRT","SAND","GRAVEL"):
+        road["markings"] = False
+    elif source.get("markings") is True:
+        road.pop("markings", None)
     # Preserve an explicit ambient traffic choice with every road bake.
     if "trafficEnabled" in source:
         if type(source["trafficEnabled"]) is not bool:
