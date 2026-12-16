@@ -44,6 +44,8 @@ func _reroute() -> void:
 	if result.is_empty():
 		remaining_m=player.global_position.distance_to(destination_m*20)/20
 		status="No connected road route — move closer to a road"
+		if player.road_layer==0 and destination_layer==0 and remaining_m>0:
+			status="No connected road route · direct distance to destination"
 	else:
 		navigation=Navigation.new();navigation.setup(result.points_m,false)
 		destination_access_m=float(result.access_distance_m)
@@ -66,7 +68,9 @@ func _process(dt: float) -> void:
 		active=false;navigation=null;remaining_m=0;destination_access_m=0;status="Arrived · "+destination_name;route_revision+=1
 		changed.emit();return
 	if navigation==null:
+		remaining_m=position_m.distance_to(destination_m)
 		if _retry_clock<=0:_reroute()
+		else:changed.emit()
 		return
 	var station:=float(navigation.station_at(position_m))
 	# Include the approach to the road until the car actually joins the route.
