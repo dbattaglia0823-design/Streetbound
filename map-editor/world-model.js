@@ -8,12 +8,12 @@ import {validateMountainRegion} from './world-mountain-barriers.js';
 
 export const WORLD_FORMAT='gdt.racing-world';
 export const WORLD_VERSION=2;
-export const SURFACES=Object.freeze(['asphalt','concrete','dirt','gravel','track']);
+export const SURFACES=Object.freeze(['asphalt','concrete','dirt','gravel','sand','track']);
 export const ROAD_CLASSES=Object.freeze(['city','highway','track','street','alley','onramp','railway']);
 // Old authored maps keep their historical types until explicitly changed.
 const LEGACY_ROAD_CLASSES=['country','mountain','service'];
 export const displayedRoadClass=kind=>kind==='service'?'street':(['country','mountain'].includes(kind)?'city':kind);
-export const BIOMES=Object.freeze(['grass','forest','mountain','rock','beach','ocean','lake','city','desert','farmland','dirt','asphalt']);
+export const BIOMES=Object.freeze(['grass','forest','mountain','rock','beach','ocean','lake','city','desert','farmland','dirt','gravel','asphalt']);
 export const PROPS=Object.freeze(['oak','pine','palm','bush','rock','boulder','house','building','warehouse','garage','gas_station','streetlight','sign','barrier','dock','parking','parked_car','planter','garden','field','island','forecourt','sidewalk','guardrail','stunt_ramp','industrial_prop','road_prop','ground_decal','decorative_vehicle']);
 export const MARKERS=Object.freeze(['player_spawn','race_start','checkpoint','finish','home','garage','dealership','fuel','mission','fast_travel','traffic_spawn','arrested_spawn','contract','contract_dropoff','contract_contact','robbery_target','custom']);
 const LIM={roads:180,regions:220,props:4000,markers:400,assets:12,roadPoints:100,regionPoints:180};
@@ -126,7 +126,7 @@ function validEntity(item,type,w,h){
       elevation:real(item.elevation,0,2000,'elevation'),points};
     validateMountainRegion({...region,barrier:item.barrier});
     if(item.barrier===true)region.barrier=true;
-    if(item.drawOrder!==undefined){const order=integer(item.drawOrder,-5,10,"draw order");if(order)region.drawOrder=order;}
+    if(item.drawOrder!==undefined){const order=integer(item.drawOrder,-5,10,"draw order");region.drawOrder=order;}
     return region;
   }
   if(type==='props'){

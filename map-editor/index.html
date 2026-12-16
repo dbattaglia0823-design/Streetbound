@@ -51,7 +51,7 @@
       </select></div>
       <div class="field"><label for="road-surface">Surface</label><select id="road-surface">
         <option value="asphalt">Asphalt</option><option value="concrete">Concrete</option>
-        <option value="dirt">Dirt</option><option value="gravel">Gravel</option><option value="track">Racing asphalt</option>
+        <option value="dirt">Dirt</option><option value="gravel">Gravel</option><option value="sand">Sand</option><option value="track">Racing asphalt</option>
       </select></div>
       <div class="double-fields">
         <div class="field"><label for="road-width">Road width</label><input id="road-width" type="number" min="6" max="160" value="36"></div>
@@ -70,9 +70,9 @@
       <h3>Terrain & biomes</h3>
       <div class="field"><label for="biome">Terrain material</label><select id="biome">
         <option value="grass">Grassland</option><option value="forest">Forest</option><option value="mountain">Mountains / highlands</option>
-        <option value="rock">Rocky ground</option><option value="city">City ground</option><option value="beach">Sand / beach</option>
+        <option value="rock">Rocky ground</option><option value="city">Concrete / city</option><option value="beach">Sand / beach</option>
         <option value="ocean">Ocean water</option><option value="lake">Lake / river water</option>
-        <option value="desert">Desert</option><option value="farmland">Farmland</option>
+        <option value="desert">Desert</option><option value="dirt">Dirt</option><option value="gravel">Gravel</option><option value="asphalt">Asphalt</option><option value="farmland">Farmland</option>
       </select></div>
       <button id="mountain-barrier-tool" class="gdt-btn">Draw mountain barrier</button>
       <label class="check"><input type="checkbox" id="terrain-barrier"> Solid mountain barrier</label>
@@ -237,7 +237,7 @@
           <option value="-1">−6 m</option><option value="0">Ground</option>
           <option value="1">+6 m</option><option value="2">+12 m</option></select></div>
       <label class="check"><input type="checkbox" id="show-junctions" checked> Game-style live intersections</label>
-      <label class="check"><input type="checkbox" id="show-road-priority" checked> Dirt/gravel cutoffs at pavement</label>
+      <label class="check"><input type="checkbox" id="show-road-priority" checked> Loose surface cutoffs at pavement</label>
       <label class="check"><input type="checkbox" id="show-road-gaps" checked> Suggested road-end connections</label>
       <label class="check"><input type="checkbox" id="show-road-clearances" checked> Road/scenery overlap warnings (may block game bake)</label>
       <label class="check"><input type="checkbox" id="show-preset-preview"> Preview selected environment preset (no changes)</label>
@@ -247,7 +247,7 @@
       <label class="check"><input type="checkbox" id="show-traffic"> Traffic lanes / travel direction</label>
       <p class="muted-copy">Traffic preview: cyan lane paths and arrows show actual travel direction on both sides of the road, regardless of point order. Paved junctions connect; dirt crossings remain separate.</p>
       <p id="live-automation-status" class="muted-copy" role="status">Live automation is loading.</p>
-      <p class="muted-copy">Cyan: derived intersections. Orange: dirt/gravel cutoffs. Amber dashed: optional endpoint joins. Red dashed: road overlaps. Green dashed: environment preset ghost. All update as the source changes; nothing is moved unless you apply an action.</p>
+      <p class="muted-copy">Cyan: derived intersections. Orange: loose surface cutoffs. Amber dashed: optional endpoint joins. Red dashed: road overlaps. Green dashed: environment preset ghost. All update as the source changes; nothing is moved unless you apply an action.</p>
     </div>
     <div class="panel-head section-divider" id="audit-heading"><h2>Map health</h2><span id="audit-count" class="micro-tag">NOT CHECKED</span></div>
     <section class="map-audit-panel" aria-label="Map geometry checks and safe repair tools">
@@ -280,7 +280,7 @@
         </div>
         <div class="field"><label for="inspect-junction-style">Intersection corners along road</label><select id="inspect-junction-style"><option value="rounded">Rounded</option><option value="square">Square</option></select></div>
         <p class="muted-copy">Change either end of the branch road without moving its points. On-ramp requires a three-arm connection to a through road. Adjust the approach if baking rejects it.</p>
-        <div class="field"><label for="inspect-road-surface">Surface</label><select id="inspect-road-surface"><option value="asphalt">Asphalt</option><option value="concrete">Concrete</option><option value="dirt">Dirt</option><option value="gravel">Gravel</option><option value="track">Racing asphalt</option></select></div>
+        <div class="field"><label for="inspect-road-surface">Surface</label><select id="inspect-road-surface"><option value="asphalt">Asphalt</option><option value="concrete">Concrete</option><option value="dirt">Dirt</option><option value="gravel">Gravel</option><option value="sand">Sand</option><option value="track">Racing asphalt</option></select></div>
         <div class="double-fields"><div class="field"><label for="inspect-road-width">Width</label><input id="inspect-road-width" type="number" min="6" max="160"></div><div class="field"><label for="inspect-road-lanes">Lanes</label><input id="inspect-road-lanes" type="number" min="1" max="6"></div></div>
         <div class="field"><label for="inspect-road-shoulder">Shoulder</label><input id="inspect-road-shoulder" type="number" min="0" max="16"></div>
         <div class="field"><label for="road-structure">Road structure</label><select id="road-structure"><option value="regular">Regular road</option><option value="tunnel">Tunnel</option><option value="underground">Underground area</option><option value="overpass">Overpass</option><option value="legacy" disabled>Legacy custom profile</option></select></div>
@@ -326,7 +326,7 @@
         </div>
       </div>
       <div id="inspect-region" hidden>
-        <div class="field"><label for="inspect-biome">Biome</label><select id="inspect-biome"><option value="grass">Grassland</option><option value="forest">Forest</option><option value="mountain">Mountain</option><option value="rock">Rock</option><option value="beach">Beach</option><option value="ocean">Ocean</option><option value="lake">Lake</option><option value="city">City</option><option value="desert">Desert</option><option value="farmland">Farmland</option></select></div>
+        <div class="field"><label for="inspect-biome">Biome</label><select id="inspect-biome"><option value="grass">Grassland</option><option value="forest">Forest</option><option value="mountain">Mountain</option><option value="rock">Rock</option><option value="beach">Beach</option><option value="ocean">Ocean</option><option value="lake">Lake</option><option value="city">City</option><option value="desert">Desert</option><option value="dirt">Dirt</option><option value="gravel">Gravel</option><option value="asphalt">Asphalt</option><option value="farmland">Farmland</option></select></div>
         <button id="insert-terrain-point" class="gdt-btn" type="button">+ Add terrain point</button>
         <p class="muted-copy">Click an edge after pressing Add terrain point, or Shift-click the boundary. Drag the new handle to reshape terrain.</p>
         <label class="check"><input type="checkbox" id="inspect-barrier"> Solid mountain barrier</label>
@@ -458,7 +458,7 @@
     <div class="panel-head section-divider"><h2>Map assets</h2><span id="entities-count" class="micro-tag">—</span></div>
     <div class="filter-row"><label for="entities-filter">Show</label><select id="entities-filter"><option value="all">All objects</option><option value="roads">Roads</option><option value="regions">Terrain</option><option value="props">Game scenery & edits</option><option value="markers">Markers</option></select></div>
     <div id="entity-list" class="entity-list" aria-label="World entities"></div>
-    <div class="project-note">Streetbound map authoring. Paved roads create automatic intersections; dirt/gravel stop cleanly at pavement without junction links. Export world JSON to keep changes in the repository.</div>
+    <div class="project-note">Streetbound map authoring. Paved roads create automatic intersections; loose surface stop cleanly at pavement without junction links. Export world JSON to keep changes in the repository.</div>
   </aside>
 </div>
 <section id="asset-dock" class="asset-dock" aria-label="Placeable asset browser">
@@ -493,7 +493,7 @@
   </div>
   <div class="field"><label for="new-name">World name</label><input id="new-name" value="My Racing World" maxlength="80"></div>
   <div class="double-fields"><div class="field"><label for="new-width">Width (world units)</label><input id="new-width" type="number" min="600" max="24000" value="3400"></div><div class="field"><label for="new-height">Height</label><input id="new-height" type="number" min="600" max="24000" value="2300"></div></div>
-  <div class="field"><label for="new-base">Base ground</label><select id="new-base"><option value="grass">Grassland</option><option value="city">City</option><option value="beach">Beach</option><option value="desert">Desert</option></select></div>
+  <div class="field"><label for="new-base">Base ground</label><select id="new-base"><option value="grass">Grassland</option><option value="city">City</option><option value="beach">Beach</option><option value="desert">Desert</option><option value="dirt">Dirt</option><option value="gravel">Gravel</option><option value="asphalt">Asphalt</option></select></div>
   <div class="dialog-actions"><button id="cancel-new" class="gdt-btn">Cancel</button><button id="create-demo" class="gdt-btn">Coastal demo</button><button id="confirm-new" class="gdt-btn gdt-btn--primary">Create blank</button></div>
 </dialog>
 <dialog id="busy-dialog" class="gdt-dialog" aria-labelledby="busy-title" aria-describedby="busy-message">

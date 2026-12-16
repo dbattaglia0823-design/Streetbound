@@ -18,7 +18,7 @@ function flight(height, tangent, speed){
 
 export function roadJumpPreview(road){
   const jump=road.jump;
-  if(road.points.length!==2||road.elevation||['gravel','dirt'].includes(road.surface))
+  if(road.points.length!==2||road.elevation||['gravel','dirt','sand'].includes(road.surface))
     throw new RangeError('Use a straight, ground-level paved road for a jump');
   const [a,b]=road.points, span=Math.hypot(b.x-a.x,b.y-a.y);
   const heading={x:(b.x-a.x)/span,y:(b.y-a.y)/span};

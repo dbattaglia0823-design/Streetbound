@@ -6,7 +6,7 @@
  */
 import {distance,pointSegment,sampleRoad,clamp} from './world-geometry.js';
 
-export const isLoose=road=>road?.surface==='dirt'||road?.surface==='gravel';
+export const isLoose=road=>['dirt','gravel','sand'].includes(road?.surface);
 export const pavedVsLoose=(a,b)=>isLoose(a)!==isLoose(b);
 
 /** Uniformly sample even two-point (perfectly straight) roads so a narrow

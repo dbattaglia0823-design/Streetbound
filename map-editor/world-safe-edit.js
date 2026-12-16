@@ -7,7 +7,7 @@ import {distance,pointSegment,sampleRoad,clamp} from './world-geometry.js';
 import {junctionLayer} from './world-road-elevation.js';
 import {normalizeWorld} from './world-model.js';
 
-export const looseSurface=surface=>surface==='dirt'||surface==='gravel';
+export const looseSurface=surface=>['dirt','gravel','sand'].includes(surface);
 const sameNetwork=(a,b)=>looseSurface(a.surface)===looseSurface(b.surface);
 const pathEndpoints=doc=>doc.roads.flatMap(road=>[
   {road,endpoint:0,point:road.points[0]},

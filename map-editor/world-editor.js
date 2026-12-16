@@ -825,7 +825,7 @@ function refreshInspector(){
   const {type,item}=found;
   const canLayer=['roads','regions'].includes(type)||(type==='props'&&!['sidewalk','guardrail'].includes(item.type));
   $('inspect-draw-order').disabled=!canLayer;
-  $('inspect-draw-order').value=canLayer?(item.drawOrder??0):0;
+  $('inspect-draw-order').value=canLayer?(item.drawOrder??(item.biome?-1:0)):0;
   $('draw-order-hint').textContent=canLayer?(type==='roads'?'Higher values draw above roads on the same elevation.':type==='regions'?'Higher values draw above other terrain.':'Higher values draw above other scenery.'):'Select one road, scenery asset or terrain region to change its visual layer.';
   $('inspector').hidden=false;$('inspector-empty').hidden=true;
   if(found.type!=='markers')$('inspect-contract-contact').hidden=true;
@@ -1665,7 +1665,7 @@ $('road-class').addEventListener('change',e=>{
 });
 $('road-surface').addEventListener('change',e=>{
   if(e.target.value==='track')$('road-class').value='track';
-  else if($('road-class').value==='track'&&['dirt','gravel'].includes(e.target.value))$('road-class').value='city';
+  else if($('road-class').value==='track'&&['dirt','gravel','sand'].includes(e.target.value))$('road-class').value='city';
 });
 $('road-shoulder').addEventListener('input',e=>{$('shoulder-label').textContent=e.target.value+' m';});
 for(const id of ['show-roads','visible-road-layer','show-junctions','show-road-priority','show-road-gaps',
@@ -1760,7 +1760,7 @@ for(const [elementId,options] of Object.entries(fields)){
       if(key==='surface'){
         const old=getEntity(doc,selection.id)?.item;
         if(value==='track')update.roadClass='track';
-        else if(old?.roadClass==='track'&&['dirt','gravel'].includes(value))update.roadClass='city';
+        else if(old?.roadClass==='track'&&['dirt','gravel','sand'].includes(value))update.roadClass='city';
       }
       if(key==='biome'&&!['mountain','rock'].includes(value))update.barrier=false;
       if(key==='barrier'&&value){const r=getEntity(doc,selection.id)?.item;

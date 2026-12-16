@@ -15,15 +15,15 @@ import {drawJunctionFixtures} from './world-junction-fixtures.js';
 /** Original illustrated vector preview. The map data contains geometry, not artwork copies. */
 export const BIOME_COLORS={
   grass:'#728e61',forest:'#456d50',mountain:'#838578',rock:'#9e9580',
-  beach:'#d9c28d',ocean:'#417f9a',lake:'#5b9aa9',city:'#95958b',desert:'#bd9e71',farmland:'#9b9d68',dirt:'#795b3d',asphalt:'#737776'
+  beach:'#d9c28d',ocean:'#417f9a',lake:'#5b9aa9',city:'#95958b',desert:'#bd9e71',farmland:'#9b9d68',dirt:'#795b3d',gravel:'#827e70',asphalt:'#737776'
 };
-export const ROAD_COLORS={asphalt:'#454e54',concrete:'#777a7c',dirt:'#a18359',gravel:'#888476',track:'#454e54'};
+export const ROAD_COLORS={asphalt:'#454e54',concrete:'#777a7c',dirt:'#a18359',gravel:'#888476',sand:'#d1b77e',track:'#454e54'};
 /** Real Godot baked terrain colors. World Forge's standalone demo palette is
  * intentionally different and must not recolor the Morrow Coast shoreline. */
 export const GAME_BIOME_COLORS={
   grass:'#a3b789',forest:'#718d70',mountain:'#9baba0',rock:'#9e9580',
   beach:'#e3d4aa',ocean:'#82b5b5',lake:'#82b5b5',city:'#b1b6a0',
-  desert:'#bd9e71',farmland:'#b4bd8a',dirt:'#795b3d',asphalt:'#737776'
+  desert:'#bd9e71',farmland:'#b4bd8a',dirt:'#795b3d',gravel:'#827e70',asphalt:'#737776'
 };
 const stroke=(ctx,points,closed=false)=>{
   if(!points?.length)return;
@@ -172,7 +172,7 @@ function drawRoadBase(ctx,road,points,gameSurface=false){
     drawRoadStroke(ctx,points,w,'#454e54',[],cap);
     return;
   }
-  drawRoadStroke(ctx,points,w+s*2,road.surface==='dirt'?'#baa27a':road.surface==='gravel'?'#a99f8a':'#96958a',[],cap);
+  drawRoadStroke(ctx,points,w+s*2,road.surface==='sand'?'#b59a65':road.surface==='dirt'?'#baa27a':road.surface==='gravel'?'#a99f8a':'#96958a',[],cap);
   drawRoadStroke(ctx,points,w+3,isLoose(road)?'#796d56bb':'#242a2e99',[],cap);
   // The playable coast draws asphalt in #58656c. Keep its paved mouths
   // and centerlines the same color to avoid visible overlay patches.
@@ -184,7 +184,7 @@ function drawRoadBase(ctx,road,points,gameSurface=false){
   }
 }
 function drawRoadLines(ctx,road,points){
-  if(['alley','railway'].includes(road.roadClass)||road.surface==='dirt'||road.surface==='gravel')return;
+  if(['alley','railway'].includes(road.roadClass)||['dirt','gravel','sand'].includes(road.surface))return;
   const w=road.width;
   if(road.roadClass==='track'||road.surface==='track'){
     for(const side of [-1,1]){
@@ -199,7 +199,7 @@ function drawRoadLines(ctx,road,points){
     drawRoadStroke(ctx,traceOffset(points,line.offset),line.width,line.color,line.dash,'butt');
 }
 export function roadMarkingPlan(road){
-  if(['alley','street','service','track'].includes(road.roadClass)||['dirt','gravel','track'].includes(road.surface)||!road.markings)return [];
+  if(['alley','street','service','track'].includes(road.roadClass)||['dirt','gravel','sand','track'].includes(road.surface)||!road.markings)return [];
   const w=road.width,ramp=road.roadClass==='onramp'&&road.lanes===1,count=ramp?1:Math.max(2,Math.min(6,road.lanes));
   const forward=ramp?1:Math.max(1,Math.floor(count/2)),reverse=count-forward,laneWidth=w/count;
   const divider=(reverse-forward)*laneWidth/2,fast=['highway','arterial','onramp'].includes(road.roadClass);

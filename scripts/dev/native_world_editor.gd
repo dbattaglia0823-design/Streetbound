@@ -1545,7 +1545,7 @@ func _apply_bulk_edit() -> void:
 			if not raw.is_valid_int():_notice("Lane count must be a whole number.");return
 			value=int(raw)
 		else:value=float(raw)
-	if key=="biome" and raw not in ["grass","forest","rock","mountain","beach","lake","ocean","farmland","city","desert","dirt","asphalt"]:_notice("Unknown terrain material.");return
+	if key=="biome" and raw not in ["grass","forest","rock","mountain","beach","lake","ocean","farmland","city","desert","dirt","gravel","asphalt"]:_notice("Unknown terrain material.");return
 	if key=="elevation" and category=="regions" and (float(value)<0 or float(value)>2000):_notice("Height must be between 0 and 2000 m.");return
 	if authoring.bulk_properties(ids,category,{key:value}):
 		_refresh_authoring();_notice("Bulk property updated in one undo step.")
@@ -3946,7 +3946,7 @@ func _open_landscape() -> void:
 		landscape_fields["radius"]=_number(panel,"Brush radius m",5,1000,100)
 		landscape_fields["amount"]=_number(panel,"Height change m / strength %",1,100,25)
 		landscape_fields["level"]=_number(panel,"Target height m",-1200,1200,0)
-		landscape_fields["biome"]=_options(panel,"Paint material",["grass","forest","dirt","rock","beach","asphalt","desert","farmland","city","mountain"])
+		landscape_fields["biome"]=_options(panel,"Paint material",["grass","forest","dirt","gravel","rock","beach","asphalt","desert","farmland","city","mountain"])
 		landscape_fields["vegetation"]=_options(panel,"Vegetation",["tree","pine","palm","bush"])
 		landscape_fields["density"]=_number(panel,"Vegetation density %",0,100,50)
 		landscape_fields["seed"]=_number(panel,"Vegetation seed",0,2147483647,1847)

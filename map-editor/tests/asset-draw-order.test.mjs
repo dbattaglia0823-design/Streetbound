@@ -26,7 +26,7 @@ test('terrain draw order is signed and survives source normalization',()=>{
     const changed=updateEntity(source,raw.id,{drawOrder});
     assert.deepEqual(changed.regions[0],{...source.regions[0],drawOrder});
     assert.deepEqual(normalizeWorld(JSON.parse(JSON.stringify(changed))).regions,changed.regions);
-    assert.deepEqual(updateEntity(changed,raw.id,{drawOrder:0}).regions,source.regions);
+    assert.deepEqual(updateEntity(changed,raw.id,{drawOrder:0}).regions,[{...source.regions[0],drawOrder:0}]);
   }
   for(const drawOrder of [-6,11,1.5,true,'1'])assert.throws(()=>updateEntity(source,raw.id,{drawOrder}),/draw order/);
 });

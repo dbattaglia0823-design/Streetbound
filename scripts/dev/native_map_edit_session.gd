@@ -98,7 +98,7 @@ func _valid_source(value: Dictionary) -> bool:
 	var width: float = float(world.get("width",0))
 	var height: float = float(world.get("height",0))
 	if value.get("customMap",false):
-		if str(value.get("name","")).strip_edges().is_empty() or world.get("base","grass") not in ["grass","forest","beach","desert","ocean","city","rock","mountain","lake","farmland","dirt","asphalt"]:return false
+		if str(value.get("name","")).strip_edges().is_empty() or world.get("base","grass") not in ["grass","forest","beach","desert","ocean","city","rock","mountain","lake","farmland","dirt","gravel","asphalt"]:return false
 		if not is_finite(width) or not is_finite(height) or width!=floorf(width) or height!=floorf(height):return false
 	if (width < 600 or width > 24000 or height < 600 or height > 24000) if value.get("customMap",false) else (width < 6400 or width > 9600 or height < 4800 or height > 7200):
 		return false
@@ -2152,7 +2152,7 @@ func add_region(points_m: Array[Vector2], biome: String = "grass",barrier: bool=
 	if clean.size()>2 and clean[0].distance_to(clean[-1])<.05:clean.pop_back()
 	points_m=clean
 	if points_m.size()<3 or biome not in ["grass","forest","city","beach",
-			"rock","mountain","lake","desert","farmland","ocean","dirt","asphalt"]:
+			"rock","mountain","lake","desert","farmland","ocean","dirt","gravel","asphalt"]:
 		last_error = "Terrain needs three points and a supported biome."
 		return ""
 	for p in points_m:

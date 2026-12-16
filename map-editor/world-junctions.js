@@ -175,14 +175,14 @@ export function buildRoadJunctions(roads){
   // stay separate; only angled overlaps are navigable merges.
   const examined=new Set();
   for(const road of roads){
-    if(road.surface==='dirt'||road.surface==='gravel')continue;
+    if(['dirt','gravel','sand'].includes(road.surface))continue;
     const path=index.paths.get(road.id);
     for(let i=1;i<path.length;i++){
       const a=path[i-1],b=path[i],mid={x:(a.x+b.x)*.5,y:(a.y+b.y)*.5};
       const here=unit(a,b);
       for(const other of candidates(index,mid,MAX_WIDTH+MAX_SHOULDER*2)){
         if(other.road===road || pavedVsLoose(road,other.road) ||
-          other.road.surface==='dirt'||other.road.surface==='gravel')continue;
+          ['dirt','gravel','sand'].includes(other.road.surface))continue;
         const pair=keyPair([road.id,other.road.id]);
         const segmentKey=pair+':'+Math.floor(mid.x/12)+':'+Math.floor(mid.y/12);
         if(examined.has(segmentKey))continue;

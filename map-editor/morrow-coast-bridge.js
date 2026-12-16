@@ -24,15 +24,15 @@ export function expandMorrowWorld(doc,{width,height}){
   if(width===doc.world.width&&height===doc.world.height)return doc;
   return {...doc,world:{...doc.world,width,height}};
 }
-const BIOMES=new Set(['grass','forest','mountain','rock','beach','ocean','lake','city','desert','farmland']);
+const BIOMES=new Set(['grass','forest','mountain','rock','beach','ocean','lake','city','desert','farmland','asphalt','dirt','gravel']);
 const biomeOf=kind=>BIOMES.has(kind)?kind:kind==='water'?'lake':
   ['town','highland'].includes(kind)?'grass':kind==='riverbank'?'beach':'grass';
 const roadClassOf=kind=>({
   local:'city',arterial:'city',highway:'highway',rural:'country',
   mountain:'mountain',track:'track',driveway:'street',gravel:'street',alley:'alley',onramp:'onramp'
 })[kind]||'city';
-const surfaceOf=surface=>surface==='GRAVEL'?'gravel':
-  surface==='DIRT'?'dirt':'asphalt';
+const surfaceOf=surface=>({GRAVEL:'gravel',DIRT:'dirt',SAND:'sand',
+  CONCRETE:'concrete',TRACK:'track'})[surface]||'asphalt';
 const clamp=(v,low,high)=>Math.max(low,Math.min(high,v));
 function pointsOf(items){
   return items.map(point=>({x:+point[0],y:+point[1]}));
@@ -62,7 +62,7 @@ export function convertMorrowWorld(raw){
     id:'road-'+index,name:String(road.name||'Road'),roadClass:roadClassOf(road.kind),
     surface:surfaceOf(road.surface),width:clamp(+road.width,6,160),
     lanes:clamp(road.lanes||2,1,6),shoulder:road.kind==='alley'?0:road.kind==='highway'?4:2,
-    smooth:true,markings:road.kind!=='alley'&&road.surface!=='GRAVEL',
+    smooth:true,markings:road.markings??(road.kind!=='alley'&&!['GRAVEL','DIRT','SAND'].includes(road.surface)),
     ...(road.junctionStart!==undefined?{junctionStart:road.junctionStart}:{}),
     ...(road.junctionEnd!==undefined?{junctionEnd:road.junctionEnd}:{}),
     ...(road.junctionStyle!==undefined?{junctionStyle:road.junctionStyle}:{}),
@@ -80,9 +80,9 @@ export function convertMorrowWorld(raw){
     if(['foam','riverbank','highland'].includes(terrain.kind))continue;
     const polygon=simplifyPolygon(terrain.points,180,width,height,Boolean(terrain.authoring_id));
     if(polygon.length<3)continue;
-    regions.push({id:terrain.authoring_id||'region-'+index,name:(terrain.barrier?'Mountain barrier ':String(terrain.kind)+' ')+index,
+    regions.push({id:terrain.authoring_id||'region-'+index,name:terrain.editor_name||(terrain.barrier?'Mountain barrier ':String(terrain.kind)+' ')+index,
       biome:biomeOf(terrain.kind),elevation:Number(terrain.elevation)||0,points:polygon,
-      ...(terrain.barrier===true?{barrier:true}:{}),...(terrain.editor_draw_order?{drawOrder:terrain.editor_draw_order}:{})});
+      ...(terrain.barrier===true?{barrier:true}:{}),...(terrain.editor_draw_order!==undefined?{drawOrder:terrain.editor_draw_order}:{})});
   }
   const markers=[{id:'marker-0',name:'Morrow Coast Player Start',
     type:'player_spawn',x:+raw.spawn.position[0],y:+raw.spawn.position[1],

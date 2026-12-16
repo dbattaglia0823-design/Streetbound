@@ -89,7 +89,7 @@ PALETTES = {
     "grass": "a3b789", "forest": "718d70", "mountain": "9baba0",
     "rock": "9baba0", "beach": "e3d4aa", "ocean": "82b5b5",
     "lake": "82b5b5", "city": "a7ada8", "desert": "d2bb91",
-    "farmland": "b4bd8a", "dirt": "795b3d", "asphalt": "737776",
+    "farmland": "b4bd8a", "gravel": "827e70", "dirt": "795b3d", "asphalt": "737776",
 }
 LOOSE = {"DIRT", "GRAVEL", "SAND"}
 
@@ -564,7 +564,11 @@ def apply_edits(roads, nodes, terrain, pois, spawn, props, filename=EDIT_PATH,
         lanes = entry.get("lanes", road["lanes"])
         if not isinstance(road_width, (int, float)) or not 6 <= road_width <= 160 or not isinstance(lanes, int) or not 1 <= lanes <= 6:
             raise ValueError("Invalid road width or lane count at road " + str(index))
-        road["width"] = round(float(road_width) / width_scale, 9)
+        # A widened archive stores millimetres. Reversing its rounded width
+        # shifts tangent setbacks at every save (e.g. 8.5 * 1.265 = 10.7525).
+        # Retain the precise source width when the displayed value is unchanged.
+        if round(road["width"] * width_scale, 3) != road_width:
+            road["width"] = round(float(road_width) / width_scale, 9)
         road["lanes"] = int(lanes)
         for key in ("junctionStart","junctionEnd"):
             if entry.get(key,"auto") not in ("auto","intersection","merge","square"):
