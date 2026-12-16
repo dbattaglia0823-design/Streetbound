@@ -9,12 +9,12 @@
   "Glasshouse Exchange": ["building",22,29,"office"],
   "Freight Container": ["industrial_prop",2.44,12.19,"cargo"],
   "Refrigerated Trailer": ["industrial_prop",2.6,15.8,"reefer"],
-  "Poured Concrete Barrier": ["road_prop",4,.62,"wall"],
-  "Ribbed Steel Fence": ["road_prop",5,.38,"fence"],
-  "Armco Rail": ["road_prop",5,.49,"rail"],
-  "Quay Lamp": ["road_prop",.92,.92,"lamp"],
-  "Pedestrian Signal": ["road_prop",1.2,.74,"signal"],
-  "Slatted Bench": ["road_prop",2.2,.75,"bench"],
+  "Poured Concrete Barrier": ["road_prop",4,0.62,"wall"],
+  "Ribbed Steel Fence": ["road_prop",5,0.38,"fence"],
+  "Armco Rail": ["road_prop",5,0.49,"rail"],
+  "Quay Lamp": ["road_prop",0.92,0.92,"lamp"],
+  "Pedestrian Signal": ["road_prop",1.2,0.74,"signal"],
+  "Slatted Bench": ["road_prop",2.2,0.75,"bench"],
   "Bay Laurel": ["oak",7,7,"tree"],
   "Saltbush": ["bush",3,3,"bush"]
 }
