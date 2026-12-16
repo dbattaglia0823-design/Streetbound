@@ -73,3 +73,32 @@ Terrain fidelity pass: high-frequency world-space materials add filtered sub-dec
 
 
 Directional terrain shadows: northwest light creates world-space rolling hill normals at two scales. The regional elevation field supplies three bounded horizon samples for soft mountain self-shadowing; custom terrain uses procedural hill shading even without a regional elevation image. Water/foam are excluded and city, beach and farm shading is reduced. Solid mountains retain cached meshes with feathered southeast casts inside existing streaming margins; cut faces use a fading contact-shadow strip. Browser material previews use a cached seamless broad directional shade layer. No changes to terrain collision, road geometry, actual height, or physics. The procedural hills are visual only, not a new playable elevation field; GPU visual/frame-time verification pending.
+
+## Breakwater environment and model workflow
+
+The camera, the physics world and the map archive stay in 2D. A live 3D scene would require a second placement, depth and collision pipeline for the same fixed overhead view. Blender instead supplies orthographic sprites and baked material shading. Retain original asset paths on existing saves. Search for the names in `art-source/environment/kit.json` in the project asset catalog to place individual models. Each sidecar supplies the metre footprint, prop type and collision choice. Use the inspector to adjust size, rotation and draw order. Scenery alone does not create a gameplay marker.
+
+Surface fields are shared across streamed road, terrain and parking materials. Keep UV projection in world coordinates. Use **Pause → Graphics → Surface detail** to compare High, Balanced and Basic. Rebuild the packed field with Python, NumPy and Pillow using `python3 art-source/environment/bake_materials.py`. The terrain edge cache and static decoration batches belong to the renderer. They never change traction, lane graph connectivity or road level.
+
+To regenerate the kit in a clean checkout, use a fresh staging directory outside the project. Run each group before packaging.
+
+```sh
+stage=$(mktemp -d)
+for group in 0 1 2
+do
+  blender -b --factory-startup -noaudio -t 4 --python-exit-code 1 --python art-source/environment/build.py -- "$stage" "$group" || exit 1
+done
+python3 art-source/environment/stage.py "$stage"
+```
+
+Review alpha edges, scale and the bases of solids in both editors before copying WebP and matching asset sidecars to their existing category under `assets/Map Building Assets`. Keep import IDs stable. The environment workflow retains editable blend files for three days. Source scripts and runtime artwork are versioned.
+
+### Reproducible comparison
+
+```sh
+mkdir -p .runtime
+python3 tools/build_custom_test_world.py --source tests/fixtures/breakwater.world.json --output .runtime/breakwater.json
+godot --audio-driver Dummy --path . --script res://tests/environment_capture.gd
+```
+
+Use a visible Godot 4.6.3 GL Compatibility display. Check the square, angled merge and mixed surfaces against the same camera poses at commit 888700d2. The fourth pose uses a fixed wet dusk preset. PNGs go to .runtime. Each view warms for 25 frames and samples 48 post-draw intervals without VSync. Baseline medians on the Ubuntu software renderer were 99.336, 119.789 and 99.608 ms respectively at 1280 × 800. These captures omit HUD, traffic and driving. Recheck on a physical GPU in motion, especially loaded multiplayer districts, before claiming 144 FPS.

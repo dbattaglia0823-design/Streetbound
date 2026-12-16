@@ -1,5 +1,11 @@
 # Streetbound — current development handoff
 
+## Breakwater environment — 2026-12-16
+
+See [map quality and repeatable capture](PERFORMANCE_MAP_QUALITY.md#breakwater-environment-and-model-workflow). Keep Testing Map selected. Regression jobs use an isolated Morrow manifest and separately exercise the selected world. The new kit is opt-in through the existing catalog. Stock scenery retains its stored IDs and collision footprints. A missing lane approach can use direct ground contract guidance. Races and elevated objectives still require road access.
+
+Verified during integration — three Blender groups rendered 18 models, 220 browser tests passed and two production bakes preserved 127 roads and 20,086 props. Verify the final revision in Actions, then drive the map with real peers and record GPU p95 frame times. Review diagonal sidewalk seams and custom solid footprints before replacing legacy scenery at scale.
+
 ## Casino landmark artwork — 2026-12-15
 
 Original Crown and Chip Casino Blender exterior, transparent overhead WebP and
