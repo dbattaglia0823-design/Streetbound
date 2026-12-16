@@ -367,7 +367,13 @@ void fragment() {
             if (kind==2 || kind==3 || kind==10 || kind==15) {
                 // Dappled cool ground cover, warm sun-facing seed heads and deep clump shadows.
                 float growth = smoothstep(.28,.74,medium*.62+broad*.38);
-                ground *= mix(vec3(.97,.95,.92),vec3(.71,.87,.84),growth);
+                ground *= mix(vec3(.90,.94,.91),vec3(.68,.85,.81),growth);
+                // Cool partially shaded meadow greens and reduce midday clipping.
+                if (kind==2 || kind==15) {
+                    float lightness=dot(ground,vec3(.24,.64,.12));
+                    ground=mix(ground,vec3(lightness)*vec3(.78,.97,.83),.24);
+                    ground*=1.0-.26*smoothstep(.38,.78,lightness);
+                }
                 ground += vec3(.17,.235,.112)*fields.g*(.6+.63*growth);
                 ground += vec3(.101,.078,.026)*smoothstep(.29,.45,fields.g)*growth;
                 damp *= .48;

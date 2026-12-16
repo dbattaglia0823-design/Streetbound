@@ -60,12 +60,13 @@ static func shoulder_color(surface: String) -> Color:
 
 ## Two indexed rails with shared vertices. Bounded miters keep adjacent faces
 ## welded around bends. All distances and alpha falloff use world pixels.
-static func edge_band(canvas: CanvasItem,path: PackedVector2Array,inner: float,outer: float,ink: Color) -> void:
+static func edge_band(canvas: CanvasItem,path: PackedVector2Array,inner: float,outer: float,ink: Color,only_side: float=0.0) -> void:
 	if path.size()<2:return
 	var vertices:=PackedVector2Array()
 	var colors:=PackedColorArray()
 	var indices:=PackedInt32Array()
 	for side in [-1.0,1.0]:
+		if only_side!=0.0 and only_side!=side:continue
 		var a:=Walkways.offset(path,float(side)*inner)
 		var b:=Walkways.offset(path,float(side)*outer)
 		for i in path.size():
@@ -597,6 +598,8 @@ func _roads(stage: int, batches: Array[Dictionary]) -> void:
 							walk_width + 2.0, true)
 						var outside := Walkways.urban_sidewalk_outer(
 							section.path, width, float(side),walk_width)
+						if not miniature_detail:
+							edge_band(self,outside,1.0,17.0,Color(.08,.10,.07,.33),float(side))
 						draw_polyline(outside, Color("aaa99e"), 3.0, true)
 						if not miniature_detail:_sidewalk_details(walkway,float(section.phase),walk_width)
 			elif urban:
@@ -649,8 +652,7 @@ func _roads(stage: int, batches: Array[Dictionary]) -> void:
 						for section in Clip.parts(visible_path,
 								float(piece.phase), _dealer_curb_gaps(r, float(side))):
 							if not miniature_detail:
-								var lip:=Walkways.offset(section.path,float(side)*(width*.5-2.5))
-								draw_polyline(lip,Color(.045,.055,.06,.40),7.5,true)
+								edge_band(self,section.path,width*.5,width*.5-16.0,Color(.03,.04,.05,.54),float(side))
 							draw_polyline(Walkways.offset(section.path,
 								float(side) * (width * 0.5 + 1.5)),
 								Color("c8c5b9"), 4.0, true)
@@ -773,6 +775,31 @@ func _paint(path: PackedVector2Array,r: Dictionary,width: float,station: float) 
 		TrackKerbs.paint(self,path,width,station)
 		return
 	paint_lane_lines(self,path,r,width,station,not urban)
+## Radial concrete divisions across the outside of a rounded corner.
+## Derive the outward normal from the junction centre for either winding.
+func _corner_joints(curve: PackedVector2Array,center: Vector2,width: float) -> void:
+	if width<13.0 or curve.size()<2:return
+	var length:=0.0
+	for i in range(1,curve.size()):length+=curve[i-1].distance_to(curve[i])
+	var count:=clampi(roundi(length/48.0),1,48)
+	var lines:=PackedVector2Array()
+	var station:=0.0
+	var next:=1
+	for i in range(1,curve.size()):
+		var span:=curve[i]-curve[i-1]
+		var dist:=span.length()
+		if dist<.01:continue
+		var tangent:=span/dist
+		while next<count and length*float(next)/count<=station+dist:
+			var at:=curve[i-1]+tangent*(length*float(next)/count-station)
+			var outward:=tangent.orthogonal()
+			if outward.dot(at-center)<0.0:outward=-outward
+			lines.append(at+outward*5.0)
+			lines.append(at+outward*(width-3.0))
+			next+=1
+		station+=dist
+	DetailBatch.draw(self,lines,PackedColorArray([Color(.31,.32,.28,.49)]),1.65)
+
 func _junction_sidewalk_foundations() -> void:
 	for j in junction_list:
 		if bool(j.get("alley_access",false)) or bool(j.get("track_access",false)):continue
@@ -835,6 +862,7 @@ func _junction_sidewalk_foundations() -> void:
 			corner.append(corner[-1]+trail*16.0)
 			draw_polyline(corner, Walkways.SIDEWALK_EDGE,corner_width*2.0+8.0,true)
 			draw_polyline(corner, Walkways.SIDEWALK_BASE,corner_width*2.0+2.0,true)
+			if not miniature_detail:_corner_joints(corner,point(j.p),corner_width)
 
 
 ## Shared signed visual bands for roads and scenery on the surface.

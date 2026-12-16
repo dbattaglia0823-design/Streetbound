@@ -40,7 +40,7 @@ static func source_audit(doc: Dictionary, report: Dictionary) -> void:
 			if point(pts[i-1]).distance_to(point(pts[i]))<.15:
 				issue(report,"error","short_segment",str(road.id)+": coincident control points",point(pts[i]))
 		for i in [0,pts.size()-1]:
-			endpoints.append({"id":str(road.id),"index":i,"p":point(pts[i]),"layer":Elevation.endpoint_layer(road,i==0),"loose":str(road.get("surface","")) in ["dirt","gravel"],"unsafe":road.has("independentEnds") or road.has("elevation") or str(road.get("roadClass",""))=="onramp" or road.has("connectionModes") or road.has("connections") or road.has("startConnection") or road.has("endConnection")})
+			endpoints.append({"id":str(road.id),"index":i,"p":point(pts[i]),"layer":Elevation.endpoint_layer(road,i==0),"loose":str(road.get("surface","")) in ["dirt","gravel","sand"],"unsafe":road.has("independentEnds") or road.has("elevation") or str(road.get("roadClass",""))=="onramp" or road.has("connectionModes") or road.has("connections") or road.has("startConnection") or road.has("endConnection")})
 	var near: Dictionary={}
 	for i in endpoints.size():
 		var a: Dictionary=endpoints[i]
