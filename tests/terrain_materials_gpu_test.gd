@@ -18,8 +18,7 @@ func panel(at: Vector2,kind: String) -> Polygon2D:
 	p.uv=Chunk.terrain_uvs(4,kind)
 	p.texture=Chunk.terrain_texture()
 	p.color=Color("a3b789") # Identical authored paint must still yield different materials.
-	var mat:=ShaderMaterial.new()
-	mat.shader=load("res://scripts/world/mountain_ground.gdshader")
+	var mat:=preload("res://scripts/world/mountain_ground.tres").duplicate() as ShaderMaterial
 	var empty:=Image.create(1,1,false,Image.FORMAT_RGBA8)
 	empty.fill(Color(0,0,0,0))
 	mat.set_shader_parameter("relief",ImageTexture.create_from_image(empty))
@@ -30,6 +29,8 @@ func panel(at: Vector2,kind: String) -> Polygon2D:
 func run() -> void:
 	check("water_aliases_share_one_material",Chunk.TERRAIN_TAGS.water==Chunk.TERRAIN_TAGS.lake)
 	check("different_surfaces_have_explicit_material_tags",Chunk.TERRAIN_TAGS.grass!=Chunk.TERRAIN_TAGS.gravel)
+	for material in [preload("res://scripts/world/mountain_ground.tres"),preload("res://scripts/world/scenery_cutout.tres"),preload("res://scripts/world/road_surface.tres")]:
+		check("shared_filtered_relief",material.get_shader_parameter("surface_fields")==preload("res://assets/environment/surface_fields.png"))
 	if DisplayServer.get_name()=="headless":
 		print("SKIP GPU pixels: run this test without --headless")
 		quit(0 if failures.is_empty() else 1)
@@ -71,6 +72,17 @@ func run() -> void:
 			var b:=after.get_pixel(x,y)
 			error=maxf(error,absf(a.r-b.r)+absf(a.g-b.g)+absf(a.b-b.b))
 	check("chunk_partition_does_not_change_terrain_pixels",error<.01,error)
+	RenderingServer.global_shader_parameter_set("world_detail",0.0)
+	for frame in 3:await process_frame
+	await RenderingServer.frame_post_draw
+	var basic:=root.get_texture().get_image()
+	var changes:=0
+	for y in range(42,276,4):
+		for x in range(20,410,4):
+			var diff:=basic.get_pixel(x,y)-after.get_pixel(x,y)
+			if absf(diff.r)+absf(diff.g)+absf(diff.b)>.012:changes+=1
+	check("high_detail_affects_ground_pixels",changes>100,changes)
+	RenderingServer.global_shader_parameter_set("world_detail",1.0)
 	# Switch off only the new directional shading and compare identical land pixels.
 	(panels[0].material as ShaderMaterial).set_shader_parameter("terrain_shadow_strength",0.0)
 	for i in 3:await process_frame

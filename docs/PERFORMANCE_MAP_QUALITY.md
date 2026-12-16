@@ -78,7 +78,7 @@ Directional terrain shadows: northwest light creates world-space rolling hill no
 
 The camera, the physics world and the map archive stay in 2D. A live 3D scene would require a second placement, depth and collision pipeline for the same fixed overhead view. Blender instead supplies orthographic sprites and baked material shading. Retain original asset paths on existing saves. Search for the names in `art-source/environment/kit.json` in the project asset catalog to place individual models. Each sidecar supplies the metre footprint, prop type and collision choice. Use the inspector to adjust size, rotation and draw order. Scenery alone does not create a gameplay marker.
 
-Surface fields are shared across streamed road, terrain and parking materials. Keep UV projection in world coordinates. Use **Pause → Graphics → Surface detail** to compare High, Balanced and Basic. Rebuild the packed field with Python, NumPy and Pillow using `python3 art-source/environment/bake_materials.py`. The terrain edge cache and static decoration batches belong to the renderer. They never change traction, lane graph connectivity or road level.
+Surface fields are shared across streamed road, terrain and parking materials. Keep UV projection in world coordinates. Use **Pause → Graphics → Surface detail** to compare High, Balanced and Basic. Rebuild the packed field with Python, NumPy and Pillow using `python3 art-source/environment/bake_materials.py assets/environment/surface_fields.png`. The terrain edge cache and static decoration batches belong to the renderer. They never change traction, lane graph connectivity or road level.
 
 To regenerate the kit in a clean checkout, use a fresh staging directory outside the project. Run each group before packaging.
 

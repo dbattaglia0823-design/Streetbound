@@ -3,6 +3,6 @@
 [ext_resource type="Texture2D" path="res://assets/scenery/mountain-relief-data.png" id="2"]
 [ext_resource type="Texture2D" path="res://assets/environment/surface_fields.png" id="fields"]
 [resource]
-shader_parameter/surface_fields = ExtResource("fields")
 shader = ExtResource("1")
+shader_parameter/surface_fields = ExtResource("fields")
 shader_parameter/relief = ExtResource("2")

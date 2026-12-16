@@ -776,6 +776,13 @@ jobs:
           LIBGL_ALWAYS_SOFTWARE=1 timeout 100s xvfb-run -a ./Godot_v4.6.3-stable_linux.x86_64 --audio-driver Dummy --path . --script res://tests/environment_capture.gd -- --preview 2>&1 | tee /tmp/breakwater.log
           grep -q 'BREAKWATER PASS' /tmp/breakwater.log
           ! grep -E 'SCRIPT ERROR:|SHADER ERROR:|^ERROR:|^FAIL ' /tmp/breakwater.log
+      - name: Compare split terrain, relief binding, detail settings and directional lighting on GL
+        if: ${{ !cancelled() && steps.cold_import.outcome == 'success' }}
+        run: |
+          set -eo pipefail
+          LIBGL_ALWAYS_SOFTWARE=1 timeout 65s xvfb-run -a ./Godot_v4.6.3-stable_linux.x86_64 --path . --audio-driver Dummy --script res://tests/terrain_materials_gpu_test.gd 2>&1 | tee /tmp/terrain-pixels.log
+          grep -q 'TERRAIN MATERIALS GPU: PASS' /tmp/terrain-pixels.log
+          ! grep -E 'SCRIPT ERROR:|SHADER ERROR:|^ERROR:|^FAIL ' /tmp/terrain-pixels.log
       - name: Verify real rendered roads and scenery across developed districts
         if: ${{ !cancelled() && steps.cold_import.outcome == 'success' }}
         run: |
