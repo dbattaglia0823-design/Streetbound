@@ -19,13 +19,18 @@ func _draw() -> void:
 			continue
 		var size := Vector2(float(prop.size[0]),float(prop.size[1])) * 20.0
 		var center := (Vector2(float(prop.p[0]),float(prop.p[1]))-origin_m) * 20.0
-		var vegetation := kind in ["tree","pine","palm","garden","planter","island"]
+		var vegetation := kind in ["tree","pine","palm","bush","garden","planter","island"]
 		var structural := kind in ["house","coastal_house","lodge","building","shop",
 			"warehouse","garage","workshop","showroom","fuel","cafe",
-			"office","hotel"]
+			"office","hotel","road_prop","industrial_prop"]
 		if not (vegetation or structural or kind == "rock" or kind == "parked_car"):
 			continue
-		var projection := Vector2(.58,.68) * (size.y*.38 if vegetation else size.y*.18)
+		# Use the shorter axis so rotating a long fence or trailer cannot
+		# accidentally give it a tower-sized shadow.
+		var span:=minf(size.x,size.y)
+		var rise:=minf(span*.48,56.0) if vegetation else minf(span*.28,86.0)
+		if kind in ["road_prop","industrial_prop"]:rise=minf(span*.52,31.0)
+		var projection := Vector2(.65,.76)*rise
 		var angle := float(prop.angle)
 		# Keep projected building silhouettes consistent with the custom art.
 		# Otherwise the old workshop atlas casts a mismatched shadow beside
@@ -36,8 +41,15 @@ func _draw() -> void:
 		if prop.has("asset_path"):artwork=Art.project_sprite(str(prop.asset_path),prop.get("asset_region",[]))
 		draw_set_transform(center+projection,angle)
 		if artwork != null:
-			# The same atlas silhouette grounds the actual textured roof.
-			draw_texture_rect(artwork,Rect2(-size*.5,size),false,Color(.10,.14,.17,.17))
+			# Reuse the loaded silhouette for the sun shadow, penumbra and
+			# contact band. Sprite alpha also preserves openings and foliage.
+			var rect:=Rect2(-size*.5,size)
+			var blur:=clampf(span*.035,1.5,11.0)
+			var ink:=Color(.035,.051,.078,.24 if vegetation else .26)
+			draw_texture_rect(artwork,rect.grow(blur),false,Color(ink,.085))
+			draw_texture_rect(artwork,rect,false,ink)
+			draw_set_transform(center+projection*.15,angle)
+			draw_texture_rect(artwork,rect.grow(blur*.72),false,Color(ink,.26))
 		else:
 			# Procedural roofs and planters also cast a shadow. Two very
 			# restrained passes provide penumbra without dynamic lighting.

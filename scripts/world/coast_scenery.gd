@@ -138,7 +138,9 @@ func _draw_polygon_parking(prop: Dictionary) -> void:
 	for p in outline:pixels.append(p*PPM)
 	draw_colored_polygon(pixels,Color("#464f52"))
 	var border:=pixels.duplicate();border.append(pixels[0])
-	draw_polyline(border,Color("#b9b6a6"),12.0,true)
+	draw_polyline(border,Color(.075,.078,.085,.44),17.0,true)
+	draw_polyline(border,Color("#aaa89f"),10.0,true)
+	draw_polyline(border,Color("#cac7b9"),3.0,true)
 	var access: Dictionary=prop.get("road_access",{})
 	if not access.is_empty():
 		var throat:=PackedVector2Array()
@@ -147,7 +149,18 @@ func _draw_polygon_parking(prop: Dictionary) -> void:
 	# Each bay is open toward its own aisle, not toward the back of the row.
 	var painted: Dictionary={}
 	var lines:=PackedVector2Array()
+	var stops:=PackedVector2Array()
+	var stains:=PackedVector2Array()
 	for stall in ParkingAccess.stall_layout(prop):
+		var toward: Vector2=(stall.open-stall.head).normalized()
+		var midpoint: Vector2=(stall.head+toward*.54)*PPM
+		var along:=toward.orthogonal()*PPM*.72
+		stops.append(midpoint-along)
+		stops.append(midpoint+along)
+		var seed_index:=int(stall.row)*193+int(stall.column)+int(prop.get("seed",0))
+		if posmod(seed_index,3)==0:
+			stains.append(midpoint+toward*13.0-along*.23)
+			stains.append(midpoint+toward*27.0+along*.22)
 		var corners: PackedVector2Array=stall.corners
 		for i in range(3):
 			var a:=corners[i]
@@ -160,7 +173,11 @@ func _draw_polygon_parking(prop: Dictionary) -> void:
 			painted[key]=true
 			lines.append(a*PPM)
 			lines.append(b*PPM)
-	if not lines.is_empty():draw_multiline(lines,Color("#d6d5ce"),2.4,true)
+	if not lines.is_empty():
+		DetailBatch.draw(self,lines,PackedColorArray([Color("#d6d5ce")]),2.4)
+		DetailBatch.draw(self,stops,PackedColorArray([Color(.055,.069,.084,.56)]),7.0)
+		DetailBatch.draw(self,stops,PackedColorArray([Color("#c0bcae")]),3.5)
+		DetailBatch.draw(self,stains,PackedColorArray([Color(.075,.065,.05,.21)]),11.0)
 
 
 func _asphalt_apron(size: Vector2, seed_value: int, parking: bool,

@@ -68,7 +68,8 @@ func _prepare() -> void:
 	prepared=true
 	# Prioritize actual streetlights and then representative facade lights.
 	for prop in props:
-		if str(prop.kind)!="lamp" or Scenery.editor_hidden.has(Scenery.editor_key(prop)):continue
+		var lamp_asset:=str(prop.get("asset_path","")).ends_with("/Breakwater/Quay Lamp.webp")
+		if (str(prop.kind)!="lamp" and not lamp_asset) or Scenery.editor_hidden.has(Scenery.editor_key(prop)):continue
 		var p: Vector2=Vector2(float(prop.p[0]),float(prop.p[1]))
 		_add((p-origin_m)*PPM,world.environment_style_at(p,Rules.classify(str(prop.get("editor_name","")),"residential")))
 	if is_instance_valid(details):
@@ -80,12 +81,18 @@ func _prepare() -> void:
 		var center:=Vector2(float(prop.p[0]),float(prop.p[1]))
 		var size:=Vector2(float(prop.size[0]),float(prop.size[1]))*PPM
 		var style: String=world.environment_style_at(center)
-		# A top-down entrance/roof-edge glow, not fabricated window geometry.
+		var modular:=str(prop.get("asset_path","")).contains("/Buildings/Breakwater/")
+		var frontage:=1.0 if modular else -1.0
+		var angle:=float(prop.get("angle",0.0))
 		# Stable seed leaves some homes dark at night.
 		if style=="residential" and posmod(int(prop.get("seed",0)),4)==0:continue
 		for side in [-1.0,1.0]:
-			var offset:=Vector2(side*size.x*.25,-size.y*.43).rotated(float(prop.get("angle",0)))
+			var offset:=Vector2(side*size.x*.25,frontage*size.y*.48).rotated(angle)
+			var count:=sources.size()
 			_add((center-origin_m)*PPM+offset,style,true)
+			if modular and sources.size()>count:
+				sources[-1]["fascia_angle"]=angle
+				sources[-1]["fascia_width"]=minf(size.x*.20,85.0)
 
 ## Cache one nearby pavement sample per lamp, not per frame or pixel.
 func _prepare_reflections() -> void:
@@ -124,4 +131,11 @@ func _draw() -> void:
 		tint.a=float(source.strength)
 		draw_texture_rect(texture(),Rect2(p-Vector2.ONE*radius,Vector2.ONE*radius*2),false,tint)
 		tint.a=.7
-		draw_circle(p,3.4,tint)
+		if source.has("fascia_angle"):
+			# Local frontage strips rotate and scale with their catalog object.
+			var axis:=Vector2.from_angle(float(source.fascia_angle))*float(source.fascia_width)
+			for panel in 3:
+				var start:=p+axis*(float(panel)/3.0-.5)
+				draw_line(start,start+axis*.27,tint,3.6,true)
+		else:
+			draw_circle(p,3.4,tint)

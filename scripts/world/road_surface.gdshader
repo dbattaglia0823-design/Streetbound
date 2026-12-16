@@ -134,6 +134,8 @@ void fragment() {
         vec3 chips=material_relief(world_pixel/20.0);
         COLOR.rgb+=vec3(chips.b)*(.055*dirt+.033*sand+.16*gravel)*road_detail;
         float shoulder=max(gravel_edge,max(dirt_edge,sand_edge));
+        // Irregular boundary only where the geometry supplied a fade.
+        COLOR.a=clamp(COLOR.a+chips.b*COLOR.a*(1.0-COLOR.a)*2.3,0.0,1.0);
         COLOR.a*=1.0-shoulder*clamp(.15+chips.b*.65,.0,.52);
     }
     // Film and irregular standing water on road material only. Paint is

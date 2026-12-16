@@ -859,7 +859,19 @@ func _draw_terrain() -> void:
 	var bounds:=playable_ground_rect(origin_m,extent,Vector2(world.data.size[0],world.data.size[1]))
 	if not bounds.has_area():return
 	var base := PackedVector2Array([bounds.position,Vector2(bounds.end.x,bounds.position.y),bounds.end,Vector2(bounds.position.x,bounds.end.y)])
-	terrain_canvas.draw_polygon(base,PackedColorArray([Color("a3b789")]),terrain_uvs(4,"grass"),terrain_texture())
+	# Custom archives supply a clipped full-cell base. Skip the redundant
+	# grass shader pass only when all four corners are accounted for.
+	var covered:=false
+	for terrain in ground_polys:
+		if not bool(terrain.base_layer) or terrain.points.size()!=4:continue
+		covered=true
+		for corner in base:
+			if not terrain.points.has(corner):
+				covered=false
+				break
+		if covered:break
+	if not covered:
+		terrain_canvas.draw_polygon(base,PackedColorArray([Color("a3b789")]),terrain_uvs(4,"grass"),terrain_texture())
 	for terrain in ground_polys:
 		if bool(terrain.base_layer) and terrain.points.size()>=3:
 			terrain_canvas.draw_polygon(terrain.points,PackedColorArray([terrain.color]),terrain.uvs,terrain_texture())
@@ -892,6 +904,9 @@ func _draw_ground_foliage() -> void:
 	var shade_colors := PackedColorArray()
 	var light_points := PackedVector2Array()
 	var light_colors := PackedColorArray()
+	var spots:=PackedVector2Array()
+	var spot_colors:=PackedColorArray()
+	var spot_indices:=PackedInt32Array()
 	var rng := RandomNumberGenerator.new()
 	rng.seed = cell.x * 9387 + cell.y * 14731 + 41
 	# 192m chunks are divisible by 12m, keeping the distribution world-aligned.
@@ -908,8 +923,6 @@ func _draw_ground_foliage() -> void:
 			var kind := ground_kind_at(p)
 			if kind not in ["grass","meadow","forest","farmland","field","highland"]:
 				continue
-			if kind in ["city", "town"] and rng.randf() > 0.40:
-				continue
 			var extent := rng.randf_range(6.0, 13.0)
 			var shade := Color(.18,.33,.24,.27) if kind == "forest" else 				Color(.44,.42,.30,.24) if kind in ["farmland","field"] else 				Color(.36,.46,.28,.21)
 			var highlight := Color(.54,.66,.43,.27) if kind == "forest" else 				Color(.69,.67,.43,.23)
@@ -923,16 +936,31 @@ func _draw_ground_foliage() -> void:
 			shade_points.append(p + Vector2(extent * 0.06, -extent * 0.63))
 			shade_colors.append(shade)
 			if rng.randf() < 0.08 and kind not in ["mountain", "highland"]:
-				terrain_canvas.draw_circle(p + Vector2(3.0, -extent), 2.4,Color(.91,.83,.58,.45))
+				_ground_spot(spots,spot_colors,spot_indices,p + Vector2(3.0, -extent), 2.4,Color(.91,.83,.58,.45))
 			# Small warm soil breaks and wildflowers make open spaces
 			# legible without additional foliage nodes or collisions.
 			if rng.randf() < (0.23 if kind in ["farmland","field"] else 0.12):
-				terrain_canvas.draw_circle(p+Vector2(13,14),rng.randf_range(3.0,12.0),
+				_ground_spot(spots,spot_colors,spot_indices,p+Vector2(13,14),rng.randf_range(3.0,12.0),
 					Color(.43,.34,.23,.10 if kind=="forest" else .19))
 			elif rng.randf() < .045 and kind in ["grass","forest","meadow","city"]:
 				for f in 3:
 					var offset := Vector2.from_angle(float(f)*TAU/3.0)*5.0
-					terrain_canvas.draw_circle(p+offset,2.2,Color(.79,.78,.63,.58))
-	# Same seeded strokes, colors and widths, two draw submissions per tile.
+					_ground_spot(spots,spot_colors,spot_indices,p+offset,2.2,Color(.79,.78,.63,.58))
+	if not spot_indices.is_empty():
+		RenderingServer.canvas_item_add_triangle_array(terrain_canvas.get_canvas_item(),spot_indices,spots,spot_colors)
+	# Two additional submissions for the stalks in each tile.
 	if not shade_points.is_empty():DetailBatch.draw(terrain_canvas,shade_points,shade_colors,2.0)
 	if not light_points.is_empty():DetailBatch.draw(terrain_canvas,light_points,light_colors,2.3)
+
+
+## One mesh for all the small soil breaks, flowers and seed heads in a cell.
+static func _ground_spot(vertices: PackedVector2Array,colors: PackedColorArray,indices: PackedInt32Array,center: Vector2,radius: float,ink: Color) -> void:
+	var first:=vertices.size()
+	vertices.append(center)
+	colors.append(ink)
+	for i in 8:
+		vertices.append(center+Vector2.from_angle(i*TAU/8.0)*radius)
+		colors.append(Color(ink,ink.a*.36))
+		indices.append(first)
+		indices.append(first+1+i)
+		indices.append(first+1+(i+1)%8)

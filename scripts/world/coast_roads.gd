@@ -144,6 +144,8 @@ static func junction_pavement(canvas: CanvasItem,polygon: PackedVector2Array,jun
 	var fill:=_junction_material(surface,shoulder)
 	if arms.size()!=2:
 		if fill.a>0.0:canvas.draw_colored_polygon(polygon,fill)
+		if not shoulder and shoulder_color(surface).a==0.0:
+			_blend_loose_mouths(canvas,arms,roads,origin)
 		return
 	var second: Dictionary=roads.get(int(arms[1].road),{})
 	var other:=str(second.get("surface","ASPHALT")).to_upper()
@@ -171,6 +173,34 @@ static func junction_pavement(canvas: CanvasItem,polygon: PackedVector2Array,jun
 	if other_fill.a>0.0:
 		for patch in Geometry2D.intersect_polygons(polygon,half):
 			if patch.size()>=3:canvas.draw_colored_polygon(patch,other_fill)
+
+## A short graded transition on the paved side of mixed-material T and X
+## junctions. The centre of the crossing and all stop controls stay clear.
+static func _blend_loose_mouths(canvas: CanvasItem,arms: Array,roads: Dictionary,origin: Vector2) -> void:
+	for arm in arms:
+		var road: Dictionary=roads.get(int(arm.road),{})
+		if not Walkways.is_loose(road) or not arm.has("direction"):continue
+		var axis:=Vector2(float(arm.direction[0]),float(arm.direction[1])).normalized()
+		var mouth: Vector2=(Vector2(arm.p[0],arm.p[1])-origin)*PPM
+		var depth:=minf(2.65,float(arm.get("setback",4.0))*.4)*PPM
+		var half:=float(arm.width)*.5*PPM
+		if axis==Vector2.ZERO or half<=0.0 or depth<1.0:continue
+		var ink:=pavement_color(str(road.surface))
+		var vertices:=PackedVector2Array()
+		var colors:=PackedColorArray()
+		var indices:=PackedInt32Array()
+		for i in 13:
+			var t:=float(i)/12.0
+			var at:=mouth+axis.orthogonal()*lerpf(-half,half,t)
+			var reach:=depth*(.78+.20*sin(t*19.0)+.09*cos(t*33.0))
+			vertices.append(at+axis*2.0)
+			vertices.append(at-axis*reach)
+			colors.append(ink)
+			colors.append(Color(ink,0.0))
+			if i>0:
+				var n:=2*i
+				indices.append_array(PackedInt32Array([n-2,n-1,n,n,n-1,n+1]))
+		RenderingServer.canvas_item_add_triangle_array(canvas.get_canvas_item(),indices,vertices,colors)
 
 ## Metric paint plan from the actual directional lane layout.
 static func marking_plan(road: Dictionary, width_px: float, include_edges: bool = true) -> Array[Dictionary]:
