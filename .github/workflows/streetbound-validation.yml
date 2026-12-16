@@ -18,6 +18,8 @@ jobs:
     timeout-minutes: 25
     steps:
       - uses: actions/checkout@v4
+      - name: Select bundled district for Morrow-specific regressions
+        run: cp tests/fixtures/morrow-default.json worlds/active-world.json
       - name: Verify persistent Godot resource IDs before import
         run: python3 tests/resource_uid_test.py
       - name: Cache Godot 4.6.3 executable
@@ -315,6 +317,8 @@ jobs:
     timeout-minutes: 25
     steps:
       - uses: actions/checkout@v4
+      - name: Select bundled district for Morrow-specific regressions
+        run: cp tests/fixtures/morrow-default.json worlds/active-world.json
       - name: Verify persistent Godot resource IDs before import
         run: python3 tests/resource_uid_test.py
       - name: Cache Godot 4.6.3 executable
@@ -519,6 +523,8 @@ jobs:
     timeout-minutes: 25
     steps:
       - uses: actions/checkout@v4
+      - name: Select bundled district for Morrow-specific regressions
+        run: cp tests/fixtures/morrow-default.json worlds/active-world.json
       - name: Verify persistent Godot resource IDs before import
         run: python3 tests/resource_uid_test.py
       - name: Cache Godot 4.6.3 executable
@@ -680,6 +686,8 @@ jobs:
     timeout-minutes: 25
     steps:
       - uses: actions/checkout@v4
+      - name: Select bundled district for Morrow-specific regressions
+        run: cp tests/fixtures/morrow-default.json worlds/active-world.json
       - name: Verify persistent Godot resource IDs before import
         run: python3 tests/resource_uid_test.py
       - name: Cache Godot 4.6.3 executable
@@ -751,6 +759,14 @@ jobs:
           LIBGL_ALWAYS_SOFTWARE=1 timeout --signal=SIGINT --kill-after=5s 75s xvfb-run -a ./Godot_v4.6.3-stable_linux.x86_64 --path . --fixed-fps 60 --script res://tests/actual_game_render_probe.gd 2>&1 | tee /tmp/godot463-render-probe.log
           grep -q 'ACTUAL GAME RENDER DIAGNOSTIC: PASS' /tmp/godot463-render-probe.log
           ! grep -E 'SCRIPT ERROR:|ERROR: Failed to load script|Parse Error:|^FAIL ' /tmp/godot463-render-probe.log
+      - name: Capture Breakwater environment and render timings
+        if: ${{ !cancelled() && steps.cold_import.outcome == 'success' }}
+        run: |
+          set -o pipefail
+          python3 tools/build_custom_test_world.py --source tests/fixtures/breakwater.world.json --output .runtime/breakwater.json
+          LIBGL_ALWAYS_SOFTWARE=1 timeout 100s xvfb-run -a ./Godot_v4.6.3-stable_linux.x86_64 --audio-driver Dummy --path . --script res://tests/environment_capture.gd -- --preview 2>&1 | tee /tmp/breakwater.log
+          grep -q 'BREAKWATER PASS' /tmp/breakwater.log
+          ! grep -E 'SCRIPT ERROR:|SHADER ERROR:|^ERROR:|^FAIL ' /tmp/breakwater.log
       - name: Verify real rendered roads and scenery across developed districts
         if: ${{ !cancelled() && steps.cold_import.outcome == 'success' }}
         run: |
@@ -995,6 +1011,8 @@ jobs:
     timeout-minutes: 25
     steps:
       - uses: actions/checkout@v4
+      - name: Select bundled district for Morrow-specific regressions
+        run: cp tests/fixtures/morrow-default.json worlds/active-world.json
       - name: Use Node 22 for the repo-owned map builder
         uses: actions/setup-node@v4
         with:
@@ -1035,6 +1053,8 @@ jobs:
     timeout-minutes: 25
     steps:
       - uses: actions/checkout@v4
+      - name: Select bundled district for Morrow-specific regressions
+        run: cp tests/fixtures/morrow-default.json worlds/active-world.json
       - name: Use Node 22 for the repo-owned map builder
         uses: actions/setup-node@v4
         with:
@@ -1203,6 +1223,8 @@ jobs:
     timeout-minutes: 25
     steps:
       - uses: actions/checkout@v4
+      - name: Select bundled district for Morrow-specific regressions
+        run: cp tests/fixtures/morrow-default.json worlds/active-world.json
       - name: Use Node 22 for the repo-owned map builder
         uses: actions/setup-node@v4
         with:
@@ -1304,6 +1326,8 @@ jobs:
     timeout-minutes: 25
     steps:
       - uses: actions/checkout@v4
+      - name: Select bundled district for Morrow-specific regressions
+        run: cp tests/fixtures/morrow-default.json worlds/active-world.json
       - name: Use Node 22 for the repo-owned map builder
         uses: actions/setup-node@v4
         with:

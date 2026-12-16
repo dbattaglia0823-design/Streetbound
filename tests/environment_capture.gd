@@ -1,0 +1,56 @@
+extends SceneTree
+## Fixed views of the production chunk renderer. No HUD, moving actors or simulation.
+func _initialize() -> void:
+	call_deferred("run")
+
+func run() -> void:
+	var target := "user://streetbound-maps/breakwater-%d.stream.json" % Time.get_ticks_usec()
+	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(target.get_base_dir()))
+	if DirAccess.copy_absolute(ProjectSettings.globalize_path("res://.runtime/breakwater.json"), ProjectSettings.globalize_path(target)) != OK:
+		push_error("Bake tests/fixtures/breakwater.world.json to .runtime/breakwater.json first")
+		quit(1)
+		return
+	var world := MorrowCoast.new()
+	world.archive_override_path = target
+	root.add_child(world)
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(target))
+	if not world.initialization_complete or DisplayServer.get_name() == "headless":
+		quit(1)
+		return
+	DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_DISABLED)
+	var camera := Camera2D.new()
+	root.add_child(camera)
+	camera.make_current()
+	var views := {"square":Vector3(498,400,.64), "merge":Vector3(580,400,1.0), "soil":Vector3(500,470,.66)}
+	for label in views:
+		var view: Vector3 = views[label]
+		camera.position = Vector2(view.x,view.y)*20.0
+		camera.zoom = Vector2.ONE*view.z
+		camera.reset_physics_interpolation()
+		for frame in 25:
+			world.stream_at(camera.position)
+			await process_frame
+		var samples := PackedFloat64Array()
+		var last := Time.get_ticks_usec()
+		for frame in 48:
+			await RenderingServer.frame_post_draw
+			var now := Time.get_ticks_usec()
+			samples.append((now-last)/1000.0)
+			last = now
+		samples.sort()
+		var shot := root.get_texture().get_image()
+		if shot == null or not world.failed_chunks.is_empty() or shot.save_png("res://.runtime/breakwater_%s.png"%label) != OK:
+			quit(1)
+			return
+		print("BREAKWATER ",label," ",shot.get_size()," p50_ms=",samples[24]," p95_ms=",samples[45]," draws=",Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME))
+		if "--preview" in OS.get_cmdline_user_args():
+			shot.resize(768,480,Image.INTERPOLATE_LANCZOS)
+			var preview := Marshalls.raw_to_base64(shot.save_webp_to_buffer(true,.84))
+			for start in range(0,preview.length(),4096):
+				print("VIEW ",label," ",preview.substr(start,4096))
+	world.queue_free()
+	camera.queue_free()
+	await process_frame
+	await process_frame
+	print("BREAKWATER PASS")
+	quit()

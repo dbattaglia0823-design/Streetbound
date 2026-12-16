@@ -1,0 +1,371 @@
+{
+  "format": "gdt.racing-world",
+  "version": 2,
+  "customMap": true,
+  "name": "Breakwater • materials and junctions",
+  "world": {
+    "width": 1000,
+    "height": 900,
+    "base": "grass",
+    "seed": 716
+  },
+  "roads": [
+    {
+      "id": "road-0",
+      "name": "Quay 0",
+      "roadClass": "city",
+      "surface": "asphalt",
+      "width": 12,
+      "lanes": 2,
+      "markings": true,
+      "smooth": true,
+      "points": [
+        {
+          "x": 300,
+          "y": 400
+        },
+        {
+          "x": 500,
+          "y": 400
+        },
+        {
+          "x": 580,
+          "y": 400
+        },
+        {
+          "x": 648,
+          "y": 407
+        },
+        {
+          "x": 740,
+          "y": 480
+        }
+      ]
+    },
+    {
+      "id": "road-1",
+      "name": "Quay 1",
+      "roadClass": "city",
+      "surface": "asphalt",
+      "width": 10,
+      "lanes": 2,
+      "markings": true,
+      "smooth": true,
+      "points": [
+        {
+          "x": 500,
+          "y": 200
+        },
+        {
+          "x": 500,
+          "y": 400
+        },
+        {
+          "x": 500,
+          "y": 660
+        }
+      ]
+    },
+    {
+      "id": "road-2",
+      "name": "Quay 2",
+      "roadClass": "city",
+      "surface": "asphalt",
+      "width": 10,
+      "lanes": 2,
+      "markings": true,
+      "smooth": true,
+      "points": [
+        {
+          "x": 580,
+          "y": 400
+        },
+        {
+          "x": 621,
+          "y": 345
+        },
+        {
+          "x": 704,
+          "y": 307
+        }
+      ]
+    },
+    {
+      "id": "road-3",
+      "name": "Quay 3",
+      "roadClass": "rural",
+      "surface": "dirt",
+      "width": 9,
+      "lanes": 2,
+      "markings": true,
+      "smooth": true,
+      "points": [
+        {
+          "x": 500,
+          "y": 465
+        },
+        {
+          "x": 430,
+          "y": 465
+        },
+        {
+          "x": 380,
+          "y": 510
+        }
+      ]
+    },
+    {
+      "id": "road-4",
+      "name": "Quay 4",
+      "roadClass": "rural",
+      "surface": "gravel",
+      "width": 9,
+      "lanes": 2,
+      "markings": true,
+      "smooth": true,
+      "points": [
+        {
+          "x": 500,
+          "y": 465
+        },
+        {
+          "x": 640,
+          "y": 465
+        }
+      ]
+    },
+    {
+      "id": "road-5",
+      "name": "Quay 5",
+      "roadClass": "rural",
+      "surface": "sand",
+      "width": 9,
+      "lanes": 2,
+      "markings": true,
+      "smooth": true,
+      "points": [
+        {
+          "x": 500,
+          "y": 550
+        },
+        {
+          "x": 680,
+          "y": 550
+        }
+      ]
+    }
+  ],
+  "regions": [
+    {
+      "id": "region-0",
+      "biome": "city",
+      "points": [
+        {
+          "x": 445,
+          "y": 360
+        },
+        {
+          "x": 490,
+          "y": 360
+        },
+        {
+          "x": 487,
+          "y": 394
+        },
+        {
+          "x": 451,
+          "y": 394
+        }
+      ]
+    },
+    {
+      "id": "region-1",
+      "biome": "dirt",
+      "points": [
+        {
+          "x": 360,
+          "y": 445
+        },
+        {
+          "x": 482,
+          "y": 445
+        },
+        {
+          "x": 479,
+          "y": 530
+        },
+        {
+          "x": 366,
+          "y": 530
+        }
+      ]
+    },
+    {
+      "id": "region-2",
+      "biome": "rock",
+      "points": [
+        {
+          "x": 517,
+          "y": 427
+        },
+        {
+          "x": 640,
+          "y": 427
+        },
+        {
+          "x": 637,
+          "y": 493
+        },
+        {
+          "x": 523,
+          "y": 493
+        }
+      ]
+    },
+    {
+      "id": "region-3",
+      "biome": "desert",
+      "points": [
+        {
+          "x": 519,
+          "y": 508
+        },
+        {
+          "x": 699,
+          "y": 508
+        },
+        {
+          "x": 696,
+          "y": 583
+        },
+        {
+          "x": 525,
+          "y": 583
+        }
+      ]
+    }
+  ],
+  "props": [
+    {
+      "id": "prop-0",
+      "type": "parking",
+      "name": "Quay parking",
+      "x": 472,
+      "y": 383,
+      "scale": 0.8,
+      "rotation": 0
+    },
+    {
+      "id": "prop-1",
+      "type": "house",
+      "name": "Quay house",
+      "x": 478,
+      "y": 421,
+      "scale": 1,
+      "rotation": 0
+    },
+    {
+      "id": "prop-2",
+      "type": "warehouse",
+      "name": "Quay warehouse",
+      "x": 524,
+      "y": 376,
+      "scale": 0.8,
+      "rotation": 0
+    },
+    {
+      "id": "prop-3",
+      "type": "garage",
+      "name": "Quay garage",
+      "x": 524,
+      "y": 423,
+      "scale": 0.9,
+      "rotation": 0
+    },
+    {
+      "id": "prop-4",
+      "type": "oak",
+      "name": "Quay oak",
+      "x": 488,
+      "y": 413,
+      "scale": 1,
+      "rotation": 0
+    },
+    {
+      "id": "prop-5",
+      "type": "oak",
+      "name": "Quay oak",
+      "x": 511,
+      "y": 386,
+      "scale": 0.8,
+      "rotation": 0
+    },
+    {
+      "id": "prop-6",
+      "type": "oak",
+      "name": "Quay oak",
+      "x": 460,
+      "y": 418,
+      "scale": 1.1,
+      "rotation": 0
+    },
+    {
+      "id": "prop-7",
+      "type": "bush",
+      "name": "Quay bush",
+      "x": 510,
+      "y": 410,
+      "scale": 1,
+      "rotation": 0
+    },
+    {
+      "id": "prop-8",
+      "type": "bush",
+      "name": "Quay bush",
+      "x": 511,
+      "y": 412,
+      "scale": 1,
+      "rotation": 0
+    },
+    {
+      "id": "prop-9",
+      "type": "pine",
+      "name": "Quay pine",
+      "x": 486,
+      "y": 433,
+      "scale": 1,
+      "rotation": 0
+    },
+    {
+      "id": "prop-10",
+      "type": "oak",
+      "name": "Quay oak",
+      "x": 465,
+      "y": 364,
+      "scale": 1,
+      "rotation": 0
+    },
+    {
+      "id": "prop-11",
+      "type": "palm",
+      "name": "Quay palm",
+      "x": 522,
+      "y": 533,
+      "scale": 1,
+      "rotation": 0
+    }
+  ],
+  "markers": [
+    {
+      "id": "marker-1",
+      "name": "West",
+      "type": "player_spawn",
+      "x": 458,
+      "y": 400,
+      "rotation": 90,
+      "properties": {}
+    }
+  ],
+  "assets": [],
+  "races": []
+}
