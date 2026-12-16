@@ -1,8 +1,1 @@
-{
-  "format": "streetbound.active-world",
-  "version": 1,
-  "mode": "morrow",
-  "id": "morrow-coast",
-  "name": "Morrow Coast",
-  "archive": "res://worlds/morrow-coast.world.json"
-}
+{"archive":"res://worlds/published/world-367256ee0ba66d076f31.world.json","format":"streetbound.active-world","id":"map-1795996713-455-1496614044.world.json","mode":"published","name":"Testing Map","source":"res://worlds/published/source-367256ee0ba66d076f31.world.json","source_sha256":"f0ef702d950f45e32d4d4b889cfb0298075c1e5f2235adf9013ccbc58cbf071b","version":1}
