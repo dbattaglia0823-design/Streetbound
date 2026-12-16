@@ -143,11 +143,13 @@ void fragment() {
         if (terrain_feather_enabled) {
             vec2 field_uv=(world_m-terrain_feather_rect.xy)/terrain_feather_rect.zw;
             float edge_distance=texture(terrain_feather_mask,clamp(field_uv,vec2(0.0),vec2(1.0))).r;
-            float breakup=(field_noise(world_m*.12)-.5)*.30;
+            float breakup=(field_noise(world_m*.12)-.5)*.38;
+            breakup+=(field_noise(world_m*1.3)-.5)*.18*detail_fade(world_m*1.3);
             COLOR.a*=smoothstep(0.0,1.0,clamp(edge_distance+breakup*sin(edge_distance*3.14159),0.0,1.0));
         }
         if (kind==11 || kind==16) {
             vec3 pavement = paved_surface(world_m,kind,paint);
+            pavement = weathered_paving(pavement,material_relief(world_m),kind==16 ? 1.0 : 0.0,world_wetness);
             vec3 flat_base = kind==16 ? vec3(.265,.281,.295) : vec3(.655,.651,.620);
             COLOR.rgb = mix(flat_base,pavement,clamp(terrain_detail,0.0,1.0));
             COLOR.a = 1.0;
@@ -358,6 +360,26 @@ void fragment() {
             }
             float lighting=clamp(1.0+(dot(normal,sun)-sun.z)*.85,.48,1.38)*(1.0-shadow*.26);
             ground*=mix(1.0,lighting,terrain_shadow_strength);
+        }
+        if (!water && !foam) {
+            vec3 fields = material_relief(world_m);
+            float damp = world_wetness;
+            if (kind==2 || kind==3 || kind==10 || kind==15) {
+                // Dappled cool ground cover, warm sun-facing seed heads and deep clump shadows.
+                float growth = smoothstep(.28,.74,medium*.62+broad*.38);
+                ground *= mix(vec3(.97,.95,.92),vec3(.71,.87,.84),growth);
+                ground += vec3(.17,.235,.112)*fields.g*(.6+.63*growth);
+                ground += vec3(.101,.078,.026)*smoothstep(.29,.45,fields.g)*growth;
+                damp *= .48;
+            } else if (kind==13 || kind==14 || kind==4 || kind==5) {
+                ground += vec3(fields.b)*(kind==13 ? .083 : .136);
+                damp *= kind==13 ? 1.0 : .65;
+            } else {
+                ground += vec3(.046,.038,.021)*fields.b;
+                damp *= .79;
+            }
+            ground *= 1.0-damp*(.12+.13*medium);
+            ground += vec3(.017,.026,.038)*damp*smoothstep(.51,.79,broad);
         }
         COLOR.rgb = clamp(mix(paint,ground,clamp(terrain_detail,0.0,1.0)),vec3(0.0),vec3(1.0));
         }

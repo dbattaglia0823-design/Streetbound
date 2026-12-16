@@ -37,7 +37,7 @@ static func feather_field(points: PackedVector2Array) -> Dictionary:
 	if _feather_cache.has(key):return _feather_cache[key]
 	var bounds:=Rect2(points[0],Vector2.ZERO)
 	for p in points:bounds=bounds.expand(p)
-	var cell:=maxf(1.0,maxf(bounds.size.x,bounds.size.y)/256.0)
+	var cell:=maxf(.35,maxf(bounds.size.x,bounds.size.y)/256.0)
 	bounds=bounds.grow(cell*2.0)
 	var w:=maxi(4,ceili(bounds.size.x/cell))
 	var h:=maxi(4,ceili(bounds.size.y/cell))
@@ -59,15 +59,23 @@ static func feather_field(points: PackedVector2Array) -> Dictionary:
 		for x in range(1,w-1):
 			var i:=y*w+x
 			distances[i]=minf(distances[i],minf(minf(distances[i-1],distances[i-w])+1.0,minf(distances[i-w-1],distances[i-w+1])+1.4142))
+	var inner_cells:=0.0
 	for y in range(h-2,0,-1):
 		for x in range(w-2,0,-1):
 			var i:=y*w+x
 			distances[i]=minf(distances[i],minf(minf(distances[i+1],distances[i+w])+1.0,minf(distances[i+w-1],distances[i+w+1])+1.4142))
-	var image:=Image.create(w,h,false,Image.FORMAT_RF)
-	for y in h:
-		for x in w:image.set_pixel(x,y,Color(clampf((distances[y*w+x]-.5)*cell/18.0,0.0,1.0),0,0))
+			inner_cells=maxf(inner_cells,distances[i]-.5)
+	# A fixed eighteen-metre falloff erased the centre of narrow dirt strips.
+	# Cap by the actual inradius, and keep thin slivers opaque if sub-texel.
+	if inner_cells<=0.0:return {}
+	var fade_cells:=minf(6.0/cell,maxf(.5,inner_cells*.48))
+	var pixels:=PackedByteArray()
+	pixels.resize(w*h)
+	for i in pixels.size():
+		pixels[i]=roundi(clampf((distances[i]-.5)/fade_cells,0.0,1.0)*255.0)
+	var image:=Image.create_from_data(w,h,false,Image.FORMAT_R8,pixels)
 	var result: Dictionary={"texture":ImageTexture.create_from_image(image),"bounds":bounds}
-	if _feather_cache.size()>=128:_feather_cache.clear()
+	if _feather_cache.size()>=128:_feather_cache.erase(_feather_cache.keys()[0])
 	_feather_cache[key]=result
 	return result
 
