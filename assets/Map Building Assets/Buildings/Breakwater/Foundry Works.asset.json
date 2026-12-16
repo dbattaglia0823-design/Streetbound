@@ -1,0 +1,9 @@
+{
+  "name": "Foundry Works",
+  "type": "warehouse",
+  "worldSize": [
+    28,
+    37
+  ],
+  "collision": "solid"
+}

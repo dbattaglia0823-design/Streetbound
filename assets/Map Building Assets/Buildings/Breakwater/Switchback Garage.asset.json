@@ -1,0 +1,9 @@
+{
+  "name": "Switchback Garage",
+  "type": "garage",
+  "worldSize": [
+    20,
+    21
+  ],
+  "collision": "solid"
+}

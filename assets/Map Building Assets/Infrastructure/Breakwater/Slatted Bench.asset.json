@@ -1,0 +1,9 @@
+{
+  "name": "Slatted Bench",
+  "type": "road_prop",
+  "worldSize": [
+    2.2,
+    0.75
+  ],
+  "collision": "solid"
+}

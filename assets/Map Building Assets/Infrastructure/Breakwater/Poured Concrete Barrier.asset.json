@@ -1,0 +1,9 @@
+{
+  "name": "Poured Concrete Barrier",
+  "type": "road_prop",
+  "worldSize": [
+    4,
+    0.62
+  ],
+  "collision": "solid"
+}

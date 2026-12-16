@@ -1,0 +1,9 @@
+{
+  "name": "Pedestrian Signal",
+  "type": "road_prop",
+  "worldSize": [
+    1.2,
+    0.74
+  ],
+  "collision": "solid"
+}

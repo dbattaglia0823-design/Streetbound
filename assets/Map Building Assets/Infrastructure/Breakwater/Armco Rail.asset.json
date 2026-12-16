@@ -1,0 +1,9 @@
+{
+  "name": "Armco Rail",
+  "type": "road_prop",
+  "worldSize": [
+    5,
+    0.49
+  ],
+  "collision": "solid"
+}

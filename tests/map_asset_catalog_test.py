@@ -98,6 +98,37 @@ class MapAssetCatalogTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             building_file("Map Building Assets/Sprite Sheets/cargo.png", self.root)
 
+    def test_modular_environment_bake(self):
+        """Every reviewed object, including narrow props, follows the same transform."""
+        from build_custom_test_world import make_archive
+        import math
+        root = Path(__file__).resolve().parents[1]
+        kit = json.loads((root/"art-source/environment/kit.json").read_text())
+        entries = {item["name"]:item for item in catalog(root) if "/Breakwater/" in item["path"]}
+        self.assertEqual(set(entries), set(kit))
+        doc = json.loads((root/"tests/fixtures/breakwater.world.json").read_text())
+        doc["props"] = []
+        for i, (name, (kind, w, h, key)) in enumerate(kit.items()):
+            item = entries[name]
+            self.assertEqual(item["type"], kind)
+            self.assertEqual(item["worldSize"], [w,h])
+            self.assertLess(abs(item["width"]/item["height"]*h/w-1), .025)
+            self.assertEqual(item["collision"], "none" if key in ("tree","bush") else "solid")
+            doc["props"].append(dict(id=f"prop-kit-{i}", name=name, type=kind,
+                x=100+i%6*100, y=50+i//6*80, rotation=37, scale=1.25, scaleX=1.2, scaleY=.8,
+                assetId=item["id"], assetPath=item["path"], assetSize=[w,h], assetCollision=item["collision"]))
+        before = json.dumps(doc,sort_keys=True)
+        archive = make_archive(doc)
+        self.assertEqual(json.dumps(doc,sort_keys=True),before)
+        self.assertEqual(len(archive["props"]),len(kit))
+        for prop in archive["props"]:
+            raw = doc["props"][int(prop["authoring_id"].split("-")[-1])]
+            self.assertEqual(prop["asset_path"],raw["assetPath"])
+            self.assertEqual(prop["solid"],raw["assetCollision"]=="solid")
+            self.assertAlmostEqual(prop["angle"],math.radians(37))
+            for value, size, factor in zip(prop["size"],raw["assetSize"],[1.5,1.0]):
+                self.assertAlmostEqual(value,size*factor,delta=.001)
+
     def test_casino_catalog_and_baked_footprint(self):
         """The original overhead casino is an ordinary, solid project asset."""
         from build_custom_test_world import make_archive

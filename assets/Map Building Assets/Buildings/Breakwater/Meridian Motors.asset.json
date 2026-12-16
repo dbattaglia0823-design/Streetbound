@@ -1,0 +1,9 @@
+{
+  "name": "Meridian Motors",
+  "type": "building",
+  "worldSize": [
+    28,
+    18
+  ],
+  "collision": "solid"
+}

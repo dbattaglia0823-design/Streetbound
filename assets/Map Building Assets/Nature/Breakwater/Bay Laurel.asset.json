@@ -1,0 +1,9 @@
+{
+  "name": "Bay Laurel",
+  "type": "oak",
+  "worldSize": [
+    7,
+    7
+  ],
+  "collision": "none"
+}

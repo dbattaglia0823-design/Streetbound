@@ -258,74 +258,130 @@
     {
       "id": "prop-1",
       "type": "house",
-      "name": "Quay house",
+      "name": "Quay House",
       "x": 478,
       "y": 421,
       "scale": 1,
-      "rotation": 0
+      "rotation": 0,
+      "assetCollision": "solid",
+      "assetId": "project-be7e9ed5794dfb051300fc0c",
+      "assetPath": "Map Building Assets/Buildings/Breakwater/Quay House.webp",
+      "assetSize": [
+        12,
+        17
+      ]
     },
     {
       "id": "prop-2",
       "type": "warehouse",
-      "name": "Quay warehouse",
+      "name": "Foundry Works",
       "x": 524,
       "y": 376,
       "scale": 0.8,
-      "rotation": 0
+      "rotation": 0,
+      "assetCollision": "solid",
+      "assetId": "project-cb9858b1ae168147b53ad93a",
+      "assetPath": "Map Building Assets/Buildings/Breakwater/Foundry Works.webp",
+      "assetSize": [
+        28,
+        37
+      ]
     },
     {
       "id": "prop-3",
       "type": "garage",
-      "name": "Quay garage",
+      "name": "Switchback Garage",
       "x": 524,
       "y": 423,
       "scale": 0.9,
-      "rotation": 0
+      "rotation": 0,
+      "assetCollision": "solid",
+      "assetId": "project-9dc84778ed4cc0986e27377d",
+      "assetPath": "Map Building Assets/Buildings/Breakwater/Switchback Garage.webp",
+      "assetSize": [
+        20,
+        21
+      ]
     },
     {
       "id": "prop-4",
       "type": "oak",
-      "name": "Quay oak",
+      "name": "Bay Laurel",
       "x": 488,
       "y": 413,
       "scale": 1,
-      "rotation": 0
+      "rotation": 0,
+      "assetCollision": "none",
+      "assetId": "project-fd4ec3ad3e90e7f79cb70dd6",
+      "assetPath": "Map Building Assets/Nature/Breakwater/Bay Laurel.webp",
+      "assetSize": [
+        7,
+        7
+      ]
     },
     {
       "id": "prop-5",
       "type": "oak",
-      "name": "Quay oak",
+      "name": "Bay Laurel",
       "x": 511,
       "y": 386,
       "scale": 0.8,
-      "rotation": 0
+      "rotation": 0,
+      "assetCollision": "none",
+      "assetId": "project-fd4ec3ad3e90e7f79cb70dd6",
+      "assetPath": "Map Building Assets/Nature/Breakwater/Bay Laurel.webp",
+      "assetSize": [
+        7,
+        7
+      ]
     },
     {
       "id": "prop-6",
       "type": "oak",
-      "name": "Quay oak",
+      "name": "Bay Laurel",
       "x": 460,
       "y": 418,
       "scale": 1.1,
-      "rotation": 0
+      "rotation": 0,
+      "assetCollision": "none",
+      "assetId": "project-fd4ec3ad3e90e7f79cb70dd6",
+      "assetPath": "Map Building Assets/Nature/Breakwater/Bay Laurel.webp",
+      "assetSize": [
+        7,
+        7
+      ]
     },
     {
       "id": "prop-7",
       "type": "bush",
-      "name": "Quay bush",
+      "name": "Saltbush",
       "x": 510,
       "y": 410,
       "scale": 1,
-      "rotation": 0
+      "rotation": 0,
+      "assetCollision": "none",
+      "assetId": "project-d5de98791794e29985fe853a",
+      "assetPath": "Map Building Assets/Nature/Breakwater/Saltbush.webp",
+      "assetSize": [
+        3,
+        3
+      ]
     },
     {
       "id": "prop-8",
       "type": "bush",
-      "name": "Quay bush",
+      "name": "Saltbush",
       "x": 511,
       "y": 412,
       "scale": 1,
-      "rotation": 0
+      "rotation": 0,
+      "assetCollision": "none",
+      "assetId": "project-d5de98791794e29985fe853a",
+      "assetPath": "Map Building Assets/Nature/Breakwater/Saltbush.webp",
+      "assetSize": [
+        3,
+        3
+      ]
     },
     {
       "id": "prop-9",
@@ -339,11 +395,18 @@
     {
       "id": "prop-10",
       "type": "oak",
-      "name": "Quay oak",
+      "name": "Bay Laurel",
       "x": 465,
       "y": 364,
       "scale": 1,
-      "rotation": 0
+      "rotation": 0,
+      "assetCollision": "none",
+      "assetId": "project-fd4ec3ad3e90e7f79cb70dd6",
+      "assetPath": "Map Building Assets/Nature/Breakwater/Bay Laurel.webp",
+      "assetSize": [
+        7,
+        7
+      ]
     },
     {
       "id": "prop-11",

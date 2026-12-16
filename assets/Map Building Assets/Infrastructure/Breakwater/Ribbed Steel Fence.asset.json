@@ -1,0 +1,9 @@
+{
+  "name": "Ribbed Steel Fence",
+  "type": "road_prop",
+  "worldSize": [
+    5,
+    0.38
+  ],
+  "collision": "solid"
+}

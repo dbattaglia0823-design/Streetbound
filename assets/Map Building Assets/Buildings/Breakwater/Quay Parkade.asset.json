@@ -1,0 +1,9 @@
+{
+  "name": "Quay Parkade",
+  "type": "building",
+  "worldSize": [
+    29,
+    36
+  ],
+  "collision": "solid"
+}

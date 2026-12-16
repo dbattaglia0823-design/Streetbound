@@ -1,0 +1,9 @@
+{
+  "name": "Quay Lamp",
+  "type": "road_prop",
+  "worldSize": [
+    0.92,
+    0.92
+  ],
+  "collision": "solid"
+}

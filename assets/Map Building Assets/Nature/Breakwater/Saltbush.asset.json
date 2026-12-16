@@ -1,0 +1,9 @@
+{
+  "name": "Saltbush",
+  "type": "bush",
+  "worldSize": [
+    3,
+    3
+  ],
+  "collision": "none"
+}

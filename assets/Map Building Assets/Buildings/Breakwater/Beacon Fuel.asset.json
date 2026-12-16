@@ -1,0 +1,9 @@
+{
+  "name": "Beacon Fuel",
+  "type": "gas_station",
+  "worldSize": [
+    18,
+    17
+  ],
+  "collision": "solid"
+}

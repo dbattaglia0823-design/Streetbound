@@ -1,0 +1,9 @@
+{
+  "name": "Quay House",
+  "type": "house",
+  "worldSize": [
+    12,
+    17
+  ],
+  "collision": "solid"
+}

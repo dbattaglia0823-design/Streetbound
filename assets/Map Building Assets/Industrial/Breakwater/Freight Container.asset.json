@@ -1,0 +1,9 @@
+{
+  "name": "Freight Container",
+  "type": "industrial_prop",
+  "worldSize": [
+    2.44,
+    12.19
+  ],
+  "collision": "solid"
+}

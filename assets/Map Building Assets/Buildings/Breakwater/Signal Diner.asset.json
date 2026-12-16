@@ -1,0 +1,9 @@
+{
+  "name": "Signal Diner",
+  "type": "building",
+  "worldSize": [
+    16,
+    12
+  ],
+  "collision": "solid"
+}

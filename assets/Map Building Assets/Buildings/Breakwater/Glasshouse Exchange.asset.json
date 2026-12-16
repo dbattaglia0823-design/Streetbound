@@ -1,0 +1,9 @@
+{
+  "name": "Glasshouse Exchange",
+  "type": "building",
+  "worldSize": [
+    22,
+    29
+  ],
+  "collision": "solid"
+}
