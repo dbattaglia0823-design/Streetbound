@@ -759,6 +759,15 @@ jobs:
           LIBGL_ALWAYS_SOFTWARE=1 timeout --signal=SIGINT --kill-after=5s 75s xvfb-run -a ./Godot_v4.6.3-stable_linux.x86_64 --path . --fixed-fps 60 --script res://tests/actual_game_render_probe.gd 2>&1 | tee /tmp/godot463-render-probe.log
           grep -q 'ACTUAL GAME RENDER DIAGNOSTIC: PASS' /tmp/godot463-render-probe.log
           ! grep -E 'SCRIPT ERROR:|ERROR: Failed to load script|Parse Error:|^FAIL ' /tmp/godot463-render-probe.log
+      - name: Start the actual committed map with the production manifest
+        if: ${{ !cancelled() && steps.cold_import.outcome == 'success' }}
+        run: |
+          set -eo pipefail
+          trap 'cp tests/fixtures/morrow-default.json worlds/active-world.json' EXIT
+          git show HEAD:worlds/active-world.json > worlds/active-world.json
+          timeout 90s ./Godot_v4.6.3-stable_linux.x86_64 --headless --path . --fixed-fps 60 --script res://tests/published_world_integration_test.gd -- --active 2>&1 | tee /tmp/active-map.log
+          grep -q 'PASS committed_game' /tmp/active-map.log
+          ! grep -E 'SCRIPT ERROR:|^ERROR:|^FAIL ' /tmp/active-map.log
       - name: Capture Breakwater environment and render timings
         if: ${{ !cancelled() && steps.cold_import.outcome == 'success' }}
         run: |

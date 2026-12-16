@@ -21,6 +21,18 @@ func _run() -> void:
 			"version":1,"mode":"published","id":"custom.world.json",
 			"archive":"res://worlds/../../secret.world.json","source":"res://unsafe"}).published))
 	var selected: Dictionary=Publication.current()
+	if "--active" in OS.get_cmdline_user_args():
+		var saved: Dictionary=JSON.parse_string(FileAccess.get_file_as_string(Publication.MANIFEST))
+		var game: Node=load("res://scenes/main.tscn").instantiate()
+		root.add_child(game)
+		for frame in 30:await process_frame
+		check("committed_selection",selected.archive==saved.archive and selected.id==saved.id,selected.name)
+		check("committed_game",game.ground.initialization_complete and game.ground.failed_chunks.is_empty() and
+			is_instance_valid(game.vehicle) and bool(game.published_game_world)==bool(selected.published))
+		game.queue_free()
+		await process_frame
+		quit(0 if failures.is_empty() else 1)
+		return
 	check("release_manifest_selects_published_world",
 		bool(selected.get("published",false)) and selected.name=="Published CI District")
 	var main: Node=load("res://scenes/main.tscn").instantiate()

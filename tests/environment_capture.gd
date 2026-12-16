@@ -21,8 +21,16 @@ func run() -> void:
 	var camera := Camera2D.new()
 	root.add_child(camera)
 	camera.make_current()
-	var views := {"square":Vector3(498,400,.64), "merge":Vector3(580,400,1.0), "soil":Vector3(500,470,.66)}
+	var views := {"square":Vector3(498,400,.64), "merge":Vector3(580,400,1.0), "soil":Vector3(500,470,.66), "rain":Vector3(498,400,.64)}
 	for label in views:
+		if label=="rain":
+			# Fixed wet dusk preset. No live weather controller in this scene.
+			var dusk:=CanvasModulate.new()
+			dusk.name="WorldDaylight"
+			dusk.color=Color(.42,.51,.68)
+			root.add_child(dusk)
+			preload("res://scripts/world/road_surface.tres").set_shader_parameter("surface_wetness",.85)
+			RenderingServer.global_shader_parameter_set("world_wetness",.85)
 		var view: Vector3 = views[label]
 		camera.position = Vector2(view.x,view.y)*20.0
 		camera.zoom = Vector2.ONE*view.z
@@ -30,6 +38,19 @@ func run() -> void:
 		for frame in 25:
 			world.stream_at(camera.position)
 			await process_frame
+		if label=="square":
+			await physics_frame
+			var point:=PhysicsPointQueryParameters2D.new()
+			point.collision_mask=1
+			point.position=Vector2(478,421)*20.0
+			var space:=root.world_2d.direct_space_state
+			var solid:=not space.intersect_point(point,1).is_empty()
+			point.position=Vector2(498,400)*20.0
+			if not solid or not space.intersect_point(point,1).is_empty():
+				printerr("FAIL Breakwater house centre or intersection clearance")
+				quit(1)
+				return
+			print("BREAKWATER COLLISION PASS")
 		var samples := PackedFloat64Array()
 		var last := Time.get_ticks_usec()
 		for frame in 48:
