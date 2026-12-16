@@ -102,3 +102,11 @@ godot --audio-driver Dummy --path . --script res://tests/environment_capture.gd
 ```
 
 Use a visible Godot 4.6.3 GL Compatibility display. Check the square, angled merge and mixed surfaces against the same camera poses at commit 888700d2. The fourth pose uses a fixed wet dusk preset. PNGs go to .runtime. Each view warms for 25 frames and samples 48 post-draw intervals without VSync. Baseline medians on the Ubuntu software renderer were 99.336, 119.789 and 99.608 ms respectively at 1280 × 800. These captures omit HUD, traffic and driving. Recheck on a physical GPU in motion, especially loaded multiplayer districts, before claiming 144 FPS.
+
+For the full-scene check, run **Environment compatibility and driving profile** from Actions. The first pass uses the committed world selection under software GL, including the HUD, traffic, 120 Hz vehicle simulation and a wet throttle scenario. Subsequent standalone test processes use independent profiles and the Morrow fixture. To reproduce driving measurements on a development GPU, use an isolated test profile and run the following in a project checkout with Godot 4.6.3 on PATH.
+
+```sh
+godot --path . --script res://tests/game_performance_benchmark.gd
+```
+
+Compare the two runs, distance travelled, active traffic, p95, worst chunk and frame budget compliance in the console report. Never use headless throughput as rendered FPS or a static camera as a substitute for moving vehicle measurements.

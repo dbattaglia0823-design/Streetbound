@@ -1,0 +1,73 @@
+name: Environment compatibility and driving profile
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/environment-compatibility.yml'
+      - 'tests/environment_capture.gd'
+      - 'tests/game_performance_benchmark.gd'
+permissions:
+  contents: read
+concurrency:
+  group: environment-compatibility-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  integration:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/cache@v4
+        with:
+          path: Godot_v4.6.3-stable_linux.x86_64
+          key: godot-linux-4.6.3-${{ runner.arch }}-v1
+      - name: Import game and verify scripts
+        run: |
+          set -eo pipefail
+          if ! test -x ./Godot_v4.6.3-stable_linux.x86_64; then
+            curl -fL --retry 3 -o godot.zip https://github.com/godotengine/godot/releases/download/4.6.3-stable/Godot_v4.6.3-stable_linux.x86_64.zip
+            unzip -q godot.zip
+            chmod +x Godot_v4.6.3-stable_linux.x86_64
+          fi
+          if ! command -v xvfb-run >/dev/null; then
+            sudo apt-get update -qq
+            sudo apt-get install -y -qq xvfb xauth
+          fi
+          ./Godot_v4.6.3-stable_linux.x86_64 --headless --path . --editor --import --quit 2>&1 | tee /tmp/import.log
+          ! grep -E 'SCRIPT ERROR:|ERROR: Failed to load script|Parse Error:' /tmp/import.log
+      - name: Measure the selected playable map with a vehicle, HUD, traffic and wet throttle
+        env:
+          LIBGL_ALWAYS_SOFTWARE: '1'
+          XDG_DATA_HOME: ${{ runner.temp }}/driving-profile
+        run: |
+          set -eo pipefail
+          timeout 480s xvfb-run -a ./Godot_v4.6.3-stable_linux.x86_64 --audio-driver Dummy --path . --script res://tests/game_performance_benchmark.gd 2>&1 | tee /tmp/drive.log
+          grep -q 'GAME PERFORMANCE BENCHMARK: PASS' /tmp/drive.log
+          ! grep -E 'SCRIPT ERROR:|SHADER ERROR:|^ERROR:|^FAIL ' /tmp/drive.log
+      - name: Exercise remaining standalone physics, editor, scenery and sound regression cases
+        if: ${{ !cancelled() }}
+        run: |
+          set -eo pipefail
+          cp tests/fixtures/morrow-default.json worlds/active-world.json
+          failed=()
+          for suite in mountain_barriers traffic_right_hand_merge building_selection_footprint \
+              driving_final_calibration axle_grip_allocation roster_weight_transfer_calibration \
+              handbrake_input_conflict handbrake_recovery race_drift_upgrade_physics arcade_tune \
+              toolkit_audio_mix recorded_engine_bank vehicle_sound_design; do
+            echo "::group::$suite"
+            export XDG_DATA_HOME="$RUNNER_TEMP/test-$suite"
+            log="$RUNNER_TEMP/$suite.log"
+            if ! timeout 210s ./Godot_v4.6.3-stable_linux.x86_64 --headless --path . --fixed-fps 60 --script "res://tests/${suite}_test.gd" 2>&1 | tee "$log" ||
+               grep -Eq 'SCRIPT ERROR:|Parse Error:|ERROR: Failed to load script|^FAIL ' "$log" ||
+               ! grep -q ': PASS' "$log"; then
+              failed+=("$suite")
+            fi
+            echo "::endgroup::"
+          done
+          if ((${#failed[@]})); then
+            echo "::error::Failed standalone tests ${failed[*]}"
+            exit 1
+          fi
