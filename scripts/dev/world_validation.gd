@@ -1,4 +1,5 @@
 extends RefCounted
+const ContractRoutes=preload("res://scripts/world/driving_contract_rules.gd")
 ## Development-only audit. Runtime lane graph is authoritative; estimates never
 ## imply that a physical drive, collision test or police dispatch has passed.
 const Elevation=preload("res://scripts/world/road_elevation.gd")
@@ -184,6 +185,7 @@ static func alternate(compiled: Dictionary,a: Dictionary,b: Dictionary,primary: 
 	return best
 
 static func check_leg(planner: RefCounted,a: Dictionary,b: Dictionary,label: String,report: Dictionary) -> void:
+	if str(a.get("type","")) in ["contract","contract_contact","robbery_target"] and ContractRoutes.open_ground(planner,point(a),point(b),layer(a),layer(b)):return
 	report.route_checks+=1
 	if route(planner,a,b).is_empty():
 		issue(report,"error","unreachable_leg",label+": no directed route within 25 m access",point(b))
@@ -201,7 +203,7 @@ static func gameplay(doc: Dictionary,planner: RefCounted,report: Dictionary) -> 
 		if not bool(props.get("enabled",true)):continue
 		var kind:=str(m.get("type",""))
 		if kind not in ["garage","fuel","contract","contract_contact","contract_dropoff","robbery_target","dealership"]:continue
-		if not access(planner,m):
+		if (kind in ["garage","fuel","dealership"] or layer(m)!=0) and not access(planner,m):
 			issue(report,"error","marker_access",str(m.get("name",m.id))+": no nearby lane on its level",point(m))
 		var offers: Array=props.get("offers",[]) if kind=="contract_contact" else []
 		if kind=="contract":

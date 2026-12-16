@@ -1,6 +1,12 @@
 name: Streetbound low-latency multiplayer
 
 on:
+  push:
+    branches: [main]
+    paths:
+      - "scripts/network/**"
+      - "scripts/world/driving_contract_rules.gd"
+      - ".github/workflows/multiplayer-latency-validation.yml"
   pull_request:
     paths:
       - "scripts/network/**"
@@ -51,6 +57,8 @@ jobs:
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
+      - name: Use the stock map for transport fixtures
+        run: cp tests/fixtures/morrow-default.json worlds/active-world.json
       - name: Verify stable resource UIDs
         run: python3 tests/resource_uid_test.py
       - name: Cache pinned Godot executable

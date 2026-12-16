@@ -281,8 +281,8 @@ func _start() -> void:
 		var a:=Vector2(float(target.x),float(target.y))
 		var b:=Vector2(float(dropoff.x),float(dropoff.y))
 		var target_layer:=ObjectiveLayer.marker_layer(target)
-		if (planner.call("plan",_car(1).global_position/PPM,a,Vector2.UP,"","",_car(1).road_layer,target_layer) as Dictionary).is_empty():continue
-		if (planner.call("plan",a,b,Vector2.UP,"","",target_layer,ObjectiveLayer.marker_layer(dropoff)) as Dictionary).is_empty():continue
+		if not Rules.leg_available(planner,_car(1).global_position/PPM,a,Vector2.UP,_car(1).road_layer,target_layer):continue
+		if not Rules.leg_available(planner,a,b,Vector2.UP,target_layer,ObjectiveLayer.marker_layer(dropoff)):continue
 		selected=candidate
 		break
 	if selected.is_empty():

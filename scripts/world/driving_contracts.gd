@@ -225,11 +225,7 @@ func _waypoints() -> Node:
 	return candidate if is_instance_valid(candidate) else null
 
 func _road_accessible(position_m: Vector2, layer: int=0) -> bool:
-	if layer!=0:return ObjectiveLayer.supported(world,position_m,layer)
-	if not is_instance_valid(world) or not world.has_method("nearest_road_at"):
-		return false
-	var road: Dictionary = world.call("nearest_road_at",position_m * PPM, 28.0)
-	return not road.is_empty() and float(road.get("distance_to_center_m", INF)) <= 22.0
+	return layer==0 or ObjectiveLayer.supported(world,position_m,layer)
 
 func try_start(source: Dictionary, authored_offer: Dictionary = {}, crew_ids: Array = []) -> Dictionary:
 	if not is_instance_valid(player) or not is_instance_valid(economy) or not is_instance_valid(police):
@@ -274,8 +270,8 @@ func try_start(source: Dictionary, authored_offer: Dictionary = {}, crew_ids: Ar
 				var point:=Vector2(float(candidate.x),float(candidate.y))
 				var layer:=ObjectiveLayer.marker_layer(candidate)
 				if not _road_accessible(point,layer):continue
-				if (pool_planner.call("plan",player.global_position/PPM,point,Vector2.UP.rotated(player.rotation),"","",player.road_layer,layer) as Dictionary).is_empty():continue
-				if (pool_planner.call("plan",point,Vector2(float(target.x),float(target.y)),Vector2.UP,"","",layer,ObjectiveLayer.marker_layer(target)) as Dictionary).is_empty():continue
+				if not Rules.leg_available(pool_planner,player.global_position/PPM,point,Vector2.UP.rotated(player.rotation),player.road_layer,layer):continue
+				if not Rules.leg_available(pool_planner,point,Vector2(float(target.x),float(target.y)),Vector2.UP,layer,ObjectiveLayer.marker_layer(target)):continue
 				if not Rules.robbery_profile(authored_offer).is_empty():
 					var chosen:=Rules.with_robbery_target(authored_offer,id)
 					if chosen.is_empty() or not bool(robbery_availability(chosen).get("available",false)):continue
@@ -299,7 +295,7 @@ func try_start(source: Dictionary, authored_offer: Dictionary = {}, crew_ids: Ar
 		return {"result":"out_of_range"}
 	if not _road_accessible(source_pos,ObjectiveLayer.marker_layer(source)) or not _road_accessible(target_pos,ObjectiveLayer.marker_layer(next_stop)) or \
 			(kind=="robbery" and not _road_accessible(Vector2(float(target.x),float(target.y)),ObjectiveLayer.marker_layer(target))):
-		return {"result":"offroad","message":"The pickup and dropoff must be close to drivable roads"}
+		return {"result":"offroad","message":"An elevated objective needs a supporting road"}
 	var guide := _waypoints()
 	if not is_instance_valid(guide):
 		return {"result":"navigation_unavailable"}
@@ -307,16 +303,12 @@ func try_start(source: Dictionary, authored_offer: Dictionary = {}, crew_ids: Ar
 	var planner: RefCounted = guide.get("planner")
 	if planner == null:
 		return {"result":"navigation_unavailable"}
-	var route: Dictionary = planner.call("plan",player.global_position / PPM,
-		target_pos, Vector2.UP.rotated(player.rotation),"","",player.road_layer,ObjectiveLayer.marker_layer(next_stop))
-	if route.is_empty():
+	if not Rules.leg_available(planner,player.global_position/PPM,target_pos,Vector2.UP.rotated(player.rotation),player.road_layer,ObjectiveLayer.marker_layer(next_stop)):
 		return {"result":"unreachable","message":"No connected road route to that dropoff"}
 	if not Rules.valid_kind(kind):
 		return {"result":"invalid"}
 	if kind=="robbery":
-		var escape_route: Dictionary=planner.call("plan",target_pos,
-			Vector2(float(target.x),float(target.y)),Vector2.UP,"","",ObjectiveLayer.marker_layer(robbery),ObjectiveLayer.marker_layer(target))
-		if escape_route.is_empty():
+		if not Rules.leg_available(planner,target_pos,Vector2(float(target.x),float(target.y)),Vector2.UP,ObjectiveLayer.marker_layer(robbery),ObjectiveLayer.marker_layer(target)):
 			return {"result":"unreachable","message":"Robbery drop-off is disconnected from the target"}
 	var heat: int = Rules.configured_wanted(kind,authored_offer)
 	if not bool(guide.call("set_destination",target_pos, str(next_stop.get("name","Contract destination")),ObjectiveLayer.marker_layer(next_stop))):

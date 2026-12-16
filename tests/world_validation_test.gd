@@ -36,6 +36,15 @@ func _initialize() -> void:
 		printerr("FAIL separated component count");quit(1);return
 	var planner:=Planner.new()
 	planner.setup(graph,{})
+	var meadow: Dictionary={"id":"fixer","type":"contract","x":50,"y":150,"properties":{"destination_marker_id":"end"}}
+	var clearing: Dictionary={"id":"end","type":"contract_dropoff","x":200,"y":150}
+	var outdoor:=Audit.report_base()
+	Audit.gameplay({"markers":[meadow,clearing]},planner,outdoor)
+	if outdoor.counts.error!=0 or not Audit.ContractRoutes.leg_available(planner,Vector2(50,150),Vector2(200,150),Vector2.UP,0,0):
+		printerr("FAIL open-ground contract");quit(1);return
+	Audit.gameplay({"races":[{"points":[{"x":50,"y":150},{"x":200,"y":150}]}]},planner,outdoor)
+	if outdoor.counts.error!=1 or Audit.ContractRoutes.open_ground(planner,Vector2.ZERO,Vector2(200,150),0,1):
+		printerr("FAIL off-road exception escaped ground contracts");quit(1);return
 	var start: Dictionary={"x":10,"y":0}
 	var finish: Dictionary={"x":190,"y":0}
 	var route:=Audit.route(planner,start,finish)

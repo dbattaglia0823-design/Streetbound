@@ -15,6 +15,20 @@ const REWARDS := {
 }
 const WANTED := {"courier": 0, "smuggling": 1, "getaway": 2, "robbery": 3}
 
+## Contract endpoints can be on open ground. Only fall back to direct
+## guidance for a missing approach. Keep disconnected road networks and
+## elevated objectives subject to the route planner.
+static func open_ground(planner: RefCounted, a: Vector2, b: Vector2, from_layer: int, to_layer: int) -> bool:
+	if from_layer!=0 or to_layer!=0 or planner==null or not planner.has_method("_candidates"):return false
+	for p in [a,b]:
+		var lanes: Array=planner.call("_candidates",p*20.0,Vector2.ZERO,"",0)
+		if lanes.is_empty() or float(lanes[0].distance)>25.0*20.0:return true
+	return false
+
+static func leg_available(planner: RefCounted,a: Vector2,b: Vector2,heading: Vector2,from_layer: int,to_layer: int) -> bool:
+	var plan: Dictionary=planner.call("plan",a,b,heading,"","",from_layer,to_layer)
+	return not plan.is_empty() or open_ground(planner,a,b,from_layer,to_layer)
+
 static func valid_kind(kind: String) -> bool:
 	return kind in KINDS
 
