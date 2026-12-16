@@ -6,6 +6,8 @@ on:
     paths:
       - '.github/workflows/environment-compatibility.yml'
       - 'tests/environment_capture.gd'
+      - 'tests/arcade_tune_test.gd'
+      - 'tests/building_selection_footprint_test.gd'
       - 'tests/game_performance_benchmark.gd'
 permissions:
   contents: read
@@ -61,7 +63,7 @@ jobs:
             export XDG_DATA_HOME="$RUNNER_TEMP/test-$suite"
             log="$RUNNER_TEMP/$suite.log"
             if ! timeout 210s ./Godot_v4.6.3-stable_linux.x86_64 --headless --path . --fixed-fps 60 --script "res://tests/${suite}_test.gd" 2>&1 | tee "$log" ||
-               grep -Eq 'SCRIPT ERROR:|Parse Error:|ERROR: Failed to load script|^FAIL ' "$log" ||
+               grep -Eq 'SCRIPT ERROR:|Parse Error:|^ERROR:|^FAIL ' "$log" ||
                ! grep -q ': PASS' "$log"; then
               failed+=("$suite")
             fi

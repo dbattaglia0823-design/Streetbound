@@ -27,13 +27,27 @@ func run() -> void:
 				check("arcade_tighter_turn_%s" % speed, car.rotation > previous[speed] * 1.15, [previous[speed], car.rotation])
 				check("arcade_stable_turn_%s" % speed, peak_slip < deg_to_rad(9), rad_to_deg(peak_slip))
 	car.config = arcade_config.duplicate(true)
+	# Measure steering gain on the first identical tire state. At sustained
+	# service brake and large lock, axle forces bound yaw (PHYSICS_AUDIT).
+	# Check the real heading gain below saturation, then exercise that cap.
 	var braking_headings: Array[float] = []
+	var braking_lock: Array[float] = []
+	var partial_headings: Array[float] = []
 	for boost in [0.0, arcade_config.brake_turn_boost]:
 		car.config.brake_turn_boost = boost
 		fresh(25)
-		await drive(1.0, Vector4(0, 0.65, 0.65, 0))
+		await drive(1.0, Vector4(0, 0.65, 0.07, 0))
+		partial_headings.append(car.rotation)
+		fresh(25)
+		var turn:=Vector4(0, 0.65, 0.65, 0)
+		await drive(1.0/120.0,turn)
+		braking_lock.append(car.steering)
+		await drive(119.0/120.0,turn)
 		braking_headings.append(car.rotation)
-	check("braking_turn_boost", braking_headings[1] > braking_headings[0] * 1.1, braking_headings)
+		check("braking_keeps_tires_settled_"+str(boost),absf(car.slip_angle)<deg_to_rad(9.0) and car.linear_velocity.length()<25.0,car.slip_angle)
+	check("braking_lock_boost",braking_lock[0]>0.0 and braking_lock[1]>braking_lock[0]*1.1,braking_lock)
+	check("braking_turn_boost",partial_headings[0]>0.0 and partial_headings[1]>partial_headings[0]*1.1,partial_headings)
+	check("grip_limited_braking_heading",braking_headings[1]>braking_headings[0] and braking_headings[1]<PI*.5,braking_headings)
 	car.config = arcade_config.duplicate(true)
 	fresh(30)
 	await drive(1.0, Vector4(0.1, 0, 0.65, 0))

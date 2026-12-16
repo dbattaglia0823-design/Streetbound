@@ -34,7 +34,8 @@ func _run() -> void:
 	check("nonbuilding_props_keep_existing_selection",
 		not Select.is_building_kind("tree") and Select.is_building_kind("shop") and
 		Select.is_building_kind("building"))
-	var actual:=load("res://assets/Map Building Assets/Buildings/ConnectedBuilding1.png") as Texture2D
+	var actual:=load("res://assets/Map Building Assets/Buildings/City Buildings/ConnectedBuilding1.png") as Texture2D
+	check("connected_building_art_loaded",actual!=null)
 	if actual!=null:
 		var real_rect: Rect2=Select.selection_rect(actual,full)
 		check("real_connected_building_selection_is_bounded",
