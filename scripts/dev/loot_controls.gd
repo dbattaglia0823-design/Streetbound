@@ -4,6 +4,10 @@ var focus_choice:=OptionButton.new()
 const Competition=preload("res://scripts/world/competition.gd")
 var competition:=OptionButton.new()
 var fields:Dictionary={}
+var chain:=LineEdit.new()
+var step_row:=HBoxContainer.new()
+var stage:=SpinBox.new()
+var length_box:=SpinBox.new()
 var rotation_toggle:=CheckBox.new()
 var policy:=OptionButton.new()
 var quality:=OptionButton.new()
@@ -41,6 +45,19 @@ func setup(for_race:bool,read:Callable)->void:
 	add_child(focus_choice)
 	rotation_toggle.text="Include in rotation"
 	add_child(rotation_toggle)
+	chain.placeholder_text="Series name (optional)"
+	chain.max_length=28
+	chain.tooltip_text="Same name and length across races and repeatable jobs. Use letters, digits, spaces, - or _."
+	add_child(chain)
+	chain.text_changed.connect(refresh)
+	add_child(step_row)
+	for box in [stage,length_box]:
+		box.min_value=1 if box==stage else 2
+		box.max_value=16
+		box.prefix="Stage" if box==stage else "of"
+		box.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+		step_row.add_child(box)
+		box.value_changed.connect(refresh)
 	var row:=HBoxContainer.new()
 	add_child(row)
 	for box in [low,high]:
@@ -58,6 +75,10 @@ func restore(e:Dictionary)->void:
 	if race:
 		competition.select(maxi(0,Competition.TYPES.find(e.get("competition","standard"))))
 		for key in fields:fields[key].set_value_no_signal(e.get(key,{"drift_from":0,"drift_to":100,"drift_goal":500,"cut_seconds":30}[key]))
+	chain.text=e.get("series_name","")
+	length_box.set_value_no_signal(e.get("series_length",2))
+	stage.max_value=length_box.value
+	stage.set_value_no_signal(e.get("series_step",1))
 	rotation_toggle.button_pressed=e.get("rotation_enabled",true)
 	focus_choice.select(maxi(0,Loot.FOCUS.find(e.get("loot_focus","auto"))))
 	policy.select(0 if not e.has("loot_max") else 1 if int(e.loot_max)==0 else 2)
@@ -78,6 +99,11 @@ func write(e:Dictionary)->void:
 			e.erase(key)
 			fields[key].visible=competition.selected==(2 if key=="cut_seconds" else 1)
 			if fields[key].visible:e[key]=int(fields[key].value)
+	for key in ["series_name","series_length","series_step"]:e.erase(key)
+	if not chain.text.strip_edges().is_empty():
+		e.series_name=chain.text.strip_edges()
+		e.series_step=int(stage.value)
+		e.series_length=int(length_box.value)
 	e.erase("rotation_enabled")
 	if not rotation_toggle.button_pressed:e.rotation_enabled=false
 	e.erase("loot_focus")
@@ -91,10 +117,15 @@ func write(e:Dictionary)->void:
 		if race and mode.selected>0:e.class_rule=Loot.MODES[mode.selected]
 
 func refresh(_arg:Variant=null)->void:
+	step_row.visible=not chain.text.strip_edges().is_empty()
+	stage.max_value=length_box.value
 	low.get_parent().visible=policy.selected==2
 	low.max_value=high.value
 	mode.visible=race and grade.selected>0
 	if not context.is_valid():return
 	var data:Dictionary=context.call()
 	write(data)
+	if not preload("res://scripts/vehicle/overdrive_series.gd").valid_stage(data):
+		output.text="Use a valid series name and repeatable stages."
+		return
 	output.text=Loot.preview(data,str(data.get("kind","")),race)

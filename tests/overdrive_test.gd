@@ -105,6 +105,18 @@ func _initialize()->void:
 	w.unequip_part(w.active_id,"engine")
 	w.sell_spares(["up-1"])
 	check(w.apply_build("Street")=="unknown_part","no recreation of sold item")
+	check(w.select_series(""),"pause personal series")
+	var stage:={"series_name":"Night Shift","series_step":1,"series_length":2}
+	var final:=stage.merged({"series_step":2,"loot_min":0,"loot_max":3},true)
+	check(not Loot.valid({"series_name":"broken"}) and not Loot.valid(stage.merged({"series_step":3},true)),"reject malformed series")
+	check(w.record_multiplayer_race(session,10,1,35000,"circuit",w.active_id,final,0,"qa").result=="completed" and w.tour.titles==3,"no out-of-order final")
+	check(w.record_driving_contract("dispatch-00012","qa::contact_one","courier",stage).result=="completed","first stage through paid job")
+	w=Wallet.new()
+	check(w.record_multiplayer_race(session,11,1,35000,"circuit",w.active_id,final,0,"other").result=="completed" and w.tour.titles==3,"separate series by world")
+	var win:=w.record_multiplayer_race(session,12,1,35000,"circuit",w.active_id,final,0,"qa")
+	check(win.result=="completed" and win.parts.size()==3 and w.tour.titles==4,"online final resumes local job and awards maximum")
+	w=Wallet.new()
+	check(w.record_multiplayer_race(session,12,1,35000,"circuit",w.active_id,final,0,"qa").result=="already_claimed" and w.tour.titles==4,"no duplicate title after reload")
 	check(not Loot.valid({"loot_focus":"free"}) and Loot.valid(race),"validate focus")
 	for focus in ["balanced","drag","drift","rally","escape"]:
 		var hits:=0

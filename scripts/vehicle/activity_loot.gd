@@ -31,6 +31,7 @@ static func focus_text(value:String)->String:
 static var pools:Dictionary={}
 
 static func valid(event:Dictionary)->bool:
+	if not preload("res://scripts/vehicle/overdrive_series.gd").valid_stage(event):return false
 	if not event.get("rotation_enabled",true) is bool:return false
 	if event.get("loot_focus","auto") not in FOCUS:return false
 	for key in LIMITS:

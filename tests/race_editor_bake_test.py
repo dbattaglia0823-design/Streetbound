@@ -3,7 +3,23 @@ import json,shutil,subprocess,sys,tempfile
 from pathlib import Path
 ROOT=Path(__file__).resolve().parents[1]
 sys.path.insert(0,str(ROOT/'tools'))
-from authored_races import authored_races, vehicle_ids
+from authored_races import authored_races, vehicle_ids, loot_fields
+stage = dict(series_name="Night Shift", series_step=1, series_length=2)
+assert loot_fields(stage) == stage
+for change in (dict(series_step=0),dict(series_step=3),dict(series_step=True),dict(series_name=" "),dict(repeatable=False)):
+    try:
+        loot_fields({**stage, **change})
+    except ValueError:
+        continue
+    raise AssertionError(change)
+from authored_markers import validate_series
+validate_series([stage, stage, {**stage, "series_step":2}])
+for broken in ([stage], [stage, {**stage, "series_step":2, "series_length":3}]):
+    try:
+        validate_series(broken)
+    except ValueError:
+        continue
+    raise AssertionError(broken)
 doc=json.loads((ROOT/'.runtime/race-editor-test/source.json').read_text())
 expected=doc['races'][0]
 expected.update(loot_focus="rally",competition="rally",rotation_enabled=False)

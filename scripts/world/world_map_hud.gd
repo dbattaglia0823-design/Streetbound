@@ -414,6 +414,13 @@ func _activity(info:Dictionary,group:String,world_id:String)->void:
 		var title:String=economy.tour.active
 		row.series=VehicleOwnership.Series.next_step(economy.tour,title) in [group,kind] and rank>=VehicleOwnership.Series.TEMPLATES[title].get("rank",0)
 
+	if is_instance_valid(economy) and info.has("series_name") and VehicleOwnership.Series.valid_stage(info):
+		var map_key:=VehicleOwnership.Series.stage_key(world_id,info)
+		var next:=1+int(economy.tour.progress.get(map_key,0))
+		var ready:bool=next==int(info.series_step)
+		row.series=ready or row.get("series",false)
+		row.detail+="\n%s   %d/%d   %s   %d titles"%[info.series_name,info.series_step,info.series_length,"NEXT" if ready else "Need stage %d"%next,economy.tour.wins.get(map_key,0)]
+
 func _filter_atlas() -> void:
 	if not is_instance_valid(atlas_destinations) or not is_instance_valid(full_view):return
 	for child in atlas_destinations.get_children():

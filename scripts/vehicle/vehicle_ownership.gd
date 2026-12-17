@@ -173,8 +173,10 @@ func _init(enable_persistence: bool = true) -> void:
 					var value:Variant=saved[group][key]
 					if tour[group].size()>=4096:break
 					if not key is String or key.length()>256 or not value is int or value<0:continue
-					if group in ["progress","wins"] and not Series.TEMPLATES.has(key):continue
-					if group=="progress" and value>=Series.TEMPLATES[key].steps.size():continue
+					if group in ["progress","wins"]:
+						if key.begins_with("map/"):
+							if group=="progress" and value>=16:continue
+						elif not Series.TEMPLATES.has(key) or (group=="progress" and value>=Series.TEMPLATES[key].steps.size()):continue
 					tour[group][key]=value
 		var builds:Variant=file.get_value("workshop","presets",{})
 		if builds is Dictionary:presets=builds
@@ -810,10 +812,13 @@ func select_series(title:String)->bool:
 	tour.active=prior
 	return false
 
-func _event_draw(token:String,rule:Dictionary,level:int,family:String,source:String,bonus:float,activity:String,info:Dictionary,identity:String,ms:int,car:String,paid:=true,points:=0)->Dictionary:
+func _event_draw(token:String,rule:Dictionary,level:int,family:String,source:String,bonus:float,activity:String,info:Dictionary,identity:String,ms:int,car:String,paid:=true,points:=0,online_world:="")->Dictionary:
 	var previous:=tour.duplicate(true)
 	var mode:=str(info.get("competition",source))
 	var message:=Series.advance(tour,player_level(),rule,activity,mode,paid)
+	var world:=online_world if not online_world.is_empty() else identity.get_slice("::",0)
+	var authored:=Series.authored(tour,world,info,rule,paid)
+	if not authored.is_empty():message+=("\n" if not message.is_empty() else "")+authored
 	var batch:=_bundle(token,rule,level,family,source,bonus)
 	batch.before=previous
 	batch.message=message
@@ -1245,7 +1250,7 @@ func record_multiplayer_race(session_id: String, race_id: int, place: int,
 	var key:="%s/%d/%s"%[session_id,race_id,car_id]
 	var chance:=OnlineRewards.part_chance(place,race_settings) if race_settings.get("multiplayer_reward_custom",false) else -1
 	var rule:=Loot.settings(race_settings,kind,place==1,place,chance)
-	var batch:=_event_draw(key,rule,level_for_car(car_id),kind,kind,.08 if place==1 else 0.0,"race",race_settings,"online/"+world_key+"/"+str(race_settings.get("id",kind)),elapsed_ms,car_id,true,drift_points)
+	var batch:=_event_draw(key,rule,level_for_car(car_id),kind,kind,.08 if place==1 else 0.0,"race",race_settings,"online/"+world_key+"/"+str(race_settings.get("id",kind)),elapsed_ms,car_id,true,drift_points,world_key)
 	var part:Dictionary=batch.first
 	var part_uid:=str(part.get("item_uid",""))
 	multiplayer_claims[session_id] = race_id

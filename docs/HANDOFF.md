@@ -2,7 +2,7 @@
 
 ## Overdrive • 2026-12-17
 
-[Play, author, migrate and verify](OVERDRIVE.md). Use protocol 21 and back up the career together with its pending pages. Local Windows Godot 4.6.3 verified 274 texture variants, 100,000 event draws, 66 scripted careers, 220 browser tests and two-process loopback recovery and settlement. First warmup peak improved from 3,133 to 720 ms in the isolated prepared-texture comparison. Wet p95 still missed budget. No published map changes. New competition driving, WAN and split-screen parity remain unverified.
+[Play, author, migrate and verify](OVERDRIVE.md). Use protocol 21 and back up the career together with its pending pages. Local Windows Godot 4.6.3 verified 274 texture variants, 100,000 event draws, 66 scripted careers, 220 browser tests and two-process loopback recovery and settlement. First warmup peak improved from 3,133 to 720 ms in the isolated prepared-texture comparison. Wet p95 still missed budget. The mixed-stage regression resumes a locally paid job in an online settlement fixture, checks world isolation and rejects a replay. Map authors can group races and repeatable jobs in ordered series. No published map changes. New competition driving, WAN and split-screen parity remain unverified.
 
 ## Redline · 2026-12-17
 

@@ -13,6 +13,7 @@ KINDS={'player_spawn','home','garage','dealership','mission','fast_travel',
 def validate_markers(markers,races,dealers,width,height):
     if not isinstance(markers,list) or len(markers)>400:
         raise ValueError('Invalid game marker list')
+    stages=list(races)
     races={r['id'] for r in races}
     dealers={d['id'] for d in dealers}
     spawns=0
@@ -133,6 +134,7 @@ def validate_markers(markers,races,dealers,width,height):
             if not isinstance(offer.get('description',''),str) or len(offer.get('description',''))>400:
                 raise ValueError('Invalid contract briefing')
             loot_fields(offer)
+            stages.append(offer)
             if offer.get('kind') not in tuple(kinds) or offer.get('difficulty','rookie') not in ('rookie','amateur','pro','elite'):
                 raise ValueError('Invalid job type or difficulty')
             if type(offer.get('repeatable',True)) is not bool:
@@ -162,4 +164,23 @@ def validate_markers(markers,races,dealers,width,height):
                         raise ValueError('Robbery locations must be separated by 100 m')
             elif offer.get('robbery_marker_id') or 'robbery_marker_ids' in offer:
                 raise ValueError('Only robberies use robbery targets')
+    validate_series(stages)
     return result
+
+
+def validate_series(stages):
+    """Only a full bake sees both job offers and races. Allow alternative routes."""
+    groups = {}
+    for event in stages:
+        if "series_name" not in event:
+            continue
+        loot_fields(event)
+        key = event["series_name"]
+        length, present = groups.setdefault(key, (int(event["series_length"]), set()))
+        if length != event["series_length"]:
+            raise ValueError(f"Inconsistent championship length for {key}")
+        present.add(int(event["series_step"]))
+    for key, (length, present) in groups.items():
+        missing = sorted(set(range(1,length+1)) - present)
+        if missing:
+            raise ValueError(f"Missing stages {missing} for {key}")

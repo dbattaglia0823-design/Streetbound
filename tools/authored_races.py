@@ -21,7 +21,13 @@ def whole_number(value):
     return None
 
 def loot_fields(data):
-    keys = ("loot_min","loot_max","loot_quality","recommended_grade","class_rule","loot_focus","rotation_enabled")
+    keys = ("loot_min","loot_max","loot_quality","recommended_grade","class_rule","loot_focus","rotation_enabled","series_name","series_step","series_length")
+    if any(k in data for k in keys[-3:]):
+        title = data.get("series_name")
+        step, length = (whole_number(data.get(k)) for k in keys[-2:])
+        if (not isinstance(title, str) or title.strip()!=title or not re.fullmatch(r"[A-Za-z0-9 _-]{1,28}", title)
+                or None in (step,length) or not 1 <= step <= length <= 16 or length < 2 or data.get("repeatable",True) is not True):
+            raise ValueError("Invalid championship stage")
     if data.get("loot_focus","auto") not in ("auto","balanced","drag","drift","rally","escape","engine","turbo","transmission","tires","suspension","nitrous"):
         raise ValueError("Invalid loot focus")
     if type(data.get("rotation_enabled",True)) is not bool:
