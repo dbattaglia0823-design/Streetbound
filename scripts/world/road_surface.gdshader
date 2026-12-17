@@ -153,15 +153,19 @@ void fragment() {
 		float sky_band=smoothstep(.23,.77,sin(world_pixel.x*.011+world_pixel.y*.004+patch*.43));
 		COLOR.rgb+=mix(vec3(.058,.094,.14),vec3(.08,.095,.125),motor_sky.z)*pool*sky_band;
 		vec2 cell=world_pixel/34.0;
+		float footprint=length(fwidth(cell));
+		// Skip subpixel or dry rings. Compute derivatives before divergence.
+		if (rainfall>0.0 && pool>0.0 && footprint<.48) {
 		vec2 id=floor(cell);
 		vec2 center=vec2(hash21(id+3.7),hash21(id+19.2))*.60+.20;
 		float cycle=fract(TIME*mix(.86,1.65,hash21(id+27.0))+hash21(id+63.0));
 		float dist=length(fract(cell)-center);
 		float radius=cycle*.34;
-		float aa=max(.012,length(fwidth(cell))*.5);
+		float aa=max(.012,footprint*.5);
 		float ring=1.0-smoothstep(aa,aa+.024,abs(dist-radius));
 		float inner=1.0-smoothstep(aa,aa+.018,abs(dist-radius*.64));
-		float fade=pow(1.0-cycle,1.5)*rainfall*pool*(1.0-smoothstep(.15,.48,length(fwidth(cell))));
+		float fade=pow(1.0-cycle,1.5)*rainfall*pool*(1.0-smoothstep(.15,.48,footprint));
 		COLOR.rgb+=vec3(.12,.16,.19)*(ring+inner*.28)*fade;
+		}
 	}
 }

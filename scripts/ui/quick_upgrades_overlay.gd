@@ -860,6 +860,7 @@ func _load_car_preview() -> void:
 	var sprite := vehicle.get_node_or_null("Art/Sprite") as Sprite2D
 	if not is_instance_valid(sprite) or sprite.texture == null:
 		return
+	car_preview.material=preload("res://scripts/visual/motor_finish.gd").finish(economy.paint_index(economy.active_id),true)
 	var pixels := sprite.texture.get_image()
 	if pixels == null or pixels.is_empty():
 		return

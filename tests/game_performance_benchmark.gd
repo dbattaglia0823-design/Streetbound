@@ -72,11 +72,17 @@ func _run() -> void:
 			"archive_parse_ms":game.ground.archive_parse_ms,"geometry_ms":game.ground.geometry_prepare_ms,"scenarios":[]}
 		var first_frames:=PackedFloat64Array()
 		var previous:=Time.get_ticks_usec()
+		var warmup_trace:Array=[]
+		var builds:int=game.ground.chunk_build_count
 		for i in 30:
 			await process_frame
 			var sample:=Time.get_ticks_usec()
 			first_frames.append((sample-previous)/1000.0)
+			if sample-previous>50000 or i<3:
+				warmup_trace.append({"frame":i,"ms":(sample-previous)/1000.0,"new_chunks":int(game.ground.chunk_build_count)-builds,"max_chunk_ms":float(game.ground.max_chunk_build_usec)/1000.0,"draws":int(Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME)),"texture_mib":Performance.get_monitor(Performance.RENDER_TEXTURE_MEM_USED)/1048576.0})
+			builds=game.ground.chunk_build_count
 			previous=sample
+		run["warmup_trace"]=warmup_trace
 		first_frames.sort()
 		run["warmup_peak_ms"]=first_frames[-1]
 		run.scenarios.append(await _measure_frames(game,"initial neighborhood",1200 if extended else 120))
