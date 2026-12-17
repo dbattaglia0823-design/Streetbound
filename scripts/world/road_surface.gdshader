@@ -1,6 +1,7 @@
 shader_type canvas_item;
 #include "res://scripts/world/surface_fields.gdshaderinc"
 varying vec2 world_pixel;
+global uniform vec4 motor_sky;
 // Shared bounded tile detail; no decals or additional canvas nodes.
 uniform float surface_wetness : hint_range(0.0, 1.0) = 0.0;
 uniform float rainfall : hint_range(0.0, 1.0) = 0.0;
@@ -111,7 +112,7 @@ void fragment() {
 		vec2 delta=vec2(.012,0.0);
 		vec2 slope=vec2(grain(h0+delta.xy)-grain(h0-delta.xy),grain(h0+delta.yx)-grain(h0-delta.yx))/.024*.88;
 		slope+=vec2(grain(h1+delta.xy)-grain(h1-delta.xy),grain(h1+delta.yx)-grain(h1-delta.yx))/.024*.49;
-		vec3 sun=normalize(vec3(-.65,-.76,.75));
+		vec3 sun=normalize(vec3(-motor_sky.xy,.75));
 		float soil_light=clamp(1.0+(dot(normalize(vec3(-slope*.70,1.0)),sun)-sun.z)*.69,.59,1.25);
 		float sand_light=clamp(1.0+(dot(normalize(vec3(-slope*.58,1.0)),sun)-sun.z)*.69,.59,1.25);
 		soil*=mix(1.0,soil_light,.82);
@@ -149,6 +150,8 @@ void fragment() {
 		COLOR.rgb*=1.0-film*.25-pool*.12;
 		COLOR.rgb+=vec3(.085,.115,.145)*film*(.25+pool*1.15);
 		COLOR.rgb+=vec3(.030,.039,.049)*edge;
+		float sky_band=smoothstep(.23,.77,sin(world_pixel.x*.011+world_pixel.y*.004+patch*.43));
+		COLOR.rgb+=mix(vec3(.058,.094,.14),vec3(.08,.095,.125),motor_sky.z)*pool*sky_band;
 		vec2 cell=world_pixel/34.0;
 		vec2 id=floor(cell);
 		vec2 center=vec2(hash21(id+3.7),hash21(id+19.2))*.60+.20;

@@ -71,7 +71,7 @@ static func ink_for_surface(surface: String) -> Color:
 		"GRASS":
 			return Color(.21, .25, .13, .29)
 		_:
-			return Color(.055, .064, .067, .67)
+			return Color(.055, .064, .067, .48)
 
 
 func _new_trail(point: Vector2, kind: String, track: int, strength: float) -> Line2D:
@@ -87,6 +87,11 @@ func _new_trail(point: Vector2, kind: String, track: int, strength: float) -> Li
 	var ink := ink_for_surface(kind)
 	ink.a *= lerpf(0.66, 1.0, clampf(strength, 0.0, 1.0))
 	line.default_color = ink
+	# Feather the two ends of each strip without adding more geometry.
+	var fade:=Gradient.new()
+	fade.offsets=PackedFloat32Array([0.0,.09,.91,1.0])
+	fade.colors=PackedColorArray([Color(ink,.08),ink,ink,Color(ink,.16)])
+	line.gradient=fade
 	line.add_point(point)
 	add_child(line)
 	_trails.append(line)

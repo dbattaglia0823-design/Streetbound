@@ -154,10 +154,11 @@ func _process(delta: float) -> void:
 
 func _draw() -> void:
 	if is_instance_valid(vehicle) and vehicle.nitrous_active and combustion_enabled(vehicle.config):
+		var jet:=clampf(vehicle.linear_velocity.length()*.64,12.0,32.0)
 		for tip in _tip_contacts():
-			var span:=Vector2(33,66)
+			var span:=Vector2(39,72)
 			draw_texture_rect(preload("res://scripts/visual/motor_finish.gd").texture(),Rect2(tip+Vector2(0,13)-span*.5,span),false,Color(.12,.49,1.0,.56))
-			draw_colored_polygon(PackedVector2Array([tip+Vector2(-3,0),tip+Vector2(3,0),tip+Vector2(0,19)]),Color(.69,.92,1,.94))
+			draw_colored_polygon(PackedVector2Array([tip+Vector2(-3,0),tip+Vector2(3,0),tip+Vector2(0,jet)]),Color(.69,.92,1,.94))
 	for puff in particles:
 		var age: float=float(puff.age)/maxf(float(puff.life),.001)
 		var fade := pow(1.0-age,1.1)
@@ -167,7 +168,11 @@ func _draw() -> void:
 			var drift: Vector2 = puff.drift
 			var angle := drift.angle()-PI*.5 if drift.length_squared()>.01 else 0.0
 			var atlas: Texture2D = ToolkitFX.NITROUS if str(puff.kind)=="nitrous" else ToolkitFX.FLAME
-			ToolkitFX.paint(self,atlas,point,size,age,angle,Color(1.0,1.0,1.0,fade))
+			var flame:=str(puff.kind)=="flame"
+			var reach:=Vector2.ONE*size*3.5
+			var tint:=Color(1.0,.35,.04,.38*fade) if flame else Color(.15,.53,1.0,.38*fade)
+			draw_texture_rect(preload("res://scripts/visual/motor_finish.gd").texture(),Rect2(point-reach*.5,reach),false,tint)
+			ToolkitFX.paint(self,atlas,point,size*1.18,age,angle,Color(1.0,1.0,1.0,fade))
 			continue
 		match str(puff.kind):
 			"nitrous":

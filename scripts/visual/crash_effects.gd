@@ -86,15 +86,16 @@ func _on_crash_contact(closing_speed_mps: float, contact_point: Vector2,
 		"energy":energy})
 	while flashes.size() > MAX_FLASHES:
 		flashes.remove_at(0)
-	for i in int(profile.dust):
+	var budget:=preload("res://scripts/visual/motor_finish.gd").particles
+	for i in ceili(profile.dust*budget):
 		_add_particle("dust",contact_point,away,pre_impact_velocity_mps,energy)
-	for i in int(profile.debris):
+	for i in ceili(profile.debris*budget):
 		_add_particle("debris",contact_point,away,pre_impact_velocity_mps,energy)
-	for i in int(profile.glass):
+	for i in ceili(profile.glass*budget):
 		_add_particle("glass",contact_point,away,pre_impact_velocity_mps,energy)
-	for i in int(profile.plastic):
+	for i in ceili(profile.plastic*budget):
 		_add_particle("plastic",contact_point,away,pre_impact_velocity_mps,energy)
-	for i in int(profile.sparks):
+	for i in ceili(profile.sparks*budget):
 		_add_particle("spark",contact_point,away,pre_impact_velocity_mps,energy)
 	while particles.size() > MAX_PARTICLES:
 		particles.remove_at(0)

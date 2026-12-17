@@ -800,6 +800,30 @@ func _corner_joints(curve: PackedVector2Array,center: Vector2,width: float) -> v
 		station+=dist
 	DetailBatch.draw(self,lines,PackedColorArray([Color(.31,.32,.28,.49)]),1.65)
 
+## Interpolate authored widths by distance along the outside of the fillet.
+## Mixed corners fade to zero before the start of a loose shoulder.
+func _tapered_walk(curve:PackedVector2Array,a:float,b:float) -> void:
+	var distance:=PackedFloat32Array([0.0])
+	for i in range(1,curve.size()):
+		distance.append(distance[-1]+curve[i].distance_to(curve[i-1]))
+	if distance[-1]<.1:return
+	var outer:=Walkways.offset(curve,1.0)
+	var last:=Vector2.ZERO
+	var last_alpha:=0.0
+	for i in curve.size():
+		var t:=smoothstep(.10,.90,distance[i]/distance[-1])
+		var width:=lerpf(a,b,t)
+		var alpha:=smoothstep(.0,13.0,width)
+		var end_point:=curve[i]+(outer[i]-curve[i])*width
+		if i>0 and curve[i].distance_squared_to(curve[i-1])>.01 and minf(alpha,last_alpha)>.001:
+			var col:=Color(Walkways.SIDEWALK_BASE,alpha)
+			var prev:=Color(Walkways.SIDEWALK_BASE,last_alpha)
+			draw_primitive(PackedVector2Array([curve[i-1],curve[i],end_point,last]),PackedColorArray([prev,col,col,prev]),PackedVector2Array())
+			draw_line(last,end_point,Color(Walkways.SIDEWALK_EDGE,minf(alpha,last_alpha)),3.0,true)
+			draw_line(curve[i-1],curve[i],Color(Color("c8c5b9"),minf(alpha,last_alpha)),4.0,true)
+		last=end_point
+		last_alpha=alpha
+
 func _junction_sidewalk_foundations() -> void:
 	for j in junction_list:
 		if bool(j.get("alley_access",false)) or bool(j.get("track_access",false)):continue
@@ -826,7 +850,6 @@ func _junction_sidewalk_foundations() -> void:
 			for p in j.polygon:polygon.append(point(p))
 			for outline in Geometry2D.offset_polygon(polygon,LOOSE_SHOULDER_PX,Geometry2D.JOIN_ROUND):
 				junction_pavement(self,outline,j,approach_roads,origin_m,true)
-			continue
 		if bool(j.get("continuous_bend",false)) and j.approaches.size()==2:
 			var main: Dictionary=world.data.roads[int(j.approaches[0].road)]
 			var other: Dictionary=world.data.roads[int(j.approaches[1].road)]
@@ -848,7 +871,9 @@ func _junction_sidewalk_foundations() -> void:
 			var second: Dictionary = j.approaches[(i + 1) % j.approaches.size()]
 			var a_urban: bool = world.data.roads[int(first.road)].kind in ["local", "arterial"]
 			var b_urban: bool = world.data.roads[int(second.road)].kind in ["local", "arterial"]
-			var corner_width := maxf(Walkways.width_px(world.data.roads[int(first.road)]) if a_urban else 0.0,Walkways.width_px(world.data.roads[int(second.road)]) if b_urban else 0.0)
+			var start_width:=Walkways.width_px(world.data.roads[int(first.road)]) if a_urban else 0.0
+			var end_width:=Walkways.width_px(world.data.roads[int(second.road)]) if b_urban else 0.0
+			var corner_width:=maxf(start_width,end_width)
 			if corner_width <= 0.0:continue
 			var corner := PackedVector2Array()
 			for p in j.curbs[i]: corner.append(point(p))
@@ -856,10 +881,13 @@ func _junction_sidewalk_foundations() -> void:
 				continue
 			# Extend to the clipped straight sidewalks. The pavement pass
 			# masks the inside half, leaving the same width as the road.
-			var lead := (corner[0]-corner[1]).normalized()
-			var trail := (corner[-1]-corner[-2]).normalized()
-			corner.insert(0,corner[0]+lead*16.0)
-			corner.append(corner[-1]+trail*16.0)
+			var lead:=Vector2(first.direction[0],first.direction[1]).normalized()
+			var trail:=Vector2(second.direction[0],second.direction[1]).normalized()
+			corner.insert(0,corner[0]+lead*maxf(18.0,start_width*.44))
+			corner.append(corner[-1]+trail*maxf(18.0,end_width*.44))
+			if not is_equal_approx(start_width,end_width):
+				_tapered_walk(corner,start_width,end_width)
+				continue
 			draw_polyline(corner, Walkways.SIDEWALK_EDGE,corner_width*2.0+8.0,true)
 			draw_polyline(corner, Walkways.SIDEWALK_BASE,corner_width*2.0+2.0,true)
 			if not miniature_detail:_corner_joints(corner,point(j.p),corner_width)
@@ -989,8 +1017,11 @@ func _draw() -> void:
 			var path := PackedVector2Array()
 			for p in curve: path.append(point(p))
 			if path.size()<2:continue
-			if not miniature_detail:draw_polyline(path,Color(.045,.055,.06,.36),11.0,true)
-			draw_polyline(path,Color("c6c3b8"),4.0,true)
+			var lip:=Walkways.offset(path,1.5)
+			lip.insert(0,lip[0]+(lip[0]-lip[1]).normalized()*8.0)
+			lip.append(lip[-1]+(lip[-1]-lip[-2]).normalized()*8.0)
+			if not miniature_detail:draw_polyline(lip,Color(.045,.055,.06,.36),11.0,true)
+			draw_polyline(lip,Color("c8c5b9"),4.0,true)
 		JunctionFurniture.draw_junction(self,j,origin_m,PPM,world.data.roads)
 		for arm in j.approaches:
 			if str(arm.get("control","")) not in ["stop","yield"]:continue

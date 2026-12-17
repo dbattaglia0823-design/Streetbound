@@ -38,7 +38,7 @@ static func sample(marks: TireMarks2D, car: VehicleController2D,
 	if not is_instance_valid(car) or car.surface_provider != world:
 		return
 	var base := track_id(car,primary,0)
-	if car.linear_velocity.length() < 3.0:
+	if car.is_airborne() or car.linear_velocity.length() < 3.0:
 		reset_car(marks,car,primary)
 		return
 	var rear_strength := drift_strength(car)
@@ -57,7 +57,7 @@ static func sample(marks: TireMarks2D, car: VehicleController2D,
 			marks.reset_tracks(base+side)
 			continue
 		# Rain washes rubber contrast out without deleting existing trails.
-		var visible_strength := strength * (1.0 - Weather.rain_at(world) * 0.55) \
+		var visible_strength := strength * (1.0 - Weather.rain_at(world,car.global_position) * 0.55) \
 			if material == "ASPHALT" else strength
 		marks.add_mark(point,car.rotation,material=="ASPHALT",base+side,
 			material,visible_strength)
