@@ -39,6 +39,7 @@ var upgrade_inventory: Array[Dictionary] = []
 var upgrade_loadouts: Dictionary = {}
 var next_part_uid := 1
 var persist_enabled := true
+var _save_blocked:=false
 var developer_mode := false
 # Additive section. Missing keys in a pre-Workshop save leave stock visuals and services.
 var workshop:Dictionary={"paint":{},"bays":{},"records":{},"visits":{},"escapes":{},"races":0,"jobs":0,"sales":0}
@@ -142,7 +143,12 @@ func _init(enable_persistence: bool = true) -> void:
 	if not persist_enabled:
 		return
 	var file := ConfigFile.new()
-	if file.load(SAVE_PATH) == OK:
+	var result:=file.load(SAVE_PATH)
+	# Preserve unreadable profiles and future saves even if gameplay is restarted.
+	_save_blocked=result!=OK and FileAccess.file_exists(SAVE_PATH)
+	if result == OK:
+		var version:Variant=file.get_value("workshop","version",0)
+		_save_blocked=not version is int or version<0 or version>1
 		balance = maxi(0, int(file.get_value("economy", "balance", STARTING_CASH)))
 		owned.clear()
 		for value in file.get_value("economy", "owned_ids", [STARTER_ID]):
@@ -1208,6 +1214,7 @@ func credit(amount: int) -> bool:
 func save() -> bool:
 	if developer_mode or not persist_enabled:
 		return true
+	if _save_blocked:return false
 	var file := ConfigFile.new()
 	file.set_value("economy", "balance", balance)
 	file.set_value("economy", "owned_ids", owned.keys())
@@ -1231,7 +1238,18 @@ func save() -> bool:
 	file.set_value("upgrades","next_uid",next_part_uid)
 	file.set_value("workshop","version",1)
 	for group in workshop:file.set_value("workshop",group,workshop[group])
-	return file.save(SAVE_PATH) == OK
+	# Never open the working career for truncation. Check the completed sibling file first.
+	var target:=ProjectSettings.globalize_path(SAVE_PATH)
+	var staged:=target+".writing"
+	var data:=file.encode_to_text().to_utf8_buffer()
+	var handle:=FileAccess.open(staged,FileAccess.WRITE)
+	if handle==null:return false
+	handle.store_buffer(data)
+	handle.close()
+	if FileAccess.get_file_as_bytes(staged)==data and DirAccess.rename_absolute(staged,target)==OK:
+		return true
+	DirAccess.remove_absolute(staged)
+	return false
 
 
 static func dollars(value: int) -> String:
