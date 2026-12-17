@@ -66,6 +66,14 @@ func _prepare() -> void:
 		if (str(prop.kind)!="lamp" and not lamp_asset) or Scenery.editor_hidden.has(Scenery.editor_key(prop)):continue
 		var p: Vector2=Vector2(float(prop.p[0]),float(prop.p[1]))
 		_add((p-origin_m)*PPM,world.environment_style_at(p,Rules.classify(str(prop.get("editor_name","")),"residential")))
+	for prop in props:
+		if str(prop.kind) not in ["lot","forecourt"] or Scenery.editor_hidden.has(Scenery.editor_key(prop)) or prop.has("parking_outline"):continue
+		var center:=Vector2(float(prop.p[0]),float(prop.p[1]))
+		var size:=Vector2(float(prop.size[0]),float(prop.size[1]))
+		if minf(size.x,size.y)<10.0:continue
+		for sign_value in [-1,1]:
+			var at:=center+Vector2(sign_value*size.x*.41,-size.y*.44).rotated(float(prop.angle))
+			_add((at-origin_m)*PPM,"downtown")
 	if is_instance_valid(details):
 		for lamp in details.lamp_positions():
 			var p: Vector2=lamp.p
@@ -75,7 +83,7 @@ func _prepare() -> void:
 		var center:=Vector2(float(prop.p[0]),float(prop.p[1]))
 		var size:=Vector2(float(prop.size[0]),float(prop.size[1]))*PPM
 		var style: String=world.environment_style_at(center)
-		var modular:=str(prop.get("asset_path","")).contains("/Buildings/Breakwater/")
+		var modular:=str(prop.get("facade_path",prop.get("asset_path",""))).contains("/Buildings/Breakwater/")
 		var frontage:=1.0 if modular else -1.0
 		var angle:=float(prop.get("angle",0.0))
 		# Stable seed leaves some homes dark at night.

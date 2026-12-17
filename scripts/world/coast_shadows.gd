@@ -45,6 +45,13 @@ func _draw() -> void:
 			int(prop.downtown_pilot_style)) if prop.has("downtown_pilot_style") else \
 			Art.sprite_for_prop(prop)
 		if prop.has("asset_path"):artwork=Art.project_sprite(str(prop.asset_path),prop.get("asset_region",[]))
+		if prop.has("facade_path"):
+			var skin:=Art.project_sprite(str(prop.facade_path))
+			if skin!=null:
+				var fitted:=preload("res://scripts/dev/building_selection_footprint.gd").selection_rect(artwork,size)
+				center+=fitted.get_center().rotated(angle)
+				size=fitted.size
+				artwork=skin
 		draw_set_transform(center+projection,angle)
 		if artwork != null:
 			# Reuse the loaded silhouette for the sun shadow, penumbra and

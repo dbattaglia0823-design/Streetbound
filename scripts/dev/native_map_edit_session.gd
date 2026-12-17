@@ -2440,6 +2440,28 @@ func restore_snapshot(snapshot: Dictionary) -> bool:
 		if snapshot.get("morrowSourceRoadCount",-1)!=doc.get("morrowSourceRoadCount",-2):return false
 	return _commit(snapshot.duplicate(true))
 
+## Keep the original project asset as the authoritative size and collider.
+func replace_facade(ids:Array[String],entry:Dictionary) -> bool:
+	if ids.is_empty():return false
+	var next:=doc.duplicate(true)
+	var count:=0
+	var path:=str(entry.get("path",""))
+	var kind:=str(entry.get("kind",""))
+	if not entry.is_empty():
+		if kind not in ["house","building","warehouse","garage","gas_station"] or not path.begins_with("Map Building Assets/Buildings/Breakwater/") or preload("res://scripts/world/coast_art.gd").standalone_path(path).is_empty():
+			last_error="Choose a Breakwater building from the same category."
+			return false
+	for prop in next.props:
+		if str(prop.id) not in ids:continue
+		if prop.has("replaces") or not prop.has("assetPath") or (not entry.is_empty() and str(prop.type)!=kind):
+			last_error="Select ordinary project buildings of the same type."
+			return false
+		count+=1
+		if entry.is_empty():prop.erase("facadePath")
+		else:prop.facadePath=path
+	if count!=ids.size():last_error="Select the buildings again.";return false
+	return _commit(next)
+
 func replace_assets(ids: Array[String],entry: Dictionary) -> bool:
 	if ids.is_empty():return false
 	var next:=doc.duplicate(true)
@@ -2450,7 +2472,7 @@ func replace_assets(ids: Array[String],entry: Dictionary) -> bool:
 		if prop.has("replaces") or str(prop.get("type","")) in ["sidewalk","guardrail"]:
 			last_error="Select ordinary authored scenery, not adopted or path assets.";return false
 		count+=1
-		for key in ["assetPath","assetSize","assetRegion","assetCollision","roadFront","roadFacing"]:prop.erase(key)
+		for key in ["facadePath","assetPath","assetSize","assetRegion","assetCollision","roadFront","roadFacing"]:prop.erase(key)
 		if bool(entry.get("project",false)):
 			var path:=str(entry.get("path",""))
 			var resolved:=preload("res://scripts/world/coast_art.gd").standalone_path(path)

@@ -240,6 +240,7 @@ func _refresh_preview_scenery() -> void:
 			instance=appearance
 		if prop.has("assetPath"):
 			instance["asset_path"]=str(prop.assetPath)
+			if prop.has("facadePath"):instance["facade_path"]=str(prop.facadePath)
 			if prop.has("assetRegion"):instance["asset_region"]=prop.assetRegion
 			instance["solid"]=str(prop.get("type",""))=="decorative_vehicle" or str(prop.get("assetCollision","solid"))=="solid"
 		elif str(prop.get("assetId","")).begins_with("game-"):

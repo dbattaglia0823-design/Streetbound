@@ -65,16 +65,16 @@ def _production_checks(doc, archive, root):
     # resulting on-disk art dependencies, and preserve the source snapshot.
     dependencies = set()
     for prop in archive["props"]:
-        resource = prop.get("asset_path")
-        if not resource:
-            continue
-        if not isinstance(resource, str) or resource.startswith("/") or "\\" in resource:
-            raise ValueError("Invalid project artwork resource")
-        name = resource.removeprefix("res://assets/")
-        candidate = (root/"assets"/name).resolve()
-        if not candidate.is_relative_to((root/"assets").resolve()) or not candidate.is_file():
-            raise ValueError("Missing map artwork in game assets: " + resource)
-        dependencies.add("res://assets/"+name)
+        for resource in (prop.get("asset_path"), prop.get("facade_path")):
+            if not resource:
+                continue
+            if not isinstance(resource, str) or resource.startswith("/") or "\\" in resource:
+                raise ValueError("Invalid project artwork resource")
+            name = resource.removeprefix("res://assets/")
+            candidate = (root/"assets"/name).resolve()
+            if not candidate.is_relative_to((root/"assets").resolve()) or not candidate.is_file():
+                raise ValueError("Missing map artwork in game assets: " + resource)
+            dependencies.add("res://assets/"+name)
     if not (root/"worlds"/"morrow-coast.world.json").is_file():
         raise ValueError("Fallback Morrow Coast world is missing")
     return sorted(dependencies)

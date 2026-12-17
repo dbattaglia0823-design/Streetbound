@@ -216,11 +216,13 @@ func open_replace() -> void:
 	captured_ids=_ids()
 	if captured_ids.is_empty():e._notice("Select scenery to replace.");return
 	var panel:=_new("Replace selected scenery")
-	_text(panel,"Keep each selected object's position, rotation and scale. The new asset supplies artwork and collision footprint.")
+	_text(panel,"Artwork only fits matching Breakwater buildings to the current footprint. Full replacement also changes collision.")
 	query=LineEdit.new();query.placeholder_text="Search replacement assets";panel.add_child(query)
 	list=_list(panel);query.text_changed.connect(func(_v: String)->void:_fill_assets())
 	_fill_assets()
-	e._btn("Replace all selected",panel,_replace)
+	e._btn("Artwork only • keep collision",panel,_facade.bind(false))
+	e._btn("Restore original artwork",panel,_facade.bind(true))
+	e._btn("Full replacement",panel,_replace)
 	_show()
 
 func _fill_assets() -> void:
@@ -229,6 +231,19 @@ func _fill_assets() -> void:
 		var entry: Dictionary=e.asset_entries[i]
 		if query.text.to_lower() not in str(entry.name).to_lower():continue
 		list.add_item(str(entry.name));list.set_item_metadata(list.item_count-1,i)
+
+func _facade(restore:bool) -> void:
+	if not _ready_to_edit():return
+	var entry:Dictionary={}
+	if not restore:
+		var i:=_picked()
+		if i<0:return
+		entry=e.asset_entries[int(list.get_item_metadata(i))]
+	if e.authoring.replace_facade(captured_ids,entry):
+		dialog.hide()
+		e._refresh_authoring()
+		e._notice("Updated building artwork. Original placement and collision retained.")
+	else:e._notice(e.authoring.last_error)
 
 func _replace() -> void:
 	var i:=_picked()

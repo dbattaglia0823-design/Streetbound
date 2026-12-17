@@ -6,6 +6,7 @@ var flow: Node2D
 var world: Node2D
 
 func _ready() -> void:
+	material=preload("res://scripts/visual/motor_finish.gd").emission()
 	z_index=35
 	queue_redraw()
 
@@ -34,4 +35,7 @@ func _draw() -> void:
 					var p:=Vector2(float(arm.p[0]),float(arm.p[1]))+direction*1.5-normal*(float(arm.width)*.5+.7)
 					var green:=Controls.green(float(flow.get("_simulation_clock")),int(arm.get("signal_slot",-1)),count)
 					var lens:=Vector2(0,.65 if green else -.65).rotated(direction.angle())
-					draw_circle((p+lens)*20.0,5.0,Color("#35ed79") if green else Color("#ff4545"))
+					var tint:=Color("#35ed79") if green else Color("#ff4545")
+					var at:=(p+lens)*20.0
+					draw_texture_rect(preload("res://scripts/visual/motor_finish.gd").texture(),Rect2(at-Vector2(19,19),Vector2(38,38)),false,Color(tint,.47))
+					draw_circle(at,5.0,tint)

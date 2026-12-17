@@ -334,6 +334,15 @@ def _authoring_props(doc, width=BASE_WIDTH, height=BASE_HEIGHT):
             entry.update(guardrail_points=path,guardrail_width=width_m,
                          guardrail_scale=[scale*v for v in axes],
                          radius=0,solid=False)
+        if "facadePath" in raw:
+            facade = raw["facadePath"]
+            if (not project_asset or raw.get("replaces") or type_name not in
+                    {"building", "house", "warehouse", "garage", "gas_station"} or
+                    not isinstance(facade, str) or
+                    not facade.startswith("Map Building Assets/Buildings/Breakwater/") or
+                    resolve_asset(facade, asset_id(facade), ROOT)["type"] != type_name):
+                raise ValueError("Incompatible building facade")
+            entry["facade_path"] = facade
         if project_path is not None:
             entry["asset_path"]=project_asset["path"]
             entry["asset_size"]=asset_size

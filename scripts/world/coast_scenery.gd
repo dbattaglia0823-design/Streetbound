@@ -501,7 +501,14 @@ func _draw_prop(prop: Dictionary) -> void:
 	if prop.has("asset_path"):
 		var project_texture: Texture2D = Art.project_sprite(str(prop.asset_path),prop.get("asset_region",[]))
 		if project_texture!=null:
-			draw_texture_rect(project_texture,Rect2(-size*.5,size),false)
+			if prop.has("facade_path"):
+				var skin:=Art.project_sprite(str(prop.facade_path))
+				if skin!=null:
+					var fitted:=preload("res://scripts/dev/building_selection_footprint.gd").selection_rect(project_texture,size)
+					draw_texture_rect(skin,fitted,false)
+					return
+			var tint:=Color(1,.976,1,1) if kind=="decorative_vehicle" else Color.WHITE
+			draw_texture_rect(project_texture,Rect2(-size*.5,size),false,tint)
 		return
 	# Drag-strip fixtures stay in the static chunk draw batch: no extra
 	# runtime nodes, animation callbacks, or full-screen overlay sprites.

@@ -129,6 +129,25 @@ class MapAssetCatalogTests(unittest.TestCase):
             for value, size, factor in zip(prop["size"],raw["assetSize"],[1.5,1.0]):
                 self.assertAlmostEqual(value,size*factor,delta=.001)
 
+    def test_facade_preserves_rotated_legacy_geometry(self):
+        from build_custom_test_world import make_archive
+        from publish_custom_world import _production_checks
+        root = Path(__file__).resolve().parents[1]
+        doc = json.loads((root/"tests/fixtures/breakwater.world.json").read_text())
+        path = "Map Building Assets/Buildings/City Buildings/Crown and Chip Casino.webp"
+        facade = "Map Building Assets/Buildings/Breakwater/Glasshouse Exchange.webp"
+        doc["props"] = [dict(id="prop-legacy", type="building", x=360, y=340, scale=1.3,
+                             scaleX=.9, scaleY=1.2, rotation=37, drawOrder=4,
+                             assetId=asset_id(path), assetPath=path, assetSize=[36,26], assetCollision="solid")]
+        old = make_archive(doc)["props"][0]
+        doc["props"][0]["facadePath"] = facade
+        updated = make_archive(doc)
+        self.assertEqual(updated["props"][0], dict(old, facade_path=facade))
+        self.assertIn("res://assets/"+facade, _production_checks(doc,updated,root))
+        doc["props"][0]["facadePath"] = facade.replace("Glasshouse Exchange","Quay House")
+        with self.assertRaises(ValueError):
+            make_archive(doc)
+
     def test_casino_catalog_and_baked_footprint(self):
         """The original overhead casino is an ordinary, solid project asset."""
         from build_custom_test_world import make_archive
