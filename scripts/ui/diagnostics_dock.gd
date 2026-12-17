@@ -17,6 +17,12 @@ static func obstacles(node: Node, excluded: Node, canvas := false) -> Array[Rect
 	return result
 
 static func place(panel: Control,excluded: Node,root: Node) -> void:
+	# An expanded desktop can have space around the atlas, but the map
+	# owns the full input surface at every aspect ratio.
+	for atlas in root.get_tree().get_nodes_in_group("streetbound_world_map_hud"):
+		if atlas.get("large")==true:
+			panel.visible=false
+			return
 	var occupied := obstacles(root,excluded)
 	var viewport := panel.get_viewport_rect().size
 	var best := Vector2(-1,-1)

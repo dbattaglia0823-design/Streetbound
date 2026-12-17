@@ -185,6 +185,11 @@ var _local_steer_intent := 0.0
 const MANUAL_STEER_DEADZONE := 0.02
 var command := Vector4.ZERO # throttle, brake, steer, handbrake; AI/test seam
 var last_contact_frame:=-10
+
+func recent_body_contact()->bool:
+	# Race controllers may run immediately before or after vehicle physics.
+	return Engine.get_physics_frames()-last_contact_frame<=1
+
 var _traffic_impact_id := -1
 var _traffic_impact_cooldown := 0.0
 ## Set by the driving-only damage service; one means an undamaged engine.

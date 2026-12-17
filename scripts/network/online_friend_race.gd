@@ -988,7 +988,7 @@ func _publish() -> void:
 		"slots": _countdown_slots.duplicate(true) if state == "countdown" else {},
 		"remaining_ms": maxi(0, countdown_deadline - Time.get_ticks_msec())
 			if state == "countdown" else 0,
-		"cut":maxi(0,next_cut_ms-Time.get_ticks_msec()),
+		"cut":maxi(0,next_cut_ms-Time.get_ticks_msec()) if state=="running" and _contest()=="elimination" else 0,
 		"status": _status}
 	for id in session.world_ready_peers:
 		if _is_connected(int(id)):

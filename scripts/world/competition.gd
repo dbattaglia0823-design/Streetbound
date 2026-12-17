@@ -37,7 +37,7 @@ func tick(car:VehicleController2D,nav:RefCounted,settings:Dictionary,lap:int,dt:
 	var pct:=station*100/maxf(1,length)
 	var zone:bool=pos.distance_to(nearest)<=minf(18,settings.get("checkpoint_radius",16)) and pct>=settings.get("drift_from",0) and pct<=settings.get("drift_to",100)
 	var v:=car.linear_velocity/20.0
-	sample(station+length*(lap-1),v.length(),rad_to_deg(Vector2.UP.rotated(car.global_rotation).angle_to(v)),zone,Engine.get_physics_frames()-car.last_contact_frame<=1,dt)
+	sample(station+length*(lap-1),v.length(),rad_to_deg(Vector2.UP.rotated(car.global_rotation).angle_to(v)),zone,car.recent_body_contact(),dt)
 
 func sample(station:float,speed:float,angle:float,zone:bool,hit:bool,dt:float)->void:
 	if dt<=0 or not is_finite(station) or not is_finite(speed) or not is_finite(angle):return

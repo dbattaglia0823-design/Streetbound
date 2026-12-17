@@ -55,6 +55,11 @@ func _initialize()->void:
 		host.position.x+=3
 		race_node._host_contest(1.0/120)
 	check(race_node.entries[1].score>0 and race_node._public_entries()[1].score==race_node.entries[1].score,"host projects vehicle slip onto scoring zone and replicates score")
+	var held:int=race_node.entries[1].score
+	host.last_contact_frame=Engine.get_physics_frames()
+	host.position.x+=3
+	race_node._host_contest(1.0/120)
+	check(race_node.entries[1].score==held,"body contact interrupts the host combo")
 	race_node.free()
 	host.free()
 	guest.free()
