@@ -1,5 +1,35 @@
 # Morrow Coast: streaming and map quality
 
+## Nightshift
+
+Use Graphics to adjust lighting, shadow visibility, reflections, rain, world detail, foliage, particle budget, paint/storm processing, 2× smoothing and camera shake. Low and Medium retain their traffic and frame-cap behavior. Ultra adds 2× MSAA and a 125% particle budget. Editing an individual value selects Custom. The high-refresh preset removes the cap and VSync. Its name is a target.
+
+In the native editor select eligible project buildings, choose matching Breakwater art in the replacement tool and use **Artwork only • keep collision**. Check the preview and fit before publishing. Restore original artwork or undo to revert. Full replacement can change the collision. Keep the original sprite available for footprint calculation. Additions to the Blender kit use the night group in art-source/environment. Verify runtime art with the environment model review workflow.
+
+Use Nightshift paired Godot captures for comparisons with the Breakwater reference. Staged vehicle poses and effects in those images are for visual inspection only. The environment compatibility workflow runs the full display benchmark separately. The host transmits time and rain with existing online snapshots. Client lights and spray are presentation effects. Do not change grip or score clocks to match screenshots.
+
+### RTX 4080 validation
+
+Use a fresh Windows test account, a clean checkout with the published Testing Map and stock settings, and the official Godot 4.6.3 console executable. Close overlays and record the driver, CPU, GPU power mode, revision and preset. In PowerShell at the repository root, set the executable path and run
+
+```powershell
+$godot = 'C:\Godot\Godot_v4.6.3-stable_win64_console.exe'
+git rev-parse HEAD
+& $godot --headless --editor --import --quit
+if ($LASTEXITCODE) { throw 'Import failed' }
+$display = @('--rendering-method','gl_compatibility','--resolution','1280x800','--script','res://tests/game_performance_benchmark.gd')
+& $godot @display 2>&1 | Tee-Object "$env:TEMP\streetbound-short.log"
+if ($LASTEXITCODE) { throw 'Benchmark failed' }
+1..3 | ForEach-Object {
+    & $godot @display -- --gpu-run 2>&1 | Tee-Object "$env:TEMP\streetbound-gpu-$_.log"
+    if ($LASTEXITCODE) { throw 'GPU pass failed' }
+}
+```
+
+The display script disables VSync and the frame limit after startup. Check the adapter is the RTX 4080, viewport is 1280×800 and physics is 120 Hz. Avoid headless, fixed FPS and driver rate limits during measurement. Compare short runs at identical settings across commits. Use the extended 1,200 frames per scenario for the current build. Each process loads twice, records a separate 30-frame warmup, then samples the initial neighborhood and wet throttle with real traffic. Inspect STREETBOUND PERFORMANCE REPORT for distance, traffic, p95, 1% lows, peak draws and texture memory, frame budget percentage, startup, warmup and slowest chunk. Reject nonmoving throttle runs. Report all passes. Check average ≥144 FPS AND p95 ≤6.94 ms per scenario, then separately drive a busy rainy junction at native resolution with F7. A pass does not guarantee a minimum frame rate or online performance.
+
+First-scene chunk times are cumulative maxima. Collision setup includes texture loading and alpha fitting, so avoid adding nested durations. The first process pass can benefit from an already warm OS cache. Compare startup and warmup alongside chunk time to detect work shifted earlier. The threaded queue is bounded on displayed desktop builds. Keep fallback loading for headless and web.
+
 This optimization preserves the authored **192-metre** world, the original
 road geometry, player driving physics, map/physics boundaries and minimap.
 

@@ -1,5 +1,11 @@
 # Streetbound — current development handoff
 
+## Nightshift lighting and vehicles — 2026-12-17
+
+Keep Testing Map published. See [visual settings, safe facades and GPU profiling](PERFORMANCE_MAP_QUALITY.md#nightshift). Breakwater now has 21 Blender sources in three groups. Use artwork-only replacement for compatible project buildings. No automatic map conversion. Keep the vehicle sprite registration, collision fit and 120 Hz simulation independent of presentation.
+
+The paired Godot capture run [50058863310](https://github.com/dbattaglia0823-design/Streetbound/actions/runs/50058863310) exercises 17 views against 36a26d51. The first prefetch profile at 2ccd2496 reduced the largest first-scene chunk from 3226 to 991 ms on llvmpipe. Startup remained about four seconds and wet frame time increased. Capture the new warmup peak and run on the target GPU before treating this as solved. Confirm the host sky probe and manual LAN and split-screen play separately.
+
 ## Breakwater environment — 2026-12-16
 
 See [map quality and repeatable capture](PERFORMANCE_MAP_QUALITY.md#breakwater-environment-and-model-workflow). Keep Testing Map selected. Regression jobs use an isolated Morrow manifest and separately exercise the selected world. The kit is available through the existing catalog. Procedural oak groups also mix in Bay Laurel canopies by seed. Stock scenery retains its stored IDs and collision footprints. A missing lane approach can use direct ground contract guidance. Races and elevated objectives still require road access.
