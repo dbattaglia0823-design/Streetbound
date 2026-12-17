@@ -684,7 +684,8 @@ func _show_career() -> void:
 	_label(summary,"NextRank","MAX RANK" if bool(state.max_rank) else "%d REP TO %s (%d TOTAL)" % [
 		int(state.remaining),str(state.next_rank).to_upper(),int(state.next_rep)],
 		Rect2(17,69,696,29),14,MUTED)
-	_label(content,"UnlockHeading","ROBBERY UNLOCKS / AVAILABILITY",Rect2(27,252,717,27),15,LIME)
+	_button(content,"Championships","CHAMPIONSHIPS",Rect2(536,248,215,35),_series_page,true)
+	_label(content,"UnlockHeading","ROBBERY UNLOCKS / AVAILABILITY",Rect2(27,252,496,27),15,LIME)
 	var rows := CrimeCareer.robbery_unlocks(rep_value)
 	for i in rows.size():
 		var row: Dictionary = rows[i]
@@ -713,6 +714,7 @@ func _refresh_career_availability() -> void:
 	var contracts := get_tree().get_first_node_in_group("streetbound_contracts")
 	if contact.is_empty() or not is_instance_valid(contracts):
 		return
+	if not is_instance_valid(content.get_node_or_null("UnlockHeading")):return
 	var rep_value := int(economy.get("underground_reputation"))
 	for offer in contact.get("properties",{}).get("offers",[]):
 		if not offer is Dictionary:
@@ -1258,3 +1260,30 @@ func _show_more() -> void:
 
 func _more_action(action: String) -> void:
 	menu._handle_action(action, {})
+
+func _series_page()->void:
+	for child in content.get_children():
+		content.remove_child(child)
+		child.queue_free()
+	var tour:Dictionary=economy.tour
+	var series=preload("res://scripts/vehicle/overdrive_series.gd")
+	_heading("CAREER   /   %d TITLES"%tour.titles,"Championships",
+		"%d wins    ·    %d parts    ·    %d legendary    ·    Best finish class %s    ·    %d pending"%[tour.victories,tour.parts,tour.legendary,["E","D","C","B","A","S"][tour.grade],economy.inbox.count])
+	var y:=135
+	for title in series.TEMPLATES:
+		var spec:Dictionary=series.TEMPLATES[title]
+		var running:bool=tour.active==title
+		var unlocked:bool=economy.player_level()>=spec.level
+		var rank:String=["","","","Expert+ ","Endgame "][spec.get("rank",0)]
+		var step:=int(tour.progress.get(title,0))
+		var line:="%s    %d/%d    ·    %s%s    ·    %d titles"%[title,step,spec.steps.size(),rank,series.next_step(tour,title),tour.wins.get(title,0)]
+		_label(content,"Stage"+str(y),line,Rect2(28,y,520,37),15,LIME if running else WHITE)
+		var action:=_button(content,"Join"+str(y),"PAUSE" if running else "TRACK" if unlocked else "LEVEL %d"%spec.level,Rect2(558,y,194,37),_track_series.bind("" if running else title),running)
+		action.disabled=not unlocked
+		action.tooltip_text=" → ".join(spec.steps)
+		y+=44
+	_label(content,"StageHint","Win a race or finish a paid job in order. Switching preserves progress. The final stage awards the maximum enabled part count.",Rect2(28,540,715,44),14,MUTED,true)
+	_button(content,"BackCareer","BACK TO CAREER",Rect2(28,592,250,38),show_section.bind("career"))
+
+func _track_series(title:String)->void:
+	if economy.select_series(title):_series_page()

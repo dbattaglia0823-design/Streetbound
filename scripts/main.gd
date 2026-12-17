@@ -657,7 +657,7 @@ func _show_loot(items:Array,held:int,excess:int)->void:
 	if held>0 or excess>0 or vehicle_ownership.upgrade_inventory.size()>=2450:
 		var warning:=Label.new()
 		warning.text="Space left %d · Held %d"%[2500-vehicle_ownership.upgrade_inventory.size(),held]
-		if excess>0:warning.text+=" · No space for %d"%excess
+		if excess>0:warning.text+=" · %d in Inbox [U]"%excess
 		warning.mouse_filter=Control.MOUSE_FILTER_IGNORE
 		rows.add_child(warning)
 	_loot_timer=create_tween()

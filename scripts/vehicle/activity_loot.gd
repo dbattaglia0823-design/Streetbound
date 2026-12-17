@@ -11,9 +11,28 @@ const MAX_MISSES:=3
 const GRADES:=["E","D","C","B","A","S"]
 const LIMITS:={"loot_min":[0,4],"loot_max":[0,4],"loot_quality":[-1,1]}
 const MODES:=["none","stock","current"]
+const FOCUS:=["auto","balanced","drag","drift","rally","escape","engine","turbo","transmission","tires","suspension","nitrous"]
+const SPECIAL:={"drag":["engine","transmission"],"drift":["tires","suspension"],"rally":["tires","suspension"],"escape":["engine","turbo","nitrous"]}
+
+static func focus(e:Dictionary,kind:String="")->String:
+	var value:=str(e.get("loot_focus","auto"))
+	if value!="auto":return value
+	if kind in ["getaway","smuggling","robbery"]:return "escape"
+	if kind=="drag":return "drag"
+	return "rally" if e.get("competition")=="offroad" else str(e.get("competition","balanced"))
+
+static func favored(value:String)->Array:
+	return SPECIAL.get(value,[value] if value in Parts.SLOTS else [])
+
+static func focus_text(value:String)->String:
+	var slots:=favored(value)
+	return "Balanced" if slots.is_empty() else "Favors "+", ".join(slots)
+
 static var pools:Dictionary={}
 
 static func valid(event:Dictionary)->bool:
+	if not event.get("rotation_enabled",true) is bool:return false
+	if event.get("loot_focus","auto") not in FOCUS:return false
 	for key in LIMITS:
 		if not event.has(key):continue
 		var n:Variant=event[key]
@@ -48,7 +67,7 @@ static func settings(e:Dictionary,kind:String="",guarantee:bool=false,place:int=
 	elif place>1 and rank<2 and lo==0:chance=maxi(chance,90-10*place)
 	if lo>0:chance=100
 	if hi==0:chance=0
-	return {"rank":rank,"quality":clampi(rank+int(e.get("loot_quality",0)),0,4),"lo":lo,"hi":hi,"chance":chance,"place":place}
+	return {"focus":focus(e,kind),"rank":rank,"quality":clampi(rank+int(e.get("loot_quality",0)),0,4),"lo":lo,"hi":hi,"chance":chance,"place":place}
 
 static func preview(e:Dictionary,kind:String="",guarantee:bool=false,custom_chance:int=-1)->String:
 	var rule:=settings(e,kind,guarantee,1,custom_chance)
@@ -56,7 +75,7 @@ static func preview(e:Dictionary,kind:String="",guarantee:bool=false,custom_chan
 	var rates:Array=WEIGHTS[rule.quality]
 	var grade:=str(e.get("recommended_grade",""))
 	var hint:="" if grade.is_empty() else " · "+str({"stock":"Stock ","current":"Tuned "}.get(e.get("class_rule","none"),"Suggested "))+grade
-	return "%s · %d%% · %d–%d parts · %.1f%% Rare+%s"%[NAMES[rule.rank],rule.chance,rule.lo,rule.hi,(rates[2]+rates[3]+rates[4])*.1,hint]
+	return "%s · %d%% · %d–%d parts · %.1f%% Rare+%s"%[NAMES[rule.rank],rule.chance,rule.lo,rule.hi,(rates[2]+rates[3]+rates[4])*.1,hint]+" · "+focus_text(rule.focus)
 
 static func draw(rule:Dictionary,token:String,misses:int,bonus:float=0.0)->Array[int]:
 	var tiers:Array[int]=[]
@@ -76,7 +95,7 @@ static func draw(rule:Dictionary,token:String,misses:int,bonus:float=0.0)->Array
 				break
 	return tiers
 
-static func item(tier:int,rank:int,token:String,uid:String,family:String)->Dictionary:
+static func item(tier:int,rank:int,token:String,uid:String,family:String,preference:String="balanced")->Dictionary:
 	var key:=family+"/"+str(tier)
 	if not pools.has(key):
 		var pool:Array[String]=[]
@@ -86,6 +105,20 @@ static func item(tier:int,rank:int,token:String,uid:String,family:String)->Dicti
 		pools[key]=pool
 	var ids:Array=pools[key]
 	if ids.is_empty():return {}
+	var slots:=favored(preference)
+	# A separate deterministic coin leaves quantity, rarity and pity untouched.
+	if not slots.is_empty() and (token+"|focus").sha256_text().left(8).hex_to_int()%2==0:
+		var subset:=key+"/"+preference
+		if not pools.has(subset):
+			var selected:Array=[]
+			for template in Parts.all().values():
+				if template.rarity!=Parts.RARITIES[tier] or not template.get("race_drop_enabled",true) or template.slot not in slots:continue
+				if preference=="rally" and template.specialty not in ["Dirt","Gravel","Sand"]:continue
+				if preference=="drift" and template.specialty!="Drift":continue
+				selected.append(template.id)
+			selected.sort()
+			pools[subset]=selected
+		if not pools[subset].is_empty():ids=pools[subset]
 	var id:=str(ids[posmod((token+"|model").sha256_text().left(12).hex_to_int(),ids.size())])
 	var result:=Parts.make_item(id,uid,token)
 	# Best of two on a subset of demanding events. Store only the winning

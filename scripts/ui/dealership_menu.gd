@@ -128,7 +128,8 @@ func _ready() -> void:
 	finance.add_child(count_label)
 
 	search = LineEdit.new()
-	search.placeholder_text = "Search models in this dealership"
+	search.placeholder_text = "Model, AWD, class:B, owned, unowned, <50000"
+	search.tooltip_text="Combine filters, e.g. unowned AWD class:B <50000. Class uses stock rating."
 	search.custom_minimum_size.y = 42
 	RacingStyle.field(search)
 	search.text_changed.connect(_filter)
@@ -377,7 +378,16 @@ func _add_card(entry: Dictionary) -> void:
 		panel.tooltip_text += "\nPricing reference: " + str(entry.source_price_url)
 	if bool(entry.source_model_unverified):
 		panel.tooltip_text += "\nArtwork association remains provisional"
-	cards.append({"panel":panel,"picture":picture,"entry":entry,"action":action})
+	var cfg:=Catalog.make_configuration(entry)
+	var rating:=preload("res://scripts/vehicle/upgrade_parts.gd").rating(cfg)
+	var class_label:=Label.new()
+	class_label.name="PerformanceClass"
+	class_label.add_theme_font_size_override("font_size",12)
+	class_label.add_theme_color_override("font_color",RacingStyle.TEXT)
+	class_label.text="STOCK %s %d  ·  %s"%[rating["class"],rating.score,entry.drivetrain]
+	column.add_child(class_label)
+	column.move_child(class_label,action.get_index())
+	cards.append({"stock":rating,"class_label":class_label,"panel":panel,"picture":picture,"entry":entry,"action":action})
 
 
 func _refresh_cards() -> void:
@@ -389,6 +399,10 @@ func _refresh_cards() -> void:
 		var entry: Dictionary = item.entry
 		var action: Button = item.action
 		if economy.owns(str(entry.id)):
+			var current:=Catalog.make_configuration(entry)
+			economy.apply_car_upgrades(current,entry.id)
+			var tuned:=preload("res://scripts/vehicle/upgrade_parts.gd").rating(current)
+			item.class_label.text="STOCK %s %d  ·  TUNED %s %d"%[item.stock["class"],item.stock.score,tuned["class"],tuned.score]
 			action.text = "OWNED  /  IN GARAGE"
 			action.disabled = true
 		elif not economy.can_buy_at_level(entry):
@@ -437,7 +451,13 @@ func _filter(query: String) -> void:
 	var shown := 0
 	for item in cards:
 		var entry: Dictionary = item.entry
-		var matches := needle.is_empty() or needle in str(entry.display_name).to_lower()
+		var matches:=true
+		for term in needle.split(" ",false):
+			if term in ["owned","unowned"]:matches=economy.owns(entry.id)==(term=="owned")
+			elif term.begins_with("class:"):matches=term.substr(6)==str(item.stock["class"]).to_lower()
+			elif term.begins_with("<") and term.substr(1).is_valid_int():matches=entry.price_usd<int(term.substr(1))
+			else:matches=term in (str(entry.display_name)+" "+str(entry.drivetrain)).to_lower()
+			if not matches:break
 		(item.panel as Control).visible = matches
 		if matches:
 			shown += 1

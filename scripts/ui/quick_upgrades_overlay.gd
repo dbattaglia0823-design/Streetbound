@@ -63,6 +63,15 @@ var part_lock: Button
 var rarity_filter: OptionButton
 var inventory_search: LineEdit
 var inventory_sort: OptionButton
+var locker:Panel
+var locker_link:Button
+var inbox_page:=0
+var build_name:LineEdit
+var locker_message:Label
+var locker_items:ItemList
+var build_list:OptionButton
+var page_key:=""
+var locker_info:Label
 var inventory_locked: CheckButton
 var inventory_categories: Dictionary = {}
 var inventory_summary: Label
@@ -457,6 +466,12 @@ func _build_layout() -> void:
 	feedback = _label(frame,"SELECT A SLOT TO SWAP INSTALLED PARTS",12,SUBTLE,Vector2(48,605),Vector2(860,43))
 	_make_button(frame,"ESC / U  CLOSE",Vector2(955,607),Vector2(186,37),close_menu)
 	_build_picker()
+	locker_link=_make_button(picker,"BUILDS",Vector2(880,9),Vector2(164,34),_open_locker)
+	locker_link.add_theme_font_size_override("font_size",14)
+	inventory_summary.position.x=550
+	inventory_summary.size.x=320
+	picker_title.add_theme_font_size_override("font_size",20)
+	_build_locker()
 
 
 func _build_picker() -> void:
@@ -480,7 +495,7 @@ func _build_picker() -> void:
 	inventory_sort.name="InventorySort"
 	inventory_sort.position=Vector2(380,53)
 	inventory_sort.size=Vector2(142,32)
-	for title in ["RARITY","NEWEST","NAME","ROAD RATING","VALUE"]:
+	for title in ["RARITY","NEWEST","NAME","ROAD RATING","VALUE","ITEM LEVEL"]:
 		inventory_sort.add_item(title)
 	inventory_sort.item_selected.connect(_filter_rarity)
 	picker.add_child(inventory_sort)
@@ -808,6 +823,7 @@ func close_menu() -> void:
 	if not overlay.visible:
 		return
 	_close_picker()
+	locker.hide()
 	overlay.visible = false
 	get_viewport().gui_release_focus()
 	if _owns_pause:
@@ -966,7 +982,7 @@ func _toggle_catalog() -> void:
 
 func _inventory_matches(part: Dictionary) -> bool:
 	var query := inventory_search.text.strip_edges().to_lower()
-	return query.is_empty() or query in (str(part.get("name",""))+" "+str(part.get("item_uid",""))+" "+Parts.summary(part)).to_lower()
+	return query.is_empty() or query in (str(part.get("name",""))+" "+str(part.get("item_uid",""))+" "+str(part.get("specialty",""))+" "+Parts.summary(part)).to_lower()
 
 
 func _refresh_picker() -> void:
@@ -975,7 +991,8 @@ func _refresh_picker() -> void:
 	var market := selected_slot in Parts.BLACK_MARKET_SLOTS
 	var previous_uid := comparison_item_uid
 	picker_title.text = "STREETBOUND / "+("BLACK MARKET" if market else "INVENTORY")
-	inventory_summary.text="%s / %d of 2500 parts"%[str(Catalog.find_by_id(car_id).get("display_name","CAR")),economy.upgrade_inventory.size()]
+	locker_link.text="BUILDS  /  INBOX %d"%economy.inbox.count
+	inventory_summary.text="%d of 2500 parts"%economy.upgrade_inventory.size()
 	if not economy.reserve.is_empty():inventory_summary.text="FULL · %d / 256 held · sell spares"%economy.reserve.size()
 	catalog_toggle.visible=not market
 	rarity_filter.visible=not market
@@ -1043,6 +1060,8 @@ func _refresh_picker() -> void:
 	entries.sort_custom(func(a: Dictionary,b: Dictionary) -> bool:
 		if inventory_sort.selected==3 and int(a.get("rank",0))!=int(b.get("rank",0)):
 			return int(a.get("rank",0))>int(b.get("rank",0))
+		if inventory_sort.selected==5 and a.part.get("earned_level",1)!=b.part.get("earned_level",1):
+			return int(a.part.get("earned_level",1))>int(b.part.get("earned_level",1))
 		if inventory_sort.selected==4 and Parts.value(a.part)!=Parts.value(b.part):return Parts.value(a.part)>Parts.value(b.part)
 		if inventory_sort.selected==1 and int(a.number)!=int(b.number):
 			return int(a.number)>int(b.number)
@@ -1123,7 +1142,7 @@ func _unequip_selected() -> void:
 	_change_equipment("",true)
 
 
-func _change_equipment(uid: String,remove: bool) -> void:
+func _change_equipment(uid: String,remove: bool,build:String="") -> void:
 	var shared:bool=is_instance_valid(online_session) and online_session.active
 	if shared and (not is_instance_valid(vehicle) or not vehicle.garage_ghost):
 		last_result="PARK IN GARAGE TO CHANGE PARTS"
@@ -1131,7 +1150,7 @@ func _change_equipment(uid: String,remove: bool) -> void:
 		return
 	if not is_instance_valid(economy) or not is_instance_valid(vehicle):
 		return
-	if selected_slot in Parts.BLACK_MARKET_SLOTS and not _market_service_allowed():
+	if (not build.is_empty() or selected_slot in Parts.BLACK_MARKET_SLOTS) and not _market_service_allowed():
 		last_result = "BLACK MARKET / STOP IN FREE ROAM FIRST"
 		refresh()
 		return
@@ -1144,7 +1163,7 @@ func _change_equipment(uid: String,remove: bool) -> void:
 	# transmission gear, position, collision state, and non-upgrade stats.
 	var before: VehicleConfig = Catalog.make_configuration(entry)
 	economy.apply_car_upgrades(before,car_id)
-	var result := economy.unequip_part(car_id,selected_slot) if remove else \
+	var result := economy.apply_build(build) if not build.is_empty() else economy.unequip_part(car_id,selected_slot) if remove else \
 		economy.install_part(car_id,uid)
 	if result != ("removed" if remove else "installed"):
 		last_result = "COULD NOT SWAP: "+result.to_upper().replace("_"," ")
@@ -1190,3 +1209,112 @@ func _change_equipment(uid: String,remove: bool) -> void:
 	last_result = "PART REMOVED  /  VEHICLE UPDATED" if remove else \
 		"UPGRADE INSTALLED  /  VEHICLE UPDATED"
 	refresh()
+
+func _build_locker()->void:
+	locker=Panel.new()
+	locker.name="BuildsAndInbox"
+	locker.size=DESIGN
+	locker.add_theme_stylebox_override("panel",_panel_style(Color("#0b0e15"),INVENTORY_ACCENT,1,6))
+	frame.add_child(locker)
+	locker.hide()
+	get_node("/root/MenuNavigation").register_scope(locker,20,_close_locker)
+	_label(locker,"EQUIPMENT  /  UNCLAIMED",24,INK,Vector2(30,22),Vector2(570,42))
+	_make_button(locker,"BACK",Vector2(1010,22),Vector2(140,38),_close_locker)
+	locker_items=ItemList.new()
+	locker_items.select_mode=ItemList.SELECT_MULTI
+	locker_items.position=Vector2(30,85)
+	locker_items.size=Vector2(630,390)
+	locker_items.fixed_icon_size=Vector2i(42,42)
+	locker_items.multi_selected.connect(_inspect_pending)
+	locker.add_child(locker_items)
+	_make_button(locker,"PREV",Vector2(30,495),Vector2(100,40),_turn_page.bind(-1))
+	_make_button(locker,"NEXT",Vector2(140,495),Vector2(100,40),_turn_page.bind(1))
+	_make_button(locker,"CLAIM SELECTED",Vector2(255,495),Vector2(210,40),_claim.bind(false))
+	_make_button(locker,"CLAIM PAGE",Vector2(480,495),Vector2(180,40),_claim.bind(true))
+	locker_info=_label(locker,"",15,INK,Vector2(32,550),Vector2(630,90))
+	locker_info.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
+	_label(locker,"SAVED BUILDS",21,INK,Vector2(705,88),Vector2(430,38))
+	build_name=LineEdit.new()
+	build_name.max_length=24
+	build_name.placeholder_text="Name this loadout"
+	build_name.position=Vector2(705,145)
+	build_name.size=Vector2(264,42)
+	locker.add_child(build_name)
+	_make_button(locker,"SAVE",Vector2(985,145),Vector2(160,42),_save_preset)
+	build_list=OptionButton.new()
+	build_list.position=Vector2(705,212)
+	build_list.size=Vector2(264,42)
+	build_list.item_selected.connect(_inspect_build)
+	locker.add_child(build_list)
+	_make_button(locker,"EQUIP",Vector2(985,212),Vector2(160,42),_equip_preset)
+	locker_message=_label(locker,"",16,Color("#70deed"),Vector2(705,280),Vector2(432,340))
+	locker_message.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
+	locker_message.vertical_alignment=VERTICAL_ALIGNMENT_TOP
+
+func _close_locker()->void:
+	locker.hide()
+	refresh()
+	locker_link.grab_focus()
+
+func _open_locker()->void:
+	locker.show()
+	_turn_page(0)
+	build_list.clear()
+	var builds:Variant=economy.presets.get(economy.active_id,{})
+	if builds is Dictionary:
+		for title in builds:build_list.add_item(str(title))
+	_inspect_build(build_list.selected)
+	if economy.inbox.count>0:locker_items.grab_focus()
+	else:build_name.grab_focus()
+
+func _turn_page(delta:int)->void:
+	var box:=economy.inbox
+	inbox_page=clampi(inbox_page+delta,0,maxi(0,box.pages.size()-1))
+	page_key="" if box.pages.is_empty() else box.pages.keys()[inbox_page]
+	locker_items.clear()
+	for raw in box.read_page(page_key):
+		var part:=Parts.resolve_item(raw)
+		var index:=locker_items.add_item("%s    %s    Lv %d    %s"%[part.name,part.rarity,raw.get("earned_level",1),raw.uid],_part_icon(part.slot))
+		locker_items.set_item_custom_fg_color(index,Parts.rarity_color(part.rarity))
+		locker_items.set_item_metadata(index,part)
+	locker_info.text="%d pending    /    %d spaces including reserve    /    Page %d of %d"%[box.count,2756-economy.upgrade_inventory.size()-economy.reserve.size(),inbox_page+1,maxi(1,box.pages.size())]
+	if box.count==0:locker_info.text="All rewards collected. New parts arrive here when storage fills."
+	elif locker_items.item_count==0:locker_info.text="Page unreadable. Restore the corresponding reward file from backup."
+
+func _inspect_pending(index:int,selected:bool)->void:
+	if not selected:return
+	var part:Dictionary=locker_items.get_item_metadata(index)
+	var a:=Parts.rating(_candidate_config({}))
+	var b:=Parts.rating(_candidate_config(part))
+	locker_info.text="Road estimate   %s %d → %s %d   /   %s\n%s"%[a["class"],a.score,b["class"],b.score,part.specialty,Parts.summary(part)]
+
+func _claim(all:bool)->void:
+	var ids:Array=[]
+	for i in locker_items.item_count:
+		if all or locker_items.is_selected(i):ids.append(locker_items.get_item_metadata(i).item_uid)
+	var result:=economy.claim_pending(page_key,ids)
+	_turn_page(0)
+	locker_info.text=result.replace("_"," ").capitalize()+"   /   "+locker_info.text
+
+func _inspect_build(index:int)->void:
+	locker_message.text="%d / %d presets    ·    Upgrade a bay for more slots.\n\n"%[build_list.item_count,economy.preset_limit()]
+	if index<0:return
+	var data:=economy.build_preview(build_list.get_item_text(index))
+	if data.result!="ready":
+		locker_message.text+=str(data.result).replace("_"," ").capitalize()+" "+str(data.get("detail",""))
+		return
+	var a:=Parts.rating(_candidate_config({}))
+	locker_message.text+="Road estimate   %s %d → %s %d\n"%[a["class"],a.score,data.rating["class"],data.rating.score]
+	for part in data.parts:locker_message.text+="\n%s   /   %s"%[part.name,part.specialty]
+
+func _save_preset()->void:
+	var result:=economy.save_build(build_name.text)
+	_open_locker()
+	locker_message.text=result.replace("_"," ").capitalize()+"   "+locker_message.text
+
+func _equip_preset()->void:
+	if build_list.selected<0:return
+	last_result=""
+	_change_equipment("",false,build_list.get_item_text(build_list.selected))
+	_inspect_build(build_list.selected)
+	locker_message.text=(last_result if not last_result.is_empty() else "Sent to host")+"\n"+locker_message.text

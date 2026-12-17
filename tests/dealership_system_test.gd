@@ -374,6 +374,9 @@ func run() -> void:
 			f.store_string(old_data)
 	else:
 		DirAccess.remove_absolute(ProjectSettings.globalize_path(file_path))
+	main.queue_free()
+	await process_frame
+	await process_frame
 	print("DEALERSHIP / OWNERSHIP INTEGRATION: ",
 		"PASS" if failures.is_empty() else "FAIL")
 	quit(0 if failures.is_empty() else 1)

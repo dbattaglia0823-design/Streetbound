@@ -60,6 +60,17 @@ func _run() -> void:
 	quick._refresh_picker()
 	quick._equip_preview()
 	if wallet.equipped_uid(wallet.active_id,"engine").is_empty():quit(1);return
+	if "--overdrive" in OS.get_cmdline_user_args():
+		wallet.save_build("Street")
+		wallet.inbox.persistent=false
+		var demo:Array=[]
+		for i in 6:
+			demo.append(preload("res://scripts/vehicle/activity_loot.gd").item(i%5,2,"pending-%d"%i,"up-%d"%(wallet.next_part_uid+i),""))
+		wallet.inbox.enqueue(demo)
+		quick._open_locker()
+		quick._inspect_pending(0,true)
+		await capture("locker")
+		quick._close_locker()
 	quick._close_picker()
 	await capture("build")
 	quick.close_menu()
@@ -72,6 +83,9 @@ func _run() -> void:
 	game.pause_menu.dashboard.show_section("career")
 	for i in 4:await process_frame
 	await capture("career")
+	if "--overdrive" in OS.get_cmdline_user_args():
+		game.pause_menu.dashboard._series_page()
+		await capture("series")
 	paused=false
 	game.queue_free()
 	await process_frame

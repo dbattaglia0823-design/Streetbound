@@ -67,7 +67,7 @@ func _initialize() -> void:
 	Parts.apply_to_config(c,Parts.spec_parts(spec))
 	check(spec==[row] and Parts.spec_parts(spec)==[previous] and Parts.rating(c).score>score.score,"lobby spec changes actual dyno")
 	var future:=ConfigFile.new()
-	future.set_value("workshop","version",2)
+	future.set_value("workshop","version",3)
 	future.set_value("workshop","future_field","preserve")
 	check(future.save(path)==OK,"future fixture")
 	var digest:=FileAccess.get_sha256(path)
