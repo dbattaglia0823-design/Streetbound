@@ -63,6 +63,12 @@ func _run() -> void:
 		if not admitted:
 			quit(1)
 			return
+	# Select a non-default loaner at admission. Swaps on the road must be refused.
+	if role=="guest":
+		var choice:Dictionary=Catalog.all()[0]
+		var loan:=preload("res://scripts/vehicle/vehicle_ownership.gd").new(false)
+		loan.workshop.paint[str(choice.id)]=3
+		session.set_local_car(str(choice.id),loan)
 	check("main_world_starts_without_duplicate_scene",
 		change_scene_to_file("res://scenes/main.tscn") == OK)
 	var initialized: bool = await _poll(_world_live)
@@ -110,6 +116,7 @@ func _run() -> void:
 				check("selected_vehicle_model_survives_reconnect",
 					str(session.players[new_id].get("car_id", "")) == \
 					preserved_car_id and str(world.peer_models.get(new_id,""))==preserved_car_id)
+				check("paint_survives_seat_rebind",int(session.players[new_id].get("paint",0))==3)
 				check("rejoined_guest_has_no_duplicate_host_player",
 					session.players.size() == 2 and world.peer_cars.size() == 1 and \
 					(new_id == old_id or not world.peer_cars.has(old_id)))
@@ -131,13 +138,17 @@ func _run() -> void:
 		check("guest_has_valid_car_id_for_host_to_preserve",
 			not local_car_id.is_empty())
 		if not local_car_id.is_empty():
-			session.set_local_car(local_car_id)
+			check("apply_admission_loaner",Catalog.select(car,available[0]))
+			preload("res://scripts/visual/motor_finish.gd").coat(car,3)
 		var snapshots: bool = await _poll(func() -> bool:
 			return world._last_received_sequence >= 4 and \
 				str(session.players.get(session.own_id(), {}).get(
 					"car_id", "")) == local_car_id)
 		check("guest_drives_in_real_world_before_network_loss", snapshots)
+		session.set_local_car(str(available[1].id))
 		await create_timer(1.6).timeout
+		var held:Dictionary=session.players.get(session.own_id(),{})
+		check("guest_roadside_swap_rejected",str(held.get("car_id",""))==local_car_id and int(held.get("paint",0))==3)
 		var original_vehicle: VehicleController2D = car
 		session._on_server_disconnected()
 		check("brief_network_loss_starts_recovery_not_title_transition",

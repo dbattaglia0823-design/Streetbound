@@ -186,7 +186,8 @@ func _test_gates(car:VehicleController2D,id:int) -> void:
 	for key in gates:
 		var gate:Dictionary=gates[key]
 		var token:=str(id)+"/"+str(key)
-		if _crossed.has(token) or speed<float(gate.properties.speed_gate_mph):continue
+		if speed<float(gate.properties.speed_gate_mph):continue
+		if _crossed.has(token) and (id==1 or Time.get_ticks_msec()<int(_crossed[token])):continue
 		if not ObjectiveLayer.matches(car,ObjectiveLayer.marker_layer(gate)):continue
 		if not Rules.contains_interaction(gate,car.global_position/PPM):continue
 		if id==1:
@@ -194,7 +195,9 @@ func _test_gates(car:VehicleController2D,id:int) -> void:
 		else:
 			# Only the host samples remote physics. No client claim RPC.
 			_gate_receipt.rpc_id(id,key)
-			_crossed[token]=true
+			# The guest may still have a prerequisite or a failed save.
+			# Retry on a later pass. Its persisted receipt prevents double settlement.
+			_crossed[token]=Time.get_ticks_msec()+3000
 
 @rpc("authority","call_remote","reliable")
 func _gate_receipt(identity:String) -> void:

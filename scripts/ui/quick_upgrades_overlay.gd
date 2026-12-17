@@ -860,7 +860,6 @@ func _load_car_preview() -> void:
 	var sprite := vehicle.get_node_or_null("Art/Sprite") as Sprite2D
 	if not is_instance_valid(sprite) or sprite.texture == null:
 		return
-	car_preview.material=preload("res://scripts/visual/motor_finish.gd").finish(economy.paint_index(economy.active_id),true)
 	var pixels := sprite.texture.get_image()
 	if pixels == null or pixels.is_empty():
 		return
@@ -887,6 +886,7 @@ func refresh() -> void:
 	if last_car_id != str(economy.active_id):
 		last_car_id = str(economy.active_id)
 		_load_car_preview()
+	car_preview.material=preload("res://scripts/visual/motor_finish.gd").finish(economy.paint_index(economy.active_id),true)
 	car_name.text = "%s   /   CAR LV %d" % [
 		str(entry.get("display_name","CAR")).to_upper(),economy.active_car_level()]
 	header_car_name.text = car_name.text
@@ -984,13 +984,12 @@ func _refresh_picker() -> void:
 	inventory_locked.visible=not market
 	inventory_sort.visible=not market
 	inventory_view.visible=not market
-	if is_instance_valid(online_session) and online_session.active:
-		last_result="ONLINE  /  COMMON SPEC • PARK TO EQUIP"
+	var shared:bool=is_instance_valid(online_session) and online_session.active
 	catalog_toggle.text="INVENTORY" if show_catalog else "CATALOG"
 	picker_status.text=("%s / "%str(SLOT_NAMES.get(selected_slot,selected_slot.to_upper())))+("CATALOG" if show_catalog and not market else "OWNED PARTS")+"  ·  EQUIPPED: "+("STOCK" if part.is_empty() else str(part.name))
 	picker_title.text += " / OWNED PARTS" if not show_catalog and not market else ""
 	picker_remove.disabled=economy.equipped_uid(car_id,selected_slot).is_empty() or (market and not _market_service_allowed()) or (is_instance_valid(online_session) and bool(online_session.active) and (market or not vehicle.garage_ghost))
-	inventory_feedback.text=last_result
+	inventory_feedback.text=last_result if not shared or not last_result.is_empty() else "ONLINE  /  COMMON SPEC • PARK TO EQUIP"
 	var counts: Dictionary={}
 	var by_template: Dictionary={}
 	for item in economy.upgrade_inventory:

@@ -22,6 +22,10 @@ func _run() -> void:
 		quit(1)
 		return
 	await capture("drive")
+	if not exercise_gate(game,car,wallet):
+		printerr("FAIL gate eligibility, bounds or replay")
+		quit(1)
+		return
 	# Generated career fixture for the UI, no developer save and no map writes.
 	wallet.player_xp=RaceProgression.player_threshold(32)
 	wallet.car_xp[wallet.active_id]=RaceProgression.car_threshold(50)
@@ -77,3 +81,32 @@ func capture(label:String) -> void:
 	var preview:=Marshalls.raw_to_base64(shot.save_webp_to_buffer(true,.90))
 	for start in range(0,preview.length(),4096):
 		print("WORKSHOP FRAME ",label," ",preview.substr(start,4096))
+
+func exercise_gate(game:Node,car:VehicleController2D,wallet:VehicleOwnership) -> bool:
+	var scanner:Node=game.authored_map_markers
+	if not is_instance_valid(scanner):return false
+	var previous:=car.linear_velocity
+	var marker:={"type":"custom","id":"test-speed","x":car.global_position.x/20.0,"y":car.global_position.y/20.0,"properties":{"speed_gate_mph":251}}
+	var validator=preload("res://scripts/world/authored_marker_rules.gd")
+	if validator.valid(marker):return false
+	marker.properties.speed_gate_mph=60
+	if not validator.valid(marker):return false
+	scanner.gates[marker.id]=marker
+	var funds:=wallet.balance
+	car.linear_velocity=Vector2(26,0)
+	scanner._test_gates(car,1)
+	car.linear_velocity=Vector2(28,0)
+	marker.properties.required_race="race-locked"
+	scanner._test_gates(car,1)
+	marker.properties.erase("required_race")
+	marker.properties.road_layer=2
+	scanner._test_gates(car,1)
+	if wallet.balance!=funds:return false
+	marker.properties.road_layer=0
+	scanner._test_gates(car,1)
+	scanner._crossed.clear()
+	scanner._test_gates(car,1)
+	scanner.gates.erase(marker.id)
+	car.linear_velocity=previous
+	print("WORKSHOP GATE ",wallet.balance-funds)
+	return wallet.balance==funds+900

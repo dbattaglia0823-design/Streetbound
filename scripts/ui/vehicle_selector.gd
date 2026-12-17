@@ -345,6 +345,7 @@ func close_menu() -> void:
 
 
 func _choose(entry: Dictionary) -> void:
+	if online_session.active and not player.garage_ghost:return
 	if not _can_open_garage():
 		return
 	if is_instance_valid(inventory) and not inventory.owns(str(entry.id)):
