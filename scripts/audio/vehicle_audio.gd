@@ -46,6 +46,8 @@ var intake := AudioStreamPlayer.new()
 var turbo := AudioStreamPlayer.new()
 var gear_whine := AudioStreamPlayer.new()
 var wind := AudioStreamPlayer.new()
+const RoadWeather=preload("res://scripts/world/weather_conditions.gd")
+var _filtered_load:=0.0
 var road := AudioStreamPlayer.new()
 var driveline := AudioStreamPlayer.new()
 ## Real CC0 recorded engine bed: subtle organic texture beneath each
@@ -467,7 +469,9 @@ func _process(dt: float) -> void:
 	# Engine load and overrun are real different timbres, not just volume.
 	var shift_gain := lerpf(1.0,0.46,smoothstep(0.0,0.12,_shift_dip_time))
 	var limiter_gain := lerpf(1.0,0.33,smoothstep(0.0,0.08,_limiter_dip_time))
-	var engine_load := (0.46+throttle*0.54)*shift_gain*limiter_gain
+	# Preserve raw pedal edges for shifts and valve releases above.
+	_filtered_load=lerpf(_filtered_load,throttle,1.0-exp(-delta*(23.0 if throttle>_filtered_load else 13.0)))
+	var engine_load := (0.46+_filtered_load*0.54)*shift_gain*limiter_gain
 	var road_speed := vehicle.linear_velocity.length()
 	var hybrid_electric_launch := cfg.audio_hybrid_assist > 0.2 and \
 		_induction != "electric" and throttle < 0.32 and road_speed < 11.0
@@ -479,7 +483,7 @@ func _process(dt: float) -> void:
 		engine_load = (0.0 if road_speed < 0.8 and throttle < 0.04 else \
 			0.14+0.27*throttle+0.18*smoothstep(1.0,40.0,road_speed))
 	var normalized_boost := clampf(boost / maxf(cfg.boost_max_psi, 0.1),0.0,1.0) if cfg.boost_max_psi > 0.05 else 0.0
-	var load_gains: Vector2 = RpmMix.load_weights(throttle, normalized_boost, revs)
+	var load_gains: Vector2 = RpmMix.load_weights(_filtered_load, normalized_boost, revs)
 	var weight: PackedFloat32Array = RpmMix.rpm_weights(rpm, Synth.REFERENCE_RPM)
 	var smoothing := 1.0-exp(-11.0*delta)
 	var idle_pulse := 1.0
@@ -560,11 +564,21 @@ func _process(dt: float) -> void:
 		-67.0+smoothstep(7.0,65.0,speed)*29.0
 	wind.volume_db = lerpf(wind.volume_db,
 		-80.0 if muted else wind_db,1.0-exp(-5.0*delta))
-	var surface_roughness := 0.0 if vehicle.surface == "ASPHALT" else \
-		(1.0 if vehicle.surface in ["GRAVEL","DIRT"] else 0.45)
-	road.pitch_scale = clampf(0.74+speed/58.0,0.74,2.2)
-	var road_db := -80.0 if speed < 3.0 else \
-		-63.0+smoothstep(3.0,40.0,speed)*21.0+surface_roughness*10.0
+	var moisture:=RoadWeather.rain_at(vehicle.surface_provider,vehicle.global_position)
+	var contact_db:=moisture*5.0
+	var contact_pitch:=1.0+moisture*.14
+	match vehicle.surface:
+		"GRAVEL":
+			contact_db=10.0
+			contact_pitch=1.16
+		"DIRT":
+			contact_db=8.0
+			contact_pitch=.88
+		"SAND":
+			contact_db=6.5
+			contact_pitch=.73
+	road.pitch_scale=lerpf(road.pitch_scale,clampf((.74+speed/58.0)*contact_pitch,.59,2.2),1.0-exp(-9.0*delta))
+	var road_db:=-80.0 if speed<3.0 or vehicle.is_airborne() else -63.0+smoothstep(3.0,40.0,speed)*21.0+contact_db
 	road.volume_db = lerpf(road.volume_db,
 		-80.0 if muted else road_db,1.0-exp(-7.0*delta))
 	# One family-matched CC0 field texture is mixed underneath the accurate
@@ -583,7 +597,7 @@ func _process(dt: float) -> void:
 	# Recorded six-band generic CC0 bed for combustion engines lacking their
 	# own recordings. Family-specific samples remain the preferred source.
 	if is_instance_valid(generic_recorded_engine):
-		generic_recorded_engine.update_mix(rpm,throttle,normalized_boost,muted,delta)
+		generic_recorded_engine.update_mix(rpm,_filtered_load,normalized_boost,muted,delta)
 	# Surface-reactive tyres remain quiet unless actual loss of grip occurs.
 	var skid := vehicle.tire_feedback_strength()
 	var envelope_rate := 14.0 if skid > tire_intensity else 4.5

@@ -24,7 +24,9 @@ func inspect_pcm(label: String, clip: AudioStreamWAV, looped: bool) -> void:
 	var sum_sq := 0.0
 	var mean := 0.0
 	var peak := 0.0
+	var max_step:=0.0
 	for i in frames:
+		if i>0:max_step=maxf(max_step,absf(float(bytes.decode_s16(i*2)-bytes.decode_s16(i*2-2)))/32768.0)
 		var x := float(bytes.decode_s16(i*2))/32768.0
 		sum_sq += x*x
 		mean += x
@@ -34,6 +36,7 @@ func inspect_pcm(label: String, clip: AudioStreamWAV, looped: bool) -> void:
 		check(label+"_loop",clip.loop_mode == AudioStreamWAV.LOOP_FORWARD and clip.loop_begin == 0 and clip.loop_end == frames)
 		var seam := absf(float(bytes.decode_s16(0)-bytes.decode_s16((frames-1)*2)))/32768.0
 		check(label+"_seam",seam < .55)
+		if "_power_" in label or "_coast_" in label:check(label+"_wrap_delta",seam<=max_step*1.01)
 	else:
 		check(label+"_transient",clip.loop_mode == AudioStreamWAV.LOOP_DISABLED and absf(float(bytes.decode_s16(0))) < 64.0)
 
@@ -52,7 +55,7 @@ func _run() -> void:
 			check(id+"_character",car.has("audio_tone") and car.has("audio_aggression") and car.has("audio_induction"))
 	check("full_roster",models.size()>=256)
 	for family in Synth.FAMILIES:
-		for band in [0,3]:
+		for band in 4:
 			var power := Synth.engine_loop(str(family),band,.8,.5,true,.1)
 			var coast := Synth.engine_loop(str(family),band,.8,.5,false,.1)
 			inspect_pcm(str(family)+"_power_"+str(band),power,true)

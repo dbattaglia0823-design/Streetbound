@@ -102,6 +102,12 @@ static func engine_loop(family: String, stage: int,
 		"rotary2": resonance_hz = 910.0
 	resonance_hz *= 1.0+tone*.24
 	var partials := PackedFloat32Array()
+	# Integer firing cycles alone do not guarantee a periodic bank beat.
+	# Quantize each subharmonic independently, retaining the main pitch.
+	var beat2:=TAU*roundf(fire_cycles*.5)
+	var beat3:=TAU*roundf(fire_cycles/3.0)
+	var beat4:=TAU*roundf(fire_cycles*.25)
+	var beat5:=TAU*roundf(fire_cycles*.2)
 	var fundamental_hz := float(fire_cycles)*RATE/LOOP_FRAMES
 	for harmonic in range(2,9):
 		var hz := fundamental_hz*harmonic
@@ -114,6 +120,10 @@ static func engine_loop(family: String, stage: int,
 	for i in LOOP_FRAMES:
 		var x := float(i)/float(LOOP_FRAMES)
 		var phase := TAU*float(fire_cycles)*x
+		var half:=beat2*x
+		var third:=beat3*x
+		var quarter:=beat4*x
+		var fifth:=beat5*x
 		var base := sin(phase)*(0.63-bright*0.25)+ \
 			sin(phase*2.0+0.14)*(0.12+bright*0.16)+ \
 			sin(phase*3.0+0.35)*(0.035+bright*0.075)+ \
@@ -121,63 +131,63 @@ static func engine_loop(family: String, stage: int,
 		var uneven := 0.0
 		match family:
 			"i3":
-				uneven = sin(phase/3.0+0.31)*0.31
-				base += sin(phase*2.0/3.0)*0.11
+				uneven = sin(third+0.31)*0.31
+				base += sin(third*2.0)*0.11
 			"i4":
-				uneven = sin(phase*0.5)*0.17
-				base += sin(phase*2.5)*0.065
+				uneven = sin(half)*0.17
+				base += sin(phase*2.0+half)*0.065
 			"i5":
 				# Distinct odd-cylinder pulse beat: 2.5 combustion events
 				# per crank turn, a throaty low growl with a sharp fifth.
-				uneven = sin(phase/5.0+0.43)*0.26
-				base += sin(phase*1.6+0.2)*0.105
+				uneven = sin(fifth+0.43)*0.26
+				base += sin(phase*2.0-fifth*2.0+0.2)*0.105
 			"boxer4":
 				# Opposed four-cylinder exhaust-bank asymmetry.
-				uneven = sin(phase*0.5+0.62)*0.26
-				base += sin(phase*1.5+0.55)*0.10
+				uneven = sin(half+0.62)*0.26
+				base += sin(phase+half+0.55)*0.10
 			"boxer6":
 				# Opposed six is smoother, with dry rear-engine rasp.
-				uneven = sin(phase/3.0+0.25)*0.11
+				uneven = sin(third+0.25)*0.11
 				base += sin(phase*2.0+0.42)*0.095
 			"rotary2":
 				# Continuous high-frequency rotary buzzy harmonics,
 				# unlike staccato reciprocating piston exhaust pulses.
-				uneven = sin(phase*0.5+0.36)*0.05
+				uneven = sin(half+0.36)*0.05
 				base += sin(phase*3.0+0.14)*0.18+ \
 					sin(phase*4.0+0.32)*0.12
 			"i6":
-				uneven = sin(phase/3.0)*0.07
+				uneven = sin(third)*0.07
 				base += sin(phase*2.0+0.2)*0.055
 			"v6":
-				uneven = sin(phase/3.0+0.62)*0.23
-				base += sin(phase*4.0/3.0+0.33)*0.10
+				uneven = sin(third+0.62)*0.23
+				base += sin(phase+third+0.33)*0.10
 			"v8_cross":
 				# Alternating exhaust-bank pulse yields the low burble and
 				# irregular note that an even-fire sine loop cannot produce.
-				uneven = sin(phase*0.25+0.41)*0.30+sin(phase*0.5)*0.20
-				base += sin(phase*1.5+0.1)*0.11
+				uneven = sin(quarter+0.41)*0.30+sin(half)*0.20
+				base += sin(phase+half+0.1)*0.11
 			"v8_flat":
-				uneven = sin(phase*0.5+0.31)*0.09
+				uneven = sin(half+0.31)*0.09
 				base += sin(phase*3.0+0.21)*0.15
 			"v10":
-				uneven = sin(phase/5.0+0.37)*0.13
+				uneven = sin(fifth+0.37)*0.13
 				base += sin(phase*2.0+0.2)*0.11
 			"v12":
-				uneven = sin(phase/3.0)*0.05
+				uneven = sin(third)*0.05
 				base += sin(phase*2.0)*0.075
 			"w12":
-				uneven = sin(phase/3.0+0.22)*0.15
-				base += sin(phase*0.5+0.17)*0.18
+				uneven = sin(third+0.22)*0.15
+				base += sin(half+0.17)*0.18
 			"w16":
-				uneven = sin(phase*0.25+0.45)*0.18
-				base += sin(phase*0.5+0.15)*0.24
+				uneven = sin(quarter+0.45)*0.18
+				base += sin(half+0.15)*0.24
 			"v16":
 				# Naturally aspirated, smooth high-revving V16.
 				# Deliberately different from the older turbo W16 beat.
-				uneven = sin(phase*0.25+0.14)*0.065
+				uneven = sin(quarter+0.14)*0.065
 				base += sin(phase*2.0+0.34)*0.16+ \
 					sin(phase*3.0+0.19)*0.13
-		var cycle_grit := sin(phase*2.0+sin(phase*0.5)*0.17)*0.065
+		var cycle_grit := sin(phase*2.0+sin(half)*0.17)*0.065
 		# Tiled, deterministic harmonic turbulence instead of unlooped white
 		# noise that pops when samples return to their start position.
 		var grains := sin(TAU*float(97+fire_cycles)*x+0.23)*0.045+ \
@@ -194,7 +204,7 @@ static func engine_loop(family: String, stage: int,
 			# less high-frequency exhaust roar. Distinct from simply making
 			# the power-on sample quieter when the throttle closes.
 			texture = texture*(0.65-bright*0.06)+ \
-				(0.13+rough*0.10)*sin(phase*0.5+0.1)
+				(0.13+rough*0.10)*sin(half+0.1)
 		# Band-limited pressure pulses make the exhaust more mechanical than
 		# a pure sine. Phase offsets preserve the exact periodic loop.
 		for j in partials.size():
