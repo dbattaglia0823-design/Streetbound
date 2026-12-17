@@ -33,6 +33,10 @@ def validate_markers(markers,races,dealers,width,height):
         if layer and marker['type'] not in ('contract','contract_contact','contract_dropoff','robbery_target','race_start','checkpoint','finish','mission','custom'):raise ValueError('Marker type requires ground level')
         if not isinstance(info,dict):raise ValueError('Marker properties must be an object')
         if info.get('editor_shape','circle') not in ('circle','square','diamond','triangle','cross'):raise ValueError('Invalid marker symbol')
+        if 'speed_gate_mph' in info:
+            speed = info['speed_gate_mph']
+            if marker['type'] != 'custom' or type(speed) not in (float,int) or not math.isfinite(speed) or not 20 <= speed <= 250 or speed != int(speed):
+                raise ValueError("Speed gates require a custom marker and 20 to 250 whole mph")
         if not isinstance(info.get('description',''),str) or len(info.get('description',''))>500:
             raise ValueError('Invalid marker help text')
         for key,collection in (('race_id',races),('required_race',races),('dealer_id',dealers)):

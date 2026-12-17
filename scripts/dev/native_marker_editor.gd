@@ -8,6 +8,8 @@ const DealerConfig=preload("res://scripts/world/dealership_config.gd")
 var dialog: AcceptDialog
 var marker_id: String=""
 var name_input: LineEdit
+var gate_controls:VBoxContainer
+var gate_speed:SpinBox
 var description_input: LineEdit
 var type_input: OptionButton
 var enabled_input: CheckBox
@@ -83,6 +85,11 @@ func build(e,panel: Node) -> void:
 	description_input.max_length=500
 	description_input.placeholder_text="e.g. Downtown race hub, or a landmark description"
 	form.add_child(description_input)
+	gate_controls=VBoxContainer.new()
+	form.add_child(gate_controls)
+	gate_speed=e._number(gate_controls,"Speed gate MPH (0 off, 20–250)",0,250,0)
+	gate_speed.step=1
+	_text_label(gate_controls,"First pass • $450 and 120 XP per 50 MPH tier, up to 5")
 	type_input=e._options(form,"Marker type",Rules.TYPES)
 	garage_fields=VBoxContainer.new()
 	form.add_child(garage_fields)
@@ -264,6 +271,7 @@ func _refresh_area_fields() -> void:
 
 func _refresh_type_fields() -> void:
 	var kind:=str(type_input.get_selected_metadata())
+	gate_controls.visible=kind=="custom"
 	contract_fields.visible=kind=="contract"
 	garage_fields.visible=kind=="garage"
 	contact_editor.fields.visible=kind=="contract_contact"
@@ -332,6 +340,7 @@ func open_for(e,id: String,offer_id: String="") -> void:
 	contract_fields.visible=str(type_input.get_selected_metadata())=="contract"
 	var info: Dictionary=marker.get("properties",{})
 	enabled_input.button_pressed=bool(info.get("enabled",true))
+	gate_speed.value=int(info.get("speed_gate_mph",0))
 	radius_input.value=float(info.get("radius_m",12))
 	_select_value(area_shape_input,str(info.get("interaction_shape","circle")))
 	layer_input.value=float(info.get("road_layer",0))
@@ -407,6 +416,12 @@ func save(e) -> void:
 	var info: Dictionary=source.get("properties",{}).duplicate(true)
 	info["enabled"]=enabled_input.button_pressed
 	info["description"]=description_input.text.strip_edges()
+	info.erase("speed_gate_mph")
+	if str(type_input.get_selected_metadata())=="custom" and gate_speed.value>0:
+		if gate_speed.value<20:
+			feedback.text="Choose at least 20 MPH or zero to disable the gate."
+			return
+		info["speed_gate_mph"]=int(gate_speed.value)
 	var shape:=str(area_shape_input.get_selected_metadata())
 	if area_shape_input.visible:
 		# Preserve legacy arrival ranges when the dialog is saved unchanged.

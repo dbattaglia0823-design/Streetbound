@@ -26,6 +26,9 @@ static func valid(marker: Dictionary) -> bool:
 	if not valid_interaction_area(properties):return false
 	if not ObjectiveLayer.valid_layer(properties.get("road_layer",0)):return false
 	if int(properties.get("road_layer",0))!=0 and kind not in ObjectiveLayer.MARKER_TYPES:return false
+	if properties.has("speed_gate_mph"):
+		var speed:Variant=properties.speed_gate_mph
+		if kind!="custom" or typeof(speed) not in [TYPE_INT,TYPE_FLOAT] or not is_finite(float(speed)) or float(speed)!=floorf(speed) or speed<20 or speed>250:return false
 	if properties.has("description") and (not properties.description is String or str(properties.description).length()>500):return false
 	for field in ["race_id","dealer_id","required_race"]:
 		if properties.has(field):

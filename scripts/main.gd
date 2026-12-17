@@ -310,6 +310,8 @@ func _ready() -> void:
 	add_child(selector)
 	pause_menu.garage_selector=selector
 	selector.restore_selection()
+	if is_instance_valid(vehicle_ownership) and not map_test_drive:
+		vehicle_ownership.career_notice.connect(_career_notice)
 	if online_session.active and not proving_ground:
 		online_session.set_local_car(str(vehicle_ownership.active_id),vehicle_ownership)
 	if not proving_ground:
@@ -603,6 +605,32 @@ func _return_from_test_drive() -> void:
 
 ## Conservative ground-road spawn. A bad/deleted property cannot strand a
 ## player: the compiled map's original spawn remains the fallback.
+var _notice_layer:CanvasLayer
+var _notice_tween:Tween
+
+func _career_notice(message:String) -> void:
+	if is_instance_valid(_notice_tween):_notice_tween.kill()
+	if is_instance_valid(_notice_layer):_notice_layer.queue_free()
+	_notice_layer=CanvasLayer.new()
+	_notice_layer.layer=8
+	add_child(_notice_layer)
+	var label:=Label.new()
+	label.text=message
+	label.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
+	label.set_anchors_and_offsets_preset(Control.PRESET_CENTER_TOP)
+	label.offset_top=108
+	label.offset_left=-250
+	label.offset_right=250
+	label.add_theme_color_override("font_color",Color("#ffe088"))
+	label.add_theme_constant_override("outline_size",6)
+	label.add_theme_color_override("font_outline_color",Color("#10151c"))
+	label.mouse_filter=Control.MOUSE_FILTER_IGNORE
+	_notice_layer.add_child(label)
+	_notice_tween=create_tween()
+	_notice_tween.tween_interval(2.5)
+	_notice_tween.tween_property(label,"modulate:a",0.0,.45)
+	_notice_tween.tween_callback(_notice_layer.queue_free)
+
 func _preferred_garage_spawn() -> Dictionary:
 	var world_id:=str(ground.data.get("editor_world_id","morrow-coast"))
 	var marker: Dictionary=vehicle_ownership.preferred_garage(world_id,ground.data.get("editor_markers",[]))

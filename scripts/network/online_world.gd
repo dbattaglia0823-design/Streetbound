@@ -148,6 +148,7 @@ func _ready() -> void:
 			shared_police.set("traffic", traffic)
 			add_child(shared_police)
 			shared_police.connect("escaped", _release_police_target)
+			shared_police.connect("clean_escape",_clean_escape)
 			local_vehicle.police_collision.connect(_on_police_collision.bind(local_vehicle), CONNECT_DEFERRED)
 	friend_race = Node2D.new()
 	friend_race.name = "FriendDragRace"
@@ -826,6 +827,16 @@ func _start_verified_police_pursuit(peer_id: int, level: int) -> bool:
 		_release_police_target()
 		return false
 	return true
+
+func _clean_escape(heat:int) -> void:
+	if not online_session.hosting or not online_session.players.has(police_target_peer):return
+	if police_target_peer==1:_escape_receipt(heat)
+	elif not online_session.disconnected_since.has(police_target_peer):_escape_receipt.rpc_id(police_target_peer,heat)
+
+@rpc("authority","call_remote","reliable")
+func _escape_receipt(heat:int) -> void:
+	var wallet:Variant=get_parent().get("vehicle_ownership")
+	if is_instance_valid(wallet):wallet.first_activity("escapes",str(heat),heat)
 
 func _release_police_target() -> void:
 	if police_target_peer > 1:

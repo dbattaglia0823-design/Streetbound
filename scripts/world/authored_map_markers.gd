@@ -37,11 +37,17 @@ var _garage_purchase_open:=false
 var _garage_dialog_online:=false
 var _garage_previous_input:=false
 var _clock:=0.0
+var gates:Dictionary={}
+var _gate_clock:=0.0
+var _crossed:Dictionary={}
+var _online:Node
+
 var world_id: String="morrow-coast"
 var enable_stock_robberies := false
 
 func _ready() -> void:
 	name="AuthoredMapMarkers"
+	_online=get_node_or_null("/root/OnlineSession")
 	# The location and fast-travel panels pause driving. Keep this
 	# controller listening for Esc so the panels can be dismissed.
 	process_mode=Node.PROCESS_MODE_ALWAYS
@@ -71,6 +77,8 @@ func _ready() -> void:
 		if not raw.has("type") or not raw.has("x") or not raw.has("y"):continue
 		if Rules.valid(raw):
 			markers.append(raw)
+			if raw.get("properties",{}).has("speed_gate_mph") and bool(raw.properties.get("enabled",true)) and raw.has("id"):
+				gates[str(raw.id)]=raw
 			if str(raw.type)=="contract_contact":
 				var npc:=Node2D.new()
 				npc.set_script(ContactVisual)
@@ -171,8 +179,53 @@ func nearest_marker() -> Dictionary:
 			found=marker
 	return found
 
+func _test_gates(car:VehicleController2D,id:int) -> void:
+	if not is_instance_valid(car) or car.garage_ghost or car.is_airborne():return
+	var speed:=car.linear_velocity.length()*2.236936
+	if speed<20.0:return
+	for key in gates:
+		var gate:Dictionary=gates[key]
+		var token:=str(id)+"/"+str(key)
+		if _crossed.has(token) or speed<float(gate.properties.speed_gate_mph):continue
+		if not ObjectiveLayer.matches(car,ObjectiveLayer.marker_layer(gate)):continue
+		if not Rules.contains_interaction(gate,car.global_position/PPM):continue
+		if id==1:
+			if _receive_gate(key):_crossed[token]=true
+		else:
+			# Only the host samples remote physics. No client claim RPC.
+			_gate_receipt.rpc_id(id,key)
+			_crossed[token]=true
+
+@rpc("authority","call_remote","reliable")
+func _gate_receipt(identity:String) -> void:
+	if is_instance_valid(_online) and _online.active and not _online.hosting:_receive_gate(identity)
+
+func _receive_gate(identity:String) -> bool:
+	if not gates.has(identity) or not is_instance_valid(economy) or not economy.has_method("first_activity"):return false
+	var marker:Dictionary=gates[identity]
+	if not _enabled(marker):return false
+	var key:=world_id+"::"+identity
+	var tier:=clampi(ceili(float(marker.properties.speed_gate_mph)/50.0),1,5)
+	return economy.workshop.visits.has(key) or economy.first_activity("visits",key,tier)
+
+func _scan_gates(dt:float) -> void:
+	if gates.is_empty() or get_tree().paused:return
+	_gate_clock+=dt
+	if _gate_clock<.05:return
+	_gate_clock=0.0
+	var shared:bool=is_instance_valid(_online) and _online.active
+	if shared and not _online.hosting:return
+	_test_gates(player,1)
+	if shared:
+		var director:=get_parent().get_node_or_null("OnlineWorld")
+		if director==null:return
+		for id in director.peer_cars:
+			if _online.world_ready_peers.has(id) and not _online.disconnected_since.has(id):
+				_test_gates(director.peer_cars[id],id)
+
 func _process(dt: float) -> void:
 	if not is_instance_valid(player):return
+	_scan_gates(dt)
 	_clock+=dt
 	if _clock<0.16:return
 	_clock=0.0
@@ -193,7 +246,7 @@ func _process(dt: float) -> void:
 		var hint: String={"garage":"GARAGE","dealership":"DEALERSHIP","mission":"START MISSION",
 			"fast_travel":"FAST TRAVEL","fuel":"SERVICE / FUEL", 
 			"race_start":"RACE ROUTE","checkpoint":"CHECKPOINT",
-			"finish":"FINISH","custom":"MAP WAYPOINT","contract":"DRIVING JOB","contract_contact":"TALK TO CONTACT"}.get(kind,"INTERACT")
+			"finish":"FINISH","custom":("SPEED GATE  /  %d MPH"%int(_nearby.get("properties",{}).get("speed_gate_mph",0))) if gates.has(str(_nearby.get("id",""))) else "MAP WAYPOINT","contract":"DRIVING JOB","contract_contact":"TALK TO CONTACT"}.get(kind,"INTERACT")
 		if kind=="garage" and not _enabled(_nearby):hint="GARAGE FOR SALE / INFO"
 		prompt.text=str(_nearby.get("name",kind)).to_upper()+"  /  "+hint+"  [ F ]"
 		prompt.disabled=not InteractionSpeed.allowed(player.linear_velocity.length())

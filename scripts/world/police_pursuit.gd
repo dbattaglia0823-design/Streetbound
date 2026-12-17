@@ -4,6 +4,7 @@ extends Node2D
 ## Multiplayer host-authoritative officers remain a separate future feature.
 signal busted(reason: String)
 signal escaped
+signal clean_escape(heat:int)
 const Gameplay=preload("res://scripts/world/authored_gameplay_controls.gd")
 const PPM := 20.0
 const HudStyle = preload("res://scripts/ui/driving_hud.gd")
@@ -848,6 +849,10 @@ func _physics_process(dt: float) -> void:
 		_recruit_patrols()
 		_spawn_units()
 	if phase == "search" and search_clock >= float(Tactics.profile(wanted_level)["search_seconds"]):
+		# Failed dispatch, disconnect cleanup and forced resets are not wins.
+		if shared_session:clean_escape.emit(wanted_level)
+		elif is_instance_valid(economy) and economy.has_method("first_activity"):
+			economy.call("first_activity","escapes",str(wanted_level),wanted_level)
 		_escape()
 		return
 	if phase == "chase" and wanted_level >= 4 and seen and \
