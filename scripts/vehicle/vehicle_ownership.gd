@@ -40,6 +40,101 @@ var upgrade_loadouts: Dictionary = {}
 var next_part_uid := 1
 var persist_enabled := true
 var developer_mode := false
+# Additive section. Missing keys in a pre-Workshop save leave stock visuals and services.
+var workshop:Dictionary={"paint":{},"bays":{},"records":{},"visits":{},"escapes":{},"races":0,"jobs":0,"sales":0}
+signal career_notice(message:String)
+const PAINTS:=["Original","Glacier","Corsa","Jade","Solar","Iris","Copper","Midnight"]
+const PAINT_LEVELS:=[1,1,2,4,7,12,18,25]
+const PAINT_COST:=750
+const MAX_FUNDS:=9223372036854775807
+
+func _load_workshop(file:ConfigFile) -> void:
+	for group in workshop:
+		var data:Variant=file.get_value("workshop",group,workshop[group])
+		if workshop[group] is int:
+			if data is int:workshop[group]=clampi(data,0,100000000)
+			continue
+		if not data is Dictionary:continue
+		for key in data:
+			if not key is String or key.is_empty() or key.length()>210 or not data[key] is int:continue
+			if group=="paint" and not owns(key):continue
+			if workshop[group].size()>=4096:break
+			var cap:=7 if group=="paint" else 3 if group=="bays" else 86400000
+			if data[key]>0 and data[key]<=cap:workshop[group][key]=data[key]
+
+func paint_index(car_id:String) -> int:
+	return int(workshop.paint.get(car_id,0))
+
+func respray(index:int) -> String:
+	if not owns(active_id) or index<0 or index>=PAINTS.size():return "invalid"
+	if player_level()<PAINT_LEVELS[index]:return "level_locked"
+	if index==paint_index(active_id):return "unchanged"
+	var cost:=0 if index==0 else PAINT_COST
+	if balance<cost:return "insufficient_funds"
+	var previous:Dictionary=workshop.paint.duplicate()
+	balance-=cost
+	workshop.paint[active_id]=index
+	if not save():
+		workshop.paint=previous
+		balance+=cost
+		return "save_failed"
+	changed.emit()
+	return "painted"
+
+func bay_level(world:String,marker:Dictionary) -> int:
+	return int(workshop.bays.get(garage_key(world,str(marker.get("id",""))),0))
+
+func improve_bay(world:String,marker:Dictionary) -> String:
+	if garage_status(world,marker)!="owned":return "unavailable"
+	var key:=garage_key(world,str(marker.id))
+	var tier:=bay_level(world,marker)+1
+	if tier>=Progression.BAY_UPGRADES.size():return "max"
+	if player_level()<Progression.BAY_LEVELS[tier]:return "level_locked"
+	var cost:=int(Progression.BAY_UPGRADES[tier])
+	if balance<cost:return "insufficient_funds"
+	if workshop.bays.size()>=4096 and not workshop.bays.has(key):return "full"
+	var old:Dictionary=workshop.bays.duplicate()
+	workshop.bays[key]=tier
+	balance-=cost
+	if not save():
+		workshop.bays=old
+		balance+=cost
+		return "save_failed"
+	changed.emit()
+	return "upgraded"
+
+# Called only by the local world or a host-confirmed, bounded activity receipt.
+func first_activity(group:String,key:String,tier:int) -> bool:
+	if group not in ["visits","escapes"] or key.is_empty() or key.length()>210 or tier<1 or tier>5:return false
+	if group=="escapes" and key!=str(tier):return false
+	if workshop[group].has(key) or workshop[group].size()>=4096:return false
+	var cash:=(450 if group=="visits" else 900)*tier
+	if balance>MAX_FUNDS-cash:return false
+	var previous:=player_xp
+	workshop[group][key]=tier
+	balance+=cash
+	player_xp=mini(Progression.player_threshold(Progression.MAX_PLAYER_LEVEL),player_xp+120*tier)
+	if not save():
+		player_xp=previous
+		balance-=cash
+		workshop[group].erase(key)
+		return false
+	changed.emit()
+	career_notice.emit(("%s    +%s    +%d XP")%["DISCOVERY" if group=="visits" else "HEAT %d ESCAPE"%tier,dollars(cash),player_xp-previous])
+	return true
+
+func _save_finish(group:String,event:String="",ms:int=0) -> bool:
+	var previous:Dictionary=workshop.records.duplicate()
+	var best:bool=ms>0 and not event.is_empty() and event.length()<=210 and (workshop.records.has(event) or workshop.records.size()<4096) and ms<int(workshop.records.get(event,86400000))
+	if best:workshop.records[event]=ms
+	workshop[group]+=1
+	if not save():
+		workshop.records=previous
+		workshop[group]-=1
+		return false
+	if best:career_notice.emit("PERSONAL BEST    %.3f s"%(ms*.001))
+	return true
+
 
 
 func _init(enable_persistence: bool = true) -> void:
@@ -103,6 +198,7 @@ func _init(enable_persistence: bool = true) -> void:
 		_load_crew(file)
 		_load_upgrades(file)
 		_load_garages(file)
+		_load_workshop(file)
 		return
 	# Migration: previously all cars could be selected anywhere. Retain the
 	# last driven car for existing players without granting every model.
@@ -210,7 +306,7 @@ func preferred_garage(world_id: String,markers: Array) -> Dictionary:
 
 func garage_crew_discount(world_id: String,marker: Dictionary) -> int:
 	if garage_status(world_id,marker)!="owned":return 0
-	return int(GARAGE_CREW_DISCOUNT.get(str(marker.get("properties",{}).get("garage_tier","starter")),0))
+	return int(GARAGE_CREW_DISCOUNT.get(str(marker.get("properties",{}).get("garage_tier","starter")),0))+5*bay_level(world_id,marker)
 
 func crew_hire_fee(id: String,world_id: String="",marker: Dictionary={}) -> int:
 	if not DrivingContracts.CREW.has(id):return 0
@@ -378,6 +474,7 @@ func purchase_black_market(template_id: String) -> String:
 	var old_uid := next_part_uid
 	balance -= int(part.price_usd)
 	upgrade_inventory.append({"uid":"up-%d" % next_part_uid,"template":template_id})
+	Parts.stamp(upgrade_inventory.back(),"market",active_car_level())
 	next_part_uid += 1
 	if not save():
 		balance = old_balance
@@ -415,7 +512,7 @@ func set_part_locked(uid: String, locked: bool) -> String:
 ## copy or a part installed on another car. Price is canonical by rarity.
 func duplicate_sale_price(uid: String) -> int:
 	var item := get_upgrade_item(uid)
-	if item.is_empty() or bool(item.get("locked",false)) or not equipped_by(uid).is_empty():
+	if item.is_empty() or bool(item.get("locked",false)) or bool(item.get("favorite",false)) or not equipped_by(uid).is_empty():
 		return 0
 	var part := Parts.get_part(str(item.template))
 	if part.is_empty() or Parts.is_black_market(part):
@@ -426,33 +523,72 @@ func duplicate_sale_price(uid: String) -> int:
 			copies+=1
 	if copies<2:
 		return 0
-	var tier := Parts.RARITIES.find(str(part.rarity))
-	return [600,1500,3500,8000,18000][tier] if tier>=0 else 0
+	return Parts.value(part)
 
 
-func sell_duplicate_part(uid: String) -> String:
-	var price := duplicate_sale_price(uid)
-	if price<=0:
-		return "not_sellable"
-	if balance>9223372036854775807-price:
-		return "balance_overflow"
-	var index := -1
-	for i in upgrade_inventory.size():
-		if str(upgrade_inventory[i].uid)==uid:
-			index=i
-			break
-	if index<0:
-		return "not_sellable"
-	var item := upgrade_inventory[index]
-	var previous_balance := balance
-	upgrade_inventory.remove_at(index)
-	balance+=price
+func toggle_favorite(uid:String) -> bool:
+	var item:=get_upgrade_item(uid)
+	if item.is_empty():return false
+	var old:=bool(item.get("favorite",false))
+	if old:item.erase("favorite")
+	else:item.favorite=true
 	if not save():
-		balance=previous_balance
-		upgrade_inventory.insert(index,item)
+		if old:item.favorite=true
+		else:item.erase("favorite")
+		return false
+	changed.emit()
+	return true
+
+# Validate the entire batch against one snapshot. Two individually eligible
+# copies must never bypass the last-copy rule when selected together.
+func sale_quote(ids:Array) -> int:
+	if ids.is_empty() or ids.size()>upgrade_inventory.size():return 0
+	var target:Dictionary={}
+	for uid in ids:
+		if not uid is String or target.has(uid):return 0
+		target[uid]=true
+	var equipped:Dictionary={}
+	for slots in upgrade_loadouts.values():
+		for uid in slots.values():equipped[uid]=true
+	var keep:Dictionary={}
+	var sold:Dictionary={}
+	var amount:=0
+	for item in upgrade_inventory:
+		if not target.has(item.uid):
+			keep[item.template]=true
+			continue
+		if item.get("locked",false) or item.get("favorite",false) or equipped.has(item.uid):return 0
+		var price:=Parts.value(Parts.get_part(str(item.template)))
+		if price<=0:return 0
+		amount+=price
+		sold[item.template]=true
+		target.erase(item.uid)
+	for key in sold:
+		if not keep.has(key):return 0
+	return amount if target.is_empty() else 0
+
+func sell_spares(ids:Array) -> String:
+	var price:=sale_quote(ids)
+	if price<=0:return "not_sellable"
+	if balance>MAX_FUNDS-price:return "balance_overflow"
+	var previous:=upgrade_inventory
+	var selected:Dictionary={}
+	for uid in ids:selected[uid]=true
+	upgrade_inventory=[]
+	for item in previous:
+		if not selected.has(item.uid):upgrade_inventory.append(item)
+	balance+=price
+	workshop.sales+=ids.size()
+	if not save():
+		upgrade_inventory=previous
+		workshop.sales-=ids.size()
+		balance-=price
 		return "save_failed"
 	changed.emit()
 	return "sold"
+
+func sell_duplicate_part(uid:String) -> String:
+	return sell_spares([uid])
 
 
 func can_install_part(car_id: String, uid: String) -> String:
@@ -517,7 +653,7 @@ func unequip_part(car_id: String, slot: String) -> String:
 	return "removed"
 
 
-func _award_part_for_race(race_id: String, car_level_after: int, event_type: String = "") -> Dictionary:
+func _award_part_for_race(race_id: String, car_level_after: int, event_type: String = "", source:String="") -> Dictionary:
 	if upgrade_inventory.size() >= 2500:
 		return {}
 	var part := Parts.reward_template(race_id,car_level_after,event_type)
@@ -526,6 +662,7 @@ func _award_part_for_race(race_id: String, car_level_after: int, event_type: Str
 	var uid := "up-%d" % next_part_uid
 	next_part_uid += 1
 	var item := Parts.make_item(str(part.id),uid,race_id)
+	Parts.stamp(item,source if not source.is_empty() else event_type,car_level_after)
 	upgrade_inventory.append(item)
 	return Parts.resolve_item(item)
 
@@ -731,6 +868,7 @@ func record_completed_race(race_id: String, elapsed_seconds: float) -> Dictionar
 	var prior_inventory_size := upgrade_inventory.size()
 	var prior_claims: Array[String] = _claimed_races.duplicate()
 	var rewards: Dictionary = Progression.race_rewards(elapsed_seconds)
+	if balance>MAX_FUNDS-int(rewards.cash):return {"result":"balance_overflow"}
 	player_xp = mini(Progression.player_threshold(Progression.MAX_PLAYER_LEVEL),
 		player_xp + int(rewards.player_xp))
 	car_xp[active_id] = mini(Progression.car_threshold(Progression.MAX_CAR_LEVEL),
@@ -743,7 +881,7 @@ func record_completed_race(race_id: String, elapsed_seconds: float) -> Dictionar
 	_claimed_races.append(race_id)
 	if _claimed_races.size() > 50:
 		_claimed_races.pop_front()
-	if not save():
+	if not _save_finish("races","quarter",roundi(elapsed_seconds*1000.0)):
 		player_xp = prior_player_xp
 		car_xp[active_id] = prior_car_xp
 		if not had_car_xp:
@@ -798,6 +936,7 @@ func record_authored_race(run_id: String,elapsed_seconds: float,awards: Dictiona
 		var total:=int(amount)+int(extra)
 		values.append(total)
 	var cash:=values[0]
+	if balance>MAX_FUNDS-cash:return {"result":"balance_overflow"}
 	var driver_xp:=values[1]
 	var vehicle_xp:=values[2]
 	var previous_balance:=balance
@@ -823,7 +962,7 @@ func record_authored_race(run_id: String,elapsed_seconds: float,awards: Dictiona
 	# and atomic payout contract; use actual authored mode, not race title.
 	var family := "circuit" if str(awards.get("mode",""))=="circuit" else "sprint"
 	var earned_part := _award_part_for_race(run_id,active_car_level(),family)
-	if not save():
+	if not _save_finish("races",event_key,roundi(elapsed_seconds*1000.0)):
 		balance=previous_balance
 		player_xp=previous_player_xp
 		car_xp[active_id]=previous_car_xp
@@ -898,11 +1037,12 @@ func record_multiplayer_race(session_id: String, race_id: int, place: int,
 		if not part.is_empty():
 			part_uid = "up-%d" % next_part_uid
 			var item := Parts.make_item(str(part.id),part_uid,receipt_key)
+			Parts.stamp(item,kind,level_for_car(car_id))
 			upgrade_inventory.append(item)
 			part = Parts.resolve_item(item)
 			next_part_uid += 1
 	multiplayer_claims[session_id] = race_id
-	if not save():
+	if not _save_finish("races"):
 		balance = prior_balance
 		player_xp = prior_player_xp
 		car_xp[car_id] = prior_car_xp
@@ -998,6 +1138,8 @@ func record_driving_contract(run_id: String, event_key: String, kind: String, of
 	var had_car_xp := car_xp.has(active_id)
 	var prior_car_xp := int(car_xp.get(active_id,0))
 	var prior_rep := underground_reputation
+	if balance>MAX_FUNDS-cash:return {"result":"balance_overflow"}
+	if not completed_driving_contracts.has(event_key) and completed_driving_contracts.size()>=1024:return {"result":"history_full"}
 	var prior_completed := int(completed_driving_contracts.get(event_key,0))
 	balance += cash
 	player_xp = mini(Progression.player_threshold(Progression.MAX_PLAYER_LEVEL), player_xp + driver_xp)
@@ -1007,7 +1149,17 @@ func record_driving_contract(run_id: String, event_key: String, kind: String, of
 		hired_crew[id] = mini(DrivingContracts.CREW_MAX_XP,int(hired_crew[id])+crew_xp)
 	driving_contract_claims[run_id] = true
 	completed_driving_contracts[event_key] = mini(100000, prior_completed + 1)
-	if not save():
+	var count_before:=upgrade_inventory.size()
+	var serial_before:=next_part_uid
+	var part:Dictionary={}
+	var chance:=int(Progression.CONTRACT_DROP[kind])
+	if kind=="robbery":
+		chance+=int({"quick":-15,"maximum":20}.get(DrivingContracts.robbery_risk(offer),0))
+	if cash>0 and posmod((run_id+"|parts").hash(),100)<floori(chance*loot_fraction):
+		part=_award_part_for_race(run_id,active_car_level(),"street" if kind=="getaway" else "",kind)
+	if not _save_finish("jobs"):
+		upgrade_inventory.resize(count_before)
+		next_part_uid=serial_before
 		balance = prior_balance
 		player_xp = prior_player_xp
 		car_xp[active_id] = prior_car_xp
@@ -1022,7 +1174,8 @@ func record_driving_contract(run_id: String, event_key: String, kind: String, of
 			completed_driving_contracts[event_key] = prior_completed
 		return {"result":"save_failed"}
 	changed.emit()
-	return {"result":"completed","cash":cash,"player_xp":driver_xp,
+	if not part.is_empty():career_notice.emit("%s PART    %s"%[str(part.rarity).to_upper(),part.name])
+	return {"result":"completed","part":part,"cash":cash,"player_xp":driver_xp,
 		"car_xp":vehicle_xp,"underground_rep":underground_reputation-prior_rep,
 		"crew_cut":crew_cut,"crew_xp":crew_xp,"crew_count":crew_ids.size(),
 		"rank_up":DrivingContracts.promotion_text(prior_rep,underground_reputation)}
@@ -1076,6 +1229,8 @@ func save() -> bool:
 	file.set_value("upgrades","inventory",upgrade_inventory)
 	file.set_value("upgrades","loadouts",upgrade_loadouts)
 	file.set_value("upgrades","next_uid",next_part_uid)
+	file.set_value("workshop","version",1)
+	for group in workshop:file.set_value("workshop",group,workshop[group])
 	return file.save(SAVE_PATH) == OK
 
 

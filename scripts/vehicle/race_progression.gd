@@ -1,8 +1,13 @@
 class_name RaceProgression
 extends RefCounted
-## Deterministic total-XP thresholds. Racing is the only source of XP.
+## Deterministic total-XP thresholds. Races, contracts and first discoveries contribute to XP.
 ## Levels are derived from lifetime XP; UI and purchase validation use the
 ## same functions, avoiding separate mutable, desynchronizable level saves.
+const DRIVER_CURVE := Vector2i(20,160)
+const VEHICLE_CURVE := Vector2i(25,105)
+const CONTRACT_DROP := {"courier":25,"smuggling":42,"getaway":55,"robbery":65}
+const BAY_UPGRADES := [0,4500,14000,32000]
+const BAY_LEVELS := [1,3,8,16]
 const MAX_PLAYER_LEVEL := 100
 const MAX_CAR_LEVEL := 50
 const RARITY_THRESHOLDS := {
@@ -13,12 +18,12 @@ const RARITY_THRESHOLDS := {
 
 static func player_threshold(level: int) -> int:
 	var steps := clampi(level, 1, MAX_PLAYER_LEVEL) - 1
-	return 20 * steps * steps + 160 * steps
+	return DRIVER_CURVE.x * steps * steps + DRIVER_CURVE.y * steps
 
 
 static func car_threshold(level: int) -> int:
 	var steps := clampi(level, 1, MAX_CAR_LEVEL) - 1
-	return 25 * steps * steps + 105 * steps
+	return VEHICLE_CURVE.x * steps * steps + VEHICLE_CURVE.y * steps
 
 
 static func player_level(total_xp: int) -> int:

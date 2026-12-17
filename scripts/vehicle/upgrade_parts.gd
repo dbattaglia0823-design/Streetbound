@@ -186,7 +186,38 @@ static func get_part(template_id: String) -> Dictionary:
 # trade-offs and absolute values. No new physics fields are accepted from saves.
 # Store integer roll seeds rather than arbitrary client-supplied stat dictionaries.
 # Version 1 intentionally uses a modest +/-20% baseline range pending balancing.
-const ROLL_VERSION := 1
+# A v1 item always consumes the original RNG sequence, including its finish.
+const ROLL_VERSION := 2
+const MIN_QUALITY := [.80,.82,.84,.86,.88]
+const SALE_VALUES := [600,1500,3500,8000,18000]
+const DROP_CDF := [57.0,84.0,95.0,99.3]
+const SOURCES := ["race","street","drag","circuit","sprint","courier","getaway","smuggling","robbery","market","tour","escape"]
+
+static func value(part:Dictionary) -> int:
+	var tier:=RARITIES.find(str(part.get("rarity","")))
+	return SALE_VALUES[tier] if tier>=0 and not is_black_market(part) else 0
+
+static func stamp(item:Dictionary,source:String,level:int) -> void:
+	item["source"]=source if source in SOURCES else "race"
+	item["earned_level"]=clampi(level,1,50)
+	item["acquired"]=int(Time.get_unix_time_from_system())
+
+# A road rating uses measured crank output and loaded contact limits.
+# No equipment count, price, cosmetics, rarity or cargo capacity enters it.
+static func rating(c:VehicleConfig) -> Dictionary:
+	var curve:=dyno(c,24)
+	var kg:=maxf(1.0,c.mass_kg)
+	var boost_duty:=c.nitrous_capacity_seconds/maxf(1.0,c.nitrous_capacity_seconds+c.nitrous_recharge_seconds)
+	var power:=float(curve.peak_kw)*(1.0+boost_duty*c.nitrous_torque_fraction)*1000.0/kg
+	var grip:=c.tire_grip*c.paved_contact
+	var braking:=minf(grip*9.81,c.brake_force_n*(1.0+c.tire_braking_bonus)/kg)
+	var launch:=minf(grip*9.81*(1.0+c.launch_grip_bonus),float(curve.peak_nm)*c.gear_ratios[0]*c.final_drive*Powertrain.DRIVE_EFFICIENCY/(c.wheel_radius_m*kg))
+	var score:=roundi(power*1.14+launch*3.0+braking*3.4+grip*48.0-32.0*c.auto_shift_duration)
+	var index:=0
+	for threshold in [235,290,360,435,550]:
+		if score>=threshold:index+=1
+	return {"score":score,"class":["E","D","C","B","A","S"][index],"kw_t":power,"braking":braking,"launch":launch}
+
 const ROLL_MIN := 0.8
 const ROLL_MAX := 1.2
 const MAX_ROLL_SEED := 2147483647
@@ -204,10 +235,15 @@ static func normalize_item(raw: Dictionary) -> Dictionary:
 	var item := {"uid":str(raw.get("uid","")),"template":str(raw.get("template",""))}
 	if typeof(raw.get("locked",false))==TYPE_BOOL and bool(raw.get("locked",false)):
 		item["locked"] = true
+	if raw.get("favorite") is bool and raw.favorite:item["favorite"]=true
+	if raw.get("source") is String and raw.source in SOURCES:
+		item["source"]=raw.source
+		if raw.get("earned_level") is int:item["earned_level"]=clampi(raw.earned_level,1,50)
+		if raw.get("acquired") is int:item["acquired"]=maxi(0,raw.acquired)
 	var version: Variant = raw.get("roll_version",0)
 	var seed: Variant = raw.get("roll_seed",-1)
-	if typeof(version)==TYPE_INT and version==ROLL_VERSION and typeof(seed)==TYPE_INT and seed>=0 and seed<=MAX_ROLL_SEED and not is_black_market(get_part(str(item.template))):
-		item["roll_version"] = ROLL_VERSION
+	if typeof(version)==TYPE_INT and version in [1,ROLL_VERSION] and typeof(seed)==TYPE_INT and seed>=0 and seed<=MAX_ROLL_SEED and not is_black_market(get_part(str(item.template))):
+		item["roll_version"] = version
 		item["roll_seed"] = seed
 	return item
 
@@ -219,6 +255,8 @@ static func resolve_item(raw: Dictionary) -> Dictionary:
 		return {}
 	part["item_uid"] = str(item.uid)
 	part["locked"] = bool(item.get("locked",false))
+	for key in ["source","earned_level","acquired","favorite"]:
+		if item.has(key):part[key]=item[key]
 	if not item.has("roll_seed"):
 		return part
 	var rng := RandomNumberGenerator.new()
@@ -228,7 +266,10 @@ static func resolve_item(raw: Dictionary) -> Dictionary:
 	keys.sort()
 	for key in keys:
 		var baseline := float(mods[key])
-		mods[key] = snappedf(baseline * rng.randf_range(ROLL_MIN,ROLL_MAX),0.000001)
+		var low:=ROLL_MIN
+		if item.roll_version>=2 and baseline>0.0 and key not in ["mass_kg","shift_duration","auto_shift_duration","nitrous_recharge_seconds","boost_spool_seconds"]:
+			low=float(MIN_QUALITY[maxi(0,RARITIES.find(str(part.rarity)))])
+		mods[key] = snappedf(baseline * rng.randf_range(low,ROLL_MAX),0.000001)
 	part["modifiers"] = mods
 	part["rolled"] = true
 	part["finish"] = rng.randi_range(0,3)
@@ -452,14 +493,8 @@ static func reward_template(race_id: String, car_level: int,
 	rng.seed = (int(race_id.hash()) & 0x7fffffff) + clampi(car_level,1,50)*1021
 	var roll := rng.randf()*100.0
 	var rarity_index := 0
-	if roll >= 99.3:
-		rarity_index = 4
-	elif roll >= 95.0:
-		rarity_index = 3
-	elif roll >= 84.0:
-		rarity_index = 2
-	elif roll >= 57.0:
-		rarity_index = 1
+	for limit in DROP_CDF:
+		if roll>=limit:rarity_index+=1
 	var max_index := 0
 	for i in range(1,RARITIES.size()):
 		if car_level >= int(Progress.RARITY_THRESHOLDS[RARITIES[i]]) - 8:
@@ -477,3 +512,30 @@ static func reward_template(race_id: String, car_level: int,
 		return {}
 	eligible.sort_custom(func(a: Dictionary,b: Dictionary)->bool: return str(a.id)<str(b.id))
 	return eligible[rng.randi_range(0,eligible.size()-1)]
+
+# The connected lobby offers the same spec-class templates to every peer.
+# No received rarity, seed, economic state or numeric modifier affects physics.
+static func lobby_ids(installed:Array[Dictionary]) -> Array:
+	var ids:Array=[]
+	for part in installed:
+		if is_black_market(part):continue
+		var id:=str(part.id).rsplit("-",true,1)[0]+"-common"
+		if all().has(id):ids.append(id)
+	ids.sort()
+	return ids
+
+static func valid_lobby(ids:Array) -> bool:
+	if ids.size()>SLOTS.size():return false
+	var seen:Dictionary={}
+	for id in ids:
+		if not id is String or id.length()>64 or not all().has(id):return false
+		var part:Dictionary=all()[id]
+		if part.rarity!="Common" or part.slot not in SLOTS or seen.has(part.slot):return false
+		seen[part.slot]=true
+	return true
+
+static func spec_parts(ids:Array) -> Array[Dictionary]:
+	var parts:Array[Dictionary]=[]
+	if valid_lobby(ids):
+		for id in ids:parts.append(get_part(id))
+	return parts
