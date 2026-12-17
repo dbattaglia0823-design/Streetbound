@@ -565,6 +565,15 @@ func active_chunk_count() -> int:
 	return total
 
 
+const StreamArt=preload("res://scripts/world/coast_art.gd")
+
+func _exit_tree() -> void:
+	StreamArt.finish_prefetch()
+
+func _prefetch_art(index:Vector2i) -> void:
+	var cell:Dictionary=data.chunks.get("%d,%d"%[index.x,index.y],{})
+	if not cell.is_empty():StreamArt.prefetch(data.props,cell.get("props",[]))
+
 func _build_chunk(index: Vector2i) -> void:
 	if not initialization_complete:
 		failed_chunks[index]="World initialization incomplete"
@@ -573,6 +582,7 @@ func _build_chunk(index: Vector2i) -> void:
 	if chunks.has(index) or not data.chunks.has(key):
 		return
 	var started := Time.get_ticks_usec()
+	_prefetch_art(index)
 	var instance := Node2D.new()
 	instance.set_script(Chunk)
 	instance.z_index = -6
@@ -658,6 +668,7 @@ func stream_at(position_px: Vector2) -> void:
 			b_distance = mini(b_distance,b.distance_squared_to(second))
 		return a_distance < b_distance
 	)
+	if not pending.is_empty():_prefetch_art(pending[0])
 	for index in chunks.keys():
 		var cell_delta := _stream_cell_distance(index,center,second)
 		if cell_delta > 2:
@@ -882,6 +893,7 @@ func _process(dt: float) -> void:
 	# At most one fresh chunk per render frame; the ring is ~200m ahead.
 	if not pending.is_empty():
 		_build_chunk(pending.pop_front())
+		if not pending.is_empty():_prefetch_art(pending[0])
 	else:
 		_prefetch_clock+=dt
 		if predictive_streaming and _prefetch_clock>=.15 and (not adaptive_streaming or dt*1000.0<_prefetch_budget_ms):

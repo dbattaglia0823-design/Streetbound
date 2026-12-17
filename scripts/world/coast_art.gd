@@ -42,7 +42,12 @@ static func _vehicle_image(relative: String, source: Texture2D, max_side: int) -
  var sideways:=bool(metadata.get("sprite_sideways",image.get_width()>image.get_height()*1.08))
  var default_rotation:=(-90 if sideways else 0) if relative.begins_with("Vehicles/Traffic Vehicles/") else (90 if sideways else 180)
  var turns:=posmod(roundi(float(metadata.get("sprite_rotation_degrees",default_rotation))/90.0),4)
- for i in turns:image.rotate_90(CLOCKWISE)
+ # Preserve the exact crop and Lanczos input, even for sideways traffic.
+ if turns==3:image.rotate_90(COUNTERCLOCKWISE)
+ elif turns==2:
+  image.flip_x()
+  image.flip_y()
+ elif turns==1:image.rotate_90(CLOCKWISE)
  var factor:=minf(1.0,float(max_side)/maxf(image.get_width(),image.get_height()))
  if factor<1.0:image.resize(maxi(1,roundi(image.get_width()*factor)),maxi(1,roundi(image.get_height()*factor)),Image.INTERPOLATE_LANCZOS)
  return ImageTexture.create_from_image(image)
@@ -68,13 +73,36 @@ static func standalone_path(relative: String) -> String:
   return ""
  return Locator.resolve("res://assets/"+relative,"Texture2D",true)
 
+# Start a bounded batch of imported texture decodes. Only the main thread
+# reads or edits the cache and constructs the cropped vehicle ImageTexture.
+static var loading: Dictionary={}
+static func prefetch(props:Array,indices:Array) -> void:
+ if OS.has_feature("web") or DisplayServer.get_name()=="headless":return
+ for index in indices:
+  if loading.size()>=10:return
+  var relative:=str(props[int(index)].get("asset_path",""))
+  if relative.is_empty():continue
+  var path:=standalone_path(relative)
+  if path.is_empty() or loading.has(path) or project_textures.has(path) or ResourceLoader.has_cached(path):continue
+  if ResourceLoader.exists(path,"Texture2D") and ResourceLoader.load_threaded_request(path,"Texture2D")==OK:
+   loading[path]=true
+
+static func finish_prefetch() -> void:
+ for path in loading.keys():
+  ResourceLoader.load_threaded_get(path)
+  loading.erase(path)
+
 static func project_sprite(relative: String, region: Array = []) -> Texture2D:
  if not region.is_empty():return null
  var path:=standalone_path(relative)
  if path.is_empty():return null
  if project_textures.has(path):return project_textures[path]
  if ResourceLoader.exists(path,"Texture2D"):
-  var imported := load(path) as Texture2D
+  var imported:Texture2D
+  if loading.erase(path):
+   imported=ResourceLoader.load_threaded_get(path) as Texture2D
+  else:
+   imported=load(path) as Texture2D
   if imported!=null:
    var texture:=_vehicle_image(relative,imported,512) if relative.begins_with("Vehicles/") else imported
    project_textures[path]=texture

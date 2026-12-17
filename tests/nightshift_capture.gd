@@ -74,6 +74,8 @@ func run() -> void:
 		police.visible=label=="chase"
 		police.rotation=PI*.5
 		car.visible=label not in ["merge","soil"]
+		# Reset historical rubber at each independent camera take.
+		for line in world.tire_marks._trails.duplicate():world.tire_marks._remove_trail(line)
 		car.get_node("DrivingDust").puffs.clear()
 		for frame in 34:
 			car.position=center-car.linear_velocity*20.0*float(33-frame)/30.0

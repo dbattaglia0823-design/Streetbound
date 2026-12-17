@@ -41,6 +41,7 @@ func _measure_frames(game: Node,label: String,count: int,drive: bool=false) -> D
 func _run() -> void:
 	report["adapter"]=RenderingServer.get_video_adapter_name()
 	report["viewport"]=str(root.size)
+	report["threaded_art_limit"]=10 if DisplayServer.get_name()!="headless" and not OS.has_feature("web") else 0
 	report["renderer"]=DisplayServer.get_name()
 	report["physics_hz"]=Engine.physics_ticks_per_second
 	report["target_fps"]=144
