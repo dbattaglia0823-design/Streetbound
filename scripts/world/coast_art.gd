@@ -16,6 +16,18 @@ const BUILDING_ART := {
  "fuel": ["Map Building Assets/Buildings/Garages/Service Garage.png","Map Building Assets/Buildings/City Buildings/CornerShop.png"]
 }
 const Locator=preload("res://scripts/world/asset_locator.gd")
+# CPU wall times on the calling thread. Threaded get measures wait only.
+static var measure:=false
+static var stages:Dictionary={}
+static func _sample(stage:String,start:int)->void:
+ if not measure:return
+ var elapsed:=Time.get_ticks_usec()-start
+ var row:Dictionary=stages.get(stage,{"calls":0,"us":0,"peak_us":0})
+ row.calls+=1
+ row.us+=elapsed
+ row.peak_us=maxi(row.peak_us,elapsed)
+ stages[stage]=row
+
 static var project_textures: Dictionary = {}
 static var _vehicle_metadata: Dictionary={}
 static var _vehicle_metadata_loaded:=false
@@ -32,12 +44,19 @@ static func vehicle_metadata(relative: String) -> Dictionary:
  return _vehicle_metadata.get(relative,{})
 
 static func _vehicle_image(relative: String, source: Texture2D, max_side: int) -> Texture2D:
+ var mark:=Time.get_ticks_usec() if measure else 0
  var pixels:=source.get_image()
  if pixels==null:return source
  if pixels.is_compressed() and pixels.decompress()!=OK:return source
+ if measure:
+  _sample("readback_decompress",mark)
+  mark=Time.get_ticks_usec()
  var used:=pixels.get_used_rect()
  if used.size.x<2 or used.size.y<2:return source
  var image:=pixels.get_region(used)
+ if measure:
+  _sample("alpha_bounds_crop",mark)
+  mark=Time.get_ticks_usec()
  var metadata:=vehicle_metadata(relative)
  var sideways:=bool(metadata.get("sprite_sideways",image.get_width()>image.get_height()*1.08))
  var default_rotation:=(-90 if sideways else 0) if relative.begins_with("Vehicles/Traffic Vehicles/") else (90 if sideways else 180)
@@ -50,7 +69,12 @@ static func _vehicle_image(relative: String, source: Texture2D, max_side: int) -
  elif turns==1:image.rotate_90(CLOCKWISE)
  var factor:=minf(1.0,float(max_side)/maxf(image.get_width(),image.get_height()))
  if factor<1.0:image.resize(maxi(1,roundi(image.get_width()*factor)),maxi(1,roundi(image.get_height()*factor)),Image.INTERPOLATE_LANCZOS)
- return ImageTexture.create_from_image(image)
+ if measure:
+  _sample("orient_resize",mark)
+  mark=Time.get_ticks_usec()
+ var result:=ImageTexture.create_from_image(image)
+ if measure:_sample("texture_create",mark)
+ return result
 
 static func cached_vehicle_thumbnail(relative: String) -> Texture2D:
  return _vehicle_thumbnails.get(relative) as Texture2D
@@ -59,7 +83,9 @@ static func vehicle_thumbnail(relative: String) -> Texture2D:
  if _vehicle_thumbnails.has(relative):return _vehicle_thumbnails[relative]
  var path:=standalone_path(relative)
  if path.is_empty():return null
+ var mark:=Time.get_ticks_usec() if measure else 0
  var original:=ResourceLoader.load(path,"Texture2D",ResourceLoader.CACHE_MODE_IGNORE) as Texture2D
+ if measure:_sample("thumbnail_load",mark)
  if original==null:return null
  var thumbnail:=_vehicle_image(relative,original,128)
  _vehicle_thumbnails[relative]=thumbnail
@@ -99,10 +125,13 @@ static func project_sprite(relative: String, region: Array = []) -> Texture2D:
  if project_textures.has(path):return project_textures[path]
  if ResourceLoader.exists(path,"Texture2D"):
   var imported:Texture2D
+  var mark:=Time.get_ticks_usec() if measure else 0
   if loading.erase(path):
    imported=ResourceLoader.load_threaded_get(path) as Texture2D
+   if measure:_sample("threaded_get",mark)
   else:
    imported=load(path) as Texture2D
+   if measure:_sample("load_sprite",mark)
   if imported!=null:
    var texture:=_vehicle_image(relative,imported,512) if relative.begins_with("Vehicles/") else imported
    project_textures[path]=texture

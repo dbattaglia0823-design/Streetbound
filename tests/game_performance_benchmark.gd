@@ -1,6 +1,7 @@
 extends SceneTree
 ## Opt-in repeatable wall-clock benchmark. Run with real GL rendering for FPS;
 ## headless runs measure CPU/load behavior only. Use an isolated test profile.
+const MapArt=preload("res://scripts/world/coast_art.gd")
 var failures: Array[String]=[]
 var report: Dictionary={"format":"streetbound.game-performance.v1","runs":[]}
 
@@ -50,7 +51,9 @@ func _run() -> void:
 	report["frame_budget_ms"]=1000.0/144.0
 	report["max_fps_before_game_settings"]=Engine.max_fps
 	report["note"]="Headless throughput is not gameplay FPS; meets_144_target is null there. Display scenarios report whether average FPS and p95 meet 144 FPS, not a guarantee of minimum FPS. Cold means first scene in this process, not cold OS disk cache."
+	MapArt.measure=true
 	for pass_index in 2:
+		MapArt.stages={}
 		var start:=Time.get_ticks_usec()
 		var packed:=load("res://scenes/main.tscn") as PackedScene
 		if packed==null:failures.append("game scene missing");break
@@ -70,6 +73,8 @@ func _run() -> void:
 		var run: Dictionary={"label":"first" if pass_index==0 else "repeat","startup_ms":startup,
 			"main_ready_ms":game.startup_ms,"world_init_ms":game.ground.world_init_ms,
 			"archive_parse_ms":game.ground.archive_parse_ms,"geometry_ms":game.ground.geometry_prepare_ms,"scenarios":[]}
+		run["ready_art"]=MapArt.stages
+		MapArt.stages={}
 		var first_frames:=PackedFloat64Array()
 		var previous:=Time.get_ticks_usec()
 		var warmup_trace:Array=[]
@@ -80,6 +85,8 @@ func _run() -> void:
 			first_frames.append((sample-previous)/1000.0)
 			if sample-previous>50000 or i<3:
 				warmup_trace.append({"frame":i,"ms":(sample-previous)/1000.0,"new_chunks":int(game.ground.chunk_build_count)-builds,"max_chunk_ms":float(game.ground.max_chunk_build_usec)/1000.0,"draws":int(Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME)),"texture_mib":Performance.get_monitor(Performance.RENDER_TEXTURE_MEM_USED)/1048576.0})
+				warmup_trace[-1]["art"]=MapArt.stages
+			MapArt.stages={}
 			builds=game.ground.chunk_build_count
 			previous=sample
 		run["warmup_trace"]=warmup_trace
@@ -103,6 +110,8 @@ func _run() -> void:
 		game.queue_free()
 		await process_frame;await process_frame
 	if Engine.physics_ticks_per_second!=120:failures.append("physics tick rate changed")
+	MapArt.measure=false
+	MapArt.stages={}
 	report["failures"]=failures
 	print("STREETBOUND PERFORMANCE REPORT ",JSON.stringify(report))
 	print("GAME PERFORMANCE BENCHMARK: ","PASS" if failures.is_empty() else str(failures))
