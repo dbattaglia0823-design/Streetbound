@@ -1002,7 +1002,11 @@ func _refresh_picker() -> void:
 		by_template[template_id].append(item)
 	for slot in inventory_categories:
 		var category: Button=inventory_categories[slot]
-		category.text="%s (%d)"%[str(SLOT_NAMES.get(slot,slot.to_upper())),int(counts.get(slot,0))]
+		var caption:=str(SLOT_NAMES.get(slot,slot.to_upper()))
+		category.tooltip_text=caption
+		if slot=="transmission":caption="GEARS"
+		if slot=="suspension":caption="SUSP."
+		category.text="%s (%d)"%[caption,int(counts.get(slot,0))]
 		_style_button(category,slot==selected_slot)
 		if slot==selected_slot:
 			category.add_theme_stylebox_override("normal",_panel_style(Color("#311946"),INVENTORY_ACCENT,2,5))

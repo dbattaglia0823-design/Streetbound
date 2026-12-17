@@ -442,6 +442,7 @@ func _workshop_controls(bay:Control,preview:TextureRect,marker:Dictionary) -> vo
 		var result:String=economy.respray(colors.selected)
 		if result=="painted":
 			BodyFinish.coat(vehicle,colors.selected)
+			_refresh_car()
 			var session:=get_node_or_null("/root/OnlineSession")
 			if is_instance_valid(session) and session.active:session.set_local_car(economy.active_id,economy)
 			_refresh_profile()
@@ -582,6 +583,7 @@ func _refresh_car() -> void:
 	car_grip.text = "%.2f μ" % config.tire_grip
 	car_weight.text = "%.0f kg  •  %.0f Nm  •  HEALTH %d" % [config.mass_kg, config.engine_torque_nm, config.max_health_points]
 	var path: String = str(entry.get("texture", ""))
+	car_image.material=BodyFinish.finish(int(economy.paint_index(id)) if is_instance_valid(economy) and economy.has_method("paint_index") else 0,true)
 	car_image.texture = load(path) as Texture2D if not path.is_empty() and ResourceLoader.exists(path, "Texture2D") else null
 
 func _refresh_map() -> void:
