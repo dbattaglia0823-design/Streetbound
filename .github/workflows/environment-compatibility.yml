@@ -5,6 +5,10 @@ on:
     branches: [main]
     paths:
       - '.github/workflows/environment-compatibility.yml'
+      - 'tests/workshop*.gd'
+      - 'scripts/vehicle/vehicle_ownership.gd'
+      - 'scripts/vehicle/upgrade_parts.gd'
+      - 'scripts/ui/quick_upgrades_overlay.gd'
       - 'tests/environment_capture.gd'
       - 'tests/arcade_tune_test.gd'
       - 'tests/building_selection_footprint_test.gd'
@@ -40,6 +44,20 @@ jobs:
           fi
           ./Godot_v4.6.3-stable_linux.x86_64 --headless --path . --editor --import --quit 2>&1 | tee /tmp/import.log
           ! grep -E 'SCRIPT ERROR:|ERROR: Failed to load script|Parse Error:' /tmp/import.log
+      - name: Check migration and settlement, run the balance model and exercise real inventory controls
+        env:
+          LIBGL_ALWAYS_SOFTWARE: '1'
+          STREETBOUND_WORKSHOP_TEST: isolated
+        run: |
+          set -eo pipefail
+          for suite in workshop_test workshop_sim workshop_capture; do
+            export XDG_DATA_HOME="$(mktemp -d)"
+            runner=(--headless)
+            if [[ "$suite" == workshop_capture ]]; then runner=(--fixed-fps 30); fi
+            timeout 180s xvfb-run -a ./Godot_v4.6.3-stable_linux.x86_64 --path . --audio-driver Dummy "${runner[@]}" --script "res://tests/$suite.gd" 2>&1 | tee "/tmp/$suite.log"
+            grep -Eq '^WORKSHOP( BALANCE)?(: PASS| VIEWS PASS)$' "/tmp/$suite.log"
+            ! grep -E 'SCRIPT ERROR:|SHADER ERROR:|^ERROR:|^FAIL ' "/tmp/$suite.log"
+          done
       - name: Measure the selected playable map with a vehicle, HUD, traffic and wet throttle
         env:
           LIBGL_ALWAYS_SOFTWARE: '1'
