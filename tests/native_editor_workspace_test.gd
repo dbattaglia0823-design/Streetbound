@@ -33,7 +33,24 @@ func gpu_overview(e) -> void:
 	check("gpu_overview_draws_roads_at_authored_world_positions",changed>samples*.40,[changed,samples])
 	e._set_layer(true,"roads")
 	await process_frame;await RenderingServer.frame_post_draw
+func check_facade() -> void:
+	var session:=preload("res://scripts/dev/native_map_edit_session.gd").new()
+	var fixture:Dictionary=JSON.parse_string(FileAccess.get_file_as_string("res://tests/fixtures/breakwater.world.json"))
+	session.doc=fixture
+	var source:="Map Building Assets/Buildings/City Buildings/Crown and Chip Casino.webp"
+	var identity:=session.add_project_prop(source,"building",Vector2(365,280),Vector2(36,26))
+	check("place_legacy_building",not identity.is_empty(),session.last_error)
+	if identity.is_empty():return
+	var ids:Array[String]=[identity]
+	var old:Dictionary=session.doc.props[-1].duplicate(true)
+	var skin:={"kind":"building","path":"Map Building Assets/Buildings/Breakwater/Mariner Casino.webp"}
+	check("apply_facade_keeps_collision_source",session.replace_facade(ids,skin) and session.doc.props[-1].get("facadePath")==skin.path and session.doc.props[-1].assetPath==source,session.last_error)
+	check("facade_undo_reverts_to_original",session.undo() and session.doc.props[-1]==old)
+	check("facade_redo_and_restore",session.redo() and session.replace_facade(ids,{}) and session.doc.props[-1]==old)
+	check("reject_incompatible_house_facade",not session.replace_facade(ids,{"kind":"house","path":"Map Building Assets/Buildings/Breakwater/Quay House.webp"}) and session.doc.props[-1]==old)
+
 func run() -> void:
+	check_facade()
 	var world_hash:=FileAccess.get_sha256("res://worlds/morrow-coast.world.json")
 	var source_hash:=FileAccess.get_sha256("res://map-editor/maps/morrow-coast.edits.world.json")
 	OS.set_environment("STREETBOUND_EDITOR_RECOVERY_PATH","res://.runtime/editor-workspace-recovery.json")

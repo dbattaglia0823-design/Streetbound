@@ -4,6 +4,7 @@ on:
   push:
     branches: [main]
     paths:
+      - "tests/online_realtime_world_probe.gd"
       - "scripts/network/**"
       - "scripts/world/driving_contract_rules.gd"
       - ".github/workflows/multiplayer-latency-validation.yml"

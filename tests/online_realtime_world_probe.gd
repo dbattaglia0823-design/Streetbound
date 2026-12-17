@@ -78,6 +78,10 @@ func _run() -> void:
 				return session.world_ready_peers.size() == 1)
 			check("host_receives_guest_world_ready", peer_ready)
 			if peer_ready:
+				# Deliberately move off the noon default. The client must learn
+				# both values through the authoritative snapshot stream.
+				world.sky_seconds=79200.0
+				(world.world as MorrowCoast).set_rain_intensity(.62)
 				# Use the actual input seam and host's 120 Hz car physics.
 				var host_vehicle: VehicleController2D = current_scene.get("vehicle") as VehicleController2D
 				# Isolate the snapshot seam from map-specific safe-spawn availability.
@@ -114,6 +118,7 @@ func _run() -> void:
 			if received:
 				var previous: int = int(world._last_received_sequence)
 				await create_timer(0.8).timeout
+				check("guest_receives_host_night_and_rain",float(world.sky_seconds)>=79200.0 and is_equal_approx((world.world as MorrowCoast).rain_intensity,.62) and current_scene.has_node("WorldDaylight"))
 				check("authoritative_snapshot_sequence_increases_over_time",
 					int(world._last_received_sequence) > previous + 2)
 				check("remote_host_is_smoothed_from_bounded_history",
