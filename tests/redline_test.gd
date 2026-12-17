@@ -15,6 +15,7 @@ func _initialize()->void:
 	if OS.get_environment("STREETBOUND_WORKSHOP_TEST")!="isolated" or FileAccess.file_exists(Wallet.SAVE_PATH):
 		quit(1)
 		return
+	verify_roster()
 	var w:=Wallet.new()
 	var end:={"required_player_level":60,"loot_min":4,"loot_max":4}
 	var rank:=Loot.band(end)
@@ -61,3 +62,51 @@ func _initialize()->void:
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(Wallet.SAVE_PATH))
 	print("REDLINE RULES: ","FAIL" if failed else "PASS")
 	quit(1 if failed else 0)
+
+# The transport may serialize slots in a different order than the garage.
+# Rotate the templates over the catalog, including light vehicles at the
+# mass floor, fixed accessories and both generations of seeded upgrades.
+func verify_roster()->void:
+	var seen:Dictionary={}
+	var pools:Dictionary={}
+	for part in Parts.all().values()+Parts.BLACK_MARKET.values():
+		if not pools.has(part.slot):pools[part.slot]=[]
+		pools[part.slot].append(part.id)
+	var builds:=0
+	var max_delta:=0.0
+	var failures:=0
+	var scores:=0
+	var catalog:=Catalog.all()
+	for n in catalog.size():
+		var entry:Dictionary=catalog[n]
+		for version in [0,1,2]:
+			var rows:Array=[]
+			var solo:Array[Dictionary]=[]
+			for slot in Parts.all_slots():
+				var key:String=pools[slot][n%pools[slot].size()]
+				seen[key]=true
+				var v:int=0 if Parts.is_black_market(Parts.get_part(key)) else version
+				var code:int=0 if v==0 else (n+1)*70392
+				var uid:="up-%d"%(rows.size()+1)
+				rows.append([uid,key,v,code])
+				solo.append(Parts.resolve_item({"uid":uid,"template":key,"roll_version":v,"roll_seed":code}))
+			rows.sort_custom(func(a:Array,b:Array)->bool:return str(a[1])<str(b[1]))
+			var guest:=Parts.spec_parts(rows)
+			if guest!=solo:failures+=1
+			var a:=Catalog.make_configuration(entry)
+			var b:=Catalog.make_configuration(entry)
+			Parts.apply_to_config(a,solo)
+			Parts.apply_to_config(b,guest)
+			for field in Parts.FIELD_LABELS.keys()+["tire_tread_style","tire_braking_bonus","audio_turbo_presence","audio_induction","audio_flutter"]:
+				var x:Variant=a.get(field)
+				var y:Variant=b.get(field)
+				if x is float:
+					max_delta=maxf(max_delta,absf(x-y))
+					if x!=y:
+						failures+=1
+						print(entry.id," ",version," ",field," ",x," ",y)
+				elif x!=y:failures+=1
+			if Parts.rating(a).score!=Parts.rating(b).score:scores+=1
+			builds+=1
+	print("PARITY ",JSON.stringify({"models":Catalog.all().size(),"builds":builds,"templates":seen.size(),"slots":pools.size(),"failures":failures,"rating_changes":scores,"max_float_delta":max_delta}))
+	check(builds>=768 and seen.size()==Parts.all().size()+Parts.BLACK_MARKET.size() and failures==0 and scores==0,"full roster slot order and host stats match local tuning")

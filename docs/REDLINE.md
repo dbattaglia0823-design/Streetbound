@@ -26,7 +26,7 @@ Weight transfer uses yaw, longitudinal speed, centre of gravity and track width 
 
 Use a fresh Godot 4.6.3 import, a separate empty XDG_DATA_HOME for each suite and STREETBOUND_WORKSHOP_TEST=isolated. Run the suites in .github/workflows/environment-compatibility.yml. Never point the save tests at a real profile.
 
-- redline_test covers settlement, replay, capacity, rollback and road grade gates.
+- redline_test covers settlement, replay, capacity, rollback and road grade gates. It also reorders ten-slot builds for every catalog model and checks the exact configuration and rating after reconstruction. Per-slot limits make the order important on lightweight cars.
 - redline_balance runs 100,000 activity draws, 100,000 legacy template draws and 30 scripted careers. Minutes are assumptions. These simulations do not establish player retention.
 - redline_drive measures 13 configurations at 120 Hz. Peak speed covers 30 seconds. The three 64-gate ovals isolate handling. The Morrow AI job selects its own runner-local Ashford/Larkspur fixture.
 - redline_dynamics removes one modifier per paired run and compares position traces. It also exercises AI pace, a moving-target approach, a clear ramp, contact transitions and tick-rate sensitivity. The approach does not test pursuit escalation or street navigation.

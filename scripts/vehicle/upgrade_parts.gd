@@ -537,7 +537,18 @@ static func valid_lobby(items:Array)->bool:
 
 static func spec_parts(items:Array)->Array[Dictionary]:
 	var parts:Array[Dictionary]=[]
-	if valid_lobby(items):
-		for row in items:
-			parts.append(resolve_item({"uid":row[0],"template":row[1],"roll_version":row[2],"roll_seed":row[3]}))
+	for row in canonical_lobby(items):
+		parts.append(resolve_item({"uid":row[0],"template":row[1],"roll_version":row[2],"roll_seed":row[3]}))
 	return parts
+
+# The stat clamps run after each slot. On very light cars, applying armour
+# before the engine can change the effective mass by more than 50 kg.
+# Match VehicleOwnership.installed_templates even on unordered input.
+static func canonical_lobby(items:Array)->Array:
+	var ordered:Array=[]
+	if not valid_lobby(items):return ordered
+	var by_slot:Dictionary={}
+	for row in items:by_slot[get_part(row[1]).slot]=row
+	for slot in all_slots():
+		if by_slot.has(slot):ordered.append(by_slot[slot].duplicate())
+	return ordered

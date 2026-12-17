@@ -3,6 +3,11 @@ extends SceneTree
 ## Verifies that the host's new sequenced RPC actually arrives at the guest.
 const Police = preload("res://scripts/world/police_pursuit.gd")
 const PORT := 28283
+const GUEST_EQUIPMENT:=[
+	["up-1","engine-street-rare",2,7519],
+	["up-2","transmission-track-rare",1,2816],
+	["up-3","bm-bumper-reinforced",0,0]
+]
 const INVITE_FILE := "user://streetbound_network_world_28283.txt"
 const POLL_SECONDS := 0.06
 const MAX_POLLS := 380
@@ -71,8 +76,10 @@ func _run() -> void:
 	if role=="guest":
 		var loan:=preload("res://scripts/vehicle/vehicle_ownership.gd").new(false)
 		loan.car_xp[loan.active_id]=100000
-		loan.upgrade_inventory.append({"uid":"up-1","template":"engine-street-rare","roll_version":2,"roll_seed":7519})
-		check("guest_owns_tuned_copy",loan.install_part(loan.active_id,"up-1")=="installed")
+		loan.underground_reputation=500
+		for item in GUEST_EQUIPMENT:
+			loan.upgrade_inventory.append({"uid":item[0],"template":item[1],"roll_version":item[2],"roll_seed":item[3]})
+			check("guest_owns_tuned_copy_"+item[0],loan.install_part(loan.active_id,item[0])=="installed")
 		loan.workshop.paint[loan.active_id]=1
 		session.set_local_car(loan.active_id,loan)
 	check("real_game_world_scene_loads",
@@ -88,12 +95,13 @@ func _run() -> void:
 			if peer_ready:
 				var identity:int=session.world_ready_peers.keys()[0]
 				var received:Dictionary=session.players[identity]
-				check("guest_roll_reconstructed_by_host",received.get("spec",[])==[["up-1","engine-street-rare",2,7519]] and received.get("paint",0)==1)
+				check("guest_roll_reconstructed_by_host",received.get("spec",[])==GUEST_EQUIPMENT and received.get("paint",0)==1)
 				var peer:VehicleController2D=world.peer_cars[identity]
 				const catalog=preload("res://scripts/vehicle/player_vehicle_catalog.gd")
 				var expected:=catalog.make_configuration(catalog.find_by_id(received.car_id))
-				UpgradeParts.apply_to_config(expected,UpgradeParts.spec_parts([["up-1","engine-street-rare",2,7519]]))
+				UpgradeParts.apply_to_config(expected,UpgradeParts.spec_parts(GUEST_EQUIPMENT))
 				check("host_simulates_confirmed_tune",is_equal_approx(peer.config.engine_power_kw,expected.engine_power_kw))
+				check("host_rebuilds_legacy_gearbox_and_fixed_bumper",peer.config.final_drive==expected.final_drive and peer.config.mass_kg==expected.mass_kg and peer.config.impact_damage_factor==expected.impact_damage_factor)
 				# Deliberately move off the noon default. The client must learn
 				# both values through the authoritative snapshot stream.
 				world.sky_seconds=79200.0

@@ -509,9 +509,7 @@ func _accept_build(id:int,car_id:String,spec:Array,color:int) -> void:
 		if scene==null:return
 		var director:=scene.get_node_or_null("OnlineWorld")
 		if director==null or not director.call("can_change_build",id):return
-	var sorted:=spec.duplicate(true)
-	sorted.sort_custom(func(a:Array,b:Array)->bool:return str(a[1])<str(b[1]))
 	row["car_id"]=car_id
-	row["spec"]=sorted
+	row["spec"]=Spec.canonical_lobby(spec)
 	row["paint"]=color
 	_broadcast_roster()
