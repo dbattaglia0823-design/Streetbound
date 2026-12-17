@@ -563,6 +563,7 @@ func _refresh_unit_route(index: int) -> void:
 	var goal_m := last_seen_position_m
 	var goal_layer := last_seen_road_layer
 	driver.set("pit_target", null)
+	driver.set("pursuit_target_velocity",last_seen_velocity_mps if phase=="chase" and lost_sight_clock<=0.0 and not boxing and role_name!="roadblock" else Vector2.ZERO)
 	if car.has_meta("police_pit_target"):
 		car.remove_meta("police_pit_target")
 	if role_name == "pit" and phase == "chase" and absf(car.elevation_m-player.elevation_m)<1.2 and Tactics.pit_allowed(wanted_level, lost_sight_clock <= 0.0, approach_distance_m, last_seen_velocity_mps.length(), pit_cooldown):

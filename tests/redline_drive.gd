@@ -9,6 +9,7 @@ const DT:=1.0/120.0
 class Strip extends Node:
 	var ground:="ASPHALT"
 	var rain:=0.0
+	func jump_position_allowed(_spec:Dictionary,_p:Vector2,_land:bool)->bool:return true
 	func get_rain_intensity()->float:return rain
 	func surface_at(_p:Vector2)->Dictionary:
 		return {"name":ground,"grip":{"ASPHALT":1.0,"DIRT":.64,"GRAVEL":.72,"SAND":.48}[ground]}
@@ -32,7 +33,7 @@ func stop_distance(wet:float)->float:
 		if car.linear_velocity.length()<.5:break
 	return car.position.length()/20.0
 
-func lap(ground:String)->Dictionary:
+func lap(ground:String,skill:String="")->Dictionary:
 	fresh()
 	track.ground=ground
 	var route:=PackedVector2Array()
@@ -43,6 +44,7 @@ func lap(ground:String)->Dictionary:
 	nav.setup(route,true)
 	var ai:=Driver.new()
 	ai.setup_navigation(car,nav)
+	if not skill.is_empty():ai.configure_driver(skill,0)
 	ai.launch()
 	var gate:=1
 	var elapsed:=-1.0

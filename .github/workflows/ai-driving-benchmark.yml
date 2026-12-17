@@ -52,6 +52,9 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      - name: Select the Morrow fixture containing the Ashford and Larkspur routes in this runner
+        run: cp tests/fixtures/morrow-default.json worlds/active-world.json
+
       - name: Check persistent Godot UIDs
         run: python3 tests/resource_uid_test.py
 

@@ -54,6 +54,7 @@ var grid_launch_remaining := 0.0
 var grid_launch_heading := Vector2.UP
 var pit_target: VehicleController2D
 # Police-only route following; ordinary race drivers retain their old logic.
+var pursuit_target_velocity:=Vector2.ZERO
 var pursuit_mode := false
 var pursuit_local := false
 var pursuit_reversing := false
@@ -215,7 +216,12 @@ func _drive_pursuit(dt: float, station_px: float, speed: float) -> void:
 	# Slow down for large heading errors, sharp bends and route ends.
 	desired=minf(desired,lerpf(3.5,cruise_speed_mps,clampf(1.0-absf(error)/1.8,0.0,1.0)))
 	var braking_distance:=endpoint_distance if pursuit_local else maxf(remaining_m,endpoint_distance if remaining_m<3.0 else 0.0)
-	desired=minf(desired,sqrt(maxf(0.0,2.0*grip*5.0*(braking_distance-3.0))))
+	# Match the target's receding velocity on a clear local approach.
+	# Never carry closing speed into a stationary search point or a bend.
+	var exit_speed:=0.0
+	if pursuit_local and absf(error)<.55:
+		exit_speed=clampf(pursuit_target_velocity.dot(bearing.normalized()),0.0,cruise_speed_mps)
+	desired=minf(desired,sqrt(exit_speed*exit_speed+maxf(0.0,2.0*grip*5.0*(braking_distance-3.0))))
 	if not pursuit_local and remaining_m>lookahead_m:
 		desired=minf(desired,sqrt(pow(_corner_speed(station_px+lookahead_m*PPM),2.0)+2.0*grip*5.0*lookahead_m))
 	var steer:=clampf(error*2.2,-1.0,1.0)

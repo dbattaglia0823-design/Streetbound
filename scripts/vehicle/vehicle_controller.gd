@@ -1046,7 +1046,10 @@ func step_vehicle(dt: float, controls: Vector4) -> void:
 	# curve still governs acceleration at the selected RPM.
 	var boost_factor := 1.0
 	if config.boost_max_psi > 0.05:
-		boost_factor = lerpf(0.85,1.0,
+		# Rated power already includes full boost. Increasing manifold
+		# pressure changes how much of that power depends on spool.
+		var charge_share:=clampf(.15+(config.boost_max_psi-17.0)*.005,.065,.20)
+		boost_factor = lerpf(1.0-charge_share,1.0,
 			clampf(boost_psi / config.boost_max_psi,0.0,1.0))
 	var engine_force := Powertrain.wheel_force_n(config,transmission.rpm,
 		ratio,curve_factor,boost_factor)
