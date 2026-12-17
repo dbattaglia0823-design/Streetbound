@@ -13,3 +13,4 @@ __pycache__/
 
 # Local macOS export outputs
 dist/
+/generated/scenery/

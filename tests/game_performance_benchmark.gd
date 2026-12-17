@@ -13,22 +13,28 @@ func _measure_frames(game: Node,label: String,count: int,drive: bool=false) -> D
 	world.profile_enabled=true
 	world._frame_times.clear();world._frame_cursor=0;world._last_frame_usec=0
 	var begin:=Time.get_ticks_usec()
+	var last:=begin
+	var samples:=PackedFloat64Array()
 	var origin: Vector2=game.vehicle.global_position
 	var draw_peak:=0
 	var memory_peak:=0.0
 	if drive:Input.action_press("throttle")
 	for i in count:
 		await process_frame
+		var tick:=Time.get_ticks_usec()
+		samples.append((tick-last)*.001)
+		last=tick
 		draw_peak=maxi(draw_peak,int(Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME)))
 		memory_peak=maxf(memory_peak,Performance.get_monitor(Performance.RENDER_TEXTURE_MEM_USED))
 	if drive:Input.action_release("throttle")
 	var elapsed:=float(Time.get_ticks_usec()-begin)/1000000.0
+	samples.sort()
 	var stats:=world.frame_statistics()
 	var display_measurement: bool=DisplayServer.get_name()!="headless"
 	var meets_target: Variant=null
 	if display_measurement and stats.samples>0:meets_target=stats.average_fps>=144.0 and stats.p95_ms<=1000.0/144.0
 	return {"scenario":label,"frames":count,"elapsed_seconds":elapsed,
-		"observed_fps":count/maxf(.001,elapsed),"display_measurement":display_measurement,"meets_144_target":meets_target,"p95_ms":stats.p95_ms,
+		"median_ms":(samples[count/2-1]+samples[count/2])*.5,"observed_fps":count/maxf(.001,elapsed),"display_measurement":display_measurement,"meets_144_target":meets_target,"p95_ms":stats.p95_ms,
 		"one_percent_low_fps":stats.one_percent_low,"samples":stats.samples,
 		"target_fps":144,"frame_budget_ms":1000.0/144.0,
 		"average_fps":stats.average_fps,"frames_within_budget_pct":stats.within_budget_pct,
@@ -95,6 +101,10 @@ func _run() -> void:
 		run.scenarios.append(await _measure_frames(game,"initial neighborhood",1200 if extended else 120))
 		game.ground.rain_intensity=1.0
 		run.scenarios.append(await _measure_frames(game,"wet throttle workload",1200 if extended else 240,true))
+		if "--capture" in OS.get_cmdline_user_args() and DisplayServer.get_name()!="headless":
+			await RenderingServer.frame_post_draw
+			if root.get_texture().get_image().save_png("user://wet-%d.png"%pass_index)!=OK:
+				failures.append("capture failed")
 		var menu_started:=Time.get_ticks_usec()
 		game.pause_menu.pause_game()
 		await process_frame

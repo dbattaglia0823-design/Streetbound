@@ -43,7 +43,7 @@ static func vehicle_metadata(relative: String) -> Dictionary:
      if entry is Dictionary:_vehicle_metadata[str(entry.get("texture","")).trim_prefix("res://assets/")]=entry
  return _vehicle_metadata.get(relative,{})
 
-static func _vehicle_image(relative: String, source: Texture2D, max_side: int) -> Texture2D:
+static func _vehicle_image(relative: String, source: Texture2D, max_side: int, layout: Dictionary={}) -> Texture2D:
  var mark:=Time.get_ticks_usec() if measure else 0
  var pixels:=source.get_image()
  if pixels==null:return source
@@ -61,6 +61,10 @@ static func _vehicle_image(relative: String, source: Texture2D, max_side: int) -
  var sideways:=bool(metadata.get("sprite_sideways",image.get_width()>image.get_height()*1.08))
  var default_rotation:=(-90 if sideways else 0) if relative.begins_with("Vehicles/Traffic Vehicles/") else (90 if sideways else 180)
  var turns:=posmod(roundi(float(metadata.get("sprite_rotation_degrees",default_rotation))/90.0),4)
+ if not layout.is_empty():
+  layout.crop=[used.position.x,used.position.y,used.size.x,used.size.y]
+  layout.turns=turns
+  layout.pivot=[.5,.5]
  # Preserve the exact crop and Lanczos input, even for sideways traffic.
  if turns==3:image.rotate_90(COUNTERCLOCKWISE)
  elif turns==2:
@@ -75,6 +79,32 @@ static func _vehicle_image(relative: String, source: Texture2D, max_side: int) -
  var result:=ImageTexture.create_from_image(image)
  if measure:_sample("texture_create",mark)
  return result
+
+const PREPARED:="res://generated/scenery/"
+const RECIPE:=1
+static var _manifest:Dictionary={}
+static var _checked:=false
+static var _resolved:Dictionary={}
+
+static func recipe_key(relative:String)->String:
+ var meta:=vehicle_metadata(relative)
+ return str([RECIPE,meta.get("sprite_sideways"),meta.get("sprite_rotation_degrees")])
+
+static func prepared_path(relative:String,source:String)->String:
+ if not relative.begins_with("Vehicles/") or source!="res://assets/"+relative:return ""
+ if not _checked:
+  _checked=true
+  if FileAccess.file_exists(PREPARED+"index.json"):
+   var data:Variant=JSON.parse_string(FileAccess.get_file_as_string(PREPARED+"index.json"))
+   if data is Dictionary:_manifest=data
+ if _resolved.has(relative):return _resolved[relative]
+ _resolved[relative]=""
+ var info:Variant=_manifest.get(relative)
+ if not info is Dictionary or info.get("recipe")!=recipe_key(relative):return ""
+ if OS.has_feature("editor") and (FileAccess.get_modified_time(source)!=info.get("mtime") or FileAccess.get_modified_time(source+".import")!=info.get("imported")):return ""
+ var path:=PREPARED+relative.sha256_text()+".res"
+ if ResourceLoader.exists(path,"Texture2D"):_resolved[relative]=path
+ return _resolved[relative]
 
 static func cached_vehicle_thumbnail(relative: String) -> Texture2D:
  return _vehicle_thumbnails.get(relative) as Texture2D
@@ -109,7 +139,10 @@ static func prefetch(props:Array,indices:Array) -> void:
   var relative:=str(props[int(index)].get("asset_path",""))
   if relative.is_empty():continue
   var path:=standalone_path(relative)
-  if path.is_empty() or loading.has(path) or project_textures.has(path) or ResourceLoader.has_cached(path):continue
+  if path.is_empty() or project_textures.has(path):continue
+  var variant:=prepared_path(relative,path)
+  if not variant.is_empty():path=variant
+  if loading.has(path) or ResourceLoader.has_cached(path):continue
   if ResourceLoader.exists(path,"Texture2D") and ResourceLoader.load_threaded_request(path,"Texture2D")==OK:
    loading[path]=true
 
@@ -123,6 +156,15 @@ static func project_sprite(relative: String, region: Array = []) -> Texture2D:
  var path:=standalone_path(relative)
  if path.is_empty():return null
  if project_textures.has(path):return project_textures[path]
+ var variant:=prepared_path(relative,path)
+ if not variant.is_empty():
+  var start:=Time.get_ticks_usec() if measure else 0
+  var baked:Texture2D=ResourceLoader.load_threaded_get(variant) as Texture2D if loading.erase(variant) else load(variant) as Texture2D
+  if measure:_sample("prepared_vehicle",start)
+  var size:Variant=_manifest[relative].get("size")
+  if baked!=null and size is Array and size.size()==2 and baked.get_width()==int(size[0]) and baked.get_height()==int(size[1]):
+   project_textures[path]=baked
+   return baked
  if ResourceLoader.exists(path,"Texture2D"):
   var imported:Texture2D
   var mark:=Time.get_ticks_usec() if measure else 0

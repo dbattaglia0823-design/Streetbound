@@ -6,6 +6,9 @@ on:
     paths:
       - '.github/workflows/environment-compatibility.yml'
       - 'tests/workshop*.gd'
+      - 'scripts/world/coast_art.gd'
+      - 'tools/prepare_scenery.gd'
+      - 'tests/overdrive*.gd'
       - 'tests/redline*.gd'
       - 'scripts/vehicle/activity_loot.gd'
       - 'scripts/vehicle/vehicle_ownership.gd'
@@ -46,6 +49,8 @@ jobs:
           fi
           ./Godot_v4.6.3-stable_linux.x86_64 --headless --path . --editor --import --quit 2>&1 | tee /tmp/import.log
           ! grep -E 'SCRIPT ERROR:|ERROR: Failed to load script|Parse Error:' /tmp/import.log
+      - name: Prepare and verify scenery locally on the runner
+        run: ./Godot_v4.6.3-stable_linux.x86_64 --headless --path . --script res://tools/prepare_scenery.gd
       - name: Check migration and settlement, run the balance model and exercise real inventory controls
         env:
           LIBGL_ALWAYS_SOFTWARE: '1'
