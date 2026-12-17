@@ -34,6 +34,12 @@ var feedback: Label
 var slot_buttons: Dictionary = {}
 var slot_bars: Dictionary = {}
 var picker: Panel
+var inventory_view:OptionButton
+var favorite_button:Button
+var batch_button:Button
+var marked:Dictionary={}
+var confirmation:ConfirmationDialog
+var pending_sale:Array=[]
 var picker_title: Label
 var picker_status: Label
 var picker_parts: GridContainer
@@ -311,6 +317,9 @@ func _part_tile(button: Button, template: Dictionary, state: String, _detail: St
 	var rarity_text := rarity.to_upper()
 	if template.has("item_uid"):
 		rarity_text += "  ·  #"+str(template.item_uid).trim_prefix("up-")
+		if template.get("favorite",false):rarity_text+="  ★"
+		if marked.has(template.item_uid):rarity_text+="  ✓"
+		elif template.has("acquired") and int(str(template.item_uid).trim_prefix("up-"))>=economy.next_part_uid-10:rarity_text+="  NEW"
 	var rarity_label := _tile_label(button,rarity_text,12,tint,Rect2(7,29,196,18))
 	rarity_label.name="PartRarity"
 	_tile_icon(button,str(template.get("slot",selected_slot)),Vector2(5,49),76)
@@ -471,7 +480,7 @@ func _build_picker() -> void:
 	inventory_sort.name="InventorySort"
 	inventory_sort.position=Vector2(380,53)
 	inventory_sort.size=Vector2(142,32)
-	for title in ["RARITY","NEWEST","NAME"]:
+	for title in ["RARITY","NEWEST","NAME","ROAD RATING","VALUE"]:
 		inventory_sort.add_item(title)
 	inventory_sort.item_selected.connect(_filter_rarity)
 	picker.add_child(inventory_sort)
@@ -488,11 +497,22 @@ func _build_picker() -> void:
 	inventory_locked.name="LockedOnly"
 	inventory_locked.text="LOCKED"
 	inventory_locked.position=Vector2(682,53)
-	inventory_locked.size=Vector2(146,32)
+	inventory_locked.size=Vector2(121,32)
+	inventory_locked.add_theme_font_size_override("font_size",12)
 	inventory_locked.toggled.connect(_filter_locked)
 	picker.add_child(inventory_locked)
-	catalog_toggle = _make_button(picker,"CATALOG",Vector2(850,53),Vector2(150,32),_toggle_catalog)
-	_make_button(picker,"BUILD",Vector2(1008,53),Vector2(158,32),_controller_close_picker)
+	inventory_view=OptionButton.new()
+	inventory_view.position=Vector2(802,53)
+	inventory_view.size=Vector2(126,32)
+	inventory_view.fit_to_longest_item=false
+	for choice in ["ALL PARTS","CAN EQUIP","FAVORITES","SPARES","RECENT","EQUIPPED"]:
+		inventory_view.add_item(choice)
+	inventory_view.item_selected.connect(_filter_rarity)
+	inventory_view.add_theme_font_size_override("font_size",12)
+	picker.add_child(inventory_view)
+	catalog_toggle = _make_button(picker,"CATALOG",Vector2(936,53),Vector2(118,32),_toggle_catalog)
+	catalog_toggle.add_theme_font_size_override("font_size",12)
+	_make_button(picker,"BUILD",Vector2(1060,53),Vector2(106,32),_controller_close_picker)
 	_label(picker,"PARTS",13,SUBTLE,Vector2(12,55),Vector2(135,30))
 	for i in QUICK_SLOTS.size():
 		var slot := str(QUICK_SLOTS[i])
@@ -523,7 +543,16 @@ func _build_picker() -> void:
 	picker_parts.add_theme_constant_override("v_separation",8)
 	scroll.add_child(picker_parts)
 	page_back=_make_button(picker,"‹ PREV",Vector2(154,578),Vector2(100,30),_inventory_step.bind(-1))
-	page_text=_center_label(picker,"",12,SUBTLE,Vector2(260,578),Vector2(458,30))
+	page_text=_center_label(picker,"",12,SUBTLE,Vector2(262,578),Vector2(190,30))
+	favorite_button=_make_button(picker,"FAVORITE",Vector2(456,578),Vector2(117,30),_favorite)
+	batch_button=_make_button(picker,"MARK",Vector2(579,578),Vector2(139,30),_mark)
+	for action in [favorite_button,batch_button]:action.add_theme_font_size_override("font_size",12)
+	confirmation=ConfirmationDialog.new()
+	confirmation.title="Sell selected spares?"
+	confirmation.ok_button_text="Sell"
+	confirmation.confirmed.connect(_confirm_sale)
+	confirmation.canceled.connect(func():pending_sale.clear())
+	picker.add_child(confirmation)
 	page_next=_make_button(picker,"NEXT ›",Vector2(724,578),Vector2(104,30),_inventory_step.bind(1))
 	_build_comparison_panel()
 	inventory_equip=_make_button(picker,"EQUIP",Vector2(154,616),Vector2(154,34),_equip_preview)
@@ -592,6 +621,7 @@ func _candidate_config(template: Dictionary) -> VehicleConfig:
 		var equipped := template if str(template.get("slot",""))==str(slot) else _part_in_slot(str(slot))
 		if not equipped.is_empty():
 			parts.append(equipped)
+	if is_instance_valid(online_session) and online_session.active:parts=Parts.spec_parts(Parts.lobby_ids(parts))
 	Parts.apply_to_config(candidate,parts)
 	return candidate
 
@@ -601,10 +631,16 @@ func _show_comparison(template: Dictionary) -> void:
 		return
 	var car_id := str(economy.active_id)
 	var current := Catalog.make_configuration(Catalog.find_by_id(car_id))
-	economy.apply_car_upgrades(current,car_id)
+	if is_instance_valid(online_session) and online_session.active:
+		Parts.apply_to_config(current,Parts.spec_parts(Parts.lobby_ids(economy.installed_templates(car_id))))
+	else:economy.apply_car_upgrades(current,car_id)
 	var candidate := _candidate_config(template)
 	comparison_template_id=str(template.get("id",""))
 	comparison_item_uid=str(template.get("item_uid",""))
+	favorite_button.disabled=comparison_item_uid.is_empty()
+	favorite_button.text="UNFAVORITE" if template.get("favorite",false) else "FAVORITE"
+	batch_button.text="UNMARK" if marked.has(comparison_item_uid) else "MARK SPARE"
+	batch_button.disabled=economy.duplicate_sale_price(comparison_item_uid)==0 and not marked.has(comparison_item_uid)
 	part_lock.disabled = comparison_item_uid.is_empty()
 	part_lock.text = "UNLOCK" if bool(template.get("locked",false)) else "LOCK"
 	comparison_title.text=str(template.get("name","SELECT A PART"))
@@ -616,11 +652,22 @@ func _show_comparison(template: Dictionary) -> void:
 	comparison_art.texture=_part_icon(str(template.get("slot",selected_slot))) if not template.is_empty() else null
 	comparison_role.text=str(template.get("role","Choose an owned part to compare it against your current vehicle."))
 	var online: bool=is_instance_valid(online_session) and bool(online_session.active)
-	inventory_equip.disabled=online or comparison_item_uid.is_empty() or economy.can_install_part(car_id,comparison_item_uid)!="ready" or economy.equipped_uid(car_id,selected_slot)==comparison_item_uid or (selected_slot in Parts.BLACK_MARKET_SLOTS and not _market_service_allowed())
+	inventory_equip.disabled=(online and (not vehicle.garage_ghost or selected_slot in Parts.BLACK_MARKET_SLOTS)) or comparison_item_uid.is_empty() or economy.can_install_part(car_id,comparison_item_uid)!="ready" or economy.equipped_uid(car_id,selected_slot)==comparison_item_uid or (selected_slot in Parts.BLACK_MARKET_SLOTS and not _market_service_allowed())
 	var spare := _sale_candidate()
 	duplicate_sell.disabled=spare.is_empty()
 	duplicate_sell.text="SELL SPARE" if spare.is_empty() else "SELL SPARE / "+Ownership.dollars(economy.duplicate_sale_price(spare))
+	if not marked.is_empty():
+		var quote:=economy.sale_quote(marked.keys())
+		duplicate_sell.disabled=quote==0
+		duplicate_sell.text="SELL %d / %s"%[marked.size(),Ownership.dollars(quote)] if quote>0 else "KEEP ONE COPY"
+	var a:=Parts.rating(current)
+	var b:=Parts.rating(candidate)
 	comparison_title.tooltip_text=str(template.get("role",""))
+	if not comparison_item_uid.is_empty():
+		var stamp:=int(template.get("acquired",0))
+		var date:=Time.get_date_string_from_unix_time(stamp) if stamp>0 else "Legacy"
+		comparison_role.text="%s  •  %s\n%s   /   %s\nRoad   %s %d → %s %d"%[str(template.get("source","legacy")).capitalize(),date,Ownership.dollars(Parts.value(template)) if not Parts.is_black_market(template) else "No sale","LV %d"%int(template.get("earned_level",1)),a["class"],a.score,b["class"],b.score]
+		comparison_role.tooltip_text=comparison_title.tooltip_text
 	comparison_stats.clear()
 	var plain_lines := PackedStringArray()
 	for row in Parts.comparison_rows(current,candidate):
@@ -651,6 +698,7 @@ func _show_comparison(template: Dictionary) -> void:
 
 
 func _toggle_part_lock() -> void:
+	marked.erase(comparison_item_uid)
 	if comparison_item_uid.is_empty():
 		return
 	var uid := comparison_item_uid
@@ -671,7 +719,32 @@ func _sale_candidate() -> String:
 	return ""
 
 
+func _favorite() -> void:
+	if not economy.toggle_favorite(comparison_item_uid):last_result="SAVE FAILED"
+	marked.erase(comparison_item_uid)
+	_refresh_picker()
+
+func _mark() -> void:
+	if marked.has(comparison_item_uid):marked.erase(comparison_item_uid)
+	elif economy.duplicate_sale_price(comparison_item_uid)>0:marked[comparison_item_uid]=true
+	_refresh_picker()
+
+func _confirm_sale() -> void:
+	var price:=economy.sale_quote(pending_sale)
+	var result:=economy.sell_spares(pending_sale)
+	last_result=("SOLD %d  /  +%s"%[pending_sale.size(),Ownership.dollars(price)]) if result=="sold" else result.to_upper().replace("_"," ")
+	pending_sale.clear()
+	marked.clear()
+	refresh()
+
 func _sell_previewed_duplicate() -> void:
+	if not marked.is_empty():
+		pending_sale=marked.keys()
+		var total:=economy.sale_quote(pending_sale)
+		if total>0:
+			confirmation.dialog_text="Sell %d spare parts for %s? This cannot be undone."%[pending_sale.size(),Ownership.dollars(total)]
+			confirmation.popup_centered()
+		return
 	var uid := _sale_candidate()
 	if uid.is_empty():
 		return
@@ -844,6 +917,8 @@ func _open_slot(slot: String) -> void:
 	if not QUICK_SLOTS.has(slot) and not Parts.BLACK_MARKET_SLOTS.has(slot):
 		return
 	selected_slot = slot
+	marked.clear()
+	inventory_view.select(0)
 	inventory_page=0
 	comparison_item_uid=""
 	inventory_search.text=""
@@ -907,10 +982,13 @@ func _refresh_picker() -> void:
 	rarity_filter.visible=not market
 	inventory_locked.visible=not market
 	inventory_sort.visible=not market
+	inventory_view.visible=not market
+	if is_instance_valid(online_session) and online_session.active:
+		last_result="ONLINE  /  COMMON SPEC • PARK TO EQUIP"
 	catalog_toggle.text="INVENTORY" if show_catalog else "CATALOG"
 	picker_status.text=("%s / "%str(SLOT_NAMES.get(selected_slot,selected_slot.to_upper())))+("CATALOG" if show_catalog and not market else "OWNED PARTS")+"  ·  EQUIPPED: "+("STOCK" if part.is_empty() else str(part.name))
 	picker_title.text += " / OWNED PARTS" if not show_catalog and not market else ""
-	picker_remove.disabled=economy.equipped_uid(car_id,selected_slot).is_empty() or (market and not _market_service_allowed()) or (is_instance_valid(online_session) and bool(online_session.active))
+	picker_remove.disabled=economy.equipped_uid(car_id,selected_slot).is_empty() or (market and not _market_service_allowed()) or (is_instance_valid(online_session) and bool(online_session.active) and (market or not vehicle.garage_ghost))
 	inventory_feedback.text=last_result
 	var counts: Dictionary={}
 	var by_template: Dictionary={}
@@ -936,16 +1014,34 @@ func _refresh_picker() -> void:
 		if not market and rarity_filter.selected>0 and str(template.rarity)!=str(Parts.RARITIES[rarity_filter.selected-1]):
 			continue
 		var owned_items: Array=by_template.get(str(template.id),[])
-		if market or (show_catalog and owned_items.is_empty()):
+		if market or (show_catalog and inventory_view.selected==0 and owned_items.is_empty()):
 			if _inventory_matches(template) and (market or not inventory_locked.button_pressed):
 				entries.append({"part":template,"uid":"","number":0})
 		for item in owned_items:
 			var resolved := Parts.resolve_item(item)
 			if not market and inventory_locked.button_pressed and not bool(resolved.get("locked",false)):
 				continue
-			if _inventory_matches(resolved):
-				entries.append({"part":resolved,"uid":str(item.uid),"number":int(str(item.uid).trim_prefix("up-"))})
+			if not _inventory_matches(resolved):continue
+			var number:=int(str(item.uid).trim_prefix("up-"))
+			if not market:
+				match inventory_view.selected:
+					1:
+						if economy.can_install_part(car_id,item.uid)!="ready":continue
+					2:
+						if not item.get("favorite",false):continue
+					3:
+						if economy.duplicate_sale_price(item.uid)<=0:continue
+					4:
+						if number<economy.next_part_uid-10:continue
+					5:
+						if economy.equipped_by(item.uid).is_empty():continue
+			var rank:=0
+			if inventory_sort.selected==3 and not market:rank=int(Parts.rating(_candidate_config(resolved)).score)
+			entries.append({"part":resolved,"uid":str(item.uid),"number":number,"rank":rank})
 	entries.sort_custom(func(a: Dictionary,b: Dictionary) -> bool:
+		if inventory_sort.selected==3 and int(a.get("rank",0))!=int(b.get("rank",0)):
+			return int(a.get("rank",0))>int(b.get("rank",0))
+		if inventory_sort.selected==4 and Parts.value(a.part)!=Parts.value(b.part):return Parts.value(a.part)>Parts.value(b.part)
 		if inventory_sort.selected==1 and int(a.number)!=int(b.number):
 			return int(a.number)>int(b.number)
 		if inventory_sort.selected==2 and str(a.part.name)!=str(b.part.name):
@@ -1026,8 +1122,9 @@ func _unequip_selected() -> void:
 
 
 func _change_equipment(uid: String,remove: bool) -> void:
-	if is_instance_valid(online_session) and online_session.active:
-		last_result="ONLINE TUNING IS NOT SYNCHRONIZED / CHANGE PARTS OFFLINE"
+	var shared:bool=is_instance_valid(online_session) and online_session.active
+	if shared and (not is_instance_valid(vehicle) or not vehicle.garage_ghost or selected_slot in Parts.BLACK_MARKET_SLOTS):
+		last_result="PARK IN GARAGE / ONLINE SPEC"
 		refresh()
 		return
 	if not is_instance_valid(economy) or not is_instance_valid(vehicle):
@@ -1049,6 +1146,11 @@ func _change_equipment(uid: String,remove: bool) -> void:
 		economy.install_part(car_id,uid)
 	if result != ("removed" if remove else "installed"):
 		last_result = "COULD NOT SWAP: "+result.to_upper().replace("_"," ")
+		refresh()
+		return
+	marked.clear()
+	if shared:
+		online_session.set_local_car(car_id,economy)
 		refresh()
 		return
 	var after: VehicleConfig = Catalog.make_configuration(entry)

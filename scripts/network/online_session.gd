@@ -12,7 +12,8 @@ signal peer_id_rebound(previous_id: int, current_id: int)
 
 const DEFAULT_PORT := 28163
 const MAX_PLAYERS := 4
-const PROTOCOL_VERSION := 18  # Solid, immovable garage vehicles; no ghost relocation.
+const PROTOCOL_VERSION := 19  # Host-normalized spec tunes and paint indices.
+const Spec=preload("res://scripts/vehicle/upgrade_parts.gd")
 const RECONNECT_GRACE_MS := 35000
 const CLIENT_RECONNECT_WINDOW_MS := 30000
 const RECONNECT_RETRY_MS := 5000
@@ -483,21 +484,34 @@ func _world_ready() -> void:
 	if players.has(sender):
 		world_ready_peers[sender] = true
 
-func set_local_car(car_id: String) -> void:
-	if not active or Catalog.find_by_id(car_id).is_empty():
-		return
-	if hosting:
-		players[1]["car_id"] = car_id
-		_broadcast_roster()
-	else:
-		_request_car.rpc_id(1, car_id)
+func set_local_car(car_id: String,career:Variant=null) -> void:
+	if not active or Catalog.find_by_id(car_id).is_empty():return
+	var spec:Array=[]
+	var color:=0
+	if is_instance_valid(career):
+		spec=Spec.lobby_ids(career.installed_templates(car_id))
+		color=int(career.paint_index(car_id))
+	if hosting:_accept_build(1,car_id,spec,color)
+	else:_request_car.rpc_id(1,car_id,spec,color)
 
 @rpc("any_peer", "reliable")
-func _request_car(car_id: String) -> void:
-	if not hosting:
-		return
-	var sender := multiplayer.get_remote_sender_id()
-	if not players.has(sender) or Catalog.find_by_id(car_id).is_empty():
-		return
-	players[sender]["car_id"] = car_id
+func _request_car(car_id:String,spec:Array,color:int) -> void:
+	if hosting:_accept_build(multiplayer.get_remote_sender_id(),car_id,spec,color)
+
+func _accept_build(id:int,car_id:String,spec:Array,color:int) -> void:
+	if not hosting or not players.has(id) or disconnected_since.has(id):return
+	if car_id.length()>100 or color<0 or color>7 or not Spec.valid_lobby(spec):return
+	if Catalog.find_by_id(car_id).is_empty():return
+	var row:Dictionary=players[id]
+	# Admission is the first choice. Later changes must be made while parked.
+	if not str(row.get("car_id","")).is_empty():
+		var scene:=get_tree().current_scene
+		if scene==null:return
+		var director:=scene.get_node_or_null("OnlineWorld")
+		if director==null or not director.call("can_change_build",id):return
+	var sorted:=spec.duplicate()
+	sorted.sort()
+	row["car_id"]=car_id
+	row["spec"]=sorted
+	row["paint"]=color
 	_broadcast_roster()

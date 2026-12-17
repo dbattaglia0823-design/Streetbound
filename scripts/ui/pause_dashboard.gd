@@ -420,6 +420,59 @@ func _set_garage_spawn() -> void:
 	var marker:=_current_garage()
 	if not marker.is_empty() and economy.set_preferred_garage(_garage_world_id(),marker):show_section("garage")
 
+const BodyFinish=preload("res://scripts/visual/motor_finish.gd")
+const WorkshopWallet=preload("res://scripts/vehicle/vehicle_ownership.gd")
+const WorkshopParts=preload("res://scripts/vehicle/upgrade_parts.gd")
+
+func _workshop_controls(bay:Control,preview:TextureRect,marker:Dictionary) -> void:
+	var current:=int(economy.paint_index(economy.active_id))
+	var colors:=OptionButton.new()
+	colors.name="PaintFinish"
+	colors.position=Vector2(24,181)
+	colors.size=Vector2(175,38)
+	colors.fit_to_longest_item=false
+	for i in WorkshopWallet.PAINTS.size():
+		var required:=int(WorkshopWallet.PAINT_LEVELS[i])
+		colors.add_item(str(WorkshopWallet.PAINTS[i])+("  LV %d"%required if required>economy.player_level() else ""))
+		colors.set_item_disabled(i,required>economy.player_level())
+	colors.select(current)
+	bay.add_child(colors)
+	var apply_paint:=_button(bay,"BuyPaint","EQUIPPED",Rect2(24,228,175,42),func():
+		if not garage_mode or not menu.garage_access_allowed():return
+		var result:String=economy.respray(colors.selected)
+		if result=="painted":
+			BodyFinish.coat(vehicle,colors.selected)
+			var session:=get_node_or_null("/root/OnlineSession")
+			if is_instance_valid(session) and session.active:session.set_local_car(economy.active_id,economy)
+			_refresh_profile()
+			show_section("garage")
+		else:colors.tooltip_text=result.replace("_"," "))
+	apply_paint.disabled=true
+	colors.item_selected.connect(func(i:int):
+		preview.material=BodyFinish.finish(i,true)
+		apply_paint.disabled=i==current or (i!=0 and economy.balance<WorkshopWallet.PAINT_COST)
+		apply_paint.text="EQUIPPED" if i==current else "RESTORE" if i==0 else "RESPRAY   $%d"%WorkshopWallet.PAINT_COST)
+	var stage:=int(economy.bay_level(_garage_world_id(),marker))
+	var next:=stage+1
+	var note:="CREW DISCOUNT\n+5% PER STAGE"
+	var text:="MAX STAGE"
+	var available:=false
+	if marker.is_empty():
+		text="STOCK BAY"
+		note="UPGRADE AT A\nMAP GARAGE"
+	elif next<Progression.BAY_LEVELS.size():
+		var fee:=int(Progression.BAY_UPGRADES[next])
+		var level:=int(Progression.BAY_LEVELS[next])
+		available=economy.balance>=fee and economy.player_level()>=level
+		text="BAY %d   $%s"%[next+1,_money(fee)] if economy.player_level()>=level else "LEVEL %d"%level
+	_label(bay,"BayService",note,Rect2(541,171,174,52),13,WHITE)
+	var button:=_button(bay,"UpgradeBay",text,Rect2(534,228,175,42),func():
+		if not garage_mode or not menu.garage_access_allowed() or _current_garage()!=marker:return
+		if economy.improve_bay(_garage_world_id(),marker)=="upgraded":
+			_refresh_profile()
+			show_section("garage"))
+	button.disabled=not available
+
 func _show_garage() -> void:
 	var marker:=_current_garage()
 	var tier:=str(marker.get("properties",{}).get("garage_tier","starter")).capitalize()
@@ -446,7 +499,7 @@ func _show_garage() -> void:
 	_label(bay,"BayNumber","SERVICE BAY  /  01",Rect2(20,5,690,35),16,LIME)
 	var preview:=TextureRect.new()
 	preview.name="WorkshopVehicle"
-	preview.material=preload("res://scripts/visual/motor_finish.gd").enamel(true)
+	preview.material=BodyFinish.finish(economy.paint_index(economy.active_id),true)
 	preview.texture_filter=CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 	preview.position=Vector2(230,49);preview.size=Vector2(270,270)
 	preview.expand_mode=TextureRect.EXPAND_IGNORE_SIZE
@@ -463,7 +516,9 @@ func _show_garage() -> void:
 	shadow.mouse_filter=Control.MOUSE_FILTER_IGNORE
 	bay.add_child(shadow)
 	bay.add_child(preview)
-	_label(content,"WorkshopCar",car_name.text+"   /   "+car_power.text,Rect2(27,481,444,35),19,WHITE)
+	_workshop_controls(bay,preview,marker)
+	var road:=WorkshopParts.rating(vehicle.get("config"))
+	_label(content,"WorkshopCar",car_name.text+"   /   "+car_power.text+"    %s %d"%[road["class"],road.score],Rect2(27,481,444,35),19,WHITE)
 	var spawn_selected: bool=not marker.is_empty() and str(economy.preferred_garages.get(_garage_world_id(),""))==str(marker.id)
 	var spawn_button:=_button(content,"PreferredGarage","PREFERRED SPAWN" if spawn_selected else "SET SPAWN",Rect2(488,481,265,35),_set_garage_spawn)
 	spawn_button.disabled=marker.is_empty() or spawn_selected
@@ -612,7 +667,7 @@ func _career_route() -> void:
 
 func _show_career() -> void:
 	_heading("UNDERGROUND CAREER", "Build Your Reputation",
-		"Finish races and contracts to unlock higher-tier jobs. Capacity and mission requirements still apply.")
+		"%d finishes   /   %d jobs   /   %d discoveries   /   %d clean escapes   /   %d cars"%[economy.workshop.races,economy.workshop.jobs,economy.workshop.visits.size(),economy.workshop.escapes.size(),economy.owned_count()] if is_instance_valid(economy) else "Finish races and contracts to unlock higher-tier jobs.")
 	if not is_instance_valid(economy):
 		_label(content,"CareerUnavailable","Career progression is unavailable in this mode.",Rect2(25,150,720,44),18,MUTED)
 		return

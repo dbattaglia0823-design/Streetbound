@@ -354,7 +354,7 @@ func _choose(entry: Dictionary) -> void:
 	if is_instance_valid(inventory) and not inventory.equip(str(entry.id)):
 		return
 	if is_instance_valid(inventory):
-		inventory.apply_car_upgrades(player.config,str(entry.id))
+		_apply_build(str(entry.id))
 		player.on_upgrade_config_changed(0.0)
 	var saved := ConfigFile.new()
 	saved.set_value("vehicle", "selected_id", str(entry.id))
@@ -363,9 +363,16 @@ func _choose(entry: Dictionary) -> void:
 	if is_instance_valid(driving_hud) and driving_hud.has_method("on_vehicle_selected"):
 		driving_hud.on_vehicle_selected(entry)
 	if online_session.active:
-		online_session.set_local_car(str(entry.id))
+		online_session.set_local_car(str(entry.id),inventory)
 	close_menu()
 
+
+func _apply_build(id:String) -> void:
+	preload("res://scripts/visual/motor_finish.gd").coat(player,inventory.paint_index(id))
+	if is_instance_valid(online_session) and online_session.active:
+		const spec=preload("res://scripts/vehicle/upgrade_parts.gd")
+		spec.apply_to_config(player.config,spec.spec_parts(spec.lobby_ids(inventory.installed_templates(id))))
+	else:inventory.apply_car_upgrades(player.config,id)
 
 func restore_selection() -> void:
 	# Restore the catalog model first, then reapply legitimate owned upgrades.
@@ -381,7 +388,7 @@ func restore_selection() -> void:
 	var entry := Catalog.find_by_id(selected_id)
 	if not entry.is_empty() and Catalog.select(player, entry):
 		if is_instance_valid(inventory):
-			inventory.apply_car_upgrades(player.config,selected_id)
+			_apply_build(selected_id)
 			player.on_upgrade_config_changed(0.0)
 		if is_instance_valid(driving_hud) and driving_hud.has_method("on_vehicle_selected"):
 			driving_hud.on_vehicle_selected(entry)

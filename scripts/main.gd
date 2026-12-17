@@ -311,7 +311,7 @@ func _ready() -> void:
 	pause_menu.garage_selector=selector
 	selector.restore_selection()
 	if online_session.active and not proving_ground:
-		online_session.set_local_car(str(vehicle_ownership.active_id))
+		online_session.set_local_car(str(vehicle_ownership.active_id),vehicle_ownership)
 	if not proving_ground:
 		# Accessible from anywhere, not restricted to the physical garage.
 		# The live world remains visible behind a pause-safe transparent HUD.

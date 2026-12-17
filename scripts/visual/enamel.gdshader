@@ -4,6 +4,7 @@ shader_type canvas_item;
 global uniform vec4 motor_sky;
 global uniform float motor_finish;
 uniform bool studio=false;
+uniform vec4 respray : source_color = vec4(0.0);
 varying vec2 pos;
 void vertex(){
 	pos=(MODEL_MATRIX*vec4(VERTEX,0.,1.)).xy;
@@ -12,6 +13,14 @@ void fragment(){
 	vec3 c=COLOR.rgb;
 	float y=dot(c,vec3(.2126,.7152,.0722));
 	vec2 gradient=vec2(dFdx(y),dFdy(y));
+	if (respray.a>.0 && COLOR.a>.02) {
+		// Preserve transparent borders, tires, bright chrome and low-chroma glass.
+		float paint_mask=smoothstep(.16,.38,y)*(1.-smoothstep(.79,.96,y));
+		float saturation=max(max(c.r,c.g),c.b)-min(min(c.r,c.g),c.b);
+		paint_mask=max(paint_mask,smoothstep(.17,.41,saturation)*smoothstep(.09,.3,y));
+		c=mix(c,respray.rgb*(.38+1.19*y),paint_mask*respray.a);
+		COLOR.rgb=c;
+	}
 	if (motor_finish>.0 && COLOR.a>.02){
 		vec4 sky=studio?vec4(.8,.6,0.,0.):motor_sky;
 		float chroma=max(max(c.r,c.g),c.b)-min(min(c.r,c.g),c.b);

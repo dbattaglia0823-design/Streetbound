@@ -21,6 +21,24 @@ static func enamel(showroom:bool=false) -> ShaderMaterial:
 		studio.set_shader_parameter("studio",true)
 	return studio if showroom else paint
 
+const SWATCHES:=["","8ccef9","e13432","17ad89","fcbb32","9c77e8","c87249","273857"]
+static var painted:Dictionary={}
+
+static func finish(index:int,showroom:bool=false) -> ShaderMaterial:
+	if index<=0 or index>=SWATCHES.size():return enamel(showroom)
+	var key:=index+100 if showroom else index
+	if not painted.has(key):
+		var variant_material:=enamel(showroom).duplicate() as ShaderMaterial
+		var shade:=Color.from_string(SWATCHES[index],Color.WHITE)
+		shade.a=.84
+		variant_material.set_shader_parameter("respray",shade)
+		painted[key]=variant_material
+	return painted[key]
+
+static func coat(car:Node,index:int) -> void:
+	var sprite:=car.get_node_or_null("Art/Sprite") as Sprite2D
+	if sprite!=null:sprite.material=finish(index)
+
 static func emission() -> CanvasItemMaterial:
 	if additive==null:
 		additive=CanvasItemMaterial.new()

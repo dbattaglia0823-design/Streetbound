@@ -184,6 +184,33 @@ func _toggle_lobby_lock() -> void:
 		lock_lobby_button.text = ("UNLOCK LOBBY" if online_session.lobby_locked
 			else "LOCK LOBBY")
 
+const Spec=preload("res://scripts/vehicle/upgrade_parts.gd")
+const Paint=preload("res://scripts/visual/motor_finish.gd")
+
+func can_change_build(id:int) -> bool:
+	var car:=local_vehicle if id==1 else peer_cars.get(id) as VehicleController2D
+	return is_instance_valid(car) and car.garage_ghost and garage_entry_allowed(id)
+
+func _fit_build(car:VehicleController2D,record:Dictionary) -> void:
+	if not is_instance_valid(car):return
+	var model:=str(record.get("car_id",""))
+	var spec:Array=record.get("spec",[])
+	if model.is_empty() or not Spec.valid_lobby(spec):return
+	var build:=model+"|"+"+".join(spec)
+	Paint.coat(car,int(record.get("paint",0)))
+	if str(car.get_meta("workshop_build",""))==build:return
+	var entry:=Catalog.find_by_id(model)
+	if entry.is_empty():return
+	var tuned:=Catalog.make_configuration(entry)
+	Spec.apply_to_config(tuned,Spec.spec_parts(spec))
+	var capacity:=car.config.nitrous_capacity_seconds
+	for field in Spec.FIELD_LABELS.keys()+["tire_tread_style","tire_braking_bonus","audio_turbo_presence","audio_induction","audio_flutter"]:
+		car.config.set(field,tuned.get(field))
+	car.on_upgrade_config_changed(capacity)
+	var wheels:=car.get_node_or_null("Art/Wheels")
+	if wheels!=null:wheels.call("refresh_tread")
+	car.set_meta("workshop_build",build)
+
 func _sync_peers() -> void:
 	if not online_session.active or not is_instance_valid(local_vehicle):
 		return
@@ -191,6 +218,7 @@ func _sync_peers() -> void:
 	for id in online_session.players:
 		var peer_id := int(id)
 		if peer_id == own_id:
+			_fit_build(local_vehicle,online_session.players[id])
 			continue
 		if not peer_cars.has(peer_id):
 			_add_remote(peer_id)
@@ -201,6 +229,7 @@ func _sync_peers() -> void:
 			if not entry.is_empty():
 				Catalog.select(peer_cars[peer_id] as VehicleController2D, entry)
 				peer_models[peer_id] = model_id
+		_fit_build(peer_cars[peer_id],record)
 		if peer_labels.has(peer_id):
 			(peer_labels[peer_id] as Label).text = str(record.get("name", "Driver")) + \
 			(" (reconnecting)" if online_session.disconnected_since.has(peer_id) else "")
