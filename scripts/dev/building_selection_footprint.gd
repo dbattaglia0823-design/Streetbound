@@ -95,34 +95,55 @@ static func _solid_bounds(texture: Texture2D) -> Rect2:
 	var left:=w;var right:=-1;var top:=h;var bottom:=-1
 	# Ignore translucent shadows, and omit isolated pixels by requiring
 	# at least one percent of the perpendicular dimension per scanline.
-	# Search inward, stop after the first qualifying scanline on each side.
-	# The cutoffs are identical to the full histogram, including sparse art.
-	var alpha:=image.get_data() if image.get_format()==Image.FORMAT_RGBA8 else PackedByteArray()
-	for axis in 2:
-		var along:=w if axis==0 else h
-		var across:=h if axis==0 else w
-		var threshold:=maxi(1,ceili(along*.01))
-		for direction in [1,-1]:
-			var line:=0 if direction==1 else across-1
-			while line>=0 and line<across:
-				var hits:=0
-				for sample_index in along:
-					var x:=sample_index if axis==0 else line
-					var y:=line if axis==0 else sample_index
-					var opaque:bool=alpha[4*(y*w+x)+3]>=166 if not alpha.is_empty() else image.get_pixel(x,y).a>=.65
-					if not opaque:continue
-					hits+=1
-					if hits>=threshold:break
-				if hits>=threshold:
+	# Rows and columns share a 1% threshold. Terminate at the first
+	# qualifying scanline. Skip fully transparent padding in native code.
+	var used:=image.get_used_rect()
+	if not used.has_area():
+		if _solid_bounds_cache.size()>=1024:_solid_bounds_cache.clear()
+		_solid_bounds_cache[key]=whole
+		return whole
+	var jump:=4
+	match image.get_format():
+		Image.FORMAT_RGBA8:jump=4
+		Image.FORMAT_LA8:jump=2
+		_:jump=0
+	if jump>0:
+		var bytes:=image.get_data()
+		var row:=w*jump
+		for axis in 2:
+			var step_line:=row if axis==0 else jump
+			var step_pixel:=jump if axis==0 else row
+			var threshold:=maxi(1,ceili((w if axis==0 else h)*.01))
+			for direction in [1,-1]:
+				var start:=used.position[1-axis] if direction==1 else used.end[1-axis]-1
+				var stop:=used.end[1-axis] if direction==1 else used.position[1-axis]-1
+				for line in range(start,stop,direction):
+					var offset:=line*step_line+jump-1
+					var hits:=0
+					for pixel in range(offset+used.position[axis]*step_pixel,offset+used.end[axis]*step_pixel,step_pixel):
+						if bytes[pixel]<166:continue
+						hits+=1
+						if hits>=threshold:break
+					if hits<threshold:continue
 					if axis==0:
 						if direction==1:top=line
 						else:bottom=line
 					elif direction==1:left=line
 					else:right=line
 					break
-				line+=direction
-			if top==h or (axis==1 and left==w):break
-		if top==h:break
+				if top==h or (axis==1 and left==w):break
+			if top==h:break
+	else:
+		var rows:=PackedInt32Array();rows.resize(h)
+		var cols:=PackedInt32Array();cols.resize(w)
+		for y in h:
+			for x in w:
+				if image.get_pixel(x,y).a>=.65:
+					rows[y]+=1;cols[x]+=1
+		for y in h:
+			if rows[y]>=maxi(1,ceili(w*.01)):top=mini(top,y);bottom=maxi(bottom,y)
+		for x in w:
+			if cols[x]>=maxi(1,ceili(h*.01)):left=mini(left,x);right=maxi(right,x)
 	var bounds:=whole
 	if right>=left and bottom>=top:
 		bounds=Rect2(Vector2(float(left)/w,float(top)/h),Vector2(float(right-left+1)/w,float(bottom-top+1)/h))

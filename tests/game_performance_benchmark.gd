@@ -44,6 +44,8 @@ func _run() -> void:
 	report["threaded_art_limit"]=10 if DisplayServer.get_name()!="headless" and not OS.has_feature("web") else 0
 	report["renderer"]=DisplayServer.get_name()
 	report["physics_hz"]=Engine.physics_ticks_per_second
+	var extended:="--gpu-run" in OS.get_cmdline_user_args()
+	report["extended"]=extended
 	report["target_fps"]=144
 	report["frame_budget_ms"]=1000.0/144.0
 	report["max_fps_before_game_settings"]=Engine.max_fps
@@ -68,10 +70,18 @@ func _run() -> void:
 		var run: Dictionary={"label":"first" if pass_index==0 else "repeat","startup_ms":startup,
 			"main_ready_ms":game.startup_ms,"world_init_ms":game.ground.world_init_ms,
 			"archive_parse_ms":game.ground.archive_parse_ms,"geometry_ms":game.ground.geometry_prepare_ms,"scenarios":[]}
-		for i in 30:await process_frame
-		run.scenarios.append(await _measure_frames(game,"initial neighborhood",120))
+		var first_frames:=PackedFloat64Array()
+		var previous:=Time.get_ticks_usec()
+		for i in 30:
+			await process_frame
+			var sample:=Time.get_ticks_usec()
+			first_frames.append((sample-previous)/1000.0)
+			previous=sample
+		first_frames.sort()
+		run["warmup_peak_ms"]=first_frames[-1]
+		run.scenarios.append(await _measure_frames(game,"initial neighborhood",1200 if extended else 120))
 		game.ground.rain_intensity=1.0
-		run.scenarios.append(await _measure_frames(game,"wet throttle workload",240,true))
+		run.scenarios.append(await _measure_frames(game,"wet throttle workload",1200 if extended else 240,true))
 		var menu_started:=Time.get_ticks_usec()
 		game.pause_menu.pause_game()
 		await process_frame

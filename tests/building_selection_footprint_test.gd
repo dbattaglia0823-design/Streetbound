@@ -34,6 +34,18 @@ func _run() -> void:
 	check("nonbuilding_props_keep_existing_selection",
 		not Select.is_building_kind("tree") and Select.is_building_kind("shop") and
 		Select.is_building_kind("building"))
+	# The opacity boundary rounds up to byte 166. Isolated pixels in
+	# otherwise empty lines cannot enlarge a solid truck or trailer.
+	for fmt in [Image.FORMAT_RGBA8,Image.FORMAT_LA8,Image.FORMAT_RGBAF]:
+		var sample:=Image.create(200,200,false,fmt)
+		sample.fill(Color.TRANSPARENT)
+		sample.fill_rect(Rect2i(55,34,98,123),Color(1,1,1,166.0/255.0))
+		sample.set_pixel(1,1,Color.WHITE)
+		sample.fill_rect(Rect2i(0,0,200,1),Color(1,1,1,165.0/255.0))
+		var source:=ImageTexture.create_from_image(sample)
+		var fitted:=Select.collision_rect(source,Vector2(400,100),"trailer")
+		check("padded_solid_asymmetric_scale_%s"%fmt,fitted.is_equal_approx(Rect2(-90,-33,196,61.5)),fitted)
+		check("rotated_collision_offset_%s"%fmt,fitted.get_center().rotated(PI*.5).is_equal_approx(Vector2(2.25,8)),fitted.get_center())
 	var actual:=load("res://assets/Map Building Assets/Buildings/City Buildings/ConnectedBuilding1.png") as Texture2D
 	check("connected_building_art_loaded",actual!=null)
 	if actual!=null:
