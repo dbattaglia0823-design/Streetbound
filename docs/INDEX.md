@@ -1,5 +1,7 @@
 # Streetbound — project knowledge index
 
+[Overdrive](OVERDRIVE.md) covers competition rules, championships, pending rewards, build presets and offline scenery preparation.
+
 See [Redline](REDLINE.md) for current part drops, performance grades, driving probes and multiplayer equipment.
 
 For Phase 5 career saves, service bays, loot rolls, class selection and balance tests see [Workshop](WORKSHOP.md).

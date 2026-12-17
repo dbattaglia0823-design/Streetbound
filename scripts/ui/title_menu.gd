@@ -605,7 +605,8 @@ func _process(_dt: float) -> void:
 	_loading_label.text="Preparing world geometry… %.1f s"%elapsed
 	if elapsed<LAUNCH_SECONDS:return
 	if _launch_thread.is_alive():return
-	var state:=ResourceLoader.load_threaded_get_status("res://scenes/main.tscn") if _scene_request_pending else ResourceLoader.THREAD_LOAD_INVALID_RESOURCE
+	var progress:Array=[]
+	var state:=ResourceLoader.load_threaded_get_status("res://scenes/main.tscn",progress) if _scene_request_pending else ResourceLoader.THREAD_LOAD_INVALID_RESOURCE
 	if state==ResourceLoader.THREAD_LOAD_IN_PROGRESS:
 		_loading_label.text="Loading game resources…"
 		return

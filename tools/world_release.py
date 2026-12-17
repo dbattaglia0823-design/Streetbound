@@ -65,8 +65,12 @@ def export_package(source,root,destination):
                 z.write(root/row["path"],row["path"])
         verify_package(temp)
         # Atomic no-overwrite publication on the same filesystem.
-        # Fail rather than expose a partial ZIP if hard links are unavailable.
-        os.link(temp,destination)
+        # Windows rename fails on an existing target. On POSIX rename
+        # overwrites it, so retain the exclusive hard-link operation there.
+        if os.name=="nt":
+            os.rename(temp,destination)
+        else:
+            os.link(temp,destination)
     finally:
         Path(temp).unlink(missing_ok=True)
     return dict(info,result="exported",package=str(destination),package_sha256=file_sha(destination))

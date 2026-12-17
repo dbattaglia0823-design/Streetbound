@@ -20,7 +20,8 @@ func run_release(args: Array[String]) -> Dictionary:
 	var arguments:=PackedStringArray([ProjectSettings.globalize_path("res://tools/world_release.py"),"--project",ProjectSettings.globalize_path("res://")])
 	arguments.append_array(PackedStringArray(args))
 	var executable: String="py" if OS.get_name()=="Windows" else "python3"
-	if OS.get_name()=="Windows":arguments.insert(0,"-3")
+	if OS.has_environment("STREETBOUND_PYTHON"):executable=OS.get_environment("STREETBOUND_PYTHON")
+	elif OS.get_name()=="Windows":arguments.insert(0,"-3")
 	var output: Array=[]
 	var code:=OS.execute(executable,arguments,output,true)
 	if code!=0:

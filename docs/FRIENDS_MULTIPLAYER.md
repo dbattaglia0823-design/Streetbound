@@ -1,8 +1,8 @@
 # Play with friends — temporary LAN and internet sessions
 
-## Current build · protocol 20
+## Current build · protocol 21
 
-Use matching builds. The host validates the car, paint and one tuple per equipped slot including specialty equipment. Each tuple contains an inventory UID, catalog template, roll version and bounded seed. Fixed copies use version zero and seed zero. The peers rebuild stats from local data. Clients cannot send arbitrary stat dictionaries. Private sessions trust local ownership and seed choice. A modified offline profile can impersonate a valid copy. No server inventory or anti-cheat guarantee exists.
+Use matching builds. [Overdrive](OVERDRIVE.md) adds host drift rankings and timed elimination. Active disconnects still forfeit the run. The host validates the car, paint and one tuple per equipped slot including specialty equipment. Each tuple contains an inventory UID, catalog template, roll version and bounded seed. Fixed copies use version zero and seed zero. The peers rebuild stats from local data. Clients cannot send arbitrary stat dictionaries. Private sessions trust local ownership and seed choice. A modified offline profile can impersonate a valid copy. No server inventory or anti-cheat guarantee exists.
 
 Initial admission sets the car. Changes require host-confirmed parking outside events. The host checks model and stock or tuned eligibility at offer, ready and staging. The host confirms finishes, and local wallets use the matching map to settle bounded results and reject replays. Inventory stays local. See [Redline](REDLINE.md) for settings and tests. Earlier protocol notes below are historical.
 
