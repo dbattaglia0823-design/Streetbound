@@ -70,7 +70,8 @@ func _choice(parent: Node, title: String, values: Array) -> OptionButton:
 	parent.add_child(selection)
 	return selection
 
-var loot_ui:=preload("res://scripts/dev/loot_controls.gd").new()
+const LootControls=preload("res://scripts/dev/loot_controls.gd")
+var loot_ui:LootControls
 
 func _loot_details()->Dictionary:
 	var base:Dictionary=offers[selected_index].duplicate() if selected_index>=0 and selected_index<offers.size() else {}
@@ -194,6 +195,7 @@ func build(parent: Node) -> void:
 	required_rep_input=_number(jobs,"Required underground reputation",0,100000,0)
 	required_race_input=_choice(jobs,"Required race victory",[])
 	_caption(jobs,"PART DROPS & RECOMMENDED CLASS")
+	loot_ui=LootControls.new()
 	jobs.add_child(loot_ui)
 	loot_ui.setup(false,_loot_details)
 	for field in [level_input,wanted_input]:field.value_changed.connect(loot_ui.refresh)

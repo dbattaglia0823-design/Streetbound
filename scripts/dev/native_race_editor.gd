@@ -93,7 +93,8 @@ var dialog_save_button: Button
 var selected_pool: Array[String]=[]
 var pool_syncing:=false
 var career_category: OptionButton
-var loot_ui:=preload("res://scripts/dev/loot_controls.gd").new()
+const LootControls=preload("res://scripts/dev/loot_controls.gd")
+var loot_ui:LootControls
 var career_difficulty: OptionButton
 var career_level: SpinBox
 var career_car_level: SpinBox
@@ -584,6 +585,7 @@ func _build_dialog(e) -> void:
 	var multiplayer_tab:=_dialog_page(tabs,"Multiplayer Rewards")
 	var loot_column:=_form_column(career,235)
 	_form_label(loot_column,"PARTS & CLASS")
+	loot_ui=LootControls.new()
 	loot_column.add_child(loot_ui)
 	loot_ui.setup(true,func()->Dictionary:return {"difficulty":str(career_difficulty.get_selected_metadata()),"required_player_level":int(career_level.value),"race_heat":int(career_heat.value)})
 	career_level.value_changed.connect(loot_ui.refresh)

@@ -323,8 +323,11 @@ func open_menu() -> void:
 func _preview_vehicle(entry: Dictionary) -> void:
 	if spotlight.is_empty() or not spotlight.panel.visible or entry.is_empty():return
 	var config:=Catalog.make_configuration(entry)
+	var factory:=UpgradeParts.rating(config)
 	if is_instance_valid(inventory):inventory.apply_car_upgrades(config,str(entry.id))
+	var tuned:=UpgradeParts.rating(config)
 	var note: String="CURRENTLY EQUIPPED" if is_instance_valid(inventory) and str(inventory.active_id)==str(entry.id) else "Select the vehicle card to drive."
+	note+="  ·  Stock %s  →  Road %s %d"%[factory["class"],tuned["class"],tuned.score]
 	RacingStyle.show_vehicle(spotlight,entry,config,note)
 
 

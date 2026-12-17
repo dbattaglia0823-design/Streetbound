@@ -161,8 +161,12 @@ func run() -> void:
 	check("race_editor_reopens_with_saved_multiplayer_prizes",
 		form.online_use_custom.button_pressed and int(form.online_cash.value)==250000000 and
 		int(form.online_driver_xp.value)==2800000 and int(form.online_part_chance.value)==25)
+	check("custom_parts_survive_redo",form.loot_ui.low.value==1 and form.loot_ui.high.value==3 and form.loot_ui.mode.selected==2)
+	# Leave the shared bake fixture open to the starter car for the driving tests.
+	form.loot_ui.grade.select(0)
 	form.dialog_type.select(2)
 	form._save_dialog(e)
+	check("class_filter_can_be_removed",not e.authoring.race_at_id(id).has("class_rule"))
 	check("race_type_time_trial_has_zero_ai",e.authoring.race_at_id(id).enemy_starts.is_empty())
 	form.open_for(e,id)
 	form.dialog_type.select(1)

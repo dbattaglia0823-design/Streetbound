@@ -436,6 +436,7 @@ func _load_upgrades(file: ConfigFile) -> void:
 
 
 func get_upgrade_item(uid: String) -> Dictionary:
+	if uid.is_empty():return {}
 	for item in upgrade_inventory:
 		if str(item.uid) == uid:
 			return item

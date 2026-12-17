@@ -395,12 +395,12 @@ func _refresh() -> void:
 	if not is_instance_valid(status_strip):return
 	var nearby: bool=ObjectiveLayer.matches(player,_gate_layer(0)) and player.global_position.distance_to(start_m*PPM)<30*PPM and StartArea.can_stage_at_speed(player.linear_velocity.length())
 	var message:=result
-	var restriction: String=_lock_reason()
+	var restriction: String=_lock_reason() if nearby and state=="idle" else ""
 	if awaiting_escape:
 		status_strip.set_status("running",false,"%s / FINISH COMPLETE\nLOSE POLICE / %ds / REWARDS PENDING"%[race_title,ceili(escape_remaining)])
 		return
 	match state:
-		"idle":message="%s / %s\n%s"%[race_title,race_type,"LOCKED: "+restriction if not restriction.is_empty() else "[ F ] START" if can_stage() else "SLOW TO 15 MPH / FACE ROUTE" if not StartArea.can_stage_at_speed(player.linear_velocity.length()) else "ENTER START CIRCLE / FACE ROUTE"]
+		"idle":message="%s / %s\n%s"%[race_title,race_type,"LOCKED: "+restriction if not restriction.is_empty() else "[ F ] START" if nearby and can_stage() else "SLOW TO 15 MPH / FACE ROUTE" if not StartArea.can_stage_at_speed(player.linear_velocity.length()) else "ENTER START CIRCLE / FACE ROUTE"]
 		"countdown":message="%s\nSTART IN %d"%[race_title,maxi(1,ceili(countdown))]
 		"running":message="%s / %.2fs\nLAP %d/%d · NEXT %s · %d AI · Pause to quit"%[race_title,elapsed,lap,int(definition.get("laps",1)),"FINISH" if next_checkpoint==0 or (definition.mode=="sprint" and next_checkpoint==checkpoints.size()-1) else "CHECKPOINT %d"%next_checkpoint,rivals.size()]
 	status_strip.set_status(state,nearby,message)
