@@ -1,5 +1,7 @@
 # Workshop · Phase 5
 
+Historical Phase 5 baseline. [Redline](REDLINE.md) supersedes part rates, new-copy prices and online equipment rules.
+
 Use the same published Testing Map. Existing cars, controls, world geometry and grip data stay in place. No map conversion is required.
 
 ## Play and author

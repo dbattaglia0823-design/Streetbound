@@ -1,5 +1,7 @@
 # Streetbound — project knowledge index
 
+See [Redline](REDLINE.md) for current part drops, performance grades, driving probes and multiplayer equipment.
+
 For Phase 5 career saves, service bays, loot rolls, class selection and balance tests see [Workshop](WORKSHOP.md).
 
 **Verified repo survey:** 2026-11-18, `main` (structure and selected source files; not a gameplay test).

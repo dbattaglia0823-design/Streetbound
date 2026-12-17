@@ -1,10 +1,10 @@
 # Play with friends — temporary LAN and internet sessions
 
-## Current build · protocol 19
+## Current build · protocol 20
 
-Use matching builds. Earlier protocol sections below are historical. Players keep their own career, personal inventory identifiers and rolls. The host accepts only a catalog model, a paint index and up to six distinct standard slot choices. It reconstructs the common baseline for each specialty and shares this preset. Black-market tuning, roll seeds, currency and client-calculated stats do not enter this request. This is a friendly spec lobby. A host cannot prove what someone owns in an offline profile.
+Use matching builds. The host validates the car, paint and one tuple per equipped slot including specialty equipment. Each tuple contains an inventory UID, catalog template, roll version and bounded seed. Fixed copies use version zero and seed zero. The peers rebuild stats from local data. Clients cannot send arbitrary stat dictionaries. Private sessions trust local ownership and seed choice. A modified offline profile can impersonate a valid copy. No server inventory or anti-cheat guarantee exists.
 
-Choose the first car on admission. Subsequent changes require host-confirmed parking outside an event. The host checks the authored eligible model list at offer, ready and staging. Garage collisions remain solid. Speed gates and clean search escapes use host observations and bounded local first-credit receipts. Spec identity survives a reserved seat rebind. See [Workshop](WORKSHOP.md) for limits and checks.
+Initial admission sets the car. Changes require host-confirmed parking outside events. The host checks model and stock or tuned eligibility at offer, ready and staging. The host confirms finishes, and local wallets use the matching map to settle bounded results and reject replays. Inventory stays local. See [Redline](REDLINE.md) for settings and tests. Earlier protocol notes below are historical.
 
 **No always-on game computer or deployed Streetbound service is required.** A player hosts while playing and their game becomes the session authority. When the host exits, the session ends. Up to four total drivers can play together in free roam on the bundled world or a published Map Builder world.
 

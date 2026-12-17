@@ -1,5 +1,9 @@
 # Streetbound — current development handoff
 
+## Redline · 2026-12-17
+
+[Phase 6](REDLINE.md) supersedes Workshop payout rates and lobby normalization. Use [protocol 20](FRIENDS_MULTIPLAYER.md). Local isolated tests passed 100,000 draws, 39 laps and 28 modifier comparisons. Review the full CI run and measure a target GPU before making frame-rate claims. No Testing Map change.
+
 ## Workshop · 2026-12-17
 
 [Phase 5 rules and verification](WORKSHOP.md) · [Friends protocol 19](FRIENDS_MULTIPLAYER.md) · [display profiling](PERFORMANCE_MAP_QUALITY.md). Keep the published Testing Map and the existing map rebake procedure. Both peers need the same build. Seed 571906 exposes a late surplus under limited spending. Check actual play duration, multiplayer garage transitions, split-screen ownership, local save recovery and the RTX 4080 trace before making balance or frame-rate claims.
