@@ -101,8 +101,13 @@ static func prepared_path(relative:String,source:String)->String:
  _resolved[relative]=""
  var info:Variant=_manifest.get(relative)
  if not info is Dictionary or info.get("recipe")!=recipe_key(relative):return ""
+ var size:Variant=info.get("size")
+ if not size is Array or size.size()!=2:return ""
+ for dimension in size:
+  if typeof(dimension) not in [TYPE_INT,TYPE_FLOAT] or not is_finite(dimension) or dimension<1 or dimension>512 or dimension!=floorf(dimension):return ""
  if OS.has_feature("editor"):
-  if not info.has("mtime") or not info.has("imported"):return ""
+  for stamp in ["mtime","imported"]:
+   if typeof(info.get(stamp)) not in [TYPE_INT,TYPE_FLOAT] or not is_finite(info[stamp]):return ""
   if FileAccess.get_modified_time(source)!=int(info.mtime) or FileAccess.get_modified_time(source+".import")!=int(info.imported):return ""
  var path:=PREPARED+relative.sha256_text()+".res"
  if ResourceLoader.exists(path,"Texture2D"):_resolved[relative]=path

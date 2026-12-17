@@ -99,6 +99,13 @@ jobs:
             fi
           done
 
+      - name: Prepare verified scenery for the exported game
+        shell: bash
+        run: |
+          set -euo pipefail
+          "$GODOT_BIN" --headless --path . --script res://tools/prepare_scenery.gd 2>&1 | tee "$RUNNER_TEMP/scenery.log"
+          grep -q '^SCENERY PASS ' "$RUNNER_TEMP/scenery.log"
+
       - name: Export native Apple Silicon and Intel app
         shell: bash
         run: |
