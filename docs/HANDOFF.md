@@ -1,5 +1,9 @@
 # Streetbound — current development handoff
 
+## Workshop · 2026-12-17
+
+[Phase 5 rules and verification](WORKSHOP.md) · [Friends protocol 19](FRIENDS_MULTIPLAYER.md) · [display profiling](PERFORMANCE_MAP_QUALITY.md). Keep the published Testing Map and the existing map rebake procedure. Both peers need the same build. Seed 571906 exposes a late surplus under limited spending. Check actual play duration, multiplayer garage transitions, split-screen ownership, local save recovery and the RTX 4080 trace before making balance or frame-rate claims.
+
 ## Nightshift lighting and vehicles — 2026-12-17
 
 Keep Testing Map published. See [visual settings, safe facades and GPU profiling](PERFORMANCE_MAP_QUALITY.md#nightshift). Breakwater now has 21 Blender sources in three groups. Use artwork-only replacement for compatible project buildings. No automatic map conversion. Keep the vehicle sprite registration, collision fit and 120 Hz simulation independent of presentation.

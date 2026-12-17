@@ -1,4 +1,4 @@
-# Streetbound upgrade architecture — 120 specialized parts
+# Streetbound upgrade architecture — 150 specialized parts
 
 ## Live equipment system
 
@@ -7,7 +7,7 @@ Tires, Suspension and Nitrous. The only equipment menu is the pause-accessible
 Quick Upgrades overlay (`scripts/ui/quick_upgrades_overlay.gd`).
 
 The canonical catalog (`data/upgrade_parts.json`, schema version 4) has
-**120 fixed-stat templates**: four distinct specialties per slot at each of
+**150 templates** with bounded per-item rolls. Each rarity includes seven tire and suspension options apiece and four for every other slot. Rarities are
 Common, Uncommon, Rare, Epic and Legendary. The car-level gates remain
 10 / 20 / 30 / 40 / 50. Existing part IDs are preserved; equipped old parts
 use the rebalanced stats the next time their car configuration is rebuilt.
@@ -17,7 +17,7 @@ race-earned progression, without copying any other game's part names, visuals
 or performance numbers. Matching a part to the event and vehicle should be
 more valuable than always choosing a single dominant stat line.
 
-| Slot | Four distinct upgrade specialties |
+| Slot | Core upgrade specialties |
 | --- | --- |
 | Engine | Street (balanced), Torque (low-end), High RPM (top-end), Lightweight (lower mass) |
 | Turbo | Spool (response), Balanced, Peak (top-end), Midrange (torque) |
@@ -50,24 +50,7 @@ time-trial balance should be measured using multiple vehicle classes.
 
 ## Reward source tags and future rotating races
 
-Every template has stable `reward_sources` tags describing the future event
-families where it belongs: `street`, `circuit`, `drag`, `drift`,
-`highway`, `sprint`, `technical`, and `endurance`. The associated
-`role` text describes why the part is useful. These tags are *planned
-reward eligibility*, **not a claim that the tagged races exist now**.
-
-`UpgradeParts.reward_template(race_id, car_level, event_type = "")` now
-accepts an optional event type; when supplied, the award is restricted to
-templates with the matching source tag and `race_drop_enabled=true`.
-Unknown event types and empty eligible pools return no part rather than a
-reward from the wrong event. Existing callers omit event_type and continue to
-use the original deterministic general reward pool.
-
-**Current availability:** The original 30 templates remain earnable through
-existing races. The other **90 templates are catalog-only** and cannot be
-awarded by the current race loop. This preserves progression and avoids
-handing new parts out at random before event-specific loot is implemented.
-The UI can preview all 120, but it only equips owned item UIDs.
+All 150 regular templates can drop in the general pool. Authored circuits and sprints use matching reward tags. Getaway contracts draw street parts. A source tag does not guarantee a dedicated race mode. See [Workshop](WORKSHOP.md) for rates, acquisition metadata, sale safeguards and the spec lobby.
 
 **Later race-rotation feature (not yet active):**
 1. Give authored races a stable event family, unique race ID, and rotation
@@ -89,10 +72,7 @@ definitions and ownership claim history need a coordinated migration first.
 ## Save compatibility and testing
 
 The removed ECU, Intake, Exhaust and Brakes categories remain unavailable.
-All surviving 90 template IDs still resolve, and 30 new IDs are added without
-changing the shape of existing inventory entries or per-car loadouts. Save
-migration still ignores unknown IDs, preserves valid inventory and loadouts,
-and retains unique part ID counters.
+Fixed legacy copies and version 1 seeds remain readable. Each equipped item points to the original owned UID. New rolls use version 2. The career save section has its own independent version.
 
 The upgrade catalog, role comparisons, event-tag filtering, asphalt-only
 launch traction, mass changes, live hot-swaps and save migrations are checked
@@ -101,7 +81,7 @@ by the existing Godot test scripts and GitHub workflows.
 
 ## Black market (robbery phase 5)
 
-The normal six race slots and 120 loot templates are unchanged. Four purchase-only slots (chassis, bumpers, protection, cargo) have basic (60 rep) and advanced (250 rep) parts. Purchases use canonical cash prices and unique saved inventory UIDs; installation uses reputation instead of vehicle XP and normal single-item-per-car ownership rules. Black-market UI buttons are in the existing upgrade overlay and purchases/swaps require a stationary vehicle in free roam without heat, an active race or a contract. Chassis increases max HP with a mass penalty; bumpers reduce incoming impact damage with a mass penalty; engine shielding reduces critical-health running power loss but cannot drive at zero HP; cargo storage reduces simulated cargo mass and increases cargo capacity. Normalized damage percentage is preserved when chassis changes. No tire durability, cargo damage or impact-source attribution system is introduced, so reinforced tires, cargo armor and outgoing damage bonuses are deferred. All figures are gameplay tuning, not real specifications. Tests cover purchases, rep gates, slot separation, health/mass modifiers and insufficient funds. Godot CI and live UI/handling verification pending.
+The normal six race slots and 150 loot templates are unchanged. Four purchase-only slots (chassis, bumpers, protection, cargo) have basic (60 rep) and advanced (250 rep) parts. Purchases use canonical cash prices and unique saved inventory UIDs; installation uses reputation instead of vehicle XP and normal single-item-per-car ownership rules. Black-market UI buttons are in the existing upgrade overlay and purchases/swaps require a stationary vehicle in free roam without heat, an active race or a contract. Chassis increases max HP with a mass penalty; bumpers reduce incoming impact damage with a mass penalty; engine shielding reduces critical-health running power loss but cannot drive at zero HP; cargo storage reduces simulated cargo mass and increases cargo capacity. Normalized damage percentage is preserved when chassis changes. No tire durability, cargo damage or impact-source attribution system is introduced, so reinforced tires, cargo armor and outgoing damage bonuses are deferred. All figures are gameplay tuning, not real specifications. Tests cover purchases, rep gates, slot separation, health/mass modifiers and insufficient funds. Godot CI and live UI/handling verification pending.
 
 ## Developer Mode (offline sandbox)
 Enable **Settings → General → Developer Mode** and start a new offline drive (return to the title menu first if already driving). The ordinary career is loaded as a baseline, then an in-memory sandbox grants at least $100,000,000, all catalog vehicles, driver level 100, car level 50 for every vehicle, maximum underground reputation and two extra copies of every regular and black-market upgrade. The existing garage, part installation and safety rules still apply. The sandbox never writes the career ownership file or legacy car selection; all sandbox progress resets on the next launch. Disable the setting and start a new drive to resume the unchanged career. Online sessions ignore the preference. Existing non-progression settings continue to save normally. CI exercises catalog completeness, eligibility, idempotence, save isolation and the settings toggle; interactive runtime verification remains pending.
@@ -112,7 +92,7 @@ Enable **Settings → General → Developer Mode** and start a new offline drive
 G or the authored garage interaction opens a dedicated Motor House dashboard at an accessible garage; it uses the actual equipped vehicle art in a schematic workshop bay. Collection, crew, career, catalog and performance lab are accessible from the garage; pause navigation retains map/events/career tracking/settings and offers GPS to an accessible garage. The existing solo quick-upgrade shortcut remains. Closing a collection or performance submenu opened from the garage returns to the hub. Solo pauses locally; online menus use local input locks, not global pause. Online tuning remains unsynchronized and is read-only for equipment changes; crew management edits the local roster but specialist bonuses are not yet integrated into co-op contracts. Local split-screen career management remains excluded. Runtime validation pending.
 
 
-## Solid garage parking (protocol 18)
+## Solid garage parking (introduced in protocol 18)
 
 The garage hub and its collection/performance submenus show the actual parked vehicle at 40% opacity with an overhead IN GARAGE label. The collision shape stays enabled; the existing elevation-specific obstacle bit is added while parked, including for normally noncolliding online drivers. The controller pins the entry transform and zeros motion instead of integrating forces. Incoming contacts cannot apply a PIT impulse or damage to the parked driver. Driving/reset inputs, engine audio and solo fuel consumption remain suspended. Entry refuses overlapping vehicle footprints; online hosts validate the actual garage location, speed and active-event restrictions. No garage relocation search or collision-free exit state remains. Exiting releases the pinned pose at the same position and restores the exact pre-garage collision bits; online guests wait for the reliable host reply before driving. Normal free-roam online collision rules are unchanged. Local split-screen career garages remain excluded. Tests added for physical contact, pose locking, input/reset rejection and host-controlled exit; CI and live multiplayer verification pending.
 

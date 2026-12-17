@@ -1,0 +1,33 @@
+# Workshop · Phase 5
+
+Use the same published Testing Map. Existing cars, controls, world geometry and grip data stay in place. No map conversion is required.
+
+## Play and author
+
+- Earn a part from a qualifying race or paid driving job. Courier, smuggling, getaway and robbery have base part chances of 25%, 42%, 55% and 65%. Quick and maximum robbery risk change that by −15 and +20 points before the recovered fraction. Getaways draw street parts. The career screen counts completed jobs, races, first discoveries and distinct escapes from this update forward.
+- Open Upgrades with U. Compare the candidate against the same installed build with one slot changed. A road grade estimates loaded performance from the dyno, mass, nitrous duty cycle, shift time, traction, launch and braking. An E–S letter cannot predict lap times or loose-surface performance. Use the actual gravel, dirt, slide and gearing trade-offs.
+- Filter for installable copies, favorites, equipped items, spares or recent acquisitions. Recent uses the last ten serial numbers. Protect individual items with Favorite or Lock. Mark spares, check the quote and confirm. The entire basket must remain valid and retain a final copy of each template. The single spare action sells immediately. Capacity remains 2,500.
+- In an owned garage, preview a swatch, pay $750 or restore original paint free. Levels 1, 2, 4, 7, 12, 18 and 25 unlock the seven finishes. A shader estimates body pixels from luminance and chroma. Inspect glass and trim on each car. Three bay improvements at driver levels 3, 8 and 16 cost $4,500, $14,000 and $32,000. Each adds five percentage points to the location's crew discount.
+- In the native race editor, filter the AI pool by stock class and use Select shown. For entry restrictions use Add stock class. This snapshots model IDs into the existing list of up to 128 models. Upgrades change the live score without changing model eligibility. Empty eligibility allows all cars.
+- Set a custom marker to 20–250 mph in the native marker dialog. Zero removes the gate. Keep a wide enough contact area for a 50 ms sample interval. Existing area shape, layer, enabled state and required race apply. A first qualifying drive earns $450 and 120 driver XP per 50 mph band rounded up. A clean pursuit search escape earns $900 and 120 XP per heat tier once per tier. Reset and failed dispatch do not qualify. Changing an authored marker ID creates a new discovery.
+
+## Persistence and online play
+
+The additive workshop section uses version 1. Fixed items stay fixed and v1 seeds use the previous generator. New v2 rolls have rarity floors of 80–88% for eligible positive modifiers with a ceiling of 120%. Other trade-offs retain the broader interval. UIDs, sources, acquisition level, time and flags remain local. The writer reads back a staged sibling before replacing the profile. An unreadable or newer format blocks writes. Back up the career before cross-version tests.
+
+[Protocol 19](FRIENDS_MULTIPLAYER.md) shares normalized specialties and paint. Solo uses rolled statistics. Each participant retains their own inventory and wallet. Shared rewards rely on host outcomes, the published world and local receipts. Local saves are editable. The host cannot attest offline ownership. Solo race replay history holds the most recent 50 runs, job history accepts 4,096 claims and online race history holds 8,192 sessions. No new independent second profile for split-screen.
+
+## Repeat checks
+
+Use Godot 4.6.3 with a fresh user-data path for each test after importing the project. The workflow in .github/workflows/environment-compatibility.yml runs all three with temporary profiles. Never run screenshots against a real player profile.
+
+```bash
+export STREETBOUND_WORKSHOP_TEST=isolated
+XDG_DATA_HOME="$(mktemp -d)" godot --headless --path . --script res://tests/workshop_test.gd
+XDG_DATA_HOME="$(mktemp -d)" godot --headless --path . --script res://tests/workshop_sim.gd
+XDG_DATA_HOME="$(mktemp -d)" godot --path . --fixed-fps 30 --script res://tests/workshop_capture.gd
+```
+
+The simulator writes user://workshop_balance.json and logs WORKSHOP REPORT. Seed 571906 covers 20,000 max-level rolls, stock grades and nine Rare setups, plus five careers per policy. It assumes successful quarter miles with 45 seconds between runs and job durations of 100–240 seconds. Each policy tries to buy a $40,000 level-six garage, improve it and buy one extra eligible vehicle. Check the ledger and flags separately. A surplus can reflect the limited buying policy. Measure real completion rates, elapsed time, losses and spending before repricing.
+
+Full regression includes editor, driving, browser and ENet tests. Compare [startup and driving](PERFORMANCE_MAP_QUALITY.md) on the target hardware. Manually test simultaneous garage swaps, custom speed gates, split-screen weather and difficult intersections. This phase adds no new AI driver model, wheel or body geometry, event rotation or bespoke model masks.

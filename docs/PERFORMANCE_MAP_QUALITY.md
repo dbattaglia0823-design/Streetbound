@@ -1,5 +1,9 @@
 # Morrow Coast: streaming and map quality
 
+## Workshop diagnostics
+
+Keep the short run comparable to Nightshift. Each pass adds warmup_trace for the first three frames and every frame above 50 ms. Compare new_chunks, cumulative max_chunk_ms, draws and texture_mib at the largest spike. Capture a CPU and GPU trace during scene startup to separate decode, crop, upload and driver work. A long frame with no new chunk still counts. Record both loads and keep the moving wet pass separate. Run the [RTX 4080 steps](#rtx-4080-validation) on the same Windows machine and repeat in a dense junction at native resolution.
+
 ## Nightshift
 
 Use Graphics to adjust lighting, shadow visibility, reflections, rain, world detail, foliage, particle budget, paint/storm processing, 2× smoothing and camera shake. Low and Medium retain their traffic and frame-cap behavior. Ultra adds 2× MSAA and a 125% particle budget. Editing an individual value selects Custom. The high-refresh preset removes the cap and VSync. Its name is a target.

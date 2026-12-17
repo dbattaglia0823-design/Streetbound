@@ -1,5 +1,7 @@
 # Streetbound — project knowledge index
 
+For Phase 5 career saves, service bays, loot rolls, class selection and balance tests see [Workshop](WORKSHOP.md).
+
 **Verified repo survey:** 2026-11-18, `main` (structure and selected source files; not a gameplay test).
 
 Use this as a **routing index**, not a replacement for existing detailed guides. Source code, actual CI and tests remain authoritative. Read one or two relevant notes, not everything.
