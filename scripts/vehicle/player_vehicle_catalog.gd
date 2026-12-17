@@ -287,6 +287,8 @@ static func make_configuration(entry: Dictionary) -> VehicleConfig:
 	config.audio_turbo_presence = clampf(float(entry.get("audio_turbo_presence",0.0)),0.0,1.5)
 	config.audio_hybrid_assist = clampf(float(entry.get("audio_hybrid_assist",0.0)),0.0,1.0)
 	config.wheelbase_m = float(entry.wheelbase_m)
+	# Estimate tyre centre spacing when only body width is available.
+	config.track_width_m = clampf(float(entry.get("track_width_m",float(entry.width_m)*.855)),1.0,2.4)
 	# Model-level estimates: geometry, class, mass and drivetrain, not OEM
 	# centre-of-gravity measurements. Each new config stays independent.
 	config.front_weight = clampf(float(entry.get("front_weight_fraction", config.front_weight)),0.30,0.70)

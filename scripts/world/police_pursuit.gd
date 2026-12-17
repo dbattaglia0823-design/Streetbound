@@ -559,7 +559,7 @@ func _refresh_unit_route(index: int) -> void:
 	var profile: Dictionary=Tactics.profile(wanted_level)
 	# Search and box-in are careful low-speed maneuvers. Never boost engines.
 	driver.set("cruise_speed_mps",5.5 if boxing else \
-		(13.0 if phase=="search" else float(profile["cruise_mps"])))
+		(13.0 if phase=="search" else float(profile["cruise_mps"])*sqrt(clampf(car.surface_grip,.48,1.0))))
 	var goal_m := last_seen_position_m
 	var goal_layer := last_seen_road_layer
 	driver.set("pit_target", null)
@@ -583,6 +583,11 @@ func _refresh_unit_route(index: int) -> void:
 	else:
 		goal_m = Tactics.intercept_target(last_seen_position_m,
 			last_seen_velocity_mps,last_seen_heading,str(entry.get("role","pursuer")),wanted_level)
+		# Use a bounded lead only for a distant, visible intercept. A
+		# stale sighting must never reveal a suspect's next turn.
+		if role_name=="intercept" and phase=="chase" and wanted_level>=2 and lost_sight_clock<=0.0:
+			var horizon:=.7*smoothstep(34.0,115.0,approach_distance_m)
+			goal_m+=(last_seen_velocity_mps*horizon).limit_length(26.0)
 	# Nearby visible suspects may leave the pavement; use the same physical
 	# car to follow them over clear ground instead of parking at the curb.
 	# During search the goal is still exclusively derived from last sighting.

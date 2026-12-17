@@ -13,6 +13,7 @@ static func grip_multiplier(surface: String, rain: float) -> float:
 	var loss := 0.0
 	match surface:
 		"ASPHALT": loss = 0.18
+		"CONCRETE": loss = 0.16
 		"DIRT": loss = 0.15
 		"GRASS": loss = 0.13
 		"GRAVEL": loss = 0.08

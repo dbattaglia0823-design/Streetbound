@@ -64,6 +64,8 @@ var _awd_slide_entry_seconds := 0.0
 var _assisted_slide_committed := false
 var _pavement_reentry_seconds := 0.0
 var _prior_drive_surface := ""
+var _contact_grip := -1.0
+var _side_load := 0.0
 var wheel_spin := 0.0 # Driven-wheel overspeed estimate, independent of lateral slip
 var engine_wheel_force_n := 0.0 # Unclipped driven wheel force, telemetry
 var traction_limit_n := 0.0 # Road and tire delivery limit, telemetry
@@ -253,6 +255,8 @@ func reset_vehicle(for_model_change: bool=false) -> void:
 	_clear_awd_power_slide()
 	_pavement_reentry_seconds=0.0
 	_prior_drive_surface=""
+	_contact_grip=-1.0
+	_side_load=0.0
 	wheel_spin = 0.0
 	engine_wheel_force_n = 0.0
 	traction_limit_n = 0.0
@@ -835,6 +839,8 @@ func step_vehicle(dt: float, controls: Vector4) -> void:
 		_clear_awd_power_slide()
 		_pavement_reentry_seconds=0.0
 		_prior_drive_surface=""
+		_contact_grip=-1.0
+		_side_load=0.0
 		_step_jump(dt)
 		return
 	_traffic_impact_cooldown = maxf(0.0, _traffic_impact_cooldown - dt)
@@ -874,6 +880,12 @@ func step_vehicle(dt: float, controls: Vector4) -> void:
 	else:
 		surface = "ASPHALT"
 		surface_grip = config.effective_surface_grip(surface,1.0)
+	# Relaxation across material boundaries. Never carry traction over a
+	# reset or a zero-grip surface. Loose tread clears more slowly on exit.
+	if _contact_grip>0.0 and surface_grip>0.0 and linear_velocity.length_squared()>16.0:
+		var contact_rate:=15.0 if surface_grip<_contact_grip else 9.0
+		surface_grip=lerpf(_contact_grip,surface_grip,1.0-exp(-contact_rate*dt))
+	_contact_grip=surface_grip
 	# External AI/touch commands are untrusted inputs; prevent extra grip/torque
 	# when a caller supplies values outside the intended normalized range.
 	throttle = clampf(controls.x, 0.0, 1.0)
@@ -1010,7 +1022,11 @@ func step_vehicle(dt: float, controls: Vector4) -> void:
 			response=maxf(response,config.steering_response*1.25)
 		steering = lerpf(steering, steer_target, 1.0 - exp(-response * dt))
 	var mass := effective_mass_kg()
-	var grip := config.tire_grip * surface_grip
+	# Estimate lateral load transfer from the previous yaw and speed.
+	# A loaded outside tyre cannot fully replace the unloading inside tyre.
+	var transfer:=minf(.5,absf(yaw_rate*longitudinal_speed)*config.center_of_gravity_height_m/(9.81*maxf(config.track_width_m,1.0)))
+	_side_load=lerpf(_side_load,transfer,1.0-exp(-8.0*dt))
+	var grip := config.tire_grip * surface_grip * (1.0-.21*_side_load*_side_load)
 	# One tick of filtered acceleration gives stable, frame-rate independent
 	# pitch-load response without predicting tire forces in a feedback loop.
 	var loads := axle_loads_n(config, longitudinal_accel_mps2, mission_payload_mass_kg())

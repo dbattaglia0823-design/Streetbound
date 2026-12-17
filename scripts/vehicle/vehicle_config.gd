@@ -57,6 +57,7 @@ enum Drivetrain { FWD, RWD, AWD }
 ## Automatic power-on changes need only a short torque interruption.
 @export_range(0.03, 0.3, 0.005) var auto_shift_duration: float = 0.085
 @export_group("Chassis and tires")
+@export_range(1.0,2.4,0.01) var track_width_m:float = 1.60
 @export var wheelbase_m: float = 2.65
 @export_range(0.3, 0.7) var front_weight: float = 0.43
 ## Estimated centre-of-gravity height in metres, used for longitudinal load transfer.

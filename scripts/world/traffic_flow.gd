@@ -30,6 +30,7 @@ const PALETTE := [
 
 @export_range(0,30,1) var maximum_vehicles := 16
 @export var enabled := true
+const RoadWeather=preload("res://scripts/world/weather_conditions.gd")
 var world: Node2D
 var player: VehicleController2D
 var network
@@ -585,7 +586,8 @@ func _safe_follow_speed(agent: Dictionary, desired_px: float,
 		return desired_px
 	var lead_speed := maxf(0.0, obstacle_velocity.dot(heading))
 	var closing_speed := maxf(0.0, desired_px - lead_speed)
-	var minimum_gap := PPM * 5.4 + closing_speed * 0.48
+	var caution:=1.0-float(agent.get("road_factor",1.0))
+	var minimum_gap := PPM * (5.4+3.0*caution) + closing_speed * (.48+caution)
 	var available := maxf(0.0, ahead - minimum_gap)
 	return minf(desired_px, lead_speed + sqrt(2.0 * COMFORT_BRAKE * available))
 
@@ -853,7 +855,17 @@ func _tick_agent(index: int,dt: float) -> bool:
 	var previous_progress := float(agent.progress)
 	var previous_edge := int(agent.edge)
 	var remaining := float(edge.length_px)-float(agent.progress)
-	var desired := minf(float(edge.speed_px),float(agent.cruise))
+	# Stagger material sensing. Keep the existing junction, blocker and
+	# following logic authoritative over each driver's cruise request.
+	agent.surface_timer=float(agent.get("surface_timer",0.0))-dt
+	if agent.surface_timer<=0.0:
+		agent.surface_timer=.22+.017*(int(agent.uid)%7)
+		if is_instance_valid(world) and world.has_method("surface_at"):
+			var road_sample:Dictionary=world.call("surface_at",node.global_position)
+			var wet:=RoadWeather.rain_at(world,node.global_position)
+			var traction:=float(road_sample.get("grip",1.0))*RoadWeather.grip_multiplier(str(road_sample.get("name","")),wet)
+			agent.road_factor=sqrt(clampf(traction,.32,1.0))
+	var desired := minf(float(edge.speed_px),float(agent.cruise))*float(agent.get("road_factor",1.0))
 	if node.has_method("patrol_drive_fraction"):desired*=float(node.call("patrol_drive_fraction"))
 	if int(edge.road)==event_closed_road:desired=minf(desired,PPM*8.0)
 	var zone_speed:=float(_gameplay_zone(node.global_position).get("speed",0))

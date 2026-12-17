@@ -179,14 +179,7 @@ func _spawn_rivals() -> bool:
 		# Difficulty alters legal AI input and reaction, never physics,
 		# grip, engine power or vehicle speed beyond the same car stats.
 		var difficulty: String=str(definition.get("difficulty","amateur"))
-		var profile: Dictionary={
-			"rookie":{"reaction":.95,"throttle":.78},
-			"amateur":{"reaction":.55,"throttle":.87},
-			"pro":{"reaction":.35,"throttle":.94},
-			"elite":{"reaction":.20,"throttle":1.0}
-		}.get(difficulty,{"reaction":.55,"throttle":.87})
-		driver.set("reaction_seconds",float(profile.reaction)+float(i)*.1)
-		driver.set("throttle_limit",float(profile.throttle))
+		driver.call("configure_driver",difficulty,i)
 		rivals.append(enemy)
 		rival_drivers.append(driver)
 		rival_progress.append({"next":1,"lap":1,"armed":true,
@@ -241,7 +234,7 @@ func _reward_summary() -> String:
 	var parts: Array[String]=[]
 	if int(definition.get("race_heat",0))>0:parts.append("WANTED %d / ESCAPE TO COLLECT"%int(definition.race_heat))
 	parts.append("+%d STREET REP"%maxi(5,int(definition.get("underground_rep_reward",0))))
-	parts.append("CIRCUIT PART" if str(definition.get("mode",""))=="circuit" else "SPRINT PART")
+	parts.append(preload("res://scripts/vehicle/activity_loot.gd").preview(definition,"",true))
 	if int(definition.get("reward_cash",0))>0:
 		parts.append(OwnershipModel.dollars(int(definition.reward_cash)))
 	if int(definition.get("reward_player_xp",0))>0:

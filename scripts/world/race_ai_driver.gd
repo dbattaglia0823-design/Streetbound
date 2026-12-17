@@ -17,6 +17,31 @@ var reaction_seconds := 0.55
 var reaction_remaining := 0.0
 var throttle_limit := 0.90
 var cruise_speed_mps := 180.0
+var pace:=1.0
+var anticipation:=.35
+var steering_gain:=2.8
+
+# Start reaction, pedal budget, pace below safe speed, preview seconds.
+const SKILL:={
+	"rookie":[.95,.78,.88,.56], "amateur":[.55,.87,.94,.46],
+	"pro":[.35,.94,.98,.39], "elite":[.20,1.0,1.0,.32]}
+func configure_driver(difficulty:String,slot:int)->void:
+	var skill:Array=SKILL.get(difficulty,SKILL.amateur)
+	reaction_seconds=float(skill[0])+.10*slot
+	throttle_limit=float(skill[1])
+	pace=float(skill[2])
+	anticipation=float(skill[3])
+	steering_gain=2.8
+	# Stable grid personalities: neutral, patient on entry, late turn-in.
+	match slot%3:
+		1:
+			anticipation+=.12
+			pace*=.984
+			steering_gain=2.67
+		2:
+			anticipation-=.05
+			steering_gain=2.93
+
 var last_station_px := 0.0
 var _projection_initialized := false
 var _projection_reset := false
@@ -354,7 +379,7 @@ func _physics_process(dt: float) -> void:
 		return
 	var forward := Vector2.UP.rotated(car.rotation)
 	var heading_error := wrapf(bearing.angle() - forward.angle(), -PI, PI)
-	var steer := clampf(heading_error * 2.8, -1.0, 1.0)
+	var steer := clampf(heading_error * steering_gain, -1.0, 1.0)
 	var desired_speed := _corner_speed(station_px + 4.0 * PPM)
 	# Braking distance is handled by requesting lower speed *before* bends;
 	# the vehicle still must physically slow using its configured brakes.
@@ -366,8 +391,11 @@ func _physics_process(dt: float) -> void:
 		# never a power multiplier or catch-up boost.
 		navigation.call("update_envelope", car)
 		desired_speed = minf(desired_speed, float(navigation.call(
-			"allowed_speed_at", station_px / PPM + maxf(5.0, speed * 0.35))))
-	desired_speed = minf(desired_speed, traffic_speed_cap)
+			"allowed_speed_at", station_px / PPM + maxf(5.0, speed * anticipation))))
+	# Reduce demand during a slide before feeding power back in. The
+	# traffic ceiling always wins, even for the latest braking profile.
+	var recovery:=smoothstep(.13,.45,absf(car.slip_angle))
+	desired_speed = minf(desired_speed*pace*(1.0-.16*recovery), traffic_speed_cap)
 	var throttle_request := throttle_limit * clampf((desired_speed - speed) / 4.0, 0.0, 1.0)
 	var brake_request := clampf((speed - desired_speed) / 7.0, 0.0, 1.0)
 	# Never override the car's position, velocity, RPM, power or physics stats.
