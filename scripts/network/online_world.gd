@@ -68,17 +68,17 @@ var police_panel: PanelContainer
 
 # Optional host sky metadata. No economy clock, event scheduling or
 # local rain RNG on clients. The map still owns the grip baseline.
-const Sky=preload("res://scripts/world/living_world_rules.gd")
-var sky_seconds:=Sky.START
+const NetworkSky=preload("res://scripts/world/living_world_rules.gd")
+var sky_seconds:=NetworkSky.START
 var _sky_light:CanvasModulate
 var _sky_sample:=0.0
 
 static func valid_sky(payload:Variant) -> bool:
-	return payload is Vector2 and payload.is_finite() and payload.x>=0.0 and payload.x<Sky.DAY and payload.y>=0.0 and payload.y<=1.0
+	return payload is Vector2 and payload.is_finite() and payload.x>=0.0 and payload.x<NetworkSky.DAY and payload.y>=0.0 and payload.y<=1.0
 
 func _update_sky(dt:float) -> void:
 	if not world is MorrowCoast:return
-	sky_seconds=fposmod(sky_seconds+dt*Sky.RATE,Sky.DAY)
+	sky_seconds=fposmod(sky_seconds+dt*NetworkSky.RATE,NetworkSky.DAY)
 	_sky_sample-=dt
 	if _sky_sample>0.0:return
 	_sky_sample=.18
@@ -87,7 +87,7 @@ func _update_sky(dt:float) -> void:
 		_sky_light.name="WorldDaylight"
 		world.get_parent().add_child(_sky_light)
 	world.set_meta("sky_seconds",sky_seconds)
-	_sky_light.color=Sky.weather_tint(sky_seconds,(world as MorrowCoast).rain_intensity)
+	_sky_light.color=NetworkSky.weather_tint(sky_seconds,(world as MorrowCoast).rain_intensity)
 
 func _ready() -> void:
 	name = "OnlineWorld"

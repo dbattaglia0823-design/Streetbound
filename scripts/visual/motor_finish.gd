@@ -46,4 +46,3 @@ static func texture() -> GradientTexture2D:
 		glow_texture.gradient=gradient;glow_texture.fill=GradientTexture2D.FILL_RADIAL
 		glow_texture.fill_from=Vector2(.5,.5);glow_texture.fill_to=Vector2(1,.5)
 	return glow_texture
-
