@@ -26,7 +26,7 @@ void fragment(){
 		c+=pearl*body*(facing+.13*stripe)+reflection*glass*(.05+stripe*.23);
 		c+=sky.z*body*vec3(.085,.109,.155);
 		if(sky.w>.01){
-			vec2 cell=pos*.24;
+			vec2 cell=UV/ max(TEXTURE_PIXEL_SIZE,vec2(.00001))*.065;
 			float bead=1.-smoothstep(.03,.19,length(fract(cell)-.5));
 			float mask=fract(52.982*fract(dot(floor(cell),vec2(.06711,.00584))));
 			c+=sky.w*(body+glass)*reflection*(.14*stripe+.25*bead*step(.68,mask));

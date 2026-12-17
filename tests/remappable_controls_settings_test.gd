@@ -182,6 +182,10 @@ func _run() -> void:
 	check("graphics_tab_is_accessible",menu.settings_tab=="graphics" and menu.graphics_page.visible and not menu.controls_page.visible)
 	var saved_graphics: Dictionary={}
 	for key in menu.GRAPHICS_DEFAULTS:saved_graphics[key]=menu.settings_store.get_setting(key)
+	menu._select_graphics_preset(5)
+	check("ultra_enables_2x_aa_and_extra_particles",bool(menu.settings_store.get_setting("edge_aa")) and int(menu.settings_store.get_setting("particles"))==125)
+	menu._select_graphics_preset(2)
+	check("medium_balances_lamp_and_particle_cost",int(menu.settings_store.get_setting("particles"))==65 and int(menu.settings_store.get_setting("lighting"))==65)
 	menu._select_graphics_preset(3)
 	check("performance_preset_changes_only_runtime_options",Engine.max_fps==60 and Engine.physics_ticks_per_second==120 and not main.ground.scenery_shadows and main.ground.get_node("AmbientTraffic").user_density_factor==.75)
 	menu._select_graphics_preset(4)

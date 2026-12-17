@@ -29,6 +29,7 @@ var fog_amount:=0.0
 var _rain:=0.0
 var _rain_clock:=0.0
 var _light_strength:=0.0
+var _speed_glints:=0.0
 var _fog: Polygon2D
 var _fog_material: ShaderMaterial
 
@@ -134,7 +135,10 @@ func _process(delta: float) -> void:
 	if not is_instance_valid(focus_vehicle):return
 	var focus: Vector2=focus_vehicle.global_position
 	var editor: Node=world.get_parent().get_node_or_null("NativeWorldEditor") if is_instance_valid(world) and world.get_parent()!=null else null
-	if focus_vehicle.road_layer<0:Finish.sample_world(12.0,1.0,0.0)
+	if focus_vehicle.road_layer<0:
+		if _speed_glints>0.0:queue_redraw()
+		_speed_glints=0.0
+		Finish.sample_world(12.0,1.0,0.0)
 	if (is_instance_valid(editor) and bool(editor.get("active"))) or focus_vehicle.road_layer<0:
 		_clear_weather()
 		return
@@ -157,6 +161,9 @@ func _process(delta: float) -> void:
 		RenderingServer.global_shader_parameter_set("world_wetness",wetness if Finish.reflections else 0.0)
 		ROAD_MATERIAL.set_shader_parameter("surface_wetness",wetness if Finish.reflections else 0.0)
 		ROAD_MATERIAL.set_shader_parameter("rainfall",_rain)
+	var last_glints:=_speed_glints
+	_speed_glints=smoothstep(42.0,76.0,focus_vehicle.linear_velocity.length()) if Finish.grading else 0.0
+	if _speed_glints>0.0 or last_glints>0.0:queue_redraw()
 	var dry:=focus_vehicle.surface in ["DIRT","SAND","GRAVEL"] and wetness<.04
 	var storm:=smoothstep(.78,.98,_rain)
 	var pulse:=storm*pow(maxf(0.0,cos(_rain_clock*.57+sin(_rain_clock*.31))),180.0) if Finish.grading else 0.0
@@ -209,6 +216,18 @@ func _glint(p: Vector2,angle: float,width: float,length: float,tint: Color) -> v
 
 func _draw() -> void:
 	if not is_instance_valid(focus_vehicle):return
+	if _speed_glints>0.0:
+		var view:=get_viewport_rect()
+		var screen:=get_viewport().get_canvas_transform()
+		var to_ground:=screen.affine_inverse()
+		var travel:=screen.basis_xform(focus_vehicle.linear_velocity).normalized()
+		for i in 16:
+			var t:=fposmod(_rain_clock*1.45+i*.394,1.0)
+			var edge:=(.025+.093*fposmod(i*.347,1.0))*(1 if i%2==0 else -1)
+			var uv:=Vector2(t,edge if edge>0.0 else 1.0+edge)
+			if i%4<2:uv=Vector2(uv.y,uv.x)
+			var start:=uv*view.size
+			draw_line(to_ground*start,to_ground*(start-travel*(45+85*_speed_glints)),Color(.77,.89,1,.14*sin(t*PI)*_speed_glints),1.3,true)
 	for item in reflection_cars:
 		var car: Node2D=item.car
 		if not is_instance_valid(car) or not car.is_visible_in_tree():continue

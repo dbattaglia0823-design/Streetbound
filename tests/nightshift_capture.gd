@@ -89,6 +89,37 @@ func run() -> void:
 	for item in [world,camera,car,police,sky]:item.queue_free()
 	await process_frame
 	await process_frame
+	# Select the same dense architectural block in both Morrow revisions.
+	var district:=MorrowCoast.new()
+	root.add_child(district)
+	var counts:Dictionary={}
+	var hotspot:=Vector2i.ZERO
+	var peak:=0
+	for prop in district.data.props:
+		if str(prop.kind) not in ["building","office","hotel","shop","warehouse","showroom","workshop"]:continue
+		var key:=Vector2i(floori(float(prop.p[0])/90.0),floori(float(prop.p[1])/90.0))
+		counts[key]=int(counts.get(key,0))+1
+		if int(counts[key])>peak:
+			peak=int(counts[key])
+			hotspot=key
+	if peak<1:quit(1);return
+	var survey:=Camera2D.new()
+	survey.position=(Vector2(hotspot)+Vector2(.5,.5))*1800.0
+	survey.zoom=Vector2.ONE*.37
+	root.add_child(survey)
+	survey.make_current()
+	var dusk:=CanvasModulate.new()
+	dusk.name="WorldDaylight"
+	dusk.color=preload("res://scripts/world/living_world_rules.gd").weather_tint(20.5*3600.0,.18)
+	root.add_child(dusk)
+	for frame in 26:
+		district.stream_at(survey.position)
+		await process_frame
+	print("DENSE BLOCK ",survey.position/20.0," buildings=",peak)
+	await capture("dense")
+	for item in [district,survey,dusk]:item.queue_free()
+	await process_frame
+	await process_frame
 	var game:Node=load("res://scenes/main.tscn").instantiate()
 	root.add_child(game)
 	current_scene=game
