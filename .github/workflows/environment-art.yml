@@ -30,7 +30,7 @@ jobs:
         run: |
           blender -b --factory-startup -noaudio -t 4 --python-exit-code 1 --python art-source/environment/build.py -- stage ${{ matrix.group }} > /tmp/build.log 2>&1 || { tail -80 /tmp/build.log; exit 1; }
           tail -6 /tmp/build.log
-          test "$(find stage -name '*.blend' | wc -l)" -eq 6
+          test "$(find stage -name '*.blend' | wc -l)" -eq 7
           /usr/bin/python3 art-source/environment/stage.py stage --preview
       - uses: actions/upload-artifact@v4
         with:

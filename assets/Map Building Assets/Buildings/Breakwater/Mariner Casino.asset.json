@@ -1,0 +1,9 @@
+{
+  "name": "Mariner Casino",
+  "type": "building",
+  "worldSize": [
+    30,
+    25
+  ],
+  "collision": "solid"
+}

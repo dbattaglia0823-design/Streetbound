@@ -111,8 +111,8 @@ def lantern(x,y,z,w,d,n):
 
 
 def building(w,d,key):
-    height = {"office":14,"works":8,"deck":10,"home":4.5}.get(key,5.1)
-    accent = {"diner":"Enamel","dealer":"Teal","works":"Gold","garage":"Enamel",
+    height = {"casino":12,"market":5,"cinema":9,"office":14,"works":8,"deck":10,"home":4.5}.get(key,5.1)
+    accent = {"casino":"Gold","market":"Teal","cinema":"Enamel","diner":"Enamel","dealer":"Teal","works":"Gold","garage":"Enamel",
               "office":"Teal","home":"Ivory","fuel":"Gold","deck":"Teal"}[key]
     z=height
     piece("Plinth",(0,0,.19),(w-.22,d-.22,.38),"Slate")
@@ -171,6 +171,40 @@ def building(w,d,key):
         for y in (-9,0,9):
             lantern(-2,y,z+.25,17,3.7,10)
             air_unit(11,y,z+.24)
+    elif key=="casino":
+        for i in range(3):
+            a=16-3*i
+            piece("Terrace",(0,1,z+.6+i),(a,a,1),"Slate",.14)
+            rim(0,1,z+1.14+i,a,a,.21,.16,"Gold")
+        for i in range(3):
+            r=9-i*.87
+            piece("Oculus",(0,1,z+3.4+.35*i),(r,r,.47),("Gold","Light","Glass")[i],form="round")
+        for j in range(24):
+            a=j*math.tau/24
+            piece("Sunburst",(3.3*math.cos(a),1+3.3*math.sin(a),z+4.38),
+                  (1.5,.11,.08),"Amber",rotation=(0,0,a))
+        for side in (-1,1):
+            for i in range(6):
+                piece("Lantern",(side*12,-7+3*i,z+.8),(1.7,1.7,1.4),"Light" if i%2 else "Teal",.16)
+            air_unit(side*11,10,z+.21)
+    elif key=="cinema":
+        for i in range(3):
+            y=7-i*7
+            piece("Auditorium",(0,y,z+.94),(18,6.4,1.62),"Slate")
+            rim(0,y,z+1.8,18,6.4,.14,.2,"Enamel")
+            for j in range(12):
+                piece("Roof batten",(-8.25+1.5*j,y,z+1.82),(.075,6,.085),"Zinc")
+            air_unit(-7,y,z+1.84)
+        for i in range(2):
+            piece("Marquee lamps",(0,-11+i*.56,z+.48),(19-i*3,.16,.19),"Amber")
+    elif key=="market":
+        for i in range(3):
+            lantern(0,4.6-i*3.3,z+.15,10,2.5,6)
+        for side in (-1,1):
+            air_unit(side*7,4,z+.25)
+            air_unit(side*7,0,z+.25)
+        for j in range(15):
+            piece("Awning",(-7+j,-4,z+.55),(.98,1.27,.22),"Teal" if j%2 else "Ivory")
     elif key=="office":
         piece("Mechanical penthouse",(-3,3,z+1.51),(11,16,2.9),"Slate")
         rim(-3,3,z+3,11,16,.23,.4,"Zinc")
@@ -195,7 +229,7 @@ def building(w,d,key):
     piece("Marquee",(0,cap_y,z+.99),(w*.74,3.3,.45),accent,.14)
     rim(0,cap_y,z+1.25,w*.72,3.08,.095,.09,"Light")
     font=bpy.data.curves.new("Lettering","FONT")
-    font.body={"dealer":"M E R I D I A N","works":"F O U N D R Y   04","office":"E X C H A N G E",
+    font.body={"casino":"MARINER   CASINO","market":"NORTHLINE","cinema":"PIER   NINE","dealer":"M E R I D I A N","works":"F O U N D R Y   04","office":"E X C H A N G E",
                "fuel":"B E A C O N","garage":"S E R V I C E","diner":"S I G N A L"}[key]
     font.align_x=font.align_y="CENTER"
     font.size=min(1.95,w*.083)
@@ -297,5 +331,5 @@ def render(name, spec):
 
 
 for i,(name,spec) in enumerate(KIT.items()):
-    if i%3==int(GROUP):
+    if (i>=18 if GROUP=="night" else i%3==int(GROUP)):
         render(name,spec)

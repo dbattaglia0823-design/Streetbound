@@ -1,0 +1,9 @@
+{
+  "name": "Northline Market",
+  "type": "building",
+  "worldSize": [
+    19,
+    16
+  ],
+  "collision": "solid"
+}

@@ -16,5 +16,8 @@
   "Pedestrian Signal": ["road_prop",1.2,0.74,"signal"],
   "Slatted Bench": ["road_prop",2.2,0.75,"bench"],
   "Bay Laurel": ["oak",7,7,"tree"],
-  "Saltbush": ["bush",3,3,"bush"]
+  "Saltbush": ["bush",3,3,"bush"],
+  "Mariner Casino": ["building",30,25,"casino"],
+  "Northline Market": ["building",19,16,"market"],
+  "Pier Nine Cinema": ["building",24,31,"cinema"]
 }

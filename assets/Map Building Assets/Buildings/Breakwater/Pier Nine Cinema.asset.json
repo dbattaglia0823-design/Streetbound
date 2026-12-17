@@ -1,0 +1,9 @@
+{
+  "name": "Pier Nine Cinema",
+  "type": "building",
+  "worldSize": [
+    24,
+    31
+  ],
+  "collision": "solid"
+}
