@@ -21,7 +21,11 @@ def whole_number(value):
     return None
 
 def loot_fields(data):
-    keys = ("loot_min","loot_max","loot_quality","recommended_grade","class_rule")
+    keys = ("loot_min","loot_max","loot_quality","recommended_grade","class_rule","loot_focus","rotation_enabled")
+    if data.get("loot_focus","auto") not in ("auto","balanced","drag","drift","rally","escape","engine","turbo","transmission","tires","suspension","nitrous"):
+        raise ValueError("Invalid loot focus")
+    if type(data.get("rotation_enabled",True)) is not bool:
+        raise ValueError("Invalid rotation setting")
     if ("loot_min" in data) != ("loot_max" in data):
         raise ValueError("Part bounds must be paired")
     lo,hi,quality=(whole_number(data.get(k,0)) for k in keys[:3])
@@ -157,6 +161,18 @@ def authored_races(doc,width,height):
                     raise ValueError('Invalid multiplayer prize: '+key)
                 entry[key]=amount
         entry.update(loot_fields(race))
+        contest=race.get("competition","standard")
+        if contest not in ("standard","drift","elimination","offroad","rally"):
+            raise ValueError("Invalid competition")
+        if contest=="drift" and race.get("enemy_starts") or contest=="elimination" and not race.get("enemy_starts"):
+            raise ValueError("Drift requires a solo grid, elimination requires rivals")
+        if "competition" in race:entry["competition"]=contest
+        for field,lower,upper in (("drift_from",0,99),("drift_to",1,100),("drift_goal",100,1000000),("cut_seconds",10,300)):
+            if field in race:
+                value=whole_number(race[field])
+                if value is None or not lower<=value<=upper:raise ValueError("Invalid "+field)
+                entry[field]=value
+        if entry.get("drift_from",0)>=entry.get("drift_to",100):raise ValueError("Empty drift zone")
         result.append(entry)
     graph={race['id']:race for race in result}
     for race in result:

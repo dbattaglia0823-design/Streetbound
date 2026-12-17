@@ -1122,6 +1122,8 @@ func record_authored_race(run_id: String,elapsed_seconds: float,awards: Dictiona
 		return {"result":"invalid_or_duplicate"}
 	if not EventRules.valid_event(awards) or not Loot.valid(awards):
 		return {"result":"invalid_event"}
+	if awards.get("competition")=="drift" and drift_points<int(awards.get("drift_goal",500)):
+		return {"result":"target_missed"}
 	if int(awards.get("race_heat",0))>0 and not police_cleared:
 		return {"result":"escape_required"}
 	if event_key.is_empty():event_key="morrow-coast::"+str(awards.get("id","legacy"))
@@ -1210,6 +1212,8 @@ func record_multiplayer_race(session_id: String, race_id: int, place: int,
 			race_id > 1000000000 or elapsed_ms < 1200 or elapsed_ms > 7200000 or \
 			not owns(car_id) or Catalog.find_by_id(car_id).is_empty():
 		return {"result":"invalid"}
+	if race_settings.get("competition")=="drift" and drift_points<int(race_settings.get("drift_goal",500)):
+		return {"result":"target_missed"}
 	var previous_race: int = int(multiplayer_claims.get(session_id,0))
 	if race_id <= previous_race:
 		return {"result":"already_claimed"}

@@ -54,13 +54,16 @@ func career(index:int,plan:String)->void:
 	var w:=Wallet.new(false)
 	var garage:={"type":"garage","id":"marker-home","properties":{"garage_requires_purchase":true,"garage_price":40000,"garage_required_level":6}}
 	var state:={"plan":plan,"index":index,"attempts":360,"success":0,"minutes":0.0,"earned":0,"old_sale":0,"resale":0,"parts":0,"first_s":-1,"garage_s":-1,"second_s":-1,"upgrades":[],"best_s":-1}
+	if plan=="endgame":w.player_xp=Progress.player_threshold(60)
+	if plan=="championship":w.select_series("Street Cup")
+	state.class_seconds={}
 	var cars:=Catalog.all().duplicate()
 	cars.sort_custom(func(a:Dictionary,b:Dictionary)->bool:return a.price_usd<b.price_usd)
 	var scores:Dictionary={}
 	var clock:=0
 	for i in 360:
 		var token:="progress-%d-%d-%d"%[Seed,index,i]
-		var race:=rng.randf()<float({"race":1.0,"courier":0.0}.get(plan,.55))
+		var race:=rng.randf()<float({"race":1.0,"courier":0.0,"drift":1.0,"championship":1.0,"online":1.0}.get(plan,.55))
 		var finish:=rng.randf_range(12,25)
 		var hit:bool=rng.randf()<[1.0,.85,.65][index%3]
 		var tier:=0 if plan in ["race","courier"] else mini(4,w.player_level()/18)
@@ -69,7 +72,12 @@ func career(index:int,plan:String)->void:
 		clock+=roundi(45+finish) if race else int([100,140,165,210,240][tier])
 		if not hit:continue
 		var receipt:Dictionary
-		if race:
+		if plan=="online":
+			receipt=w.record_multiplayer_race("a".repeat(48),i+1,rng.randi_range(1,4),roundi(finish*1000),"circuit",w.active_id,settings)
+		elif plan=="drift":
+			settings.merge({"mode":"sprint","competition":"drift","loot_focus":"drift","reward_cash":800+250*tier,"reward_player_xp":600,"reward_car_xp":400})
+			receipt=w.record_authored_race(token,finish,settings,"qa::drift",false,2000)
+		elif race:
 			receipt=w.record_completed_race(token,finish) if tier==0 else w.record_authored_race(token,finish,settings.merged({"mode":"sprint","reward_cash":600+250*tier,"reward_car_xp":450,"reward_player_xp":620}),"qa::stage"+str(tier))
 		else:receipt=w.record_driving_contract(token,"qa::job-"+kind,kind,settings)
 		check(receipt.result=="completed","career settlement")
@@ -101,7 +109,7 @@ func career(index:int,plan:String)->void:
 			var first:=Parts.resolve_item(found)
 			if not Progress.can_install_rarity(level,first.rarity):continue
 			if state.first_s<0:state.first_s=clock
-			if plan!="optimize":break
+			if plan not in ["optimize","fleet","drift"]:break
 			var row:Array[Dictionary]=[first]
 			for other in w.installed_templates(key):
 				if other.slot!=first.slot:row.append(other)
@@ -113,16 +121,20 @@ func career(index:int,plan:String)->void:
 		if score>start_score:
 			state.upgrades.append(clock)
 			state.best_s=clock
+		var grade:=w.grade_for("current")
+		if not state.class_seconds.has(grade):state.class_seconds[grade]=clock
 		if state.garage_s<0 and w.purchase_garage("test",garage)=="purchased":state.garage_s=clock
 		if state.garage_s>0 and w.bay_level("test",garage)<3:w.improve_bay("test",garage)
-		if w.bay_level("test",garage)==3 and (plan=="collect" or w.owned_count()<2):
+		if w.bay_level("test",garage)==3 and (plan in ["collect","fleet"] or (plan!="optimize" and w.owned_count()<2)):
 			for car in cars:
 				if w.owns(car.id) or not w.can_buy_at_level(car):continue
 				if int(car.price_usd)+10000>w.balance:break
 				if w.purchase(car.id)=="purchased":
 					if state.second_s<0:state.second_s=clock
-					if plan=="collect" and i%2==0:w.equip(car.id)
+					if plan in ["collect","fleet"] and i%2==0:w.equip(car.id)
 					break
+	state.pending=w.inbox.count
+	state.titles=w.tour.titles
 	state.minutes=clock/60.0
 	state.balance=w.balance
 	state.level=w.player_level()
@@ -135,7 +147,7 @@ func career(index:int,plan:String)->void:
 func _initialize()->void:
 	for band in 5:sample(band)
 	for i in 6:
-		for plan in ["race","courier","optimize","sell","collect"]:career(i,plan)
+		for plan in ["race","courier","optimize","sell","collect","fleet","drift","online","championship","endgame","mixed"]:career(i,plan)
 	report.errors=errors
 	print("REDLINE BALANCE ",JSON.stringify(report))
 	print("REDLINE MODEL: ","PASS" if errors.is_empty() else str(errors))

@@ -81,10 +81,11 @@ static func part_roll(session_id: String, race_id: int, car_id: String,
 ## all entries terminal, each finisher once and in chronological order.
 ## This method never decides who won; the host's physical race logic does.
 static func confirmed_finisher(entries: Dictionary, results: Array,
-		peer_id: int) -> Dictionary:
+		peer_id: int,drift:=false) -> Dictionary:
 	if entries.size() < 2 or entries.size() > 4 or not entries.has(peer_id):
 		return {}
 	var finished: Dictionary = {}
+	var last_score:=2147483647
 	var previous_ms := 0
 	var last_id := 0
 	var mine: Dictionary = {}
@@ -94,6 +95,12 @@ static func confirmed_finisher(entries: Dictionary, results: Array,
 		var record: Dictionary = results[i]
 		var id := int(record.get("id",0))
 		var ms := int(record.get("ms",0))
+		if drift:
+			if not entries.has(id):return {}
+			var score:Variant=entries[id].get("score")
+			if not score is int or score<=0 or score>last_score:return {}
+			if score<last_score:previous_ms=0
+			last_score=score
 		if finished.has(id) or not entries.has(id) or \
 				str(entries[id].get("status","")) != "finished" or ms <= 0 or \
 				ms > 7200000 or int(entries[id].get("ms",0)) != ms or \

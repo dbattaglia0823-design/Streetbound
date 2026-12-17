@@ -6,6 +6,7 @@ sys.path.insert(0,str(ROOT/'tools'))
 from authored_races import authored_races, vehicle_ids
 doc=json.loads((ROOT/'.runtime/race-editor-test/source.json').read_text())
 expected=doc['races'][0]
+expected.update(loot_focus="rally",competition="rally",rotation_enabled=False)
 with tempfile.TemporaryDirectory(prefix='streetbound-race-') as tmp:
     work=Path(tmp);shutil.copytree(ROOT/'tools',work/'tools',ignore=shutil.ignore_patterns('__pycache__'))
     # Race validation needs the complete live roster in the isolated builder.

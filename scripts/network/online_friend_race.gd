@@ -62,6 +62,9 @@ var active_gate_radius_m := STREET_GATE_RADIUS_M
 var active_time_limit_ms := TIME_LIMIT_MS
 var active_off_route_limit_m := STREET_OFF_ROUTE_LIMIT_M
 var authored_event := false
+const Contest=preload("res://scripts/world/competition.gd")
+var cut_at_ms:=0
+var next_cut_ms:=0
 var race_guidance: Node2D
 var race_id := 0
 var state := "idle"
@@ -240,7 +243,7 @@ static func legal_step(previous_px: Vector2, current_px: Vector2,
 	var max_step_m := maxf(5.0, velocity_px.length() / PPM * dt * 2.0 + 3.0)
 	return previous_px.distance_to(current_px) / PPM <= max_step_m
 
-static func sorted_finishers(records: Dictionary) -> Array:
+static func sorted_finishers(records: Dictionary,drift:=false) -> Array:
 	var finished: Array = []
 	for id in records:
 		var record: Dictionary = records[id]
@@ -249,6 +252,8 @@ static func sorted_finishers(records: Dictionary) -> Array:
 				"name": str(record.get("name", "Driver")),
 				"ms": int(record.get("ms", 0))})
 	finished.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
+		if drift and records[a.id].get("score",0)!=records[b.id].get("score",0):
+			return records[a.id].get("score",0)>records[b.id].get("score",0)
 		return int(a.ms) < int(b.ms) or \
 			(int(a.ms) == int(b.ms) and int(a.id) < int(b.id)))
 	return finished
@@ -315,7 +320,7 @@ static func authored_event_spec(definition: Dictionary, nav: RefCounted) -> Dict
 	# Online host gates are still planar; do not advertise elevated events until validated.
 	for point in definition.get("points",[]):
 		if ObjectiveLayer.point_layer(point)!=0:return {}
-	if not Rewards.valid_settings(definition):
+	if not Contest.valid(definition) or not Rewards.valid_settings(definition):
 		return {}
 	if nav == null or not str(definition.get("id","")).begins_with("race-"):
 		return {}
@@ -619,11 +624,14 @@ func _host_green() -> void:
 		return
 	state = "running"
 	started_ms = Time.get_ticks_msec()
+	cut_at_ms=started_ms+1000*int(active_reward_settings.get("cut_seconds",30))
+	next_cut_ms=cut_at_ms
 	online_world.local_vehicle.external_input = _host_car_was_external
 	for id in entries:
 		if str(entries[id].get("status", "")) != "staged":
 			continue
 		var car := _car_for(int(id))
+		if _contest()=="drift":entries[id].meter=Contest.new()
 		entries[id]["status"] = "racing"
 		entries[id]["prev_position"] = car.global_position
 		entries[id]["prev_progress"] = 0.0
@@ -659,7 +667,7 @@ func _host_check_done() -> void:
 		if str(entries[id].get("status", "")) not in ["finished", "dnf"]:
 			return
 	state = "results"
-	results = sorted_finishers(entries)
+	results = sorted_finishers(entries,_contest()=="drift")
 	var world_id: String = str(session.world_identity.get("id","unknown"))
 	var world_digest: String = str(session.world_identity.get("sha256","")).substr(0,12)
 	standings = Standings.settle(standings, entries, results, event_kind, race_id,
@@ -679,7 +687,43 @@ func _host_cancel() -> void:
 	results_until_ms = Time.get_ticks_msec() + 6000
 	_publish()
 
+func _contest()->String:
+	return str(active_reward_settings.get("competition","standard"))
+
+func _host_contest(dt:float)->void:
+	var mode:=_contest()
+	if mode not in ["drift","elimination"]:return
+	var nav:=circuit_navigation if event_kind=="circuit" else street_navigation
+	var order:Dictionary={}
+	for id in entries:
+		var row:Dictionary=entries[id]
+		if row.status!="racing":continue
+		var car:=_car_for(id)
+		if not is_instance_valid(car):continue
+		if mode=="drift":
+			var meter:RefCounted=row.meter
+			meter.tick(car,nav,active_reward_settings,int(row.get("lap",1)),dt)
+			row.score=floori(meter.total)
+			row.combo=meter.hud()
+		else:
+			var gates:Array=circuit_gates if event_kind=="circuit" else street_gates
+			var index:=int(row.get("next_gate",0))
+			if index<0 or index>=gates.size():continue
+			var distance:=car.global_position.distance_to(gates[index].position*PPM)
+			order[id]=(int(row.get("lap",1))-1)*gates.size()+index+1.0/(1.0+distance)
+	if mode!="elimination":return
+	var ranking:=Contest.order(order)
+	for i in ranking.size():entries[ranking[i]].combo="P%d / %d"%[i+1,ranking.size()]
+	if ranking.size()<=1:
+		next_cut_ms=0
+	elif Time.get_ticks_msec()>=cut_at_ms:
+		cut_at_ms+=1000*int(active_reward_settings.get("cut_seconds",30))
+		next_cut_ms=cut_at_ms
+		_host_forfeit(ranking.back(),"Eliminated P%d"%ranking.size())
+
 func _host_evaluate(dt: float) -> void:
+	_host_contest(dt)
+	if state!="running":return
 	if event_kind == "circuit":
 		_host_evaluate_circuit(dt)
 		return
@@ -770,6 +814,9 @@ func _host_evaluate_circuit(dt: float) -> void:
 		if elapsed_ms < _minimum_finish_ms():
 			_host_forfeit(int(id), "Impossible circuit lap time")
 			continue
+		if _contest()=="drift" and record.get("score",0)<active_reward_settings.get("drift_goal",500):
+			_host_forfeit(int(id),"Drift target missed")
+			continue
 		var center: Vector2 = circuit_gates[next_gate]["position"]
 		var tangent: Vector2 = circuit_gates[next_gate]["forward"]
 		var moved := current_m - previous_m
@@ -824,6 +871,9 @@ func _host_evaluate_street(dt: float) -> void:
 		var elapsed_ms := now - started_ms
 		if elapsed_ms < _minimum_finish_ms():
 			_host_forfeit(int(id), "Impossible street race finish")
+			continue
+		if _contest()=="drift" and record.get("score",0)<active_reward_settings.get("drift_goal",500):
+			_host_forfeit(int(id),"Drift target missed")
 			continue
 		var center: Vector2 = street_gates[next_gate]["position"]
 		var forward: Vector2 = street_gates[next_gate]["forward"]
@@ -918,6 +968,8 @@ func _public_entries() -> Dictionary:
 			"ready": bool(data.get("ready", false)),
 			"status": str(data.get("status", "waiting")),
 			"ms": int(data.get("ms", 0)),
+			"score":int(data.get("score",0)),
+			"combo":str(data.get("combo","")),
 			"reason": str(data.get("reason", "")),
 			"car_id": str(data.get("car_id", "")),
 			"prev_progress": roundi(float(data.get("prev_progress", 0.0)))}
@@ -936,6 +988,7 @@ func _publish() -> void:
 		"slots": _countdown_slots.duplicate(true) if state == "countdown" else {},
 		"remaining_ms": maxi(0, countdown_deadline - Time.get_ticks_msec())
 			if state == "countdown" else 0,
+		"cut":maxi(0,next_cut_ms-Time.get_ticks_msec()),
 		"status": _status}
 	for id in session.world_ready_peers:
 		if _is_connected(int(id)):
@@ -968,6 +1021,8 @@ func _apply_race_state(payload: Dictionary) -> void:
 	var old_race := race_id
 	race_id = new_race
 	state = next_state
+	var cut:=clampi(int(payload.get("cut",0)),0,300000)
+	next_cut_ms=Time.get_ticks_msec()+cut if cut>0 else 0
 	entries = (payload.get("entries", {}) as Dictionary).duplicate(true)
 	results = (payload.get("results", []) as Array).duplicate(true)
 	if payload.get("standings", {}) is Dictionary:
@@ -1012,7 +1067,7 @@ func _award_own_finish() -> void:
 			not _last_reward_message.begins_with("REWARD SAVE FAILED"):
 		return
 	var personal_id: int = int(session.own_id())
-	var finisher: Dictionary = Rewards.confirmed_finisher(entries,results,personal_id)
+	var finisher: Dictionary = Rewards.confirmed_finisher(entries,results,personal_id,_contest()=="drift")
 	if finisher.is_empty():
 		return # DNF, spectator, or malformed/incomplete official finish set.
 	var game: Node = online_world.get_parent()
@@ -1021,7 +1076,7 @@ func _award_own_finish() -> void:
 		return
 	var receipt: Dictionary = owned.record_multiplayer_race(
 		session.reward_session_id,race_id,int(finisher.place),int(finisher.ms),
-		event_kind,str(finisher.car_id),active_reward_settings)
+		event_kind,str(finisher.car_id),active_reward_settings,int(entries[personal_id].get("score",0)),str(session.world_identity.get("id","unknown")))
 	_last_reward_race_id = race_id
 	match str(receipt.get("result","")):
 		"completed":
@@ -1063,6 +1118,7 @@ func _on_peer_rebound(previous_id: int, new_id: int) -> void:
 	var record: Dictionary = entries[previous_id]
 	entries.erase(previous_id)
 	entries[new_id] = record
+	if state=="results":results=sorted_finishers(entries,_contest()=="drift")
 	if standings.has(previous_id):
 		standings[new_id] = standings[previous_id]
 		standings.erase(previous_id)
@@ -1168,6 +1224,11 @@ func _refresh_ui() -> void:
 				", ".join(listing) + \
 				("\nAll circuit checkpoints required." if event_kind in \
 				["circuit", "street"] else "\nHost validates each finish.")
+			var mine:Dictionary=entries.get(me,{})
+			if _contest()=="drift":
+				status_label.text+="\n%s   /   Target %d"%[mine.get("combo",""),active_reward_settings.get("drift_goal",500)]
+			elif _contest()=="elimination":
+				status_label.text+="\n"+(str(mine.get("reason","Spectating")) if mine.get("status","")!="racing" else str(mine.get("combo",""))+("   /   Cut in %ds"%ceili((next_cut_ms-Time.get_ticks_msec())*.001) if next_cut_ms>0 else "   /   Finish the course"))
 		"results":
 			var lines := []
 			for i in results.size():
@@ -1176,6 +1237,7 @@ func _refresh_ui() -> void:
 				lines.append("%d. %s - %.3fs  +%d pts" % [i + 1,
 					str(finish.get("name", "Driver")),
 					float(finish.get("ms", 0)) / 1000.0, earned])
+				if _contest()=="drift":lines[-1]+=" (%d drift)"%entries[finish.id].get("score",0)
 			for id in entries:
 				if str(entries[id].get("status", "")) == "dnf":
 					lines.append("%s - DNF" % str(entries[id].get("name", "Driver")))

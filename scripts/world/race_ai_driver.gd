@@ -17,6 +17,7 @@ var reaction_seconds := 0.55
 var reaction_remaining := 0.0
 var throttle_limit := 0.90
 var cruise_speed_mps := 180.0
+var cut_pressure:=false
 var pace:=1.0
 var anticipation:=.35
 var steering_gain:=2.8
@@ -402,7 +403,7 @@ func _physics_process(dt: float) -> void:
 	# traffic ceiling always wins, even for the latest braking profile.
 	var recovery:=smoothstep(.13,.45,absf(car.slip_angle))
 	desired_speed = minf(desired_speed*pace*(1.0-.16*recovery), traffic_speed_cap)
-	var throttle_request := throttle_limit * clampf((desired_speed - speed) / 4.0, 0.0, 1.0)
+	var throttle_request := (minf(1.0,throttle_limit+.06) if cut_pressure else throttle_limit) * clampf((desired_speed - speed) / 4.0, 0.0, 1.0)
 	var brake_request := clampf((speed - desired_speed) / 7.0, 0.0, 1.0)
 	# Never override the car's position, velocity, RPM, power or physics stats.
 	car.command = Vector4(throttle_request, brake_request, steer, 0.0)

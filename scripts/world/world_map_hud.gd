@@ -19,6 +19,11 @@ var marker_source: Node
 var atlas_search: LineEdit
 var atlas_category: OptionButton
 var atlas_state: OptionButton
+const Loot=preload("res://scripts/vehicle/activity_loot.gd")
+var atlas_band:=OptionButton.new()
+var atlas_class:=OptionButton.new()
+var atlas_focus:=OptionButton.new()
+var atlas_detail:Label
 var atlas_destinations: VBoxContainer
 var atlas_rows: Array[Dictionary]=[]
 var _atlas_was_open:=false
@@ -226,15 +231,25 @@ func _ready() -> void:
 	sidebar.add_child(atlas_search)
 	atlas_search.text_changed.connect(func(_value: String):_filter_atlas())
 	atlas_category=OptionButton.new()
-	for category in ["All","Races","Contracts","Garages","Services","Travel","Places"]:atlas_category.add_item(category)
+	for category in ["All","Races","Contracts","Garages","Services","Travel","Places","Dealerships","Championships","In rotation"]:atlas_category.add_item(category)
 	sidebar.add_child(atlas_category)
 	atlas_category.item_selected.connect(func(_index: int):_filter_atlas())
 	atlas_state=OptionButton.new()
 	for state in ["All statuses","Available / owned","Locked / for sale","Completed"]:atlas_state.add_item(state)
 	sidebar.add_child(atlas_state)
 	atlas_state.item_selected.connect(func(_index: int):_filter_atlas())
+	var filters:=HBoxContainer.new()
+	sidebar.add_child(filters)
+	for options in [[atlas_band,["Band"]+Loot.NAMES],[atlas_class,["Class"]+Loot.GRADES],[atlas_focus,["Part"]+preload("res://scripts/vehicle/upgrade_parts.gd").SLOTS]]:
+		var field:OptionButton=options[0]
+		field.fit_to_longest_item=false
+		field.custom_minimum_size.x=76
+		field.add_theme_font_size_override("font_size",11)
+		for value in options[1]:field.add_item(value)
+		filters.add_child(field)
+		field.item_selected.connect(func(_index:int):_filter_atlas())
 	var scroll := ScrollContainer.new()
-	scroll.custom_minimum_size=Vector2(236,320)
+	scroll.custom_minimum_size=Vector2(236,250)
 	scroll.horizontal_scroll_mode=ScrollContainer.SCROLL_MODE_DISABLED
 	sidebar.add_child(scroll)
 	atlas_destinations=VBoxContainer.new()
@@ -246,9 +261,10 @@ func _ready() -> void:
 	waypoint_label.max_lines_visible=3
 	clear_waypoint_button=button(sidebar,"Clear waypoint",waypoints.clear_destination)
 	waypoints.changed.connect(_update_waypoint_label)
-	text(sidebar,"MAP DETAILS",14,Color("c9d7b4"))
-	text(sidebar,"Zoom in for actual streets, buildings,\nparking, scenery and terrain.\nGenerated from this game's world.",12)
-	text(sidebar,"G garage   W workshop   F fuel\nR racing   D dealer   M marina\nV viewpoint / landmark",11,Color("bfccb6"))
+	atlas_detail=text(sidebar,"Select a destination for rewards and requirements.",12,Color("c5d0ba"))
+	atlas_detail.custom_minimum_size.x=226
+	atlas_detail.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
+	atlas_detail.max_lines_visible=9
 	var right := VBoxContainer.new()
 	contents.add_child(right)
 	full_view=map_view(right,Vector2(1040,704),false)
@@ -310,6 +326,7 @@ func _refresh_atlas() -> void:
 			if not lock.is_empty():detail+=" | "+lock
 			if not definition.get("points",[]).is_empty():layer=ObjectiveLayer.point_layer(definition.points[0])
 		atlas_rows.append(_atlas_row(title,"Races",state,race.get("start_m"),layer,detail))
+		if race.get("definition") is Dictionary:_activity(race.get("definition"),"race",world_id)
 	# Online authored races are not instantiated as local race controllers.
 	# These are local career/navigation previews, not admission promises.
 	for definition in world.data.get("editor_races",[]):
@@ -318,6 +335,7 @@ func _refresh_atlas() -> void:
 		var lock:=RaceRules.lock_reason(definition,economy,world_id)
 		var state: String="completed" if is_instance_valid(economy) and economy.completed_event_count(RaceRules.event_key(world_id,str(definition.id)))>0 else "locked" if not lock.is_empty() else "available"
 		atlas_rows.append(_atlas_row(str(definition.name),"Races",state,Vector2(float(point.x),float(point.y)),ObjectiveLayer.point_layer(point),"Career preview | $%d | Driver level %d | %s"%[int(definition.get("reward_cash",0)),int(definition.get("required_player_level",1)),lock]))
+		_activity(definition,"race",world_id)
 	var markers: Array=marker_source.get("markers") if is_instance_valid(marker_source) else world.data.get("editor_markers",[])
 	for entry in markers:
 		if not entry is Dictionary:continue
@@ -347,6 +365,8 @@ func _refresh_atlas() -> void:
 				var reward: Dictionary=ContractRules.configured_reward(str(offer.kind),offer)
 				var detail: String="%s | %s | up to %s | Heat %d | %s"%[name,str(offer.get("difficulty","rookie")).capitalize(),VehicleOwnership.dollars(int(reward.get("cash",0))),ContractRules.configured_wanted(str(offer.kind),offer),lock]
 				atlas_rows.append(_atlas_row(str(offer.title),"Contracts",job_state,point,layer,detail))
+				_activity(offer,"job",world_id)
+				if is_instance_valid(economy):atlas_rows[-1].detail+=" · %d clears"%economy.completed_driving_contracts.get(key,0)
 		elif kind=="contract":
 			atlas_rows.append(_atlas_row(name,"Contracts",state,point,layer,str(info.get("contract_kind","courier")).capitalize()))
 		elif kind in ["fuel","dealership","fast_travel","home","custom"]:
@@ -361,7 +381,38 @@ func _refresh_atlas() -> void:
 			if row.category==category and (row.point as Vector2).distance_to(point)<60.0:duplicate=true;break
 		if not duplicate:atlas_rows.append(_atlas_row(str(poi.name),category,"available",point,0,str(poi.category)))
 	atlas_rows.sort_custom(func(a: Dictionary,b: Dictionary)->bool:return str(a.title).naturalnocasecmp_to(str(b.title))<0)
+	var rotation:Array=atlas_rows.filter(func(row):return row.get("rotation",false) and row.state!="locked")
+	if not rotation.is_empty() and is_instance_valid(economy):
+		var turn:=int(economy.workshop.races)+int(economy.workshop.jobs)
+		rotation[turn%rotation.size()].featured=true
 	_filter_atlas()
+
+func _activity(info:Dictionary,group:String,world_id:String)->void:
+	var row:Dictionary=atlas_rows.back()
+	var kind:=str(info.get("kind",info.get("competition","")))
+	var rank:=Loot.band(info,kind)
+	row.band=Loot.NAMES[rank]
+	row.grade=info.get("recommended_grade",["E","D","C","B","A"][rank])
+	row.slots=Loot.favored(Loot.focus(info,kind)) if info.get("loot_max",4)>0 else []
+	row.rotation=info.get("rotation_enabled",true) and info.get("repeatable",true)
+	row.detail+="\n"+Loot.preview(info,kind,group=="race")
+	if not info.has("recommended_grade"):row.detail+=" · Suggested "+row.grade
+	if group=="race":
+		var points:Array=info.get("points",[])
+		var meters:=0.0
+		for i in range(1,points.size()+int(info.get("mode")=="circuit")):
+			var a:Dictionary=points[i-1]
+			var b:Dictionary=points[i%points.size()]
+			meters+=Vector2(a.x,a.y).distance_to(Vector2(b.x,b.y))
+		row.detail+="\n~%d s at 20 m/s · %d XP"%[ceili(meters*info.get("laps",1)/20),info.get("reward_player_xp",0)]
+		if is_instance_valid(economy):
+			var key:=RaceRules.event_key(world_id,str(info.id))
+			row.detail+=" · %d clears"%economy.completed_event_count(key)
+			if economy.workshop.records.has(key):row.detail+=" · PB %.2fs"%(economy.workshop.records[key]*.001)
+	else:row.detail+=" · Level %d"%info.get("required_player_level",1)
+	if is_instance_valid(economy) and economy.tour.active in VehicleOwnership.Series.TEMPLATES:
+		var title:String=economy.tour.active
+		row.series=VehicleOwnership.Series.next_step(economy.tour,title) in [group,kind] and rank>=VehicleOwnership.Series.TEMPLATES[title].get("rank",0)
 
 func _filter_atlas() -> void:
 	if not is_instance_valid(atlas_destinations) or not is_instance_valid(full_view):return
@@ -372,7 +423,16 @@ func _filter_atlas() -> void:
 	var status: String=["","available","locked","completed"][atlas_state.selected]
 	var filtered: Array[Dictionary]=[]
 	for row in atlas_rows:
-		if category!="All" and row.category!=category:continue
+		if category=="Dealerships":
+			if row.category!="Services" or "dealer" not in str(row.detail).to_lower():continue
+		elif category=="Championships":
+			if not row.get("series",false):continue
+		elif category=="In rotation":
+			if not row.get("featured",false):continue
+		elif category!="All" and row.category!=category:continue
+		if atlas_band.selected>0 and row.get("band")!=atlas_band.get_item_text(atlas_band.selected):continue
+		if atlas_class.selected>0 and row.get("grade")!=atlas_class.get_item_text(atlas_class.selected):continue
+		if atlas_focus.selected>0 and atlas_focus.get_item_text(atlas_focus.selected) not in row.get("slots",[]):continue
 		if not status.is_empty() and row.state!=status:continue
 		if not query.is_empty() and query not in (str(row.title)+" "+str(row.detail)).to_lower():continue
 		filtered.append(row)
@@ -392,6 +452,7 @@ func _select_atlas_entry(entry: Dictionary) -> void:
 	waypoints.set_destination(entry.point,str(entry.title),int(entry.layer))
 	full_view.focus_on(entry.point,full_view.fit_scale*5)
 	waypoint_label.tooltip_text=str(entry.detail)
+	atlas_detail.text=str(entry.state).capitalize()+" · "+str(entry.detail)
 
 func _update_waypoint_label() -> void:
 	if not is_instance_valid(waypoint_label):return

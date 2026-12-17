@@ -1,0 +1,115 @@
+extends SceneTree
+const Wallet=preload("res://scripts/vehicle/vehicle_ownership.gd")
+const Loot=preload("res://scripts/vehicle/activity_loot.gd")
+const Parts=preload("res://scripts/vehicle/upgrade_parts.gd")
+var failed:=false
+class TestSession extends Node:
+	var hosting:=false
+
+func check(ok:bool,label:String)->void:
+	print("PASS " if ok else "FAIL ",label)
+	failed=failed or not ok
+
+func _initialize()->void:
+	if OS.get_environment("STREETBOUND_WORKSHOP_TEST")!="isolated" or FileAccess.file_exists(Wallet.SAVE_PATH):
+		quit(1)
+		return
+	var meter:=preload("res://scripts/world/competition.gd").new()
+	for i in 120:meter.sample(i*.15,20,30,true,false,1.0/120)
+	var first:=meter.total
+	for i in 120:meter.sample(18+i*.15,20,-30,true,false,1.0/120)
+	print("DRIFT ",first," ",meter.hud())
+	check(first>0 and meter.total>2*first and meter.transitions==1,"controlled transition")
+	var score:=meter.total
+	for i in 120:meter.sample(36.0,0,50,true,false,1.0/120)
+	for i in 120:meter.sample(36+i*.15,20,45,false,false,1.0/120)
+	for i in 120:meter.sample(54+i*.15,20,30,true,i==0,1.0/120)
+	check(meter.total==score and meter.chain==0,"stationary, off-route and collision suppression")
+	check(meter.order({1:2.0,2:3.0,3:1.0})==[2,1,3],"cut by progress")
+	var grid:={1:{"status":"finished","score":800,"ms":12000,"car_id":"audi-rs3"},2:{"status":"finished","score":920,"ms":14000,"car_id":"audi-rs3"}}
+	var results:=preload("res://scripts/network/online_friend_race.gd").sorted_finishers(grid,true)
+	var rewards=preload("res://scripts/network/online_race_rewards.gd")
+	check(results[0].id==2 and rewards.confirmed_finisher(grid,results,2,true).get("place")==1 and rewards.confirmed_finisher(grid,results,2).is_empty(),"score order differs from time order")
+	var race_node:=preload("res://scripts/network/online_friend_race.gd").new()
+	var host:=VehicleController2D.new()
+	var guest:=VehicleController2D.new()
+	var session_probe:=TestSession.new()
+	race_node.session=session_probe
+	race_node.online_world={"local_vehicle":host,"peer_cars":{2:guest}}
+	race_node.event_kind="street"
+	race_node.active_reward_settings={"competition":"elimination","cut_seconds":20}
+	race_node.state="running"
+	race_node.street_gates.append({"position":Vector2(100,0)})
+	race_node.entries={1:{"status":"racing"},2:{"status":"racing"}}
+	host.position=Vector2(200,0)
+	race_node._host_contest(.01)
+	check(race_node.entries[2].status=="dnf" and race_node.entries[1].status=="racing","host cuts trailing driver at deadline")
+	var nav:=preload("res://scripts/world/race_navigation.gd").new()
+	nav.setup(PackedVector2Array([Vector2.ZERO,Vector2(100,0)]))
+	race_node.street_navigation=nav
+	race_node.active_reward_settings={"competition":"drift","drift_from":10,"drift_to":80}
+	race_node.entries[1].meter=preload("res://scripts/world/competition.gd").new()
+	host.rotation=deg_to_rad(60)
+	host.linear_velocity=Vector2(400,0)
+	for frame in 12:
+		host.position.x+=3
+		race_node._host_contest(1.0/120)
+	check(race_node.entries[1].score>0 and race_node._public_entries()[1].score==race_node.entries[1].score,"host projects vehicle slip onto scoring zone and replicates score")
+	race_node.free()
+	host.free()
+	guest.free()
+	session_probe.free()
+	var w:=Wallet.new()
+	check(w.select_series("Street Cup"),"begin series")
+	w.car_xp[w.active_id]=90000
+	for i in 2756:
+		var item:=Parts.make_item("engine-street-legendary","up-%d"%(i+1),"overdrive")
+		if i<2500:w.upgrade_inventory.append(item)
+		else:w.reserve.append(item)
+	w.next_part_uid=2757
+	var race:={"loot_min":4,"loot_max":4,"loot_focus":"drift"}
+	var session:="c".repeat(48)
+	for i in 9:
+		var receipt:=w.record_multiplayer_race(session,i+1,1,35000,"circuit",w.active_id,race)
+		check(receipt.get("parts",[]).size()==4,"full inventory finish %d"%(i+1))
+	w=Wallet.new()
+	check(w.tour.titles==3 and w.tour.victories==9 and w.tour.parts==36,"three titles from nine finishes across reload")
+	check(w.inbox.count==36 and w.inbox.pages.size()==2,"bounded pages across reload")
+	if w.inbox.pages.size()!=2:
+		quit(1)
+		return
+	var key:String=w.inbox.pages.find_key(32)
+	var rows:=w.inbox.read_page(key)
+	if rows.size()!=32:
+		printerr("Page decode failed")
+		quit(1)
+		return
+	var ids:=[rows[0].uid,rows[1].uid]
+	check(w.claim_pending(key,ids)=="make_space","no silent overflow")
+	check(w.sell_spares(["up-3","up-4","up-5"])=="sold","sell only selected spares")
+	var stale:=Wallet.new()
+	check(w.claim_pending(key,ids)=="claimed" and w.claim_pending(key,ids)=="stale","claim exact batch once")
+	check(not stale.save(),"stale writer cannot restore claimed copies")
+	w=Wallet.new()
+	check(w.inbox.count==34 and w.reserve[-1]==rows[1] and w.reserve[-2]==rows[0],"exact rolls and serials in reserve")
+	check(w.record_multiplayer_race(session,9,1,35000,"circuit",w.active_id,race).result=="already_claimed","reconnect rejects replay")
+	check(w.install_part(w.active_id,"up-1")=="installed" and w.save_build("Street")=="saved","save owned preset")
+	check(w.unequip_part(w.active_id,"engine")=="removed","return to stock")
+	w=Wallet.new()
+	check(w.apply_build("Street")=="installed" and w.equipped_uid(w.active_id,"engine")=="up-1" and w.sale_quote(["up-1"])==0,"reapply and protect equipped")
+	w.unequip_part(w.active_id,"engine")
+	w.sell_spares(["up-1"])
+	check(w.apply_build("Street")=="unknown_part","no recreation of sold item")
+	check(not Loot.valid({"loot_focus":"free"}) and Loot.valid(race),"validate focus")
+	for focus in ["balanced","drag","drift","rally","escape"]:
+		var hits:=0
+		var counts:Dictionary={}
+		for i in 2000:
+			var raw:=Loot.item(i%5,0,"focus-%d"%i,"up-1","",focus)
+			var part:=Parts.get_part(raw.template)
+			counts[part.slot]=int(counts.get(part.slot,0))+1
+			if part.slot in Loot.favored(focus):hits+=1
+		print("FOCUS ",focus," ",JSON.stringify(counts))
+		check(counts.size()==6 and (focus=="balanced" or hits>1000),"weighted, non-exclusive "+focus)
+	print("OVERDRIVE: ","FAIL" if failed else "PASS")
+	quit(1 if failed else 0)

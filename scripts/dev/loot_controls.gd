@@ -1,5 +1,10 @@
 extends VBoxContainer
 const Loot=preload("res://scripts/vehicle/activity_loot.gd")
+var focus_choice:=OptionButton.new()
+const Competition=preload("res://scripts/world/competition.gd")
+var competition:=OptionButton.new()
+var fields:Dictionary={}
+var rotation_toggle:=CheckBox.new()
 var policy:=OptionButton.new()
 var quality:=OptionButton.new()
 var grade:=OptionButton.new()
@@ -13,11 +18,29 @@ var race:=false
 func setup(for_race:bool,read:Callable)->void:
 	context=read
 	race=for_race
+	if race:
+		for caption in ["Standard race","Drift · solo grid","Elimination · AI grid","Rally","Off-road"]:competition.add_item(caption)
+		competition.item_selected.connect(refresh)
+		add_child(competition)
+		for key in Competition.FIELDS:
+			var field:=SpinBox.new()
+			field.prefix={"drift_from":"From %","drift_to":"To %","drift_goal":"Target","cut_seconds":"Cut every (s)"}[key]
+			field.min_value=Competition.FIELDS[key][0]
+			field.max_value=Competition.FIELDS[key][1]
+			fields[key]=field
+			add_child(field)
+			field.value_changed.connect(refresh)
+	else:competition.free()
 	for pair in [[policy,["Automatic parts","Parts off","Set quantity"]],[quality,["Standard quality","Quality −1 tier","Quality +1 tier"]],[grade,["Any class","E","D","C","B","A","S"]],[mode,["Recommend only","Require stock class","Require tuned class"]]]:
 		var option:OptionButton=pair[0]
 		for caption in pair[1]:option.add_item(caption)
 		option.item_selected.connect(refresh)
 		add_child(option)
+	for choice in Loot.FOCUS:focus_choice.add_item("Focus · "+str(choice).capitalize())
+	focus_choice.item_selected.connect(refresh)
+	add_child(focus_choice)
+	rotation_toggle.text="Include in rotation"
+	add_child(rotation_toggle)
 	var row:=HBoxContainer.new()
 	add_child(row)
 	for box in [low,high]:
@@ -32,6 +55,11 @@ func setup(for_race:bool,read:Callable)->void:
 	add_child(output)
 
 func restore(e:Dictionary)->void:
+	if race:
+		competition.select(maxi(0,Competition.TYPES.find(e.get("competition","standard"))))
+		for key in fields:fields[key].set_value_no_signal(e.get(key,{"drift_from":0,"drift_to":100,"drift_goal":500,"cut_seconds":30}[key]))
+	rotation_toggle.button_pressed=e.get("rotation_enabled",true)
+	focus_choice.select(maxi(0,Loot.FOCUS.find(e.get("loot_focus","auto"))))
 	policy.select(0 if not e.has("loot_max") else 1 if int(e.loot_max)==0 else 2)
 	low.max_value=4
 	low.set_value_no_signal(int(e.get("loot_min",0)))
@@ -43,6 +71,17 @@ func restore(e:Dictionary)->void:
 
 func write(e:Dictionary)->void:
 	for field in ["loot_min","loot_max","loot_quality","recommended_grade","class_rule"]:e.erase(field)
+	if race:
+		e.erase("competition")
+		if competition.selected>0:e.competition=Competition.TYPES[competition.selected]
+		for key in fields:
+			e.erase(key)
+			fields[key].visible=competition.selected==(2 if key=="cut_seconds" else 1)
+			if fields[key].visible:e[key]=int(fields[key].value)
+	e.erase("rotation_enabled")
+	if not rotation_toggle.button_pressed:e.rotation_enabled=false
+	e.erase("loot_focus")
+	if focus_choice.selected>0:e.loot_focus=Loot.FOCUS[focus_choice.selected]
 	if policy.selected!=0:
 		e.loot_max=0 if policy.selected==1 else int(high.value)
 		e.loot_min=mini(e.loot_max,int(low.value))

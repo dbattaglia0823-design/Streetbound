@@ -57,12 +57,12 @@ jobs:
           STREETBOUND_WORKSHOP_TEST: isolated
         run: |
           set -eo pipefail
-          for suite in workshop_test redline_test redline_drive redline_dynamics redline_balance workshop_sim workshop_capture; do
+          for suite in overdrive_test workshop_test redline_test redline_drive redline_dynamics redline_balance workshop_sim workshop_capture; do
             export XDG_DATA_HOME="$(mktemp -d)"
             runner=(--headless)
             if [[ "$suite" == workshop_capture ]]; then runner=(--fixed-fps 30); fi
             timeout 360s xvfb-run -a ./Godot_v4.6.3-stable_linux.x86_64 --path . --audio-driver Dummy "${runner[@]}" --script "res://tests/$suite.gd" 2>&1 | tee "/tmp/$suite.log"
-            grep -Eq '^(WORKSHOP( BALANCE)?(: PASS| VIEWS PASS)|REDLINE (RULES|MODEL|TRACK|DYNAMICS): PASS)$' "/tmp/$suite.log"
+            grep -Eq '^(OVERDRIVE: PASS|WORKSHOP( BALANCE)?(: PASS| VIEWS PASS)|REDLINE (RULES|MODEL|TRACK|DYNAMICS): PASS)$' "/tmp/$suite.log"
             if grep -E 'SCRIPT ERROR:|SHADER ERROR:|^ERROR:|^FAIL ' "/tmp/$suite.log"; then exit 1; fi
           done
       - name: Measure the selected playable map with a vehicle, HUD, traffic and wet throttle

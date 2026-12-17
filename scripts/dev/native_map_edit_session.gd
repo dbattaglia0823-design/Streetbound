@@ -568,7 +568,7 @@ func save_race(points_m: Array[Vector2],settings: Dictionary,identity: String=""
 	var prior: Dictionary=race_at_id(identity) if not identity.is_empty() else {}
 	var race: Dictionary=prior.duplicate(true)
 	if settings.get("_update_loot",false):
-		for key in ["class_rule","recommended_grade","loot_quality","loot_min","loot_max"]:race.erase(key)
+		for key in ["rotation_enabled","competition","cut_seconds","drift_from","drift_to","drift_goal","loot_focus","class_rule","recommended_grade","loot_quality","loot_min","loot_max"]:race.erase(key)
 	race.merge(settings,true)
 	race.erase("_update_loot")
 	var generated_layer: int=int(settings.get("objective_layer",0))

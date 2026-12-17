@@ -22,6 +22,9 @@ static func valid_rewards_and_opponents(race: Dictionary) -> bool:
 	return OnlineRewards.valid_settings(race)
 static func valid(race: Dictionary,width: float,height: float) -> bool:
 	if not str(race.get("id","")).begins_with("race-") or str(race.get("name","")).strip_edges().is_empty() or str(race.get("name","")).length()>80:return false
+	if not preload("res://scripts/world/competition.gd").valid(race):return false
+	if race.get("competition","")=="drift" and not race.get("enemy_starts",[]).is_empty():return false
+	if race.get("competition","")=="elimination" and race.get("enemy_starts",[]).is_empty():return false
 	if race.get("mode","") not in ["sprint","circuit"]:return false
 	var kind: String=str(race.get("race_kind",""))
 	if not kind.is_empty():

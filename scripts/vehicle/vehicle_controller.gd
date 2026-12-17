@@ -184,6 +184,7 @@ func garage_footprint_clear() -> bool:
 var _local_steer_intent := 0.0
 const MANUAL_STEER_DEADZONE := 0.02
 var command := Vector4.ZERO # throttle, brake, steer, handbrake; AI/test seam
+var last_contact_frame:=-10
 var _traffic_impact_id := -1
 var _traffic_impact_cooldown := 0.0
 ## Set by the driving-only damage service; one means an undamaged engine.
@@ -1304,6 +1305,7 @@ func step_vehicle(dt: float, controls: Vector4) -> void:
 	var allowed_motion := _elevation_motion(desired_motion)
 	var launch_from := global_position
 	var collision := move_and_collide(allowed_motion)
+	if collision:last_contact_frame=Engine.get_physics_frames()
 	if allowed_motion != desired_motion and collision == null:
 		_clear_arcade_drift()
 		_clear_awd_power_slide()

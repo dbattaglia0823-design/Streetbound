@@ -15,6 +15,10 @@ const RivalDriver=preload("res://scripts/world/race_ai_driver.gd")
 const Catalog=preload("res://scripts/vehicle/player_vehicle_catalog.gd")
 const OwnershipModel=preload("res://scripts/vehicle/vehicle_ownership.gd")
 const EventRules=preload("res://scripts/world/authored_event_rules.gd")
+const Competition=preload("res://scripts/world/competition.gd")
+var drift:=Competition.new()
+var next_cut:=0.0
+var elimination_line:=""
 var definition: Dictionary={}
 var world: Node2D
 var player: VehicleController2D
@@ -60,6 +64,7 @@ func _ready() -> void:
 	var kind: String=str(definition.get("race_kind","circuit" if definition.mode=="circuit" else ("time_trial" if definition.get("enemy_starts",[]).is_empty() else "point_to_point")))
 	var type_label: String=str({"circuit":"Circuit","point_to_point":"Point to Point","time_trial":"Time Trial"}.get(kind,"Street Race"))
 	if int(definition.get("race_heat",0))>0:type_label="Underground "+type_label
+	if definition.has("competition"):type_label=str(definition.competition).capitalize()
 	race_type=type_label+(" · SOLO" if definition.get("enemy_starts",[]).is_empty() else " · %d AI Rivals"%definition.enemy_starts.size())
 	for p in definition.points:checkpoints.append(Vector2(p.x,p.y))
 	start_m=checkpoints[0];finish_m=start_m if definition.mode=="circuit" else checkpoints[-1]
@@ -125,6 +130,9 @@ func start_race() -> bool:
 	_stage_grade(player,Grid.player_slot(definition))
 	_grid_start_m=player.global_position/PPM
 	_run_id="authored-%s-%s-%d"%[str(definition.id),str(economy.active_id) if is_instance_valid(economy) else "guest",Time.get_ticks_usec()]
+	drift=Competition.new()
+	next_cut=float(definition.get("cut_seconds",30))
+	elimination_line=""
 	state="countdown";countdown=3;elapsed=0;next_checkpoint=1;lap=1;result="";_gate_armed=true
 	_previous_m=player.global_position/PPM;player.add_to_group("race_participant");_refresh();return true
 
@@ -203,7 +211,7 @@ func _update_rivals() -> void:
 		var car: VehicleController2D=rivals[i]
 		if not is_instance_valid(car):continue
 		var progress: Dictionary=rival_progress[i]
-		if float(progress.finished)>=0:continue
+		if progress.get("out",false) or float(progress.finished)>=0:continue
 		var at:=car.global_position/Grid.PPM
 		var previous: Vector2=progress.previous
 		var step:=at.distance_to(previous)
@@ -248,7 +256,7 @@ func _reward_summary() -> String:
 func _award_finish() -> String:
 	if not is_instance_valid(economy):return "REWARDS UNAVAILABLE"
 	var awarded: Dictionary=economy.record_authored_race(_run_id,elapsed,definition,
-		EventRules.event_key(world_id,str(definition.id)),int(definition.get("race_heat",0))==0 or (is_instance_valid(police) and int(police.get("wanted_level"))==0 and float(police.get("bust_timer"))<=0.0))
+		EventRules.event_key(world_id,str(definition.id)),int(definition.get("race_heat",0))==0 or (is_instance_valid(police) and int(police.get("wanted_level"))==0 and float(police.get("bust_timer"))<=0.0),floori(drift.total))
 	if str(awarded.get("result",""))!="completed":
 		return "REWARDS NOT SAVED: "+str(awarded.get("result","unknown"))
 	var prefix: String="FIRST WIN  " if bool(awarded.get("first_win",false)) else "REWARDS  "
@@ -267,6 +275,9 @@ func _won_course() -> bool:
 	return true
 
 func _complete_course() -> void:
+	if definition.get("competition","")=="drift" and drift.total<definition.get("drift_goal",500):
+		_finish("DRIFT   %d / %d   TARGET MISSED"%[floori(drift.total),definition.get("drift_goal",500)])
+		return
 	if int(definition.get("race_heat",0))>0 and _won_course() and is_instance_valid(police) and int(police.get("wanted_level"))>0:
 		awaiting_escape=true
 		escape_remaining=float(definition.get("escape_time_limit",90))
@@ -276,6 +287,7 @@ func _complete_course() -> void:
 	_finish(_finish_message())
 
 func _finish_message() -> String:
+	if definition.get("competition","")=="drift":return "DRIFT   %d POINTS   /   %.2fs\n%s"%[floori(drift.total),elapsed,_award_finish()]
 	if rivals.is_empty():
 		return "%s / %.2f SECONDS\nTIME TRIAL COMPLETE / %s"%[race_title,elapsed,_award_finish()]
 	var fastest:=INF
@@ -366,6 +378,8 @@ func _physics_process(dt: float) -> void:
 	elif state=="running":
 		elapsed+=dt
 		_update_rivals()
+		if definition.get("competition","")=="drift":drift.tick(player,navigation,definition,lap,dt)
+		if definition.get("competition","")=="elimination" and not _eliminate():return
 		var gate: Vector2=checkpoints[next_checkpoint]
 		var radius:=float(definition.get("checkpoint_radius",16))
 		var step:=at.distance_to(_previous_m)
@@ -403,6 +417,11 @@ func _refresh() -> void:
 		"idle":message="%s / %s\n%s"%[race_title,race_type,"LOCKED: "+restriction if not restriction.is_empty() else "[ F ] START" if nearby and can_stage() else "SLOW TO 15 MPH / FACE ROUTE" if not StartArea.can_stage_at_speed(player.linear_velocity.length()) else "ENTER START CIRCLE / FACE ROUTE"]
 		"countdown":message="%s\nSTART IN %d"%[race_title,maxi(1,ceili(countdown))]
 		"running":message="%s / %.2fs\nLAP %d/%d · NEXT %s · %d AI · Pause to quit"%[race_title,elapsed,lap,int(definition.get("laps",1)),"FINISH" if next_checkpoint==0 or (definition.mode=="sprint" and next_checkpoint==checkpoints.size()-1) else "CHECKPOINT %d"%next_checkpoint,rivals.size()]
+	if state=="running" and definition.get("competition","")=="drift":
+		var key:=EventRules.event_key(world_id,str(definition.id))+"@"+staged_car_id
+		var best:=int(economy.tour.drift.get(key,0)) if is_instance_valid(economy) else 0
+		message=drift.hud()+"\nTarget %d   /   PB %d   /   Gate %d"%[definition.get("drift_goal",500),best,next_checkpoint]
+	if state=="running" and definition.get("competition","")=="elimination":message=elimination_line+"\n"+message.get_slice("\n",1)
 	status_strip.set_status(state,nearby,message)
 func _draw() -> void:
 	if not available:return
@@ -418,3 +437,39 @@ func _draw() -> void:
 func _unhandled_input(event: InputEvent) -> void:
 	if event.is_action_pressed("interact") and not event.is_echo() and can_stage():
 		if start_race():get_viewport().set_input_as_handled()
+
+func _rank_at(car:VehicleController2D,gate:int,round_number:int)->float:
+	var index:=gate if gate>0 else checkpoints.size()
+	return (round_number-1)*checkpoints.size()+index+1.0/(1.0+car.global_position.distance_to(checkpoints[gate]*PPM))
+
+func _eliminate()->bool:
+	var progress:={0:_rank_at(player,next_checkpoint,lap)}
+	for i in rival_progress.size():
+		var row:Dictionary=rival_progress[i]
+		if row.get("out",false):continue
+		if row.finished>=0:
+			_finish("ELIMINATION   /   RIVAL FINISHED FIRST")
+			return false
+		progress[i+1]=_rank_at(rivals[i],row.next,row.lap)
+	var order:=Competition.order(progress)
+	if order.size()==1:
+		elimination_line="LAST CAR   /   Finish the course"
+		return true
+	var last:=int(order.back())
+	elimination_line="P%d / %d   ·   Cut in %ds"%[order.find(0)+1,order.size(),ceili(next_cut-elapsed)]
+	for i in rival_drivers.size():
+		if is_instance_valid(rival_drivers[i]):rival_drivers[i].set("cut_pressure",i+1==last and next_cut-elapsed<6)
+	if elapsed<next_cut:return true
+	next_cut+=float(definition.get("cut_seconds",30))
+	if last==0:
+		_finish("ELIMINATED   /   P%d"%order.size())
+		return false
+	rival_progress[last-1].out=true
+	rival_drivers[last-1].call("stop")
+	var car:VehicleController2D=rivals[last-1]
+	car.collision_mask=0
+	car.collision_layer=0
+	car.set_physics_process(false)
+	rival_drivers[last-1].set_physics_process(false)
+	car.hide()
+	return true
