@@ -432,10 +432,9 @@ func _show_garage() -> void:
 	floor_rect.size=Vector2(707,284)
 	floor_rect.mouse_filter=Control.MOUSE_FILTER_IGNORE
 	bay.add_child(floor_rect)
-	for i in range(1,7):
-		var seam:=ColorRect.new()
-		seam.color=Color("#262c31");seam.position=Vector2(12+i*100,42);seam.size=Vector2(2,284)
-		seam.mouse_filter=Control.MOUSE_FILTER_IGNORE;bay.add_child(seam)
+	var deck:=ShaderMaterial.new()
+	deck.shader=preload("res://scripts/visual/service_bay.gdshader")
+	floor_rect.material=deck
 	for side in [0,1]:
 		var stripe:=ColorRect.new()
 		stripe.color=Color("#d6aa51");stripe.position=Vector2(218+side*294,58);stripe.size=Vector2(4,252)
@@ -447,11 +446,22 @@ func _show_garage() -> void:
 	_label(bay,"BayNumber","SERVICE BAY  /  01",Rect2(20,5,690,35),16,LIME)
 	var preview:=TextureRect.new()
 	preview.name="WorkshopVehicle"
+	preview.material=preload("res://scripts/visual/motor_finish.gd").enamel(true)
+	preview.texture_filter=CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 	preview.position=Vector2(230,49);preview.size=Vector2(270,270)
 	preview.expand_mode=TextureRect.EXPAND_IGNORE_SIZE
 	preview.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	preview.texture=car_image.texture
 	preview.mouse_filter=Control.MOUSE_FILTER_IGNORE
+	var shadow:=TextureRect.new()
+	shadow.texture=preview.texture
+	shadow.position=preview.position+Vector2(5,7)
+	shadow.size=preview.size
+	shadow.expand_mode=preview.expand_mode
+	shadow.stretch_mode=preview.stretch_mode
+	shadow.modulate=Color(0,0,0,.41)
+	shadow.mouse_filter=Control.MOUSE_FILTER_IGNORE
+	bay.add_child(shadow)
 	bay.add_child(preview)
 	_label(content,"WorkshopCar",car_name.text+"   /   "+car_power.text,Rect2(27,481,444,35),19,WHITE)
 	var spawn_selected: bool=not marker.is_empty() and str(economy.preferred_garages.get(_garage_world_id(),""))==str(marker.id)
