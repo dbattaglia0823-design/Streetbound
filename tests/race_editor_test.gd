@@ -90,6 +90,20 @@ func run() -> void:
 	var definition_script=load("res://scripts/world/authored_race_definition.gd")
 	check("full_catalog_pool_validates",definition_script.valid_rewards_and_opponents({"opponent_pool":form.selected_pool}))
 	form._clear_pool()
+	form.pool_class.select(3)
+	form._refresh_pool()
+	form._select_visible_pool()
+	form.entry_class.select(2)
+	form._add_eligible_class()
+	form._add_eligible_class()
+	var same_class:bool=form.selected_pool.size()>0 and form.selected_pool.size()<128 and form.selected_pool.size()==form._career_car_ids.size()
+	for model in form.selected_pool:
+		if not form._career_car_ids.has(model) or form._grade(form.Catalog.find_by_id(model))!="C":same_class=false
+	check("class_shortcut_matches_ai_pool_and_never_duplicates_models",same_class)
+	form._career_car_ids.clear()
+	form.career_require_cars.deselect_all()
+	form.pool_class.select(0)
+	form._clear_pool()
 	for index in form.pool_brand.item_count:
 		if form.pool_brand.get_item_text(index)=="Audi":form.pool_brand.select(index);break
 	form._refresh_pool()

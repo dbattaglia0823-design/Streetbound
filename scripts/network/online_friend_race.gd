@@ -465,6 +465,10 @@ func _car_for(id: int) -> VehicleController2D:
 		return online_world.local_vehicle as VehicleController2D
 	return online_world.peer_cars.get(id) as VehicleController2D
 
+func _eligible_model(id:int,key:String) -> bool:
+	var models:Array=race_events.get(key,{}).get("grid",{}).get("required_vehicle_ids",[])
+	return models.is_empty() or models.has(str(session.players.get(id,{}).get("car_id","")))
+
 func _near_start(car: VehicleController2D) -> bool:
 	return is_instance_valid(car) and not car.garage_ghost and \
 		car.global_position.distance_to(start_m * PPM) <= active_stage_radius_m * PPM and \
@@ -505,7 +509,7 @@ func _host_offer() -> void:
 			state not in ["idle", "results", "aborted"]:
 		return
 	var chosen := _nearest_available_event(_car_for(1))
-	if chosen.is_empty() or not _configure_event(chosen) or \
+	if chosen.is_empty() or not _eligible_model(1,chosen) or not _configure_event(chosen) or \
 			not _near_start(_car_for(1)):
 		return
 	race_id += 1
@@ -520,7 +524,7 @@ func _host_offer() -> void:
 
 func _host_set_ready(id: int, ready: bool) -> void:
 	if state != "lobby" or not _is_connected(id) or \
-			(ready and not _near_start(_car_for(id))):
+			(ready and (not _eligible_model(id,event_id) or not _near_start(_car_for(id)))):
 		return
 	if ready:
 		if not entries.has(id) and entries.size() >= session.MAX_PLAYERS:
@@ -558,7 +562,7 @@ func _host_start() -> void:
 		return
 	for id in entries:
 		if not bool(entries[id].get("ready", false)) or \
-				not _is_connected(int(id)) or not _near_start(_car_for(int(id))):
+				not _eligible_model(int(id),event_id) or not _is_connected(int(id)) or not _near_start(_car_for(int(id))):
 			_status = "All racers must be parked at the event start, ready, and connected."
 			_publish()
 			return
@@ -1117,6 +1121,11 @@ func _refresh_ui() -> void:
 	cancel_button.text = "CANCEL" if session.hosting else "FORFEIT"
 	var header := "%s / %d-%d FRIENDS" % [
 		_event_title(nearby_event), 2, session.MAX_PLAYERS]
+	if state in ["idle","lobby"] and not _eligible_model(me,nearby_event):
+		host_button.disabled=true
+		ready_button.disabled=true
+		status_label.text=header+"\nThis event requires a different vehicle model."
+		return
 	match state:
 		"idle":
 			status_label.text = header + \

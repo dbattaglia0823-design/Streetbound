@@ -59,6 +59,29 @@ var online_car_xp: SpinBox
 var online_part_chance: SpinBox
 var online_preview: Label
 var pool_search: LineEdit
+const RoadParts=preload("res://scripts/vehicle/upgrade_parts.gd")
+var pool_class:OptionButton
+var entry_class:OptionButton
+var stock_grades:Dictionary={}
+
+func _grade(entry:Dictionary) -> String:
+	var id:=str(entry.id)
+	if not stock_grades.has(id):
+		stock_grades[id]=RoadParts.rating(Catalog.make_configuration(entry))["class"]
+	return str(stock_grades[id])
+
+func _add_eligible_class() -> void:
+	var chosen:=entry_class.get_item_text(entry_class.selected)
+	var ids:=_career_car_ids.duplicate()
+	for entry in Catalog.all():
+		if _grade(entry)==chosen and not ids.has(str(entry.id)):ids.append(str(entry.id))
+	if ids.size()>128:
+		dialog_message.text="Select at most 128 eligible models. Clear the list to allow every car."
+		return
+	_career_car_ids.assign(ids)
+	for i in career_require_cars.item_count:
+		if ids.has(career_require_cars.get_item_metadata(i)):career_require_cars.select(i,false)
+
 var pool_brand: OptionButton
 var pool_sort: OptionButton
 var pool_selected_only: CheckBox
@@ -474,7 +497,14 @@ func _build_dialog(e) -> void:
 		if not brand.is_empty() and not brands.has(brand):brands.append(brand)
 	brands.sort()
 	for brand in brands:pool_brand.add_item(brand)
-	enemies.add_child(pool_brand)
+	var filters:=HBoxContainer.new()
+	enemies.add_child(filters)
+	pool_brand.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+	filters.add_child(pool_brand)
+	pool_class=OptionButton.new()
+	filters.add_child(pool_class)
+	for grade in ["All classes","E","D","C","B","A","S"]:pool_class.add_item(grade)
+	pool_class.item_selected.connect(func(_index:int):_refresh_pool())
 	pool_brand.item_selected.connect(func(_index: int):_refresh_pool())
 	pool_sort=OptionButton.new()
 	for caption in ["Name A–Z","Name Z–A","Power: high to low","Weight: low to high","Price: low to high","Price: high to low"]:pool_sort.add_item(caption)
@@ -521,6 +551,15 @@ func _build_dialog(e) -> void:
 		elif not chosen:_career_race_ids.erase(id))
 	locks.add_child(career_prerequisites)
 	_form_label(locks,"ELIGIBLE PLAYER VEHICLES (none = all owned cars)")
+	var shortcuts:=HBoxContainer.new()
+	locks.add_child(shortcuts)
+	entry_class=OptionButton.new()
+	shortcuts.add_child(entry_class)
+	for grade in ["E","D","C","B","A","S"]:entry_class.add_item(grade)
+	e._btn("Add stock class",shortcuts,_add_eligible_class)
+	e._btn("Clear",shortcuts,func():
+		_career_car_ids.clear()
+		career_require_cars.deselect_all())
 	career_require_cars=ItemList.new()
 	career_require_cars.select_mode=ItemList.SELECT_MULTI
 	career_require_cars.custom_minimum_size.y=150
@@ -593,6 +632,7 @@ func _update_dialog_type() -> void:
 	pool_summary.text="Solo time trial — no enemy cars" if solo else ("%d eligible models  /  %d AI per race"%[selected_pool.size(),int(dialog_opponents.value)] if not selected_pool.is_empty() else "Empty pool — opponents copy player car")
 	pool_search.editable=not solo
 	pool_brand.disabled=solo
+	pool_class.disabled=solo
 	pool_sort.disabled=solo
 	pool_selected_only.disabled=solo
 	for action in pool_actions.get_children():action.disabled=solo
@@ -680,7 +720,7 @@ func open_for(e,id: String) -> void:
 		if _career_race_ids.has(str(other.id)):career_prerequisites.select(index,false)
 	career_require_cars.clear()
 	for car in Catalog.all():
-		career_require_cars.add_item(str(car.get("display_name",car.id)))
+		career_require_cars.add_item(str(car.get("display_name",car.id))+"   ["+_grade(car)+"]")
 		var index:=career_require_cars.item_count-1
 		career_require_cars.set_item_metadata(index,str(car.id))
 		if _career_car_ids.has(str(car.id)):career_require_cars.select(index,false)
@@ -688,6 +728,7 @@ func open_for(e,id: String) -> void:
 	for vehicle_id in race.get("opponent_pool",[]):
 		selected_pool.append(str(vehicle_id))
 	pool_brand.select(0)
+	pool_class.select(0)
 	pool_sort.select(0)
 	pool_selected_only.set_pressed_no_signal(false)
 	pool_search.clear()
@@ -711,7 +752,9 @@ func _refresh_pool() -> void:
 		var label_text:=str(vehicle.get("display_name",id))
 		if not query.is_empty() and not (label_text+" "+id).to_lower().contains(query):
 			continue
-		pool_list.add_item(label_text)
+		var grade:=_grade(vehicle)
+		if pool_class.selected>0 and grade!=pool_class.get_item_text(pool_class.selected):continue
+		pool_list.add_item(label_text+"   ["+grade+"]" if pool_class.selected>0 else label_text)
 		var index:=pool_list.item_count-1
 		pool_list.set_item_metadata(index,id)
 		if selected_pool.has(id):pool_list.select(index,false)
@@ -758,6 +801,9 @@ func _save_dialog(e) -> void:
 	var race: Dictionary=e.authoring.race_at_id(dialog_race_id)
 	if race.is_empty():
 		dialog_message.text="Race no longer exists. Select another race."
+		return
+	if _career_car_ids.size()>128:
+		dialog_message.text="Select at most 128 eligible models. Clear the list to allow every car."
 		return
 	var kind:=str(dialog_type.get_selected_metadata())
 	if kind=="circuit" and race.points.size()<3:
