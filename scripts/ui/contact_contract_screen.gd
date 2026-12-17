@@ -413,6 +413,8 @@ func _select_job(index: int) -> void:
 		int(rewards.get("player_xp", 0)),
 		int(rewards.get("car_xp", 0)),
 		int(rewards.get("underground_rep", 0))]
+	payout_label.tooltip_text=preload("res://scripts/vehicle/activity_loot.gd").preview(offer,kind)
+	description_label.text+="\n"+payout_label.tooltip_text
 	timing_label.text = "TIME LIMIT: %dm %02ds   /   POLICE HEAT: %d / 5" % [
 		int(time_seconds) / 60, int(time_seconds) % 60, wanted]
 	if RobberySession.supports(offer):

@@ -46,7 +46,7 @@ func _initialize() -> void:
 	check(w.first_activity("escapes","2",2) and not w.first_activity("escapes","2",2) and not w.first_activity("escapes","x",5),"first clean escape once per heat")
 	var token:="qa-workshop-contract-"
 	for i in 64:
-		if posmod(((token+str(i))+"|parts").hash(),100)<25:
+		if not Wallet.Loot.draw(Wallet.Loot.settings({},"courier"),token+str(i),0).is_empty():
 			token+=str(i)
 			break
 	var reward:=w.record_driving_contract(token,"test::delivery","courier")
@@ -56,15 +56,16 @@ func _initialize() -> void:
 	check(r.workshop==w.workshop and r.balance==snapshot and r.upgrade_inventory==w.upgrade_inventory and r.installed_templates(r.active_id)==[previous],"restart preserves IDs, rolls, flags and services")
 	check(r.record_driving_contract(token,"test::delivery","courier").result=="invalid_or_duplicate" and r.balance==snapshot,"restart blocks duplicate job")
 	check(bad.record_driving_contract(token,"test::delivery","courier").result=="save_failed" and bad.upgrade_inventory.size()==2 and bad.workshop.jobs==0 and bad.driving_contract_claims.is_empty(),"failed job saves nothing")
-	check(Parts.valid_lobby([id]) and not Parts.valid_lobby([id,id]) and not Parts.valid_lobby(["engine-street-legendary"]) and not Parts.valid_lobby([{"engine_power_kw":6000}]) and not Parts.valid_lobby(["bm-chassis-heavy"]),"online whitelist blocks stat injection")
+	var row:=["up-7",id,1,82]
+	check(Parts.valid_lobby([row]) and not Parts.valid_lobby([row,row]) and not Parts.valid_lobby([["up-1",id,3,7]]) and not Parts.valid_lobby([{"engine_power_kw":6000}]) and not Parts.valid_lobby([["up-1",id,1,-1]]) and not Parts.valid_lobby([["up-1","bm-chassis-heavy",2,8]]) and not Parts.valid_lobby([["up-1",id,0,5]]),"online tuple constraints")
 	var c:=Catalog.make_configuration(Catalog.find_by_id(Wallet.STARTER_ID))
 	var score:=Parts.rating(c)
 	c.max_health_points+=250
 	c.cargo_capacity_kg+=100
 	check(Parts.rating(c)==score,"cargo and armor do not raise road class")
-	var spec:=Parts.lobby_ids(r.installed_templates(r.active_id))
+	var spec:=r.lobby_items(r.active_id)
 	Parts.apply_to_config(c,Parts.spec_parts(spec))
-	check(spec==[id] and Parts.rating(c).score>score.score,"lobby spec changes actual dyno")
+	check(spec==[row] and Parts.spec_parts(spec)==[previous] and Parts.rating(c).score>score.score,"lobby spec changes actual dyno")
 	var future:=ConfigFile.new()
 	future.set_value("workshop","version",2)
 	future.set_value("workshop","future_field","preserve")

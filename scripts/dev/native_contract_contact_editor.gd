@@ -70,6 +70,13 @@ func _choice(parent: Node, title: String, values: Array) -> OptionButton:
 	parent.add_child(selection)
 	return selection
 
+var loot_ui:=preload("res://scripts/dev/loot_controls.gd").new()
+
+func _loot_details()->Dictionary:
+	var base:Dictionary=offers[selected_index].duplicate() if selected_index>=0 and selected_index<offers.size() else {}
+	base.merge({"kind":_value(type_input),"difficulty":_value(difficulty_input),"wanted_level":int(wanted_input.value),"required_player_level":int(level_input.value)},true)
+	return base
+
 func build(parent: Node) -> void:
 	fields=VBoxContainer.new()
 	parent.add_child(fields)
@@ -186,6 +193,11 @@ func build(parent: Node) -> void:
 	level_input=_number(jobs,"Required driver level",1,100,1)
 	required_rep_input=_number(jobs,"Required underground reputation",0,100000,0)
 	required_race_input=_choice(jobs,"Required race victory",[])
+	_caption(jobs,"PART DROPS & RECOMMENDED CLASS")
+	jobs.add_child(loot_ui)
+	loot_ui.setup(false,_loot_details)
+	for field in [level_input,wanted_input]:field.value_changed.connect(loot_ui.refresh)
+	for field in [type_input,difficulty_input]:field.item_selected.connect(loot_ui.refresh)
 	status=Label.new()
 	status.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
 	status.text="Place a drop-off marker first, then create your contract."
@@ -193,6 +205,7 @@ func build(parent: Node) -> void:
 	_show_selected_controls(false)
 
 func _show_selected_controls(enabled: bool) -> void:
+	loot_ui.visible=enabled
 	for element in [title_input,job_description_input,type_input,difficulty_input,dropoff_input,target_input,
 			repeat_input,arrival_radius_input,robbery_wait_input,cash_input,player_xp_input,car_xp_input,rep_input,
 			wanted_input,duration_input,level_input,required_rep_input,required_race_input]:
@@ -301,6 +314,7 @@ func _load_selected() -> void:
 	extra_targets.visible=target_input.visible
 	extra_target_label.visible=target_input.visible
 	robbery_wait_input.visible=kind=="robbery"
+	loot_ui.restore(offer)
 	status.text="Job ID: "+str(offer.get("id",""))+" — stable for saved career progress."
 
 func _commit_selected() -> void:
@@ -342,6 +356,7 @@ func _commit_selected() -> void:
 	var required_race:=_value(required_race_input)
 	if required_race.is_empty():offer.erase("required_race_id")
 	else:offer.required_race_id=required_race
+	loot_ui.write(offer)
 	offers[selected_index]=offer
 
 func _change_job(index: int) -> void:

@@ -567,7 +567,10 @@ func save_race(points_m: Array[Vector2],settings: Dictionary,identity: String=""
 	# someone adjusts the route, name, laps or grid in the compact sidebar.
 	var prior: Dictionary=race_at_id(identity) if not identity.is_empty() else {}
 	var race: Dictionary=prior.duplicate(true)
+	if settings.get("_update_loot",false):
+		for key in ["class_rule","recommended_grade","loot_quality","loot_min","loot_max"]:race.erase(key)
 	race.merge(settings,true)
+	race.erase("_update_loot")
 	var generated_layer: int=int(settings.get("objective_layer",0))
 	race.erase("objective_layer")
 	var generated_layers: Array=settings.get("objective_layers",[])

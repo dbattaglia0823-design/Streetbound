@@ -189,13 +189,14 @@ static func get_part(template_id: String) -> Dictionary:
 # A v1 item always consumes the original RNG sequence, including its finish.
 const ROLL_VERSION := 2
 const MIN_QUALITY := [.80,.82,.84,.86,.88]
+const BUNDLE_VALUES:=[125,250,500,950,1800]
 const SALE_VALUES := [600,1500,3500,8000,18000]
 const DROP_CDF := [57.0,84.0,95.0,99.3]
 const SOURCES := ["race","street","drag","circuit","sprint","courier","getaway","smuggling","robbery","market","tour","escape"]
 
 static func value(part:Dictionary) -> int:
 	var tier:=RARITIES.find(str(part.get("rarity","")))
-	return SALE_VALUES[tier] if tier>=0 and not is_black_market(part) else 0
+	return (BUNDLE_VALUES[tier] if part.get("bundle",false) else SALE_VALUES[tier]) if tier>=0 and not is_black_market(part) else 0
 
 static func stamp(item:Dictionary,source:String,level:int) -> void:
 	item["source"]=source if source in SOURCES else "race"
@@ -235,6 +236,7 @@ static func normalize_item(raw: Dictionary) -> Dictionary:
 	var item := {"uid":str(raw.get("uid","")),"template":str(raw.get("template",""))}
 	if typeof(raw.get("locked",false))==TYPE_BOOL and bool(raw.get("locked",false)):
 		item["locked"] = true
+	if raw.get("bundle") is bool and raw.bundle:item.bundle=true
 	if raw.get("favorite") is bool and raw.favorite:item["favorite"]=true
 	if raw.get("source") is String and raw.source in SOURCES:
 		item["source"]=raw.source
@@ -255,7 +257,7 @@ static func resolve_item(raw: Dictionary) -> Dictionary:
 		return {}
 	part["item_uid"] = str(item.uid)
 	part["locked"] = bool(item.get("locked",false))
-	for key in ["source","earned_level","acquired","favorite"]:
+	for key in ["source","earned_level","acquired","favorite","bundle"]:
 		if item.has(key):part[key]=item[key]
 	if not item.has("roll_seed"):
 		return part
@@ -513,29 +515,29 @@ static func reward_template(race_id: String, car_level: int,
 	eligible.sort_custom(func(a: Dictionary,b: Dictionary)->bool: return str(a.id)<str(b.id))
 	return eligible[rng.randi_range(0,eligible.size()-1)]
 
-# The connected lobby offers the same spec-class templates to every peer.
-# No received rarity, seed, economic state or numeric modifier affects physics.
-static func lobby_ids(installed:Array[Dictionary]) -> Array:
-	var ids:Array=[]
-	for part in installed:
-		if is_black_market(part):continue
-		var id:=str(part.id).rsplit("-",true,1)[0]+"-common"
-		if all().has(id):ids.append(id)
-	ids.sort()
-	return ids
-
-static func valid_lobby(ids:Array) -> bool:
-	if ids.size()>SLOTS.size():return false
-	var seen:Dictionary={}
-	for id in ids:
-		if not id is String or id.length()>64 or not all().has(id):return false
-		var part:Dictionary=all()[id]
-		if part.rarity!="Common" or part.slot not in SLOTS or seen.has(part.slot):return false
-		seen[part.slot]=true
+# Private lobbies validate provenance shape and rebuild from their own catalog.
+# No remotely supplied stat, cash, rank or XP is used. Ownership is local.
+static func valid_lobby(items:Array)->bool:
+	if items.size()>all_slots().size():return false
+	var slots:Dictionary={}
+	var names:Dictionary={}
+	for item in items:
+		if not item is Array or item.size()!=4:return false
+		if not item[0] is String or not item[1] is String or not item[2] is int or not item[3] is int:return false
+		var uid:=str(item[0])
+		var id:=str(item[1])
+		if uid.length()>22 or not uid.begins_with("up-") or int(uid.substr(3))<=0 or "up-"+str(int(uid.substr(3)))!=uid or names.has(uid):return false
+		if id.length()>64 or item[2] not in [0,1,ROLL_VERSION] or item[3]<0 or item[3]>MAX_ROLL_SEED:return false
+		var template:=get_part(id)
+		if template.is_empty() or slots.has(template.slot):return false
+		if (item[2]==0 and item[3]!=0) or (is_black_market(template) and item[2]!=0):return false
+		slots[template.slot]=true
+		names[uid]=true
 	return true
 
-static func spec_parts(ids:Array) -> Array[Dictionary]:
+static func spec_parts(items:Array)->Array[Dictionary]:
 	var parts:Array[Dictionary]=[]
-	if valid_lobby(ids):
-		for id in ids:parts.append(get_part(id))
+	if valid_lobby(items):
+		for row in items:
+			parts.append(resolve_item({"uid":row[0],"template":row[1],"roll_version":row[2],"roll_seed":row[3]}))
 	return parts

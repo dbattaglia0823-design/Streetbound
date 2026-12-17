@@ -71,7 +71,7 @@ func _run() -> void:
 	if role=="guest":
 		var loan:=preload("res://scripts/vehicle/vehicle_ownership.gd").new(false)
 		loan.car_xp[loan.active_id]=100000
-		loan.upgrade_inventory.append({"uid":"up-1","template":"engine-street-rare"})
+		loan.upgrade_inventory.append({"uid":"up-1","template":"engine-street-rare","roll_version":2,"roll_seed":7519})
 		check("guest_owns_tuned_copy",loan.install_part(loan.active_id,"up-1")=="installed")
 		loan.workshop.paint[loan.active_id]=1
 		session.set_local_car(loan.active_id,loan)
@@ -88,11 +88,11 @@ func _run() -> void:
 			if peer_ready:
 				var identity:int=session.world_ready_peers.keys()[0]
 				var received:Dictionary=session.players[identity]
-				check("guest_build_normalized_by_host",received.get("spec",[])==["engine-street-common"] and received.get("paint",0)==1)
+				check("guest_roll_reconstructed_by_host",received.get("spec",[])==[["up-1","engine-street-rare",2,7519]] and received.get("paint",0)==1)
 				var peer:VehicleController2D=world.peer_cars[identity]
 				const catalog=preload("res://scripts/vehicle/player_vehicle_catalog.gd")
 				var expected:=catalog.make_configuration(catalog.find_by_id(received.car_id))
-				UpgradeParts.apply_to_config(expected,UpgradeParts.spec_parts(["engine-street-common"]))
+				UpgradeParts.apply_to_config(expected,UpgradeParts.spec_parts([["up-1","engine-street-rare",2,7519]]))
 				check("host_simulates_confirmed_tune",is_equal_approx(peer.config.engine_power_kw,expected.engine_power_kw))
 				# Deliberately move off the noon default. The client must learn
 				# both values through the authoritative snapshot stream.

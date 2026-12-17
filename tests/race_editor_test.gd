@@ -131,8 +131,14 @@ func run() -> void:
 			form._pool_selected(i,true);acura_found=true;break
 	check("race_pool_search_keeps_selection_across_filters",audi_found and acura_found and form.selected_pool.size()==2)
 	var history_before: int=e.authoring.history.size()
+	form.loot_ui.policy.select(2)
+	form.loot_ui.high.value=3
+	form.loot_ui.low.value=1
+	form.loot_ui.grade.select(3)
+	form.loot_ui.mode.select(2)
 	form._save_dialog(e)
 	var configured: Dictionary=e.authoring.race_at_id(id)
+	check("custom_parts_and_class_rule_saved",configured.get("loot_min")==1 and configured.get("loot_max")==3 and configured.get("class_rule")=="current" and configured.get("recommended_grade")=="C")
 	var saved_ok: bool=e.authoring.history.size()==history_before+1 and configured.enemy_starts.size()==3 and \
 		configured.get("opponent_pool",[]).has("audi-rs3") and configured.get("opponent_pool",[]).has("acura-integra") and \
 		int(configured.get("reward_cash",0))==12500 and int(configured.get("reward_player_xp",0))==275 and int(configured.get("reward_car_xp",0))==150 and \

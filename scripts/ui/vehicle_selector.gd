@@ -370,10 +370,7 @@ func _choose(entry: Dictionary) -> void:
 
 func _apply_build(id:String) -> void:
 	preload("res://scripts/visual/motor_finish.gd").coat(player,inventory.paint_index(id))
-	if is_instance_valid(online_session) and online_session.active:
-		const spec=preload("res://scripts/vehicle/upgrade_parts.gd")
-		spec.apply_to_config(player.config,spec.spec_parts(spec.lobby_ids(inventory.installed_templates(id))))
-	else:inventory.apply_car_upgrades(player.config,id)
+	inventory.apply_car_upgrades(player.config,id)
 
 func restore_selection() -> void:
 	# Restore the catalog model first, then reapply legitimate owned upgrades.

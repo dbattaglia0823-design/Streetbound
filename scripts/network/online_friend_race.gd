@@ -466,8 +466,20 @@ func _car_for(id: int) -> VehicleController2D:
 	return online_world.peer_cars.get(id) as VehicleController2D
 
 func _eligible_model(id:int,key:String) -> bool:
-	var models:Array=race_events.get(key,{}).get("grid",{}).get("required_vehicle_ids",[])
-	return models.is_empty() or models.has(str(session.players.get(id,{}).get("car_id","")))
+	var event:Dictionary=race_events.get(key,{}).get("grid",{})
+	var models:Array=event.get("required_vehicle_ids",[])
+	var model:=str(session.players.get(id,{}).get("car_id",""))
+	if not models.is_empty() and not models.has(model):return false
+	var mode:=str(event.get("class_rule","none"))
+	if mode=="none":return true
+	var car:=_car_for(id)
+	if not is_instance_valid(car):return false
+	var grade:=str(event.get("recommended_grade",""))
+	if mode=="current":return preload("res://scripts/vehicle/upgrade_parts.gd").rating(car.config)["class"]==grade
+	const Cars=preload("res://scripts/vehicle/player_vehicle_catalog.gd")
+	var entry:=Cars.find_by_id(model)
+	if entry.is_empty():return false
+	return preload("res://scripts/vehicle/upgrade_parts.gd").rating(Cars.make_configuration(entry))["class"]==grade
 
 func _near_start(car: VehicleController2D) -> bool:
 	return is_instance_valid(car) and not car.garage_ghost and \
@@ -1080,10 +1092,10 @@ func _reward_preview(key: String) -> String:
 	var top: Dictionary = Rewards.payouts(kind,1,rules)
 	if top.is_empty():
 		return ""
-	return "1st: %s / %d DRIVER XP / %d CAR XP / %d%% PART" % [
+	return "1st: %s / %d DRIVER XP / %d CAR XP / %s" % [
 		VehicleOwnership.dollars(int(top.get("cash",0))),
 		int(top.get("player_xp",0)),int(top.get("car_xp",0)),
-		Rewards.part_chance(1,rules)]
+		preload("res://scripts/vehicle/activity_loot.gd").preview(rules,kind,true,Rewards.part_chance(1,rules) if rules.get("multiplayer_reward_custom",false) else -1)]
 
 func _session_standings_line() -> String:
 	var ranked: Array = Standings.ranked(standings)

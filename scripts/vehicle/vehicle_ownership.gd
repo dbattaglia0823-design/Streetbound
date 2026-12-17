@@ -42,7 +42,11 @@ var persist_enabled := true
 var _save_blocked:=false
 var developer_mode := false
 # Additive section. Missing keys in a pre-Workshop save leave stock visuals and services.
-var workshop:Dictionary={"paint":{},"bays":{},"records":{},"visits":{},"escapes":{},"races":0,"jobs":0,"sales":0}
+var workshop:Dictionary={"paint":{},"bays":{},"records":{},"visits":{},"escapes":{},"races":0,"jobs":0,"sales":0,"misses":0,"training":0}
+const Loot=preload("res://scripts/vehicle/activity_loot.gd")
+const RESERVE_SIZE:=256
+var reserve:Array[Dictionary]=[]
+signal parts_received(items:Array,held:int,unclaimed:int)
 signal career_notice(message:String)
 const PAINTS:=["Original","Glacier","Corsa","Jade","Solar","Iris","Copper","Midnight"]
 const PAINT_LEVELS:=[1,1,2,4,7,12,18,25]
@@ -205,6 +209,20 @@ func _init(enable_persistence: bool = true) -> void:
 		_load_upgrades(file)
 		_load_garages(file)
 		_load_workshop(file)
+		workshop.misses=mini(Loot.MAX_MISSES,workshop.misses)
+		var pending:Variant=file.get_value("workshop","reserve",[])
+		var known:Dictionary={}
+		for item in upgrade_inventory:known[item.uid]=true
+		if pending is Array:
+			for raw in pending:
+				if not raw is Dictionary or reserve.size()>=RESERVE_SIZE:continue
+				var part:=Parts.normalize_item(raw)
+				var uid:=str(part.uid)
+				if known.has(uid) or not uid.begins_with("up-") or not uid.substr(3).is_valid_int() or not Parts.all().has(part.template):continue
+				known[uid]=true
+				reserve.append(part)
+				next_part_uid=maxi(next_part_uid,int(uid.substr(3))+1)
+		_refill()
 		return
 	# Migration: previously all cars could be selected anywhere. Retain the
 	# last driven car for existing players without granting every model.
@@ -437,6 +455,18 @@ func equipped_by(uid: String) -> String:
 	return ""
 
 
+func lobby_items(car_id:String)->Array:
+	var items:Array=[]
+	for slot in Parts.all_slots():
+		var raw:=get_upgrade_item(equipped_uid(car_id,slot))
+		if not raw.is_empty():items.append([raw.uid,raw.template,int(raw.get("roll_version",0)),int(raw.get("roll_seed",0))])
+	return items
+
+func grade_for(mode:String)->String:
+	var cfg:=Catalog.make_configuration(Catalog.find_by_id(active_id))
+	if mode=="current":apply_car_upgrades(cfg,active_id)
+	return str(Parts.rating(cfg)["class"])
+
 func installed_templates(car_id: String) -> Array[Dictionary]:
 	var result: Array[Dictionary] = []
 	if not owns(car_id):
@@ -529,7 +559,7 @@ func duplicate_sale_price(uid: String) -> int:
 			copies+=1
 	if copies<2:
 		return 0
-	return Parts.value(part)
+	return Parts.value(Parts.resolve_item(item))
 
 
 func toggle_favorite(uid:String) -> bool:
@@ -564,7 +594,7 @@ func sale_quote(ids:Array) -> int:
 			keep[item.template]=true
 			continue
 		if item.get("locked",false) or item.get("favorite",false) or equipped.has(item.uid):return 0
-		var price:=Parts.value(Parts.get_part(str(item.template)))
+		var price:=Parts.value(Parts.resolve_item(item))
 		if price<=0:return 0
 		amount+=price
 		sold[item.template]=true
@@ -585,7 +615,10 @@ func sell_spares(ids:Array) -> String:
 		if not selected.has(item.uid):upgrade_inventory.append(item)
 	balance+=price
 	workshop.sales+=ids.size()
+	var old_reserve:=reserve.duplicate()
+	_refill()
 	if not save():
+		reserve=old_reserve
 		upgrade_inventory=previous
 		workshop.sales-=ids.size()
 		balance-=price
@@ -659,19 +692,43 @@ func unequip_part(car_id: String, slot: String) -> String:
 	return "removed"
 
 
-func _award_part_for_race(race_id: String, car_level_after: int, event_type: String = "", source:String="") -> Dictionary:
-	if upgrade_inventory.size() >= 2500:
-		return {}
-	var part := Parts.reward_template(race_id,car_level_after,event_type)
-	if part.is_empty():
-		return {}
-	var uid := "up-%d" % next_part_uid
-	next_part_uid += 1
-	var item := Parts.make_item(str(part.id),uid,race_id)
-	Parts.stamp(item,source if not source.is_empty() else event_type,car_level_after)
-	upgrade_inventory.append(item)
-	return Parts.resolve_item(item)
+func _refill()->void:
+	while upgrade_inventory.size()<2500 and not reserve.is_empty():
+		upgrade_inventory.append(reserve.pop_front())
 
+func _bundle(token:String,rule:Dictionary,level:int,family:String,source:String,bonus:float=0.0)->Dictionary:
+	var old:=int(workshop.misses)
+	var batch:={"prior":old,"held":reserve.size(),"items":[],"excess":0,"first":{}}
+	if rule.chance==0:return batch
+	var tiers:=Loot.draw(rule,token,old,bonus)
+	for i in tiers.size():
+		if upgrade_inventory.size()>=2500 and reserve.size()>=RESERVE_SIZE:
+			batch.excess+=1
+			continue
+		# The first beginner copy is always usable at the first car unlock.
+		var tier:=0 if rule.rank==0 and next_part_uid==1 else int(tiers[i])
+		var raw:=Loot.item(tier,rule.quality,token+"/"+str(i),"up-%d"%next_part_uid,family)
+		if raw.is_empty():continue
+		next_part_uid+=1
+		Parts.stamp(raw,source,level)
+		raw.bundle=true
+		if upgrade_inventory.size()<2500:upgrade_inventory.append(raw)
+		else:reserve.append(raw)
+		batch.items.append(Parts.resolve_item(raw))
+	if not batch.items.is_empty():
+		batch.first=batch.items[0]
+		workshop.misses=0
+	elif rule.rank<2 and rule.chance>0:
+		workshop.misses=mini(Loot.MAX_MISSES,old+1)
+	return batch
+
+func _undo_draw(batch:Dictionary)->void:
+	workshop.misses=batch.prior
+	reserve.resize(batch.held)
+
+func _present(batch:Dictionary)->void:
+	if not batch.items.is_empty() or batch.excess>0:
+		parts_received.emit(batch.items,reserve.size(),batch.excess)
 
 func required_player_level(entry: Dictionary) -> int:
 	return clampi(int(entry.get("required_player_level",1)),1,100)
@@ -883,11 +940,13 @@ func record_completed_race(race_id: String, elapsed_seconds: float) -> Dictionar
 	underground_reputation = mini(100000,underground_reputation + DrivingContracts.RACE_REPUTATION)
 	if best_quarter_mile <= 0.0 or elapsed_seconds < best_quarter_mile:
 		best_quarter_mile = elapsed_seconds
-	var earned_part: Dictionary = _award_part_for_race(race_id,active_car_level())
+	var batch:=_bundle(race_id,Loot.settings({},"drag",true),active_car_level(),"","drag")
+	var earned_part:Dictionary=batch.first
 	_claimed_races.append(race_id)
 	if _claimed_races.size() > 50:
 		_claimed_races.pop_front()
 	if not _save_finish("races","quarter",roundi(elapsed_seconds*1000.0)):
+		_undo_draw(batch)
 		player_xp = prior_player_xp
 		car_xp[active_id] = prior_car_xp
 		if not had_car_xp:
@@ -900,6 +959,7 @@ func record_completed_race(race_id: String, elapsed_seconds: float) -> Dictionar
 		next_part_uid = prior_serial
 		return {"result":"save_failed"}
 	changed.emit()
+	_present(batch)
 	return {"result":"completed","player_xp":int(rewards.player_xp),
 		"car_xp":int(rewards.car_xp),"cash":int(rewards.cash),
 		"player_level_before":old_player_level,"player_level_after":player_level(),
@@ -907,7 +967,7 @@ func record_completed_race(race_id: String, elapsed_seconds: float) -> Dictionar
 		"car_id":active_id,"seconds":elapsed_seconds,
 		"underground_rep":underground_reputation-prior_rep,
 		"rank_up":DrivingContracts.promotion_text(prior_rep,underground_reputation),
-		"part":earned_part,"part_uid":"up-%d" % prior_serial if not earned_part.is_empty() else ""}
+		"parts":batch.items,"part":earned_part,"part_uid":"up-%d" % prior_serial if not earned_part.is_empty() else ""}
 
 
 ## Career completion is keyed by stable map+event ID, not by run token.
@@ -921,7 +981,7 @@ func record_authored_race(run_id: String,elapsed_seconds: float,awards: Dictiona
 	if run_id.length()<8 or run_id.length()>150 or _claimed_races.has(run_id) or \
 			not is_finite(elapsed_seconds) or elapsed_seconds<0.1 or elapsed_seconds>7200.0 or not owns(active_id):
 		return {"result":"invalid_or_duplicate"}
-	if not EventRules.valid_event(awards):
+	if not EventRules.valid_event(awards) or not Loot.valid(awards):
 		return {"result":"invalid_event"}
 	if int(awards.get("race_heat",0))>0 and not police_cleared:
 		return {"result":"escape_required"}
@@ -967,8 +1027,12 @@ func record_authored_race(run_id: String,elapsed_seconds: float,awards: Dictiona
 	# First wins and subsequent completed runs use the same bounded inventory
 	# and atomic payout contract; use actual authored mode, not race title.
 	var family := "circuit" if str(awards.get("mode",""))=="circuit" else "sprint"
-	var earned_part := _award_part_for_race(run_id,active_car_level(),family)
+	var bonus:=.12 if first_win else 0.0
+	if elapsed_seconds>=120.0 and int(awards.get("laps",1))>1:bonus+=.08
+	var batch:=_bundle(run_id,Loot.settings(awards,family,true),active_car_level(),family,family,bonus)
+	var earned_part:Dictionary=batch.first
 	if not _save_finish("races",event_key,roundi(elapsed_seconds*1000.0)):
+		_undo_draw(batch)
 		balance=previous_balance
 		player_xp=previous_player_xp
 		car_xp[active_id]=previous_car_xp
@@ -981,9 +1045,10 @@ func record_authored_race(run_id: String,elapsed_seconds: float,awards: Dictiona
 		underground_reputation=previous_rep
 		return {"result":"save_failed"}
 	changed.emit()
+	_present(batch)
 	return {"result":"completed","cash":cash,"player_xp":driver_xp,
 		"car_xp":vehicle_xp,"first_win":first_win,"win_count":completed_event_count(event_key),
-		"part":earned_part,"part_uid":"up-%d"%previous_part_uid if not earned_part.is_empty() else "",
+		"parts":batch.items,"part":earned_part,"part_uid":"up-%d"%previous_part_uid if not earned_part.is_empty() else "",
 		"underground_rep":underground_reputation-previous_rep,
 		"rank_up":DrivingContracts.promotion_text(previous_rep,underground_reputation)}
 
@@ -1002,7 +1067,7 @@ static func _valid_multiplayer_session_id(value: String) -> bool:
 func record_multiplayer_race(session_id: String, race_id: int, place: int,
 		elapsed_ms: int, kind: String, car_id: String,
 		race_settings: Dictionary = {}) -> Dictionary:
-	if not _valid_multiplayer_session_id(session_id) or race_id < 1 or \
+	if not Loot.valid(race_settings) or not _valid_multiplayer_session_id(session_id) or race_id < 1 or \
 			race_id > 1000000000 or elapsed_ms < 1200 or elapsed_ms > 7200000 or \
 			not owns(car_id) or Catalog.find_by_id(car_id).is_empty():
 		return {"result":"invalid"}
@@ -1034,21 +1099,15 @@ func record_multiplayer_race(session_id: String, race_id: int, place: int,
 		player_xp + int(payout.player_xp))
 	car_xp[car_id] = mini(Progression.car_threshold(Progression.MAX_CAR_LEVEL),
 		prior_car_xp + int(payout.car_xp))
-	var part: Dictionary = {}
-	var part_uid := ""
-	var receipt_key := "%s/%d/%s" % [session_id,race_id,car_id]
-	if upgrade_inventory.size() < 2500 and \
-			OnlineRewards.part_roll(session_id,race_id,car_id,place,race_settings):
-		part = Parts.reward_template(receipt_key,level_for_car(car_id),kind)
-		if not part.is_empty():
-			part_uid = "up-%d" % next_part_uid
-			var item := Parts.make_item(str(part.id),part_uid,receipt_key)
-			Parts.stamp(item,kind,level_for_car(car_id))
-			upgrade_inventory.append(item)
-			part = Parts.resolve_item(item)
-			next_part_uid += 1
+	var key:="%s/%d/%s"%[session_id,race_id,car_id]
+	var chance:=OnlineRewards.part_chance(place,race_settings) if race_settings.get("multiplayer_reward_custom",false) else -1
+	var rule:=Loot.settings(race_settings,kind,place==1,place,chance)
+	var batch:=_bundle(key,rule,level_for_car(car_id),kind,kind,.08 if place==1 else 0.0)
+	var part:Dictionary=batch.first
+	var part_uid:=str(part.get("item_uid",""))
 	multiplayer_claims[session_id] = race_id
 	if not _save_finish("races"):
+		_undo_draw(batch)
 		balance = prior_balance
 		player_xp = prior_player_xp
 		car_xp[car_id] = prior_car_xp
@@ -1058,11 +1117,12 @@ func record_multiplayer_race(session_id: String, race_id: int, place: int,
 		underground_reputation = prior_rep
 		return {"result":"save_failed"}
 	changed.emit()
+	_present(batch)
 	return {"result":"completed", "cash":int(payout.cash),
 		"player_xp":int(payout.player_xp), "car_xp":int(payout.car_xp),
 		"car_id":car_id, "car_level_before":prior_car_level,
 		"car_level_after":level_for_car(car_id),
-		"part":part, "part_uid":part_uid,"underground_rep":underground_reputation-prior_rep}
+		"parts":batch.items,"part":part, "part_uid":part_uid,"underground_rep":underground_reputation-prior_rep}
 
 ## Fixed game-authored cash/XP/underground reputation, saved with a unique run token.
 ## A map marker cannot alter payouts or claim a run twice.
@@ -1099,7 +1159,7 @@ func record_driving_contract(run_id: String, event_key: String, kind: String, of
 		return {"result":"invalid_or_duplicate"}
 	if not DrivingContracts.valid_kind(kind) or driving_contract_claims.size() >= 4096:
 		return {"result":"invalid_or_duplicate"}
-	if not DrivingContracts.valid_robbery_profile(kind,offer):
+	if not Loot.valid(offer) or not DrivingContracts.valid_robbery_profile(kind,offer):
 		return {"result":"invalid_reward"}
 	if not DrivingContracts.robbery_profile(offer).is_empty() and underground_reputation < DrivingContracts.required_rep(offer):
 		return {"result":"locked"}
@@ -1157,13 +1217,24 @@ func record_driving_contract(run_id: String, event_key: String, kind: String, of
 	completed_driving_contracts[event_key] = mini(100000, prior_completed + 1)
 	var count_before:=upgrade_inventory.size()
 	var serial_before:=next_part_uid
-	var part:Dictionary={}
-	var chance:=int(Progression.CONTRACT_DROP[kind])
-	if kind=="robbery":
-		chance+=int({"quick":-15,"maximum":20}.get(DrivingContracts.robbery_risk(offer),0))
-	if cash>0 and posmod((run_id+"|parts").hash(),100)<floori(chance*loot_fraction):
-		part=_award_part_for_race(run_id,active_car_level(),"street" if kind=="getaway" else "",kind)
+	# The first four paid jobs train the starter career to Common eligibility.
+	# No repeated bonus on switching vehicles or on an old high-level profile.
+	var prior_training:=int(workshop.training)
+	if cash>0 and prior_training<4 and prior_car_xp<Progression.car_threshold(10) and workshop.jobs<4:
+		workshop.training+=1
+		var floor_xp:=floori(float(Progression.car_threshold(10))*int(workshop.training)/4.0)
+		if floor_xp>int(car_xp[active_id]):
+			car_xp[active_id]=floor_xp
+			vehicle_xp=floor_xp-prior_car_xp
+	var rule:=Loot.settings(offer,kind)
+	if cash<=0:rule.chance=0
+	var bonus:=.10 if prior_completed==0 else 0.0
+	if kind=="robbery":bonus+=float({"quick":-.12,"maximum":.18}.get(DrivingContracts.robbery_risk(offer),0))-.3*(1.0-loot_fraction)
+	var batch:=_bundle(run_id,rule,active_car_level(),"street" if kind=="getaway" else "",kind,bonus)
+	var part:Dictionary=batch.first
 	if not _save_finish("jobs"):
+		_undo_draw(batch)
+		workshop.training=prior_training
 		upgrade_inventory.resize(count_before)
 		next_part_uid=serial_before
 		balance = prior_balance
@@ -1180,8 +1251,8 @@ func record_driving_contract(run_id: String, event_key: String, kind: String, of
 			completed_driving_contracts[event_key] = prior_completed
 		return {"result":"save_failed"}
 	changed.emit()
-	if not part.is_empty():career_notice.emit("%s PART    %s"%[str(part.rarity).to_upper(),part.name])
-	return {"result":"completed","part":part,"cash":cash,"player_xp":driver_xp,
+	_present(batch)
+	return {"result":"completed","parts":batch.items,"part":part,"cash":cash,"player_xp":driver_xp,
 		"car_xp":vehicle_xp,"underground_rep":underground_reputation-prior_rep,
 		"crew_cut":crew_cut,"crew_xp":crew_xp,"crew_count":crew_ids.size(),
 		"rank_up":DrivingContracts.promotion_text(prior_rep,underground_reputation)}
@@ -1189,7 +1260,7 @@ func record_driving_contract(run_id: String, event_key: String, kind: String, of
 # Entry fee is paid once when a validated race is staged, after the grid
 # has been prepared. Loss, false start, quit or arrest does not refund it.
 func pay_race_entry(awards: Dictionary) -> bool:
-	if not EventRules.valid_event(awards):return false
+	if not EventRules.valid_event(awards) or not Loot.valid(awards):return false
 	var fee:=int(awards.get("entry_fee",0))
 	if fee==0:return true
 	if fee>balance:return false
@@ -1237,6 +1308,7 @@ func save() -> bool:
 	file.set_value("upgrades","loadouts",upgrade_loadouts)
 	file.set_value("upgrades","next_uid",next_part_uid)
 	file.set_value("workshop","version",1)
+	file.set_value("workshop","reserve",reserve)
 	for group in workshop:file.set_value("workshop",group,workshop[group])
 	# Never open the working career for truncation. Check the completed sibling file first.
 	var target:=ProjectSettings.globalize_path(SAVE_PATH)

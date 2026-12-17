@@ -349,6 +349,7 @@ static func valid_offer(offer: Dictionary, contact: Dictionary, markers_by_id: D
 	if offer.has("required_race_id") and (not offer.required_race_id is String or str(offer.required_race_id).length()>100 or (not str(offer.required_race_id).is_empty() and not str(offer.required_race_id).begins_with("race-"))):
 		return false
 	var kind := str(offer.get("kind",""))
+	if not preload("res://scripts/vehicle/activity_loot.gd").valid(offer):return false
 	if not valid_kind(kind) or not valid_robbery_profile(kind,offer) or str(offer.get("difficulty","rookie")) not in DIFFICULTIES:
 		return false
 	if typeof(offer.get("repeatable",true)) != TYPE_BOOL:

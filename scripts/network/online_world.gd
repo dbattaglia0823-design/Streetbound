@@ -197,7 +197,7 @@ func _fit_build(car:VehicleController2D,record:Dictionary) -> void:
 	var model:=str(record.get("car_id",""))
 	var spec:Array=record.get("spec",[])
 	if model.is_empty() or not Spec.valid_lobby(spec):return
-	var build:=model+"|"+"+".join(spec)
+	var build:=model+"|"+JSON.stringify(spec)
 	Paint.coat(car,int(record.get("paint",0)))
 	if str(car.get_meta("workshop_build",""))==build:return
 	var entry:=Catalog.find_by_id(model)

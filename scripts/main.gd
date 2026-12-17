@@ -312,6 +312,7 @@ func _ready() -> void:
 	selector.restore_selection()
 	if is_instance_valid(vehicle_ownership) and not map_test_drive:
 		vehicle_ownership.career_notice.connect(_career_notice)
+		vehicle_ownership.parts_received.connect(_show_loot)
 	if online_session.active and not proving_ground:
 		online_session.set_local_car(str(vehicle_ownership.active_id),vehicle_ownership)
 	if not proving_ground:
@@ -606,6 +607,64 @@ func _return_from_test_drive() -> void:
 ## Conservative ground-road spawn. A bad/deleted property cannot strand a
 ## player: the compiled map's original spawn remains the fallback.
 var _notice_layer:CanvasLayer
+var _loot_panel:PanelContainer
+var _loot_timer:Tween
+
+func _show_loot(items:Array,held:int,excess:int)->void:
+	if not is_instance_valid(quick_upgrades):return
+	if is_instance_valid(_loot_timer):_loot_timer.kill()
+	if is_instance_valid(_loot_panel):_loot_panel.queue_free()
+	_loot_panel=PanelContainer.new()
+	_loot_panel.name="EventDrops"
+	quick_upgrades.add_child(_loot_panel)
+	_loot_panel.mouse_filter=Control.MOUSE_FILTER_IGNORE
+	_loot_panel.set_anchors_preset(Control.PRESET_TOP_LEFT)
+	_loot_panel.position=Vector2(18,146)
+	var style:=StyleBoxFlat.new()
+	style.bg_color=Color("#09121bef")
+	style.border_color=Color("#67ded7")
+	style.border_width_left=3
+	style.set_content_margin_all(12.0)
+	_loot_panel.add_theme_stylebox_override("panel",style)
+	var rows:=VBoxContainer.new()
+	rows.mouse_filter=Control.MOUSE_FILTER_IGNORE
+	_loot_panel.add_child(rows)
+	var title:=Label.new()
+	title.text="PARTS  +%d     /     U   COMPARE"%items.size()
+	title.add_theme_font_size_override("font_size",13)
+	title.mouse_filter=Control.MOUSE_FILTER_IGNORE
+	rows.add_child(title)
+	var current:=int(UpgradeParts.rating(vehicle.config).score)
+	for item in items:
+		var line:=HBoxContainer.new()
+		line.mouse_filter=Control.MOUSE_FILTER_IGNORE
+		rows.add_child(line)
+		var art:=TextureRect.new()
+		art.texture=quick_upgrades._part_icon(item.slot)
+		art.expand_mode=TextureRect.EXPAND_IGNORE_SIZE
+		art.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		art.custom_minimum_size=Vector2(48,44)
+		art.mouse_filter=Control.MOUSE_FILTER_IGNORE
+		line.add_child(art)
+		var info:=Label.new()
+		var comparison:=UpgradeParts.rating(quick_upgrades._candidate_config(item))
+		var required:=int(RaceProgression.RARITY_THRESHOLDS[item.rarity])
+		info.text="%s   %s\nRoad %+d   ·   Car LV %d"%[str(item.rarity).to_upper(),item.name,int(comparison.score)-current,required]
+		info.add_theme_color_override("font_color",UpgradeParts.rarity_color(item.rarity))
+		info.add_theme_font_size_override("font_size",14)
+		info.mouse_filter=Control.MOUSE_FILTER_IGNORE
+		line.add_child(info)
+	if held>0 or excess>0 or vehicle_ownership.upgrade_inventory.size()>=2450:
+		var warning:=Label.new()
+		warning.text="Space left %d · Held %d"%[2500-vehicle_ownership.upgrade_inventory.size(),held]
+		if excess>0:warning.text+=" · No space for %d"%excess
+		warning.mouse_filter=Control.MOUSE_FILTER_IGNORE
+		rows.add_child(warning)
+	_loot_timer=create_tween()
+	_loot_timer.tween_interval(5.5)
+	_loot_timer.tween_property(_loot_panel,"modulate:a",0.0,.35)
+	_loot_timer.tween_callback(_loot_panel.queue_free)
+
 var _notice_tween:Tween
 
 func _career_notice(message:String) -> void:

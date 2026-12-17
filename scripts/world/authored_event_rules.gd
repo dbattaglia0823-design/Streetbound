@@ -9,6 +9,7 @@ const MAX_XP=100000
 const MAX_ENTRY_FEE=50000
 
 static func valid_event(race: Dictionary) -> bool:
+	if not preload("res://scripts/vehicle/activity_loot.gd").valid(race):return false
 	if str(race.get("category","street")) not in CATEGORIES:return false
 	if str(race.get("difficulty","rookie")) not in DIFFICULTIES:return false
 	if typeof(race.get("repeatable",true))!=TYPE_BOOL:return false
@@ -71,6 +72,9 @@ static func lock_reason(race: Dictionary,economy: Object,world_id: String="morro
 		return "REQUIRES VEHICLE LEVEL %d"%int(race.required_car_level)
 	if int(race.get("required_underground_rep",0))>0 and int(economy.get("underground_reputation"))<int(race.get("required_underground_rep",0)):
 		return "REQUIRES UNDERGROUND REP %d"%int(race.get("required_underground_rep",0))
+	var mode:=str(race.get("class_rule","none"))
+	if mode!="none" and (not economy.has_method("grade_for") or economy.grade_for(mode)!=race.get("recommended_grade","")):
+		return "REQUIRES %s CLASS %s"%[mode.to_upper(),str(race.get("recommended_grade",""))]
 	var allowed: Array=race.get("required_vehicle_ids",[])
 	if not allowed.is_empty() and not allowed.has(str(economy.active_id)):
 		return "CURRENT VEHICLE IS NOT ELIGIBLE"

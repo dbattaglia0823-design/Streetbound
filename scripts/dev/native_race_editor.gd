@@ -93,6 +93,7 @@ var dialog_save_button: Button
 var selected_pool: Array[String]=[]
 var pool_syncing:=false
 var career_category: OptionButton
+var loot_ui:=preload("res://scripts/dev/loot_controls.gd").new()
 var career_difficulty: OptionButton
 var career_level: SpinBox
 var career_car_level: SpinBox
@@ -581,6 +582,13 @@ func _build_dialog(e) -> void:
 	var crime_hint:=_form_label(crime,"Set wanted level above zero to dispatch police at race start. Winners must clear heat before collecting prizes. Entry fees are paid on staging; legal races remain police-free. Use time trial for a solo escape challenge.")
 	crime_hint.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
 	var multiplayer_tab:=_dialog_page(tabs,"Multiplayer Rewards")
+	var loot_column:=_form_column(career,235)
+	_form_label(loot_column,"PARTS & CLASS")
+	loot_column.add_child(loot_ui)
+	loot_ui.setup(true,func()->Dictionary:return {"difficulty":str(career_difficulty.get_selected_metadata()),"required_player_level":int(career_level.value),"race_heat":int(career_heat.value)})
+	career_level.value_changed.connect(loot_ui.refresh)
+	career_difficulty.item_selected.connect(loot_ui.refresh)
+	career_heat.value_changed.connect(loot_ui.refresh)
 	var online_fields:=_form_column(multiplayer_tab,280)
 	_form_label(online_fields,"FRIEND RACE REWARDS")
 	online_use_custom=CheckBox.new()
@@ -724,6 +732,7 @@ func open_for(e,id: String) -> void:
 		var index:=career_require_cars.item_count-1
 		career_require_cars.set_item_metadata(index,str(car.id))
 		if _career_car_ids.has(str(car.id)):career_require_cars.select(index,false)
+	loot_ui.restore(race)
 	selected_pool.clear()
 	for vehicle_id in race.get("opponent_pool",[]):
 		selected_pool.append(str(vehicle_id))
@@ -843,6 +852,8 @@ func _save_dialog(e) -> void:
 		"entry_fee":int(career_entry_fee.value),
 		"underground_rep_reward":int(career_street_rep.value) if career_heat.value>0 else 0,
 		"required_underground_rep":int(career_required_rep.value)}
+	loot_ui.write(options)
+	options["_update_loot"]=true
 	var points: Array[Vector2]=[]
 	for p in race.points:points.append(Vector2(float(p.x),float(p.y)))
 	if e.authoring.save_race(points,options,dialog_race_id).is_empty():

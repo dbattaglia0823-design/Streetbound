@@ -12,7 +12,7 @@ signal peer_id_rebound(previous_id: int, current_id: int)
 
 const DEFAULT_PORT := 28163
 const MAX_PLAYERS := 4
-const PROTOCOL_VERSION := 19  # Host-normalized spec tunes and paint indices.
+const PROTOCOL_VERSION := 20  # Bounded UID/template/version/seed tuples and paint indices.
 const Spec=preload("res://scripts/vehicle/upgrade_parts.gd")
 const RECONNECT_GRACE_MS := 35000
 const CLIENT_RECONNECT_WINDOW_MS := 30000
@@ -489,7 +489,7 @@ func set_local_car(car_id: String,career:Variant=null) -> void:
 	var spec:Array=[]
 	var color:=0
 	if is_instance_valid(career):
-		spec=Spec.lobby_ids(career.installed_templates(car_id))
+		spec=career.lobby_items(car_id)
 		color=int(career.paint_index(car_id))
 	if hosting:_accept_build(1,car_id,spec,color)
 	else:_request_car.rpc_id(1,car_id,spec,color)
@@ -509,8 +509,8 @@ func _accept_build(id:int,car_id:String,spec:Array,color:int) -> void:
 		if scene==null:return
 		var director:=scene.get_node_or_null("OnlineWorld")
 		if director==null or not director.call("can_change_build",id):return
-	var sorted:=spec.duplicate()
-	sorted.sort()
+	var sorted:=spec.duplicate(true)
+	sorted.sort_custom(func(a:Array,b:Array)->bool:return str(a[1])<str(b[1]))
 	row["car_id"]=car_id
 	row["spec"]=sorted
 	row["paint"]=color

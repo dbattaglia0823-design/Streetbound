@@ -1,6 +1,10 @@
 """Validate playable marker metadata and linked authored races for production archives."""
 import math
 import re
+if __package__:
+    from .authored_races import loot_fields
+else:
+    from authored_races import loot_fields
 
 KINDS={'player_spawn','home','garage','dealership','mission','fast_travel',
        'traffic_spawn','arrested_spawn','fuel','checkpoint','race_start','finish','custom',
@@ -128,6 +132,7 @@ def validate_markers(markers,races,dealers,width,height):
                 raise ValueError('Invalid contract title')
             if not isinstance(offer.get('description',''),str) or len(offer.get('description',''))>400:
                 raise ValueError('Invalid contract briefing')
+            loot_fields(offer)
             if offer.get('kind') not in tuple(kinds) or offer.get('difficulty','rookie') not in ('rookie','amateur','pro','elite'):
                 raise ValueError('Invalid job type or difficulty')
             if type(offer.get('repeatable',True)) is not bool:

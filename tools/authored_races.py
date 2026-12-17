@@ -20,6 +20,18 @@ def whole_number(value):
         return int(value)
     return None
 
+def loot_fields(data):
+    keys = ("loot_min","loot_max","loot_quality","recommended_grade","class_rule")
+    if ("loot_min" in data) != ("loot_max" in data):
+        raise ValueError("Part bounds must be paired")
+    lo,hi,quality=(whole_number(data.get(k,0)) for k in keys[:3])
+    if None in (lo,hi,quality) or not 0 <= lo <= hi <= 4 or abs(quality)>1:
+        raise ValueError("Invalid part quantity or quality")
+    mode=data.get("class_rule","none")
+    if mode not in ("none","stock","current") or (mode!="none" or "recommended_grade" in data) and data.get("recommended_grade") not in ("E","D","C","B","A","S"):
+        raise ValueError("Invalid vehicle class")
+    return {key:data[key] for key in keys if key in data}
+
 def authored_races(doc,width,height):
     races=doc.get('races',[])
     if not isinstance(races,list) or len(races)>64:raise ValueError('At most 64 editor races are supported')
@@ -144,6 +156,7 @@ def authored_races(doc,width,height):
                 if type(amount) is not int or not 0<=amount<=maximum:
                     raise ValueError('Invalid multiplayer prize: '+key)
                 entry[key]=amount
+        entry.update(loot_fields(race))
         result.append(entry)
     graph={race['id']:race for race in result}
     for race in result:

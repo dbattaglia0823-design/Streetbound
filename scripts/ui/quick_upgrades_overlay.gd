@@ -621,7 +621,6 @@ func _candidate_config(template: Dictionary) -> VehicleConfig:
 		var equipped := template if str(template.get("slot",""))==str(slot) else _part_in_slot(str(slot))
 		if not equipped.is_empty():
 			parts.append(equipped)
-	if is_instance_valid(online_session) and online_session.active:parts=Parts.spec_parts(Parts.lobby_ids(parts))
 	Parts.apply_to_config(candidate,parts)
 	return candidate
 
@@ -631,9 +630,7 @@ func _show_comparison(template: Dictionary) -> void:
 		return
 	var car_id := str(economy.active_id)
 	var current := Catalog.make_configuration(Catalog.find_by_id(car_id))
-	if is_instance_valid(online_session) and online_session.active:
-		Parts.apply_to_config(current,Parts.spec_parts(Parts.lobby_ids(economy.installed_templates(car_id))))
-	else:economy.apply_car_upgrades(current,car_id)
+	economy.apply_car_upgrades(current,car_id)
 	var candidate := _candidate_config(template)
 	comparison_template_id=str(template.get("id",""))
 	comparison_item_uid=str(template.get("item_uid",""))
@@ -652,7 +649,7 @@ func _show_comparison(template: Dictionary) -> void:
 	comparison_art.texture=_part_icon(str(template.get("slot",selected_slot))) if not template.is_empty() else null
 	comparison_role.text=str(template.get("role","Choose an owned part to compare it against your current vehicle."))
 	var online: bool=is_instance_valid(online_session) and bool(online_session.active)
-	inventory_equip.disabled=(online and (not vehicle.garage_ghost or selected_slot in Parts.BLACK_MARKET_SLOTS)) or comparison_item_uid.is_empty() or economy.can_install_part(car_id,comparison_item_uid)!="ready" or economy.equipped_uid(car_id,selected_slot)==comparison_item_uid or (selected_slot in Parts.BLACK_MARKET_SLOTS and not _market_service_allowed())
+	inventory_equip.disabled=(online and not vehicle.garage_ghost) or comparison_item_uid.is_empty() or economy.can_install_part(car_id,comparison_item_uid)!="ready" or economy.equipped_uid(car_id,selected_slot)==comparison_item_uid or (selected_slot in Parts.BLACK_MARKET_SLOTS and not _market_service_allowed())
 	var spare := _sale_candidate()
 	duplicate_sell.disabled=spare.is_empty()
 	duplicate_sell.text="SELL SPARE" if spare.is_empty() else "SELL SPARE / "+Ownership.dollars(economy.duplicate_sale_price(spare))
@@ -979,6 +976,7 @@ func _refresh_picker() -> void:
 	var previous_uid := comparison_item_uid
 	picker_title.text = "STREETBOUND / "+("BLACK MARKET" if market else "INVENTORY")
 	inventory_summary.text="%s / %d of 2500 parts"%[str(Catalog.find_by_id(car_id).get("display_name","CAR")),economy.upgrade_inventory.size()]
+	if not economy.reserve.is_empty():inventory_summary.text="FULL · %d / 256 held · sell spares"%economy.reserve.size()
 	catalog_toggle.visible=not market
 	rarity_filter.visible=not market
 	inventory_locked.visible=not market
@@ -988,8 +986,8 @@ func _refresh_picker() -> void:
 	catalog_toggle.text="INVENTORY" if show_catalog else "CATALOG"
 	picker_status.text=("%s / "%str(SLOT_NAMES.get(selected_slot,selected_slot.to_upper())))+("CATALOG" if show_catalog and not market else "OWNED PARTS")+"  ·  EQUIPPED: "+("STOCK" if part.is_empty() else str(part.name))
 	picker_title.text += " / OWNED PARTS" if not show_catalog and not market else ""
-	picker_remove.disabled=economy.equipped_uid(car_id,selected_slot).is_empty() or (market and not _market_service_allowed()) or (is_instance_valid(online_session) and bool(online_session.active) and (market or not vehicle.garage_ghost))
-	inventory_feedback.text=last_result if not shared or not last_result.is_empty() else "ONLINE  /  COMMON SPEC • PARK TO EQUIP"
+	picker_remove.disabled=economy.equipped_uid(car_id,selected_slot).is_empty() or (market and not _market_service_allowed()) or (is_instance_valid(online_session) and bool(online_session.active) and not vehicle.garage_ghost)
+	inventory_feedback.text=last_result if not shared or not last_result.is_empty() else "ONLINE  /  ROLLED PARTS • PARK TO EQUIP"
 	var counts: Dictionary={}
 	var by_template: Dictionary={}
 	for item in economy.upgrade_inventory:
@@ -1127,8 +1125,8 @@ func _unequip_selected() -> void:
 
 func _change_equipment(uid: String,remove: bool) -> void:
 	var shared:bool=is_instance_valid(online_session) and online_session.active
-	if shared and (not is_instance_valid(vehicle) or not vehicle.garage_ghost or selected_slot in Parts.BLACK_MARKET_SLOTS):
-		last_result="PARK IN GARAGE / ONLINE SPEC"
+	if shared and (not is_instance_valid(vehicle) or not vehicle.garage_ghost):
+		last_result="PARK IN GARAGE TO CHANGE PARTS"
 		refresh()
 		return
 	if not is_instance_valid(economy) or not is_instance_valid(vehicle):
