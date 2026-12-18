@@ -43,6 +43,14 @@ func _mapped(path: PackedVector2Array) -> PackedVector2Array:
 		result.append(_project(p))
 	return result
 
+# Clipping can leave a subpixel sliver whose projected vertices collapse
+# onto one line. Never send a non-triangulable ring to the canvas.
+func _draw_clipped(piece:PackedVector2Array,tint:Color)->void:
+	if piece.size()<3:return
+	var projected:=_mapped(piece)
+	if Geometry2D.triangulate_polygon(projected).is_empty():return
+	draw_colored_polygon(projected,tint)
+
 func _draw() -> void:
 	rendered_road_count=0
 	projected_route.clear()
@@ -72,7 +80,7 @@ func _draw() -> void:
 			var tint: Color=terrain.color
 			tint=tint.lerp(Color("#192229"),.48)
 			for piece in Geometry2D.intersect_polygons(path,clip):
-				if piece.size()>=3:draw_colored_polygon(_mapped(piece),tint)
+				_draw_clipped(piece,tint)
 		# At neighborhood scales, show actual authored solid footprints.
 		# At region scales they become subpixel; omit them instead of creating
 		# thousands of redundant drawing commands for an event thumbnail.
@@ -92,7 +100,7 @@ func _draw() -> void:
 				for corner in [Vector2(-half.x,-half.y),Vector2(half.x,-half.y),half,Vector2(-half.x,half.y)]:
 					footprint.append(center+corner.rotated(angle))
 				for piece in Geometry2D.intersect_polygons(footprint,clip):
-					if piece.size()>=3:draw_colored_polygon(_mapped(piece),Color("#59615f"))
+					_draw_clipped(piece,Color("#59615f"))
 		# Road paths and true widths, with a small minimum for cartographic
 		# readability. Clip centerlines in metre space to the card bounds.
 		var strokes: Array[Dictionary]=[]

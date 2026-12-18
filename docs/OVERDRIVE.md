@@ -43,6 +43,12 @@ if ($LASTEXITCODE) { throw 'Preparation failed' }
 
 Regenerate after import, source or orientation changes, before exporting. Editor builds check timestamps and recipe metadata. Exports need a fresh bake. Generated resources are ignored by Git. The compatibility workflow builds them on its runner without uploading them. The macOS workflow prepares them before export. The offline check compares pixels and dimensions with the original Godot transform. Sprite pivot remains centered. Runtime scene placement, collision code and source references stay unchanged.
 
+## Automated driving observations
+
+An isolated, temporary 450 m event at the test spawn used ordinary throttle, right steering and the handbrake. With 120 Hz physics it scored 64, 130 and 201 points on successive samples, broke the combo past 78 degrees and ended at 272 points before cancellation. Controller linear velocity is in metres per second. Only the world position needs conversion from pixels. A two-car grid reached the ten-second cut, required the survivor to finish and paid nothing on cancellation. The preview skips clipped polygons that lose triangulation after projection. These examples do not establish full race or multiplayer acceptance.
+
+On the RTX 4080, the final extended Testing Map sample peaked at 744 ms during warmup versus 3,133 ms before preparation. Wet throttle averaged 114.8 FPS. A separate Morrow city cursor-spawn run with 15 traffic agents ended at 81.7 FPS on average during wet throttle. The frame-time target remains open.
+
 ## Verification still needed
 
 - On the same controller, test low and high speed turn-in, braking from 60 mph on wet and dry pavement, handbrake release, throttle recovery on gravel and landing on a clear ramp. Record yaw overshoot and stopping distance. Listen to at least four menu loops and three launches, with and without a second client. Check shift transitions and siren mix. Immediate headless quit can retain WAV playback objects.

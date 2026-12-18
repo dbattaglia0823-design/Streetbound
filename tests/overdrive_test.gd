@@ -50,7 +50,7 @@ func _initialize()->void:
 	race_node.active_reward_settings={"competition":"drift","drift_from":10,"drift_to":80}
 	race_node.entries[1].meter=preload("res://scripts/world/competition.gd").new()
 	host.rotation=deg_to_rad(60)
-	host.linear_velocity=Vector2(400,0)
+	host.linear_velocity=Vector2(20,0)
 	for frame in 12:
 		host.position.x+=3
 		race_node._host_contest(1.0/120)
