@@ -1,0 +1,7 @@
+{
+  "Sedan": ["traffic",1.86,4.76,"sedan",2.79,"Cobalt","Traffic Vehicles/Sedan.png"],
+  "Pickup": ["traffic",2.04,5.61,"pickup",3.45,"Automotive","Traffic Vehicles/Pickup Truck.png"],
+  "Panel Van": ["traffic",2.08,5.85,"van",3.66,"Ivory","Traffic Vehicles/Van.png"],
+  "Integra": ["playable",1.83,4.72,"hatch",2.735,"Teal","Acura/Integra.png","acura-integra"],
+  "Corvette C8": ["playable",1.93,4.63,"midship",2.72,"Enamel","Cheverolet/Chevrolet_Corvette_C8.png","chevrolet-corvette-c8"]
+}

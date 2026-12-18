@@ -13,10 +13,10 @@ OUT = Path(OUT).resolve()
 OUT.mkdir(exist_ok=True, parents=True)
 KIT = json.loads(Path(__file__).with_name("kit.json").read_text())
 materials = {}
-if GROUP == "skyline":
+if GROUP in ("skyline","vehicles"):
     sys.path.insert(0,str(Path(__file__).resolve().parent))
     from skyline import Yard, SURFACES
-    KIT=json.loads(Path(__file__).with_name("skyline.json").read_text())
+    KIT=json.loads(Path(__file__).with_name(GROUP+".json").read_text())
     if set(ONLY)-KIT.keys():
         raise ValueError("Unregistered recipe")
 
@@ -330,11 +330,16 @@ def render(name, spec):
     scene=bpy.context.scene
     scene.unit_settings.system="METRIC"
     palette()
-    if GROUP=="skyline":
+    if GROUP in ("skyline","vehicles"):
         for label,values in SURFACES.items():
             finish(label,*values)
         yard=Yard(piece,rim,air_unit,lantern,1703+sum(map(ord,key)))
-        if kind in ("building","garage"):
+        if GROUP=="vehicles":
+            from motors import coachwork
+            sockets=coachwork(piece,spec)
+            (OUT/(key+".mounts.json")).write_text(json.dumps(dict(
+                units="m",forward="+Y",up="+Z",pivot=[0,0,0],mounts=sockets),indent=2))
+        elif kind in ("building","garage"):
             yard.block(key,w,d)
         else:
             yard.cargo(key,w,d)
@@ -364,8 +369,10 @@ def render(name, spec):
     cam.data.ortho_scale=max(w,d)*1.014
     scene.camera=cam
     scale=max(24,min(170,576/max(w,d)))
-    if GROUP=="skyline":
+    if GROUP in ("skyline","vehicles"):
         scale=min(265,768/max(w,d)) if w>5 else min(265,432/max(w,d))
+        if GROUP=="vehicles":
+            scale=512/max(w,d)
         cam.data.ortho_scale=max(w,d)*1.04
         check(scene,cam,w,d,key)
     scene.render.resolution_x=round(w*scale)
@@ -374,7 +381,10 @@ def render(name, spec):
     bpy.ops.wm.save_as_mainfile(filepath=str(OUT/(name+".blend")),compress=True)
     scene.render.filepath=str(OUT/(name+".png"))
     bpy.ops.render.render(write_still=True)
-    if GROUP=="skyline":
+    if GROUP in ("skyline","vehicles"):
+        if GROUP=="vehicles":
+            for obj in scene.objects:
+                obj.hide_render=False
         target=Vector((0,0,scene["model_height"]*.46))
         cam.location=target+Vector((34,-48,39))
         cam.rotation_euler=(target-cam.location).to_track_quat("-Z","Y").to_euler()
@@ -385,7 +395,7 @@ def render(name, spec):
 
 
 for i,(name,spec) in enumerate(KIT.items()):
-    if GROUP=="skyline":
+    if GROUP in ("skyline","vehicles"):
         if not ONLY or name in ONLY:
             render(name,spec)
     elif (i>=18 if GROUP=="night" else i%3==int(GROUP)):

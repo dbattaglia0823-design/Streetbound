@@ -7,6 +7,8 @@ on:
       - '.github/workflows/skyline.yml'
       - 'art-source/environment/skyline.*'
       - 'art-source/environment/package.py'
+      - 'art-source/environment/motors.py'
+      - 'art-source/environment/vehicles.json'
       - 'art-source/environment/build.py'
 permissions:
   contents: read
@@ -31,3 +33,10 @@ jobs:
           blender -b --factory-startup -noaudio -t 4 --python-exit-code 1 --python art-source/environment/build.py -- stage skyline > /tmp/sky.log 2>&1 || { tail -35 /tmp/sky.log; exit 1; }
           grep '^MODEL ' /tmp/sky.log
           /usr/bin/python3 art-source/environment/package.py stage --preview
+
+      - name: Review vehicle body shapes and attachment coordinates outside the runtime catalog
+        run: |
+          set -eo pipefail
+          blender -b --factory-startup -noaudio -t 4 --python-exit-code 1 --python art-source/environment/build.py -- cars vehicles > /tmp/cars.log 2>&1 || { tail -35 /tmp/cars.log; exit 1; }
+          grep '^MODEL ' /tmp/cars.log
+          /usr/bin/python3 art-source/environment/package.py cars --vehicles --preview

@@ -29,9 +29,17 @@ def validate(im, w, d):
     return [x,y,r,b]
 
 
-def pack(folder, names, preview=False):
-    for name in names or RECIPES:
-        kind,w,d,key,_=RECIPES[name]
+def pack(folder, names, preview=False, vehicles=False):
+    specs=json.loads(Path(__file__).with_name("vehicles.json").read_text()) if vehicles else RECIPES
+    for name in names or specs:
+        kind,w,d,key=specs[name][:4]
+        if vehicles:
+            rig=folder/(key+".mounts.json")
+            mounts=json.loads(rig.read_text())["mounts"]
+            if len([m for m in mounts if m.startswith("wheel_")])!=4:
+                raise ValueError("Incomplete wheel rig")
+            if preview:
+                emit(key+"-rig",rig)
         path=folder/(name+".png")
         if path.with_suffix(".blend").stat().st_size<1024:
             raise ValueError("Missing source model")
@@ -41,8 +49,9 @@ def pack(folder, names, preview=False):
         with Image.open(path.with_suffix(".webp")) as im:
             if validate(im,w,d)!=bounds:
                 raise ValueError("Changed alpha registration")
-        path.with_suffix(".asset.json").write_text(json.dumps(dict(
-            name=name,type=kind,worldSize=[w,d],collision="solid"),indent=2)+"\n")
+        if not vehicles:
+            path.with_suffix(".asset.json").write_text(json.dumps(dict(
+                name=name,type=kind,worldSize=[w,d],collision="solid"),indent=2)+"\n")
         review=folder/(key+".review.webp")
         with Image.open(folder/(key+".review.png")) as im:
             if im.mode!="RGBA" or im.getchannel("A").getextrema()!=(0,255):
@@ -58,5 +67,6 @@ if __name__=="__main__":
     parser.add_argument("folder",type=Path)
     parser.add_argument("names",nargs="*")
     parser.add_argument("--preview",action="store_true")
+    parser.add_argument("--vehicles",action="store_true")
     args=parser.parse_args()
-    pack(args.folder,args.names,args.preview)
+    pack(args.folder,args.names,args.preview,args.vehicles)
