@@ -5,11 +5,13 @@ from math import pi,sin,cos,tau
 sys.path.insert(0,str(Path(__file__).resolve().parent))
 from studio import reset,pipe,material,mesh,frame
 from mathutils import Vector
+from coast import daylight
 import bpy
 
 
 def grow(out,key,seed,spread,tones):
     reset()
+    daylight()
     rng=random.Random(seed)
     material("Bark",(.141,.067,.022),0,.86)
     for i,c in enumerate(tones):
@@ -19,6 +21,7 @@ def grow(out,key,seed,spread,tones):
         angle=limb*2.4+rng.uniform(-.25,.25)
         axis=Vector((cos(angle),sin(angle),0))
         r=(2.31-limb*.112)*rng.uniform(.89,1.12)
+        if seed==275:r=(2.17-limb*.077)*rng.uniform(.91,1.04)
         tip=axis*r+Vector((0,0,2.23+.156*limb+rng.uniform(-.2,.2)))
         joint=axis*r*.48+Vector((0,0,tip.z-.59))
         pipe("Branch",[(0,0,tip.z-1.24,1.16),(*joint,.85),(*tip,.29)],.1,"Bark")
@@ -45,7 +48,7 @@ def grow(out,key,seed,spread,tones):
         for j in range(1,5):
             obj.data.materials.append(bpy.data.materials["Leaf"+str(j)])
         obj.data.polygons.foreach_set("material_index",indices)
-    bpy.context.scene.cycles.samples=10
+    bpy.context.scene.cycles.samples=18
     frame(out,key,(0,0,1),size=384,save=True,margin=1.055)
     frame(out,key+"-model",(1,-1,.42),size=300)
 

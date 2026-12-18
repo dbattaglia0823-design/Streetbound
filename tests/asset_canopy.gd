@@ -13,14 +13,19 @@ func _run()->void:
 	camera.make_current()
 	var seen:Dictionary={}
 	for prop in world.data.props:
-		if prop.kind!="pine" or prop.has("asset_path"):continue
-		var slot:=int(prop.seed)%2
-		if seen.has(slot) or float(prop.get("radius",0.0))<=0:continue
+		if prop.kind not in ["pine","rock","lamp"] or prop.has("asset_path"):continue
+		var slot:=int(prop.seed)%2 if prop.kind=="pine" else (2 if prop.kind=="rock" else 3)
+		if seen.has(slot):continue
 		var image:=Art.sprite_for_prop(prop)
-		if image==null:continue
+		var key:="tree_0"+str(slot+1) if slot<2 else str(prop.kind)
+		if slot>=2:image=preload("res://scripts/visual/skyline_assets.gd").drawable(key)
+		if preload("res://scripts/visual/skyline_assets.gd").active(key)!=(image!=null and image.resource_path.begins_with("res://assets/Skyline/")):
+			printerr("FAIL route ",key)
+			quit(1)
+			return
 		var point:=Vector2(prop.p[0],prop.p[1])*20.0
 		camera.position=point
-		camera.zoom=Vector2.ONE*2.6
+		camera.zoom=Vector2.ONE*[2.6,2.6,3.2,6.0][slot]
 		camera.reset_physics_interpolation()
 		for frame in 26:
 			world.stream_at(point)
@@ -31,20 +36,19 @@ func _run()->void:
 		probe.position=point
 		var hits:=root.world_2d.direct_space_state.intersect_point(probe,1)
 		if prop.solid and hits.is_empty():
-			printerr("FAIL missing pine trunk ",point)
+			printerr("FAIL missing solid ",point)
 			quit(1)
 			return
 		await RenderingServer.frame_post_draw
 		var shot:=root.get_texture().get_image()
 		shot.resize(800,500,Image.INTERPOLATE_LANCZOS)
 		var payload:=Marshalls.raw_to_base64(shot.save_webp_to_buffer(true,.9))
-		var key:="tree_0"+str(slot+1)
 		for offset in range(0,payload.length(),4096):
 			print("NATURE ",key," ",payload.substr(offset,4096))
-		print("TRUNK ",key," ",image.resource_path," ",prop.p," ",prop.radius," ",hits.size())
+		print("TRUNK ",key," ",image.resource_path if image!=null else "draw"," ",prop.p," ",prop.get("radius",0)," ",hits.size())
 		seen[slot]=true
-		if seen.size()==2:break
-	var ok:=seen.size()==2 and world.failed_chunks.is_empty()
+		if seen.size()==4:break
+	var ok:=seen.size()==4 and world.failed_chunks.is_empty()
 	world.queue_free()
 	await process_frame
 	if ok:print("CANOPY PASS")

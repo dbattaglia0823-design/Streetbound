@@ -661,6 +661,10 @@ func _draw_prop(prop: Dictionary) -> void:
 			_rounded(Rect2(-size*.5,size),color,9.0)
 		return
 	if kind == "rock":
+		var fixture:=preload("res://scripts/visual/skyline_assets.gd").drawable("rock")
+		if fixture!=null:
+			draw_texture_rect(fixture,Rect2(-size/2,size),false)
+			return
 		_rounded(Rect2(-size/2,size),color.darkened(.07),size.y*.4)
 		_rounded(Rect2(-size*.35,size*.68),color.lightened(.09),size.y*.28)
 		return
@@ -676,6 +680,10 @@ func _draw_prop(prop: Dictionary) -> void:
 		_rounded(Rect2(Vector2(size.x*.7+10,0),Vector2(30,60)),Color("6b939a"),10)
 		return
 	if kind == "lamp":
+		var fixture:=preload("res://scripts/visual/skyline_assets.gd").drawable("lamp")
+		if fixture!=null:
+			draw_texture_rect(fixture,Rect2(-4,-15,31,31),false)
+			return
 		draw_line(Vector2.ZERO,Vector2(18,0),Color("7a827a"),4,true)
 		draw_circle(Vector2(19,0),7,Color("dfd2a9"))
 		return

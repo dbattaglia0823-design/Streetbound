@@ -44,17 +44,18 @@ jobs:
             blender -b --factory-startup --disable-autoexec -noaudio -t 4 --python-exit-code 1 --python "art-source/skyline/$program.py" -- "$@" > /tmp/sources 2>&1 || { tail -35 /tmp/sources; exit 1; }
             grep -E '^(STUDIO |SOCKETS )' /tmp/sources
           }
-          build parts "$out" chassis bumpers protection cargo
+          build coast "$out"
           build canopy "$out"
           /usr/bin/python3 art-source/skyline/pack_parts.py "$out"
           build coach "$RUNNER_TEMP/cars"
           /usr/bin/python3 art-source/skyline/pack_cars.py "$RUNNER_TEMP/cars"
       - name: Stage review-only textures in the disposable checkout
         run: |
-          for name in chassis bumpers protection cargo tree_01 tree_02; do
+          for name in rock lamp tree_01 tree_02; do
             cp "$RUNNER_TEMP/parts/$name.webp" "assets/Skyline/$name.webp"
           done
-          sed -i 's/^const APPROVED := \[/const APPROVED := ["tree_01","tree_02","chassis","bumpers","protection","cargo",/' scripts/visual/skyline_assets.gd
+          cp "$RUNNER_TEMP"/cars/*-top.webp assets/Skyline/
+          sed -i 's/^const APPROVED := \[/const APPROVED := ["tree_01","tree_02","rock","lamp",/' scripts/visual/skyline_assets.gd
       - name: Check stock grades and capture Workshop and Morrow Coast
         env:
           LIBGL_ALWAYS_SOFTWARE: '1'
@@ -70,12 +71,13 @@ jobs:
             flag=()
             if [[ $phase == original ]]; then flag=(--skyline-original); fi
             echo "ARTPHASE $phase"
-            for test in workshop_capture asset_canopy; do
+            for test in workshop_capture asset_canopy asset_vehicle; do
               xvfb-run -a "$engine" --audio-driver Dummy --fixed-fps 30 --script res://tests/$test.gd -- --parts "${flag[@]}" 2>&1 | tee /tmp/$test
               if grep -E '^ERROR:|^FAIL |SCRIPT ERROR:' /tmp/$test; then exit 1; fi
             done
             grep -q '^WORKSHOP VIEWS PASS' /tmp/workshop_capture
             grep -q '^PART ART PASS' /tmp/workshop_capture
+            grep -q '^VEHICLE PASS' /tmp/asset_vehicle
             grep -q '^CANOPY PASS' /tmp/asset_canopy
           done
           git diff --exit-code -- worlds map-editor/maps

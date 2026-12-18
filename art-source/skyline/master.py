@@ -1,0 +1,304 @@
+"""Reconcile authored identities, dynamic slots and repository dependencies, without touching a world."""
+from pathlib import Path
+from collections import Counter,defaultdict
+import argparse,csv,hashlib,io,json,re,subprocess,sys,unicodedata
+
+HERE=Path(__file__).resolve().parent
+ROOT=HERE.parents[1]
+sys.path.insert(0,str(HERE.parent/'environment'))
+from inventory import inventory,read
+
+def norm(s):
+    return unicodedata.normalize('NFC',s.removeprefix('res://').removeprefix('assets/'))
+
+def digest(p):
+    return hashlib.sha256((ROOT/p).read_bytes()).hexdigest()
+
+def constant(path,key):
+    return json.JSONDecoder().raw_decode((ROOT/path).read_text().split('const '+key+' := ',1)[1])[0]
+
+ART='scripts/world/coast_art.gd'
+SCENE='scripts/world/coast_scenery.gd'
+TRAFFIC='scripts/world/traffic_car.gd'
+UP='scripts/vehicle/upgrade_parts.gd'
+UI='scripts/ui/quick_upgrades_overlay.gd'
+ROUTE='scripts/visual/skyline_assets.gd'
+MORROW='worlds/morrow-coast.world.json'
+SURFACES=set('field sidewalk lot island start_line finish_line forecourt parking guardrail drag_prep drag_lane_mark'.split())
+OBJECTS=set('grandstand bush sign barrier garden planter rock dock lamp drag_tree drag_scoreboard stunt_ramp player_garage'.split())
+VEHICLES=('Playable','Traffic','Police','Unidentified')
+SOURCES=('player_vehicle_catalog','player_vehicle_additions','police_vehicle_catalog','vehicle_asset_exclusions')
+GROUPS={'player':'Playable','traffic':'Traffic','police':'Police','unidentified':'Unidentified'}
+DYNAMIC={'Playable':['PlayerVehicleCatalog','MotorFinish','VehicleOwnership'],
+         'Police':['police_vehicle_catalog.json','PolicePursuit'],
+         'Traffic':['TrafficCar'],'Inventory':['UpgradeParts','QuickUpgradesOverlay']}
+EXTENSIONS={'.png','.webp','.jpg','.jpeg','.svg','.tga','.glb','.gltf','.blend','.obj','.wav','.ogg','.mp3','.gdshader','.gdshaderinc','.tres','.tscn','.translation','.ttf','.otf'}
+
+def tracked():
+    return sorted(unicodedata.normalize('NFC',p) for p in subprocess.check_output(
+        ['git','ls-files','-z'],cwd=ROOT).decode().split('\0') if p)
+
+def metrics(rows):
+    n=len(rows)
+    bad=sum(not a['suitable'] for a in rows)
+    valid=sum(a['validated'] for a in rows)
+    out=dict(total=n,suitable=n-bad,unsuitable=bad,remaining=n-bad-valid,
+             completion=round(100*valid/(n-bad),2) if n>bad else None)
+    for key in ('source','created','improve','approved','integrated','validated','blocked'):
+        out[key]=sum(bool(a.get(key)) for a in rows)
+    return out
+
+def master():
+    files=tracked()
+    stock=read(HERE/'stock.json')
+    grades=set()
+    registry={}
+    for name in SOURCES:
+        path='data/'+name+'.json'
+        doc=read(ROOT/path)
+        for v in doc.get('vehicles',doc.get('assets',[])):
+            k=norm(v['texture'])
+            assert k not in registry,k
+            registry[k]=(path,v.get('role','police' if name.startswith('police') else 'player'),v)
+    shops={norm(v['texture']):v for v in read(ROOT/'data/dealerships.json')['shops']}
+    traffic=re.findall(r'"(res://assets/Vehicles/Traffic Vehicles/[^"]+)"',(ROOT/TRAFFIC).read_text())
+    assert len(traffic)==sum(role=='traffic' for _,role,_ in registry.values())
+    parts=defaultdict(list)
+    for p in read(ROOT/'data/upgrade_parts.json')['parts']+list(constant(UP,'BLACK_MARKET').values()):
+        parts[p['slot']].append(p['id'])
+    catalog=inventory()['assets']
+    old={norm(r['original']):r for r in catalog if r['integration']=='Catalog'}
+    rows={}; lookup={}; ids={}; resources={}; unresolved=Counter()
+    default=constant(ROUTE,'APPROVED')
+    ledger=read(HERE/'review.json')
+    def add(key,name,cat,path='',suitable=True,**meta):
+        if key in rows:raise ValueError(key)
+        a=rows[key]=dict(id=key,name=name,category=cat,path=path,suitable=suitable,
+            source='',created=False,improve=False,approved=False,integrated=False,validated=False,
+            blocked=False,reason='',systems=set(),maps=Counter(),aliases=[],**meta)
+        if path:link(a,path)
+        return a
+    def link(a,path):
+        raw=norm(path)
+        if raw in lookup and lookup[raw]!=a['id']:raise ValueError(path)
+        lookup[raw]=a['id']
+        if path.startswith('assets/') or path in files:resources[path]=a['id']
+        if path!=a['path']:a['aliases'].append(path)
+    for r in catalog:
+        rel=norm(r['path']); name=r['name']; key=r['id']; cat=r['category']
+        if r['integration']=='Catalog' or rel=='player_car.png':continue
+        if 'Shipping Containers/' in rel and not name.startswith('Blue '):continue
+        if rel in registry:
+            source,role,v=registry[rel]
+            cat=GROUPS[role]
+            key=v.get('id') or ('traffic-%02d'%v['slot'] if role=='traffic' else 'unidentified-lotus')
+            name=v.get('display_name',name)
+            if role=='unidentified':name='Lotus · unidentified'
+        elif rel.startswith('ui/inventory/'):
+            cat='Inventory';key='part:'+name
+        elif rel.startswith('ToolkitArt/tree_'):
+            cat='Nature';key=name
+        elif rel.endswith('warehouse_01.png'):cat='Buildings'
+        elif rel.endswith('/Grid Lines.png') or name=='Grid Lines':cat='Other'
+        elif rel.startswith('audio/'):cat='Audio'
+        elif cat=='Other':cat='2D & data'
+        ok=cat not in ('Audio','Other','2D & data')
+        a=add(key,name,cat,'assets/'+rel,ok,pixels=r['pixels'],worldSize=r['worldSize'],
+              collision=r['collision'],kind=r['type'])
+        if not ok:a['reason']='Flat graphic, map field, material, reference or sound'
+        if key!=r['id'] or key.startswith('project-'):
+            a['paletteId']=r['id']
+        if r['id'].startswith('project-'):
+            ids[r['id']]=key
+            a['systems'].update(['tools/project_asset_catalog.py','tools/prepare_scenery.gd',ART,SCENE])
+        if rel in registry:
+            a.update({k:v[k] for k in ('brand','model','kind','length_m','width_m','wheelbase_m','slot',
+                'source_model_unverified','dealership_id','required_player_level','price_usd','reference_year',
+                'reference_trim','sprite_rotation_degrees','min_wanted') if k in v})
+            a['systems'].add(source)
+            if role=='player':
+                a['grade'],a['score']=stock[key]
+                grades.add(key)
+                a['systems'].update(['scripts/visual/motor_finish.gd','scripts/ui/dealership_menu.gd',UP])
+            if role=='traffic':
+                assert norm(traffic[v['slot']])==rel
+                a['systems'].add(TRAFFIC)
+            if role=='unidentified' or v.get('source_model_unverified'):
+                a.update(blocked=True,reason=v.get('reason','Verify original model and trim before sculpting'))
+        if rel in shops:
+            a['site']=shops[rel]['id'];a['systems'].add('data/dealerships.json')
+        prior=old.get(rel,r)
+        if prior.get('source'):
+            a.update(source=prior['source'],created=True,improve=True,recipe=prior.get('recipe'),
+                     reason='Check silhouette, material detail and in-game fit against original')
+            if prior is not r:
+                a.update(option=prior['name'],optionId=prior['id'],optionPath='assets/'+prior['path'])
+                ids[prior['id']]=key
+                link(a,a['optionPath'])
+            elif r['integration']=='Prior integration':
+                a.update(integrated=True,reason='Earlier integration needs full visual recheck')
+    assert grades==set(stock) and set(registry)<=set(lookup) and set(shops)<=set(lookup)
+    for r in catalog:
+        if 'Shipping Containers/' in r['path'] and not r['name'].startswith('Blue '):
+            canonical=lookup['Map Building Assets/Shipping Containers/Blue Shipping Container.png']
+            link(rows[canonical],'assets/'+r['path'])
+            ids[r['id']]=canonical
+    porsche=rows[lookup['Vehicles/Porsche/911 GT3 RS.png']]
+    for alias in ['assets/player_car.png','Top-Down Porsche GT3 RS Blueprint.png']:link(porsche,alias)
+    for alias in ['art-source/casino/Crown and Chip Casino.blend','art-source/casino/exterior-preview.jpg']:
+        link(next(a for a in rows.values() if a['name']=='Crown and Chip Casino'),alias)
+    for slot,templates in parts.items():
+        key='part:'+slot
+        if key not in rows:add(key,slot,'Inventory',origin=UI+'#'+slot)
+        a=rows[key]
+        a.update(templates=templates,collision='UI only')
+        a['systems'].update([UP,UI,ROUTE,'scripts/vehicle/vehicle_ownership.gd'])
+        if a['path']:a['systems'].update(['data/upgrade_parts.json','scripts/vehicle/activity_loot.gd','scripts/vehicle/reward_inbox.gd'])
+    for path in files:
+        ext=Path(path).suffix.lower()
+        if ext not in EXTENSIONS or path in resources:continue
+        if path.startswith('assets/Skyline/'):continue
+        code=ext in ('.tscn','.tres','.translation','.gdshader','.gdshaderinc','.svg')
+        a=add('res://'+path,Path(path).stem,'Resources' if code else 'Unclassified',path,not code)
+        a.update(blocked=not code,reason='Scene, logic, localization or vector map' if code else 'Classify new file before modeling')
+    for k in sorted(OBJECTS|SURFACES):
+        a=add('draw:'+k,k,'Surfaces' if k in SURFACES else 'Procedural',suitable=k in OBJECTS)
+        a['systems'].add(SCENE)
+        a['reason']='Keep parametric surface or marking' if k in SURFACES else 'Capture native draw function and footprint'
+    for name in 'house cottage cafe workshop oak pine palm rocks'.split():
+        a=add('atlas:'+name,'Legacy atlas '+name,'Atlas',blocked_region=name)
+        a.update(blocked=True,reason='Dormant region. Reconcile with existing source before modeling')
+        a['systems'].add('assets/scenery/morrow-atlas-v1.png')
+    for key,review in ledger.items():
+        a=rows[key]
+        a.update(source=review['source'],created=True,reason=review['reason'],improve=True)
+        if 'sha256' not in review:continue
+        k=key.split(':')[-1]
+        art='assets/Skyline/'+k+'.webp'
+        link(a,art)
+        exact=digest(art)==review['sha256'] and k in default
+        valid=exact and all(review.get(v) for v in ('visual','game','geometry','tests'))
+        a.update(approved=bool(exact and review.get('visual')),integrated=k in default,
+                 validated=bool(valid),improve=not valid,receipt=review,runtime=art)
+        if not valid:a['reason']='Recheck replacement and missing or stale evidence'
+    assert set(default)=={k.split(':')[-1] for k,v in ledger.items() if 'sha256' in v}
+    assert not [p for p in files if Path(p).suffix.lower() in EXTENSIONS and p not in resources]
+    return finish(rows,files,resources,lookup,ids,traffic,unresolved)
+
+def finish(rows,files,resources,lookup,ids,traffic,unresolved):
+    active=read(ROOT/'worlds/active-world.json')['archive'].removeprefix('res://')
+    building=constant(ART,'BUILDING_ART')
+    pilot=constant('scripts/world/downtown_block_pilot.gd','SPRITES')
+    maps={}; uses=defaultdict(set); scripts={}; dynamic=[]
+    def resolver(p):
+        kind=p.get('kind','')
+        sprite=p.get('asset_kind',kind)
+        seed=int(p.get('seed',0))
+        if kind=='garage' and p.get('poi')=='Laurel Motor House':return 'draw:player_garage'
+        if 'downtown_pilot_style' in p:return pilot[int(p['downtown_pilot_style'])]
+        if kind==sprite and not set(p).intersection(('asset_path','authoring_id','editor_source_id','poi','downtown_pilot_style')):
+            if kind=='tree' and seed%4==1:return 'Map Building Assets/Nature/Breakwater/Bay Laurel.webp'
+            size=p.get('size',[])
+            if seed%4==0 and len(size)==2 and size[1]:
+                ratio=size[0]/size[1]
+                if kind=='tree' and .8<=ratio<=1.3:return 'ToolkitArt/tree_0%d.png'%(1+seed//4%2)
+                if kind=='warehouse' and 1.1<=ratio<=1.65:return 'ToolkitArt/warehouse_01.png'
+        if sprite in building:return building[sprite][seed%len(building[sprite])]
+        if sprite in ('tree','pine','palm'):return 'ToolkitArt/tree_0%d.png'%(1+seed%2)
+        if kind=='parked_car':return norm(traffic[seed%len(traffic)])
+        return 'draw:'+kind
+    for path in files:
+        if path.endswith('.world.json'):
+            data=read(ROOT/path)
+            if not isinstance(data,dict):continue
+            props=data.get('props',[])
+            mode='fixture' if 'tests/' in path else 'active' if path==active else 'base' if path==MORROW else 'archive' if any('kind' in p for p in props) else 'authoring'
+            tally=Counter()
+            for p in props:
+                refs=[norm(p.get(k,'')) for k in ('asset_path','assetPath','facade_path','facadePath') if p.get(k)]
+                ident=p.get('assetId',p.get('asset_id'))
+                if not refs and ident and ident.startswith('game-') and not p.get('kind'):
+                    # Authoring records have no runtime seed. Keep a binding, never guess a variant.
+                    tally['binding.'+ident]+=1
+                    continue
+                if not refs and ident and not ident.startswith('game-'):refs=[ids.get(ident,ident)]
+                if not refs and p.get('kind'):refs=[resolver(p)]
+                if not refs:
+                    tally['authoringDefaults']+=1
+                    tally['type.'+str(p.get('type'))]+=1
+                for ref in refs:
+                    key=lookup.get(ref,ref)
+                    if key in rows:
+                        rows[key]['maps'][path]+=1
+                        tally['references']+=1
+                    else:
+                        unresolved[(path,ref)]+=1
+                        tally['unknown']+=1
+            maps[path]=dict(mode=mode,props=len(props),**tally)
+            continue
+        if Path(path).suffix not in {'.gd','.tscn','.tres','.gdshader','.gdshaderinc','.godot','.mjs','.js','.py','.json','.cfg'}:continue
+        if path.startswith(('art-source/','tests/','map-editor/tests/')):continue
+        code=(ROOT/path).read_text(encoding='utf8')
+        scripts[path]=code
+        for ref in re.findall(r"""['"]((?:res://|assets/|Map Building Assets/|Vehicles/)[^'"\n]+)['"]""",code):
+            key=lookup.get(norm(ref))
+            if key:rows[key]['systems'].add(path)
+        for i,line in enumerate(code.splitlines(),1):
+            if re.search(r'\b(?:load|ResourceLoader\.load|project_sprite|load_threaded_request)\(\s*[^"\s\']',line):
+                dynamic.append([path,i,line.strip()[:145]])
+    for path,code in scripts.items():
+        for ref in re.findall(r"""res://([^"'\n]+?\.(?:gd|tscn|tres|json|gdshader))\b""",code):
+            uses[ref].add(path)
+    dynamic_roles={k:{p for p,s in scripts.items() if any(t in s for t in terms)} for k,terms in DYNAMIC.items()}
+    order=[]
+    for a in rows.values():
+        a['systems'].update(dynamic_roles.get(a['category'],()))
+        a['systems'].update(uses.get(a['path'],()))
+        a['systems']=sorted(a['systems'])
+        a['active']=a['maps'][active]
+        a['morrow']=a['maps'][MORROW]
+        if not a['suitable']:state='Excluded'
+        elif a['blocked']:state='Blocked'
+        elif a['validated']:state='Validated'
+        elif a['approved']:state='Validate'
+        elif a['improve']:state='Revise'
+        else:state='Inspect'
+        a['state']=state
+        # Never promote a test fixture, archive duplicate or colorway by frequency.
+        a['priority']=a['active']*20+min(250,a['morrow'])+({'Playable':90,'Traffic':140,'Police':80,'Inventory':160}.get(a['category'],0))
+        if state in ('Revise','Inspect','Validate'):order.append(a)
+    order.sort(key=lambda a:(-a['priority'],a['id']))
+    for i,a in enumerate(order,1):a['rank']=i
+    assets=sorted(rows.values(),key=lambda a:(a.get('rank',10**7),a['category'],a['id']))
+    return dict(schema=3,objective='All suitable source identities',total=metrics(assets),
+        groups={cat:metrics([a for a in assets if a['category']==cat]) for cat in sorted(set(a['category'] for a in assets))},
+        gradeCounts=Counter(a['grade'] for a in assets if 'grade' in a),active=active,maps=maps,
+        unresolved=[[p,k,n] for (p,k),n in unresolved.items()],resources=resources,
+        consumers={p:sorted(v) for p,v in sorted(uses.items()) if p in scripts},
+        dynamicSites=dynamic,filesScanned=len(files),assets=assets)
+
+def queue(data):
+    f=io.StringIO()
+    fields='rank id name category brand grade score dealership_id state source active morrow path'.split()
+    w=csv.DictWriter(f,fields,extrasaction='ignore',lineterminator='\n')
+    w.writeheader()
+    w.writerows(data['assets'])
+    return f.getvalue()
+
+if __name__=='__main__':
+    cli=argparse.ArgumentParser()
+    cli.add_argument('--write',action='store_true')
+    cli.add_argument('--check',action='store_true')
+    cli.add_argument('--out',type=Path,default=ROOT/'.runtime/skyline-master.json')
+    cli.add_argument('--next',type=int,default=8)
+    args=cli.parse_args()
+    data=master()
+    csvpath=HERE/'queue.csv'
+    if args.write:csvpath.write_text(queue(data),encoding='utf8')
+    if args.check and (csvpath.read_text(encoding='utf8')!=queue(data) or data['unresolved']):
+        raise SystemExit('Unresolved paths or stale queue. Inspect master before refreshing.')
+    args.out.parent.mkdir(exist_ok=True,parents=True)
+    args.out.write_text(json.dumps(data,ensure_ascii=False,indent=1)+'\n',encoding='utf8')
+    print(data['total'],len(data['unresolved']),'unresolved')
+    for a in data['assets']:
+        if a.get('rank',10**7)<=args.next:print(a['rank'],a['id'],a['name'],a['state'],a['active'],a['morrow'])

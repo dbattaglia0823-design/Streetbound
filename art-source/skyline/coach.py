@@ -12,7 +12,7 @@ ROOT=HERE.parents[1]
 
 
 def paint():
-    material('Pearl',(.79,.808,.834),.37,.228,.66)
+    material('Pearl',(.52,.546,.597),.42,.246,.51)
     material('Tint',(.007,.013,.023),.32,.166,.56)
     material('Lens',(.68,.77,.893),.54,.125,.84)
     material('Chrome',(.77,.805,.866),.97,.154)
@@ -41,6 +41,22 @@ def loft(name,rows,m,level=2):
     mod.levels=mod.render_levels=level
     return obj
 
+
+def wells(shell,axles,radius):
+    # Editable arch cutters stay with the shell in Blender.
+    for y in axles:
+        cutter=cyl("Wheel clearance",(0,y,radius-.035),radius,2.34,"Onyx",Y,edge=0,segments=64)
+        cutter.display_type='WIRE'
+        cutter.hide_render=True
+        cutter.hide_set(True)
+        mod=shell.modifiers.new('Wheel housing','BOOLEAN')
+        mod.object=cutter
+        mod.operation='DIFFERENCE'
+        mod.solver='EXACT'
+        cyl("Inner liner",(0,y,radius-.035),radius-.008,1.41,"Onyx",Y)
+    mod=shell.modifiers.new("Arch return","BEVEL")
+    mod.width=.009
+    mod.segments=3
 
 def running_gear(w,axles,r,commercial):
     for s in (-1,1):
@@ -79,7 +95,8 @@ def integra():
              (-.345,.854,.985),(-.282,.9,1.012),(-.198,.892,.978),(-.083,.878,.921),
              (.042,.88,.901),(.112,.902,.932),(.202,.92,.931),(.29,.918,.873),
              (.39,.875,.788),(.44,.857,.747),(.48,.75,.674),(.495,.51,.62),(.499,.29,.603)]
-    loft("Liftback body",[(y*d,m*w/2,.176,h-.175,h,.828) for y,m,h in outline],"Pearl")
+    shell=loft("Liftback body",[(y*d,m*w/2,.176,h-.175,h,.828) for y,m,h in outline],"Pearl")
+    wells(shell,[-wb/2,wb/2],.375)
     glass=[(-2.081,.556,.991),(-2.023,.62,1.026),(-1.651,.693,1.236),
            (-1.181,.727,1.388),(-.691,.74,1.416),(-.32,.769,1.403),
            (.232,.805,1.149),(.621,.762,.975),(.728,.585,.929)]
@@ -112,7 +129,18 @@ def integra():
         cyl("Tailpipe bore",(s*.405,-2.335,.247),.05,.011,"Onyx",X)
     for y in [-1.719,-1.79,-1.86,-1.93]:
         solid("Demister",(0,y,1.225+(y+1.719)*.535),(.975,.008,.006),"Graphite")
-    fascia(.919,2.316,.472)
+        pipe("Side blade",[(s*.66,2.13,.571),(s*.564,2.231,.348),(s*.631,2.11,.253)],.042,"Graphite")
+        pipe("Front splitter",[(0,2.316,.164),(s*.355,2.298,.176),(s*.595,2.171,.186),(s*.755,1.958,.182)],.029,"Onyx")
+        pipe("Deck seam",[(0,-2.285,.772),(s*.444,-2.245,.738),(s*.582,-2.146,.645)],.007,"Graphite")
+        solid("Rear vent",(s*.602,-2.073,.525),(.142,.131,.217),"Gunmetal",.034,(0,0,s*.44))
+        pipe("Rear skirt",[(0,-2.294,.234),(s*.462,-2.244,.222),(s*.721,-1.976,.244)],.06,"Graphite")
+        for i in range(4):
+            solid("Diode",(s*(.676-i*.067),2.029+i*.052,.756-.012*i),(.05,.065,.037),"Silver",.012)
+        pipe("Screen seal",[(0,.713,.946),(s*.459,.693,.945),(s*.68,.595,.938),(s*.756,.424,.949)],.025,"Onyx")
+    solid("Rear plate bed",(0,-2.307,.586),(.446,.055,.168),"Gunmetal",.025)
+    solid("Number plate",(0,-2.34,.584),(.346,.022,.115),"Silver",.012)
+    solid("Lower duct",(0,2.292,.276),(.825,.089,.148),"Onyx",.03)
+    fascia(.969,2.316,.492)
     pipe("Grille crown",[(-.466,2.218,.679),(0,2.319,.646),(.466,2.218,.679)],.042,"Graphite")
     pipe("Rear lip",[(-.552,-2.199,.934),(0,-2.297,.954),(.552,-2.199,.934)],.026,"Onyx")
     running_gear(.814,[-wb/2,wb/2],.34,False)
@@ -120,9 +148,10 @@ def integra():
 
 def box_truck():
     # Commercial study in nominal metres. There is no stock wheelbase for slot 9.
-    loft('Cab shell',[(y,x,.389,h-.264,h,.832) for y,x,h in [
+    cab=loft('Cab shell',[(y,x,.389,h-.264,h,.832) for y,x,h in [
         (.973,.844,1.359),(1,.925,1.488),(1.46,.944,1.523),(2.276,.93,1.449),
         (2.703,.878,1.348),(2.891,.762,1.228),(2.95,.486,1.212)]],"Pearl")
+    wells(cab,[2.292],.451)
     loft("Windshield",[(y,x,1.231,1.428,h,.938) for y,x,h in
          [(1.04,.785,2.187),(1.17,.844,2.205),(1.68,.857,2.186),(1.968,.852,1.957),
           (2.198,.837,1.58),(2.255,.721,1.455)]],"Tint")
@@ -143,6 +172,15 @@ def box_truck():
         solid("Door handle",(s*.949,1.276,1.258),(.04,.215,.052),"Onyx")
         solid("Headlamp",(s*.715,2.751,1.177),(.31,.248,.206),"Lens",.053,(0,0,-.385*s))
         solid("Indicator",(s*.807,2.686,1.204),(.079,.155,.126),"Gold",.027)
+        pipe('Cargo door seal',[(s*.965,-2.993,.911),(s*.965,-2.993,3.022),(0,-2.993,3.022)],.017,'Onyx')
+        solid("Handle",(s*.327,-3.047,1.489),(.24,.057,.043),"Graphite")
+        solid("Step",(s*.837,1.445,.373),(.312,.66,.066),"Silver")
+        for j in range(3):
+            solid("Hinge",(s*.932,-3,1.234+j*.674),(.151,.066,.084),"Gunmetal")
+        for j in range(5):
+            solid("Side seam",(s*1.021,.319-.61*j,1.982),(.015,.019,2.149),"Cast")
+    solid("Underrun bar",(0,-2.927,.414),(2.024,.145,.127),"Gunmetal")
+    for s in (-1,1):solid("Crossmember",(s*.65,-2.862,.595),(.083,.086,.437),"Gunmetal")
     fascia(1.114,2.936,.964)
     solid("Bumper",(0,2.883,.522),(1.844,.201,.244),"Gunmetal",.068)
     solid("Frame",(0,-.537,.61),(1.63,4.78,.292),"Graphite")
@@ -172,9 +210,11 @@ for key,make in [('acura-integra',integra),('traffic-09',box_truck)]:
     reset()
     paint()
     make()
-    bpy.context.scene.cycles.samples=16
+    from coast import daylight
+    daylight()
+    bpy.context.scene.cycles.samples=36
     mounts={o.name[6:]:list(o.location) for o in bpy.context.scene.objects if o.name.startswith("Mount.")}
     assert len(mounts)==4
     print("SOCKETS",key,json.dumps(mounts))
     for view,look in [('top',(0,0,1)),('front',(0,1,0)),('rear',(0,-1,0)),('side',(1,0,0)),('quarter',(1,1.55,.94))]:
-        frame(out,key+'-'+view,look,size=576 if view=='top' else 320,save=view=='top')
+        frame(out,key+'-'+view,look,roll=pi if view=="top" and key=="traffic-09" else 0,size=576 if view=='top' else 320,save=view=='top')

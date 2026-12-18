@@ -1,0 +1,1026 @@
+{
+ "acura-integra": [
+  "E",
+  223
+ ],
+ "acura-integra-type-r": [
+  "E",
+  224
+ ],
+ "acura-integra-types": [
+  "C",
+  307
+ ],
+ "acura-nsx": [
+  "A",
+  435
+ ],
+ "acura-tlx": [
+  "D",
+  251
+ ],
+ "alfa-romeo-33-stradale": [
+  "A",
+  495
+ ],
+ "alfa-romeo-4c": [
+  "C",
+  310
+ ],
+ "alfa-romeo-brera": [
+  "E",
+  233
+ ],
+ "alfa-romeo-giulia": [
+  "D",
+  271
+ ],
+ "alfa-romeo-giulietta": [
+  "E",
+  212
+ ],
+ "alfa-romeo-mito": [
+  "E",
+  232
+ ],
+ "alfa-romeo-stelvio": [
+  "D",
+  242
+ ],
+ "alfa-romeo-tonale": [
+  "D",
+  242
+ ],
+ "ariel-atom-500": [
+  "S",
+  891
+ ],
+ "ariel-nomad": [
+  "B",
+  433
+ ],
+ "aston-martin-db11": [
+  "B",
+  431
+ ],
+ "aston-martin-db12": [
+  "A",
+  451
+ ],
+ "aston-martin-db5": [
+  "D",
+  287
+ ],
+ "aston-martin-db9": [
+  "B",
+  369
+ ],
+ "aston-martin-dbs": [
+  "A",
+  494
+ ],
+ "aston-martin-dbx": [
+  "B",
+  379
+ ],
+ "aston-martin-one-77": [
+  "A",
+  489
+ ],
+ "aston-martin-rapide": [
+  "C",
+  357
+ ],
+ "aston-martin-valkyrie": [
+  "S",
+  896
+ ],
+ "aston-martin-valyrie-amr-pro": [
+  "S",
+  1003
+ ],
+ "aston-martin-vanquish": [
+  "A",
+  503
+ ],
+ "aston-martin-vantage": [
+  "A",
+  450
+ ],
+ "aston-martin-vulcan": [
+  "S",
+  603
+ ],
+ "audi-r8": [
+  "B",
+  377
+ ],
+ "audi-r8-coupe-v10-plus": [
+  "B",
+  408
+ ],
+ "audi-r8-lms": [
+  "A",
+  491
+ ],
+ "audi-rs3": [
+  "C",
+  334
+ ],
+ "audi-rs4": [
+  "C",
+  339
+ ],
+ "audi-rs5": [
+  "C",
+  338
+ ],
+ "audi-rs6": [
+  "B",
+  361
+ ],
+ "audi-rs6-avante": [
+  "B",
+  380
+ ],
+ "audi-rs7": [
+  "B",
+  373
+ ],
+ "audi-rsq5": [
+  "D",
+  260
+ ],
+ "audi-rsq8": [
+  "C",
+  330
+ ],
+ "audi-sport-quattro-s1": [
+  "A",
+  469
+ ],
+ "bac-mono": [
+  "S",
+  630
+ ],
+ "bentley-arnage": [
+  "D",
+  272
+ ],
+ "bentley-bacalar": [
+  "B",
+  370
+ ],
+ "bentley-batur": [
+  "B",
+  398
+ ],
+ "bentley-continental-gt": [
+  "B",
+  385
+ ],
+ "bentley-mulsanne": [
+  "D",
+  264
+ ],
+ "bmw-i8": [
+  "C",
+  336
+ ],
+ "bmw-m2": [
+  "C",
+  349
+ ],
+ "bmw-m3": [
+  "B",
+  374
+ ],
+ "bmw-m4": [
+  "B",
+  377
+ ],
+ "bmw-m8": [
+  "B",
+  401
+ ],
+ "bmw-x3": [
+  "E",
+  216
+ ],
+ "bmw-x5": [
+  "D",
+  250
+ ],
+ "bmw-z4": [
+  "C",
+  339
+ ],
+ "bugatti-bolide": [
+  "S",
+  981
+ ],
+ "bugatti-centodieci": [
+  "S",
+  753
+ ],
+ "bugatti-chiron": [
+  "S",
+  753
+ ],
+ "bugatti-divo": [
+  "S",
+  764
+ ],
+ "bugatti-mistral": [
+  "S",
+  739
+ ],
+ "bugatti-tourbillon": [
+  "S",
+  901
+ ],
+ "bugatti-veyron": [
+  "S",
+  589
+ ],
+ "cadillac-celestiq": [
+  "D",
+  268
+ ],
+ "cadillac-ct5-v-blackwing": [
+  "B",
+  419
+ ],
+ "cadillac-cts": [
+  "D",
+  281
+ ],
+ "cadillac-escalade": [
+  "D",
+  243
+ ],
+ "chevrolet-camaro-z28": [
+  "B",
+  382
+ ],
+ "chevrolet-camaro-zl1": [
+  "A",
+  447
+ ],
+ "chevrolet-corvette-c5": [
+  "C",
+  328
+ ],
+ "chevrolet-corvette-c6": [
+  "B",
+  385
+ ],
+ "chevrolet-corvette-c7": [
+  "B",
+  392
+ ],
+ "chevrolet-corvette-c8": [
+  "B",
+  396
+ ],
+ "chevrolet-corvette-z06": [
+  "B",
+  429
+ ],
+ "chevrolet-corvette-zr1": [
+  "S",
+  638
+ ],
+ "chevrolet-corvette-zr1x": [
+  "S",
+  615
+ ],
+ "dodge-challenger": [
+  "D",
+  279
+ ],
+ "dodge-challenger-hellcat-redeye": [
+  "A",
+  460
+ ],
+ "dodge-charger": [
+  "D",
+  275
+ ],
+ "dodge-charger-hellcat-redeye": [
+  "A",
+  453
+ ],
+ "dodge-dart": [
+  "E",
+  200
+ ],
+ "dodge-durango": [
+  "E",
+  234
+ ],
+ "dodge-neon": [
+  "E",
+  196
+ ],
+ "dodge-viper": [
+  "A",
+  484
+ ],
+ "ferrari-296-speciale": [
+  "A",
+  544
+ ],
+ "ferrari-488-gtb": [
+  "A",
+  527
+ ],
+ "ferrari-599xx": [
+  "A",
+  508
+ ],
+ "ferrari-812-superfast": [
+  "A",
+  478
+ ],
+ "ferrari-enzo": [
+  "A",
+  511
+ ],
+ "ferrari-f40": [
+  "A",
+  475
+ ],
+ "ferrari-f50": [
+  "B",
+  434
+ ],
+ "ferrari-f80": [
+  "S",
+  804
+ ],
+ "ferrari-fxx": [
+  "S",
+  606
+ ],
+ "ferrari-fxx-k-evo": [
+  "S",
+  746
+ ],
+ "ferrari-purosangue": [
+  "C",
+  358
+ ],
+ "ferrari-sf90-xx-stradale": [
+  "S",
+  655
+ ],
+ "ford-bronco": [
+  "E",
+  234
+ ],
+ "ford-explorer": [
+  "E",
+  230
+ ],
+ "ford-f150": [
+  "D",
+  250
+ ],
+ "ford-fiesta": [
+  "E",
+  188
+ ],
+ "ford-focus": [
+  "E",
+  202
+ ],
+ "ford-gt": [
+  "A",
+  506
+ ],
+ "ford-gt40-mk-ii": [
+  "A",
+  483
+ ],
+ "ford-mustang": [
+  "C",
+  358
+ ],
+ "ford-mustang-1965": [
+  "C",
+  292
+ ],
+ "ford-mustang-boss-302": [
+  "D",
+  280
+ ],
+ "ford-mustang-dark-horse": [
+  "C",
+  359
+ ],
+ "ford-mustang-gtd": [
+  "A",
+  494
+ ],
+ "ford-mustang-shelby-gt350": [
+  "B",
+  382
+ ],
+ "ford-mustang-svt-cobra-r": [
+  "C",
+  323
+ ],
+ "ford-taurus": [
+  "D",
+  238
+ ],
+ "gmc-hummer-ev": [
+  "C",
+  309
+ ],
+ "gmc-jimmy": [
+  "E",
+  185
+ ],
+ "gmc-sierra": [
+  "D",
+  259
+ ],
+ "hennessey-venom-f5": [
+  "S",
+  1055
+ ],
+ "hennessey-venom-gt": [
+  "S",
+  1003
+ ],
+ "honda-accord": [
+  "D",
+  257
+ ],
+ "honda-civic": [
+  "E",
+  202
+ ],
+ "honda-civic-type-r": [
+  "C",
+  312
+ ],
+ "honda-nsx": [
+  "D",
+  268
+ ],
+ "honda-prelude": [
+  "E",
+  225
+ ],
+ "honda-s2000": [
+  "D",
+  237
+ ],
+ "hyundai-elantra-n": [
+  "D",
+  279
+ ],
+ "hyundai-ioniq-5": [
+  "E",
+  230
+ ],
+ "hyundai-ioniq-6": [
+  "D",
+  239
+ ],
+ "hyundai-n-vision-74": [
+  "C",
+  356
+ ],
+ "hyundai-veloster-n": [
+  "D",
+  280
+ ],
+ "infiniti-g35": [
+  "D",
+  272
+ ],
+ "infiniti-q50": [
+  "D",
+  259
+ ],
+ "jaguar-c-x75": [
+  "S",
+  569
+ ],
+ "jaguar-f-type": [
+  "B",
+  409
+ ],
+ "jaguar-xe": [
+  "D",
+  248
+ ],
+ "jaguar-xk": [
+  "C",
+  313
+ ],
+ "jeep-gladiator": [
+  "E",
+  205
+ ],
+ "jeep-wrangler": [
+  "E",
+  220
+ ],
+ "koenigsegg-agera-rs": [
+  "S",
+  849
+ ],
+ "koenigsegg-ccgt": [
+  "S",
+  567
+ ],
+ "koenigsegg-gemera": [
+  "S",
+  1120
+ ],
+ "koenigsegg-jesko": [
+  "S",
+  1015
+ ],
+ "koenigsegg-regera": [
+  "S",
+  777
+ ],
+ "lamborghini-aventador-svj": [
+  "A",
+  502
+ ],
+ "lamborghini-centenario": [
+  "A",
+  488
+ ],
+ "lamborghini-countach": [
+  "B",
+  391
+ ],
+ "lamborghini-diablo": [
+  "B",
+  418
+ ],
+ "lamborghini-essenza-scv12": [
+  "S",
+  610
+ ],
+ "lamborghini-gallardo": [
+  "B",
+  399
+ ],
+ "lamborghini-huracan": [
+  "A",
+  439
+ ],
+ "lamborghini-miura": [
+  "B",
+  368
+ ],
+ "lamborghini-murcielago": [
+  "A",
+  444
+ ],
+ "lamborghini-revuelto": [
+  "S",
+  624
+ ],
+ "lamborghini-sesto-elemento": [
+  "S",
+  563
+ ],
+ "lamborghini-temerario": [
+  "S",
+  551
+ ],
+ "lamborghini-urus": [
+  "B",
+  367
+ ],
+ "lamborghini-veneno": [
+  "A",
+  505
+ ],
+ "lexus-gx": [
+  "E",
+  232
+ ],
+ "lexus-is": [
+  "D",
+  264
+ ],
+ "lexus-lc": [
+  "C",
+  334
+ ],
+ "lotus-3-eleven": [
+  "A",
+  466
+ ],
+ "lotus-emira": [
+  "C",
+  338
+ ],
+ "lotus-europa": [
+  "D",
+  286
+ ],
+ "lotus-evija": [
+  "S",
+  883
+ ],
+ "lotus-evora": [
+  "C",
+  343
+ ],
+ "lotus-exige": [
+  "B",
+  387
+ ],
+ "maserati-mc20": [
+  "A",
+  487
+ ],
+ "mazda-mx-5-miata": [
+  "D",
+  254
+ ],
+ "mazda-rx-7": [
+  "D",
+  283
+ ],
+ "mazda-rx-8": [
+  "E",
+  226
+ ],
+ "mclaren-12c": [
+  "A",
+  452
+ ],
+ "mclaren-570s": [
+  "A",
+  455
+ ],
+ "mclaren-650s": [
+  "A",
+  485
+ ],
+ "mclaren-720s": [
+  "A",
+  546
+ ],
+ "mclaren-750s": [
+  "S",
+  571
+ ],
+ "mclaren-f1": [
+  "S",
+  586
+ ],
+ "mclaren-f1-gt": [
+  "S",
+  594
+ ],
+ "mclaren-p1": [
+  "S",
+  611
+ ],
+ "mclaren-senna": [
+  "S",
+  595
+ ],
+ "mclaren-w1": [
+  "S",
+  879
+ ],
+ "mercedes-benz-a-class": [
+  "E",
+  213
+ ],
+ "mercedes-benz-c-class": [
+  "D",
+  238
+ ],
+ "mercedes-benz-cla": [
+  "E",
+  232
+ ],
+ "mercedes-benz-e-class": [
+  "E",
+  229
+ ],
+ "mercedes-benz-evolution-ii": [
+  "D",
+  255
+ ],
+ "mercedes-benz-s-class": [
+  "C",
+  307
+ ],
+ "mitsubishi-3000gt": [
+  "D",
+  273
+ ],
+ "mitsubishi-eclipse-gsx": [
+  "D",
+  235
+ ],
+ "mitsubishi-galant": [
+  "E",
+  182
+ ],
+ "mitsubishi-lancer-evolution-viii-mr": [
+  "D",
+  285
+ ],
+ "mitsubishi-starion": [
+  "E",
+  231
+ ],
+ "nissan-altima-sr": [
+  "E",
+  207
+ ],
+ "nissan-fairlady-z-432": [
+  "D",
+  244
+ ],
+ "nissan-frontier": [
+  "E",
+  228
+ ],
+ "nissan-gt-r": [
+  "B",
+  395
+ ],
+ "nissan-gt-r-nismo": [
+  "B",
+  423
+ ],
+ "nissan-maxima": [
+  "D",
+  262
+ ],
+ "nissan-nismo-gt-r-lm": [
+  "D",
+  285
+ ],
+ "nissan-silvia-spec-r": [
+  "D",
+  281
+ ],
+ "nissan-skyline-gt-r": [
+  "D",
+  279
+ ],
+ "nissan-skyline-gtr-v-spec": [
+  "D",
+  273
+ ],
+ "nissan-z": [
+  "C",
+  336
+ ],
+ "noble-m600": [
+  "S",
+  614
+ ],
+ "pagani-huayra-bc-coupe": [
+  "S",
+  677
+ ],
+ "pagani-zonda-cinque-roadster": [
+  "S",
+  630
+ ],
+ "pagani-zonda-r": [
+  "S",
+  657
+ ],
+ "plymouth-barracuda-formula-s": [
+  "C",
+  310
+ ],
+ "plymouth-cuda-426-hemi": [
+  "C",
+  341
+ ],
+ "pontiac-firebird-trans-am-gta": [
+  "D",
+  240
+ ],
+ "pontiac-pontiac-firebird-trans": [
+  "E",
+  227
+ ],
+ "porsche-356": [
+  "E",
+  190
+ ],
+ "porsche-718-cayman": [
+  "C",
+  305
+ ],
+ "porsche-911": [
+  "C",
+  341
+ ],
+ "porsche-911-gt2-rs": [
+  "A",
+  540
+ ],
+ "porsche-911-gt3": [
+  "B",
+  382
+ ],
+ "porsche-911-gt3-rs": [
+  "B",
+  378
+ ],
+ "porsche-918-spyder": [
+  "S",
+  594
+ ],
+ "porsche-928": [
+  "C",
+  302
+ ],
+ "porsche-935-motorsport": [
+  "S",
+  565
+ ],
+ "porsche-944": [
+  "E",
+  206
+ ],
+ "porsche-cayenne": [
+  "D",
+  247
+ ],
+ "porsche-macan": [
+  "E",
+  222
+ ],
+ "porsche-panamera": [
+  "D",
+  271
+ ],
+ "porsche-taycan": [
+  "E",
+  232
+ ],
+ "rolls-royce-cullinan": [
+  "C",
+  293
+ ],
+ "rolls-royce-dawn": [
+  "C",
+  304
+ ],
+ "rolls-royce-ghost": [
+  "C",
+  309
+ ],
+ "rolls-royce-phantom": [
+  "C",
+  304
+ ],
+ "rolls-royce-spectre": [
+  "D",
+  277
+ ],
+ "rolls-royce-wraith": [
+  "C",
+  334
+ ],
+ "subaru-baja": [
+  "E",
+  184
+ ],
+ "subaru-brz": [
+  "E",
+  231
+ ],
+ "subaru-impreza-wrx-sti": [
+  "D",
+  288
+ ],
+ "subaru-wrx-sti-2013": [
+  "D",
+  285
+ ],
+ "subaru-wrx-sti-2015": [
+  "D",
+  284
+ ],
+ "tesla-cybertruck": [
+  "D",
+  275
+ ],
+ "tesla-model-3": [
+  "D",
+  275
+ ],
+ "tesla-model-s": [
+  "B",
+  387
+ ],
+ "tesla-model-x": [
+  "C",
+  347
+ ],
+ "tesla-model-y": [
+  "D",
+  263
+ ],
+ "tesla-plaid": [
+  "A",
+  529
+ ],
+ "tesla-roadster": [
+  "C",
+  314
+ ],
+ "toyota-gr-corolla": [
+  "D",
+  289
+ ],
+ "toyota-gr-supra": [
+  "C",
+  340
+ ],
+ "toyota-gr86": [
+  "D",
+  258
+ ],
+ "toyota-highlander": [
+  "E",
+  222
+ ],
+ "toyota-land-cruiser": [
+  "E",
+  223
+ ],
+ "toyota-rav4": [
+  "E",
+  209
+ ],
+ "toyota-supra-mk4": [
+  "C",
+  292
+ ],
+ "toyota-tacoma-trd-pro": [
+  "E",
+  214
+ ],
+ "toyota-tundra": [
+  "D",
+  243
+ ],
+ "volkswagen-arteon": [
+  "D",
+  258
+ ],
+ "volkswagen-beetle": [
+  "E",
+  206
+ ],
+ "volkswagen-corrado-vr6": [
+  "E",
+  233
+ ],
+ "volkswagen-golf-gti-16v-mk2": [
+  "E",
+  211
+ ],
+ "volkswagen-golf-r": [
+  "C",
+  295
+ ],
+ "volkswagen-jetta": [
+  "E",
+  206
+ ],
+ "volkswagen-phaeton": [
+  "D",
+  255
+ ],
+ "volkswagen-scirocco-r": [
+  "D",
+  277
+ ],
+ "volkswagen-touareg": [
+  "D",
+  242
+ ],
+ "zenvo-tsr-s": [
+  "S",
+  711
+ ]
+}

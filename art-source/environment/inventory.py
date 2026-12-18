@@ -13,7 +13,7 @@ sys.path.insert(0,str(ROOT/"tools"))
 from project_asset_catalog import catalog, dimensions
 
 STATES=("Not started","Modeling","Materials","Rendering","Integration","Validation","Complete","Requires review")
-GOALS={"Buildings":12,"Props":25,"Traffic":10,"Playable":5,"Nature":10,"Infrastructure":8}
+ORDER=("Buildings","Props","Traffic","Playable","Nature","Infrastructure")
 
 
 def read(name):
@@ -52,6 +52,8 @@ def inventory():
         if path.suffix.lower() not in {".png",".webp",".jpg",".svg",".ogg",".wav",".gdshader"}:
             continue
         rel=path.relative_to(ROOT/"assets").as_posix()
+        if rel.startswith("Skyline/"):
+            continue  # Approved derivatives are children of master inventory records.
         entry=cats.get(rel,{})
         car=vehicles.get(rel,{})
         name=entry.get("name",path.stem)
@@ -61,7 +63,7 @@ def inventory():
         limit="Original asset. No verified Blender source."
         stage="Original only"
         validation="Pending"
-        priority=1+list(GOALS).index(group) if group in GOALS else 99
+        priority=1+ORDER.index(group) if group in ORDER else 99
         if rel in replacements:
             limit="Original retained for compatibility. Alternative: "+replacements[rel]
             stage="Original retained"
@@ -71,7 +73,7 @@ def inventory():
             status="Requires review"
             validation="Previous phase"
             stage="Prior integration"
-            limit="Excluded from this milestone. Recheck before modifying."
+            limit="Prior model. Recheck before modifying."
             priority=91
         if "/Skyline/" in rel:
             key=recipes[name][3] if name in recipes else None
@@ -89,9 +91,9 @@ def inventory():
             if not entry or name not in recipes:
                 raise ValueError(rel)
             if check.get("sha256")==sha256(path.read_bytes()).hexdigest():
-                status=check["status"]
+                status="Requires review" if check["status"]=="Complete" else check["status"]
                 validation=check["validation"]
-                priority=92 if status=="Complete" else 0
+                priority=92 if check["status"]=="Complete" else 0
         if rel in motors:
             source="art-source/environment/motors.py"
             status="Requires review"
@@ -133,14 +135,14 @@ def inventory():
         rows.append(row)
     if len({row["id"] for row in rows})!=len(rows):
         raise ValueError("Duplicate asset ID")
-    return dict(schema=1,targets=GOALS,states=STATES,assets=sorted(rows,key=lambda x:(x["priority"],x["path"])))
+    return dict(schema=2,states=STATES,assets=sorted(rows,key=lambda x:(x["priority"],x["path"])))
 
 
 def gallery(data):
     """Repository-relative preview table for docs/SKYLINE_CATALOG.md."""
     from urllib.parse import quote
     lines=["# Skyline visual catalog","",
-           "Search by the exact palette name. Each preview shows the overhead game sprite.",
+           "See the [whole-game queue](../art-source/skyline/queue.csv) for production status. These are optional palette entries awaiting replacement review.",
            "The dimensions apply to a new placement. An artwork-only swap keeps the original footprint.",
            "See the [production guide](SKYLINE.md) for the camera setup and reproduction steps.",""]
     for category in ("Buildings","Props"):

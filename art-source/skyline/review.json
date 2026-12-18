@@ -1,0 +1,100 @@
+{
+  "acura-integra": {
+    "reason": "Glass, arches and stance need review. Keep original rig and sprite.",
+    "source": "art-source/skyline/coach.py"
+  },
+  "part:bumpers": {
+    "game": "50382943368",
+    "geometry": "Nonphysical UI slot",
+    "reason": "Workshop and equipment picker",
+    "sha256": "79be1502d66d8905a6e093bc141f0fa4e3c8c26d7b23f6d379c403d2d500903e",
+    "source": "art-source/skyline/market.py",
+    "tests": "50382943368",
+    "visual": "50382943368"
+  },
+  "part:cargo": {
+    "game": "50382943368",
+    "geometry": "Nonphysical UI slot",
+    "reason": "Workshop and equipment picker",
+    "sha256": "c59b184a60e8f76d7cc89a9978f5e702a63c4324bf54492c9e18fc739a58a763",
+    "source": "art-source/skyline/market.py",
+    "tests": "50382943368",
+    "visual": "50382943368"
+  },
+  "part:chassis": {
+    "game": "50382943368",
+    "geometry": "Nonphysical UI slot",
+    "reason": "Workshop and equipment picker",
+    "sha256": "8c0321b2204450d4379d56a5d80b09766f57794ad6645d8c14cfa55166e9a601",
+    "source": "art-source/skyline/market.py",
+    "tests": "50382943368",
+    "visual": "50382943368"
+  },
+  "part:engine": {
+    "game": "50382943368",
+    "geometry": "Nonphysical UI slot",
+    "reason": "Workshop and equipment picker",
+    "sha256": "f99250650e01938cbb1bdc22e2ed13fc771ce734fe193352968b324626314236",
+    "source": "art-source/skyline/parts.py",
+    "tests": "50382943368",
+    "visual": "50382943368"
+  },
+  "part:nitrous": {
+    "game": "50382943368",
+    "geometry": "Nonphysical UI slot",
+    "reason": "Workshop and equipment picker",
+    "sha256": "d208eb4ec203dc94c9b93dfc2298b69caf4b47c810d957669b4d3496d4e9f60e",
+    "source": "art-source/skyline/parts.py",
+    "tests": "50382943368",
+    "visual": "50382943368"
+  },
+  "part:protection": {
+    "game": "50382943368",
+    "geometry": "Nonphysical UI slot",
+    "reason": "Workshop and equipment picker",
+    "sha256": "26a1b20ee1dd65b128888c4a6437bbc25751f44a55a1171252577bb67476fc98",
+    "source": "art-source/skyline/market.py",
+    "tests": "50382943368",
+    "visual": "50382943368"
+  },
+  "part:suspension": {
+    "game": "50382943368",
+    "geometry": "Nonphysical UI slot",
+    "reason": "Workshop and equipment picker",
+    "sha256": "2dc15cce8f4a8b9508199f489836fff3d8f55545292e9de41cd254cdcfa0cab0",
+    "source": "art-source/skyline/parts.py",
+    "tests": "50382943368",
+    "visual": "50382943368"
+  },
+  "part:tires": {
+    "game": "50382943368",
+    "geometry": "Nonphysical UI slot",
+    "reason": "Workshop and equipment picker",
+    "sha256": "d66ccc216d30f2836b422dac6bd60fad58579337dd1b7d6c103a4a9a9b33a046",
+    "source": "art-source/skyline/parts.py",
+    "tests": "50382943368",
+    "visual": "50382943368"
+  },
+  "part:transmission": {
+    "game": "50382943368",
+    "geometry": "Nonphysical UI slot",
+    "reason": "Workshop and equipment picker",
+    "sha256": "91ed349787853639a0d1631637347a627fb463561a99ad892621357ab6cdfc74",
+    "source": "art-source/skyline/parts.py",
+    "tests": "50382943368",
+    "visual": "50382943368"
+  },
+  "part:turbo": {
+    "game": "50382943368",
+    "geometry": "Nonphysical UI slot",
+    "reason": "Workshop and equipment picker",
+    "sha256": "4de867a4087661751ce842cf1f694f834a6487552de81487e06cecbbf8dfd375",
+    "source": "art-source/skyline/parts.py",
+    "tests": "50382943368",
+    "visual": "50382943368"
+  },
+  "traffic-09": {
+    "reason": "Glass, arches and stance need review. Keep original rig and sprite.",
+    "source": "art-source/skyline/coach.py"
+  }
+}
