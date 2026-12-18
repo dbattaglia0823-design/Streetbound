@@ -1,0 +1,98 @@
+{
+  "Harbor Flats": {
+    "status": "Validation",
+    "validation": "Rendered, catalog and archive tests passed",
+    "triangles": 44228,
+    "materials": 16,
+    "height": 21.411,
+    "sha256": "195eff2ce423ad9bb30680667c68d226965f05ade4f01495db9bc92d34ef5e71"
+  },
+  "Terrace Hotel": {
+    "status": "Validation",
+    "validation": "Rendered, catalog and archive tests passed",
+    "triangles": 37160,
+    "materials": 15,
+    "height": 16.77,
+    "sha256": "9a72fa223b93c258cf8de5dcb13f6857c073301dfb4ae9330f2b650feda83881"
+  },
+  "Vector Service": {
+    "status": "Validation",
+    "validation": "Rendered, catalog and archive tests passed",
+    "triangles": 28636,
+    "materials": 12,
+    "height": 6.854,
+    "sha256": "ad8132717e4584f5f46071d45500da5c68dab59330d3739d190c78953e0a82de"
+  },
+  "Freight Pallets": {
+    "status": "Validation",
+    "validation": "Rendered, catalog and archive tests passed",
+    "triangles": 32064,
+    "materials": 3,
+    "height": 0.601,
+    "sha256": "3ca16f2de5b3bd15b547d9de3fed84177a679f599f3d15a49fa0c119dd6b4cfc"
+  },
+  "Cable Reel": {
+    "status": "Validation",
+    "validation": "Rendered, catalog and archive tests passed",
+    "triangles": 18656,
+    "materials": 7,
+    "height": 1.177,
+    "sha256": "8402a064add47d1cbb7de253e3481ea3970fe2dac0b486b002ce41342cb59283"
+  },
+  "Export Crates": {
+    "status": "Validation",
+    "validation": "Rendered, catalog and archive tests passed",
+    "triangles": 9728,
+    "materials": 3,
+    "height": 1.258,
+    "sha256": "304d63ec23b3437e8a220bca41b4a535b574a93e4b87b838d65c4fba39fb2370"
+  },
+  "Oil Drums": {
+    "status": "Validation",
+    "validation": "Rendered, catalog and archive tests passed",
+    "triangles": 46860,
+    "materials": 8,
+    "height": 0.988,
+    "sha256": "020ce638f32b1bd039279eff487bbdc62d6cc13d401dcd175bf6d0e55e0ebd51"
+  },
+  "Split Lid Skip": {
+    "status": "Validation",
+    "validation": "Rendered, catalog and archive tests passed",
+    "triangles": 3836,
+    "materials": 4,
+    "height": 1.618,
+    "sha256": "e2272ddb8ed4def84f2e3e94057aa2039f3f99f6625a5eb7fc2bcb723f06c51d"
+  },
+  "Freight Lift": {
+    "status": "Validation",
+    "validation": "Rendered, catalog and archive tests passed",
+    "triangles": 8432,
+    "materials": 9,
+    "height": 2.532,
+    "sha256": "ddd695ab679133007d35a1695d7117b8c55a82f2b19ef78a57b9c751762fed28"
+  },
+  "Strapped Freight": {
+    "status": "Validation",
+    "validation": "Rendered, catalog and archive tests passed",
+    "triangles": 13512,
+    "materials": 7,
+    "height": 1.052,
+    "sha256": "40b06516ed51e19bd9a06acf334ef9673e6cb8644923bf3b3fcd46db01a1554a"
+  },
+  "Loading Jack": {
+    "status": "Validation",
+    "validation": "Rendered, catalog and archive tests passed",
+    "triangles": 3500,
+    "materials": 5,
+    "height": 1.382,
+    "sha256": "e4dfca87bf1eb88266f5237777bcb89989f3ab7a110996dd60edaeb83c10a898"
+  },
+  "Twin Dispenser": {
+    "status": "Validation",
+    "validation": "Rendered, catalog and archive tests passed",
+    "triangles": 1864,
+    "materials": 7,
+    "height": 2.154,
+    "sha256": "98a916b5ca142f757340ce9a0ec32122388703b0b87dc4b26fa6da3c9dfc2b3e"
+  }
+}

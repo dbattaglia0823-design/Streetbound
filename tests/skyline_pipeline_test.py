@@ -1,0 +1,64 @@
+"""Offline-only QA, deliberately using the production packager."""
+import sys
+from pathlib import Path
+import unittest
+from unittest.mock import patch
+
+ROOT=Path(__file__).resolve().parents[1]
+sys.path.insert(0,str(ROOT/"art-source/environment"))
+from PIL import Image
+from footprints import geometry
+from package import RECIPES, validate
+from produce import target, apply
+from inventory import inventory
+
+
+class Pipeline(unittest.TestCase):
+    def test_fit(self):
+        for name,(kind,w,d,key,old) in RECIPES.items():
+            with Image.open(target(name)) as im:
+                validate(im,w,d)
+                shape=geometry(im,kind,w,d)[0]
+                self.assertEqual(len(shape["faces"]),6)
+                a,b,c,e=shape["normalized"]
+                self.assertGreater((c[0]-a[0])*(c[1]-a[1]),.70,name)
+
+    def test_reject_clip_flat_and_bad_aspect(self):
+        im=Image.new("RGBA",(100,100))
+        for rect in ((0,0,100,100),(0,2,99,99),(30,30,70,70)):
+            im.paste((0,0,0,0),(0,0,100,100))
+            im.paste((255,0,0,255),rect)
+            with self.assertRaises(ValueError):
+                validate(im,1,1)
+        im.paste((255,0,0,255),(1,1,99,99))
+        with self.assertRaises(ValueError):
+            validate(im,2,1)
+
+    def test_compound(self):
+        rings=[[[0,0],[1,0],[1,.2],[0,.2]],[[0,.2],[.2,.2],[.2,1],[0,1]]]
+        shapes=geometry(None,"industrial_prop",2,3,rings)
+        self.assertEqual(len(shapes),2)
+        for invalid in ([],[rings[0][::-1]],[[[0,0],[.1,1],[1,0],[1,1]]],[[[0,0],[1,0],[1,2]]]):
+            with self.assertRaises(ValueError):
+                geometry(None,"building",2,3,invalid)
+
+    def test_rollback(self):
+        import tempfile
+        with tempfile.TemporaryDirectory() as tmp:
+            original=Path(tmp)/"original"
+            addition=Path(tmp)/"addition"
+            original.write_bytes(b"original")
+            with patch("produce.files",return_value={original:b"changed",addition:b"new"}),patch("produce.run",side_effect=RuntimeError):
+                with self.assertRaises(RuntimeError):
+                    apply(None,[],False)
+            self.assertEqual(original.read_bytes(),b"original")
+            self.assertFalse(addition.exists())
+
+    def test_inventory(self):
+        rows=inventory()["assets"]
+        self.assertEqual(len([row for row in rows if row["integration"]=="Catalog"]),len(RECIPES))
+        self.assertEqual(len([row for row in rows if row["integration"]=="Candidate only"]),5)
+
+
+if __name__=="__main__":
+    unittest.main()

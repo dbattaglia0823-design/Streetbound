@@ -88,7 +88,7 @@ def coachwork(piece,spec):
         anchor("exhaust_"+label,(side*w*.245,-d*.495,.26))
         piece("Exhaust",(side*w*.245,-d*.475,.266),(.104,.104,.21),"Chrome",.012,(pi/2,0,0),"round")
         piece("Sill",(side*.943*track,0,.248),(.116,wb-.61,.136),"Carbon")
-        piece("Mirror",(side*w*.46,(cab_end-.043)*d,deck+.105),(.15,.24,.102),paint,.061,(0,0,-side*.26))
+        piece("Mirror",(side*w*.443,(cab_end-.043)*d,deck+.105),(.15,.24,.102),paint,.061,(0,0,-side*.26))
         piece("LED blade",(side*.31*w,.459*d,nose-.05),(.328,.108,.076),"Light",.034,(0,0,-side*.42))
         piece("Tail cluster",(side*.325*w,-.472*d,deck-.047),(.384,.087,.081),"Enamel",.027,(0,0,side*.18))
         piece("Signature",(side*.325*w,-.474*d,deck-.003),(.345,.043,.018),"Amber",.007,(0,0,side*.18))
