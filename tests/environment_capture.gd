@@ -14,7 +14,7 @@ func run() -> void:
 		push_error("Bake tests/fixtures/breakwater.world.json to .runtime/breakwater.json first")
 		quit(1)
 		return
-	var start:=Time.get_ticks_usec()
+	var load_started:=Time.get_ticks_usec()
 	var world := MorrowCoast.new()
 	world.archive_override_path = target
 	root.add_child(world)
@@ -28,7 +28,7 @@ func run() -> void:
 	camera.make_current()
 	var views := {"square":Vector3(498,400,.64), "merge":Vector3(580,400,1.0), "soil":Vector3(500,470,.66), "rain":Vector3(498,400,.64)}
 	if skyline:
-		print("SKYLOAD ms=", (Time.get_ticks_usec()-start)/1000.0)
+		print("SKYLOAD ms=", (Time.get_ticks_usec()-load_started)/1000.0)
 		views={"square":Vector3(500,400,.53),"yard":Vector3(472,381,2.6),"rain":Vector3(500,400,.53)}
 	for label in views:
 		if label=="rain":
