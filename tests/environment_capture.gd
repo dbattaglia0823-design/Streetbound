@@ -30,7 +30,7 @@ func run() -> void:
 	if skyline:
 		print("SKYLOAD ms=", (Time.get_ticks_usec()-load_started)/1000.0)
 		views={"square":Vector3(500,400,.53),"yard":Vector3(472,381,2.6),"street":Vector3(385,400,.66),
-			"rain":Vector3(500,400,.53),"street_dusk":Vector3(385,400,.66)}
+			"freight":Vector3(438,380,3.0),"rain":Vector3(500,400,.53),"street_dusk":Vector3(385,400,.66)}
 	for label in views:
 		if label=="rain":
 			# Fixed wet dusk preset. No live weather controller in this scene.
@@ -72,36 +72,37 @@ func run() -> void:
 					quit(1)
 					return
 			print("SKYLINE YARD PASS")
-		if skyline and label=="street":
+		if skyline and label in ["street","freight"]:
 			await physics_frame
-			var slots: Array=JSON.parse_string(FileAccess.get_file_as_string("res://.runtime/skyline-street.json"))
+			var slots: Array=JSON.parse_string(FileAccess.get_file_as_string("res://.runtime/skyline-%s.json" % label))
 			var probe:=PhysicsPointQueryParameters2D.new()
 			probe.collision_mask=1
 			var physics:=root.world_2d.direct_space_state
 			for slot in slots:
 				var center:=Vector2(slot[0],slot[1])
 				var span:=Vector2(slot[2],slot[3])
+				var angle:=deg_to_rad(float(slot[4]))
 				# The reference sprites include differing margins. Check the
 				# new solids just inside each edge as well as at the centre.
 				var inside:=[Vector2.ZERO]
 				if not "--before" in OS.get_cmdline_user_args():
 					inside.append_array([Vector2.LEFT*.44,Vector2.RIGHT*.44,Vector2.UP*.44,Vector2.DOWN*.44])
 				for offset in inside:
-					probe.position=(center+span*offset)*20.0
+					probe.position=(center+(span*Vector2(offset)).rotated(angle))*20.0
 					if physics.intersect_point(probe,1).is_empty():
-						printerr("FAIL street missing solid ",center," ",offset)
+						printerr("FAIL ",label," missing solid ",center," ",offset)
 						quit(1)
 						return
 				for direction in [Vector2.LEFT,Vector2.RIGHT,Vector2.UP,Vector2.DOWN,Vector2.ZERO]:
-					var outside:=center+(span*.5+Vector2.ONE*.33)*Vector2(direction)
+					var outside:=center+((span*.5+Vector2.ONE*.33)*Vector2(direction)).rotated(angle)
 					if direction==Vector2.ZERO:
 						outside.y=400
 					probe.position=outside*20.0
 					if not physics.intersect_point(probe,1).is_empty():
-						printerr("FAIL street blocked ",outside)
+						printerr("FAIL ",label," blocked ",outside)
 						quit(1)
 						return
-			print("SKYLINE STREET PASS ",slots.size())
+			print("SKYLINE ",str(label).to_upper()," PASS ",slots.size())
 		var samples := PackedFloat64Array()
 		var last := Time.get_ticks_usec()
 		for frame in 48:

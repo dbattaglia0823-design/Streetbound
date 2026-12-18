@@ -93,7 +93,7 @@ def apply(stage,names,verify=True,preview=False):
                     print("SKYSCENE",label,flush=True)
                 run([gd,"--audio-driver","Dummy","--path",".","--fixed-fps","30",
                      "--script","res://tests/environment_capture.gd","--","--skyline","--"+label]+(["--preview"] if preview else []))
-                for view in ("square","yard","street","rain","street_dusk"):
+                for view in ("square","yard","street","freight","rain","street_dusk"):
                     shutil.copy(ROOT/(".runtime/breakwater_"+view+".png"),stage/(label+"-"+view+".png"))
     except BaseException:
         for p,data in backups.items():
@@ -111,11 +111,11 @@ def run(args):
     if result.returncode:
         print(result.stdout[-3000:])
     for line in result.stdout.splitlines():
-        if line.startswith(("MODEL ","VIEW ","SKYLOAD ","SKYMEM ","BREAKWATER ","SKYLINE YARD ","SKYLINE STREET ")):
+        if line.startswith(("MODEL ","VIEW ","SKYLOAD ","SKYMEM ","BREAKWATER ","SKYLINE YARD ","SKYLINE STREET ","SKYLINE FREIGHT ")):
             print(line)
     result.check_returncode()
     if "--skyline" in args and not all(marker in result.stdout for marker in
-            ("BREAKWATER COLLISION PASS","SKYLINE YARD PASS","SKYLINE STREET PASS 9","BREAKWATER PASS")):
+            ("BREAKWATER COLLISION PASS","SKYLINE YARD PASS","SKYLINE STREET PASS 9","SKYLINE FREIGHT PASS 2","BREAKWATER PASS")):
         raise ValueError("Missing capture or physics confirmation")
     errors=re.findall(r"^(?:SCRIPT ERROR:|SHADER ERROR:|ERROR:|FAIL ).*$",result.stdout,re.M)
     if errors:

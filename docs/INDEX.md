@@ -1,6 +1,6 @@
 # Streetbound — project knowledge index
 
-[Skyline](SKYLINE.md) covers editable Blender models, art-only replacement, vehicle studies and fixture checks.
+[Skyline](SKYLINE.md) covers editable Blender models, art-only replacement, vehicle studies and fixture checks. Browse the [visual catalog](SKYLINE_CATALOG.md) for palette names, sizes and verification runs.
 
 [Overdrive](OVERDRIVE.md) covers competition rules, championships, pending rewards, build presets and offline scenery preparation.
 

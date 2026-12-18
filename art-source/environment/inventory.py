@@ -136,11 +136,42 @@ def inventory():
     return dict(schema=1,targets=GOALS,states=STATES,assets=sorted(rows,key=lambda x:(x["priority"],x["path"])))
 
 
+def gallery(data):
+    """Repository-relative preview table for docs/SKYLINE_CATALOG.md."""
+    from urllib.parse import quote
+    lines=["# Skyline visual catalog","",
+           "Search by the exact palette name. Each preview shows the overhead game sprite.",
+           "The dimensions apply to a new placement. An artwork-only swap keeps the original footprint.",
+           "See the [production guide](SKYLINE.md) for the camera setup and reproduction steps.",""]
+    for category in ("Buildings","Props"):
+        rows=sorted((item for item in data["assets"] if item["integration"]=="Catalog"
+                     and item["category"]==category),key=lambda i:i["name"])
+        lines.extend([f"## {category}","","| Game view | Palette name | Size in m | Original | Review |",
+                      "| --- | --- | --- | --- | --- |"])
+        for row in rows:
+            path="../assets/"+quote(row["path"])
+            old="../assets/"+quote(row["original"])
+            name=row["name"]
+            size=" × ".join(f"{v:g}" for v in row["worldSize"])
+            ref="../"+row["source"]
+            status=row["status"]
+            if row.get("run"):
+                status=f'[{status}](https://github.com/dbattaglia0823-design/Streetbound/actions/runs/{row["run"]})'
+            lines.append(f'| <img src="{path}" width="106" alt="{name}"> | [{name}]({ref}) | {size} | '
+                         f'[{Path(row["original"]).stem}]({old}) | {status} |')
+        lines.append("")
+    lines.append("Vehicle studies stay outside the placement catalog pending visual and driving review.")
+    return "\n".join(lines)+"\n"
+
+
 if __name__=="__main__":
     parser=argparse.ArgumentParser()
     parser.add_argument("--out",type=Path,default=ROOT/".runtime/skyline-inventory.json")
+    parser.add_argument("--gallery",action="store_true",help="Refresh docs/SKYLINE_CATALOG.md")
     args=parser.parse_args()
     data=inventory()
     args.out.parent.mkdir(exist_ok=True,parents=True)
     args.out.write_text(json.dumps(data,ensure_ascii=False,indent=2)+"\n",encoding="utf-8")
+    if args.gallery:
+        (ROOT/"docs/SKYLINE_CATALOG.md").write_text(gallery(data),encoding="utf-8")
     print(len(data["assets"]),"assets →",args.out)

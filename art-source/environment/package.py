@@ -29,6 +29,21 @@ def validate(im, w, d):
     return [x,y,r,b]
 
 
+def check_axles(mounts,w,d,wb):
+    """Reject swapped or asymmetric axles before making a body preview."""
+    from math import isfinite
+    names={f"wheel_{axle}_{side}" for axle in ("front","rear") for side in ("L","R")}
+    if {name for name in mounts if name.startswith("wheel_")}!=names:
+        raise ValueError("Incomplete wheel rig")
+    for axle,sign in (("front",1),("rear",-1)):
+        left,right=(mounts[f"wheel_{axle}_{s}"] for s in ("L","R"))
+        for x,y,z in (left,right):
+            if not all(map(isfinite,(x,y,z))) or abs(y-sign*wb/2)>.00001 or abs(y)+z>d/2 or not 0<z<w/2:
+                raise ValueError("Axle outside body or inconsistent wheelbase")
+        if not 0<right[0]<w/2 or abs(left[0]+right[0])>.00001 or left[2]!=right[2]:
+            raise ValueError("Asymmetric wheel rig")
+
+
 def pack(folder, names, preview=False, vehicles=False):
     specs=json.loads(Path(__file__).with_name("vehicles.json").read_text()) if vehicles else RECIPES
     for name in names or specs:
@@ -36,8 +51,7 @@ def pack(folder, names, preview=False, vehicles=False):
         if vehicles:
             rig=folder/(key+".mounts.json")
             mounts=json.loads(rig.read_text())["mounts"]
-            if len([m for m in mounts if m.startswith("wheel_")])!=4:
-                raise ValueError("Incomplete wheel rig")
+            check_axles(mounts,w,d,specs[name][4])
             if preview:
                 emit(key+"-rig",rig)
         path=folder/(name+".png")

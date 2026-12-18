@@ -8,9 +8,9 @@ ROOT=Path(__file__).resolve().parents[1]
 sys.path.insert(0,str(ROOT/"art-source/environment"))
 from PIL import Image
 from footprints import geometry
-from package import RECIPES, validate
+from package import RECIPES, validate, check_axles
 from produce import target, apply, main, HERE
-from inventory import inventory
+from inventory import inventory, gallery
 
 
 class Pipeline(unittest.TestCase):
@@ -40,6 +40,16 @@ class Pipeline(unittest.TestCase):
         im.paste((255,0,0,255),(1,1,99,99))
         with self.assertRaises(ValueError):
             validate(im,2,1)
+
+    def test_axle_registration(self):
+        rig={f"wheel_{a}_{s}":[x,y,.3] for a,y in (("front",1.4),("rear",-1.4))
+             for s,x in (("L",-.72),("R",.72))}
+        check_axles(rig,1.8,4.6,2.8)
+        for value in ([.72,1.4,.3],[-.72,-1.4,.3],[-.72,1.4,0],[float("nan"),1.4,.3]):
+            with self.assertRaises(ValueError):
+                check_axles(dict(rig,wheel_front_L=value),1.8,4.6,2.8)
+        with self.assertRaises(ValueError):
+            check_axles(dict(rig,wheel_extra=[0,0,0]),1.8,4.6,2.8)
 
     def test_compound(self):
         rings=[[[0,0],[1,0],[1,.2],[0,.2]],[[0,.2],[.2,.2],[.2,1],[0,1]]]
@@ -72,6 +82,17 @@ class Pipeline(unittest.TestCase):
             with self.assertRaises(FileNotFoundError):
                 main()
             engine.assert_called_once_with("blender")
+
+    def test_visual_catalog(self):
+        from urllib.parse import unquote
+        import re
+        doc=ROOT/"docs/SKYLINE_CATALOG.md"
+        report=gallery(inventory())
+        self.assertEqual(doc.read_text(encoding="utf-8"),report)
+        previews=re.findall(r'<img src="([^"]+)"',report)
+        self.assertEqual(len(set(previews)),len(RECIPES))
+        for url in previews+re.findall(r'\]\((\.\./[^)]+)\)',report):
+            self.assertTrue((doc.parent/unquote(url)).is_file(),url)
 
     def test_inventory(self):
         rows=inventory()["assets"]

@@ -21,6 +21,9 @@ STREET={"alder":(364,382),"union":(385,382),"hawthorn":(400,382),"kiln":(410,382
         "studio":(397,418),"lumen":(409,418)}
 
 
+FREIGHT={"reefer":(438,378,-6),"container":(439,383,12)}
+
+
 def scene(which):
     doc=json.loads((ROOT/"tests/fixtures/breakwater.world.json").read_text())
     doc["props"]=[p for p in doc["props"] if p["type"] in ("oak","pine","parking")]
@@ -28,7 +31,9 @@ def scene(which):
     positions=[(478,421),(525,377),(523,421)]
     for i,(name,(kind,w,d,key,legacy)) in enumerate(RECIPES.items()):
         rotation=0
-        if key in STREET:
+        if key in FREIGHT:
+            x,y,rotation=FREIGHT[key]
+        elif key in STREET:
             x,y=STREET[key]
         elif i<3:
             x,y=positions[i]
@@ -84,15 +89,18 @@ class Skyline(unittest.TestCase):
             make_archive(old)
 
     def test_street_clearance(self):
-        slots=[(*STREET[key],w,d) for _,w,d,key,_ in RECIPES.values() if key in STREET]
+        slots=[(*STREET[key],w,d,0) for _,w,d,key,_ in RECIPES.values() if key in STREET]
         self.assertEqual(len(slots),len(STREET))
-        for i,(x,y,w,d) in enumerate(slots):
+        for i,(x,y,w,d,_) in enumerate(slots):
             self.assertGreaterEqual(abs(y-400)-d/2,8)
-            for xx,yy,ww,dd in slots[:i]:
+            for xx,yy,ww,dd,_ in slots[:i]:
                 self.assertGreaterEqual(max(abs(xx-x)-(ww+w)/2,abs(yy-y)-(dd+d)/2),1)
         if "--stage" in sys.argv:
             STAGE.mkdir(exist_ok=True)
             (STAGE/"skyline-street.json").write_text(json.dumps(slots))
+            loads=[(*FREIGHT[key][:2],w,d,FREIGHT[key][2]) for _,w,d,key,_ in RECIPES.values() if key in FREIGHT]
+            self.assertEqual(len(loads),len(FREIGHT))
+            (STAGE/"skyline-freight.json").write_text(json.dumps(loads))
 
     def test_archive(self):
         for label in ("before","after"):

@@ -1,0 +1,9 @@
+{
+  "name": "Quayside Box",
+  "type": "industrial_prop",
+  "worldSize": [
+    6.06,
+    2.44
+  ],
+  "collision": "solid"
+}

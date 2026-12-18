@@ -2,7 +2,7 @@
 
 ## In the editor
 
-Search the normal asset palette for Harbor Flats, Terrace Hotel, Vector Service, Twin Dispenser, Freight Lift, Loading Jack, Split Lid Skip, Cable Reel, Freight Pallets, Strapped Freight, Export Crates or Oil Drums. These are additional catalog options. The first three are buildings. The other nine are props. Dispenser uses the gas station category and has no refuelling logic.
+Open the [visual catalog](SKYLINE_CATALOG.md) to compare overhead sprites and find their exact Map Builder names. Skyline adds 12 buildings and 11 props. The three earlier buildings are Harbor Flats, Terrace Hotel and Vector Service. The latest block adds Alder Court, Hawthorn House, Kiln House, Arcade Books, Saffron Kitchen, Fern Florist, Verdigris Studio, Lumen Cinema and Union Market. Search for Reefline Trailer and Quayside Box under industrial props. Twin Dispenser appears under gas stations and has no refuelling logic.
 
 Place, rotate and resize normally. To change an existing compatible project building or industrial prop in the native editor, choose **Replace selected scenery → Artwork only • keep collision**. Match the original type and choose a similar aspect. The original stays authoritative for dimensions, transform, draw order and collision. The visible skin stretches to its fitted rectangle. Both textures remain dependencies. Check the silhouette, especially at unusual aspect ratios. Undo or use **Restore original artwork**. Full replacement changes the underlying art and can change dimensions and collision. The old GasPump is classified as building, so use a new placement or full replacement for Twin Dispenser. Check its orientation. No saved world needs conversion.
 
@@ -19,7 +19,9 @@ This builds all registered Skyline environment models into a unique temporary fo
 Other entry points use the same generator.
 
 ```sh
-python3 art-source/environment/inventory.py
+python3 art-source/environment/inventory.py --gallery
+python3 art-source/environment/produce.py "Alder Court" "Union Market"
+python3 art-source/environment/produce.py "Reefline Trailer" "Quayside Box"
 python3 art-source/environment/produce.py --next 3
 python3 art-source/environment/produce.py "Harbor Flats" "Freight Lift"
 python3 art-source/environment/produce.py --vehicles
@@ -35,6 +37,8 @@ Without --apply, builds stay in staging. The inventory defaults to .runtime/skyl
 
 - [Environment builder](../art-source/environment/build.py) supplies common metric geometry, beveled primitives, cameras, Cycles light, HVAC, skylights, material setup and QA. Numbered Breakwater batches and the standalone [casino](../art-source/casino/README.md) retain their original commands.
 - [Skyline recipes](../art-source/environment/skyline.json) specify type, metre width and depth, stable procedural key and prior artwork. [Skyline parts](../art-source/environment/skyline.py) add seeded components, outdoor finishes and structures. Modify these and regenerate. The model key controls variation. Keep existing names and catalog paths stable.
+- [Streetfront parts](../art-source/environment/streetfront.py) provide shared masonry bays, sills, parapets, planted troughs, lettering and glazed roofs. Edit the pitch, bay spacing, storeys and trim in metres. Check negative-Y entrance clearance and the overhead render after every elevation change.
+- [Freight parts](../art-source/environment/freight.py) share rear locking rods, guide brackets and hinge assemblies. The trailer and shipping box have distinct chassis, roofs and dimensions. The remaining container colors are original alternatives.
 - [Vehicle records](../art-source/environment/vehicles.json) and [coachwork](../art-source/environment/motors.py) supply original cross-section lofts, trim, wheel groups and local sockets. Review source scenes and key.mounts.json before any runtime change. The two playable studies use verified catalog dimensions. Traffic study dimensions are design inputs. The body silhouettes are preliminary.
 - Editable Blender scenes, model review renders, source PNGs, mesh studies, local reports, engine caches and prepared vehicle resources are generated. Keep them out of Git. Commit approved WebPs with their individual asset metadata and stable import settings under the matching Skyline subfolder. The scripts are authoritative. If hand-editing a generated scene, port the edit to the generator or designate a single reviewed master before the next rebuild.
 
@@ -48,12 +52,16 @@ The engine derives fitted boxes from the loaded image. [Footprint studies](../ar
 
 ## Verification and continuation
 
-Use [source review](../.github/workflows/skyline.yml) for unattended Blender builds. The [environment profile](../.github/workflows/environment-compatibility.yml) runs the engine comparison and a separate drive. The paired test uses temporary Breakwater derivatives, identity-preserving swap tests, a physics probe for the block, nine yard centers and intersection clearance. Compare day, zoomed cargo and a synthetic wet dusk. Drawn frame intervals under software OpenGL cannot validate the 144 FPS goal. Follow [Overdrive](OVERDRIVE.md) for target-hardware profiling.
+Use [source review](../.github/workflows/skyline.yml) for unattended Blender builds. The [environment profile](../.github/workflows/environment-compatibility.yml) runs the engine comparison and a separate drive. The paired tests use disposable maps. Check the square, cargo yard, street, loading area and two fixed wet dusk views. For each street or freight placement the engine probes the center, four points beyond its bounds and road clearance. With Skyline art it also probes inside each edge. Test points rotate with the two freight assets. The reel and dispenser have exact offline fit regression tests. The archive comparison exercises a scaled and rotated duplicate on art-only swaps. Drawn frame intervals under software OpenGL cannot validate the 144 FPS goal. Follow [Overdrive](OVERDRIVE.md) for target-hardware profiling.
+
+Stage new names and keys in [candidates.json](../art-source/environment/candidates.json) before touching the live catalog. Source review renders that list in an isolated copy. Inspect both views before moving the selected recipes to skyline.json, installing WebP files and sidecars and adding explicit test placements. Clear the staged entries as part of registration. The registered production pass processes pending ledger entries, up to 48 at a time. A successful pending batch offers editable scenes in the Skyline-scenes artifact for one day. Run produce.py with exact names to recover the same editable models later. For a source-only change to a previously approved recipe, request it by name during local review or mark it for validation to exercise it in CI.
+
+Run inventory.py with --gallery after each ledger change. The pipeline suite checks that the committed visual catalog matches the live hashes and that every preview and reference link resolves.
 
 The [ledger](../art-source/environment/progress.json) holds per-recipe evidence and runtime hashes. --next follows recipe order and skips completed matching hashes. A new render does not by itself establish visual acceptance. Compare both cameras and the actual game views, inspect the original art, run the focused and repository checks, then update the ledger for approved hashes. Preserve previous approvals if a new render is rejected. Adding an unmodeled item requires a new recipe, geometry and a fixture placement. Do not count a stub. The driver does not invent arbitrary new geometry from thumbnails.
 
 Keep vehicle candidates out of live paths until roof, glass, bumper, wheel arch and light details hold up beside existing art. Verify player rotation and axle UVs after alpha trim. Traffic sprite aspect affects the live chassis fit. Preserve all IDs and physics. For approved changes run tools/prepare_scenery.gd after import and verify its byte-for-byte round trips. No extra image processing belongs in the game loop. Test matching builds on solo, host, guest and split-screen before certifying multiplayer collision parity.
 
-The matched 1280 × 800 software-renderer trial measured 148.1 to 62.9 MiB in texture allocations and 1,491 draws for both daytime square views. Square p95 rose from 76.19 to 81.42 ms. Yard p95 changed from 66.69 to 66.30 ms and wet dusk from 78.83 to 80.07 ms. Recheck on a target GPU. Do not treat that single pair as a frame-time improvement. The disposable map places trees close to the apartment sign. Check canopy clearance on placement. Cable Reel and Twin Dispenser remain optional alternatives under visual review. Improve cable visibility and nozzle recognition before broad use.
+The initial 12-item comparison used a different fixture. Use the linked runs in the catalog to reproduce the current set. The fixed wet dusk view applies a canvas tint and wetness parameters. It does not exercise the weather controller. Inspect roof clearance around tree canopies, particularly near Harbor Flats.
 
-Next priorities are the remaining nine buildings, sixteen props, ten scenery and five playable vehicles, ten natural and eight infrastructure assets. Recheck available category counts before adding variants. Keep the five existing studies in those vehicle targets. No Testing Map edits, rebakes or publication are part of this workflow.
+Continue with vehicle fit and art review, then other distinct props, nature and infrastructure. The 70-item goal counts distinct models. Paint variants, prior Breakwater assets and unregistered prototypes do not increase the count. Keep the Testing Map, authored roads and published worlds unchanged.

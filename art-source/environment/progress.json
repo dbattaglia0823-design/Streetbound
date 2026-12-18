@@ -36,13 +36,13 @@
     "run": 50307130197
   },
   "Cable Reel": {
-    "status": "Validation",
-    "validation": "Blender and local archive checks passed. Godot and visual review pending.",
+    "status": "Complete",
+    "validation": "Yard and previous collision fit passed in Godot 4.6.3. Catalog, archive, collision and visual checks passed. Live multiplayer pending.",
     "triangles": 14912,
     "materials": 7,
     "height": 1.128,
     "sha256": "5ee3fc98f07c0b34988511baf0862ad8d465b1ae87309c83313a36d79ea12468",
-    "run": 50341215808
+    "run": 50342530609
   },
   "Export Crates": {
     "status": "Complete",
@@ -99,13 +99,13 @@
     "run": 50307130197
   },
   "Twin Dispenser": {
-    "status": "Validation",
-    "validation": "Blender and local archive checks passed. Godot and visual review pending.",
+    "status": "Complete",
+    "validation": "Yard and previous collision fit passed in Godot 4.6.3. Catalog, archive, collision and visual checks passed. Live multiplayer pending.",
     "triangles": 3560,
     "materials": 10,
     "height": 2.142,
     "sha256": "e0faf1aabc8ef90cc74604f7b2156abe19f79b86ad970fa2d9225f03c1d68345",
-    "run": 50341215808
+    "run": 50342530609
   },
   "sedan": {
     "status": "Requires review",
@@ -148,84 +148,102 @@
     "candidate_sha256": "b077e3c6db55aba266978e4493f8d3dae360c8ab36e2885555f5ba71ab9819fc"
   },
   "Alder Court": {
-    "status": "Validation",
-    "validation": "Blender and local archive checks passed. Godot and visual review pending.",
+    "status": "Complete",
+    "validation": "Day and wet dusk street passed in Godot 4.6.3. Catalog, archive, collision and visual checks passed. Live multiplayer pending.",
     "triangles": 110868,
     "materials": 19,
     "height": 20.3,
     "sha256": "d50bd5ee7a5575aa1243ebd7f5cb9baaf9b51e96f37b4fbad14fa00654e8291a",
-    "run": 50341215808
+    "run": 50342530609
   },
   "Hawthorn House": {
-    "status": "Validation",
-    "validation": "Blender and local archive checks passed. Godot and visual review pending.",
+    "status": "Complete",
+    "validation": "Day and wet dusk street passed in Godot 4.6.3. Catalog, archive, collision and visual checks passed. Live multiplayer pending.",
     "triangles": 27920,
     "materials": 18,
     "height": 12.877,
     "sha256": "e290b1057971dd1ae6b8a1305560ca7605b172c34277ec396249e0df2d616261",
-    "run": 50341215808
+    "run": 50342530609
   },
   "Kiln House": {
-    "status": "Validation",
-    "validation": "Blender and local archive checks passed. Godot and visual review pending.",
+    "status": "Complete",
+    "validation": "Day and wet dusk street passed in Godot 4.6.3. Catalog, archive, collision and visual checks passed. Live multiplayer pending.",
     "triangles": 31212,
     "materials": 15,
     "height": 9.658,
     "sha256": "f32ed223b9313a504c0fd8f46217643c64bbeb2c79dc93ef14bb415dd869605b",
-    "run": 50341215808
+    "run": 50342530609
   },
   "Arcade Books": {
-    "status": "Validation",
-    "validation": "Blender and local archive checks passed. Godot and visual review pending.",
+    "status": "Complete",
+    "validation": "Day and wet dusk street passed in Godot 4.6.3. Catalog, archive, collision and visual checks passed. Live multiplayer pending.",
     "triangles": 43508,
     "materials": 17,
     "height": 11.41,
     "sha256": "0e1d55b3de620e572f574066eda5abf28e92a4dd696b71d112c7df4fd5b8a7f5",
-    "run": 50341215808
+    "run": 50342530609
   },
   "Saffron Kitchen": {
-    "status": "Validation",
-    "validation": "Blender and local archive checks passed. Godot and visual review pending.",
+    "status": "Complete",
+    "validation": "Day and wet dusk street passed in Godot 4.6.3. Catalog, archive, collision and visual checks passed. Live multiplayer pending.",
     "triangles": 63288,
     "materials": 20,
     "height": 12.9,
     "sha256": "f0b4fe039054bc73532776ed65e4cf2135d11496f633d52ba6b2eec85572ec65",
-    "run": 50341215808
+    "run": 50342530609
   },
   "Fern Florist": {
-    "status": "Validation",
-    "validation": "Blender and local archive checks passed. Godot and visual review pending.",
+    "status": "Complete",
+    "validation": "Day and wet dusk street passed in Godot 4.6.3. Catalog, archive, collision and visual checks passed. Live multiplayer pending.",
     "triangles": 37012,
     "materials": 18,
     "height": 11.98,
     "sha256": "42b2f6c8419db5c7def6c8016fd2cd2cfa028b3bc9d66faf98224a8ac069ad48",
-    "run": 50341215808
+    "run": 50342530609
   },
   "Verdigris Studio": {
-    "status": "Validation",
-    "validation": "Blender and local archive checks passed. Godot and visual review pending.",
+    "status": "Complete",
+    "validation": "Day and wet dusk street passed in Godot 4.6.3. Catalog, archive, collision and visual checks passed. Live multiplayer pending.",
     "triangles": 46508,
     "materials": 13,
     "height": 14.912,
     "sha256": "b4a6e9e585166f3356a943a39f7e3748400548a6a7c41b8ff7c7318537c83ff1",
-    "run": 50341215808
+    "run": 50342530609
   },
   "Lumen Cinema": {
-    "status": "Validation",
-    "validation": "Blender and local archive checks passed. Godot and visual review pending.",
+    "status": "Complete",
+    "validation": "Day and wet dusk street passed in Godot 4.6.3. Catalog, archive, collision and visual checks passed. Live multiplayer pending.",
     "triangles": 47508,
     "materials": 12,
     "height": 14.83,
     "sha256": "3de5415c3fa611d9447aae6a6402c975f0b37217964f392193f208628d2c668b",
-    "run": 50341215808
+    "run": 50342530609
   },
   "Union Market": {
-    "status": "Validation",
-    "validation": "Blender and local archive checks passed. Godot and visual review pending.",
+    "status": "Complete",
+    "validation": "Day and wet dusk street passed in Godot 4.6.3. Catalog, archive, collision and visual checks passed. Live multiplayer pending.",
     "triangles": 40304,
     "materials": 15,
     "height": 6.73,
     "sha256": "39675194eb9cd00cde2a8cfa762fc51a19276726aaf9a3684cacafbf1cb516cb",
-    "run": 50341215808
+    "run": 50342530609
+  },
+  "Reefline Trailer": {
+    "status": "Validation",
+    "validation": "Blender and local archive checks passed. Godot and visual review pending.",
+    "triangles": 22496,
+    "materials": 9,
+    "height": 4.129,
+    "sha256": "25c1190190575b2c392ba6710949fcf3d3e71a117df39526fe3a71bb3af413a7",
+    "run": 50342530653
+  },
+  "Quayside Box": {
+    "status": "Validation",
+    "validation": "Blender and local archive checks passed. Godot and visual review pending.",
+    "triangles": 13664,
+    "materials": 6,
+    "height": 2.595,
+    "sha256": "38678f0a71532db649fc90dc8c4410e4d70675cc5d7b8f4739f8ff8108bdc87d",
+    "run": 50342530653
   }
 }

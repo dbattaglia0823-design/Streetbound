@@ -23,7 +23,7 @@ def comparison(root,stage,specs,names,vehicles=False):
         views=(original,stage/(name+".webp"),stage/(key+".review.webp"))
         rows.append('<h2>'+html.escape(name)+f' · {w} × {d} m</h2><section>'+
                     ''.join(picture(path) for path in views)+'</section>')
-    for view in ("square","yard","street","rain","street_dusk"):
+    for view in ("square","yard","street","freight","rain","street_dusk"):
         shots=[stage/(phase+"-"+view+".png") for phase in ("before","after")]
         if all(p.is_file() for p in shots):
             rows.append("<h2>Godot · "+view+"</h2><section>"+''.join(picture(path) for path in shots)+'</section>')

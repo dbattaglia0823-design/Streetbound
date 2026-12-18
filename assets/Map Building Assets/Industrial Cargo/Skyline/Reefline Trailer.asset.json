@@ -1,0 +1,9 @@
+{
+  "name": "Reefline Trailer",
+  "type": "industrial_prop",
+  "worldSize": [
+    16.15,
+    2.59
+  ],
+  "collision": "solid"
+}

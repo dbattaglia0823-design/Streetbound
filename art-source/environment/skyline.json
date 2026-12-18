@@ -19,5 +19,7 @@
   "Fern Florist": ["building",10,17,"fern","Buildings/City Buildings/ConnectedBuilding3.png"],
   "Verdigris Studio": ["building",10,17,"studio","Buildings/City Buildings/ConnectedBuilding4.png"],
   "Lumen Cinema": ["building",10,17,"lumen","Buildings/City Buildings/ConnectedBuilding5.png"],
-  "Union Market": ["building",16,15,"union","Buildings/City Buildings/CornerShop.png"]
+  "Union Market": ["building",16,15,"union","Buildings/City Buildings/CornerShop.png"],
+  "Reefline Trailer": ["industrial_prop",16.15,2.59,"reefer","Industrial Cargo/Semi-Truck Trailer.png"],
+  "Quayside Box": ["industrial_prop",6.06,2.44,"container","Shipping Containers/Blue Shipping Container.png"]
 }
