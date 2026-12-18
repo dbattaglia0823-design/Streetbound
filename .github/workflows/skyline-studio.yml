@@ -34,6 +34,9 @@ jobs:
             unzip -q /tmp/godot.zip
             chmod +x ./Godot_v4.6.3-stable_linux.x86_64
           fi
+      - name: Verify whole-game registry and review receipts
+        run: |
+          /usr/bin/python3 tests/asset_master_test.py
       - name: Render study geometry outside the game
         run: |
           set -eo pipefail
@@ -44,6 +47,8 @@ jobs:
             blender -b --factory-startup --disable-autoexec -noaudio -t 4 --python-exit-code 1 --python "art-source/skyline/$program.py" -- "$@" > /tmp/sources 2>&1 || { tail -35 /tmp/sources; exit 1; }
             grep -E '^(STUDIO |SOCKETS )' /tmp/sources
           }
+          build yard "$RUNNER_TEMP/yard"
+          /usr/bin/python3 art-source/skyline/pack_cars.py "$RUNNER_TEMP/yard"
           build coast "$out"
           build canopy "$out"
           /usr/bin/python3 art-source/skyline/pack_parts.py "$out"
@@ -54,8 +59,9 @@ jobs:
           for name in rock lamp tree_01 tree_02; do
             cp "$RUNNER_TEMP/parts/$name.webp" "assets/Skyline/$name.webp"
           done
+          cp "$RUNNER_TEMP"/yard/{oak,iso-blue,iso-white,iso-green,iso-red,iso-yellow,iso-orange,iso-purple,iso-grey}.webp assets/Skyline/
           cp "$RUNNER_TEMP"/cars/*-top.webp assets/Skyline/
-          sed -i 's/^const APPROVED := \[/const APPROVED := ["tree_01","tree_02","rock","lamp",/' scripts/visual/skyline_assets.gd
+          sed -i 's/^const APPROVED := \[/const APPROVED := ["oak","iso-green","iso-white","iso-grey","iso-blue","iso-orange","iso-yellow","iso-red","iso-purple","tree_01","tree_02","rock","lamp",/' scripts/visual/skyline_assets.gd
       - name: Check stock grades and capture Workshop and Morrow Coast
         env:
           LIBGL_ALWAYS_SOFTWARE: '1'
@@ -71,13 +77,18 @@ jobs:
             flag=()
             if [[ $phase == original ]]; then flag=(--skyline-original); fi
             echo "ARTPHASE $phase"
-            for test in workshop_capture asset_canopy asset_vehicle; do
+            for test in asset_vehicle asset_canopy asset_yard workshop_capture; do
               xvfb-run -a "$engine" --audio-driver Dummy --fixed-fps 30 --script res://tests/$test.gd -- --parts "${flag[@]}" 2>&1 | tee /tmp/$test
               if grep -E '^ERROR:|^FAIL |SCRIPT ERROR:' /tmp/$test; then exit 1; fi
             done
             grep -q '^WORKSHOP VIEWS PASS' /tmp/workshop_capture
             grep -q '^PART ART PASS' /tmp/workshop_capture
             grep -q '^VEHICLE PASS' /tmp/asset_vehicle
+            grep -q '^YARD PASS' /tmp/asset_yard
             grep -q '^CANOPY PASS' /tmp/asset_canopy
+            grep '^YARD FIT' /tmp/asset_yard > /tmp/fit-$phase || true
+            grep '^TRUNK' /tmp/asset_canopy | cut -d' ' -f1,2,4- >> /tmp/fit-$phase
+            grep '^VEHICLE FIT' /tmp/asset_vehicle | cut -d' ' -f1-6 >> /tmp/fit-$phase
           done
-          git diff --exit-code -- worlds map-editor/maps
+          diff -u /tmp/fit-original /tmp/fit-candidate
+          git diff --exit-code -- worlds map-editor/maps data assets/Vehicles

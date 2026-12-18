@@ -70,6 +70,7 @@ def master():
     old={norm(r['original']):r for r in catalog if r['integration']=='Catalog'}
     rows={}; lookup={}; ids={}; resources={}; unresolved=Counter()
     default=constant(ROUTE,'APPROVED')
+    runtime_keys=set()
     ledger=read(HERE/'review.json')
     def add(key,name,cat,path='',suitable=True,**meta):
         if key in rows:raise ValueError(key)
@@ -110,7 +111,9 @@ def master():
             a['paletteId']=r['id']
         if r['id'].startswith('project-'):
             ids[r['id']]=key
-            a['systems'].update(['tools/project_asset_catalog.py','tools/prepare_scenery.gd',ART,SCENE])
+            a['systems'].update(['tools/project_asset_catalog.py','tools/prepare_scenery.gd',ART,SCENE,
+                'map-editor/world-editor.js','scripts/dev/native_map_edit_session.gd','scripts/world/coast_chunk.gd',
+                'scripts/world/coast_shadows.gd','scripts/dev/building_selection_footprint.gd'])
         if rel in registry:
             a.update({k:v[k] for k in ('brand','model','kind','length_m','width_m','wheelbase_m','slot',
                 'source_model_unverified','dealership_id','required_player_level','price_usd','reference_year',
@@ -173,15 +176,22 @@ def master():
         a=rows[key]
         a.update(source=review['source'],created=True,reason=review['reason'],improve=True)
         if 'sha256' not in review:continue
-        k=key.split(':')[-1]
+        k=review.get('key',key.split(':')[-1])
+        runtime_keys.add(k)
+        a['systems'].add(ROUTE)
         art='assets/Skyline/'+k+'.webp'
         link(a,art)
         exact=digest(art)==review['sha256'] and k in default
+        for paint,sha in review.get('finishes',{}).items():
+            runtime_keys.add(paint)
+            texture='assets/Skyline/'+paint+'.webp'
+            link(a,texture)
+            exact=exact and digest(texture)==sha and paint in default
         valid=exact and all(review.get(v) for v in ('visual','game','geometry','tests'))
         a.update(approved=bool(exact and review.get('visual')),integrated=k in default,
                  validated=bool(valid),improve=not valid,receipt=review,runtime=art)
         if not valid:a['reason']='Recheck replacement and missing or stale evidence'
-    assert set(default)=={k.split(':')[-1] for k,v in ledger.items() if 'sha256' in v}
+    assert set(default)==runtime_keys and len(set(default))==len(default)
     assert not [p for p in files if Path(p).suffix.lower() in EXTENSIONS and p not in resources]
     return finish(rows,files,resources,lookup,ids,traffic,unresolved)
 
@@ -250,6 +260,13 @@ def finish(rows,files,resources,lookup,ids,traffic,unresolved):
         for ref in re.findall(r"""res://([^"'\n]+?\.(?:gd|tscn|tres|json|gdshader))\b""",code):
             uses[ref].add(path)
     dynamic_roles={k:{p for p,s in scripts.items() if any(t in s for t in terms)} for k,terms in DYNAMIC.items()}
+    audio=read(ROOT/'data/pending_vehicle_audio_profiles.json')
+    bindings={}
+    for kind in ('tree','pine','palm','rock','house','coastal_house','shop','garage'):
+        paths=building.get(kind,['ToolkitArt/tree_01.png','ToolkitArt/tree_02.png'] if kind!='rock' else ['draw:rock'])
+        bindings['game-'+kind]=[lookup.get(k,k) for k in paths]
+        for ident in bindings['game-'+kind]:
+            rows[ident]['systems'].update([SCENE,ART,'scripts/dev/native_map_edit_session.gd','map-editor/morrow-runtime-preview.js'])
     order=[]
     for a in rows.values():
         a['systems'].update(dynamic_roles.get(a['category'],()))
@@ -275,7 +292,14 @@ def finish(rows,files,resources,lookup,ids,traffic,unresolved):
         gradeCounts=Counter(a['grade'] for a in assets if 'grade' in a),active=active,maps=maps,
         unresolved=[[p,k,n] for (p,k),n in unresolved.items()],resources=resources,
         consumers={p:sorted(v) for p,v in sorted(uses.items()) if p in scripts},
-        dynamicSites=dynamic,filesScanned=len(files),assets=assets)
+        dynamicSites=dynamic,filesScanned=len(files),assets=assets,builtins=bindings,
+        audioOnly=[dict(id=p['id'],name=p['display_name']) for p in audio['profiles'] if p['id'] not in rows],
+        audioList=dict(total=audio['source_entry_count'],aliases=audio['existing_aliases'],matched=audio['existing_exact_count']),
+        shops=read(ROOT/'data/dealerships.json')['shops'],
+        scope=['IDs own variants and catalog aliases. Each vehicle stays distinct.',
+               'Systems combine literal references and applicable registry consumers. See consumers for reverse dependencies.',
+               'Maps are per-file counts. Authored source and compiled archive overlap. Only the active archive drives active counts.',
+               'Dynamic sites require runtime confirmation. Fixtures, code and asset files in the Git index are scanned, not personal saves.'])
 
 def queue(data):
     f=io.StringIO()

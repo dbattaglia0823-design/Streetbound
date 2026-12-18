@@ -507,6 +507,14 @@ func _draw_prop(prop: Dictionary) -> void:
 					var fitted:=preload("res://scripts/dev/building_selection_footprint.gd").selection_rect(project_texture,size)
 					draw_texture_rect(skin,fitted,false)
 					return
+			# Original sprite bounds remain authoritative for selection and physics.
+			var art_key:=preload("res://scripts/visual/skyline_assets.gd").yard_key(str(prop.asset_path))
+			if not art_key.is_empty() and prop.get("asset_region",[]).is_empty():
+				var updated:=preload("res://scripts/visual/skyline_assets.gd").drawable(art_key)
+				if updated!=null:
+					var original_box:=preload("res://scripts/dev/building_selection_footprint.gd").collision_rect(project_texture,size,kind,str(prop.asset_path))
+					draw_texture_rect(updated,original_box,false)
+					return
 			var tint:=Color(1,.976,1,1) if kind=="decorative_vehicle" else Color.WHITE
 			draw_texture_rect(project_texture,Rect2(-size*.5,size),false,tint)
 		return

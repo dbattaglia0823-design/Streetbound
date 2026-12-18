@@ -13,8 +13,9 @@ ROOT=HERE.parents[1]
 
 def paint():
     material('Pearl',(.52,.546,.597),.42,.246,.51)
-    material('Tint',(.007,.013,.023),.32,.166,.56)
-    material('Lens',(.68,.77,.893),.54,.125,.84)
+    material('Tint',(.004,.011,.021),.16,.32,.12)
+    bpy.data.materials["Tint"].node_tree.nodes.get("Principled BSDF").inputs['Specular IOR Level'].default_value=.125
+    material('Lens' ,(.68,.77,.893),.54,.125,.84)
     material('Chrome',(.77,.805,.866),.97,.154)
     material('Scarlet',(.62,.008,.006),.35,.16,.54)
     material('Graphite',(.028,.033,.043),.43,.34)
@@ -53,7 +54,9 @@ def wells(shell,axles,radius):
         mod.object=cutter
         mod.operation='DIFFERENCE'
         mod.solver='EXACT'
-        cyl("Inner liner",(0,y,radius-.035),radius-.008,1.41,"Onyx",Y)
+        for side in [-1,1]:
+            pipe("Inner liner",[(side*.678,y+(radius-.012)*cos(t*pi/36),radius-.035+(radius-.012)*sin(t*pi/36)) for t in range(37)],.043,"Onyx")
+        cyl("Axle",(0,y,radius-.035),.052,1.41,"Graphite",Y)
     mod=shell.modifiers.new("Arch return","BEVEL")
     mod.width=.009
     mod.segments=3
@@ -127,6 +130,7 @@ def integra():
         pipe("Rear lens",[(s*x,y,z) for x,y,z in [(.778,-1.626,.921),(.728,-1.925,.945),(.61,-2.111,.916),(.433,-2.194,.903)]],.044,"Scarlet")
         cyl("Tailpipe",(s*.405,-2.254,.247),.064,.155,"Chrome",X)
         cyl("Tailpipe bore",(s*.405,-2.335,.247),.05,.011,"Onyx",X)
+    solid("Rear valance",(0,-2.266,.296),(1.097,.208,.177),"Graphite",.065)
     for y in [-1.719,-1.79,-1.86,-1.93]:
         solid("Demister",(0,y,1.225+(y+1.719)*.535),(.975,.008,.006),"Graphite")
         pipe("Side blade",[(s*.66,2.13,.571),(s*.564,2.231,.348),(s*.631,2.11,.253)],.042,"Graphite")
@@ -137,9 +141,9 @@ def integra():
         for i in range(4):
             solid("Diode",(s*(.676-i*.067),2.029+i*.052,.756-.012*i),(.05,.065,.037),"Silver",.012)
         pipe("Screen seal",[(0,.713,.946),(s*.459,.693,.945),(s*.68,.595,.938),(s*.756,.424,.949)],.025,"Onyx")
-    solid("Rear plate bed",(0,-2.307,.586),(.446,.055,.168),"Gunmetal",.025)
-    solid("Number plate",(0,-2.34,.584),(.346,.022,.115),"Silver",.012)
-    solid("Lower duct",(0,2.292,.276),(.825,.089,.148),"Onyx",.03)
+    solid("Rear plate bed",(0,-2.348,.586),(.446,.055,.168),"Gunmetal",.025)
+    solid("Number plate",(0,-2.382,.584),(.346,.022,.115),"Silver",.012)
+    solid("Lower duct",(0,2.335,.276),(.825,.089,.148),"Onyx",.03)
     fascia(.969,2.316,.492)
     pipe("Grille crown",[(-.466,2.218,.679),(0,2.319,.646),(.466,2.218,.679)],.042,"Graphite")
     pipe("Rear lip",[(-.552,-2.199,.934),(0,-2.297,.954),(.552,-2.199,.934)],.026,"Onyx")

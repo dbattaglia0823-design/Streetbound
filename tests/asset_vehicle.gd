@@ -29,6 +29,10 @@ func _run() -> void:
 	var van:=Traffic.new()
 	van.model_index=9
 	root.add_child(van)
+	if candidate:
+		# Region now uses the study resolution. Keep the original physical dimensions.
+		var sprite:Sprite2D=van.get_node("VehicleArtwork")
+		sprite.scale=standard/sprite.region_rect.size
 	car.position=Vector2(-67,0)
 	van.position=Vector2(67,0)
 	var cam:=Camera2D.new()
@@ -39,7 +43,12 @@ func _run() -> void:
 	var cargo: CapsuleShape2D=van.get_node("VehicleCollider").shape
 	var rig: Node2D=car.get_node("Art/Wheels")
 	var size:=Catalog.display_size_px(entry)
-	if not is_equal_approx(capsule.radius,size.x*.425) or not is_equal_approx(cargo.radius,standard.x*.43) or rig._base_points.size()!=4:
+	# Traffic._add_sprite refits the provisional capsule after alpha cropping.
+	var expected_r:=clampf(standard.x*.44,8.0,standard.x*.45)
+	var player_ok:=is_equal_approx(capsule.radius,size.x*.425) and is_equal_approx(capsule.height,maxf(capsule.radius*2.05,size.y*.88))
+	var box_ok:=is_equal_approx(cargo.radius,expected_r) and is_equal_approx(cargo.height,maxf(expected_r*2.1,standard.y*.95))
+	if not player_ok or not box_ok or rig._base_points.size()!=4:
+		printerr("FAIL vehicle fit ",player_ok," ",box_ok," ",rig._base_points)
 		quit(1)
 		return
 	print("VEHICLE FIT ",capsule.radius," ",capsule.height," ",cargo.radius," ",cargo.height," ",rig._base_points)

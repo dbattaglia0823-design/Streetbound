@@ -30,3 +30,14 @@ static func drawable(key: String) -> Texture2D:
 			texture=load(path(key)) as Texture2D
 		props[key]=texture
 	return props[key] as Texture2D
+
+const OAK := "Map Building Assets/Nature/OakTree.png"
+const BOX_DIR := "Map Building Assets/Shipping Containers/"
+const FINISHES := ["Blue","Green","Orange","Grey","White","Red","Yellow","Purple"]
+
+static func yard_key(relative: String) -> String:
+	if relative==OAK:return "oak"
+	if relative.begins_with(BOX_DIR):
+		var paint:=relative.get_file().trim_suffix(" Shipping Container.png")
+		if paint in FINISHES:return "iso-"+paint.to_lower()
+	return ""
