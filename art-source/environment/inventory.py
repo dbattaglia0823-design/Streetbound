@@ -74,7 +74,13 @@ def inventory():
             limit="Excluded from this milestone. Recheck before modifying."
             priority=91
         if "/Skyline/" in rel:
-            source="art-source/environment/skyline.py"
+            key=recipes[name][3] if name in recipes else None
+            module="skyline"
+            if key in {"alder","hawthorn","kiln","arcade","saffron","fern","studio","lumen","union"}:
+                module="streetfront"
+            if key in {"container","reefer"}:
+                module="freight"
+            source=f"art-source/environment/{module}.py"
             check=progress.get(name,{})
             stage="Catalog"
             status="Validation"
@@ -114,6 +120,8 @@ def inventory():
                  type=entry.get("type"),collision=entry.get("collision"),render=render,source=source,
                  priority=priority,status=status,integration=stage,validation=validation,limitations=limit)
         if "/Skyline/" in rel:
+            if check.get("sha256")==sha256(path.read_bytes()).hexdigest():
+                row.update({k:check[k] for k in ("triangles","materials","height","run") if k in check})
             row.update(recipe=recipes[name][3],original="Map Building Assets/"+recipes[name][4],
                        sha256=sha256(path.read_bytes()).hexdigest())
         if rel in motors:

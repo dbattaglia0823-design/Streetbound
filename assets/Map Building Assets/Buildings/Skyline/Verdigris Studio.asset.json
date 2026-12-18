@@ -1,0 +1,9 @@
+{
+  "name": "Verdigris Studio",
+  "type": "building",
+  "worldSize": [
+    10,
+    17
+  ],
+  "collision": "solid"
+}

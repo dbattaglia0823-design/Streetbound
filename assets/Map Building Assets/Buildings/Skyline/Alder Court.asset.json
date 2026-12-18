@@ -1,0 +1,9 @@
+{
+  "name": "Alder Court",
+  "type": "building",
+  "worldSize": [
+    22,
+    19
+  ],
+  "collision": "solid"
+}

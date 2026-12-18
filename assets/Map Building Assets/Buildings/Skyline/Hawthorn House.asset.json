@@ -1,0 +1,9 @@
+{
+  "name": "Hawthorn House",
+  "type": "house",
+  "worldSize": [
+    8,
+    18
+  ],
+  "collision": "solid"
+}

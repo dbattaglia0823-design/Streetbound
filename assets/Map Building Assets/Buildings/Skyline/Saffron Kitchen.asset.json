@@ -1,0 +1,9 @@
+{
+  "name": "Saffron Kitchen",
+  "type": "building",
+  "worldSize": [
+    10,
+    17
+  ],
+  "collision": "solid"
+}

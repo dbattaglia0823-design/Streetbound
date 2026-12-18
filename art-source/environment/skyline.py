@@ -187,6 +187,9 @@ class Yard:
         if key=="pallet":
             for i in range(4):
                 self.pallet(z=i*.15)
+        elif key in ("container","reefer"):
+            from freight import container, reefer
+            (container if key=="container" else reefer)(self,w,d)
         elif key=="reel":
             self.reel()
         elif key in ("hawthorn","kiln"):

@@ -76,7 +76,7 @@ def files(stage,names):
     return outputs
 
 
-def apply(stage,names,verify=True):
+def apply(stage,names,verify=True,preview=False):
     outputs=files(stage,names)
     gd=engine("godot") if verify else None
     backups={p:p.read_bytes() if p.exists() else None for p in outputs}
@@ -89,9 +89,11 @@ def apply(stage,names,verify=True):
         if verify:
             run([gd,"--headless","--path",".","--import","--quit"])
             for label in ("before","after"):
+                if preview:
+                    print("SKYSCENE",label,flush=True)
                 run([gd,"--audio-driver","Dummy","--path",".","--fixed-fps","30",
-                     "--script","res://tests/environment_capture.gd","--","--skyline","--"+label])
-                for view in ("square","yard","rain"):
+                     "--script","res://tests/environment_capture.gd","--","--skyline","--"+label]+(["--preview"] if preview else []))
+                for view in ("square","yard","street","rain","street_dusk"):
                     shutil.copy(ROOT/(".runtime/breakwater_"+view+".png"),stage/(label+"-"+view+".png"))
     except BaseException:
         for p,data in backups.items():
@@ -109,11 +111,11 @@ def run(args):
     if result.returncode:
         print(result.stdout[-3000:])
     for line in result.stdout.splitlines():
-        if line.startswith(("MODEL ","SKYLOAD ","SKYMEM ","BREAKWATER ","SKYLINE YARD ")):
+        if line.startswith(("MODEL ","VIEW ","SKYLOAD ","SKYMEM ","BREAKWATER ","SKYLINE YARD ","SKYLINE STREET ")):
             print(line)
     result.check_returncode()
     if "--skyline" in args and not all(marker in result.stdout for marker in
-            ("BREAKWATER COLLISION PASS","SKYLINE YARD PASS","BREAKWATER PASS")):
+            ("BREAKWATER COLLISION PASS","SKYLINE YARD PASS","SKYLINE STREET PASS 9","BREAKWATER PASS")):
         raise ValueError("Missing capture or physics confirmation")
     errors=re.findall(r"^(?:SCRIPT ERROR:|SHADER ERROR:|ERROR:|FAIL ).*$",result.stdout,re.M)
     if errors:
@@ -155,7 +157,7 @@ def main():
         print(comparison(ROOT,stage,specs,names,vehicles=True))
         return
     if args.apply:
-        apply(stage,names)
+        apply(stage,names,preview=args.preview)
     else:
         files(stage,names)
     print(comparison(ROOT,stage,specs,names))

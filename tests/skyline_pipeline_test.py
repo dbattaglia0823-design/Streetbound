@@ -23,6 +23,13 @@ class Pipeline(unittest.TestCase):
                 a,b,c,e=shape["normalized"]
                 self.assertGreater((c[0]-a[0])*(c[1]-a[1]),.70,name)
 
+    def test_refined_props_preserve_collision(self):
+        for name,corners in [("Cable Reel",[[8/411,8/411],[403/411,403/411]]),
+                             ("Twin Dispenser",[[6/408,2/175],[403/408,173/175]])]:
+            kind,w,d,*_=RECIPES[name]
+            with Image.open(target(name)) as im:
+                self.assertEqual(geometry(im,kind,w,d)[0]["normalized"][::2],corners,name)
+
     def test_reject_clip_flat_and_bad_aspect(self):
         im=Image.new("RGBA",(100,100))
         for rect in ((0,0,100,100),(0,2,99,99),(30,30,70,70)):

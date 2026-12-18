@@ -1,0 +1,9 @@
+{
+  "name": "Fern Florist",
+  "type": "building",
+  "worldSize": [
+    10,
+    17
+  ],
+  "collision": "solid"
+}

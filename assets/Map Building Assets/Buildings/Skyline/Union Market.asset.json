@@ -1,0 +1,9 @@
+{
+  "name": "Union Market",
+  "type": "building",
+  "worldSize": [
+    16,
+    15
+  ],
+  "collision": "solid"
+}

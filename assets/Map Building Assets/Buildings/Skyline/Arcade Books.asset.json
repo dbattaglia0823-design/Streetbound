@@ -1,0 +1,9 @@
+{
+  "name": "Arcade Books",
+  "type": "building",
+  "worldSize": [
+    10,
+    17
+  ],
+  "collision": "solid"
+}

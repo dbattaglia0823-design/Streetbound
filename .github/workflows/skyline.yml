@@ -7,6 +7,7 @@ on:
       - '.github/workflows/skyline.yml'
       - 'art-source/environment/skyline.*'
       - 'art-source/environment/streetfront.py'
+      - 'art-source/environment/freight.py'
       - 'art-source/environment/candidates.json'
       - 'art-source/environment/package.py'
       - 'art-source/environment/motors.py'
@@ -74,5 +75,20 @@ jobs:
           XDG_DATA_HOME: ${{ runner.temp }}/skyline-profile
         run: |
           export GODOT="$PWD/Godot_v4.6.3-stable_linux.x86_64"
-          xvfb-run -a /usr/bin/python3 art-source/environment/produce.py --next 48 --apply --preview
+          mkdir -p "$RUNNER_TEMP/registered"
+          TMPDIR="$RUNNER_TEMP/registered" xvfb-run -a /usr/bin/python3 art-source/environment/produce.py --next 48 --apply --preview
           git diff --exit-code -- worlds/active-world.json map-editor/maps/
+      - name: Collect editable sources for the pending registered batch
+        id: sources
+        run: |
+          mkdir -p "$RUNNER_TEMP/scenes"
+          find "$RUNNER_TEMP/registered" -name '*.blend' -exec cp {} "$RUNNER_TEMP/scenes/" \;
+          if compgen -G "$RUNNER_TEMP/scenes/*.blend" > /dev/null; then echo 'ready=true' >> "$GITHUB_OUTPUT"; fi
+      - name: Offer editable Blender scenes for one day
+        if: steps.sources.outputs.ready == 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: Skyline-scenes
+          path: ${{ runner.temp }}/scenes/*.blend
+          retention-days: 1
+          compression-level: 0

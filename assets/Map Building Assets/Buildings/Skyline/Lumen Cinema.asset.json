@@ -1,0 +1,9 @@
+{
+  "name": "Lumen Cinema",
+  "type": "building",
+  "worldSize": [
+    10,
+    17
+  ],
+  "collision": "solid"
+}

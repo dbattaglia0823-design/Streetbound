@@ -15,6 +15,10 @@ from publish_custom_world import _production_checks
 RECIPES=json.loads((ROOT/"art-source/environment/skyline.json").read_text())
 BASE="Map Building Assets/"
 STAGE=ROOT/".runtime"
+# Centres in metres. Keep the road and small alleys clear on both maps.
+STREET={"alder":(364,382),"union":(385,382),"hawthorn":(400,382),"kiln":(410,382),
+        "arcade":(361,418),"saffron":(373,418),"fern":(385,418),
+        "studio":(397,418),"lumen":(409,418)}
 
 
 def scene(which):
@@ -23,14 +27,20 @@ def scene(which):
     entries={item["name"]:item for item in catalog() if "/Skyline/" in item["path"]}
     positions=[(478,421),(525,377),(523,421)]
     for i,(name,(kind,w,d,key,legacy)) in enumerate(RECIPES.items()):
-        if i<3:
+        rotation=0
+        if key in STREET:
+            x,y=STREET[key]
+        elif i<3:
             x,y=positions[i]
-        else:
+        elif i<12:
+            rotation=(i%3-1)*10
             x,y=467+(i-3)%3*5,378+(i-3)//3*3.2
+        else:
+            raise ValueError("Place new recipe in the comparison fixture: "+key)
         path=BASE+legacy if which=="before" else entries[name]["path"]
         source=resolve_asset(path,asset_id(path))
         doc["props"].append(dict(id=f"prop-sky-{i}",name=name,type=source["type"],
-            x=x,y=y,rotation=0 if i<3 else (i%3-1)*10,scale=1,
+            x=x,y=y,rotation=rotation,scale=1,
             assetId=source["id"],assetPath=path,assetSize=[w,d],assetCollision=source["collision"]))
     return doc
 
@@ -72,6 +82,17 @@ class Skyline(unittest.TestCase):
         old["props"][0]["facadePath"]=items[3]["assetPath"]
         with self.assertRaises(ValueError):
             make_archive(old)
+
+    def test_street_clearance(self):
+        slots=[(*STREET[key],w,d) for _,w,d,key,_ in RECIPES.values() if key in STREET]
+        self.assertEqual(len(slots),len(STREET))
+        for i,(x,y,w,d) in enumerate(slots):
+            self.assertGreaterEqual(abs(y-400)-d/2,8)
+            for xx,yy,ww,dd in slots[:i]:
+                self.assertGreaterEqual(max(abs(xx-x)-(ww+w)/2,abs(yy-y)-(dd+d)/2),1)
+        if "--stage" in sys.argv:
+            STAGE.mkdir(exist_ok=True)
+            (STAGE/"skyline-street.json").write_text(json.dumps(slots))
 
     def test_archive(self):
         for label in ("before","after"):
