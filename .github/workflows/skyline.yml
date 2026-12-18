@@ -6,6 +6,8 @@ on:
     paths:
       - '.github/workflows/skyline.yml'
       - 'art-source/environment/skyline.*'
+      - 'art-source/environment/streetfront.py'
+      - 'art-source/environment/candidates.json'
       - 'art-source/environment/package.py'
       - 'art-source/environment/motors.py'
       - 'art-source/environment/vehicles.json'
@@ -45,6 +47,25 @@ jobs:
         run: |
           /usr/bin/python3 tests/skyline_pipeline_test.py
           /usr/bin/python3 tests/skyline_vehicle_test.py
+      - name: Render unregistered candidates in a separate source tree
+        run: |
+          src="$RUNNER_TEMP/skyline-source"
+          cp -R art-source/environment "$src"
+          cd "$src"
+          /usr/bin/python3 - <<'PY'
+          import json
+          from pathlib import Path
+          draft=json.loads(Path("candidates.json").read_text())
+          catalog=json.loads(Path("skyline.json").read_text())
+          if draft.keys() & catalog.keys() or {v[3] for v in draft.values()} & {v[3] for v in catalog.values()}:
+              raise ValueError("Candidate shadows registered art")
+          Path("skyline.json").write_text(json.dumps(draft))
+          PY
+          if test "$(cat skyline.json)" != "{}"; then
+            blender -b --factory-startup -noaudio -t 4 --python-exit-code 1 --python build.py -- "$src/out" skyline > "$src/build.log" 2>&1 || { tail -40 "$src/build.log"; exit 1; }
+            grep '^MODEL ' "$src/build.log"
+            /usr/bin/python3 package.py "$src/out" --preview
+          fi
       - name: Stage vehicle shapes and attachment coordinates outside the runtime catalog
         run: /usr/bin/python3 art-source/environment/produce.py --vehicles --preview
       - name: Build and install in the disposable checkout, import and capture both scenes
@@ -53,5 +74,5 @@ jobs:
           XDG_DATA_HOME: ${{ runner.temp }}/skyline-profile
         run: |
           export GODOT="$PWD/Godot_v4.6.3-stable_linux.x86_64"
-          xvfb-run -a /usr/bin/python3 art-source/environment/produce.py --apply --preview
+          xvfb-run -a /usr/bin/python3 art-source/environment/produce.py --next 48 --apply --preview
           git diff --exit-code -- worlds/active-world.json map-editor/maps/

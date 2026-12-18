@@ -113,24 +113,85 @@ class Yard:
             if not large:
                 b("Roller",(x+.5,s*y,.077),(.127,.098,.15),"Rubber")
 
+    def tube(self,name,points,r,mat):
+        """Mesh with a round section for a hose or cable following a 3D path."""
+        import bpy
+        curve=bpy.data.curves.new(name,"CURVE")
+        curve.dimensions="3D"
+        curve.bevel_depth=r
+        curve.bevel_resolution=2
+        curve.use_fill_caps=True
+        line=curve.splines.new("POLY")
+        line.points.add(len(points)-1)
+        for point,xyz in zip(line.points,points):
+            point.co=(*xyz,1)
+        obj=bpy.data.objects.new(name,curve)
+        bpy.context.collection.objects.link(obj)
+        curve.materials.append(bpy.data.materials[mat])
+        # Include these parts in the shared evaluated-mesh budget and bounds.
+        bpy.context.view_layer.update()
+        mesh=bpy.data.meshes.new_from_object(obj.evaluated_get(bpy.context.evaluated_depsgraph_get()))
+        bpy.data.objects.remove(obj,do_unlink=True)
+        obj=bpy.data.objects.new(name,mesh)
+        bpy.context.collection.objects.link(obj)
+        return obj
+
+    def reel(self):
+        self.disk("Timber base",0,0,.056,1.55,.11,"Timber")
+        for i in range(11):
+            self.disk("Wound cable",0,0,.15+i*.072,1.39,.071,"Rubber",bevel=.03)
+        turns=[]
+        for i in range(385):
+            a=tau*i/64
+            r=.244+.071*i/64
+            turns.append((r*cos(a),r*sin(a),.945))
+        self.tube("Six turns",turns,.034,"Polymer")
+        for i in range(4):
+            a=i*pi/2+.34
+            self.box("Open flange",(.44*cos(a),.44*sin(a),1.032),(.61,.119,.095),"Pine",.009,(0,0,a))
+            for r in (.29,.64):
+                self.disk("Galvanized fixing",r*cos(a),r*sin(a),1.087,.055,.022,"Zinc")
+            a+=.78
+            if i%2==0:
+                self.box("Ratchet strap",(.463*cos(a),.463*sin(a),.99),(.47,.066,.018),"Gold",.006,(0,0,a))
+        self.tube("Steel hoop",[(.735*cos(i*tau/80),.735*sin(i*tau/80),1.032) for i in range(81)],.035,"Zinc")
+        for mat,r,z,h in [("Timber",.46,.565,.91),("Pine",.48,1.049,.1),("Zinc",.32,1.104,.027),("Tar",.18,1.12,.016)]:
+            self.disk("Arbor",0,0,z,r,h,mat)
+
+    def dispenser(self,w,d):
+        b=self.box
+        b("Island",(0,0,.095),(w,d,.19),"Zinc",.09)
+        b("Enclosure",(0,0,1.01),(.89,.49,1.87),"Ivory")
+        b("Skirt",(0,0,.48),(.91,.5,.54),"Enamel")
+        for s,color in ((-1,"Teal"),(1,"Gold")):
+            b("Panel",(0,s*.248,1.44),(.79,.055,.62),"Tar")
+            b("Display",(0,s*.284,1.49),(.52,.023,.23),"Sky")
+            for i in range(4):
+                b("Selection",((i-1.5)*.136,s*.285,1.26),(.112,.014,.056),color)
+            hose=[(.41*s,.18,1.81),(.61*s,.24,1.8),(.71*s,.18,1.68),(.72*s,.06,.59)]
+            hose.extend(((.63+.09*cos(i*pi/16))*s,.06-.23*i/16,.59-.24*sin(i*pi/16)) for i in range(17))
+            self.tube("Retractor",hose+[(.55*s,-.18,1.35)],.033,"Rubber")
+            b("Holster",(s*.493,-.11,1.27),(.11,.23,.41),"Polymer")
+            b("Grade handle",(s*.574,-.113,1.51),(.146,.238,.42),color,.052,(-.2,0,0))
+            self.tube("Spout",[(s*.576,-.06,1.65),(s*.576,.09,1.8),(s*.41,.12,1.81)],.037,"Chrome")
+        b("Crown",(0,0,1.98),(.96,.58,.25),"Enamel")
+        for s in (-1,1):
+            b("Piping",(s*.4,0,2.108),(.036,.51,.015),"Gold")
+        b("Fuel symbol",(-.06,0,2.111),(.247,.35,.022),"Ivory")
+        b("Meter",(-.06,.061,2.125),(.166,.098,.012),"Enamel")
+        b("Plinth",(-.06,-.175,2.114),(.331,.049,.016),"Ivory")
+        self.tube("Icon hose",[(x,y,2.12) for x,y in [(.04,.004),(.115,-.026),(.124,-.118),(.183,-.123),(.218,-.075),(.218,.083),(.131,.168)]],.022,"Ivory")
+
     def cargo(self,key,w,d):
         b=self.box
         if key=="pallet":
             for i in range(4):
                 self.pallet(z=i*.15)
         elif key=="reel":
-            for z in (.056,1.05):
-                self.disk("Flange",0,0,z,1.55,.11,"Timber")
-                for i in range(20):
-                    a=i*tau/20
-                    b("Joint",(.48*cos(a),.48*sin(a),z+.056),(.57,.008,.004),"Oxide",0,(0,0,a))
-                    self.disk("Bolt",.65*cos(a),.65*sin(a),z+.063,.042,.022,"Zinc")
-            for i in range(13):
-                self.disk("Cable",0,0,.136+i*.068,1.39,.067,"Rubber",bevel=.028)
-            for mat,r,z in [("Slate",.69,1.116),("Pine",.56,1.133),("Tar",.18,1.15)]:
-                self.disk("Arbor",0,0,z,r,.032,mat)
-            for s in range(6):
-                self.disk("Nut",.206*cos(s*pi/3),.206*sin(s*pi/3),1.159,.043,.035,"Zinc")
+            self.reel()
+        elif key in ("hawthorn","kiln"):
+            from streetfront import townhouse
+            townhouse(self,key,w,d)
         elif key in ("freight","crates"):
             self.cases(w,d,key=="freight")
         elif key=="drums":
@@ -160,16 +221,7 @@ class Yard:
         elif key in ("jack","lift"):
             self.machine(key=="lift")
         elif key=="pump":
-            b("Island",(0,0,.095),(w,d,.19),"Zinc",.09)
-            b("Dispenser",(0,0,1.01),(1.15,.49,1.87),"Ivory")
-            for s in (-1,1):
-                b("Panel",(0,s*.248,1.44),(.91,.055,.62),"Tar")
-                b("Display",(0,s*.284,1.49),(.69,.023,.23),"Sky")
-                b("Nozzle",(s*.62,0,1.14),(.11,.21,.32),"Teal")
-                b("Hose",(s*.687,0,.82),(.043,.043,1.16),"Rubber",form="round")
-            b("Header",(0,0,2),(1.48,.6,.28),"Enamel")
-            for i in range(3):
-                b("Chevron",((i-1)*.235,0,2.147),(.134,.53,.014),"Ivory",rotation=(0,0,-.42))
+            self.dispenser(w,d)
         else:
             raise ValueError(key)
 
@@ -180,6 +232,9 @@ class Yard:
 
     def block(self,key,w,d):
         b=self.box
+        if key not in ("flats","hotel","service"):
+            from streetfront import streetfront
+            return streetfront(self,key,w,d)
         z,trim={"flats":(17,"Patina"),"hotel":(12.5,"Gold"),"service":(5.5,"Enamel")}[key]
         b("Podium",(0,0,.23),(w,d,.46),"Concrete")
         b("Facade",(0,.35,z/2),(w-1,d-2.4,z),"Brick" if key=="flats" else "Stucco")

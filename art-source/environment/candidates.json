@@ -1,0 +1,11 @@
+{
+  "Alder Court": ["building",22,19,"alder","Buildings/City Buildings/Apartment2.png"],
+  "Hawthorn House": ["house",8,18,"hawthorn","Buildings/City Buildings/CityHouse1.png"],
+  "Kiln House": ["house",8,18,"kiln","Buildings/City Buildings/CityHouse2.png"],
+  "Arcade Books": ["building",10,17,"arcade","Buildings/City Buildings/ConnectedBuilding1.png"],
+  "Saffron Kitchen": ["building",10,17,"saffron","Buildings/City Buildings/ConnectedBuilding2.png"],
+  "Fern Florist": ["building",10,17,"fern","Buildings/City Buildings/ConnectedBuilding3.png"],
+  "Verdigris Studio": ["building",10,17,"studio","Buildings/City Buildings/ConnectedBuilding4.png"],
+  "Lumen Cinema": ["building",10,17,"lumen","Buildings/City Buildings/ConnectedBuilding5.png"],
+  "Union Market": ["building",16,15,"union","Buildings/City Buildings/CornerShop.png"]
+}
