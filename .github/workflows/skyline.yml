@@ -1,0 +1,33 @@
+name: Skyline source review
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/skyline.yml'
+      - 'art-source/environment/skyline.*'
+      - 'art-source/environment/package.py'
+      - 'art-source/environment/build.py'
+permissions:
+  contents: read
+concurrency:
+  group: skyline-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  render:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: art-source/environment
+          persist-credentials: false
+      - run: |
+          sudo apt-get update -qq
+          sudo apt-get install --no-install-recommends -y blender python3-pil
+      - name: Check editable scene and paired projections
+        run: |
+          set -eo pipefail
+          blender -b --factory-startup -noaudio -t 4 --python-exit-code 1 --python art-source/environment/build.py -- stage skyline > /tmp/sky.log 2>&1 || { tail -35 /tmp/sky.log; exit 1; }
+          grep '^MODEL ' /tmp/sky.log
+          /usr/bin/python3 art-source/environment/package.py stage --preview

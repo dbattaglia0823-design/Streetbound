@@ -8,11 +8,18 @@ import sys
 import bpy
 from mathutils import Vector
 
-OUT, GROUP = sys.argv[sys.argv.index("--")+1:]
+OUT, GROUP, *ONLY = sys.argv[sys.argv.index("--")+1:]
 OUT = Path(OUT).resolve()
 OUT.mkdir(exist_ok=True, parents=True)
 KIT = json.loads(Path(__file__).with_name("kit.json").read_text())
 materials = {}
+if GROUP == "skyline":
+    sys.path.insert(0,str(Path(__file__).resolve().parent))
+    from skyline import Yard, SURFACES
+    KIT=json.loads(Path(__file__).with_name("skyline.json").read_text())
+    if set(ONLY)-KIT.keys():
+        raise ValueError("Unregistered recipe")
+
 
 
 def finish(name, rgb, metal=0, rough=.55, grain=0, glow=0):
@@ -290,13 +297,48 @@ def prop(w,d,key):
                 piece("Signal",((i-1)*.36,0,5.19),(.29,.29,.12),mat,form="round")
 
 
+def check(scene,cam,w,d,key):
+    bpy.context.view_layer.update()
+    graph=bpy.context.evaluated_depsgraph_get()
+    tris=0
+    used=set()
+    points=[]
+    for obj in scene.objects:
+        if obj.type not in {"MESH","FONT"}:
+            continue
+        if not obj.active_material or (obj.type=="MESH" and obj.data.validate()):
+            raise ValueError("Invalid model part "+obj.name)
+        used.add(obj.active_material.name)
+        part=obj.evaluated_get(graph)
+        mesh=part.to_mesh()
+        tris+=len(mesh.loop_triangles)
+        points.extend(part.matrix_world@v.co for v in mesh.vertices)
+        part.to_mesh_clear()
+    if not 0<tris<=150000 or len(used)>24 or cam.location.xy.length or cam.rotation_euler.z:
+        raise ValueError("Model budget or registration")
+    for axis,extent in enumerate((w,d)):
+        lo,hi=min(v[axis] for v in points),max(v[axis] for v in points)
+        if max(abs(lo),abs(hi))>extent*.51 or hi-lo<extent*.83:
+            raise ValueError((key,axis,lo,hi,extent))
+    scene["model_height"]=max(v.z for v in points)
+    print("MODEL",key,tris,len(used),round(scene["model_height"],3),",".join(sorted(used)))
+
+
 def render(name, spec):
-    kind,w,d,key=spec
+    kind,w,d,key=spec[:4]
     bpy.ops.wm.read_factory_settings(use_empty=True)
     scene=bpy.context.scene
     scene.unit_settings.system="METRIC"
     palette()
-    if kind in ("warehouse","garage","building","gas_station","house"):
+    if GROUP=="skyline":
+        for label,values in SURFACES.items():
+            finish(label,*values)
+        yard=Yard(piece,rim,air_unit,lantern,1703+sum(map(ord,key)))
+        if kind in ("building","garage"):
+            yard.block(key,w,d)
+        else:
+            yard.cargo(key,w,d)
+    elif kind in ("warehouse","garage","building","gas_station","house"):
         building(w,d,key)
     else:
         prop(w,d,key)
@@ -322,14 +364,29 @@ def render(name, spec):
     cam.data.ortho_scale=max(w,d)*1.014
     scene.camera=cam
     scale=max(24,min(170,576/max(w,d)))
+    if GROUP=="skyline":
+        scale=min(265,768/max(w,d)) if w>5 else min(265,432/max(w,d))
+        cam.data.ortho_scale=max(w,d)*1.04
+        check(scene,cam,w,d,key)
     scene.render.resolution_x=round(w*scale)
     scene.render.resolution_y=round(d*scale)
     scene.render.filepath="//"+name+".png"
     bpy.ops.wm.save_as_mainfile(filepath=str(OUT/(name+".blend")),compress=True)
     scene.render.filepath=str(OUT/(name+".png"))
     bpy.ops.render.render(write_still=True)
+    if GROUP=="skyline":
+        target=Vector((0,0,scene["model_height"]*.46))
+        cam.location=target+Vector((34,-48,39))
+        cam.rotation_euler=(target-cam.location).to_track_quat("-Z","Y").to_euler()
+        cam.data.ortho_scale=1.16*math.sqrt(w*w+d*d+scene["model_height"]**2)
+        scene.render.resolution_x=scene.render.resolution_y=360
+        scene.render.filepath=str(OUT/(key+".review.png"))
+        bpy.ops.render.render(write_still=True)
 
 
 for i,(name,spec) in enumerate(KIT.items()):
-    if (i>=18 if GROUP=="night" else i%3==int(GROUP)):
+    if GROUP=="skyline":
+        if not ONLY or name in ONLY:
+            render(name,spec)
+    elif (i>=18 if GROUP=="night" else i%3==int(GROUP)):
         render(name,spec)
