@@ -62,6 +62,8 @@ The [ledger](../art-source/environment/progress.json) holds per-recipe evidence 
 
 Keep vehicle candidates out of live paths until roof, glass, bumper, wheel arch and light details hold up beside existing art. Verify player rotation and axle UVs after alpha trim. Traffic sprite aspect affects the live chassis fit. Preserve all IDs and physics. For approved changes run tools/prepare_scenery.gd after import and verify its byte-for-byte round trips. No extra image processing belongs in the game loop. Test matching builds on solo, host, guest and split-screen before certifying multiplayer collision parity.
 
+In the 23-item fixture on software OpenGL, the engine's texture allocation monitor for the daylight street went from 252.0 to 121.5 MiB. Draw calls stayed at 669. The p95 frame interval went from 78.10 to 79.50 ms on the street and from 99.38 to 107.33 ms on the square. Treat these as individual 48-frame observations. The trial demonstrates lower texture allocation for these placements. It does not establish a speedup.
+
 The initial 12-item comparison used a different fixture. Use the linked runs in the catalog to reproduce the current set. The fixed wet dusk view applies a canvas tint and wetness parameters. It does not exercise the weather controller. Inspect roof clearance around tree canopies, particularly near Harbor Flats.
 
 Continue with vehicle fit and art review, then other distinct props, nature and infrastructure. The 70-item goal counts distinct models. Paint variants, prior Breakwater assets and unregistered prototypes do not increase the count. Keep the Testing Map, authored roads and published worlds unchanged.

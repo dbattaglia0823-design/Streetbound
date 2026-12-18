@@ -1,10 +1,14 @@
 # Streetbound — current development handoff
 
-## Skyline • 2026-12-18
+## Skyline • Streetfront and freight • 2026-12-18
 
-[Production, review and continuation](SKYLINE.md). Find three building models and nine props in the existing palette. Use matching artwork-only replacements to preserve geometry. No map, vehicle data, save or network changes. Ten passed the current visual and fixture review. Cable Reel and Twin Dispenser need more recognizable overhead detail. The five vehicle models are staged studies, excluded from the 12 integrated items. Resume from the hash ledger and inventory. The next building group should address the remaining apartment, row shops and a corner store before expanding the yard. Keep procedural roads editable.
+[Visual catalog](SKYLINE_CATALOG.md) • [Build and placement guide](SKYLINE.md) • [Hash ledger](../art-source/environment/progress.json)
 
-The [Blender job](https://github.com/dbattaglia0823-design/Streetbound/actions/runs/50306722258) rendered 17 models. Local checks include the 220 browser tests and paired disposable map bakes. The [engine comparison](https://github.com/dbattaglia0823-design/Streetbound/actions/runs/50307130197) and [game regression](https://github.com/dbattaglia0823-design/Streetbound/actions/runs/50307130149) separate fixture checks from driving and loopback diagnostics. Check current CI for subsequent automation changes. Test freshly placed and reskinned props with real peers, split-screen and the target GPU. No 144 FPS or full multiplayer sign-off.
+The palette has 23 reviewed Skyline options, comprising 12 buildings and 11 props. This round added an apartment block, two townhouses, five row shops, a market, a refrigerated trailer and a short container. Cable Reel and Twin Dispenser retain their original Skyline IDs and fitted bounds. Their new profiles expose the winding, nozzles and fuel symbol. No saved world was converted. For compatible types use **Artwork only** to preserve the underlying placement. The legacy GasPump type still differs from Twin Dispenser.
+
+The [street comparison](https://github.com/dbattaglia0823-design/Streetbound/actions/runs/50342530609) and [freight comparison](https://github.com/dbattaglia0823-design/Streetbound/actions/runs/50365316102) use disposable streamed maps. Inspect the exact committed sprites even after a successful [Blender run](https://github.com/dbattaglia0823-design/Streetbound/actions/runs/50365316172). Across 13 pairs of renders the fitted rectangles matched. Compression and sampling differences prevented byte equality for some builds. The [regression suite](https://github.com/dbattaglia0823-design/Streetbound/actions/runs/50365316121) and [macOS build](https://github.com/dbattaglia0823-design/Streetbound/actions/runs/50365316091) cover integration. Real peer and split-screen collision parity and GPU performance at 144 FPS remain open.
+
+The five vehicle studies have revised glass, lighting, trim and axle centers. Their body shapes still need individual work. Compare the pickup and van against current overhead art, then test rotation, alpha trim and wheel clearance in an isolated driving scene before considering a catalog change. Keep the active vehicles and tuning intact. The remaining milestone targets are 14 props, ten traffic models, five playable models, ten natural assets and eight infrastructure assets. Do not count recolors as new models. Use the ledger and inventory to avoid rebuilding approved work. Preserve the Testing Map.
 
 ## Overdrive • 2026-12-17
 

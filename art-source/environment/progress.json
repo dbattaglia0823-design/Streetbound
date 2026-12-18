@@ -109,43 +109,48 @@
   },
   "sedan": {
     "status": "Requires review",
-    "validation": "Blender geometry, source rig and render passed. Visual and wheel registration pending.",
-    "triangles": 8562,
-    "materials": 11,
-    "height": 1.53,
-    "candidate_sha256": "7391e474a7677f04f9c0223c44157201df946e63dd7a4a34cf33e6770d954a0d"
+    "validation": "Blender mesh, wheel centres and axle checks passed. Body and lighting review still needed before in-game trials.",
+    "triangles": 20282,
+    "materials": 12,
+    "height": 1.545,
+    "candidate_sha256": "5d5d6b54f72cb377b4ec58020412a9fc418c45d95881eec5bb61b833483075e9",
+    "run": 50365316172
   },
   "pickup": {
     "status": "Requires review",
-    "validation": "Blender geometry, source rig and render passed. Visual and wheel registration pending.",
-    "triangles": 10232,
-    "materials": 11,
-    "height": 1.931,
-    "candidate_sha256": "99e97510660a5beaa805b3ee6272cf7b9516c718f477d829babc25aeb7acbdc0"
+    "validation": "Blender mesh, wheel centres and axle checks passed. Body and lighting review still needed before in-game trials.",
+    "triangles": 22276,
+    "materials": 12,
+    "height": 1.941,
+    "candidate_sha256": "afbeb56ab703412e9a49bf4d10b8f8d944ca68818bebcc472444b7fb67e36a3d",
+    "run": 50365316172
   },
   "van": {
     "status": "Requires review",
-    "validation": "Blender geometry, source rig and render passed. Visual and wheel registration pending.",
-    "triangles": 9816,
-    "materials": 11,
+    "validation": "Blender mesh, wheel centres and axle checks passed. Body and lighting review still needed before in-game trials.",
+    "triangles": 21428,
+    "materials": 12,
     "height": 2.48,
-    "candidate_sha256": "5a3635b3efc8fe20f5d5bea4e0ba37010eb5908ee2c44e1a8033e596a72c51de"
+    "candidate_sha256": "dc382b594530751e1bd07594ba1a5646a63cbfe54894b694ee6468ee680c8811",
+    "run": 50365316172
   },
   "hatch": {
     "status": "Requires review",
-    "validation": "Blender geometry, source rig and render passed. Visual and wheel registration pending.",
-    "triangles": 8720,
-    "materials": 11,
+    "validation": "Blender mesh, wheel centres and axle checks passed. Body and lighting review still needed before in-game trials.",
+    "triangles": 20980,
+    "materials": 12,
     "height": 1.543,
-    "candidate_sha256": "e4318f75126d6dfdeca517b840aafd4d9dd764b5962978213adea9ab9a2be49f"
+    "candidate_sha256": "e32d38d6bf0001d421b877bd9577936004c79729015092061118c583c17161dc",
+    "run": 50365316172
   },
   "midship": {
     "status": "Requires review",
-    "validation": "Blender geometry, source rig and render passed. Visual and wheel registration pending.",
-    "triangles": 9426,
-    "materials": 9,
+    "validation": "Blender mesh, wheel centres and axle checks passed. Body and lighting review still needed before in-game trials.",
+    "triangles": 21470,
+    "materials": 10,
     "height": 1.251,
-    "candidate_sha256": "b077e3c6db55aba266978e4493f8d3dae360c8ab36e2885555f5ba71ab9819fc"
+    "candidate_sha256": "f40ea3ac0e6f37fb4b61e10c5cc7113815e7b251591faf0bc404b27aeb384ddf",
+    "run": 50365316172
   },
   "Alder Court": {
     "status": "Complete",
@@ -229,21 +234,21 @@
     "run": 50342530609
   },
   "Reefline Trailer": {
-    "status": "Validation",
-    "validation": "Blender and local archive checks passed. Godot and visual review pending.",
+    "status": "Complete",
+    "validation": "Rotated freight passed in Godot 4.6.3. Catalog, archive, collision and visual checks passed. Live multiplayer pending.",
     "triangles": 22496,
     "materials": 9,
     "height": 4.129,
     "sha256": "25c1190190575b2c392ba6710949fcf3d3e71a117df39526fe3a71bb3af413a7",
-    "run": 50342530653
+    "run": 50365316102
   },
   "Quayside Box": {
-    "status": "Validation",
-    "validation": "Blender and local archive checks passed. Godot and visual review pending.",
+    "status": "Complete",
+    "validation": "Rotated freight passed in Godot 4.6.3. Catalog, archive, collision and visual checks passed. Live multiplayer pending.",
     "triangles": 13664,
     "materials": 6,
     "height": 2.595,
     "sha256": "38678f0a71532db649fc90dc8c4410e4d70675cc5d7b8f4739f8ff8108bdc87d",
-    "run": 50342530653
+    "run": 50365316102
   }
 }
