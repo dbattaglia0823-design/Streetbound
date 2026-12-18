@@ -1,0 +1,68 @@
+name: Skyline full-game studio
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/skyline-studio.yml'
+      - 'art-source/skyline/**'
+      - 'tests/asset_stock.gd'
+      - 'assets/ui/inventory/**'
+permissions:
+  contents: read
+concurrency:
+  group: skyline-studio-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  review:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/cache@v4
+        with:
+          path: Godot_v4.6.3-stable_linux.x86_64
+          key: godot-linux-4.6.3-${{ runner.arch }}-v1
+      - name: Install Blender, Pillow and Godot 4.6.3
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install --no-install-recommends -y blender python3-pil xvfb xauth
+          if ! test -x ./Godot_v4.6.3-stable_linux.x86_64; then
+            curl -fL --retry 3 -o /tmp/godot.zip https://github.com/godotengine/godot/releases/download/4.6.3-stable/Godot_v4.6.3-stable_linux.x86_64.zip
+            unzip -q /tmp/godot.zip
+            chmod +x ./Godot_v4.6.3-stable_linux.x86_64
+          fi
+      - name: Review inventory models outside live paths
+        run: |
+          set -eo pipefail
+          out="$RUNNER_TEMP/parts"
+          blender -b --factory-startup --disable-autoexec -noaudio -t 4 --python-exit-code 1 --python art-source/skyline/parts.py -- "$out" > /tmp/sources 2>&1 || { tail -45 /tmp/sources; exit 1; }
+          grep '^STUDIO ' /tmp/sources
+          /usr/bin/python3 art-source/skyline/pack_parts.py "$out"
+      - name: Check stock grades and render the real Workshop
+        env:
+          LIBGL_ALWAYS_SOFTWARE: '1'
+          STREETBOUND_WORKSHOP_TEST: isolated
+        run: |
+          set -eo pipefail
+          engine=./Godot_v4.6.3-stable_linux.x86_64
+          "$engine" --headless --import --quit > /tmp/import 2>&1 || { tail -35 /tmp/import; exit 1; }
+          if grep -E '^ERROR:|SCRIPT ERROR:|Parse Error:' /tmp/import; then exit 1; fi
+          "$engine" --headless --script res://tests/asset_stock.gd
+          for phase in original candidate; do
+            export XDG_DATA_HOME="$(mktemp -d)"
+            if [[ $phase == candidate ]]; then
+              for name in engine nitrous suspension tires transmission turbo; do
+                cp "$RUNNER_TEMP/parts/$name.webp" "assets/ui/inventory/$name.webp"
+              done
+              "$engine" --headless --import --quit > /tmp/reimport 2>&1
+            fi
+            echo "ARTPHASE $phase"
+            xvfb-run -a "$engine" --audio-driver Dummy --fixed-fps 30 --script res://tests/workshop_capture.gd -- --parts 2>&1 | tee /tmp/workshop
+            grep -q '^WORKSHOP VIEWS PASS' /tmp/workshop
+            grep -q '^PART ART PASS' /tmp/workshop
+            if grep -E '^ERROR:|^FAIL |SCRIPT ERROR:' /tmp/workshop; then exit 1; fi
+          done
+          git diff --exit-code -- worlds map-editor/maps

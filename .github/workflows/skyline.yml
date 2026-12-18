@@ -85,7 +85,7 @@ jobs:
           find "$RUNNER_TEMP/registered" -name '*.blend' -exec cp {} "$RUNNER_TEMP/scenes/" \;
           if compgen -G "$RUNNER_TEMP/scenes/*.blend" > /dev/null; then echo 'ready=true' >> "$GITHUB_OUTPUT"; fi
       - name: Offer editable Blender scenes for one day
-        if: steps.sources.outputs.ready == 'true'
+        if: github.event_name == 'workflow_dispatch' && steps.sources.outputs.ready == 'true'
         uses: actions/upload-artifact@v4
         with:
           name: Skyline-scenes

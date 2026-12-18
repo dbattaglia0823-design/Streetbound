@@ -73,6 +73,15 @@ func _run() -> void:
 		quick._close_locker()
 	quick._close_picker()
 	await capture("build")
+	if "--parts" in OS.get_cmdline_user_args():
+		for slot in ["engine","nitrous","suspension","tires","transmission","turbo"]:
+			var icon:Texture2D=quick._part_icon(slot)
+			if icon==null or icon.resource_path.is_empty():
+				printerr("FAIL inventory texture ",slot)
+				quit(1)
+				return
+			print("PART ART ",slot," ",icon.resource_path," ",icon.get_size())
+		print("PART ART PASS")
 	quick.close_menu()
 	paused=false
 	wallet.respray(2)
@@ -94,6 +103,8 @@ func _run() -> void:
 	quit()
 
 func capture(label:String) -> void:
+	if "--parts" in OS.get_cmdline_user_args() and label not in ["inventory","build"]:
+		return
 	await process_frame
 	await RenderingServer.frame_post_draw
 	var shot:=root.get_texture().get_image()
