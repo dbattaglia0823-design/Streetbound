@@ -86,7 +86,7 @@ class Yard:
             self.disk("Steering",-.14,0,1.38,.32,.06,"Polymer")
             for s in (-1,1):
                 for x in (-1.36,.23):
-                    self.wheel(x,s*.575,.314,.314)
+                    self.wheel(x,s*.55,.314,.314)
                 for x in (-1.08,.04):
                     b("ROPS",(x,s*.53,1.42),(.081,.083,1.56),"Slate")
                 b("Mast",(.57,s*.4,1.26),(.19,.14,2.5),"Slate")
