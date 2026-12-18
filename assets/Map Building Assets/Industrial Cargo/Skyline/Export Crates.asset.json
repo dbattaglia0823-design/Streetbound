@@ -1,0 +1,9 @@
+{
+  "name": "Export Crates",
+  "type": "industrial_prop",
+  "worldSize": [
+    2.42,
+    2.02
+  ],
+  "collision": "solid"
+}

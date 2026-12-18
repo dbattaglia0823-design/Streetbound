@@ -1,0 +1,9 @@
+{
+  "name": "Split Lid Skip",
+  "type": "industrial_prop",
+  "worldSize": [
+    2.1,
+    1.38
+  ],
+  "collision": "solid"
+}

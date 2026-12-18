@@ -1,0 +1,9 @@
+{
+  "name": "Vector Service",
+  "type": "garage",
+  "worldSize": [
+    24,
+    16
+  ],
+  "collision": "solid"
+}

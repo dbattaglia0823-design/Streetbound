@@ -1,0 +1,9 @@
+{
+  "name": "Terrace Hotel",
+  "type": "building",
+  "worldSize": [
+    32,
+    20
+  ],
+  "collision": "solid"
+}

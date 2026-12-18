@@ -49,6 +49,15 @@ func check_facade() -> void:
 	check("facade_redo_and_restore",session.redo() and session.replace_facade(ids,{}) and session.doc.props[-1]==old)
 	check("reject_incompatible_house_facade",not session.replace_facade(ids,{"kind":"house","path":"Map Building Assets/Buildings/Breakwater/Quay House.webp"}) and session.doc.props[-1]==old)
 
+	var cargo:="Map Building Assets/Industrial Cargo/Pallets.png"
+	var replacement:={"kind":"industrial_prop","path":"Map Building Assets/Industrial Cargo/Skyline/Freight Pallets.webp"}
+	var crate:=session.add_project_prop(cargo,"industrial_prop",Vector2(355,260),Vector2(2,2))
+	ids.assign([crate])
+	var original:Dictionary=session.doc.props[-1].duplicate(true)
+	check("skyline_cargo_keeps_original",not crate.is_empty() and session.replace_facade(ids,replacement) and session.doc.props[-1].get("facadePath")==replacement.path and session.doc.props[-1].assetPath==cargo,session.last_error)
+	check("skyline_cargo_undo",session.undo() and session.doc.props[-1]==original)
+	check("skyline_rejects_building_on_cargo",not session.replace_facade(ids,skin))
+
 func run() -> void:
 	check_facade()
 	var world_hash:=FileAccess.get_sha256("res://worlds/morrow-coast.world.json")

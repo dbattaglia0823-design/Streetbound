@@ -336,11 +336,16 @@ def _authoring_props(doc, width=BASE_WIDTH, height=BASE_HEIGHT):
                          radius=0,solid=False)
         if "facadePath" in raw:
             facade = raw["facadePath"]
-            if (not project_asset or raw.get("replaces") or type_name not in
-                    {"building", "house", "warehouse", "garage", "gas_station"} or
-                    not isinstance(facade, str) or
-                    not facade.startswith("Map Building Assets/Buildings/Breakwater/") or
-                    resolve_asset(facade, asset_id(facade), ROOT)["type"] != type_name):
+            prefixes = ()
+            if type_name in {"building", "house", "warehouse", "garage", "gas_station"}:
+                prefixes = ("Map Building Assets/Buildings/Breakwater/", "Map Building Assets/Buildings/Skyline/")
+            elif type_name == "industrial_prop":
+                prefixes = ("Map Building Assets/Industrial Cargo/Skyline/",)
+            if (not project_asset or raw.get("replaces") or not isinstance(facade, str)
+                    or not facade.startswith(prefixes)):
+                raise ValueError("Incompatible building facade")
+            replacement = resolve_asset(facade, asset_id(facade), ROOT)
+            if replacement["path"] != facade or replacement["type"] != type_name:
                 raise ValueError("Incompatible building facade")
             entry["facade_path"] = facade
         if project_path is not None:

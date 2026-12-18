@@ -1,0 +1,9 @@
+{
+  "name": "Freight Lift",
+  "type": "industrial_prop",
+  "worldSize": [
+    3.9,
+    1.34
+  ],
+  "collision": "solid"
+}

@@ -1,0 +1,9 @@
+{
+  "name": "Harbor Flats",
+  "type": "building",
+  "worldSize": [
+    18,
+    26
+  ],
+  "collision": "solid"
+}

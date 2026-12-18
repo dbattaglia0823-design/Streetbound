@@ -1,0 +1,9 @@
+{
+  "name": "Cable Reel",
+  "type": "industrial_prop",
+  "worldSize": [
+    1.55,
+    1.55
+  ],
+  "collision": "solid"
+}

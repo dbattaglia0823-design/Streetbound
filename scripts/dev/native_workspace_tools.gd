@@ -216,7 +216,7 @@ func open_replace() -> void:
 	captured_ids=_ids()
 	if captured_ids.is_empty():e._notice("Select scenery to replace.");return
 	var panel:=_new("Replace selected scenery")
-	_text(panel,"Artwork only fits matching Breakwater buildings to the current footprint. Full replacement also changes collision.")
+	_text(panel,"Artwork only fits matching Breakwater or Skyline models to the original footprint. Full replacement also changes collision.")
 	query=LineEdit.new();query.placeholder_text="Search replacement assets";panel.add_child(query)
 	list=_list(panel);query.text_changed.connect(func(_v: String)->void:_fill_assets())
 	_fill_assets()
@@ -242,7 +242,7 @@ func _facade(restore:bool) -> void:
 	if e.authoring.replace_facade(captured_ids,entry):
 		dialog.hide()
 		e._refresh_authoring()
-		e._notice("Updated building artwork. Original placement and collision retained.")
+		e._notice("Updated scenery artwork. Original placement and collision retained.")
 	else:e._notice(e.authoring.last_error)
 
 func _replace() -> void:

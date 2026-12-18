@@ -1,0 +1,9 @@
+{
+  "name": "Oil Drums",
+  "type": "industrial_prop",
+  "worldSize": [
+    1.86,
+    1.24
+  ],
+  "collision": "solid"
+}

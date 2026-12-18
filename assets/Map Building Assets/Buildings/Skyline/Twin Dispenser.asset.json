@@ -1,0 +1,9 @@
+{
+  "name": "Twin Dispenser",
+  "type": "gas_station",
+  "worldSize": [
+    1.54,
+    0.66
+  ],
+  "collision": "solid"
+}

@@ -2453,13 +2453,15 @@ func replace_facade(ids:Array[String],entry:Dictionary) -> bool:
 	var path:=str(entry.get("path",""))
 	var kind:=str(entry.get("kind",""))
 	if not entry.is_empty():
-		if kind not in ["house","building","warehouse","garage","gas_station"] or not path.begins_with("Map Building Assets/Buildings/Breakwater/") or preload("res://scripts/world/coast_art.gd").standalone_path(path).is_empty():
-			last_error="Choose a Breakwater building from the same category."
+		var building:=kind in ["house","building","warehouse","garage","gas_station"] and (path.begins_with("Map Building Assets/Buildings/Breakwater/") or path.begins_with("Map Building Assets/Buildings/Skyline/"))
+		var cargo:=kind=="industrial_prop" and path.begins_with("Map Building Assets/Industrial Cargo/Skyline/")
+		if not (building or cargo) or preload("res://scripts/world/coast_art.gd").standalone_path(path).is_empty():
+			last_error="Choose matching Breakwater or Skyline artwork."
 			return false
 	for prop in next.props:
 		if str(prop.id) not in ids:continue
 		if prop.has("replaces") or not prop.has("assetPath") or (not entry.is_empty() and str(prop.type)!=kind):
-			last_error="Select ordinary project buildings of the same type."
+			last_error="Select ordinary project assets of the same type."
 			return false
 		count+=1
 		if entry.is_empty():prop.erase("facadePath")

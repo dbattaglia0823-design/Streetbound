@@ -1,0 +1,9 @@
+{
+  "name": "Freight Pallets",
+  "type": "industrial_prop",
+  "worldSize": [
+    1.2,
+    1.0
+  ],
+  "collision": "solid"
+}
