@@ -209,8 +209,8 @@ func _make_button(parent: Node, title: String, at: Vector2,
 func _part_icon(slot: String) -> Texture2D:
 	if _icon_cache.has(slot):
 		return _icon_cache[slot] as Texture2D
-	# Reusable artwork cropped from the owner-approved inventory concept.
-	var art_path := "res://assets/ui/inventory/"+slot+".webp"
+	# Preserve concept art and inline SVG fallbacks.
+	var art_path := preload("res://scripts/visual/skyline_assets.gd").path(slot)
 	if ResourceLoader.exists(art_path,"Texture2D"):
 		var art := load(art_path) as Texture2D
 		if art != null:

@@ -205,7 +205,7 @@ static func sprite(kind: String, seed_value: int) -> Texture2D:
   return project_sprite(str(available[index]))
  # Generated props already used these fallbacks. Avoid walking the entire
  # asset tree for four retired SVG names. Authored asset paths resolve above.
- if kind in ["tree","pine","palm"]:return TOOLKIT_TREES[posmod(seed_value,TOOLKIT_TREES.size())]
+ if kind in ["tree","pine","palm"]:return canopy_at(posmod(seed_value,TOOLKIT_TREES.size()))
  return null
 
 ## Limited generated-art production trial. The same resolver is used by the
@@ -224,7 +224,7 @@ static func toolkit_sprite(prop: Dictionary) -> Texture2D:
  var seed_value:=int(prop.get("seed",0))
  if posmod(seed_value,4)!=0:return null
  if kind=="warehouse" and ratio>=1.1 and ratio<=1.65:return TOOLKIT_WAREHOUSE
- if kind=="tree" and ratio>=.8 and ratio<=1.3:return TOOLKIT_TREES[posmod(floori(float(seed_value)/4.0),TOOLKIT_TREES.size())]
+ if kind=="tree" and ratio>=.8 and ratio<=1.3:return canopy_at(posmod(floori(float(seed_value)/4.0),TOOLKIT_TREES.size()))
  return null
 
 ## Existing trunks use a circular collider independent of canopy pixels.
@@ -242,3 +242,6 @@ static func sprite_for_prop(prop: Dictionary) -> Texture2D:
  var candidate:=toolkit_sprite(prop)
  if candidate!=null:return candidate
  return sprite(str(prop.get("asset_kind",prop.get("kind",""))),int(prop.get("seed",0)))
+
+static func canopy_at(index: int) -> Texture2D:
+ return preload("res://scripts/visual/skyline_assets.gd").canopy(index,TOOLKIT_TREES[index])

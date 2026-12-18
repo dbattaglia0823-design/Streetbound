@@ -34,14 +34,28 @@ jobs:
             unzip -q /tmp/godot.zip
             chmod +x ./Godot_v4.6.3-stable_linux.x86_64
           fi
-      - name: Review inventory models outside live paths
+      - name: Render study geometry outside the game
         run: |
           set -eo pipefail
           out="$RUNNER_TEMP/parts"
-          blender -b --factory-startup --disable-autoexec -noaudio -t 4 --python-exit-code 1 --python art-source/skyline/parts.py -- "$out" > /tmp/sources 2>&1 || { tail -45 /tmp/sources; exit 1; }
-          grep '^STUDIO ' /tmp/sources
+          build() {
+            local program=$1
+            shift
+            blender -b --factory-startup --disable-autoexec -noaudio -t 4 --python-exit-code 1 --python "art-source/skyline/$program.py" -- "$@" > /tmp/sources 2>&1 || { tail -35 /tmp/sources; exit 1; }
+            grep -E '^(STUDIO |SOCKETS )' /tmp/sources
+          }
+          build parts "$out" chassis bumpers protection cargo
+          build canopy "$out"
           /usr/bin/python3 art-source/skyline/pack_parts.py "$out"
-      - name: Check stock grades and render the real Workshop
+          build coach "$RUNNER_TEMP/cars"
+          /usr/bin/python3 art-source/skyline/pack_cars.py "$RUNNER_TEMP/cars"
+      - name: Stage review-only textures in the disposable checkout
+        run: |
+          for name in chassis bumpers protection cargo tree_01 tree_02; do
+            cp "$RUNNER_TEMP/parts/$name.webp" "assets/Skyline/$name.webp"
+          done
+          sed -i 's/^const APPROVED := \[/const APPROVED := ["tree_01","tree_02","chassis","bumpers","protection","cargo",/' scripts/visual/skyline_assets.gd
+      - name: Check stock grades and capture Workshop and Morrow Coast
         env:
           LIBGL_ALWAYS_SOFTWARE: '1'
           STREETBOUND_WORKSHOP_TEST: isolated
@@ -53,16 +67,15 @@ jobs:
           "$engine" --headless --script res://tests/asset_stock.gd
           for phase in original candidate; do
             export XDG_DATA_HOME="$(mktemp -d)"
-            if [[ $phase == candidate ]]; then
-              for name in engine nitrous suspension tires transmission turbo; do
-                cp "$RUNNER_TEMP/parts/$name.webp" "assets/ui/inventory/$name.webp"
-              done
-              "$engine" --headless --import --quit > /tmp/reimport 2>&1
-            fi
+            flag=()
+            if [[ $phase == original ]]; then flag=(--skyline-original); fi
             echo "ARTPHASE $phase"
-            xvfb-run -a "$engine" --audio-driver Dummy --fixed-fps 30 --script res://tests/workshop_capture.gd -- --parts 2>&1 | tee /tmp/workshop
-            grep -q '^WORKSHOP VIEWS PASS' /tmp/workshop
-            grep -q '^PART ART PASS' /tmp/workshop
-            if grep -E '^ERROR:|^FAIL |SCRIPT ERROR:' /tmp/workshop; then exit 1; fi
+            for test in workshop_capture asset_canopy; do
+              xvfb-run -a "$engine" --audio-driver Dummy --fixed-fps 30 --script res://tests/$test.gd -- --parts "${flag[@]}" 2>&1 | tee /tmp/$test
+              if grep -E '^ERROR:|^FAIL |SCRIPT ERROR:' /tmp/$test; then exit 1; fi
+            done
+            grep -q '^WORKSHOP VIEWS PASS' /tmp/workshop_capture
+            grep -q '^PART ART PASS' /tmp/workshop_capture
+            grep -q '^CANOPY PASS' /tmp/asset_canopy
           done
           git diff --exit-code -- worlds map-editor/maps

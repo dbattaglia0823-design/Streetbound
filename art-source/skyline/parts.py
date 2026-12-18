@@ -158,7 +158,11 @@ def engine():
     pipe("Belt",[(x,-.338,z) for x,z in [(-.107,-.121),(-.25,.086),(-.249,.159),(-.052,.339),(.054,.339),(.249,.159),(.25,.086),(.107,-.121),(.042,-.182),(-.042,-.182)]],.012,"Onyx",True)
 
 
-RECIPES={"tires":(tires,(.85,-1,.39),-.12),"turbo":(turbo,(.52,-1,.29),.1),
+from market import chassis,bumpers,protection,cargo
+
+RECIPES={"chassis":(chassis,(.74,-1,1.85),.21),"bumpers":(bumpers,(.55,-1,.41),.18),
+         "protection":(protection,(.68,-1,1.87),0),"cargo":(cargo,(.65,-1,.73),0),
+         "tires":(tires,(.85,-1,.39),-.12),"turbo":(turbo,(.52,-1,.29),.1),
          "engine":(engine,(.94,-1,.81),0),"transmission":(transmission,(1,-.64,.48),-.14),
          "nitrous":(nitrous,(.17,-1,.27),.44),"suspension":(suspension,(.26,-1,.27),.45)}
 args=sys.argv[sys.argv.index("--")+1:]

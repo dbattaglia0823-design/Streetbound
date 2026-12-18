@@ -74,9 +74,11 @@ func _run() -> void:
 	quick._close_picker()
 	await capture("build")
 	if "--parts" in OS.get_cmdline_user_args():
-		for slot in ["engine","nitrous","suspension","tires","transmission","turbo"]:
+		for slot in ["engine","nitrous","suspension","tires","transmission","turbo","chassis","bumpers","protection","cargo"]:
 			var icon:Texture2D=quick._part_icon(slot)
-			if icon==null or icon.resource_path.is_empty():
+			var selected:=preload("res://scripts/visual/skyline_assets.gd").active(slot)
+			var vector:bool=slot in ["chassis","bumpers","protection","cargo"]
+			if icon==null or (icon.resource_path.is_empty() and (selected or not vector)) or selected!=icon.resource_path.begins_with("res://assets/Skyline/"):
 				printerr("FAIL inventory texture ",slot)
 				quit(1)
 				return
