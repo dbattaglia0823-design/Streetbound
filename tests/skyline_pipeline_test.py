@@ -9,7 +9,7 @@ sys.path.insert(0,str(ROOT/"art-source/environment"))
 from PIL import Image
 from footprints import geometry
 from package import RECIPES, validate
-from produce import target, apply
+from produce import target, apply, main, HERE
 from inventory import inventory
 
 
@@ -54,10 +54,24 @@ class Pipeline(unittest.TestCase):
             self.assertEqual(original.read_bytes(),b"original")
             self.assertFalse(addition.exists())
 
+    def test_approved_hashes_skip_blender(self):
+        import hashlib,json
+        state={n:dict(status="Complete",sha256=hashlib.sha256(target(n).read_bytes()).hexdigest()) for n in RECIPES}
+        with patch.object(Path,"read_text",return_value=json.dumps(state)),patch("produce.engine") as engine,patch.object(sys,"argv",["produce.py","--next","2"]):
+            main()
+            engine.assert_not_called()
+        state[next(iter(RECIPES))]["sha256"]="changed"
+        with patch.object(Path,"read_text",return_value=json.dumps(state)),patch("produce.engine",side_effect=FileNotFoundError) as engine,patch.object(sys,"argv",["produce.py","--next","2"]):
+            with self.assertRaises(FileNotFoundError):
+                main()
+            engine.assert_called_once_with("blender")
+
     def test_inventory(self):
         rows=inventory()["assets"]
         self.assertEqual(len([row for row in rows if row["integration"]=="Catalog"]),len(RECIPES))
-        self.assertEqual(len([row for row in rows if row["integration"]=="Candidate only"]),5)
+        import json
+        vehicles=json.loads((HERE/"vehicles.json").read_text())
+        self.assertEqual(len([row for row in rows if row["integration"]=="Candidate only"]),len(vehicles))
 
 
 if __name__=="__main__":

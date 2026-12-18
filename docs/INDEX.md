@@ -1,5 +1,7 @@
 # Streetbound — project knowledge index
 
+[Skyline](SKYLINE.md) covers editable Blender models, art-only replacement, vehicle studies and fixture checks.
+
 [Overdrive](OVERDRIVE.md) covers competition rules, championships, pending rewards, build presets and offline scenery preparation.
 
 See [Redline](REDLINE.md) for current part drops, performance grades, driving probes and multiplayer equipment.

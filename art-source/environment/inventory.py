@@ -66,7 +66,7 @@ def inventory():
             limit="Original retained for compatibility. Alternative: "+replacements[rel]
             stage="Original retained"
             priority=90
-        if "/Breakwater/" in rel and name in kit or name=="Crown and Chip Casino":
+        if ("/Breakwater/" in rel and name in kit) or name=="Crown and Chip Casino":
             source="art-source/environment/build.py" if name in kit else "art-source/casino/build_casino.py"
             status="Requires review"
             validation="Previous phase"
@@ -113,6 +113,13 @@ def inventory():
                  path=rel,bytes=path.stat().st_size,pixels=pixels,worldSize=entry.get("worldSize"),
                  type=entry.get("type"),collision=entry.get("collision"),render=render,source=source,
                  priority=priority,status=status,integration=stage,validation=validation,limitations=limit)
+        if "/Skyline/" in rel:
+            row.update(recipe=recipes[name][3],original="Map Building Assets/"+recipes[name][4],
+                       sha256=sha256(path.read_bytes()).hexdigest())
+        if rel in motors:
+            row.update(recipe=motors[rel][3],candidate_sha256=progress.get(motors[rel][3],{}).get("candidate_sha256"))
+        if rel in replacements:
+            row.update(alternative=replacements[rel])
         if car:
             row.update(vehicleId=car.get("id"),role=car["role"],body_m=[car.get("width_m"),car.get("length_m")])
         rows.append(row)

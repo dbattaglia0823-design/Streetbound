@@ -14,6 +14,7 @@ import time
 from PIL import Image
 from package import RECIPES, pack, validate
 from footprints import geometry
+from review import comparison
 
 HERE=Path(__file__).resolve().parent
 ROOT=HERE.parents[1]
@@ -104,15 +105,26 @@ def apply(stage,names,verify=True):
 def run(args):
     start=time.monotonic()
     result=subprocess.run(args,cwd=ROOT,stdout=subprocess.PIPE,stderr=subprocess.STDOUT,text=True)
-    print(result.stdout[-1400:],round(time.monotonic()-start,2),"seconds")
+    print("Finished",Path(args[0]).name,round(time.monotonic()-start,2),"seconds")
+    if result.returncode:
+        print(result.stdout[-3000:])
+    for line in result.stdout.splitlines():
+        if line.startswith(("MODEL ","SKYLOAD ","SKYMEM ","BREAKWATER ","SKYLINE YARD ")):
+            print(line)
     result.check_returncode()
-    if re.search(r"SCRIPT ERROR:|SHADER ERROR:|^ERROR:|^FAIL ",result.stdout,re.M):
+    if "--skyline" in args and not all(marker in result.stdout for marker in
+            ("BREAKWATER COLLISION PASS","SKYLINE YARD PASS","BREAKWATER PASS")):
+        raise ValueError("Missing capture or physics confirmation")
+    errors=re.findall(r"^(?:SCRIPT ERROR:|SHADER ERROR:|ERROR:|FAIL ).*$",result.stdout,re.M)
+    if errors:
+        print("\n".join(errors[:20]))
         raise ValueError("Engine diagnostics in "+str(args))
 
 
 def main():
     parser=argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--vehicles",action="store_true",help="Stage separate car bodies and rigs only")
+    parser.add_argument("--preview",action="store_true",help="Emit checksummed review payloads for remote builds")
     parser.add_argument("--apply",action="store_true",help="Install in a disposable checkout and verify with Godot")
     parser.add_argument("--next",type=int,metavar="N",help="Limit to N pending recipes in priority order")
     parser.add_argument("names",nargs="*")
@@ -121,6 +133,8 @@ def main():
         parser.error("Vehicle bodies require a separate registration review")
     specs=json.loads((HERE/"vehicles.json").read_text()) if args.vehicles else RECIPES
     names=args.names or list(specs)
+    if set(names)-specs.keys():
+        parser.error("unknown recipe")
     if args.next is not None:
         if args.next<=0:
             parser.error("positive batch size required")
@@ -131,19 +145,26 @@ def main():
         if not names:
             print("No pending registered recipe. Select the next unmodeled entry in the inventory.")
             return
-    if set(names)-specs.keys():
-        parser.error("unknown recipe")
     blender=engine("blender")
     stage=Path(tempfile.mkdtemp(prefix="streetbound-skyline-"))
     print("Stage:",stage,flush=True)
     run([blender,"-b","--factory-startup","-noaudio","-t","4","--python-exit-code","1",
          "--python",str(HERE/"build.py"),"--",str(stage),"vehicles" if args.vehicles else "skyline",*names])
-    pack(stage,names,vehicles=args.vehicles)
+    pack(stage,names,preview=args.preview,vehicles=args.vehicles)
     if args.vehicles:
+        print(comparison(ROOT,stage,specs,names,vehicles=True))
         return
-    files(stage,names)
     if args.apply:
         apply(stage,names)
+    else:
+        files(stage,names)
+    print(comparison(ROOT,stage,specs,names))
+    run([sys.executable,str(HERE/"inventory.py"),"--out",str(stage/"inventory.json")])
+    if args.apply:
+        # Keep a run receipt outside Git. A render or import cannot confer visual approval.
+        receipt={n:dict(status="Validation",sha256=sha256(target(n).read_bytes()).hexdigest(),
+                        validation="Godot paired capture and catalog checks passed") for n in names}
+        (stage/"receipt.json").write_text(json.dumps(receipt,indent=2)+"\n")
 
 
 if __name__=="__main__":

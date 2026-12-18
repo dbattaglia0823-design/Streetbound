@@ -10,6 +10,11 @@ on:
       - 'art-source/environment/motors.py'
       - 'art-source/environment/vehicles.json'
       - 'art-source/environment/build.py'
+      - 'art-source/environment/produce.py'
+      - 'art-source/environment/footprints.py'
+      - 'art-source/environment/inventory.py'
+      - 'art-source/environment/review.py'
+      - 'tests/skyline*'
 permissions:
   contents: read
 concurrency:
@@ -22,21 +27,31 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          sparse-checkout: art-source/environment
           persist-credentials: false
-      - run: |
+      - uses: actions/cache@v4
+        with:
+          path: Godot_v4.6.3-stable_linux.x86_64
+          key: godot-linux-4.6.3-${{ runner.arch }}-v1
+      - name: Install Blender, Pillow and Godot 4.6.3
+        run: |
           sudo apt-get update -qq
-          sudo apt-get install --no-install-recommends -y blender python3-pil
-      - name: Check editable scene and paired projections
+          sudo apt-get install --no-install-recommends -y blender python3-pil xvfb xauth
+          if ! test -x ./Godot_v4.6.3-stable_linux.x86_64; then
+            curl -fL --retry 3 -o /tmp/godot.zip https://github.com/godotengine/godot/releases/download/4.6.3-stable/Godot_v4.6.3-stable_linux.x86_64.zip
+            unzip -q /tmp/godot.zip
+            chmod +x ./Godot_v4.6.3-stable_linux.x86_64
+          fi
+      - name: Check registered art, rollback and vehicle references
         run: |
-          set -eo pipefail
-          blender -b --factory-startup -noaudio -t 4 --python-exit-code 1 --python art-source/environment/build.py -- stage skyline > /tmp/sky.log 2>&1 || { tail -35 /tmp/sky.log; exit 1; }
-          grep '^MODEL ' /tmp/sky.log
-          /usr/bin/python3 art-source/environment/package.py stage --preview
-
-      - name: Review vehicle body shapes and attachment coordinates outside the runtime catalog
+          /usr/bin/python3 tests/skyline_pipeline_test.py
+          /usr/bin/python3 tests/skyline_vehicle_test.py
+      - name: Stage vehicle shapes and attachment coordinates outside the runtime catalog
+        run: /usr/bin/python3 art-source/environment/produce.py --vehicles --preview
+      - name: Build and install in the disposable checkout, import and capture both scenes
+        env:
+          LIBGL_ALWAYS_SOFTWARE: '1'
+          XDG_DATA_HOME: ${{ runner.temp }}/skyline-profile
         run: |
-          set -eo pipefail
-          blender -b --factory-startup -noaudio -t 4 --python-exit-code 1 --python art-source/environment/build.py -- cars vehicles > /tmp/cars.log 2>&1 || { tail -35 /tmp/cars.log; exit 1; }
-          grep '^MODEL ' /tmp/cars.log
-          /usr/bin/python3 art-source/environment/package.py cars --vehicles --preview
+          export GODOT="$PWD/Godot_v4.6.3-stable_linux.x86_64"
+          xvfb-run -a /usr/bin/python3 art-source/environment/produce.py --apply --preview
+          git diff --exit-code -- worlds/active-world.json map-editor/maps/
