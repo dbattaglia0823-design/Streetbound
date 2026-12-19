@@ -43,7 +43,9 @@ class Inventory(unittest.TestCase):
         boxes=[v for k,v in self.data['resources'].items() if '/Shipping Containers/' in k]
         self.assertEqual(len(boxes),8)
         self.assertEqual(len(set(boxes)),1)
-        self.assertNotIn('player_car.png',self.rows)
+        self.assertEqual(self.data['resources']['assets/player_car.png'],self.data['resources']['Top-Down Porsche GT3 RS Blueprint.png'])
+        self.assertEqual(len(set(self.data['paletteIndex'].values())),len({a['id'] for a in self.rows.values() if a.get('paletteId','').startswith('project-')}))
+        self.assertEqual(set(self.data['templateIndex']),set(all_templates))
 
     def test_acceptance(self):
         for a in self.rows.values():

@@ -10,7 +10,8 @@ func _initialize()->void:
 
 func _run()->void:
 	var world:=MorrowCoast.new()
-	world.archive_override_path=str(Publication.current().archive)
+	var selected:=Publication.current()
+	if selected.published:world.archive_override_path=str(selected.archive)
 	root.add_child(world)
 	var camera:=Camera2D.new()
 	root.add_child(camera)

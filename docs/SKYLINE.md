@@ -1,5 +1,43 @@
 # Skyline • Blender production and replacement
 
+## Whole-game production
+
+Open the [master queue](../art-source/skyline/queue.csv) for each model ID, source, path, rank, state, manufacturer, class, dealer and placement count. The goal is every suitable existing identity. Generate the full searchable HTML and its machine-readable reference index from the repository root with Python 3.10+ and Pillow.
+
+```sh
+python3 art-source/skyline/master.py --check --next 12
+python3 tests/asset_master_test.py
+python3 art-source/skyline/catalog.py
+```
+
+The report opens at `.runtime/Streetbound_Skyline_Master.html`. The JSON next to it includes every scanned media path, aliases, direct references, registry consumers, dynamic load sites, graph edges, per-file placements and individual upgrade template IDs. For a review copy add `--media /path/to/review`. Extra WebPs in that directory use the generator stem, the suffix `-model` for oblique views or `-fit` for a footprint, and the prefix `original-` or `candidate-` for Godot captures. Without external media the viewer still works with committed art. Keep full-size reports, comparison shots and generated scenes out of Git.
+
+### Resume
+
+1. Reconcile the working tree and review [acceptance records](../art-source/skyline/review.json) before modeling. The scanner reads the Git index for membership and the working tree for file contents. Stage new paths before regenerating the queue. Resolve missing IDs, paths and bindings. Inspect the first actionable ranks. Review work with a source before deciding whether to rebuild it. Skip validated art with unchanged hashes. Record a concrete blocker and move to another ready item when evidence is missing.
+2. Use the title's original art and production dimensions. Keep game-facing IDs stable. Compare the overhead projection with the original at matching display size. Inspect the editable scene, palette, silhouettes and collision at actual scale. Review front, rear, profile, overhead, three-quarter, live rig, wheel anchors and post-fit capsule for vehicles. A match on body dimensions alone is insufficient.
+3. Stage a route in a disposable checkout. Compare against `-- --skyline-original` in a separate Godot process with a temporary profile. Check both bright and dark contexts when relevant. Inspect final loaded texture paths, not only the staged files. Leave the selected map, source maps, active-world manifest and baked archives byte-identical.
+4. Add only visually approved WebPs to `assets/Skyline`. Review at native resolution. Keep the original art, legacy routes, SVG fallback, rarity styling, ownership and gameplay data. Save the reviewed SHA-256 and evidence under the logical ID. Replay the paired [studio checks](../.github/workflows/skyline-studio.yml), the applicable Godot suites and editor regressions. Remove approval if a gate regresses. After a substantial batch regenerate the queue with `master.py --write`, the HTML and JSON with `catalog.py` and the legacy options table with `art-source/environment/inventory.py --gallery`.
+5. Refresh vehicle grades through the exact production path when specs change. Run Godot 4.6.3 with `--headless --script res://tests/asset_stock.gd`. The JSON after STOCK is the input to `art-source/skyline/stock.json`. The studio compares it with a fresh engine export. Never derive class from make or price.
+
+### Build editable scenes
+
+```sh
+python3 art-source/skyline/rebuild.py --parts turbo tires
+python3 art-source/skyline/rebuild.py canopy coast
+python3 art-source/skyline/rebuild.py yard
+python3 art-source/skyline/rebuild.py coach
+```
+
+Use Blender 4.x and set BLENDER if the executable is outside PATH and the usual macOS application folder. Every run creates a fresh directory. The `parts` group includes the four black-market slots. The `yard` group uses the freight kit and renders eight paint finishes from one container scene. `coach` builds the two newer body studies. The earlier five recipes remain available in the environment pipeline below. Blender meshes, curves, cutters, materials, sockets, camera and lights remain editable. Runtime uses transparent 2D WebPs. The build scripts cannot overwrite the game.
+
+### Counting and scope
+
+- The denominator contains suitable source identities including blocked ones. Ratios exclude non-model resources. Earlier palette options are children of their original entries and keep their original IDs. Previous integrations remain in the integrated column while under review. A score requires an approved hash, a live route, a game capture, applicable geometry evidence and regression evidence.
+- Track one row per playable ID even when bodies share a manufacturer or a platform. Police, civilian and unidentified textures have separate rows. Parked instances and Map Builder vehicle paths refer back to the same records. Pending sound IDs without a matching car remain in a separate list. The dealership classes are stock values. An upgraded vehicle can differ.
+- The map counter keeps compiled, authoring and fixture records separate. Generated bindings without a concrete seed remain in the authoring tallies. Active counts are estimated from the selected archive and default renderer branches. A saved map can have different resolution and placement behavior. The graph records explicit paths, known dispatch families and possible dynamic consumers, not a trace of every execution. No personal saves or external custom art were scanned. Reconcile new procedural branches, inactive atlas regions and runtime-only loaders as the renderer evolves.
+- Ten existing UI slots cover six loot categories and four black-market groups. A wheel can include a tire, brake disc and caliper in one editable scene. A rolled finish or rarity frame does not create another part. New mechanical categories need an actual inventory or world binding before entering the production queue.
+
 ## In the editor
 
 Open the [visual catalog](SKYLINE_CATALOG.md) to compare overhead sprites and find their exact Map Builder names. Skyline adds 12 buildings and 11 props. The three earlier buildings are Harbor Flats, Terrace Hotel and Vector Service. The latest block adds Alder Court, Hawthorn House, Kiln House, Arcade Books, Saffron Kitchen, Fern Florist, Verdigris Studio, Lumen Cinema and Union Market. Search for Reefline Trailer and Quayside Box under industrial props. Twin Dispenser appears under gas stations and has no refuelling logic.
@@ -31,7 +69,7 @@ python3 tests/skyline_test.py --stage
 python3 tests/map_asset_catalog_test.py
 ```
 
-Without --apply, builds stay in staging. The inventory defaults to .runtime/skyline-inventory.json and combines the actual placement catalog with vehicle records, the progress ledger, earlier sources and remaining resources under assets/. Dimensions are in pixels and metres where available. Null means unassigned or determined by the instance. Audio, UI, shader and reference resources are listed for coverage. A texture, a paint variant and an optional skin do not constitute multiple new models.
+Without --apply, builds stay in staging. The legacy palette audit defaults to .runtime/skyline-inventory.json and combines the actual placement catalog with vehicle records, the progress ledger, earlier sources and remaining resources under assets/. Dimensions are in pixels and metres where available. Null means unassigned or determined by the instance. Audio, UI, shader and reference resources are listed for coverage. A texture, a paint variant and an optional skin do not constitute multiple new models.
 
 ## Source ownership
 
@@ -58,12 +96,10 @@ Stage new names and keys in [candidates.json](../art-source/environment/candidat
 
 Run inventory.py with --gallery after each ledger change. The pipeline suite checks that the committed visual catalog matches the live hashes and that every preview and reference link resolves.
 
-The [ledger](../art-source/environment/progress.json) holds per-recipe evidence and runtime hashes. --next follows recipe order and skips completed matching hashes. A new render does not by itself establish visual acceptance. Compare both cameras and the actual game views, inspect the original art, run the focused and repository checks, then update the ledger for approved hashes. Preserve previous approvals if a new render is rejected. Adding an unmodeled item requires a new recipe, geometry and a fixture placement. Do not count a stub. The driver does not invent arbitrary new geometry from thumbnails.
+The [legacy palette ledger](../art-source/environment/progress.json) holds per-recipe evidence and runtime hashes. --next follows recipe order and skips completed matching hashes. A new render does not by itself establish visual acceptance. Compare both cameras and the actual game views, inspect the original art, run the focused and repository checks, then update the ledger for approved hashes. Preserve previous approvals if a new render is rejected. Adding an unmodeled item requires a new recipe, geometry and a fixture placement. Do not count a stub. The driver does not invent arbitrary new geometry from thumbnails.
 
 Keep vehicle candidates out of live paths until roof, glass, bumper, wheel arch and light details hold up beside existing art. Verify player rotation and axle UVs after alpha trim. Traffic sprite aspect affects the live chassis fit. Preserve all IDs and physics. For approved changes run tools/prepare_scenery.gd after import and verify its byte-for-byte round trips. No extra image processing belongs in the game loop. Test matching builds on solo, host, guest and split-screen before certifying multiplayer collision parity.
 
 In the 23-item fixture on software OpenGL, the engine's texture allocation monitor for the daylight street went from 252.0 to 121.5 MiB. Draw calls stayed at 669. The p95 frame interval went from 78.10 to 79.50 ms on the street and from 99.38 to 107.33 ms on the square. Treat these as individual 48-frame observations. The trial demonstrates lower texture allocation for these placements. It does not establish a speedup.
 
 The initial 12-item comparison used a different fixture. Use the linked runs in the catalog to reproduce the current set. The fixed wet dusk view applies a canvas tint and wetness parameters. It does not exercise the weather controller. Inspect roof clearance around tree canopies, particularly near Harbor Flats.
-
-Continue with vehicle fit and art review, then other distinct props, nature and infrastructure. The 70-item goal counts distinct models. Paint variants, prior Breakwater assets and unregistered prototypes do not increase the count. Keep the Testing Map, authored roads and published worlds unchanged.

@@ -1,5 +1,15 @@
 # Streetbound — current development handoff
 
+## Skyline • Whole-game coverage • 2026-12-18
+
+[Queue](../art-source/skyline/queue.csv) · [Rebuild and inspect](SKYLINE.md) · [Hash receipts](../art-source/skyline/review.json) · [Tests](../tests/asset_master_test.py)
+
+The current audit has 532 logical records, including 444 suitable identities. 15 passed the current standard (3.38%). 429 remain, including 17 blocked. The queue tracks all 256 playable IDs, ten traffic slots, seven police vehicles and the unidentified Lotus separately. Eight named playable entries still carry unverified source flags. The old atlas has eight potentially distinct regions to reconcile. The original audio list includes 37 profile IDs without an exact current vehicle match. Never assign these a sprite or class by guessing.
+
+[Workshop](https://github.com/dbattaglia0823-design/Streetbound/actions/runs/50382943368) covers ten shared icon slots across 150 loot templates and eight black-market templates. [Coast and vehicle comparison](https://github.com/dbattaglia0823-design/Streetbound/actions/runs/50384968690) covers revised tree lighting, the rock, the lamp, cargo finishes and the two new vehicle studies. [Live coast and revised yard review](https://github.com/dbattaglia0823-design/Streetbound/actions/runs/50423217158) uses isolated profiles. Use the original-art switch to compare the defaults. Existing map IDs and saved material choices take precedence.
+
+Keep both vehicle studies outside production. The front axle in the Integra rig moved by 1.705 px in local Y and the traffic truck changed alpha aspect from 228 × 504 to 222 × 532. The fixture preserves the stock truck fit for comparison. Reconcile glass, wheel centers and the actual crop before promotion. No vehicle has current approval. Resume with Oak Tree, Bay Laurel, Audi Sport quattro S1 E2, Subaru Baja. Earlier Breakwater, casino and palette work stays on the ledger pending visual review.
+
 ## Skyline • Streetfront and freight • 2026-12-18
 
 [Visual catalog](SKYLINE_CATALOG.md) • [Build and placement guide](SKYLINE.md) • [Hash ledger](../art-source/environment/progress.json)

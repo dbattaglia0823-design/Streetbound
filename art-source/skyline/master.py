@@ -63,8 +63,11 @@ def master():
     shops={norm(v['texture']):v for v in read(ROOT/'data/dealerships.json')['shops']}
     traffic=re.findall(r'"(res://assets/Vehicles/Traffic Vehicles/[^"]+)"',(ROOT/TRAFFIC).read_text())
     assert len(traffic)==sum(role=='traffic' for _,role,_ in registry.values())
+    templates_by_id={}
     parts=defaultdict(list)
     for p in read(ROOT/'data/upgrade_parts.json')['parts']+list(constant(UP,'BLACK_MARKET').values()):
+        assert p['id'] not in templates_by_id
+        templates_by_id[p['id']]={'name':p['name'],'slot':p['slot'],'source':UP if p['id'].startswith('bm-') else 'data/upgrade_parts.json'}
         parts[p['slot']].append(p['id'])
     catalog=inventory()['assets']
     old={norm(r['original']):r for r in catalog if r['integration']=='Catalog'}
@@ -100,7 +103,7 @@ def master():
         elif rel.startswith('ToolkitArt/tree_'):
             cat='Nature';key=name
         elif rel.endswith('warehouse_01.png'):cat='Buildings'
-        elif rel.endswith('/Grid Lines.png') or name=='Grid Lines':cat='Other'
+        elif rel.endswith('/Grid Lines.png') or name=='Grid Lines':cat='2D & data'
         elif rel.startswith('audio/'):cat='Audio'
         elif cat=='Other':cat='2D & data'
         ok=cat not in ('Audio','Other','2D & data')
@@ -119,6 +122,9 @@ def master():
                 'source_model_unverified','dealership_id','required_player_level','price_usd','reference_year',
                 'reference_trim','sprite_rotation_degrees','min_wanted') if k in v})
             a['systems'].add(source)
+            a['stockDefinition']=v
+            if v.get('dealership_id'):
+                a['systems'].add('scripts/world/dealership_config.gd')
             if role=='player':
                 a['grade'],a['score']=stock[key]
                 grades.add(key)
@@ -188,18 +194,24 @@ def master():
             texture='assets/Skyline/'+paint+'.webp'
             link(a,texture)
             exact=exact and digest(texture)==sha and paint in default
-        valid=exact and all(review.get(v) for v in ('visual','game','geometry','tests'))
+        if a['path'] and 'original' in review:
+            exact=exact and digest(a['path'])==review['original']
+        valid=exact and bool(a['source']) and (ROOT/a['source']).is_file() and all(review.get(v) for v in ('visual','game','geometry','tests'))
         a.update(approved=bool(exact and review.get('visual')),integrated=k in default,
                  validated=bool(valid),improve=not valid,receipt=review,runtime=art)
         if not valid:a['reason']='Recheck replacement and missing or stale evidence'
     assert set(default)==runtime_keys and len(set(default))==len(default)
     assert not [p for p in files if Path(p).suffix.lower() in EXTENSIONS and p not in resources]
-    return finish(rows,files,resources,lookup,ids,traffic,unresolved)
+    result=finish(rows,files,resources,lookup,ids,traffic,unresolved)
+    result['templateIndex']=templates_by_id
+    result['paletteIndex']=ids
+    return result
 
 def finish(rows,files,resources,lookup,ids,traffic,unresolved):
     active=read(ROOT/'worlds/active-world.json')['archive'].removeprefix('res://')
     building=constant(ART,'BUILDING_ART')
     pilot=constant('scripts/world/downtown_block_pilot.gd','SPRITES')
+    variants=defaultdict(Counter)
     maps={}; uses=defaultdict(set); scripts={}; dynamic=[]
     def resolver(p):
         kind=p.get('kind','')
@@ -241,6 +253,7 @@ def finish(rows,files,resources,lookup,ids,traffic,unresolved):
                     key=lookup.get(ref,ref)
                     if key in rows:
                         rows[key]['maps'][path]+=1
+                        variants[ref][path]+=1
                         tally['references']+=1
                     else:
                         unresolved[(path,ref)]+=1
@@ -260,6 +273,16 @@ def finish(rows,files,resources,lookup,ids,traffic,unresolved):
     for path,code in scripts.items():
         for ref in re.findall(r"""res://([^"'\n]+?\.(?:gd|tscn|tres|json|gdshader))\b""",code):
             uses[ref].add(path)
+    # Named GDScript classes create dependencies without a preload path.
+    names={}
+    for path,code in scripts.items():
+        if path.endswith('.gd'):
+            tag=re.search(r'^class_name\s+(\w+)',code,re.M)
+            if tag:names[tag[1]]=path
+    for path,code in scripts.items():
+        if not path.endswith('.gd'):continue
+        for word in set(re.findall(r'\b[A-Za-z_]\w*\b',code)) & names.keys():
+            if names[word]!=path:uses[names[word]].add(path)
     dynamic_roles={k:{p for p,s in scripts.items() if any(t in s for t in terms)} for k,terms in DYNAMIC.items()}
     audio=read(ROOT/'data/pending_vehicle_audio_profiles.json')
     bindings={}
@@ -273,6 +296,9 @@ def finish(rows,files,resources,lookup,ids,traffic,unresolved):
     order=[]
     for a in rows.values():
         a['systems'].update(dynamic_roles.get(a['category'],()))
+        if a.get('paletteId','').startswith('project-'):
+            a['systems'].update(uses.get(ART,()))
+        if a['category'] in VEHICLES:a['systems'].add('scripts/world/asset_locator.gd')
         a['systems'].update(uses.get(a['path'],()))
         a['systems']=sorted(a['systems'])
         a['active']=a['maps'][active]
@@ -293,6 +319,7 @@ def finish(rows,files,resources,lookup,ids,traffic,unresolved):
     return dict(schema=3,objective='All suitable source identities',total=metrics(assets),
         groups={cat:metrics([a for a in assets if a['category']==cat]) for cat in sorted(set(a['category'] for a in assets))},
         gradeCounts=Counter(a['grade'] for a in assets if 'grade' in a),active=active,maps=maps,
+        variantUsage={p:dict(counts) for p,counts in sorted(variants.items())},
         unresolved=[[p,k,n] for (p,k),n in unresolved.items()],resources=resources,
         consumers={p:sorted(v) for p,v in sorted(uses.items()) if p in scripts},
         dynamicSites=dynamic,filesScanned=len(files),assets=assets,builtins=bindings,

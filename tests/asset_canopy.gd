@@ -34,8 +34,19 @@ func _run()->void:
 		var probe:=PhysicsPointQueryParameters2D.new()
 		probe.collision_mask=1
 		probe.position=point
-		var hits:=root.world_2d.direct_space_state.intersect_point(probe,1)
-		if prop.solid and hits.is_empty():
+		var hits:=root.world_2d.direct_space_state.intersect_point(probe,16)
+		var matched:=false
+		for hit in hits:
+			var body:=hit.collider as CollisionObject2D
+			if not is_instance_valid(body):continue
+			var node:=body.shape_owner_get_owner(body.shape_find_owner(hit.shape)) as CollisionShape2D
+			if node==null or not node.global_position.is_equal_approx(point):continue
+			if slot<2 and node.shape is CircleShape2D:
+				matched=is_equal_approx((node.shape as CircleShape2D).radius,float(prop.radius)*20.0)
+			if slot==2 and node.shape is RectangleShape2D:
+				matched=(node.shape as RectangleShape2D).size.is_equal_approx(Vector2(prop.size[0],prop.size[1])*20.0)
+			if matched:break
+		if (prop.solid and not matched) or (slot==3 and not hits.is_empty()):
 			printerr("FAIL missing solid ",point)
 			quit(1)
 			return

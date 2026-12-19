@@ -12,10 +12,8 @@ def main(destination,media):
     destination.parent.mkdir(exist_ok=True,parents=True)
     destination.with_suffix('.json').write_text(json.dumps(d,ensure_ascii=False,indent=1)+'\n')
     pool={}
-    geometry={}
     overlay=(ROOT/UI).read_text()
     svg=re.search("var svg := '(.*?)'\\+str.*?\\+'(.*?)'",overlay).groups()
-    scripts=['coast','parts','market','coach','canopy','yard']
     cache=ROOT/'.runtime/skyline-thumbs'
     cache.mkdir(parents=True,exist_ok=True)
     def image(path,sz=0):
@@ -26,6 +24,10 @@ def main(destination,media):
             pool[ref]=data_uri(path.read_bytes(),'svg+xml')
             return ref
         if path.suffix not in ['.png','.webp','.jpg']:return None
+        if not sz:
+            with Image.open(path) as media_file:
+                media_file.load()
+                if media_file.format!='WEBP':raise ValueError('Expected a WebP preview '+str(path))
         if sz:
             c=cache/(ref+str(path.stat().st_mtime_ns)+'.webp')
             if not c.exists():
@@ -40,12 +42,15 @@ def main(destination,media):
         return image(media/(label+'.webp'))
     for a in d['assets']:
         k=a['id']
+        a.pop('stockDefinition',None)
+        if a.get('templates'):a['partNames']=[d['templateIndex'][v]['name'] for v in a['templates']]
         pics={}
         def show(name,photo):
             if photo:pics[name]=photo
         slot=k.split(':')[-1]
+        if k.startswith('draw:'):show('Original',extra('original-draw-'+slot))
         if a['path']:
-            show('Original',image(ROOT/a['path'],480 if a['created'] or a['active'] or a['category']=='Inventory' else 154))
+            show('Original',image(ROOT/a['path'],420 if a['created'] or a['active'] or a['category']=='Inventory' else 154))
         if a['category']=='Inventory' and not a['path']:
             shape=re.search('"'+slot+'": \'(.*?)\'',overlay)[1]
             pool[k]=data_uri((svg[0]+shape+svg[1]).encode(),'svg+xml')
@@ -89,6 +94,9 @@ def main(destination,media):
                 show('Godot · '+phase,extra(phase+'-'+scene))
                 if scene=='build':show('Inventory · '+phase,extra(phase+'-inventory'))
             show('Collision',extra(key+'-fit'))
+            if key=='iso-blue':
+                for paint in ('green','grey','orange','purple','red'):
+                    show('Godot · '+paint,extra('candidate-iso-'+paint))
         a['media']=pics
     template=(HERE/'catalog.html').read_text()
     report={'records':d['assets'],'groups':d['groups'],'total':d['total'],'classes':d['gradeCounts'],'pool':pool,

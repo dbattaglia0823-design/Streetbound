@@ -4,24 +4,24 @@
     "source": "art-source/skyline/coach.py"
   },
   "draw:lamp": {
-    "game": "50384968690",
+    "game": "50423217158",
     "geometry": "Same head and anchor positions. No body or centre hit.",
     "key": "lamp",
     "reason": "Same head and anchor positions. No body or centre hit.",
     "sha256": "3a125bb890ff64bb04fb51b376ffda4defa16387b1a8f45b477e692fd1cc56a3",
     "source": "art-source/skyline/coast.py",
-    "tests": "50384968690",
-    "visual": "50384968690"
+    "tests": "50423217158",
+    "visual": "50423217158"
   },
   "draw:rock": {
-    "game": "50384968690",
+    "game": "50423217158",
     "geometry": "5.369 × 4.027 m local box. Centre hit.",
     "key": "rock",
     "reason": "5.369 × 4.027 m local box. Centre hit.",
     "sha256": "167d41cd946f0d37b52aee82f244d25806a535407a8319a60f73f9326b6852d2",
     "source": "art-source/skyline/coast.py",
-    "tests": "50384968690",
-    "visual": "50384968690"
+    "tests": "50423217158",
+    "visual": "50423217158"
   },
   "part:bumpers": {
     "game": "50382943368",
@@ -53,6 +53,7 @@
   "part:engine": {
     "game": "50382943368",
     "geometry": "Nonphysical UI slot",
+    "original": "eeae1dfb9de16bf826c98abae543394c4e5542466a6ad347915895fc34f8f5b2",
     "reason": "Workshop and equipment picker",
     "sha256": "f99250650e01938cbb1bdc22e2ed13fc771ce734fe193352968b324626314236",
     "source": "art-source/skyline/parts.py",
@@ -62,6 +63,7 @@
   "part:nitrous": {
     "game": "50382943368",
     "geometry": "Nonphysical UI slot",
+    "original": "96c186a6fe1a1c5171f2cc427ad110f1624c5d97f9b17388894f6914634bbe1a",
     "reason": "Workshop and equipment picker",
     "sha256": "d208eb4ec203dc94c9b93dfc2298b69caf4b47c810d957669b4d3496d4e9f60e",
     "source": "art-source/skyline/parts.py",
@@ -80,6 +82,7 @@
   "part:suspension": {
     "game": "50382943368",
     "geometry": "Nonphysical UI slot",
+    "original": "b8b8459cbc8223d45d0cd94454ed74f1ff9543f137e01bde0c3bfbe1e5432e37",
     "reason": "Workshop and equipment picker",
     "sha256": "2dc15cce8f4a8b9508199f489836fff3d8f55545292e9de41cd254cdcfa0cab0",
     "source": "art-source/skyline/parts.py",
@@ -89,6 +92,7 @@
   "part:tires": {
     "game": "50382943368",
     "geometry": "Nonphysical UI slot",
+    "original": "308dd7fa2099b08e05c864cdec602feb02d6d25cb986db49180414b89fe7a84f",
     "reason": "Workshop and equipment picker",
     "sha256": "d66ccc216d30f2836b422dac6bd60fad58579337dd1b7d6c103a4a9a9b33a046",
     "source": "art-source/skyline/parts.py",
@@ -98,6 +102,7 @@
   "part:transmission": {
     "game": "50382943368",
     "geometry": "Nonphysical UI slot",
+    "original": "fc3bd895275e609974c6fe55751ada255827f9de079ed6470977591fd8628bac",
     "reason": "Workshop and equipment picker",
     "sha256": "91ed349787853639a0d1631637347a627fb463561a99ad892621357ab6cdfc74",
     "source": "art-source/skyline/parts.py",
@@ -107,6 +112,7 @@
   "part:turbo": {
     "game": "50382943368",
     "geometry": "Nonphysical UI slot",
+    "original": "c57fddee9e03e94f777d15a79a3dffdf1ce679f15a5d78657d47259e31bdeb94",
     "reason": "Workshop and equipment picker",
     "sha256": "4de867a4087661751ce842cf1f694f834a6487552de81487e06cecbbf8dfd375",
     "source": "art-source/skyline/parts.py",
@@ -115,38 +121,54 @@
   },
   "project-2e6f3f2722eb42cf85be29b7": {
     "key": "oak",
-    "reason": "The crown is too flat and leaves an unnaturally regular hole around the trunk. Preserve the original branching silhouette.",
+    "reason": "The raised crown improved depth. The overhead view still loses the distinct limbs of the original oak. Retain the current texture.",
     "source": "art-source/skyline/yard.py",
     "study": "oak"
   },
   "project-93eb37bdb23acf8c17844d38": {
+    "finishes": {
+      "iso-green": "bc70e91e7afe120ec26593f4c8143eb4de13ee1faa6e88f4c4df26c1d43390eb",
+      "iso-grey": "a99de68e8670b0a8d6447b6e1b3df10511ee99633fe86b6552c1f652a5bb60ed",
+      "iso-orange": "5c61cef43e4c958b5d66b93e9aebc00a155a64d0c2705e694641e654cfc00e60",
+      "iso-purple": "8d276d733f8428fd64699fbd62cd44ae377567a1efa6184714abe8805aa99079",
+      "iso-red": "f39a822590875363a0bfdecbd03b548b886641eb3fcdde6405723ab345864d76",
+      "iso-white": "5211ddbb6e0c0f76e03cf324ebc7f1d0ea6aa7d13619936f7a2a202a5f8c155b",
+      "iso-yellow": "90edc9f5e5de8d0af3d774f46690c13e85d82dadb5ca682e8742cfb7eb5e9b88"
+    },
+    "game": "50423217158",
+    "geometry": "Original alpha fit and transforms retained. All six placed finishes tested on the active archive. The remaining two share the same fitted path.",
     "key": "iso-blue",
-    "reason": "Review light falloff, original corner castings and colour matching in every finish.",
+    "original": "a9078dc5009bc13501545ce87bf462afcd09f6e45fe79b99a018eff612069dea",
+    "reason": "Original alpha fit and transforms retained. All six placed finishes tested on the active archive. The remaining two share the same fitted path.",
+    "sha256": "fb41abe71b534c5ebd796b3ed2c39593946f86369d7a24059a7baf4de3834b9e",
     "source": "art-source/skyline/yard.py",
-    "study": "iso-blue"
+    "tests": "50423217158",
+    "visual": "50423217158"
   },
   "traffic-09": {
     "reason": "Provisional axle positions. Measured crop aspect differs from the production truck. Keep the stock sprite and physics.",
     "source": "art-source/skyline/coach.py"
   },
   "tree_01": {
-    "game": "50384968690",
+    "game": "50423217158",
     "geometry": "Pine 172.547 m, 87.942 m. Trunk radius 0.598 m. Centre hit.",
     "key": "tree_01",
+    "original": "4681fba4e57fc8b700cacfdacf2bebcd68c2e9cf8e0285163bac66cd9cd72fb8",
     "reason": "Pine 172.547 m, 87.942 m. Trunk radius 0.598 m. Centre hit.",
     "sha256": "c436d78fba8791dd7039bab654bc825af09c1f5256af8f284d74600e4281dd52",
     "source": "art-source/skyline/canopy.py",
-    "tests": "50384968690",
-    "visual": "50384968690"
+    "tests": "50423217158",
+    "visual": "50423217158"
   },
   "tree_02": {
-    "game": "50384968690",
+    "game": "50423217158",
     "geometry": "Pine 75.977 m, 89.042 m. Trunk radius 0.598 m. Centre hit.",
     "key": "tree_02",
+    "original": "d957357059005ce542658929e4276a72f14fc3e334f2dae377d68f85cafcb5fa",
     "reason": "Pine 75.977 m, 89.042 m. Trunk radius 0.598 m. Centre hit.",
     "sha256": "bba85ce1f02b7ba16ce3064e01b18b006738e04a570fd2676b5b57edbd29bbbb",
     "source": "art-source/skyline/canopy.py",
-    "tests": "50384968690",
-    "visual": "50384968690"
+    "tests": "50423217158",
+    "visual": "50423217158"
   }
 }

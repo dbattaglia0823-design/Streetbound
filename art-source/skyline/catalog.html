@@ -57,7 +57,7 @@ function show(a){
  if(parts.length)h+=parts.join('');else h+='<p>No raster preview is recorded for this entry.</p>';
  if(a.category==='Playable'||a.category==='Traffic')h+='<p class="sub">The rig view uses the production vehicle nodes with stock dimensions. A preview alone does not qualify a vehicle for release.</p>';
  h+='<div class="rule"><b>'+a.active+'</b> active references &nbsp; · &nbsp; <b>'+a.morrow+'</b> Morrow Coast references</div>';
- for(const [title,items] of [['Source and identifiers',[a.path,a.origin,a.paletteId,a.source,a.runtime,a.option,...a.aliases].filter(Boolean)],['Consumers and routes',a.systems],['Map references',Object.entries(a.maps).map(([k,v])=>v+' × '+k)],['Slot templates',a.templates||[]],['Review evidence',Object.entries(a.receipt||{}).map(([k,v])=>k+' · '+(typeof v==='object'?JSON.stringify(v):v))]]){
+ for(const [title,items] of [['Source and identifiers',[a.path,a.origin,a.paletteId,a.source,a.runtime,a.option,...a.aliases].filter(Boolean)],['Consumers and routes',a.systems],['Map references',Object.entries(a.maps).map(([k,v])=>v+' × '+k)],['Slot templates',(a.templates||[]).map((id,n)=>a.partNames[n]+' · '+id)],['Review evidence',Object.entries(a.receipt||{}).map(([k,v])=>k+' · '+(typeof v==='object'?JSON.stringify(v):v))]]){
  if(items.length)h+='<details><summary>'+title+' ('+items.length+')</summary><div class="list">'+items.map(esc).join('<br>')+'</div></details>'}
  $('detail').innerHTML=h;
  document.querySelectorAll('[data-picture]').forEach(b=>b.onclick=()=>{let n=b.dataset.picture;$('caption').textContent=a.name+' / '+n;$('zoom').src=D.pool[a.media[n]];$('viewer').showModal()})
@@ -65,7 +65,7 @@ function show(a){
 function render(){
  const q=$('search').value.trim().toLowerCase();
  filtered=all.filter(a=>[a.created,!!a.rank,car(a),a.suitable&&!car(a)&&a.category!=='Inventory',a.category==='Inventory',true][mode]&&
- ['category','brand','grade'].every(k=>!$(k).value||a[k]===$(k).value)&&(!$('status').value||a.state===$('status').value)&&(!q||[a.id,a.name,a.grade,a.brand,a.path,a.option,a.dealership_id,...a.aliases,...a.systems,...(a.templates||[])].join(' ').toLowerCase().includes(q)));
+ ['category','brand','grade'].every(k=>!$(k).value||a[k]===$(k).value)&&(!$('status').value||a.state===$('status').value)&&(!q||[a.id,a.name,a.grade,a.brand,a.path,a.option,a.dealership_id,...a.aliases,...a.systems,...(a.templates||[]),...(a.partNames||[])].join(' ').toLowerCase().includes(q)));
  if(mode===0)filtered.sort((a,b)=>Number(b.validated)-Number(a.validated)||Number(!!b.study)-Number(!!a.study)||a.name.localeCompare(b.name));
  if(mode===2)filtered.sort((a,b)=>(a.brand||'~'+a.category).localeCompare(b.brand||'~'+b.category)||'EDCBAS'.indexOf(a.grade)-'EDCBAS'.indexOf(b.grade)||a.name.localeCompare(b.name));
  $('count').textContent=filtered.length+' records'+(mode===2?'  •  '+['E','D','C','B','A','S'].map(k=>k+' '+filtered.filter(a=>a.grade===k).length).join('   '):'');

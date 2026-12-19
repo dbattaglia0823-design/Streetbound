@@ -1,6 +1,12 @@
 name: Skyline full-game studio
 on:
   workflow_dispatch:
+    inputs:
+      keep_sources:
+        type: boolean
+        required: false
+        default: false
+        description: 'Retain compressed Blender scenes for one day'
   push:
     branches: [main]
     paths:
@@ -39,7 +45,9 @@ jobs:
         run: |
           sudo apt-get update -qq
           sudo apt-get install --no-install-recommends -y python3-pil xvfb xauth
-          sudo apt-get install --no-install-recommends -y blender
+          if [[ "$GITHUB_EVENT_NAME" == workflow_dispatch ]]; then
+            sudo apt-get install --no-install-recommends -y blender
+          fi
           if ! test -x ./Godot_v4.6.3-stable_linux.x86_64; then
             curl -fL --retry 3 -o /tmp/godot.zip https://github.com/godotengine/godot/releases/download/4.6.3-stable/Godot_v4.6.3-stable_linux.x86_64.zip
             unzip -q /tmp/godot.zip
@@ -48,14 +56,40 @@ jobs:
       - name: Verify whole-game registry and review receipts
         run: |
           /usr/bin/python3 tests/asset_master_test.py
-      - name: Stage revised oak and freight surfaces only in the disposable checkout
+      - name: Render editable scenes for a manual review
+        if: github.event_name == 'workflow_dispatch'
         run: |
-          folder="$RUNNER_TEMP/yard"
-          blender -b --factory-startup --disable-autoexec -noaudio -t 4 --python-exit-code 1 --python art-source/skyline/yard.py -- "$folder" > /tmp/yard 2>&1 || { tail -35 /tmp/yard; exit 1; }
-          grep '^STUDIO ' /tmp/yard
-          /usr/bin/python3 art-source/skyline/pack_cars.py "$folder"
-          cp "$folder"/{oak,iso-blue,iso-white,iso-green,iso-red,iso-yellow,iso-orange,iso-purple,iso-grey}.webp assets/Skyline/
-          sed -i 's/^const APPROVED := \[/const APPROVED := ["oak","iso-green","iso-white","iso-grey","iso-blue","iso-orange","iso-yellow","iso-red","iso-purple",/' scripts/visual/skyline_assets.gd
+          set -eo pipefail
+          out="$RUNNER_TEMP/parts"
+          build() {
+            local program=$1
+            shift
+            blender -b --factory-startup --disable-autoexec -noaudio -t 4 --python-exit-code 1 --python "art-source/skyline/$program.py" -- "$@" > /tmp/sources 2>&1 || { tail -35 /tmp/sources; exit 1; }
+            grep -E '^(STUDIO |SOCKETS )' /tmp/sources
+          }
+          build yard "$RUNNER_TEMP/yard"
+          /usr/bin/python3 art-source/skyline/pack_cars.py "$RUNNER_TEMP/yard"
+          build parts "$out"
+          build coast "$out"
+          build canopy "$out"
+          /usr/bin/python3 art-source/skyline/pack_parts.py "$out"
+          build coach "$RUNNER_TEMP/cars"
+          /usr/bin/python3 art-source/skyline/pack_cars.py "$RUNNER_TEMP/cars"
+      - name: Keep editable scenes only when requested
+        if: github.event_name == 'workflow_dispatch' && inputs.keep_sources
+        uses: actions/upload-artifact@v4
+        with:
+          name: skyline-editable-scenes
+          retention-days: 1
+          compression-level: 0
+          if-no-files-found: error
+          path: |
+            ${{ runner.temp }}/parts/*.blend
+            ${{ runner.temp }}/cars/*.blend
+            ${{ runner.temp }}/yard/*.blend
+      - name: Load unapproved studies only inside the isolated rig
+        if: github.event_name == 'workflow_dispatch'
+        run: cp "$RUNNER_TEMP"/cars/*-top.webp assets/Skyline/
       - name: Check stock grades and capture Workshop and Morrow Coast
         env:
           LIBGL_ALWAYS_SOFTWARE: '1'
@@ -75,6 +109,9 @@ jobs:
             flag=()
             if [[ $phase == original ]]; then flag=(--skyline-original); fi
             echo "ARTPHASE $phase"
+            xvfb-run -a "$engine" --audio-driver Dummy --fixed-fps 30 --script res://tests/asset_draw.gd -- "${flag[@]}" 2>&1 | tee /tmp/draw
+            grep -q '^SOURCE DRAW PASS' /tmp/draw
+            if grep -E '^ERROR:|^FAIL |SCRIPT ERROR:' /tmp/draw; then exit 1; fi
             for test in "${tests[@]}"; do
               xvfb-run -a "$engine" --audio-driver Dummy --fixed-fps 30 --script res://tests/$test.gd -- --parts "${flag[@]}" 2>&1 | tee /tmp/$test
               if grep -E '^ERROR:|^FAIL |SCRIPT ERROR:' /tmp/$test; then exit 1; fi

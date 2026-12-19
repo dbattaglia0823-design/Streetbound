@@ -10,6 +10,10 @@ Streetbound is an existing Godot driving game. Work from **this repository's cur
 4. For visuals, vehicle art, audio and UI: follow the focused documents linked from the index, not the entire docs directory.
 5. Reusable practices from [Game-Dev-Toolkit](https://github.com/dbattaglia0823-design/Game-Dev-Toolkit/tree/main/knowledge) are optional guidance. Hosted Codex sessions must explicitly access that repository; a URL is not a mounted directory.
 
+## Skyline production sessions
+
+When resuming asset recreation, follow [Skyline](docs/SKYLINE.md). Reconcile the master queue and review ledger, resume the highest-priority actionable records and skip verified matches. Leave the Testing Map and published archives unchanged unless the owner explicitly asks to modify them. Save evidence with every batch. The goal covers every suitable identity in the game.
+
 ## Hard requirements
 
 - **Single-player and multiplayer parity is mandatory for all gameplay changes.** Design shared rules first, then implement and test solo, online host, online guest, and local split-screen where applicable. Preserve host authority, validate bounded client inputs, never trust client rewards, and cover disconnect/reset/cancellation/replay behavior. A solo-only implementation is not complete; explicitly document remaining parity gaps and do not mark them verified until regression and real multiplayer playtests pass. Editor-only tools may remain local; published content must work in both modes.
