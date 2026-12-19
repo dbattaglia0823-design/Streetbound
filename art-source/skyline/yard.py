@@ -21,6 +21,7 @@ def oak():
     for i,c in enumerate(colors):material('Leaf'+str(i),c,0,.67)
     pipe("Oak bole",[(0,0,0,1.34),(.097,-.13,1.7,.93),(0,0,3.67,.71),(0,0,4.28,.59)],.54,"Bark")
     pipe("Cut face",[(0,0,4.272),(0,0,4.288)],.277,"Heartwood")
+    angles=[.23,1.78,2.61,4.12,5.17]
     for i in range(12):
         a=i*tau/12+rng.uniform(-.115,.115)
         vec=Vector((cos(a),sin(a),0))
@@ -49,8 +50,10 @@ def oak():
                     cluster=center+Vector((cos(angle)*m*.49,sin(angle)*m*.49,.46*(1-m*m)))
                     crown=f
                     radius=math.hypot(cluster.x,cluster.y)
-                    ray=(math.atan2(cluster.y,cluster.x)-.35+.6275)%1.255-.6275
-                    if radius<.84 or (radius<2.81 and abs(ray-.116*math.sin(radius*1.7))*radius<.41):
+                    theta=math.atan2(cluster.y,cluster.x)
+                    ray,arm=min((abs(math.remainder(theta-a-.075*sin(2*radius+a),tau)),arm)
+                                for arm,a in enumerate(angles))
+                    if radius<.69 or (radius<(3.19,2.04,3.52,2.62,2.92)[arm] and ray*radius<.28+.12*cos(3*radius+arm)):
                         cluster.z=min(cluster.z,4.8-.11*radius)
                         crown=min(f,.24)
                     tone=round(3.6*(1-m)+rng.uniform(-1.29,1.12)+crown*2.96+.89*cos(i*3+j))
@@ -72,23 +75,26 @@ def oak():
     # Grow five leader forks into the gaps above the lower crown. Open a
     # tapered channel on each side and leave some distal twigs under foliage.
     for i in range(5):
-        a=1.255*i+.35
+        a=angles[i]
         u=Vector((cos(a),sin(a),0))
         v=Vector((-sin(a),cos(a),0))
         z=Vector((0,0,1))
-        knee=1.13*u+v*.17+z*6.44
-        fork=2.36*u-v*.09+z*6.01
-        pts=[(0,0,5.75,1.62),(*knee,.98),(*fork,.64)]
-        pipe("Exposed leader",pts,.183,"Bark")
-        pipe("Bark ridge",[(x+.04,y-.03,h+r*.171,r) for x,y,h,r in pts],.039,"Heartwood")
+        knee=(.947+.219*cos(i))*u+v*.152*sin(a+2)+z*(5.79+.22*sin(a))
+        fork=(2.067+.29*cos(i*2.7))*u-v*.249*cos(a)+z*(5.37+.295*cos(i))
+        pts=[(0,0,5.46,1.56),(*knee,.98),(*fork,.64)]
+        pipe("Exposed leader",pts,.144,"Bark")
+        pipe("Bark ridge",[(x+.04,y-.03,h+r*.135,r) for x,y,h,r in pts],.024,"Heartwood")
         for side in [-1,1]:
-            part=fork+u*.652+v*side*.525+z*.07
-            end=part+u*.59+v*.25*side-z*.846
+            part=fork+u*.652+v*side*.591+z*.09
+            end=part+u*.59+v*.25*side-z*.577
             pipe("Secondary fork",[(*fork,1),(*part,.667),(*end,.18)],.12,"Bark")
             pipe("Lichen",[(*(fork+z*.114),1),(*(part+z*.079),.57),(*(end+z*.022),.12)],.025,"Heartwood")
             pipe("Twig",[(*part,1),(*(part+v*side*.716-z*.353),.21)],.068,"Bark")
-    pipe("Crown heart",[(0,0,4.1,1),(0,0,5.98,.84)],.362,"Bark")
-    pipe("Heart grain",[(0,0,5.976),(0,0,6.004)],.236,"Heartwood")
+    pipe("Crown heart",[(0,0,4.1,1),(0,0,5.686,.84)],.362,"Bark")
+    pipe("Heart grain",[(0,0,5.682),(0,0,5.71)],.236,"Heartwood")
+    for o in bpy.context.scene.objects:
+        if o.name.startswith('Lobed leaves'):
+            o.scale.z=1.012
     bpy.context.scene.cycles.samples=24
 
 class Yard:

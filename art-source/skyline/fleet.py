@@ -62,9 +62,18 @@ def van():
     running_gear(.962,[-1.806,1.977],.364,False)
     loft('Bonded windshield',[(y,w,1.299,1.402,h,.949) for y,w,h in [
         (1.211,.827,2.49),(1.345,.942,2.469),(1.714,.965,1.984),(2.031,.945,1.515),(2.107,.818,1.433)]],'Clear')
+    for side in [-1,1]:
+        pipe("Bonnet shut",[(side*.836,2.136,1.379),(side*.689,2.394,1.307),(side*.527,2.694,1.168)],.009,"Graphite")
+        pipe("Long wiper",[(side*.844,1.991,1.661),(side*.521,1.961,1.697),(side*.051,1.969,1.706)],.014,"Onyx")
+        solid("Wide lamp housing",(side*.739,2.536,1.151),(.303,.224,.149),"Graphite",.042,(0,0,-side*.582))
+        solid("White lens",(side*.748,2.544,1.199),(.282,.172,.094),"Lens",.038,(0,0,-side*.582))
+        solid("Corner marker",(side*.838,2.488,1.231),(.053,.069,.038),"Lens amber",.015)
+        pipe("Roof edge",[(side*.794,-2.517,2.493),(side*.815,.91,2.491)],.016,"Graphite")
     for i in range(-3,4):
         x=i*.216
-        solid('Pressed roof channel',(x,-.801,2.542-.066*(abs(i)/3)**2),(.057,3.356,.034),'Ceramic',.015)
+        level=2.528-.029*(abs(i)/3)**2
+        solid('Roof shadow',(x,-.764,level+.023),(.078,3.591,.023),'Brushed',.01)
+        solid('Pressed roof channel',(x,-.764,level+.049),(.061,3.584,.045),'Ceramic',.019)
     for s in [-1,1]:
         solid('Barn door',(s*.454,-2.783,1.474),(.888,.077,1.903),'Ceramic',.049)
         solid('Recessed latch',(s*.094,-2.831,1.19),(.132,.043,.063),'Onyx',.016)
@@ -93,27 +102,64 @@ def van():
 
 def freight():
     box_truck()
+    # Raise the cab glass line and darken the cab/box break.
+    for obj in bpy.context.scene.objects:
+        if obj.name.startswith('Windshield'):
+            obj.scale.y=1.106
+            obj.location.y=-.144
+        if obj.name.startswith('Headlamp'):
+            obj.location.z+=.036
+        if obj.name.startswith('Indicator'):
+            obj.location.z+=.059
+    solid('Roof flashing',(0,.955,3.138),(2.02,.041,.047),'Graphite',.012)
+    solid('Cab visor',(0,1.7,2.248),(1.747,.082,.052),'Ceramic',.017)
+    for x in [-.836,.836]:
+        cyl('Beacon',(x,-2.88,3.149),.042,.029,'Lens amber')
+    for i in range(-2,3):
+        solid('Cab light surround',(i*.319,1.597,2.255),(.092,.134,.032),'Graphite',.012)
     for obj in bpy.context.scene.objects:
         if obj.name.startswith('Roof strip'):obj.data.materials[0]=M['Brushed']
         if obj.name.startswith('Dry box'):obj.data.materials[0]=M['Ceramic']
         if obj.name.startswith(('Mirror shell','Mirror.')) or obj.name=='Mirror':
-            obj.location.x*=1.068
+            obj.location.x*=1.019
     for s in [-1,1]:
         solid('Door shut',(s*.959,1.164,1.203),(.015,.017,.944),'Graphite')
         solid('Lower mirror brace',(s*1.136,1.775,1.501),(.188,.04,.043),'Matte trim')
         solid('Corner cap',(s*.972,-2.927,3.155),(.139,.119,.05),'Brushed',.012)
         solid('Fender reflector',(s*.953,2.354,1.108),(.052,.171,.049),'Lens amber',.011)
         for j in range(9):
-            solid('Box reflector',(s*.921,-2.836+.432*j,.803),(.16,.177,.051),'Red' if j%2 else 'White')
-        pipe('Drip edge',[(s*.981,-2.897,3.15),(s*.981,.937,3.15)],.012,'Chrome')
+            solid('Box reflector',(s*.916,-2.836+.432*j,.803),(.114,.177,.051),'Red' if j%2 else 'White')
+        pipe('Drip edge',[(s*.974,-2.897,3.15),(s*.981,.937,3.15)],.012,'Chrome')
         pipe('Wiper',[(s*.771,2.177,1.649),(s*.48,2.113,1.752),(s*.047,2.125,1.761)],.016,'Onyx')
     socket('box',(0,-.986,.793))
+
+def masks(out,key,flip):
+    # The editable scene has already been saved. Render semantic channels using
+    # the exact same evaluated geometry and framing, including transparent edges.
+    for name,mat in M.items():
+        paint=name in ('Ceramic','Pearl','Pearl navy','Pearl blue','Velocity red','Rally gold','Taxi chrome')
+        glass=name in ('Smoke','Clear','Tint')
+        light=name in ('Lens','Lens amber','Scarlet','Red','Gold')
+        tree=mat.node_tree
+        flat=tree.nodes.new('ShaderNodeEmission')
+        flat.inputs[0].default_value=(float(paint),float(glass),float(light),1)
+        tree.links.new(flat.outputs[0],tree.nodes.get('Material Output').inputs['Surface'])
+    bpy.context.scene.view_settings.view_transform='Raw'
+    bpy.context.scene.view_settings.look='None'
+    bpy.context.scene.cycles.samples=3
+    frame(out,key+'-mask',(0,0,1),roll=flip,size=704,margin=1.062)
 
 def build(out,key,fn):
     reset()
     finishes()
     fn()
     brakes()
+    for obj in bpy.context.scene.objects:
+        if obj.type not in ('CURVE','MESH'):continue
+        group=obj.name.split('.')[0]
+        obj['part']=group
+        obj['model']=key
+        if group.startswith('Radial'):obj['socket']='wheel_'+group.split()[-1]
     daylight()
     scene=bpy.context.scene
     scene['catalog_id']=key
@@ -129,9 +175,13 @@ def build(out,key,fn):
         frame(out,key+'-'+view,look,roll=pi if top and key.startswith('traffic-') else 0,
               size=704 if top else 352,save=top,margin=1.062 if top else 1.095)
 
+    masks(out,key,pi if key.startswith('traffic-') else 0)
+
 if __name__=='__main__':
     params=sys.argv[sys.argv.index('--')+1:]
     out=Path(params[0]).resolve()
     out.mkdir(parents=True,exist_ok=True)
+    from fleet_bodies import STATIONS,body
     batch={'traffic-06':van,'traffic-09':freight}
+    batch.update({k:lambda k=k:body(k) for k in STATIONS})
     for key in params[1:] or list(batch):build(out,key,batch[key])

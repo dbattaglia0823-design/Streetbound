@@ -4,14 +4,14 @@ from pathlib import Path
 
 here=Path(__file__).resolve().parent
 parser=argparse.ArgumentParser()
-parser.add_argument('groups',nargs='*',help='parts, canopy, coast, yard or coach')
+parser.add_argument('groups',nargs='*',help='parts, canopy, coast, yard, fleet or coach')
 parser.add_argument('--parts',nargs='+',help='Build individual Workshop slots')
 parser.add_argument('--out',type=Path,help='Parent of a new, unique scene directory')
 parser.add_argument('--blender',default=os.getenv('BLENDER') or shutil.which('blender') or '/Applications/Blender.app/Contents/MacOS/Blender')
 args=parser.parse_args()
-groups=['parts','canopy','coast','yard','coach']
+groups=['parts','canopy','coast','yard','fleet']
 requested=args.groups or (['parts'] if args.parts else groups)
-if not set(requested)<=set(groups) or (args.parts and 'parts' not in requested):parser.error('Invalid model group')
+if not set(requested)<=set(groups+["coach"]) or (args.parts and 'parts' not in requested):parser.error('Invalid model group')
 folder=args.out or Path(tempfile.gettempdir())
 folder.mkdir(parents=True,exist_ok=True)
 if not subprocess.check_output([args.blender,'--version'],text=True).startswith('Blender 4.'):

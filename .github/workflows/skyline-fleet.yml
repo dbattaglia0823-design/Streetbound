@@ -18,7 +18,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        group: [commercial, oak]
+        group: [commercial, oak, sports, utility, city, rally]
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:
@@ -48,6 +48,10 @@ jobs:
           program=fleet
           case "$GROUP" in
             commercial) ids=(traffic-06 traffic-09);;
+            sports) ids=(acura-integra chevrolet-corvette-c8);;
+            utility) ids=(subaru-baja traffic-08);;
+            city) ids=(traffic-02 traffic-07);;
+            rally) ids=(subaru-brz audi-sport-quattro-s1);;
             oak) program=yard; ids=(oak);;
           esac
           blender -b --factory-startup --disable-autoexec -noaudio -t 4 --python-exit-code 1 --python "art-source/skyline/$program.py" -- "$out" "${ids[@]}" > /tmp/source 2>&1 || { tail -30 /tmp/source; exit 1; }
