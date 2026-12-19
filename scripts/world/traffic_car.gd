@@ -152,6 +152,12 @@ static func appearance_for(index: int) -> Dictionary:
 		"texture": texture, "region": rect, "rotation": degrees,
 		"aspect": aspect, "source_aspect": Vector2(rect.size)
 	}
+	# The imported source crop still controls civilian and seeded parked sizes.
+	# Replace only the region being sampled, never the authored aspect.
+	var override_texture:=preload("res://scripts/visual/skyline_assets.gd").vehicle(path.trim_prefix("res://assets/"))
+	if override_texture!=null:
+		art.texture=override_texture
+		art.region=Rect2i(Vector2i.ZERO,Vector2i(override_texture.get_size()))
 	art_cache[slot] = art
 	return art
 
@@ -197,7 +203,8 @@ func _add_sprite() -> void:
 	sprite.rotation = float(art.rotation)
 	var aspect: Vector2 = art.aspect
 	var fit := Vector2(width_px / aspect.x,length_px / aspect.y)
-	sprite.scale = Vector2(fit.y,fit.x) if absf(sin(sprite.rotation))>.5 else fit
+	var drawn:=Vector2(fit.y,fit.x) if absf(sin(sprite.rotation))>.5 else fit
+	sprite.scale=drawn*(Vector2(art.source_aspect)/sprite.region_rect.size)
 	# Fit the real alpha-trimmed body rather than a one-size-fits-all hitbox.
 	# The capsule stays slightly inside the painted silhouette.
 	var shape := ($VehicleCollider as CollisionShape2D).shape as CapsuleShape2D

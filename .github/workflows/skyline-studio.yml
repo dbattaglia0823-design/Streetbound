@@ -102,7 +102,7 @@ jobs:
           "$engine" --headless --script res://tests/asset_stock.gd | tee /tmp/stock
           grep '^STOCK ' /tmp/stock | cut -c7- > /tmp/classes.json
           /usr/bin/python3 -c 'import json; assert json.load(open("/tmp/classes.json"))==json.load(open("art-source/skyline/stock.json")), "Stock grades have drifted"'
-          tests=(asset_canopy asset_yard workshop_capture)
+          tests=(asset_canopy asset_yard workshop_capture fleet_rig)
           if test -f assets/Skyline/acura-integra-top.webp; then tests+=(asset_vehicle); fi
           for phase in original candidate; do
             export XDG_DATA_HOME="$(mktemp -d)"
@@ -122,6 +122,8 @@ jobs:
             grep -q '^CANOPY PASS' /tmp/asset_canopy
             grep '^YARD FIT' /tmp/asset_yard > /tmp/fit-$phase || true
             grep '^TRUNK' /tmp/asset_canopy | cut -d' ' -f1,2,4- >> /tmp/fit-$phase
+            grep -q '^FLEET PASS' /tmp/fleet_rig
+            grep -E '^(RIG |BOUNDS )' /tmp/fleet_rig >> /tmp/fit-$phase
             if test -f /tmp/asset_vehicle; then
               grep -q '^VEHICLE PASS' /tmp/asset_vehicle
               grep '^VEHICLE FIT' /tmp/asset_vehicle | cut -d' ' -f1-6 >> /tmp/fit-$phase

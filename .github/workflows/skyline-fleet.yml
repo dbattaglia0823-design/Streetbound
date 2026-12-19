@@ -7,6 +7,7 @@ on:
       - '.github/workflows/skyline-fleet.yml'
       - 'art-source/skyline/fleet*.py'
       - 'art-source/skyline/yard.py'
+      - 'art-source/skyline/planting.py'
       - 'tests/fleet_rig.gd'
 permissions:
   contents: read
@@ -18,7 +19,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        group: [commercial, oak, sports, utility, city, rally]
+        group: ${{ fromJSON(github.event_name == 'workflow_dispatch' && '["commercial","oak","planting","sports","utility","city","rally"]' || '["planting","sports","utility","city","rally"]') }}
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:
@@ -52,12 +53,16 @@ jobs:
             utility) ids=(subaru-baja traffic-08);;
             city) ids=(traffic-02 traffic-07);;
             rally) ids=(subaru-brz audi-sport-quattro-s1);;
+            planting) program=planting; ids=(laurel planter garden);;
             oak) program=yard; ids=(oak);;
           esac
           blender -b --factory-startup --disable-autoexec -noaudio -t 4 --python-exit-code 1 --python "art-source/skyline/$program.py" -- "$out" "${ids[@]}" > /tmp/source 2>&1 || { tail -30 /tmp/source; exit 1; }
           grep -E '^(STUDIO |SOCKETS )' /tmp/source
           /usr/bin/python3 art-source/skyline/pack_cars.py "$out"
-          if [[ "$GROUP" == oak ]]; then
+          if [[ "$GROUP" == planting ]]; then
+            cp "$out"/{laurel,garden,planter}.webp assets/Skyline/
+            sed -i 's/const APPROVED := \[/const APPROVED := ["laurel","garden","planter",/' scripts/visual/skyline_assets.gd
+          elif [[ "$GROUP" == oak ]]; then
             cp "$out/oak.webp" assets/Skyline/
             sed -i 's/const APPROVED := \[/const APPROVED := ["oak",/' scripts/visual/skyline_assets.gd
           else
@@ -73,6 +78,7 @@ jobs:
           "$engine" --headless --import --quit > /tmp/import 2>&1 || { tail -35 /tmp/import; exit 1; }
           if grep -E '^ERROR:|SCRIPT ERROR:|Parse Error:' /tmp/import; then exit 1; fi
           test=fleet_rig
+          if [[ "$GROUP" == planting ]]; then test=asset_canopy; fi
           if [[ "$GROUP" == oak ]]; then test=asset_yard; fi
           for phase in original candidate; do
             export XDG_DATA_HOME="$(mktemp -d)"
@@ -81,8 +87,8 @@ jobs:
             echo "ARTPHASE $phase"
             xvfb-run -a "$engine" --audio-driver Dummy --fixed-fps 30 --script "res://tests/$test.gd" -- "${flags[@]}" 2>&1 | tee "/tmp/$phase"
             if grep -E '^ERROR:|^FAIL |SCRIPT ERROR:' "/tmp/$phase"; then exit 1; fi
-            grep -Eq '^(FLEET|YARD) PASS' "/tmp/$phase"
-            grep -E '^(YARD FIT|RIG )' "/tmp/$phase" > "/tmp/fit-$phase"
+            grep -Eq '^(FLEET|CANOPY|YARD) PASS' "/tmp/$phase"
+            grep -E '^(YARD FIT|RIG |BOUNDS |TRUNK )' "/tmp/$phase" | sed -E 's/^(TRUNK [^ ]+) [^ ]+ /\1 /' > "/tmp/fit-$phase"
           done
           diff -u /tmp/fit-original /tmp/fit-candidate
           git diff --exit-code -- worlds map-editor/maps data assets/Vehicles

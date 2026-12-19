@@ -56,8 +56,12 @@ func run() -> void:
 		check("model_%02d_png_loaded" % i,sprite != null,
 			CarScript.MODEL_PATHS[i])
 		if sprite != null:
+			var key:="traffic-%02d" % i
+			var expected_texture:String=expected_paths[i]
+			if preload("res://scripts/visual/skyline_assets.gd").active(key):
+				expected_texture="res://assets/Skyline/"+key+".webp"
 			check("model_%02d_uses_current_texture" % i,
-				sprite.texture.resource_path == expected_paths[i], sprite.texture.resource_path)
+				sprite.texture.resource_path == expected_texture, sprite.texture.resource_path)
 			var image: Image = sprite.texture.get_image()
 			var corner: Color = image.get_pixel(0,0)
 			var middle: Color = image.get_pixel(image.get_width()/2,image.get_height()/2)

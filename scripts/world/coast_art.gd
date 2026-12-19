@@ -233,6 +233,8 @@ static func generated_canopy(prop: Dictionary) -> Texture2D:
  if prop.get("kind","")!="tree" or prop.get("asset_kind","tree")!="tree":return null
  if prop.has("asset_path") or prop.has("authoring_id") or prop.has("editor_source_id") or prop.has("poi") or prop.has("downtown_pilot_style"):return null
  if posmod(int(prop.get("seed",0)),4)!=1:return null
+ var replacement:=preload("res://scripts/visual/skyline_assets.gd").drawable("laurel")
+ if replacement!=null:return replacement
  return project_sprite("Map Building Assets/Nature/Breakwater/Bay Laurel.webp")
 
 static func sprite_for_prop(prop: Dictionary) -> Texture2D:

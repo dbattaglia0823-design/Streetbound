@@ -1,7 +1,24 @@
 {
   "acura-integra": {
-    "reason": "The fitted wheels drift from the original anchors. The glass and fascia also need another pass. Keep the original artwork.",
-    "source": "art-source/skyline/coach.py"
+    "key": "acura-integra",
+    "reason": "Restore cockpit depth, rear glass shape and softer highlights.",
+    "render": "50430042123",
+    "rig": "Godot 4.6.3 · body, capsule radius and height, hubs in px · (48.312, 113.28) 20.5326023101807 99.6864013671875 [(-18.87406, -34.46273), (19.13762, -34.46273), (-18.46477, 31.87421), (18.52369, 31.87421)]",
+    "source": "art-source/skyline/fleet.py"
+  },
+  "audi-sport-quattro-s1": {
+    "key": "audi-sport-quattro-s1",
+    "reason": "Increase yellow arch coverage and restore rally graphics and longer hood.",
+    "render": "50430042123",
+    "rig": "Godot 4.6.3 · body, capsule radius and height, hubs in px · (49.104, 101.76) 20.8692016601562 89.5488052368164 [(-20.98683, -26.97967), (21.04884, -26.97967), (-20.25886, 26.65566), (20.11288, 26.65566)]",
+    "source": "art-source/skyline/fleet.py"
+  },
+  "chevrolet-corvette-c8": {
+    "key": "chevrolet-corvette-c8",
+    "reason": "Match the sharp swept lamps, sculpted side intakes and glass over engine.",
+    "render": "50430042123",
+    "rig": "Godot 4.6.3 · body, capsule radius and height, hubs in px · (50.952, 111.12) 21.6546001434326 97.7856063842773 [(-20.02687, -32.96913), (20.30817, -32.96913), (-20.24268, 32.62059), (20.41608, 32.62059)]",
+    "source": "art-source/skyline/fleet.py"
   },
   "draw:lamp": {
     "game": "50423217158",
@@ -120,10 +137,17 @@
     "visual": "50382943368"
   },
   "project-2e6f3f2722eb42cf85be29b7": {
+    "game": "50430042123",
+    "geometry": "Original selection and collision extents across 33 world placements.",
     "key": "oak",
-    "reason": "The raised crown improved depth. The overhead view still loses the distinct limbs of the original oak. Retain the current texture.",
+    "original": "4bbda4207a1d23ffcad5f5034865655c66fb7f45e9a69da7243605ecc120c15e",
+    "reason": "Forked branches visible between layered leaf clusters. Trunk, shadow and shoreline read at original scale.",
+    "render": "50430042123",
+    "sha256": "e20ac7a08ba08a72039dbcb91bb3825a9e4e55ce680a537f369081abfa960293",
     "source": "art-source/skyline/yard.py",
-    "study": "oak"
+    "study": "oak",
+    "tests": "50430042123",
+    "visual": "50430042123"
   },
   "project-93eb37bdb23acf8c17844d38": {
     "finishes": {
@@ -145,9 +169,66 @@
     "tests": "50423217158",
     "visual": "50423217158"
   },
+  "subaru-baja": {
+    "key": "subaru-baja",
+    "reason": "Need sail panels, stronger black cladding and bed depth.",
+    "render": "50430042123",
+    "rig": "Godot 4.6.3 · body, capsule radius and height, hubs in px · (46.992, 117.84) 19.9715995788574 103.699203491211 [(-19.18482, -31.77973), (19.34941, -31.77973), (-18.58776, 26.68112), (18.65284, 26.68112)]",
+    "source": "art-source/skyline/fleet.py"
+  },
+  "subaru-brz": {
+    "key": "subaru-brz",
+    "reason": "Remove hood scoop, improve curved glass and headlamp shape.",
+    "render": "50430042123",
+    "rig": "Godot 4.6.3 · body, capsule radius and height, hubs in px · (46.728, 101.76) 19.8594017028809 89.5488052368164 [(-19.09736, -28.60224), (18.50362, -28.60224), (-18.40467, 30.19125), (17.81094, 30.19125)]",
+    "source": "art-source/skyline/fleet.py"
+  },
+  "traffic-02": {
+    "key": "traffic-02",
+    "reason": "Restore interior, curved windshield and rear seat detail.",
+    "render": "50430042123",
+    "rig": "Godot 4.6.3 · body, capsule radius and height, hubs in px · (55.176, 95.82806) 24.2774410247803 91.0366516113281 [] Traffic has no authored wheelbase. Blender axles are visual estimates.",
+    "source": "art-source/skyline/fleet.py"
+  },
+  "traffic-06": {
+    "game": "50430042123",
+    "geometry": "Godot 4.6.3 · body, capsule radius and height, hubs in px · (55.176, 100.32) 24.2774410247803 95.3040008544922 [] Traffic has no authored wheelbase. Blender axles are visual estimates.",
+    "key": "traffic-06",
+    "original": "c2dacbc82ef0f5e7354a7c89fa62a041426b74d65d0aedaef1c1c41bd3504f52",
+    "reason": "Separate cab and fluted roof, gutter detail, lights and mirror arms read clearly at traffic scale.",
+    "render": "50430042123",
+    "rig": "Godot 4.6.3 · body, capsule radius and height, hubs in px · (55.176, 100.32) 24.2774410247803 95.3040008544922 [] Traffic has no authored wheelbase. Blender axles are visual estimates.",
+    "sha256": "7f2e7ed069c96ff635522ae12dcee7b00c01e3db12dbecb93fabad3c81c2c611",
+    "source": "art-source/skyline/fleet.py",
+    "tests": "50430042123",
+    "visual": "50430042123"
+  },
+  "traffic-07": {
+    "key": "traffic-07",
+    "reason": "Roof sign is blank from above. Refine glass and surface contrast.",
+    "render": "50430042123",
+    "rig": "Godot 4.6.3 · body, capsule radius and height, hubs in px · (55.176, 95.82806) 24.2774410247803 91.0366516113281 [] Traffic has no authored wheelbase. Blender axles are visual estimates.",
+    "source": "art-source/skyline/fleet.py"
+  },
+  "traffic-08": {
+    "key": "traffic-08",
+    "reason": "Recess bed and model inner wheel arches. Match rounded front fascia.",
+    "render": "50430042123",
+    "rig": "Godot 4.6.3 · body, capsule radius and height, hubs in px · (52.1348, 100.32) 22.9393119812012 95.3040008544922 [] Traffic has no authored wheelbase. Blender axles are visual estimates.",
+    "source": "art-source/skyline/fleet.py"
+  },
   "traffic-09": {
-    "reason": "Provisional axle positions. Measured crop aspect differs from the production truck. Keep the stock sprite and physics.",
-    "source": "art-source/skyline/coach.py"
+    "game": "50430042123",
+    "geometry": "Godot 4.6.3 · body, capsule radius and height, hubs in px · (49.92114, 100.32) 21.9653034210205 95.3040008544922 [] Traffic has no authored wheelbase. Blender axles are visual estimates.",
+    "key": "traffic-09",
+    "original": "8879d5b3479c7ccddbf4813a48bfd9b20648451c614d2a9a56da18150df85a6f",
+    "reason": "Distinct cab, clearance lamps, tall cargo shell and corner reflectors retained at road scale.",
+    "render": "50430042123",
+    "rig": "Godot 4.6.3 · body, capsule radius and height, hubs in px · (49.92114, 100.32) 21.9653034210205 95.3040008544922 [] Traffic has no authored wheelbase. Blender axles are visual estimates.",
+    "sha256": "24c7309c5e0dc369968be6400c47069bbddf758935b58d9bb02709a8430e75fe",
+    "source": "art-source/skyline/fleet.py",
+    "tests": "50430042123",
+    "visual": "50430042123"
   },
   "tree_01": {
     "game": "50423217158",

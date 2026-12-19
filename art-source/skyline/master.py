@@ -34,6 +34,26 @@ DYNAMIC={'Playable':['PlayerVehicleCatalog','MotorFinish','VehicleOwnership'],
          'Traffic':['TrafficCar'],'Inventory':['UpgradeParts','QuickUpgradesOverlay']}
 EXTENSIONS={'.png','.webp','.jpg','.jpeg','.svg','.tga','.glb','.gltf','.blend','.obj','.wav','.ogg','.mp3','.gdshader','.gdshaderinc','.tres','.tscn','.translation','.ttf','.otf'}
 
+ATLAS_KEYS="house cottage cafe workshop oak pine palm rocks".split()
+def atlas_region(index):
+    # ART_NOTES.md fixes the 4x2 order. Integer edges partition odd-sized rows exactly.
+    from PIL import Image
+    with Image.open(ROOT/"assets/scenery/morrow-atlas-v1.png") as im:
+        x,y=index%4,index//4
+        return [x*im.width//4,y*im.height//2,(x+1)*im.width//4,(y+1)*im.height//2]
+
+def identity_issue(key,v):
+    if key=='unidentified-lotus':
+        return 'Unlabelled Lotus image. No catalog ID, trim, dimensions, or confirmed match among the six registered Lotus models.'
+    if key in ('dodge-charger','dodge-challenger'):
+        return 'The Scatpack artwork filename conflicts with the 2023 R/T 5.7 HEMI specification. Confirm the represented trim.'
+    if key=='audi-rsq5':
+        return 'The RSQ5 file and ID carry a provisional 2021 variant with no confirmed production model or trim.'
+    if key=='tesla-plaid':
+        return 'The Plaid filename does not identify the underlying model. The catalog calls the 2024 variant provisional.'
+    return ('Source flagged unverified. The image lacks confirmation of the listed '+str(v.get('reference_year',''))+
+            ' '+str(v.get('reference_trim',key))+' configuration. Verify trim and generation before sculpting.')
+
 def tracked():
     return sorted(unicodedata.normalize('NFC',p) for p in subprocess.check_output(
         ['git','ls-files','-z'],cwd=ROOT).decode().split('\0') if p)
@@ -133,7 +153,7 @@ def master():
                 assert norm(traffic[v['slot']])==rel
                 a['systems'].add(TRAFFIC)
             if role=='unidentified' or v.get('source_model_unverified'):
-                a.update(blocked=True,reason=v.get('reason','Verify original model and trim before sculpting'))
+                a.update(blocked=True,reason=identity_issue(key,v))
         if rel in shops:
             a['site']=shops[rel]['id'];a['systems'].add('data/dealerships.json')
         prior=old.get(rel,r)
@@ -174,14 +194,18 @@ def master():
         a=add('draw:'+k,k,'Surfaces' if k in SURFACES else 'Procedural',suitable=k in OBJECTS)
         a['systems'].add(SCENE)
         a['reason']='Keep parametric surface or marking' if k in SURFACES else 'Capture native draw function and footprint'
-    for name in 'house cottage cafe workshop oak pine palm rocks'.split():
+    for i,name in enumerate(ATLAS_KEYS):
         a=add('atlas:'+name,'Legacy atlas '+name,'Atlas',blocked_region=name)
-        a.update(blocked=True,reason='Dormant region. Reconcile with existing source before modeling')
+        a.update(blocked=True,atlasRect=atlas_region(i),reason='Identified '+name+
+                 ' cell. The legacy sheet has no live region consumer. Project scenery requires standalone assets. Match the existing ID before routing.')
+        a['systems'].add('assets/scenery/ART_NOTES.md')
         a['systems'].add('assets/scenery/morrow-atlas-v1.png')
     for key,review in ledger.items():
         a=rows[key]
         a.update(source=review['source'],created=True,reason=review['reason'],improve=True)
         if 'study' in review:a['study']=review['study']
+        if 'rig' in review:a['rig']=review['rig']
+        if 'render' in review:a['render']=review['render']
         if 'sha256' not in review:continue
         k=review.get('key',key.split(':')[-1])
         runtime_keys.add(k)
@@ -310,6 +334,9 @@ def finish(rows,files,resources,lookup,ids,traffic,unresolved):
         elif a['improve']:state='Revise'
         else:state='Inspect'
         a['state']=state
+        a['production']={'Excluded':'Unsuitable','Blocked':'Blocked','Validated':'Validated','Validate':'Integrated' if a['integrated'] else 'Visually approved','Revise':'Requires improvement','Inspect':'Not started'}[state]
+        if state=='Revise' and not a['reason']:
+            a['production']='Rendered' if a.get('render') else 'Modeling'
         # Never promote a test fixture, archive duplicate or colorway by frequency.
         a['priority']=a['active']*20+min(250,a['morrow'])+({'Playable':90,'Traffic':140,'Police':80,'Inventory':160}.get(a['category'],0))
         if state in ('Revise','Inspect','Validate'):order.append(a)
@@ -333,7 +360,7 @@ def finish(rows,files,resources,lookup,ids,traffic,unresolved):
 
 def queue(data):
     f=io.StringIO()
-    fields='rank id name category brand grade score dealership_id state source active morrow path'.split()
+    fields='rank id name category brand grade score dealership_id state source active morrow path production reason'.split()
     w=csv.DictWriter(f,fields,extrasaction='ignore',lineterminator='\n')
     w.writeheader()
     w.writerows(data['assets'])

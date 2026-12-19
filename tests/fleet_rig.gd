@@ -33,7 +33,7 @@ func _run()->void:
 	for key in ROSTER:
 		var k:=str(key)
 		var path:="res://assets/Skyline/"+k+".webp"
-		var trial:bool=study and not original and ResourceLoader.exists(path)
+		var trial:bool=study and not original and not Skyline.active(k) and ResourceLoader.exists(path)
 		var node:Node2D
 		var shape:CapsuleShape2D
 		var body:Sprite2D
@@ -82,7 +82,11 @@ func _run()->void:
 			return
 		print("RIG ",k," ",size," ",shape.radius," ",shape.height," ",hubs)
 		print("BODY ",k," ",body.texture.resource_path)
-		if trial or Skyline.active(k) or (original and ResourceLoader.exists(path)):
+		if k.begins_with("traffic-") and absf(body.rotation)<.01 and not (body.region_rect.size*body.scale).is_equal_approx(size):
+			printerr("FAIL traffic body ",k)
+			quit(1)
+			return
+		if (trial or Skyline.active(k) or (original and ResourceLoader.exists(path))) and (not study or k not in Skyline.APPROVED):
 			for view in ["road","rain","fit"]:
 				if view=="fit":
 					_outline(node,shape,hubs)

@@ -58,9 +58,7 @@ def main(destination,media):
         if k.startswith('atlas:'):
             atlas=ROOT/'assets/scenery/morrow-atlas-v1.png'
             with Image.open(atlas) as im:
-                j='house cottage cafe workshop oak pine palm rocks'.split().index(slot)
-                x=j%4*im.width/4;y=j//4*im.height/2
-                t=im.crop((x,y,x+im.width/4,y+im.height/2))
+                t=im.crop(tuple(a['atlasRect']))
                 t.thumbnail((256,256))
                 b=io.BytesIO();t.save(b,'WEBP',quality=92)
                 pool[k]=data_uri(b.getvalue())
@@ -84,7 +82,18 @@ def main(destination,media):
             for phase in ['original','candidate']:
                 show('Rig · '+phase,extra(phase+'-fleet'))
                 show('Collision · '+phase,extra(phase+'-collision'))
-        if a.get('receipt') or a.get('study'):
+        if a.get('source','').endswith('fleet.py'):
+            # Review views are upright. Keep the raw live texture byte-exact.
+            show('Original',extra(k+'-stock'))
+            show('Fitted render',extra(k+'-upright'))
+            for label,v in [('Front','front'),('Rear','rear'),('Side','side'),('Quarter','quarter'),('Rear quarter','aft'),('Channels','mask')]:
+                show(label,extra(k+'-'+v))
+            show('Blender',extra(k+'-quarter'))
+            if not a.get('runtime'):show('Top',extra(k+'-top'))
+            for phase in ['original','candidate']:
+                for label,v in [('Godot','road'),('Collision','fit'),('Wet','rain')]:
+                    show(label+' · '+phase,extra(phase+'-'+k+'-'+v))
+        elif a.get('receipt') or a.get('study'):
             if not a.get('runtime'):show('Study',extra(key))
             show('Blender',extra('iso-model' if key=='iso-blue' else key+'-model'))
             if key=='iso-blue' and not a.get('runtime'):

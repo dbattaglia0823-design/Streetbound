@@ -515,6 +515,14 @@ func _draw_prop(prop: Dictionary) -> void:
 					var original_box:=preload("res://scripts/dev/building_selection_footprint.gd").collision_rect(project_texture,size,kind,str(prop.asset_path))
 					draw_texture_rect(updated,original_box,false)
 					return
+			if kind=="decorative_vehicle":
+				var fleet_texture:=preload("res://scripts/visual/skyline_assets.gd").vehicle(str(prop.asset_path))
+				if fleet_texture!=null:
+					# Playable exports face down like their source files. The world uses up.
+					if not str(prop.asset_path).begins_with("Vehicles/Traffic Vehicles/"):
+						draw_set_transform(center,float(prop.angle)+PI)
+					draw_texture_rect(fleet_texture,Rect2(-size*.5,size),false,Color(1,.976,1,1))
+					return
 			var tint:=Color(1,.976,1,1) if kind=="decorative_vehicle" else Color.WHITE
 			draw_texture_rect(project_texture,Rect2(-size*.5,size),false,tint)
 		return
@@ -635,6 +643,12 @@ func _draw_prop(prop: Dictionary) -> void:
 			draw_line(Vector2(x,-size.y*.46),Vector2(x+size.x*.12,size.y*.46),
 				Color("b97e62"),4,true)
 		return
+	if kind in ["planter","garden"]:
+		var fixture:=preload("res://scripts/visual/skyline_assets.gd").drawable(kind)
+		if fixture!=null:
+			var span:=Vector2.ONE*(minf(size.x,size.y)+16.0) if kind=="planter" else size
+			draw_texture_rect(fixture,Rect2(-span*.5,span),false)
+			return
 	if kind == "garden":
 		_shrub_bed(size,seed_value,false)
 		return
