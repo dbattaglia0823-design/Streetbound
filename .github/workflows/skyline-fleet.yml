@@ -8,6 +8,8 @@ on:
       - 'art-source/skyline/fleet*.py'
       - 'art-source/skyline/yard.py'
       - 'art-source/skyline/planting.py'
+      - 'art-source/skyline/hedges.py'
+      - 'art-source/skyline/haul.py'
       - 'tests/fleet_rig.gd'
 permissions:
   contents: read
@@ -19,7 +21,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        group: ${{ fromJSON(github.event_name == 'workflow_dispatch' && '["commercial","oak","planting","sports","utility","city","rally","patrol"]' || '["patrol","planting","city","utility","sports","rally"]') }}
+        group: ${{ fromJSON(github.event_name == 'workflow_dispatch' && '["commercial","oak","planting","sports","utility","city","rally","patrol","haul","hedges","wrx","acura"]' || '["haul","hedges","wrx","acura"]') }}
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:
@@ -48,6 +50,10 @@ jobs:
           out="$RUNNER_TEMP/subjects"
           program=fleet
           case "$GROUP" in
+            wrx) ids=(subaru-wrx-sti-2013 subaru-wrx-sti-2015);;
+            acura) ids=(acura-integra-type-r acura-tlx);;
+            haul) program=haul; ids=(semitrailer pallets);;
+            hedges) program=hedges; ids=(bush2 bush4);;
             commercial) ids=(traffic-06 traffic-09);;
             patrol) ids=(police-crown-vic police-explorer);;
             sports) ids=(acura-integra chevrolet-corvette-c8);;
@@ -60,7 +66,12 @@ jobs:
           blender -b --factory-startup --disable-autoexec -noaudio -t 4 --python-exit-code 1 --python "art-source/skyline/$program.py" -- "$out" "${ids[@]}" > /tmp/source 2>&1 || { tail -30 /tmp/source; exit 1; }
           grep -E '^(STUDIO |SOCKETS )' /tmp/source
           /usr/bin/python3 art-source/skyline/pack_cars.py "$out"
-          if [[ "$GROUP" == planting ]]; then
+          if [[ "$GROUP" == haul || "$GROUP" == hedges ]]; then
+            for id in "${ids[@]}"; do
+              cp "$out/$id.webp" "assets/Skyline/$id.webp"
+              sed -i "s/const APPROVED := \[/const APPROVED := [\"$id\",/" scripts/visual/skyline_assets.gd
+            done
+          elif [[ "$GROUP" == planting ]]; then
             cp "$out"/{laurel,garden,planter}.webp assets/Skyline/
           elif [[ "$GROUP" == oak ]]; then
             cp "$out/oak.webp" assets/Skyline/
@@ -78,7 +89,7 @@ jobs:
           if grep -E '^ERROR:|SCRIPT ERROR:|Parse Error:' /tmp/import; then exit 1; fi
           test=fleet_rig
           if [[ "$GROUP" == planting ]]; then test=asset_canopy; fi
-          if [[ "$GROUP" == oak ]]; then test=asset_yard; fi
+          if [[ "$GROUP" == oak || "$GROUP" == haul || "$GROUP" == hedges ]]; then test=asset_yard; fi
           for phase in original candidate; do
             export XDG_DATA_HOME="$(mktemp -d)"
             flags=(--study)

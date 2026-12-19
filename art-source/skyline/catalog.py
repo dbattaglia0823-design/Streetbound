@@ -110,6 +110,11 @@ def main(destination,media):
     template=(HERE/'catalog.html').read_text()
     report={'records':d['assets'],'groups':d['groups'],'total':d['total'],'classes':d['gradeCounts'],'pool':pool,
             'active':d['active'],'maps':len(d['maps']),'scanned':len(d['resources']),'audio':len(d['audioOnly'])}
+    if media and (media/'performance.json').exists():
+        profile=json.loads((media/'performance.json').read_text())
+        d['benchmark']=profile
+        report['profile']=profile['summary']
+        destination.with_suffix('.json').write_text(json.dumps(d,ensure_ascii=False,indent=1)+'\n')
     payload=json.dumps(report,ensure_ascii=False,separators=(',',':')).replace('</','<\\/')
     destination.write_text(template.replace('/*REPORT*/null',payload),encoding='utf8')
     print(destination,len(pool),'embedded images')

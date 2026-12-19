@@ -37,6 +37,11 @@ const FINISHES := ["Blue","Green","Orange","Grey","White","Red","Yellow","Purple
 
 static func yard_key(relative: String) -> String:
 	if relative==OAK:return "oak"
+	match relative:
+		"Map Building Assets/Industrial Cargo/Semi-Truck Trailer.png":return "semitrailer"
+		"Map Building Assets/Industrial Cargo/Pallets.png":return "pallets"
+		"Map Building Assets/Nature/Bush2.png":return "bush2"
+		"Map Building Assets/Nature/Bush4.png":return "bush4"
 	if relative.begins_with(BOX_DIR):
 		var paint:=relative.get_file().trim_suffix(" Shipping Container.png")
 		if paint in FINISHES:return "iso-"+paint.to_lower()

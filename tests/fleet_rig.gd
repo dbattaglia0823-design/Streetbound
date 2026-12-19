@@ -5,7 +5,7 @@ const Catalog=preload("res://scripts/vehicle/player_vehicle_catalog.gd")
 const Skyline=preload("res://scripts/visual/skyline_assets.gd")
 const Publication=preload("res://scripts/world/world_publication.gd")
 const Finish=preload("res://scripts/visual/motor_finish.gd")
-const ROSTER=["acura-integra","chevrolet-corvette-c8","subaru-brz","subaru-baja","audi-sport-quattro-s1","traffic-02","traffic-06","traffic-08","traffic-09","traffic-07","traffic-00","traffic-01","police-crown-vic","police-explorer"]
+const ROSTER=["acura-integra","chevrolet-corvette-c8","subaru-brz","subaru-baja","audi-sport-quattro-s1","traffic-02","traffic-06","traffic-08","traffic-09","traffic-07","subaru-wrx-sti-2013","subaru-wrx-sti-2015","acura-integra-type-r","acura-tlx","police-crown-vic","police-explorer"]
 
 func _initialize()->void:
 	call_deferred("_run")

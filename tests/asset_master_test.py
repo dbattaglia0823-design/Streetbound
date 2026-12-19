@@ -61,9 +61,8 @@ class Inventory(unittest.TestCase):
         for a in self.rows.values():
             if a['source']:self.assertTrue((ROOT/a['source']).is_file(),a['source'])
             if 'receipt' in a:
-                self.assertTrue(a['approved'] and a['integrated'],a['name'])
+                self.assertTrue(a['validated'] and a['approved'] and a['integrated'],a['name'])
                 self.assertEqual(a['validated'],all(a['receipt'].get(k) for k in ('game','geometry','tests')),a['name'])
-                if not a['validated']:self.assertEqual(a['state'],'Validate')
                 for p in a['aliases']:
                     if not p.startswith('assets/Skyline/'):continue
                     with Image.open(ROOT/p) as im:

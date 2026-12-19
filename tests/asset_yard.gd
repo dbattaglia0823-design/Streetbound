@@ -32,7 +32,7 @@ func _run()->void:
 		print("YARD FIT ",key," ",box," ",prop.angle," ",point)
 		if seen.has(key) or prop.has("facade_path"):continue
 		camera.position=point
-		camera.zoom=Vector2.ONE*1.21
+		camera.zoom=Vector2.ONE*float({"semitrailer":2.03,"pallets":5.5,"bush2":1.84,"bush4":1.84}.get(key,1.21))
 		camera.reset_physics_interpolation()
 		for frame in 20:
 			world.stream_at(point)

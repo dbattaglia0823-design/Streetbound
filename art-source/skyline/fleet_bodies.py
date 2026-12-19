@@ -14,6 +14,14 @@ from fleet import socket
 # Plan curves ordered from the rear bumper to the nose. W/H are independently
 # adjustable. The arches ride on the body, independent of the steering rig.
 STATIONS={
+ 'subaru-wrx-sti-2013':[
+ (-.5,.608,.827),(-.484,.773,.963),(-.439,.913,1.016),(-.343,.994,1.053),(-.284,.993,1.041),(-.228,.94,.986),(-.11,.915,.951),(.093,.932,.979),(.163,.969,.971),(.244,.999,.959),(.332,.996,.873),(.398,.943,.825),(.47,.852,.731),(.497,.574,.669),(.5,.33,.642)],
+ 'subaru-wrx-sti-2015':[
+ (-.5,.657,.951),(-.473,.868,1.017),(-.404,.948,1.049),(-.299,.994,1.089),(-.176,.967,1.017),(-.023,.948,.985),(.153,.937,.987),(.218,.995,.952),(.348,.977,.886),(.428,.931,.839),(.463,.884,.796),(.493,.691,.735),(.5,.422,.681)],
+ 'acura-integra-type-r':[
+ (-.5,.648,.791),(-.483,.821,.883),(-.411,.926,.947),(-.312,.973,.981),(-.15,.931,.911),(.018,.937,.894),(.151,.969,.907),(.32,.993,.823),(.408,.948,.746),(.481,.843,.631),(.499,.631,.596),(.5,.35,.591)],
+ 'acura-tlx':[
+ (-.5,.41,.825),(-.479,.735,.921),(-.439,.898,1.004),(-.375,.956,1.033),(-.315,.991,1.062),(-.201,.932,.981),(.027,.919,.924),(.187,.964,.94),(.295,.992,.886),(.351,.965,.806),(.435,.914,.734),(.471,.749,.665),(.5,.332,.624)],
  'police-crown-vic':[
  (-.5,.623,.837),(-.486,.807,.955),(-.451,.879,1.011),(-.36,.928,1.039),(-.239,.951,1.041),(-.092,.938,.974),(.107,.947,.987),(.208,.951,.998),(.318,.952,.975),(.439,.895,.893),(.482,.773,.813),(.5,.426,.778)],
  'police-explorer':[
@@ -38,6 +46,10 @@ STATIONS={
 # Paint, wheel radius, front axle, rear glass foot, rear header, front header,
 # front glass foot, highest point, roof half-width fraction, B pillar.
 CABINS={
+ 'subaru-wrx-sti-2013':('Gunmetal',.332,.294,-.396,-.287,-.054,.153,1.468,.619,-.167),
+ 'subaru-wrx-sti-2015':('Pearl',.337,.296,-.392,-.284,-.057,.151,1.475,.614,-.154),
+ 'acura-integra-type-r':('Ceramic',.309,.304,-.433,-.243,-.037,.179,1.328,.585,-.111),
+ 'acura-tlx':('Silver mist',.354,.304,-.416,-.322,-.088,.129,1.432,.682,-.213),
  'police-crown-vic':('Interceptor',.348,.292,-.318,-.191,.083,.216,1.486,.682,-.046),
  'police-explorer':('Interceptor',.394,.309,-.477,-.412,.004,.185,1.824,.801,-.12),
  'acura-integra':('Pearl',.335,.305,-.432,-.305,-.087,.139,1.431,.646,-.141),
@@ -77,6 +89,7 @@ def trim(name,p,mat='Onyx',r=.012):
     pipe(name,[p(i/18) for i in range(19)],r,mat)
 
 def body(key):
+    material('Silver mist',(.286,.32,.388),.673,.265,.451)
     material('Interceptor',(.009,.011,.016),.45,.288,.271)
     material('Blue beacon',(.012,.082,.837),.37,.159,.639)
     material('Velocity red',(.522,.006,.014),.45,.238,.69)
@@ -103,7 +116,10 @@ def body(key):
     mid=key=='chevrolet-corvette-c8'
     rally=key=='audi-sport-quattro-s1'
     patrol=key.startswith('police-')
-    sedan=patrol or key in ('traffic-02','traffic-07','acura-integra')
+    sti=key.startswith('subaru-wrx-sti-')
+    dc2=key=='acura-integra-type-r'
+    tlx=key=='acura-tlx'
+    sedan=patrol or sti or tlx or key in ('traffic-02','traffic-07','acura-integra')
     brz=key=='subaru-brz'
     rows=STATIONS[key]
     front_axle=fa*d
@@ -132,8 +148,8 @@ def body(key):
     drop=.094 if key in ('subaru-brz','acura-integra') else .037
     def roof(u,t):
         return (w*u*(q+.027*sin(t*pi)),(rh+(fh-rh)*t)*d,high-.037*u**2-.028*u**6-drop*(1-t)**2-.025*t*t)
-    patch('Removable targa' if mid else 'Crowned roof',roof,'Ceramic' if key=='police-crown-vic' else m)
-    moon=key in ('acura-integra','traffic-02','subaru-baja')
+    patch('Removable targa' if mid else 'Crowned roof',roof,'Onyx' if tlx else 'Ceramic' if key=='police-crown-vic' else m)
+    moon=tlx or key in ('acura-integra','traffic-02','subaru-baja')
     if moon:
         def sun(u,t):
             x,y,z=roof(u*.657,.52+t*.342)
@@ -177,7 +193,7 @@ def body(key):
                 pos=tray(.427*sign+.229*u,.477+.467*t)
                 pos.z+=.041+.037*sin(pi*t)+.016*u*u
                 return pos
-            patch('Bucket insert',seat,'Seat leather')
+            patch('Bucket insert',seat,'Velocity red' if dc2 and f else 'Seat leather')
             for side in [-1,1]:
                 trim('Seat piping',lambda t:seat(side*.931,t),'Stitched',.019)
             if not f:
@@ -239,6 +255,7 @@ def body(key):
     trim('Hood leading edge',lambda t:hood(t*2-1,1),'Graphite',.007)
     fascia_details(key,w,d,m,rally,mid,pickup,brz,sedan,hood)
     special(key,w,d,m,rally,mid,pickup,brz,hood,roof)
+    if sti or tlx or dc2:performance_trim(key,w,d,m,roof,hood,rows)
     if patrol:interceptor(key,w,d,high,roof,rows)
     for name,y,z in [('front_bumper',.493,.39),('rear_bumper',-.493,.414),('hood',front,.937),('spoiler',-.464,rows[1][2]),('roof',(fh+rh)/2,high)]:
         socket(name,(0,d*y,z))
@@ -274,6 +291,10 @@ def fascia_details(key,w,d,m,rally,mid,pickup,brz,sedan,hood):
         else:
             # Distinct plan traces, including the swept C8 light and the Integra hooks.
             trace={
+                'subaru-wrx-sti-2013':[(.889,.326,.033),(.854,.361,.032),(.752,.389,.039),(.532,.406,.019)],
+                'subaru-wrx-sti-2015':[(.933,.306,.006),(.895,.346,.039),(.754,.378,.025),(.491,.401,.017)],
+                'acura-tlx':[(.922,.302,.024),(.911,.349,.031),(.786,.385,.032),(.532,.421,.016)],
+                'acura-integra-type-r':[(.748,.413,.02),(.681,.423,.032),(.568,.432,.034),(.492,.433,.026)],
                 'police-crown-vic':[(.886,.423,.031),(.846,.451,.047),(.733,.472,.022),(.494,.484,-.013)],
                 'police-explorer':[(.923,.382,.025),(.904,.411,.042),(.809,.441,.021),(.553,.476,-.008)],
                 'chevrolet-corvette-c8':[(.897,.302,.036),(.899,.364,.044),(.839,.401,.027),(.622,.455,-.041)],
@@ -283,7 +304,8 @@ def fascia_details(key,w,d,m,rally,mid,pickup,brz,sedan,hood):
                 'subaru-baja':[(.895,.397,.036),(.827,.427,.043),(.706,.439,.025),(.471,.454,.009)]
             }.get(key,[(.912,.373,.027),(.846,.419,.021),(.714,.449,.015),(.499,.474,-.012)])
             lens=[(s*w*x,t*d,interp(STATIONS[key],t)[1]+a-(.073 if pickup else .039)) for x,t,a in trace]
-            pipe('Headlamp gasket',lens,.064 if not pickup else .071,'Onyx')
+            if key!='acura-integra-type-r':
+                pipe('Headlamp gasket',lens,.064 if not pickup else .071,'Onyx')
             if mid or brz or sedan or pickup:
                 # A tapered nacelle, with a separate bright leading arc and projector cells.
                 def nacelle(u,t):
@@ -467,3 +489,71 @@ def interceptor(key,w,d,high,roof,rows):
             sign.location=(0,y,z)
     else:
         solid('Tail deflector',(0,-.466*d,high-.029),(1.618,.214,.068),'Interceptor',.024)
+
+
+def performance_trim(key,w,d,m,roof,hood,rows):
+    wrx=key.startswith('subaru-wrx-sti-')
+    early=key.endswith('2013')
+    dc2=key=='acura-integra-type-r'
+    if wrx:
+        # The GR has circular projectors and a more upright scoop than the VA.
+        y=.254*d
+        z=interp(rows,.254)[1]+.095
+        def intake(u,t):
+            return (.327*u*(.884+.116*t),y+.346*t-.194,
+                    z+.101*t-.037*u*u-.021*u**6+.026*sin(t*pi))
+        patch('Ram air duct',intake,m)
+        for side in [-1,1]:
+            def cheek(u,t):
+                x,y0,z0=intake(side,t)
+                return x+side*(u+1)*.045,y0,z0-(u+1)*(.033+.054*t)
+            patch('Scoop cheek',cheek,m,6,8)
+        solid('Intercooler opening',(0,y+.145,z+.038),(.612,.112,.108),'Onyx',.038)
+        for j in range(3):
+            solid('Scoop vane',(0,y+.197,z+.029*j),(.568,.022,.011),'Graphite',.004)
+        for side in [-1,1]:
+            for j in range(2):
+                h=interp(rows,.413)[1]
+                if early:
+                    cyl('Twin reflector',(side*(.524+.145*j),.396*d,h+.067),.062,.037,'Chrome')
+                    cyl('Dipped lens',(side*(.524+.145*j),.396*d,h+.089),.036,.016,'Lens')
+                else:
+                    pts=[(side*x*w,t*d,interp(rows,t)[1]+.079-j*.019) for x,t in [(.854,.344),(.817,.36),(.57,.396)]]
+                    pipe('Hockey stick DRL',pts,.012,'Lens')
+            solid('Driving lamp bezel',(side*w*.753,.463*d,.474),(.261,.181,.214),'Graphite',.031)
+            cyl('Driving lamp',(side*w*.753,.483*d,.475),.067,.045,'Lens',(.5*pi,0,0))
+            for j in range(3):
+                solid('Extractor',(side*w*.967,.17*d,.766+j*.044),(.023,.138,.017),'Onyx',.006)
+            for j in [0,1]:
+                cyl('Quad exhaust sleeve',(side*(.527+.107*j),-.484*d,.271),.05,.166,'Chrome',X)
+        solid('Central cooling duct',(0,.475*d,.692),(.796,.157,.151),'Onyx',.023)
+        solid('Rally badge',(0,.494*d,.69),(.132,.023,.061),'Blue',.01)
+    if wrx or dc2:
+        h=1.157 if dc2 else 1.283 if early else 1.308
+        for side in [-1,1]:
+            a=.581 if wrx else .654
+            pipe('Wing stay',[(side*a,-.417*d,interp(rows,-.417)[1]-.031),
+                               (side*(a+.049),-.433*d,h-.062),(side*(a+.078),-.463*d,h)],.043,m)
+            solid('Wing tip',(side*w*.923,-.466*d,h),(.041,.331,.127),m,.017,(-.134,0,0))
+            trim('C pillar return',lambda t:(side*w*(.711+.171*t),-d*(.269+.174*t),1.259-.254*t-.079*int(dc2)),m,.042)
+        def plane(u,t):
+            return w*u*.919,-d*(.489-.047*t-.019*u*u),h+.049*u*u+.017*sin(pi*t)
+        patch('Bridge wing',plane,m,24,8)
+        trim('Trailing lip',lambda t:plane(2*t-1,0),m,.02)
+    if dc2:
+        for s in [-1,1]:
+            for j in range(2):
+                x=s*(.432+j*.151)
+                t=.424-j*.016
+                h=interp(rows,t)[1]+.053
+                for radius,offset,mat in [(.079,0,'Graphite'),(.064,.021,'Chrome'),(.051,.033,'Lens')]:
+                    cyl('Round lamp',(x,t*d,h+offset),radius,.051,mat,(-.655,0,0))
+        solid('Slim front grille',(0,.493*d,.549),(.893,.097,.081),'Onyx',.021)
+    if key=='acura-tlx':
+        for s in [-1,1]:
+            for j in range(5):
+                t=.415-.014*j
+                cyl('Jewel',(s*(.514+j*.078),d*t,interp(rows,t)[1]+.071),.028,.018,'Lens')
+            pipe('Pentagon grille rim',[(0,.504*d,.384),(s*.496,.48*d,.566),(s*.478,.458*d,.754),(0,.476*d,.791)],.022,'Brushed')
+            trim('Bonnet flute',lambda t:hood(s*(.482+.431*t),t),'Silver mist',.025)
+        solid('Fin antenna',(0,-.303*d,1.445),(.047,.176,.101),'Onyx',.018,(-.421,0,0))

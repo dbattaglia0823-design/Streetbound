@@ -2,32 +2,34 @@
   "acura-integra": {
     "key": "acura-integra",
     "reason": "Hubs match. Narrow the rear header and refine the steep screen and black upper grille.",
-    "render": "50431130705",
+    "render": "50485554714",
     "rig": "Godot 4.6.3 · body, capsule radius and height, hubs in px · (48.312, 113.28) 20.5326023101807 99.6864013671875 [(-18.87406, -34.46273), (19.13762, -34.46273), (-18.46477, 31.87421), (18.52369, 31.87421)]",
     "source": "art-source/skyline/fleet.py"
   },
   "audi-sport-quattro-s1": {
     "key": "audi-sport-quattro-s1",
     "reason": "Increase yellow arch coverage and restore rally graphics and longer hood.",
-    "render": "50431130705",
+    "render": "50485554714",
     "rig": "Godot 4.6.3 · body, capsule radius and height, hubs in px · (49.104, 101.76) 20.8692016601562 89.5488052368164 [(-20.98683, -26.97967), (21.04884, -26.97967), (-20.25886, 26.65566), (20.11288, 26.65566)]",
     "source": "art-source/skyline/fleet.py"
   },
   "chevrolet-corvette-c8": {
     "key": "chevrolet-corvette-c8",
     "reason": "Strengthen the boomerang lamps, hood crease and engine glazing. The upper body still looks too square.",
-    "render": "50431130705",
+    "render": "50485554714",
     "rig": "Godot 4.6.3 · body, capsule radius and height, hubs in px · (50.952, 111.12) 21.6546001434326 97.7856063842773 [(-20.02687, -32.96913), (20.30817, -32.96913), (-20.24268, 32.62059), (20.41608, 32.62059)]",
     "source": "art-source/skyline/fleet.py"
   },
   "draw:garden": {
+    "game": "50485554767",
     "geometry": "Morrow Coast at (2441,3018), non-solid.",
     "key": "garden",
     "reason": "Jointed limestone coping, individual topiary leaf sprays and bark mulch at the original planted footprint.",
     "render": "50431130705",
     "sha256": "2b8d09b085807f816aae8746eb8df68afd286bb68434e6de5bb3725869884ad5",
     "source": "art-source/skyline/planting.py",
-    "visual": "50431130705"
+    "tests": "50485554714",
+    "visual": "50485554767"
   },
   "draw:lamp": {
     "game": "50423217158",
@@ -40,13 +42,15 @@
     "visual": "50423217158"
   },
   "draw:planter": {
+    "game": "50485554767",
     "geometry": "Morrow Coast at (2402.52,3047.6), non-solid.",
     "key": "planter",
     "reason": "Segmented stone rim, three distinct shrubs and mulch at the retained outer radius.",
     "render": "50431130705",
     "sha256": "d0fd212e73325f6ecb4e920e07189a2b841d595cef5ba928ada1ef61b0ed5309",
     "source": "art-source/skyline/planting.py",
-    "visual": "50431130705"
+    "tests": "50485554714",
+    "visual": "50485554767"
   },
   "draw:rock": {
     "game": "50423217158",
@@ -154,6 +158,20 @@
     "tests": "50382943368",
     "visual": "50382943368"
   },
+  "police-crown-vic": {
+    "key": "police-crown-vic",
+    "reason": "Push bar, black quarters, light bridge housing and contrast of roof markings need work.",
+    "render": "50485554714",
+    "rig": "Godot 4.6.3 · body, capsule radius and height, hubs in px · (52.272, 129.36) 22.9996795654297 122.891998291016 [] Ambient patrol uses a fixed sprite without steering hubs.",
+    "source": "art-source/skyline/fleet.py"
+  },
+  "police-explorer": {
+    "key": "police-explorer",
+    "reason": "Strengthen the stepped hood, low-profile light bridge, pillar lighting and front protection.",
+    "render": "50485554714",
+    "rig": "Godot 4.6.3 · body, capsule radius and height, hubs in px · (53.328, 121.2) 23.4643211364746 115.140007019043 [] Ambient patrol uses a fixed sprite without steering hubs.",
+    "source": "art-source/skyline/fleet.py"
+  },
   "project-2e6f3f2722eb42cf85be29b7": {
     "game": "50431130708",
     "geometry": "Original selection and collision extents across 33 world placements.",
@@ -188,6 +206,7 @@
     "visual": "50423217158"
   },
   "project-fd4ec3ad3e90e7f79cb70dd6": {
+    "game": "50485554767",
     "geometry": "Morrow Coast tree at (210.28019,1608.58), trunk radius 0.598 m, one matching solid.",
     "key": "laurel",
     "original": "b924ab071847790dd7fc07f482f116e70095e971e427f437e7b42d965b378978",
@@ -195,26 +214,27 @@
     "render": "50431130705",
     "sha256": "761b539669f8aec676684b166c1685d61bcc37d08d77bee05bc5dcdf40657b9a",
     "source": "art-source/skyline/planting.py",
-    "visual": "50431130705"
+    "tests": "50485554714",
+    "visual": "50485554767"
   },
   "subaru-baja": {
     "key": "subaru-baja",
     "reason": "Need sail panels, stronger black cladding and bed depth.",
-    "render": "50431130705",
+    "render": "50485554714",
     "rig": "Godot 4.6.3 · body, capsule radius and height, hubs in px · (46.992, 117.84) 19.9715995788574 103.699203491211 [(-19.18482, -31.77973), (19.34941, -31.77973), (-18.58776, 26.68112), (18.65284, 26.68112)]",
     "source": "art-source/skyline/fleet.py"
   },
   "subaru-brz": {
     "key": "subaru-brz",
     "reason": "Corrected bonnet. Improve the curved lamp recesses and change the rear deck and glass shape.",
-    "render": "50431130705",
+    "render": "50485554714",
     "rig": "Godot 4.6.3 · body, capsule radius and height, hubs in px · (46.728, 101.76) 19.8594017028809 89.5488052368164 [(-19.09736, -28.60224), (18.50362, -28.60224), (-18.40467, 30.19125), (17.81094, 30.19125)]",
     "source": "art-source/skyline/fleet.py"
   },
   "traffic-02": {
     "key": "traffic-02",
     "reason": "Match the original windshield curve, rear seats and body highlights.",
-    "render": "50431130705",
+    "render": "50485554714",
     "rig": "Godot 4.6.3 · body, capsule radius and height, hubs in px · (55.176, 95.82806) 24.2774410247803 91.0366516113281 [] Traffic has no authored wheelbase. Blender axles are visual estimates.",
     "source": "art-source/skyline/fleet.py"
   },
@@ -233,15 +253,15 @@
   },
   "traffic-07": {
     "key": "traffic-07",
-    "reason": "Refine the front sign orientation, yellow finish and sunlit cabin.",
-    "render": "50431130705",
+    "reason": "Fixed roof lettering. The sign disappears against the pale paint at traffic scale. Increase the contrast and restore the saturated yellow.",
+    "render": "50485554714",
     "rig": "Godot 4.6.3 · body, capsule radius and height, hubs in px · (55.176, 95.82806) 24.2774410247803 91.0366516113281 [] Traffic has no authored wheelbase. Blender axles are visual estimates.",
     "source": "art-source/skyline/fleet.py"
   },
   "traffic-08": {
     "key": "traffic-08",
-    "reason": "Raised wheel tubs now read clearly. Recess the projecting light units and add a deeper tailgate and bed.",
-    "render": "50431130705",
+    "reason": "Recessed liner and raised arches now read in rain. Lamp bezels still sit proud at the leading corners and the rear panel lacks depth.",
+    "render": "50485554714",
     "rig": "Godot 4.6.3 · body, capsule radius and height, hubs in px · (52.1348, 100.32) 22.9393119812012 95.3040008544922 [] Traffic has no authored wheelbase. Blender axles are visual estimates.",
     "source": "art-source/skyline/fleet.py"
   },
