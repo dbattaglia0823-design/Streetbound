@@ -26,10 +26,30 @@ The report opens at `.runtime/Streetbound_Skyline_Master.html`. The JSON next to
 python3 art-source/skyline/rebuild.py --parts turbo tires
 python3 art-source/skyline/rebuild.py canopy coast
 python3 art-source/skyline/rebuild.py yard
-python3 art-source/skyline/rebuild.py coach
+python3 art-source/skyline/rebuild.py fleet
+python3 art-source/skyline/rebuild.py planting hedges haul
 ```
 
-Use Blender 4.x and set BLENDER if the executable is outside PATH and the usual macOS application folder. Every run creates a fresh directory. The `parts` group includes the four black-market slots. The `yard` group uses the freight kit and renders eight paint finishes from one container scene. `coach` builds the two newer body studies. The earlier five recipes remain available in the environment pipeline below. Blender meshes, curves, cutters, materials, sockets, camera and lights remain editable. Runtime uses transparent 2D WebPs. The build scripts cannot overwrite the game.
+Use Blender 4.x and set BLENDER if the executable is outside PATH and the usual macOS application folder. Every run creates a fresh directory. The `parts` group includes the four black-market slots. The `yard` group uses the freight kit and renders eight paint finishes from one container scene. `fleet` builds the current catalog-specific vehicles, including the two commercial bodies. `coach` remains available for historical comparisons. The earlier five recipes remain available in the environment pipeline below. Blender meshes, curves, cutters, materials, sockets, camera and lights remain editable. Runtime uses transparent 2D WebPs. The build scripts cannot overwrite the game.
+
+### Vehicle production and review
+
+[The fleet studio](../.github/workflows/skyline-fleet.yml) builds independent groups in disposable checkouts. Pick an existing group for a new review and keep the automatic list focused on the groups being changed. Direct Blender builds can target a single vehicle or a list of IDs.
+
+```sh
+blender -b --factory-startup --disable-autoexec -noaudio -t 4 --python-exit-code 1 --python art-source/skyline/fleet.py -- /tmp/skyline-examples acura-integra chevrolet-corvette-c8
+python3 art-source/skyline/pack_cars.py /tmp/skyline-examples
+```
+
+Use a fresh output path. Each vehicle saves a compressed, editable top scene with named components and four wheel mounts. The model uses metres, +Y forward and Z up. The adjustable stations in [fleet_bodies.py](../art-source/skyline/fleet_bodies.py) control width and shoulder height. The roof headers, sill, glass curvature and axle separation are independent. Commercial bodies use separate cab and freight construction in [fleet.py](../art-source/skyline/fleet.py). Civilian axle guides are estimates because traffic has no authored wheelbase. Police and playable models read catalog dimensions.
+
+Inspect the native overhead, front, rear, side and both quarter views. Save the scene before emitting the mask. Its red, green and blue channels represent paint, glazing and lamps. The mask shares the overhead crop and stays in the source kit for future edits. The live renderer retains its existing lighting, paint and wetness system. Never ship the review rig, mask or a full Blender scene as a gameplay dependency.
+
+Use [fleet_rig.gd](../tests/fleet_rig.gd) to compare final vehicle nodes on a real streamed road. The study mode temporarily substitutes candidate pixels after stock setup. The full studio runs without that override. Use separate processes and compare the original flag with default artwork. The source aspect controls civilian size and collision while the sample region controls the new texture scale. Direct placements still use the original footprint. [asset_canopy.gd](../tests/asset_canopy.gd) checks seven real parked placements, the tree trunks, lamp, rock and planting beds. [asset_yard.gd](../tests/asset_yard.gd) logs transformed rectangles for each affected archive placement. Geometry output excludes resource names so filenames containing spaces cannot change a fit comparison.
+
+After unpacking Blender images and Godot captures to the review directory, run `python3 art-source/skyline/fleet_review.py /path/to/review /path/to/paired.log`. The log must contain the Blender SOCKETS lines and Godot RIG lines for the subjects. The tool checks each catalog wheelbase against both wheel pairs, checks mask dimensions and channels, and builds fitted upright review images without modifying game artwork.
+
+The offline viewer accepts extra media named `ID-stock.webp`, `ID-upright.webp`, `ID-{front,rear,side,quarter,aft,mask,top}.webp` and `{original,candidate}-ID-{road,rain,fit,parked}.webp`. Include `performance.json` with a summary and raw benchmark when available. A stock diagram is an estimate. A matched Godot hub array proves the existing rig stayed fixed. Independently compare the Blender sockets and silhouette before release.
 
 ### Counting and scope
 

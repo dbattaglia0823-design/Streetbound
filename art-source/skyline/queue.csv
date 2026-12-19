@@ -2,8 +2,8 @@ rank,id,name,category,brand,grade,score,dealership_id,state,source,active,morrow
 1,audi-sport-quattro-s1,Audi Sport quattro S1 E2,Playable,Audi,A,469,exotic,Revise,art-source/skyline/fleet.py,4,0,assets/Vehicles/Audi/Sport Quattro S1.png,Requires improvement,Increase yellow arch coverage and restore rally graphics and longer hood.
 2,subaru-baja,Subaru Baja,Playable,Subaru,E,184,trail,Revise,art-source/skyline/fleet.py,4,0,assets/Vehicles/Subaru/Baja.png,Requires improvement,"Need sail panels, stronger black cladding and bed depth."
 3,subaru-brz,Subaru BRZ,Playable,Subaru,E,231,budget,Revise,art-source/skyline/fleet.py,4,0,assets/Vehicles/Subaru/BRZ.png,Requires improvement,Corrected bonnet. Improve the curved lamp recesses and change the rear deck and glass shape.
-4,subaru-wrx-sti-2015,Subaru WRX STI (2015),Playable,Subaru,D,284,used,Inspect,,4,0,assets/Vehicles/Subaru/WRX STI 15.png,Not started,
-5,subaru-wrx-sti-2013,Subaru WRX STI (2013),Playable,Subaru,D,285,budget,Inspect,,3,0,assets/Vehicles/Subaru/WRX STI 13.png,Not started,
+4,subaru-wrx-sti-2015,Subaru WRX STI (2015),Playable,Subaru,D,284,used,Revise,art-source/skyline/fleet.py,4,0,assets/Vehicles/Subaru/WRX STI 15.png,Requires improvement,"Refine the VA arch returns, angled projector pockets and narrow deck stays."
+5,subaru-wrx-sti-2013,Subaru WRX STI (2013),Playable,Subaru,D,285,budget,Revise,art-source/skyline/fleet.py,3,0,assets/Vehicles/Subaru/WRX STI 13.png,Requires improvement,"Shape the air scoop into the hood, deepen the duct and reduce the highlight on the rear wing."
 6,traffic-00,Electric Traffic,Traffic,,,,,Inspect,,0,8,assets/Vehicles/Traffic Vehicles/Electric Traffic.png,Not started,
 7,traffic-04,SUV,Traffic,,,,,Inspect,,0,7,assets/Vehicles/Traffic Vehicles/SUV.png,Not started,
 8,traffic-03,Sport SUV,Traffic,,,,,Inspect,,0,6,assets/Vehicles/Traffic Vehicles/SportSUV.png,Not started,
@@ -12,8 +12,8 @@ rank,id,name,category,brand,grade,score,dealership_id,state,source,active,morrow
 11,traffic-07,Taxi,Traffic,,,,,Revise,art-source/skyline/fleet.py,0,3,assets/Vehicles/Traffic Vehicles/Taxi.png,Requires improvement,Fixed roof lettering. The sign disappears against the pale paint at traffic scale. Increase the contrast and restore the saturated yellow.
 12,traffic-05,Minivan,Traffic,,,,,Inspect,,0,1,assets/Vehicles/Traffic Vehicles/Minivan.png,Not started,
 13,traffic-08,Pickup Truck,Traffic,,,,,Revise,art-source/skyline/fleet.py,0,1,assets/Vehicles/Traffic Vehicles/Pickup Truck.png,Requires improvement,Recessed liner and raised arches now read in rain. Lamp bezels still sit proud at the leading corners and the rear panel lacks depth.
-14,project-1dbd22fc55b62062676b2b7c,Semi Truck Trailer,Props,,,,,Revise,art-source/environment/freight.py,7,0,assets/Map Building Assets/Industrial Cargo/Semi-Truck Trailer.png,Requires improvement,"Check silhouette, material detail and in-game fit against original"
-15,acura-tlx,Acura TLX,Playable,Acura,D,251,used,Inspect,,2,0,assets/Vehicles/Acura/TLX.png,Not started,
+14,project-1dbd22fc55b62062676b2b7c,Semi Truck Trailer,Props,,,,,Revise,art-source/skyline/haul.py,7,0,assets/Map Building Assets/Industrial Cargo/Semi-Truck Trailer.png,Requires improvement,"Restore the original dry van front wall, stronger bonded seams and tandem wheel visibility."
+15,acura-tlx,Acura TLX,Playable,Acura,D,251,used,Revise,art-source/skyline/fleet.py,2,0,assets/Vehicles/Acura/TLX.png,Requires improvement,"Restore the deeper shield grille, dark roof perimeter and longer rear window."
 16,aston-martin-db11,Aston Martin DB11,Playable,Aston Martin,B,431,premium,Inspect,,2,0,assets/Vehicles/Aston Martin/DB11.png,Not started,
 17,aston-martin-dbx,Aston Martin DBX,Playable,Aston Martin,B,379,luxury,Inspect,,2,0,assets/Vehicles/Aston Martin/DBX.png,Not started,
 18,bmw-x5,BMW X5,Playable,BMW,D,250,summit,Inspect,,2,0,assets/Vehicles/BMW/X5.png,Not started,
@@ -22,7 +22,7 @@ rank,id,name,category,brand,grade,score,dealership_id,state,source,active,morrow
 21,ford-mustang-gtd,Ford Mustang GTD,Playable,Ford,A,494,exotic,Inspect,,2,0,assets/Vehicles/Ford/Mustang GTD.png,Not started,
 22,subaru-impreza-wrx-sti,Subaru Impreza WRX STI,Playable,Subaru,D,288,used,Inspect,,2,0,assets/Vehicles/Subaru/Impreza WRX STI.png,Not started,
 23,acura-integra,Acura Integra,Playable,Acura,E,223,used,Revise,art-source/skyline/fleet.py,1,0,assets/Vehicles/Acura/Integra.png,Requires improvement,Hubs match. Narrow the rear header and refine the steep screen and black upper grille.
-24,acura-integra-type-r,Acura Integra Type R,Playable,Acura,E,224,used,Inspect,,1,0,assets/Vehicles/Acura/Integra Type R.png,Not started,
+24,acura-integra-type-r,Acura Integra Type R,Playable,Acura,E,224,used,Revise,art-source/skyline/fleet.py,1,0,assets/Vehicles/Acura/Integra Type R.png,Requires improvement,Red buckets and round lamps match the reference. Set the headlight clusters into the nose and refine the liftback.
 25,acura-nsx,Acura NSX,Playable,Acura,A,435,exotic,Inspect,,1,0,assets/Vehicles/Acura/NSX.png,Not started,
 26,alfa-romeo-giulia,Alfa Romeo Giulia,Playable,Alfa Romeo,D,271,modern,Inspect,,1,0,assets/Vehicles/Alfa Romeo/Giulia.png,Not started,
 27,ariel-atom-500,Ariel Atom 500,Playable,Ariel,S,891,premium,Inspect,,1,0,assets/Vehicles/Ariel/Atom 500.png,Not started,
@@ -269,7 +269,7 @@ rank,id,name,category,brand,grade,score,dealership_id,state,source,active,morrow
 268,police-suburban,Police Suburban,Police,,,,,Inspect,,0,0,assets/Vehicles/Police/Police Suburban.png,Not started,
 269,project-8e2dd927a1eed85fc55fdd82,Gas Pump,Props,,,,,Revise,art-source/environment/skyline.py,4,0,assets/Map Building Assets/Buildings/Gas Stations/GasPump.png,Requires improvement,"Check silhouette, material detail and in-game fit against original"
 270,project-e879e83d56dfe49c5495a6f4,Apartment2,Buildings,,,,,Revise,art-source/environment/streetfront.py,3,2,assets/Map Building Assets/Buildings/City Buildings/Apartment2.png,Requires improvement,"Check silhouette, material detail and in-game fit against original"
-271,project-23234b9dee1dc50f5750f4e9,Pallets,Props,,,,,Revise,art-source/environment/skyline.py,3,0,assets/Map Building Assets/Industrial Cargo/Pallets.png,Requires improvement,"Check silhouette, material detail and in-game fit against original"
+271,project-23234b9dee1dc50f5750f4e9,Pallets,Props,,,,,Revise,art-source/skyline/haul.py,3,0,assets/Map Building Assets/Industrial Cargo/Pallets.png,Requires improvement,"Increase grain contrast, uneven wear, slat spacing and shadow depth."
 272,project-f726476b87e9a543cb493f16,Bush4,Nature,,,,,Inspect,,3,0,assets/Map Building Assets/Nature/Bush4.png,Not started,
 273,project-7267577d30a0b16265c42ef8,Farm House1,Buildings,,,,,Inspect,,0,51,assets/Map Building Assets/Buildings/Farm/FarmHouse1.png,Not started,
 274,project-b24f3f13d1aec267f0e13947,Office2,Buildings,,,,,Inspect,,2,9,assets/Map Building Assets/Buildings/City Buildings/Office2.png,Not started,

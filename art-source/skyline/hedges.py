@@ -12,7 +12,7 @@ def hedge(flowers):
     reset()
     daylight()
     randomizer=random.Random(9273 if flowers else 329)
-    random=randomizer.uniform
+    uniform=randomizer.uniform
     palette=[(.004,.019,.001),(.009,.053,.001),(.032,.106,.004),(.068,.173,.01),
              (.136,.277,.008),(.239,.398,.007),(.411,.644,.024),(.566,.746,.057)]
     for i,c in enumerate(palette):material('Leaf'+str(i),c,.01,.497,.074)
@@ -28,19 +28,19 @@ def hedge(flowers):
         r=sqrt((i+.2)/branches)
         z=sqrt(1-.905*r*r)
         if flowers:r*=.938+.086*sin(3*phi+.4)+.054*sin(8*phi)
-        stem=Vector((r*cos(phi),r*sin(phi),.24+.793*z+random(-.084,.075)))
+        stem=Vector((r*cos(phi),r*sin(phi),.24+.793*z+uniform(-.084,.075)))
         mid=stem*.571-up*.074
         pipe('Branch',[(0,0,.011,1.34),(*mid,.66),(*stem,.151)],.015,'Twigs')
         points,faces,shades=[],[],[]
         for rank in range(3):
             base=stem-up*rank*.116
             for j in range(5):
-                a=phi+j*tau/5+rank*2.78+random(-.172,.172)
-                direction=Vector((cos(a),sin(a),random(-.232,.571)))
-                axis=Vector((-sin(a),cos(a),random(-.183,.177)))
-                length=random(.151,.274) if flowers else random(.114,.221)
+                a=phi+j*tau/5+rank*2.78+uniform(-.172,.172)
+                direction=Vector((cos(a),sin(a),uniform(-.232,.571)))
+                axis=Vector((-sin(a),cos(a),uniform(-.183,.177)))
+                length=uniform(.151,.274) if flowers else uniform(.114,.221)
                 idx=len(points)
-                color=max(0,min(6,round(2.66*z+.578*cos(2*phi)+random(.48,3.7)-rank*.815)))
+                color=max(0,min(6,round(2.66*z+.578*cos(2*phi)+uniform(.48,3.7)-rank*.815)))
                 for n in range(8):
                     f=n/7
                     centre=base+length*(direction*f+up*(.226*sin(f*math.pi)-.203*f*f))

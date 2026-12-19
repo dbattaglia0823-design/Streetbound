@@ -52,6 +52,7 @@ function show(a){
  if(a.length_m)h+='<p><b>'+a.length_m+' × '+a.width_m+' m</b> &nbsp; Wheelbase '+(a.wheelbase_m||'unverified')+' m'+(a.required_player_level?' &nbsp; Level '+a.required_player_level:'')+'</p>';
  if(a.category==='Inventory')h+='<p>'+a.templates.length+' item templates share this slot. Finish and rarity are applied in the game.</p>';
  if(a.rig)h+='<p class="sub">'+esc(a.rig)+'</p>';
+ if(a.modelFit)h+='<p>Blender axle spacing · '+a.modelFit.axle_span_m+' m · '+(a.modelFit.guide_only?'Art guide only':'Verified against the vehicle catalog')+'</p>';
  if(a.atlasRect)h+='<p>Atlas cell · '+esc(a.atlasRect.join(', '))+' px (left, top, right, bottom).</p>';
  if(a.media['Fitted render']){
    group(['Original','Fitted render']);

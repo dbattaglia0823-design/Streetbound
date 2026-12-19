@@ -6,6 +6,20 @@
     "rig": "Godot 4.6.3 · body, capsule radius and height, hubs in px · (48.312, 113.28) 20.5326023101807 99.6864013671875 [(-18.87406, -34.46273), (19.13762, -34.46273), (-18.46477, 31.87421), (18.52369, 31.87421)]",
     "source": "art-source/skyline/fleet.py"
   },
+  "acura-integra-type-r": {
+    "key": "acura-integra-type-r",
+    "reason": "Red buckets and round lamps match the reference. Set the headlight clusters into the nose and refine the liftback.",
+    "render": "50486037829",
+    "rig": "Godot 4.6.3 · body, capsule radius and height, hubs in px · (44.88, 105.12) 19.0740013122559 92.5056076049805 [(-17.01773, -30.82225), (17.01773, -30.82225), (-16.25734, 35.29343), (16.06725, 35.29343)]",
+    "source": "art-source/skyline/fleet.py"
+  },
+  "acura-tlx": {
+    "key": "acura-tlx",
+    "reason": "Restore the deeper shield grille, dark roof perimeter and longer rear window.",
+    "render": "50486037829",
+    "rig": "Godot 4.6.3 · body, capsule radius and height, hubs in px · (50.424, 118.56) 21.4302024841309 104.332801818848 [(-20.04283, -34.42033), (19.40206, -34.42033), (-19.82924, 34.42033), (19.40206, 34.42033)]",
+    "source": "art-source/skyline/fleet.py"
+  },
   "audi-sport-quattro-s1": {
     "key": "audi-sport-quattro-s1",
     "reason": "Increase yellow arch coverage and restore rally graphics and longer hood.",
@@ -172,6 +186,20 @@
     "rig": "Godot 4.6.3 · body, capsule radius and height, hubs in px · (53.328, 121.2) 23.4643211364746 115.140007019043 [] Ambient patrol uses a fixed sprite without steering hubs.",
     "source": "art-source/skyline/fleet.py"
   },
+  "project-1dbd22fc55b62062676b2b7c": {
+    "key": "semitrailer",
+    "reason": "Restore the original dry van front wall, stronger bonded seams and tandem wheel visibility.",
+    "render": "50486037829",
+    "source": "art-source/skyline/haul.py",
+    "study": "semitrailer"
+  },
+  "project-23234b9dee1dc50f5750f4e9": {
+    "key": "pallets",
+    "reason": "Increase grain contrast, uneven wear, slat spacing and shadow depth.",
+    "render": "50486037829",
+    "source": "art-source/skyline/haul.py",
+    "study": "pallets"
+  },
   "project-2e6f3f2722eb42cf85be29b7": {
     "game": "50431130708",
     "geometry": "Original selection and collision extents across 33 world placements.",
@@ -229,6 +257,20 @@
     "reason": "Corrected bonnet. Improve the curved lamp recesses and change the rear deck and glass shape.",
     "render": "50485554714",
     "rig": "Godot 4.6.3 · body, capsule radius and height, hubs in px · (46.728, 101.76) 19.8594017028809 89.5488052368164 [(-19.09736, -28.60224), (18.50362, -28.60224), (-18.40467, 30.19125), (17.81094, 30.19125)]",
+    "source": "art-source/skyline/fleet.py"
+  },
+  "subaru-wrx-sti-2013": {
+    "key": "subaru-wrx-sti-2013",
+    "reason": "Shape the air scoop into the hood, deepen the duct and reduce the highlight on the rear wing.",
+    "render": "50486037829",
+    "rig": "Godot 4.6.3 · body, capsule radius and height, hubs in px · (47.52, 109.92) 20.1960010528564 96.729606628418 [(-20.26417, -30.89581), (20.06291, -30.89581), (-19.3585, 31.54042), (19.05661, 31.54042)]",
+    "source": "art-source/skyline/fleet.py"
+  },
+  "subaru-wrx-sti-2015": {
+    "key": "subaru-wrx-sti-2015",
+    "reason": "Refine the VA arch returns, angled projector pockets and narrow deck stays.",
+    "render": "50486037829",
+    "rig": "Godot 4.6.3 · body, capsule radius and height, hubs in px · (47.52, 110.4) 20.1960010528564 97.1520004272461 [(-18.82102, -35.30604), (19.59252, -35.30604), (-18.82102, 31.81459), (19.19002, 31.81459)]",
     "source": "art-source/skyline/fleet.py"
   },
   "traffic-02": {

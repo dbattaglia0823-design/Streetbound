@@ -1,8 +1,8 @@
 # Morrow Coast scenery atlas
 
-Asset: `assets/scenery/morrow-atlas-v1.png` (1774 × 887 RGBA), generated for this project using the built-in image generation tool. The original atlas is stored unchanged in the workspace. `scripts/world/coast_art.gd` selects its eight UV regions; `scenery_cutout.gdshader` suppresses the very faint translucent matte at rendering time. The scene still owns metre-scaled footprints and collision shapes independently of the art. Atlas mipmaps are enabled. Roads, terrain, parking, props outside these eight categories and the atlas UI remain procedural/vector artwork.
+The original `assets/scenery/morrow-atlas-v1.png` is a 1774 × 887 RGBA image generated for this project. Its eight source cells are preserved for identification. The present coast renderer has no active region binding for this atlas. Keep the cells blocked until their intended consumers are confirmed. The master catalog shows each crop separately and carries the pixel rectangles.
 
-Layout: house, coastal cottage, cafe, workshop; oak, pine, palm, rocks. No third-party game's art is used.
+The top row contains a house, coastal cottage, cafe and workshop. The bottom row contains an oak, pine, palm and rocks.
 
 ## Final generation prompt
 

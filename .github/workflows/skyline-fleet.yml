@@ -21,7 +21,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        group: ${{ fromJSON(github.event_name == 'workflow_dispatch' && '["commercial","oak","planting","sports","utility","city","rally","patrol","haul","hedges","wrx","acura"]' || '["haul","hedges","wrx","acura"]') }}
+        group: ${{ fromJSON(github.event_name == 'workflow_dispatch' && '["commercial","oak","planting","sports","utility","city","rally","patrol","haul","hedges","wrx","acura"]' || '["utility","sports","hedges","haul"]') }}
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:

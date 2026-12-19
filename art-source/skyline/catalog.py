@@ -10,7 +10,14 @@ def data_uri(data,mime='webp'):
 def main(destination,media):
     d=master()
     destination.parent.mkdir(exist_ok=True,parents=True)
-    destination.with_suffix('.json').write_text(json.dumps(d,ensure_ascii=False,indent=1)+'\n')
+    if media:
+        for a in d["assets"]:
+            extra_file=media/(a["id"]+"-mounts.json")
+            if extra_file.is_file() and a["source"].endswith("fleet.py"):
+                a["modelFit"]=json.loads(extra_file.read_text())
+    if media and (media/"performance.json").exists():
+        d["benchmark"]=json.loads((media/"performance.json").read_text())
+    destination.with_suffix(".json").write_text(json.dumps(d,ensure_ascii=False,indent=1)+"\n")
     pool={}
     overlay=(ROOT/UI).read_text()
     svg=re.search("var svg := '(.*?)'\\+str.*?\\+'(.*?)'",overlay).groups()
@@ -110,11 +117,7 @@ def main(destination,media):
     template=(HERE/'catalog.html').read_text()
     report={'records':d['assets'],'groups':d['groups'],'total':d['total'],'classes':d['gradeCounts'],'pool':pool,
             'active':d['active'],'maps':len(d['maps']),'scanned':len(d['resources']),'audio':len(d['audioOnly'])}
-    if media and (media/'performance.json').exists():
-        profile=json.loads((media/'performance.json').read_text())
-        d['benchmark']=profile
-        report['profile']=profile['summary']
-        destination.with_suffix('.json').write_text(json.dumps(d,ensure_ascii=False,indent=1)+'\n')
+    if 'benchmark' in d:report['profile']=d['benchmark']['summary']
     payload=json.dumps(report,ensure_ascii=False,separators=(',',':')).replace('</','<\\/')
     destination.write_text(template.replace('/*REPORT*/null',payload),encoding='utf8')
     print(destination,len(pool),'embedded images')
