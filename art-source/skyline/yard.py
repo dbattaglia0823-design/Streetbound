@@ -14,10 +14,10 @@ def oak():
     reset()
     daylight()
     rng=random.Random(1159)
-    material("Heartwood",(.125,.054,.016),0,.77)
-    material("Bark",(.054,.022,.007),0,.85)
+    material("Heartwood",(.32,.135,.038),0,.77)
+    material("Bark",(.107,.042,.012),0,.85)
     colors=[(.004,.016,.001),(.012,.045,.002),(.033,.087,.002),(.08,.159,.006),
-            (.14,.252,.007),(.215,.363,.017),(.343,.514,.044),(.464,.615,.052)]
+            (.103,.227,.007),(.172,.318,.016),(.257,.431,.036),(.367,.543,.046)]
     for i,c in enumerate(colors):material('Leaf'+str(i),c,0,.67)
     pipe("Oak bole",[(0,0,0,1.34),(.097,-.13,1.7,.93),(0,0,3.67,.71),(0,0,4.28,.59)],.54,"Bark")
     pipe("Cut face",[(0,0,4.272),(0,0,4.288)],.277,"Heartwood")
@@ -47,7 +47,13 @@ def oak():
                     m=math.sqrt((k+.5)/26)
                     angle=k*2.4
                     cluster=center+Vector((cos(angle)*m*.49,sin(angle)*m*.49,.46*(1-m*m)))
-                    tone=round(3.9*(1-m)+rng.uniform(-1.29,1.12)+f*3.18+.89*cos(i*3+j))
+                    crown=f
+                    radius=math.hypot(cluster.x,cluster.y)
+                    ray=(math.atan2(cluster.y,cluster.x)-.35+.6275)%1.255-.6275
+                    if radius<.84 or (radius<2.81 and abs(ray-.116*math.sin(radius*1.7))*radius<.41):
+                        cluster.z=min(cluster.z,4.8-.11*radius)
+                        crown=min(f,.24)
+                    tone=round(3.6*(1-m)+rng.uniform(-1.29,1.12)+crown*2.96+.89*cos(i*3+j))
                     for l in range(3):
                         head=angle+tau*l/3+rng.uniform(-.39,.39)
                         v=Vector((cos(head),sin(head),rng.uniform(-.54,.36)))*rng.uniform(.235,.417)
@@ -63,7 +69,27 @@ def oak():
         obj=mesh('Lobed leaves',vertices,faces,'Leaf0',smooth=False)
         for j in range(1,8):obj.data.materials.append(M['Leaf'+str(j)])
         obj.data.polygons.foreach_set("material_index",shades)
-    bpy.context.scene.cycles.samples=20
+    # Grow five leader forks into the gaps above the lower crown. Open a
+    # tapered channel on each side and leave some distal twigs under foliage.
+    for i in range(5):
+        a=1.255*i+.35
+        u=Vector((cos(a),sin(a),0))
+        v=Vector((-sin(a),cos(a),0))
+        z=Vector((0,0,1))
+        knee=1.13*u+v*.17+z*6.44
+        fork=2.36*u-v*.09+z*6.01
+        pts=[(0,0,5.75,1.62),(*knee,.98),(*fork,.64)]
+        pipe("Exposed leader",pts,.183,"Bark")
+        pipe("Bark ridge",[(x+.04,y-.03,h+r*.171,r) for x,y,h,r in pts],.039,"Heartwood")
+        for side in [-1,1]:
+            part=fork+u*.652+v*side*.525+z*.07
+            end=part+u*.59+v*.25*side-z*.846
+            pipe("Secondary fork",[(*fork,1),(*part,.667),(*end,.18)],.12,"Bark")
+            pipe("Lichen",[(*(fork+z*.114),1),(*(part+z*.079),.57),(*(end+z*.022),.12)],.025,"Heartwood")
+            pipe("Twig",[(*part,1),(*(part+v*side*.716-z*.353),.21)],.068,"Bark")
+    pipe("Crown heart",[(0,0,4.1,1),(0,0,5.98,.84)],.362,"Bark")
+    pipe("Heart grain",[(0,0,5.976),(0,0,6.004)],.236,"Heartwood")
+    bpy.context.scene.cycles.samples=24
 
 class Yard:
     @staticmethod
@@ -140,12 +166,13 @@ if __name__=='__main__':
     oak()
     frame(out,'oak',(0,0,1),roll=pi,size=672,save=True,margin=1.04)
     frame(out,'oak-model',(1,-1,.66),size=360)
-    box()
-    finishes=dict(blue=(.025,.101,.32),green=(.033,.14,.029),red=(.42,.026,.019),orange=(.684,.134,.009),
-                  grey=(.246,.232,.212),white=(.71,.69,.633),yellow=(.8,.452,.007),purple=(.267,.023,.253))
-    for key,color in finishes.items():
-        for name,f in [('Cobalt',1),('Automotive',.445)]:
-            node=M[name].node_tree.nodes.get("Paint")
-            node.inputs[1].default_value=tuple(c*f for c in color)+(1,)
-        frame(out,'iso-'+key,(0,0,1),roll=pi,size=640,save=key=='blue',margin=1.031)
-        if key=='blue':frame(out,'iso-model',(1,-1.8,.94),size=384)
+    if sys.argv[-1]!="oak":
+        box()
+        finishes=dict(blue=(.025,.101,.32),green=(.033,.14,.029),red=(.42,.026,.019),orange=(.684,.134,.009),
+                      grey=(.246,.232,.212),white=(.71,.69,.633),yellow=(.8,.452,.007),purple=(.267,.023,.253))
+        for key,color in finishes.items():
+            for name,f in [('Cobalt',1),('Automotive',.445)]:
+                node=M[name].node_tree.nodes.get("Paint")
+                node.inputs[1].default_value=tuple(c*f for c in color)+(1,)
+            frame(out,'iso-'+key,(0,0,1),roll=pi,size=640,save=key=='blue',margin=1.031)
+            if key=='blue':frame(out,'iso-model',(1,-1.8,.94),size=384)

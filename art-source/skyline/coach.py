@@ -208,17 +208,18 @@ def box_truck():
     running_gear(.917,[-1.989,2.292],.416,True)
 
 
-out=Path(sys.argv[sys.argv.index("--")+1]).resolve()
-out.mkdir(parents=True,exist_ok=True)
-for key,make in [('acura-integra',integra),('traffic-09',box_truck)]:
-    reset()
-    paint()
-    make()
-    from coast import daylight
-    daylight()
-    bpy.context.scene.cycles.samples=36
-    mounts={o.name[6:]:list(o.location) for o in bpy.context.scene.objects if o.name.startswith("Mount.")}
-    assert len(mounts)==4
-    print("SOCKETS",key,json.dumps(mounts))
-    for view,look in [('top',(0,0,1)),('front',(0,1,0)),('rear',(0,-1,0)),('side',(1,0,0)),('quarter',(1,1.55,.94))]:
-        frame(out,key+'-'+view,look,roll=pi if view=="top" and key=="traffic-09" else 0,size=576 if view=='top' else 320,save=view=='top')
+if __name__=="__main__":
+    out=Path(sys.argv[sys.argv.index("--")+1]).resolve()
+    out.mkdir(parents=True,exist_ok=True)
+    for key,make in [('acura-integra',integra),('traffic-09',box_truck)]:
+        reset()
+        paint()
+        make()
+        from coast import daylight
+        daylight()
+        bpy.context.scene.cycles.samples=36
+        mounts={o.name[6:]:list(o.location) for o in bpy.context.scene.objects if o.name.startswith("Mount.")}
+        assert len(mounts)==4
+        print("SOCKETS",key,json.dumps(mounts))
+        for view,look in [('top',(0,0,1)),('front',(0,1,0)),('rear',(0,-1,0)),('side',(1,0,0)),('quarter',(1,1.55,.94))]:
+            frame(out,key+'-'+view,look,roll=pi if view=="top" and key=="traffic-09" else 0,size=576 if view=='top' else 320,save=view=='top')

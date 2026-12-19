@@ -1,0 +1,84 @@
+name: Skyline fleet review
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/skyline-fleet.yml'
+      - 'art-source/skyline/fleet*.py'
+      - 'art-source/skyline/yard.py'
+      - 'tests/fleet_rig.gd'
+permissions:
+  contents: read
+concurrency:
+  group: skyline-fleet-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  render:
+    strategy:
+      fail-fast: false
+      matrix:
+        group: [commercial, oak]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/cache@v4
+        with:
+          path: Godot_v4.6.3-stable_linux.x86_64
+          key: godot-linux-4.6.3-${{ runner.arch }}-v1
+      - name: Install review tools and Godot 4.6.3
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install --no-install-recommends -y python3-pil xvfb xauth
+          sudo apt-get install --no-install-recommends -y blender
+          if ! test -x ./Godot_v4.6.3-stable_linux.x86_64; then
+            curl -fL --retry 3 -o /tmp/godot.zip https://github.com/godotengine/godot/releases/download/4.6.3-stable/Godot_v4.6.3-stable_linux.x86_64.zip
+            unzip -q /tmp/godot.zip
+            chmod +x ./Godot_v4.6.3-stable_linux.x86_64
+          fi
+      - name: Build isolated Blender subjects
+        env:
+          GROUP: ${{ matrix.group }}
+        run: |
+          set -eo pipefail
+          out="$RUNNER_TEMP/subjects"
+          program=fleet
+          case "$GROUP" in
+            commercial) ids=(traffic-06 traffic-09);;
+            oak) program=yard; ids=(oak);;
+          esac
+          blender -b --factory-startup --disable-autoexec -noaudio -t 4 --python-exit-code 1 --python "art-source/skyline/$program.py" -- "$out" "${ids[@]}" > /tmp/source 2>&1 || { tail -30 /tmp/source; exit 1; }
+          grep -E '^(STUDIO |SOCKETS )' /tmp/source
+          /usr/bin/python3 art-source/skyline/pack_cars.py "$out"
+          if [[ "$GROUP" == oak ]]; then
+            cp "$out/oak.webp" assets/Skyline/
+            sed -i 's/const APPROVED := \[/const APPROVED := ["oak",/' scripts/visual/skyline_assets.gd
+          else
+            for id in "${ids[@]}"; do cp "$out/$id-top.webp" "assets/Skyline/$id.webp"; done
+          fi
+      - name: Paired Godot road and rig views in disposable checkout
+        env:
+          GROUP: ${{ matrix.group }}
+          LIBGL_ALWAYS_SOFTWARE: '1'
+        run: |
+          set -eo pipefail
+          engine=./Godot_v4.6.3-stable_linux.x86_64
+          "$engine" --headless --import --quit > /tmp/import 2>&1 || { tail -35 /tmp/import; exit 1; }
+          if grep -E '^ERROR:|SCRIPT ERROR:|Parse Error:' /tmp/import; then exit 1; fi
+          test=fleet_rig
+          if [[ "$GROUP" == oak ]]; then test=asset_yard; fi
+          for phase in original candidate; do
+            export XDG_DATA_HOME="$(mktemp -d)"
+            flags=(--study)
+            if [[ $phase == original ]]; then flags+=(--skyline-original); fi
+            echo "ARTPHASE $phase"
+            xvfb-run -a "$engine" --audio-driver Dummy --fixed-fps 30 --script "res://tests/$test.gd" -- "${flags[@]}" 2>&1 | tee "/tmp/$phase"
+            if grep -E '^ERROR:|^FAIL |SCRIPT ERROR:' "/tmp/$phase"; then exit 1; fi
+            grep -Eq '^(FLEET|YARD) PASS' "/tmp/$phase"
+            grep -E '^(YARD FIT|RIG )' "/tmp/$phase" > "/tmp/fit-$phase"
+          done
+          diff -u /tmp/fit-original /tmp/fit-candidate
+          git diff --exit-code -- worlds map-editor/maps data assets/Vehicles
