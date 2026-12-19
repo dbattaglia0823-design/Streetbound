@@ -1,18 +1,18 @@
 rank,id,name,category,brand,grade,score,dealership_id,state,source,active,morrow,path,production,reason
-1,project-fd4ec3ad3e90e7f79cb70dd6,Bay Laurel,Nature,,,,,Revise,art-source/environment/build.py,0,864,assets/Map Building Assets/Nature/Breakwater/Bay Laurel.webp,Requires improvement,Earlier integration needs full visual recheck
+1,project-fd4ec3ad3e90e7f79cb70dd6,Bay Laurel,Nature,,,,,Validate,art-source/skyline/planting.py,0,864,assets/Map Building Assets/Nature/Breakwater/Bay Laurel.webp,Integrated,Recheck replacement and missing or stale evidence
 2,audi-sport-quattro-s1,Audi Sport quattro S1 E2,Playable,Audi,A,469,exotic,Revise,art-source/skyline/fleet.py,4,0,assets/Vehicles/Audi/Sport Quattro S1.png,Requires improvement,Increase yellow arch coverage and restore rally graphics and longer hood.
 3,subaru-baja,Subaru Baja,Playable,Subaru,E,184,trail,Revise,art-source/skyline/fleet.py,4,0,assets/Vehicles/Subaru/Baja.png,Requires improvement,"Need sail panels, stronger black cladding and bed depth."
-4,subaru-brz,Subaru BRZ,Playable,Subaru,E,231,budget,Revise,art-source/skyline/fleet.py,4,0,assets/Vehicles/Subaru/BRZ.png,Requires improvement,"Remove hood scoop, improve curved glass and headlamp shape."
+4,subaru-brz,Subaru BRZ,Playable,Subaru,E,231,budget,Revise,art-source/skyline/fleet.py,4,0,assets/Vehicles/Subaru/BRZ.png,Requires improvement,Corrected bonnet. Improve the curved lamp recesses and change the rear deck and glass shape.
 5,subaru-wrx-sti-2015,Subaru WRX STI (2015),Playable,Subaru,D,284,used,Inspect,,4,0,assets/Vehicles/Subaru/WRX STI 15.png,Not started,
 6,subaru-wrx-sti-2013,Subaru WRX STI (2013),Playable,Subaru,D,285,budget,Inspect,,3,0,assets/Vehicles/Subaru/WRX STI 13.png,Not started,
 7,traffic-00,Electric Traffic,Traffic,,,,,Inspect,,0,8,assets/Vehicles/Traffic Vehicles/Electric Traffic.png,Not started,
 8,traffic-04,SUV,Traffic,,,,,Inspect,,0,7,assets/Vehicles/Traffic Vehicles/SUV.png,Not started,
 9,traffic-03,Sport SUV,Traffic,,,,,Inspect,,0,6,assets/Vehicles/Traffic Vehicles/SportSUV.png,Not started,
 10,traffic-01,Car1,Traffic,,,,,Inspect,,0,4,assets/Vehicles/Traffic Vehicles/Car1.png,Not started,
-11,traffic-02,Sedan,Traffic,,,,,Revise,art-source/skyline/fleet.py,0,4,assets/Vehicles/Traffic Vehicles/Sedan.png,Requires improvement,"Restore interior, curved windshield and rear seat detail."
-12,traffic-07,Taxi,Traffic,,,,,Revise,art-source/skyline/fleet.py,0,3,assets/Vehicles/Traffic Vehicles/Taxi.png,Requires improvement,Roof sign is blank from above. Refine glass and surface contrast.
+11,traffic-02,Sedan,Traffic,,,,,Revise,art-source/skyline/fleet.py,0,4,assets/Vehicles/Traffic Vehicles/Sedan.png,Requires improvement,"Match the original windshield curve, rear seats and body highlights."
+12,traffic-07,Taxi,Traffic,,,,,Revise,art-source/skyline/fleet.py,0,3,assets/Vehicles/Traffic Vehicles/Taxi.png,Requires improvement,"Refine the front sign orientation, yellow finish and sunlit cabin."
 13,traffic-05,Minivan,Traffic,,,,,Inspect,,0,1,assets/Vehicles/Traffic Vehicles/Minivan.png,Not started,
-14,traffic-08,Pickup Truck,Traffic,,,,,Revise,art-source/skyline/fleet.py,0,1,assets/Vehicles/Traffic Vehicles/Pickup Truck.png,Requires improvement,Recess bed and model inner wheel arches. Match rounded front fascia.
+14,traffic-08,Pickup Truck,Traffic,,,,,Revise,art-source/skyline/fleet.py,0,1,assets/Vehicles/Traffic Vehicles/Pickup Truck.png,Requires improvement,Raised wheel tubs now read clearly. Recess the projecting light units and add a deeper tailgate and bed.
 15,project-1dbd22fc55b62062676b2b7c,Semi Truck Trailer,Props,,,,,Revise,art-source/environment/freight.py,7,0,assets/Map Building Assets/Industrial Cargo/Semi-Truck Trailer.png,Requires improvement,"Check silhouette, material detail and in-game fit against original"
 16,acura-tlx,Acura TLX,Playable,Acura,D,251,used,Inspect,,2,0,assets/Vehicles/Acura/TLX.png,Not started,
 17,aston-martin-db11,Aston Martin DB11,Playable,Aston Martin,B,431,premium,Inspect,,2,0,assets/Vehicles/Aston Martin/DB11.png,Not started,
@@ -22,7 +22,7 @@ rank,id,name,category,brand,grade,score,dealership_id,state,source,active,morrow
 21,ford-mustang-dark-horse,Ford Mustang Dark Horse,Playable,Ford,C,359,showroom,Inspect,,2,0,assets/Vehicles/Ford/Mustang Dark Horse.png,Not started,
 22,ford-mustang-gtd,Ford Mustang GTD,Playable,Ford,A,494,exotic,Inspect,,2,0,assets/Vehicles/Ford/Mustang GTD.png,Not started,
 23,subaru-impreza-wrx-sti,Subaru Impreza WRX STI,Playable,Subaru,D,288,used,Inspect,,2,0,assets/Vehicles/Subaru/Impreza WRX STI.png,Not started,
-24,acura-integra,Acura Integra,Playable,Acura,E,223,used,Revise,art-source/skyline/fleet.py,1,0,assets/Vehicles/Acura/Integra.png,Requires improvement,"Restore cockpit depth, rear glass shape and softer highlights."
+24,acura-integra,Acura Integra,Playable,Acura,E,223,used,Revise,art-source/skyline/fleet.py,1,0,assets/Vehicles/Acura/Integra.png,Requires improvement,Hubs match. Narrow the rear header and refine the steep screen and black upper grille.
 25,acura-integra-type-r,Acura Integra Type R,Playable,Acura,E,224,used,Inspect,,1,0,assets/Vehicles/Acura/Integra Type R.png,Not started,
 26,acura-nsx,Acura NSX,Playable,Acura,A,435,exotic,Inspect,,1,0,assets/Vehicles/Acura/NSX.png,Not started,
 27,alfa-romeo-giulia,Alfa Romeo Giulia,Playable,Alfa Romeo,D,271,modern,Inspect,,1,0,assets/Vehicles/Alfa Romeo/Giulia.png,Not started,
@@ -114,7 +114,7 @@ rank,id,name,category,brand,grade,score,dealership_id,state,source,active,morrow
 113,chevrolet-corvette-c5,Chevrolet Corvette C5,Playable,Chevrolet,C,328,used,Inspect,,0,0,assets/Vehicles/Cheverolet/Chevrolet_Corvette_C5.png,Not started,
 114,chevrolet-corvette-c6,Chevrolet Corvette C6,Playable,Chevrolet,B,385,modern,Inspect,,0,0,assets/Vehicles/Cheverolet/Chevrolet_Corvette_C6.png,Not started,
 115,chevrolet-corvette-c7,Chevrolet Corvette C7,Playable,Chevrolet,B,392,modern,Inspect,,0,0,assets/Vehicles/Cheverolet/Chevrolet_Corvette_C7.png,Not started,
-116,chevrolet-corvette-c8,Chevrolet Corvette C8,Playable,Chevrolet,B,396,showroom,Revise,art-source/skyline/fleet.py,0,0,assets/Vehicles/Cheverolet/Chevrolet_Corvette_C8.png,Requires improvement,"Match the sharp swept lamps, sculpted side intakes and glass over engine."
+116,chevrolet-corvette-c8,Chevrolet Corvette C8,Playable,Chevrolet,B,396,showroom,Revise,art-source/skyline/fleet.py,0,0,assets/Vehicles/Cheverolet/Chevrolet_Corvette_C8.png,Requires improvement,"Strengthen the boomerang lamps, hood crease and engine glazing. The upper body still looks too square."
 117,chevrolet-corvette-z06,Chevrolet Corvette Z06,Playable,Chevrolet,B,429,premium,Inspect,,0,0,assets/Vehicles/Cheverolet/Chevrolet_Corvette_Z06.png,Not started,
 118,chevrolet-corvette-zr1,Chevrolet Corvette ZR1,Playable,Chevrolet,S,638,premium,Inspect,,0,0,assets/Vehicles/Cheverolet/ZR1.png,Not started,
 119,chevrolet-corvette-zr1x,Chevrolet Corvette ZR1X,Playable,Chevrolet,S,615,luxury,Inspect,,0,0,assets/Vehicles/Cheverolet/ZR1X.png,Not started,
@@ -272,7 +272,7 @@ rank,id,name,category,brand,grade,score,dealership_id,state,source,active,morrow
 271,project-e879e83d56dfe49c5495a6f4,Apartment2,Buildings,,,,,Revise,art-source/environment/streetfront.py,3,2,assets/Map Building Assets/Buildings/City Buildings/Apartment2.png,Requires improvement,"Check silhouette, material detail and in-game fit against original"
 272,project-23234b9dee1dc50f5750f4e9,Pallets,Props,,,,,Revise,art-source/environment/skyline.py,3,0,assets/Map Building Assets/Industrial Cargo/Pallets.png,Requires improvement,"Check silhouette, material detail and in-game fit against original"
 273,project-f726476b87e9a543cb493f16,Bush4,Nature,,,,,Inspect,,3,0,assets/Map Building Assets/Nature/Bush4.png,Not started,
-274,draw:planter,planter,Procedural,,,,,Inspect,,0,52,,Not started,Capture native draw function and footprint
+274,draw:planter,planter,Procedural,,,,,Validate,art-source/skyline/planting.py,0,52,,Integrated,Recheck replacement and missing or stale evidence
 275,project-7267577d30a0b16265c42ef8,Farm House1,Buildings,,,,,Inspect,,0,51,assets/Map Building Assets/Buildings/Farm/FarmHouse1.png,Not started,
 276,project-b24f3f13d1aec267f0e13947,Office2,Buildings,,,,,Inspect,,2,9,assets/Map Building Assets/Buildings/City Buildings/Office2.png,Not started,
 277,project-8e5a6a4004cf72abd0efeffe,Farm House2,Buildings,,,,,Inspect,,0,44,assets/Map Building Assets/Buildings/Farm/FarmHouse2.png,Not started,
@@ -325,7 +325,7 @@ rank,id,name,category,brand,grade,score,dealership_id,state,source,active,morrow
 324,project-43fd48c490a48321de2cd320,Large Office,Buildings,,,,,Inspect,,0,5,assets/Map Building Assets/Buildings/City Buildings/Large Office.png,Not started,
 325,draw:grandstand,grandstand,Procedural,,,,,Inspect,,0,3,,Not started,Capture native draw function and footprint
 326,project-dc0fc1c15006f3cfe3c1324c,Skyscraper,Buildings,,,,,Inspect,,0,3,assets/Map Building Assets/Buildings/Skyscraper/Skyscraper.png,Not started,
-327,draw:garden,garden,Procedural,,,,,Inspect,,0,2,,Not started,Capture native draw function and footprint
+327,draw:garden,garden,Procedural,,,,,Validate,art-source/skyline/planting.py,0,2,,Integrated,Recheck replacement and missing or stale evidence
 328,draw:player_garage,player_garage,Procedural,,,,,Inspect,,0,1,,Not started,Capture native draw function and footprint
 329,draw:barrier,barrier,Procedural,,,,,Inspect,,0,0,,Not started,Capture native draw function and footprint
 330,draw:bush,bush,Procedural,,,,,Inspect,,0,0,,Not started,Capture native draw function and footprint

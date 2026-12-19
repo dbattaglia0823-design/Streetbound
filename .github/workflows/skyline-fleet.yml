@@ -19,7 +19,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        group: ${{ fromJSON(github.event_name == 'workflow_dispatch' && '["commercial","oak","planting","sports","utility","city","rally"]' || '["planting","sports","utility","city","rally"]') }}
+        group: ${{ fromJSON(github.event_name == 'workflow_dispatch' && '["commercial","oak","planting","sports","utility","city","rally","patrol"]' || '["patrol","planting","city","utility","sports","rally"]') }}
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:
@@ -49,6 +49,7 @@ jobs:
           program=fleet
           case "$GROUP" in
             commercial) ids=(traffic-06 traffic-09);;
+            patrol) ids=(police-crown-vic police-explorer);;
             sports) ids=(acura-integra chevrolet-corvette-c8);;
             utility) ids=(subaru-baja traffic-08);;
             city) ids=(traffic-02 traffic-07);;
@@ -61,10 +62,8 @@ jobs:
           /usr/bin/python3 art-source/skyline/pack_cars.py "$out"
           if [[ "$GROUP" == planting ]]; then
             cp "$out"/{laurel,garden,planter}.webp assets/Skyline/
-            sed -i 's/const APPROVED := \[/const APPROVED := ["laurel","garden","planter",/' scripts/visual/skyline_assets.gd
           elif [[ "$GROUP" == oak ]]; then
             cp "$out/oak.webp" assets/Skyline/
-            sed -i 's/const APPROVED := \[/const APPROVED := ["oak",/' scripts/visual/skyline_assets.gd
           else
             for id in "${ids[@]}"; do cp "$out/$id-top.webp" "assets/Skyline/$id.webp"; done
           fi
@@ -88,7 +87,7 @@ jobs:
             xvfb-run -a "$engine" --audio-driver Dummy --fixed-fps 30 --script "res://tests/$test.gd" -- "${flags[@]}" 2>&1 | tee "/tmp/$phase"
             if grep -E '^ERROR:|^FAIL |SCRIPT ERROR:' "/tmp/$phase"; then exit 1; fi
             grep -Eq '^(FLEET|CANOPY|YARD) PASS' "/tmp/$phase"
-            grep -E '^(YARD FIT|RIG |BOUNDS |TRUNK )' "/tmp/$phase" | sed -E 's/^(TRUNK [^ ]+) [^ ]+ /\1 /' > "/tmp/fit-$phase"
+            grep -E '^(YARD FIT|RIG |BOUNDS |TRUNK |PARKED )' "/tmp/$phase" > "/tmp/fit-$phase"
           done
           diff -u /tmp/fit-original /tmp/fit-candidate
           git diff --exit-code -- worlds map-editor/maps data assets/Vehicles

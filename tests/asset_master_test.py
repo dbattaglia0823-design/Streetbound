@@ -1,5 +1,5 @@
 """Verify identities and gates from independent registries, including runtime-only bindings."""
-import json,sys,unittest
+import re,json,sys,unittest
 from pathlib import Path
 from PIL import Image
 
@@ -47,11 +47,23 @@ class Inventory(unittest.TestCase):
         self.assertEqual(len(set(self.data['paletteIndex'].values())),len({a['id'] for a in self.rows.values() if a.get('paletteId','').startswith('project-')}))
         self.assertEqual(set(self.data['templateIndex']),set(all_templates))
 
+    def test_fleet_routes(self):
+        code=(ROOT/'scripts/visual/skyline_assets.gd').read_text()
+        mapping=json.loads(re.search(r'const FLEET := (\{[^}]+\})',code)[1])
+        approved={a['path'].removeprefix('assets/'):k for k,a in self.rows.items()
+                  if a.get('source','').endswith('fleet.py') and a['approved']}
+        self.assertEqual(mapping,approved)
+        for key in approved.values():
+            self.assertTrue(self.rows[key]['rig'])
+            self.assertIn('"'+key+'"',(ROOT/'tests/fleet_rig.gd').read_text())
+
     def test_acceptance(self):
         for a in self.rows.values():
             if a['source']:self.assertTrue((ROOT/a['source']).is_file(),a['source'])
             if 'receipt' in a:
-                self.assertTrue(a['validated'] and a['approved'] and a['integrated'],a['name'])
+                self.assertTrue(a['approved'] and a['integrated'],a['name'])
+                self.assertEqual(a['validated'],all(a['receipt'].get(k) for k in ('game','geometry','tests')),a['name'])
+                if not a['validated']:self.assertEqual(a['state'],'Validate')
                 for p in a['aliases']:
                     if not p.startswith('assets/Skyline/'):continue
                     with Image.open(ROOT/p) as im:

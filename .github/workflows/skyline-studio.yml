@@ -121,7 +121,8 @@ jobs:
             grep -q '^YARD PASS' /tmp/asset_yard
             grep -q '^CANOPY PASS' /tmp/asset_canopy
             grep '^YARD FIT' /tmp/asset_yard > /tmp/fit-$phase || true
-            grep '^TRUNK' /tmp/asset_canopy | cut -d' ' -f1,2,4- >> /tmp/fit-$phase
+            grep '^PARKED ' /tmp/asset_canopy >> /tmp/fit-$phase
+            grep '^TRUNK' /tmp/asset_canopy >> /tmp/fit-$phase
             grep -q '^FLEET PASS' /tmp/fleet_rig
             grep -E '^(RIG |BOUNDS )' /tmp/fleet_rig >> /tmp/fit-$phase
             if test -f /tmp/asset_vehicle; then

@@ -1,6 +1,6 @@
 extends RefCounted
 ## Only reviewed art may use the default route. Restart with -- --skyline-original to compare.
-const APPROVED := ["bumpers","cargo","chassis","engine","iso-blue","iso-green","iso-grey","iso-orange","iso-purple","iso-red","iso-white","iso-yellow","lamp","nitrous","oak","protection","rock","suspension","tires","traffic-06","traffic-09","transmission","tree_01","tree_02","turbo"]
+const APPROVED := ["bumpers","cargo","chassis","engine","garden","iso-blue","iso-green","iso-grey","iso-orange","iso-purple","iso-red","iso-white","iso-yellow","lamp","laurel","nitrous","oak","planter","protection","rock","suspension","tires","traffic-06","traffic-09","transmission","tree_01","tree_02","turbo"]
 static var trees: Dictionary = {}
 
 static func active(key: String) -> bool:

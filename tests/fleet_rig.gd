@@ -5,7 +5,7 @@ const Catalog=preload("res://scripts/vehicle/player_vehicle_catalog.gd")
 const Skyline=preload("res://scripts/visual/skyline_assets.gd")
 const Publication=preload("res://scripts/world/world_publication.gd")
 const Finish=preload("res://scripts/visual/motor_finish.gd")
-const ROSTER=["acura-integra","chevrolet-corvette-c8","subaru-brz","subaru-baja","audi-sport-quattro-s1","traffic-02","traffic-06","traffic-08","traffic-09","traffic-07","traffic-00","traffic-01"]
+const ROSTER=["acura-integra","chevrolet-corvette-c8","subaru-brz","subaru-baja","audi-sport-quattro-s1","traffic-02","traffic-06","traffic-08","traffic-09","traffic-07","traffic-00","traffic-01","police-crown-vic","police-explorer"]
 
 func _initialize()->void:
 	call_deferred("_run")
@@ -39,7 +39,25 @@ func _run()->void:
 		var body:Sprite2D
 		var hubs:Array=[]
 		var size:Vector2
-		if k.begins_with("traffic-"):
+		if k.begins_with("police-"):
+			var model:Dictionary={}
+			for unit in Traffic.patrol_models():
+				if unit.id==k:model=unit
+			if model.is_empty():
+				quit(1)
+				return
+			var car:=Traffic.new()
+			car.patrol_model=model
+			root.add_child(car)
+			body=car.get_node("VehicleArtwork")
+			shape=car.get_node("VehicleCollider").shape
+			size=Catalog.display_size_px(model)
+			if trial:
+				body.texture=load(path)
+				body.region_rect=Rect2(Vector2.ZERO,body.texture.get_size())
+				body.scale=size/body.texture.get_size()
+			node=car
+		elif k.begins_with("traffic-"):
 			var slot:=int(k.right(2))
 			var art:=Traffic.appearance_for(slot)
 			print("CROP ",k," ",art.region," ",art.aspect)

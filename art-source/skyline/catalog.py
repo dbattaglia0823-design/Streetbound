@@ -91,7 +91,7 @@ def main(destination,media):
             show('Blender',extra(k+'-quarter'))
             if not a.get('runtime'):show('Top',extra(k+'-top'))
             for phase in ['original','candidate']:
-                for label,v in [('Godot','road'),('Collision','fit'),('Wet','rain')]:
+                for label,v in [('Godot','road'),('Collision','fit'),('Wet','rain'),('Parked','parked')]:
                     show(label+' · '+phase,extra(phase+'-'+k+'-'+v))
         elif a.get('receipt') or a.get('study'):
             if not a.get('runtime'):show('Study',extra(key))

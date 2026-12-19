@@ -137,9 +137,9 @@ def masks(out,key,flip):
     # The editable scene has already been saved. Render semantic channels using
     # the exact same evaluated geometry and framing, including transparent edges.
     for name,mat in M.items():
-        paint=name in ('Ceramic','Pearl','Pearl navy','Pearl blue','Velocity red','Rally gold','Taxi chrome')
+        paint=name in ('Interceptor','Ceramic','Pearl','Pearl navy','Pearl blue','Velocity red','Rally gold','Taxi chrome')
         glass=name in ('Smoke','Clear','Tint')
-        light=name in ('Lens','Lens amber','Scarlet','Red','Gold')
+        light=name in ('Blue beacon','Lens','Lens amber','Scarlet','Red','Gold')
         tree=mat.node_tree
         flat=tree.nodes.new('ShaderNodeEmission')
         flat.inputs[0].default_value=(float(paint),float(glass),float(light),1)
@@ -172,10 +172,10 @@ def build(out,key,fn):
                       ('quarter',(1,1.55,.94)),('aft',(-1,-1.4,.87))]:
         top=view=='top'
         scene.cycles.samples=32 if top else 14
-        frame(out,key+'-'+view,look,roll=pi if top and key.startswith('traffic-') else 0,
+        frame(out,key+'-'+view,look,roll=pi if top and (key.startswith('traffic-') or key=='police-crown-vic') else 0,
               size=704 if top else 352,save=top,margin=1.062 if top else 1.095)
 
-    masks(out,key,pi if key.startswith('traffic-') else 0)
+    masks(out,key,pi if (key.startswith('traffic-') or key=='police-crown-vic') else 0)
 
 if __name__=='__main__':
     params=sys.argv[sys.argv.index('--')+1:]
