@@ -11,8 +11,8 @@ rank,id,name,category,brand,grade,score,dealership_id,state,source,active,morrow
 10,traffic-02,Sedan,Traffic,,,,,Revise,art-source/skyline/fleet.py,0,4,assets/Vehicles/Traffic Vehicles/Sedan.png,Requires improvement,"Match the original windshield curve, rear seats and body highlights."
 11,traffic-07,Taxi,Traffic,,,,,Revise,art-source/skyline/fleet.py,0,3,assets/Vehicles/Traffic Vehicles/Taxi.png,Requires improvement,Fixed roof lettering. The sign disappears against the pale paint at traffic scale. Increase the contrast and restore the saturated yellow.
 12,traffic-05,Minivan,Traffic,,,,,Inspect,,0,1,assets/Vehicles/Traffic Vehicles/Minivan.png,Not started,
-13,traffic-08,Pickup Truck,Traffic,,,,,Revise,art-source/skyline/fleet.py,0,1,assets/Vehicles/Traffic Vehicles/Pickup Truck.png,Requires improvement,Recessed liner and raised arches now read in rain. Lamp bezels still sit proud at the leading corners and the rear panel lacks depth.
-14,project-1dbd22fc55b62062676b2b7c,Semi Truck Trailer,Props,,,,,Revise,art-source/skyline/haul.py,7,0,assets/Map Building Assets/Industrial Cargo/Semi-Truck Trailer.png,Requires improvement,"Restore the original dry van front wall, stronger bonded seams and tandem wheel visibility."
+13,traffic-08,Pickup Truck,Traffic,,,,,Revise,art-source/skyline/fleet.py,0,1,assets/Vehicles/Traffic Vehicles/Pickup Truck.png,Requires improvement,"Headlights recessed, tailgate latch and step fitted. Recover deep blue paint and sharper liner contrast."
+14,project-1dbd22fc55b62062676b2b7c,Semi Truck Trailer,Props,,,,,Revise,art-source/skyline/haul.py,7,0,assets/Map Building Assets/Industrial Cargo/Semi-Truck Trailer.png,Requires improvement,Dry van cap and bonded seams match. Tandem wheel detail and rail width still disappear at the dock.
 15,acura-tlx,Acura TLX,Playable,Acura,D,251,used,Revise,art-source/skyline/fleet.py,2,0,assets/Vehicles/Acura/TLX.png,Requires improvement,"Restore the deeper shield grille, dark roof perimeter and longer rear window."
 16,aston-martin-db11,Aston Martin DB11,Playable,Aston Martin,B,431,premium,Inspect,,2,0,assets/Vehicles/Aston Martin/DB11.png,Not started,
 17,aston-martin-dbx,Aston Martin DBX,Playable,Aston Martin,B,379,luxury,Inspect,,2,0,assets/Vehicles/Aston Martin/DBX.png,Not started,
@@ -113,7 +113,7 @@ rank,id,name,category,brand,grade,score,dealership_id,state,source,active,morrow
 112,chevrolet-corvette-c5,Chevrolet Corvette C5,Playable,Chevrolet,C,328,used,Inspect,,0,0,assets/Vehicles/Cheverolet/Chevrolet_Corvette_C5.png,Not started,
 113,chevrolet-corvette-c6,Chevrolet Corvette C6,Playable,Chevrolet,B,385,modern,Inspect,,0,0,assets/Vehicles/Cheverolet/Chevrolet_Corvette_C6.png,Not started,
 114,chevrolet-corvette-c7,Chevrolet Corvette C7,Playable,Chevrolet,B,392,modern,Inspect,,0,0,assets/Vehicles/Cheverolet/Chevrolet_Corvette_C7.png,Not started,
-115,chevrolet-corvette-c8,Chevrolet Corvette C8,Playable,Chevrolet,B,396,showroom,Revise,art-source/skyline/fleet.py,0,0,assets/Vehicles/Cheverolet/Chevrolet_Corvette_C8.png,Requires improvement,"Strengthen the boomerang lamps, hood crease and engine glazing. The upper body still looks too square."
+115,chevrolet-corvette-c8,Chevrolet Corvette C8,Playable,Chevrolet,B,396,showroom,Revise,art-source/skyline/fleet.py,0,0,assets/Vehicles/Cheverolet/Chevrolet_Corvette_C8.png,Requires improvement,Engine and intake runners are visible. The deck edge still needs more curvature and smaller rear corners.
 116,chevrolet-corvette-z06,Chevrolet Corvette Z06,Playable,Chevrolet,B,429,premium,Inspect,,0,0,assets/Vehicles/Cheverolet/Chevrolet_Corvette_Z06.png,Not started,
 117,chevrolet-corvette-zr1,Chevrolet Corvette ZR1,Playable,Chevrolet,S,638,premium,Inspect,,0,0,assets/Vehicles/Cheverolet/ZR1.png,Not started,
 118,chevrolet-corvette-zr1x,Chevrolet Corvette ZR1X,Playable,Chevrolet,S,615,luxury,Inspect,,0,0,assets/Vehicles/Cheverolet/ZR1X.png,Not started,
@@ -269,142 +269,141 @@ rank,id,name,category,brand,grade,score,dealership_id,state,source,active,morrow
 268,police-suburban,Police Suburban,Police,,,,,Inspect,,0,0,assets/Vehicles/Police/Police Suburban.png,Not started,
 269,project-8e2dd927a1eed85fc55fdd82,Gas Pump,Props,,,,,Revise,art-source/environment/skyline.py,4,0,assets/Map Building Assets/Buildings/Gas Stations/GasPump.png,Requires improvement,"Check silhouette, material detail and in-game fit against original"
 270,project-e879e83d56dfe49c5495a6f4,Apartment2,Buildings,,,,,Revise,art-source/environment/streetfront.py,3,2,assets/Map Building Assets/Buildings/City Buildings/Apartment2.png,Requires improvement,"Check silhouette, material detail and in-game fit against original"
-271,project-23234b9dee1dc50f5750f4e9,Pallets,Props,,,,,Revise,art-source/skyline/haul.py,3,0,assets/Map Building Assets/Industrial Cargo/Pallets.png,Requires improvement,"Increase grain contrast, uneven wear, slat spacing and shadow depth."
-272,project-f726476b87e9a543cb493f16,Bush4,Nature,,,,,Inspect,,3,0,assets/Map Building Assets/Nature/Bush4.png,Not started,
-273,project-7267577d30a0b16265c42ef8,Farm House1,Buildings,,,,,Inspect,,0,51,assets/Map Building Assets/Buildings/Farm/FarmHouse1.png,Not started,
-274,project-b24f3f13d1aec267f0e13947,Office2,Buildings,,,,,Inspect,,2,9,assets/Map Building Assets/Buildings/City Buildings/Office2.png,Not started,
-275,project-8e5a6a4004cf72abd0efeffe,Farm House2,Buildings,,,,,Inspect,,0,44,assets/Map Building Assets/Buildings/Farm/FarmHouse2.png,Not started,
-276,project-1dca3796aa905fa3c6ef14db,Office1,Buildings,,,,,Inspect,,2,2,assets/Map Building Assets/Buildings/City Buildings/Office1.png,Not started,
-277,draw:stunt_ramp,stunt_ramp,Procedural,,,,,Inspect,,2,0,,Not started,Capture native draw function and footprint
-278,project-35a274ddfeab21815046262a,Bush2,Nature,,,,,Inspect,,2,0,assets/Map Building Assets/Nature/Bush2.png,Not started,
-279,project-3cc4b447389f0e18b4180bcf,City House2,Buildings,,,,,Revise,art-source/environment/streetfront.py,2,0,assets/Map Building Assets/Buildings/City Buildings/CityHouse2.png,Requires improvement,"Check silhouette, material detail and in-game fit against original"
-280,project-c08f0eb9115142003af8f574,Forklift,Props,,,,,Revise,art-source/environment/skyline.py,2,0,assets/Map Building Assets/Industrial Cargo/Forklift.png,Requires improvement,"Check silhouette, material detail and in-game fit against original"
-281,project-c6536da60d0fe91e01e2333e,Silo1,Buildings,,,,,Inspect,,2,0,assets/Map Building Assets/Buildings/Farm/Silo1.png,Not started,
-282,project-c7652a2f31c1078ac4455095,City House1,Buildings,,,,,Revise,art-source/environment/streetfront.py,2,0,assets/Map Building Assets/Buildings/City Buildings/CityHouse1.png,Requires improvement,"Check silhouette, material detail and in-game fit against original"
-283,project-cb776379df1cd1cfbc447b11,Grandstand3,Infrastructure,,,,,Inspect,,2,0,assets/Map Building Assets/Racing/Grandstand3.png,Not started,
-284,project-dd9649230196918e395e27ff,Hotel,Buildings,,,,,Revise,art-source/environment/skyline.py,2,0,assets/Map Building Assets/Buildings/City Buildings/Hotel.png,Requires improvement,"Check silhouette, material detail and in-game fit against original"
-285,project-299d0c322a153c3d5eb06113,Connected Building3,Buildings,,,,,Revise,art-source/environment/streetfront.py,0,35,assets/Map Building Assets/Buildings/City Buildings/ConnectedBuilding3.png,Requires improvement,"Check silhouette, material detail and in-game fit against original"
-286,project-bc1f2fe44b4a464d1f45f0ac,Connected Building4,Buildings,,,,,Revise,art-source/environment/streetfront.py,0,32,assets/Map Building Assets/Buildings/City Buildings/ConnectedBuilding4.png,Requires improvement,"Check silhouette, material detail and in-game fit against original"
-287,project-79bb24aab4d08b05211db53d,Office3,Buildings,,,,,Inspect,,1,10,assets/Map Building Assets/Buildings/City Buildings/Office3.png,Not started,
-288,project-420c79b8b89a3f67bfd62eef,Barn1,Buildings,,,,,Inspect,,1,8,assets/Map Building Assets/Buildings/Farm/Barn1.png,Not started,
-289,project-4aeeb3a06cacca7904bb2446,Connected Building5,Buildings,,,,,Revise,art-source/environment/streetfront.py,0,27,assets/Map Building Assets/Buildings/City Buildings/ConnectedBuilding5.png,Requires improvement,"Check silhouette, material detail and in-game fit against original"
-290,project-f0f3cb6064607fb8f9afe3d0,Connected Building2,Buildings,,,,,Revise,art-source/environment/streetfront.py,0,27,assets/Map Building Assets/Buildings/City Buildings/ConnectedBuilding2.png,Requires improvement,"Check silhouette, material detail and in-game fit against original"
-291,project-8d9ecc9e5985ea8a3314d620,Corner Shop,Buildings,,,,,Revise,art-source/environment/streetfront.py,0,26,assets/Map Building Assets/Buildings/City Buildings/CornerShop.png,Requires improvement,"Check silhouette, material detail and in-game fit against original"
-292,project-c534bb126f07b743d0bb9a08,Service Garage,Buildings,,,,,Inspect,,1,5,assets/Map Building Assets/Buildings/Garages/Service Garage.png,Not started,
-293,project-e50218cf23217f3ad42f69c3,Warehouse,Buildings,,,,,Inspect,,1,5,assets/Map Building Assets/Buildings/City Buildings/Warehouse.png,Not started,
-294,project-2d3bb85385eeeeedfb36ebe0,Diner,Buildings,,,,,Inspect,,1,1,assets/Map Building Assets/Buildings/City Buildings/Diner.png,Not started,
-295,project-1565928c28610f93378b343d,08 exotic dealership,Buildings,,,,,Inspect,,1,0,assets/Map Building Assets/Buildings/Dealerships/08_exotic_dealership.png,Not started,
-296,project-227a9120fc3e6f27480ffe33,Racing Paddock,Infrastructure,,,,,Inspect,,1,0,assets/Map Building Assets/Racing/RacingPaddock.png,Not started,
-297,project-29fdaec32289a63c54ab8c08,Silo2,Buildings,,,,,Inspect,,1,0,assets/Map Building Assets/Buildings/Farm/Silo2.png,Not started,
-298,project-41336039344f05ddc9aa625c,Bank2,Buildings,,,,,Inspect,,1,0,assets/Map Building Assets/Robbery Buildings/Banks/Bank2.png,Not started,
-299,project-537a13932c775de2983e0ff8,Jewelry Store5,Buildings,,,,,Inspect,,1,0,assets/Map Building Assets/Robbery Buildings/Jewelry store/Jewelry Store5.png,Not started,
-300,project-56072e6b542945c1ac2993c6,Boulder,Nature,,,,,Inspect,,1,0,assets/Map Building Assets/Nature/Boulder.png,Not started,
-301,project-58e7e4778921d342c3ce3a7b,Dumpster,Props,,,,,Revise,art-source/environment/skyline.py,1,0,assets/Map Building Assets/Industrial Cargo/Dumpster.png,Requires improvement,"Check silhouette, material detail and in-game fit against original"
-302,project-62c53b115d7aae07b38b9ef7,Skyscraper3,Buildings,,,,,Inspect,,1,0,assets/Map Building Assets/Buildings/Skyscraper/Skyscraper3.png,Not started,
-303,project-66949a3a0c89f033239580a1,Bank6,Buildings,,,,,Inspect,,1,0,assets/Map Building Assets/Robbery Buildings/Banks/Bank6.png,Not started,
-304,project-757c88c2a5b036f45ef4b028,09 offroad dealership service,Infrastructure,,,,,Inspect,,1,0,assets/Map Building Assets/Buildings/Dealerships/09_offroad_dealership_service.png,Not started,
-305,project-77b6ff575d6bfab7000c2211,Pawn Shop3,Buildings,,,,,Inspect,,1,0,assets/Map Building Assets/Robbery Buildings/Pawn Shops/PawnShop3.png,Not started,
-306,project-93a5bc793b03f66121d48c6c,Jewelry Store3,Buildings,,,,,Inspect,,1,0,assets/Map Building Assets/Robbery Buildings/Jewelry store/Jewelry Store3.png,Not started,
-307,project-9b30b8bb2936a0f3cacf5b45,Garage3,Buildings,,,,,Inspect,,1,0,assets/Map Building Assets/Buildings/Garages/Garage3.png,Not started,
-308,project-a7d14d977847ffdbbb2573d5,04 modern dealership,Buildings,,,,,Inspect,,1,0,assets/Map Building Assets/Buildings/Dealerships/04_modern_dealership.png,Not started,
-309,project-aa0cf75a139b0fa4fa37f8f2,Race Start Lights,Infrastructure,,,,,Inspect,,1,0,assets/Map Building Assets/Racing/RaceStartLights.png,Not started,
-310,project-adbbf421d9bfb42ac688b04e,Convenience5,Buildings,,,,,Inspect,,1,0,assets/Map Building Assets/Robbery Buildings/Convenience Stores/Convenience5.png,Not started,
-311,project-b1e706297f012bf1cfd6e39c,Grand Stand2,Infrastructure,,,,,Inspect,,1,0,assets/Map Building Assets/Racing/GrandStand2.png,Not started,
-312,project-b51479409e494684e2a5a97c,Wrapped Boxes,Props,,,,,Revise,art-source/environment/skyline.py,1,0,assets/Map Building Assets/Industrial Cargo/WrappedBoxes.png,Requires improvement,"Check silhouette, material detail and in-game fit against original"
-313,project-c2fde2d86384be4f1b675068,Jewelry Store1,Buildings,,,,,Inspect,,1,0,assets/Map Building Assets/Robbery Buildings/Jewelry store/Jewelry Store1.png,Not started,
-314,project-c7a13da05269becf4b20f0d9,Grand Stand1,Infrastructure,,,,,Inspect,,1,0,assets/Map Building Assets/Racing/GrandStand1.png,Not started,
-315,project-d879c6ed7d31d383483591e3,03 used car dealership,Buildings,,,,,Inspect,,1,0,assets/Map Building Assets/Buildings/Dealerships/03_used_car_dealership.png,Not started,
-316,project-dc82fc22475dde82eabc2d1a,Pawn Shop5,Buildings,,,,,Inspect,,1,0,assets/Map Building Assets/Robbery Buildings/Pawn Shops/PawnShop5.png,Not started,
-317,project-fdc419b82ef8b9ba94df9476,Drag Light Tree,Infrastructure,,,,,Inspect,,1,0,assets/Map Building Assets/Racing/DragLightTree.png,Not started,
-318,project-78c0492ebcc4411655ac10c2,Connected Building1,Buildings,,,,,Revise,art-source/environment/streetfront.py,0,18,assets/Map Building Assets/Buildings/City Buildings/ConnectedBuilding1.png,Requires improvement,"Check silhouette, material detail and in-game fit against original"
-319,project-3dfcf13a7c80d19212576d7a,Barn2,Buildings,,,,,Inspect,,0,8,assets/Map Building Assets/Buildings/Farm/Barn2.png,Not started,
-320,project-d2fc28369b569b27c5910e7f,Skyscraper2,Buildings,,,,,Inspect,,0,6,assets/Map Building Assets/Buildings/Skyscraper/Skyscraper2.png,Not started,
-321,draw:dock,dock,Procedural,,,,,Inspect,,0,5,,Not started,Capture native draw function and footprint
-322,project-43fd48c490a48321de2cd320,Large Office,Buildings,,,,,Inspect,,0,5,assets/Map Building Assets/Buildings/City Buildings/Large Office.png,Not started,
-323,draw:grandstand,grandstand,Procedural,,,,,Inspect,,0,3,,Not started,Capture native draw function and footprint
-324,project-dc0fc1c15006f3cfe3c1324c,Skyscraper,Buildings,,,,,Inspect,,0,3,assets/Map Building Assets/Buildings/Skyscraper/Skyscraper.png,Not started,
-325,draw:player_garage,player_garage,Procedural,,,,,Inspect,,0,1,,Not started,Capture native draw function and footprint
-326,draw:barrier,barrier,Procedural,,,,,Inspect,,0,0,,Not started,Capture native draw function and footprint
-327,draw:bush,bush,Procedural,,,,,Inspect,,0,0,,Not started,Capture native draw function and footprint
-328,draw:drag_scoreboard,drag_scoreboard,Procedural,,,,,Inspect,,0,0,,Not started,Capture native draw function and footprint
-329,draw:drag_tree,drag_tree,Procedural,,,,,Inspect,,0,0,,Not started,Capture native draw function and footprint
-330,draw:sign,sign,Procedural,,,,,Inspect,,0,0,,Not started,Capture native draw function and footprint
-331,project-018e858b4271d367ed1f5929,Jewelry Store4,Buildings,,,,,Inspect,,0,0,assets/Map Building Assets/Robbery Buildings/Jewelry store/Jewelry Store4.png,Not started,
-332,project-03cf238712b662fa33c0eab8,Meridian Motors,Buildings,,,,,Revise,art-source/environment/build.py,0,0,assets/Map Building Assets/Buildings/Breakwater/Meridian Motors.webp,Requires improvement,Earlier integration needs full visual recheck
-333,project-0efcabc2d7b02ec5030f5e9e,Grey Pole,Buildings,,,,,Inspect,,0,0,assets/Map Building Assets/Misc/GreyPole.png,Not started,
-334,project-17a23ed57fc86dc77475d64e,Poured Concrete Barrier,Infrastructure,,,,,Revise,art-source/environment/build.py,0,0,assets/Map Building Assets/Infrastructure/Breakwater/Poured Concrete Barrier.webp,Requires improvement,Earlier integration needs full visual recheck
-335,project-193fea446573d4a8e02230d3,Signal Diner,Buildings,,,,,Revise,art-source/environment/build.py,0,0,assets/Map Building Assets/Buildings/Breakwater/Signal Diner.webp,Requires improvement,Earlier integration needs full visual recheck
-336,project-19c18db62d4663135687390a,House10,Buildings,,,,,Inspect,,0,0,assets/Map Building Assets/Buildings/Rural Building-Houses/House10.png,Not started,
-337,project-1c63c6ab417f489b9c6f02b9,Garage7,Buildings,,,,,Inspect,,0,0,assets/Map Building Assets/Buildings/Garages/Garage7.png,Not started,
-338,project-1f1e3e0197fa0a3136fec788,Convenience3,Buildings,,,,,Inspect,,0,0,assets/Map Building Assets/Robbery Buildings/Convenience Stores/Convenience3.png,Not started,
-339,project-1fa0f2b7b6dd877b3ec77c3d,Convenience1,Buildings,,,,,Inspect,,0,0,assets/Map Building Assets/Robbery Buildings/Convenience Stores/Convenience1.png,Not started,
-340,project-1ffc243dbab4014d72c6de28,House12,Buildings,,,,,Inspect,,0,0,assets/Map Building Assets/Buildings/Rural Building-Houses/House12.png,Not started,
-341,project-2371762ddde62d2cf996b254,Palm Tree,Nature,,,,,Inspect,,0,0,assets/Map Building Assets/Nature/PalmTree.png,Not started,
-342,project-2409ef7cec0ccc4aeac4bee3,House16,Buildings,,,,,Inspect,,0,0,assets/Map Building Assets/Buildings/Rural Building-Houses/House16.png,Not started,
-343,project-2603344d68e81cd06cfa9789,Garage4,Buildings,,,,,Inspect,,0,0,assets/Map Building Assets/Buildings/Garages/Garage4.png,Not started,
-344,project-297a90b3cd15a2cc4025709d,Armco Rail,Infrastructure,,,,,Revise,art-source/environment/build.py,0,0,assets/Map Building Assets/Infrastructure/Breakwater/Armco Rail.webp,Requires improvement,Earlier integration needs full visual recheck
-345,project-32b2559ec25e0a96d204c6aa,Garage9,Buildings,,,,,Inspect,,0,0,assets/Map Building Assets/Buildings/Garages/Garage9.png,Not started,
-346,project-3441d482c110428076291b33,Bank5,Buildings,,,,,Inspect,,0,0,assets/Map Building Assets/Robbery Buildings/Banks/Bank5.png,Not started,
-347,project-36672cb0290f15c98858d999,Pallet Jack,Props,,,,,Revise,art-source/environment/skyline.py,0,0,assets/Map Building Assets/Industrial Cargo/PalletJack.png,Requires improvement,"Check silhouette, material detail and in-game fit against original"
-348,project-385747ff8ad529985a110d11,House13,Buildings,,,,,Inspect,,0,0,assets/Map Building Assets/Buildings/Rural Building-Houses/House13.png,Not started,
-349,project-39bb7ee8a8a8b36774a3c98f,Bank4,Buildings,,,,,Inspect,,0,0,assets/Map Building Assets/Robbery Buildings/Banks/Bank4.png,Not started,
-350,project-3a898917ffd8bb8e88ab83e0,Pedestrian Signal,Infrastructure,,,,,Revise,art-source/environment/build.py,0,0,assets/Map Building Assets/Infrastructure/Breakwater/Pedestrian Signal.webp,Requires improvement,Earlier integration needs full visual recheck
-351,project-4068a3d6d0724555250f61ee,Garage6,Buildings,,,,,Inspect,,0,0,assets/Map Building Assets/Buildings/Garages/Garage6.png,Not started,
-352,project-412696c26d59e58f0863de6b,Garage5,Buildings,,,,,Inspect,,0,0,assets/Map Building Assets/Buildings/Garages/Garage5.png,Not started,
-353,project-42f01eeb6bb9b91e11f3f807,Beacon Fuel,Buildings,,,,,Revise,art-source/environment/build.py,0,0,assets/Map Building Assets/Buildings/Breakwater/Beacon Fuel.webp,Requires improvement,Earlier integration needs full visual recheck
-354,project-439c660b6fb7a910c630eb4d,House8,Buildings,,,,,Inspect,,0,0,assets/Map Building Assets/Buildings/Rural Building-Houses/House8.png,Not started,
-355,project-47f6adbf23f098384085798a,01 junk car dealership,Buildings,,,,,Inspect,,0,0,assets/Map Building Assets/Buildings/Dealerships/01_junk_car_dealership.png,Not started,
-356,project-4931aa57d23efd73de1eaae0,House15,Buildings,,,,,Inspect,,0,0,assets/Map Building Assets/Buildings/Rural Building-Houses/House15.png,Not started,
-357,project-519c55123d17b91234fa06a8,Wooden Crates,Props,,,,,Revise,art-source/environment/skyline.py,0,0,assets/Map Building Assets/Industrial Cargo/WoodenCrates.png,Requires improvement,"Check silhouette, material detail and in-game fit against original"
-358,project-5b5be257ed8d52be1f318d9f,Convenience2,Buildings,,,,,Inspect,,0,0,assets/Map Building Assets/Robbery Buildings/Convenience Stores/Convenience2.png,Not started,
-359,project-60950febc45967e782370ff1,05 modern showroom dealership,Buildings,,,,,Inspect,,0,0,assets/Map Building Assets/Buildings/Dealerships/05_modern_showroom_dealership.png,Not started,
-360,project-65092a639687cc4daec0dc70,House14,Buildings,,,,,Inspect,,0,0,assets/Map Building Assets/Buildings/Rural Building-Houses/House14.png,Not started,
-361,project-6666f01bc4c496c90627fc15,House11,Buildings,,,,,Inspect,,0,0,assets/Map Building Assets/Buildings/Rural Building-Houses/House11.png,Not started,
-362,project-6e4365769f922dd1e88e55a6,10 offroad dealership showroom,Infrastructure,,,,,Inspect,,0,0,assets/Map Building Assets/Buildings/Dealerships/10_offroad_dealership_showroom.png,Not started,
-363,project-726df0d1d8695161ade6752c,Wire Spool,Props,,,,,Revise,art-source/environment/skyline.py,0,0,assets/Map Building Assets/Industrial Cargo/WireSpool.png,Requires improvement,"Check silhouette, material detail and in-game fit against original"
-364,project-736291748639046afd16b2ec,Skyscraper1,Buildings,,,,,Inspect,,0,0,assets/Map Building Assets/Buildings/Skyscraper/Skyscraper1.png,Not started,
-365,project-763b1263d4e4da74134a670f,Glasshouse Exchange,Buildings,,,,,Revise,art-source/environment/build.py,0,0,assets/Map Building Assets/Buildings/Breakwater/Glasshouse Exchange.webp,Requires improvement,Earlier integration needs full visual recheck
-366,project-76ade6b874341dfa4f2a4319,House4,Buildings,,,,,Inspect,,0,0,assets/Map Building Assets/Buildings/Rural Building-Houses/House4.png,Not started,
-367,project-778adaa1a10ada1da63a7cc5,Quay Parkade,Buildings,,,,,Revise,art-source/environment/build.py,0,0,assets/Map Building Assets/Buildings/Breakwater/Quay Parkade.webp,Requires improvement,Earlier integration needs full visual recheck
-368,project-7a44046c550b8ac8ac5c42f9,House5,Buildings,,,,,Inspect,,0,0,assets/Map Building Assets/Buildings/Rural Building-Houses/House5.png,Not started,
-369,project-83464bb340d743cb2c3719a3,Quay Lamp,Infrastructure,,,,,Revise,art-source/environment/build.py,0,0,assets/Map Building Assets/Infrastructure/Breakwater/Quay Lamp.webp,Requires improvement,Earlier integration needs full visual recheck
-370,project-8d835ce509a0a1febfb71557,Bush1,Nature,,,,,Inspect,,0,0,assets/Map Building Assets/Nature/Bush1.png,Not started,
-371,project-8e53c199de9624f49d6f46e6,Garage1,Buildings,,,,,Revise,art-source/environment/skyline.py,0,0,assets/Map Building Assets/Buildings/Garages/Garage1.png,Requires improvement,"Check silhouette, material detail and in-game fit against original"
-372,project-9330c837c1990982dfe20f23,Slatted Bench,Infrastructure,,,,,Revise,art-source/environment/build.py,0,0,assets/Map Building Assets/Infrastructure/Breakwater/Slatted Bench.webp,Requires improvement,Earlier integration needs full visual recheck
-373,project-96942292d0746d45414b08f9,House9,Buildings,,,,,Inspect,,0,0,assets/Map Building Assets/Buildings/Rural Building-Houses/House9.png,Not started,
-374,project-9a89d2ebcadaf83005bc2164,Pawn Shop2,Buildings,,,,,Inspect,,0,0,assets/Map Building Assets/Robbery Buildings/Pawn Shops/PawnShop2.png,Not started,
-375,project-9dc84778ed4cc0986e27377d,Switchback Garage,Buildings,,,,,Revise,art-source/environment/build.py,0,0,assets/Map Building Assets/Buildings/Breakwater/Switchback Garage.webp,Requires improvement,Earlier integration needs full visual recheck
-376,project-9e94a60de4b1a67376bcb1ae,Bush3,Nature,,,,,Inspect,,0,0,assets/Map Building Assets/Nature/Bush3.png,Not started,
-377,project-a313e5b282beb9a1ff2f3a30,Refrigerated Trailer,Props,,,,,Revise,art-source/environment/build.py,0,0,assets/Map Building Assets/Industrial/Breakwater/Refrigerated Trailer.webp,Requires improvement,Earlier integration needs full visual recheck
-378,project-a49d284e9685d4a228c8b7c3,Pawn Shop1,Buildings,,,,,Inspect,,0,0,assets/Map Building Assets/Robbery Buildings/Pawn Shops/PawnShop1.png,Not started,
-379,project-a74f9b9715424760175e7a81,Freight Container,Props,,,,,Revise,art-source/environment/build.py,0,0,assets/Map Building Assets/Industrial/Breakwater/Freight Container.webp,Requires improvement,Earlier integration needs full visual recheck
-380,project-bb6141a56d119bc7998ceedc,Mariner Casino,Buildings,,,,,Revise,art-source/environment/build.py,0,0,assets/Map Building Assets/Buildings/Breakwater/Mariner Casino.webp,Requires improvement,Earlier integration needs full visual recheck
-381,project-bcc430950ac0a30287ffcbbc,Bank3,Buildings,,,,,Inspect,,0,0,assets/Map Building Assets/Robbery Buildings/Banks/Bank3.png,Not started,
-382,project-be7e9ed5794dfb051300fc0c,Quay House,Buildings,,,,,Revise,art-source/environment/build.py,0,0,assets/Map Building Assets/Buildings/Breakwater/Quay House.webp,Requires improvement,Earlier integration needs full visual recheck
-383,project-c1f8c8fffd21986950bad6ae,Garage8,Buildings,,,,,Inspect,,0,0,assets/Map Building Assets/Buildings/Garages/Garage8.png,Not started,
-384,project-c28ee5472daf2fca88b8298b,Garage10,Buildings,,,,,Inspect,,0,0,assets/Map Building Assets/Buildings/Garages/Garage10.png,Not started,
-385,project-c2e53a0a0953d8df77a98f42,02 budget used car dealership,Buildings,,,,,Inspect,,0,0,assets/Map Building Assets/Buildings/Dealerships/02_budget_used_car_dealership.png,Not started,
-386,project-c75fb0f520cd49b55bdf74c7,06 premium dealership,Buildings,,,,,Inspect,,0,0,assets/Map Building Assets/Buildings/Dealerships/06_premium_dealership.png,Not started,
-387,project-c78795063ccbb96cba8ab726,Bank1,Buildings,,,,,Inspect,,0,0,assets/Map Building Assets/Robbery Buildings/Banks/Bank1.png,Not started,
-388,project-c814587fe1d95ab605d65895,House6,Buildings,,,,,Inspect,,0,0,assets/Map Building Assets/Buildings/Rural Building-Houses/House6.png,Not started,
-389,project-cb9858b1ae168147b53ad93a,Foundry Works,Buildings,,,,,Revise,art-source/environment/build.py,0,0,assets/Map Building Assets/Buildings/Breakwater/Foundry Works.webp,Requires improvement,Earlier integration needs full visual recheck
-390,project-d22d667f447378bafa28234d,Rivermark Gas Station,Buildings,,,,,Inspect,,0,0,assets/Map Building Assets/Buildings/Gas Stations/Rivermark Gas Station.png,Not started,
-391,project-d5de98791794e29985fe853a,Saltbush,Nature,,,,,Revise,art-source/environment/build.py,0,0,assets/Map Building Assets/Nature/Breakwater/Saltbush.webp,Requires improvement,Earlier integration needs full visual recheck
-392,project-d93e24e93254090368c82026,Greenway Fuel,Buildings,,,,,Inspect,,0,0,assets/Map Building Assets/Buildings/Gas Stations/Greenway Fuel.png,Not started,
-393,project-dd3ce62fbe642bbab497cfb7,Pier Nine Cinema,Buildings,,,,,Revise,art-source/environment/build.py,0,0,assets/Map Building Assets/Buildings/Breakwater/Pier Nine Cinema.webp,Requires improvement,Earlier integration needs full visual recheck
-394,project-dea260cadbd666a9f9ecf013,Northline Market,Buildings,,,,,Revise,art-source/environment/build.py,0,0,assets/Map Building Assets/Buildings/Breakwater/Northline Market.webp,Requires improvement,Earlier integration needs full visual recheck
-395,project-def267fee204de2b34e9033b,Convenience4,Buildings,,,,,Inspect,,0,0,assets/Map Building Assets/Robbery Buildings/Convenience Stores/Convenience4.png,Not started,
-396,project-df3485d62a13742141f10a89,Yellow Pole,Buildings,,,,,Inspect,,0,0,assets/Map Building Assets/Misc/YellowPole.png,Not started,
-397,project-e52d6801e36ce92096c27338,Garage2,Buildings,,,,,Inspect,,0,0,assets/Map Building Assets/Buildings/Garages/Garage2.png,Not started,
-398,project-eb6f3908e8f9dbd627df8900,House7,Buildings,,,,,Inspect,,0,0,assets/Map Building Assets/Buildings/Rural Building-Houses/House7.png,Not started,
-399,project-ec744705e580406d92fb4e88,Skyscraper4,Buildings,,,,,Inspect,,0,0,assets/Map Building Assets/Buildings/Skyscraper/Skyscraper4.png,Not started,
-400,project-f098704f32d265213fb017e6,Crown and Chip Casino,Buildings,,,,,Revise,art-source/casino/build_casino.py,0,0,assets/Map Building Assets/Buildings/City Buildings/Crown and Chip Casino.webp,Requires improvement,Earlier integration needs full visual recheck
-401,project-f34c4afbdf253f892485a7cc,Pawn Shop4,Buildings,,,,,Inspect,,0,0,assets/Map Building Assets/Robbery Buildings/Pawn Shops/PawnShop4.png,Not started,
-402,project-f4010946157b60d8f0217eb5,Jewelry Store2,Buildings,,,,,Inspect,,0,0,assets/Map Building Assets/Robbery Buildings/Jewelry store/Jewelry Store2.png,Not started,
-403,project-f4a3a409d8050b299d9c4dd5,07 luxury dealership,Buildings,,,,,Inspect,,0,0,assets/Map Building Assets/Buildings/Dealerships/07_luxury_dealership.png,Not started,
-404,project-f4b0d60c15a6699351bff177,Barrels,Props,,,,,Revise,art-source/environment/skyline.py,0,0,assets/Map Building Assets/Industrial Cargo/Barrels.png,Requires improvement,"Check silhouette, material detail and in-game fit against original"
-405,project-fe703619302cc9dfafca83a6,Ribbed Steel Fence,Infrastructure,,,,,Revise,art-source/environment/build.py,0,0,assets/Map Building Assets/Infrastructure/Breakwater/Ribbed Steel Fence.webp,Requires improvement,Earlier integration needs full visual recheck
-406,res://assets/ToolkitArt/warehouse_01.png,warehouse_01,Buildings,,,,,Inspect,,0,0,assets/ToolkitArt/warehouse_01.png,Not started,
+271,project-f726476b87e9a543cb493f16,Bush4,Nature,,,,,Revise,art-source/skyline/hedges.py,3,0,assets/Map Building Assets/Nature/Bush4.png,Requires improvement,"Recheck leaf shadows, crown saturation and outer silhouette. First foliage pass too pale."
+272,project-7267577d30a0b16265c42ef8,Farm House1,Buildings,,,,,Inspect,,0,51,assets/Map Building Assets/Buildings/Farm/FarmHouse1.png,Not started,
+273,project-b24f3f13d1aec267f0e13947,Office2,Buildings,,,,,Inspect,,2,9,assets/Map Building Assets/Buildings/City Buildings/Office2.png,Not started,
+274,project-8e5a6a4004cf72abd0efeffe,Farm House2,Buildings,,,,,Inspect,,0,44,assets/Map Building Assets/Buildings/Farm/FarmHouse2.png,Not started,
+275,project-1dca3796aa905fa3c6ef14db,Office1,Buildings,,,,,Inspect,,2,2,assets/Map Building Assets/Buildings/City Buildings/Office1.png,Not started,
+276,draw:stunt_ramp,stunt_ramp,Procedural,,,,,Inspect,,2,0,,Not started,Capture native draw function and footprint
+277,project-35a274ddfeab21815046262a,Bush2,Nature,,,,,Revise,art-source/skyline/hedges.py,2,0,assets/Map Building Assets/Nature/Bush2.png,Requires improvement,"Recheck leaf shadows, crown saturation and outer silhouette. First foliage pass too pale."
+278,project-3cc4b447389f0e18b4180bcf,City House2,Buildings,,,,,Revise,art-source/environment/streetfront.py,2,0,assets/Map Building Assets/Buildings/City Buildings/CityHouse2.png,Requires improvement,"Check silhouette, material detail and in-game fit against original"
+279,project-c08f0eb9115142003af8f574,Forklift,Props,,,,,Revise,art-source/environment/skyline.py,2,0,assets/Map Building Assets/Industrial Cargo/Forklift.png,Requires improvement,"Check silhouette, material detail and in-game fit against original"
+280,project-c6536da60d0fe91e01e2333e,Silo1,Buildings,,,,,Inspect,,2,0,assets/Map Building Assets/Buildings/Farm/Silo1.png,Not started,
+281,project-c7652a2f31c1078ac4455095,City House1,Buildings,,,,,Revise,art-source/environment/streetfront.py,2,0,assets/Map Building Assets/Buildings/City Buildings/CityHouse1.png,Requires improvement,"Check silhouette, material detail and in-game fit against original"
+282,project-cb776379df1cd1cfbc447b11,Grandstand3,Infrastructure,,,,,Inspect,,2,0,assets/Map Building Assets/Racing/Grandstand3.png,Not started,
+283,project-dd9649230196918e395e27ff,Hotel,Buildings,,,,,Revise,art-source/environment/skyline.py,2,0,assets/Map Building Assets/Buildings/City Buildings/Hotel.png,Requires improvement,"Check silhouette, material detail and in-game fit against original"
+284,project-299d0c322a153c3d5eb06113,Connected Building3,Buildings,,,,,Revise,art-source/environment/streetfront.py,0,35,assets/Map Building Assets/Buildings/City Buildings/ConnectedBuilding3.png,Requires improvement,"Check silhouette, material detail and in-game fit against original"
+285,project-bc1f2fe44b4a464d1f45f0ac,Connected Building4,Buildings,,,,,Revise,art-source/environment/streetfront.py,0,32,assets/Map Building Assets/Buildings/City Buildings/ConnectedBuilding4.png,Requires improvement,"Check silhouette, material detail and in-game fit against original"
+286,project-79bb24aab4d08b05211db53d,Office3,Buildings,,,,,Inspect,,1,10,assets/Map Building Assets/Buildings/City Buildings/Office3.png,Not started,
+287,project-420c79b8b89a3f67bfd62eef,Barn1,Buildings,,,,,Inspect,,1,8,assets/Map Building Assets/Buildings/Farm/Barn1.png,Not started,
+288,project-4aeeb3a06cacca7904bb2446,Connected Building5,Buildings,,,,,Revise,art-source/environment/streetfront.py,0,27,assets/Map Building Assets/Buildings/City Buildings/ConnectedBuilding5.png,Requires improvement,"Check silhouette, material detail and in-game fit against original"
+289,project-f0f3cb6064607fb8f9afe3d0,Connected Building2,Buildings,,,,,Revise,art-source/environment/streetfront.py,0,27,assets/Map Building Assets/Buildings/City Buildings/ConnectedBuilding2.png,Requires improvement,"Check silhouette, material detail and in-game fit against original"
+290,project-8d9ecc9e5985ea8a3314d620,Corner Shop,Buildings,,,,,Revise,art-source/environment/streetfront.py,0,26,assets/Map Building Assets/Buildings/City Buildings/CornerShop.png,Requires improvement,"Check silhouette, material detail and in-game fit against original"
+291,project-c534bb126f07b743d0bb9a08,Service Garage,Buildings,,,,,Inspect,,1,5,assets/Map Building Assets/Buildings/Garages/Service Garage.png,Not started,
+292,project-e50218cf23217f3ad42f69c3,Warehouse,Buildings,,,,,Inspect,,1,5,assets/Map Building Assets/Buildings/City Buildings/Warehouse.png,Not started,
+293,project-2d3bb85385eeeeedfb36ebe0,Diner,Buildings,,,,,Inspect,,1,1,assets/Map Building Assets/Buildings/City Buildings/Diner.png,Not started,
+294,project-1565928c28610f93378b343d,08 exotic dealership,Buildings,,,,,Inspect,,1,0,assets/Map Building Assets/Buildings/Dealerships/08_exotic_dealership.png,Not started,
+295,project-227a9120fc3e6f27480ffe33,Racing Paddock,Infrastructure,,,,,Inspect,,1,0,assets/Map Building Assets/Racing/RacingPaddock.png,Not started,
+296,project-29fdaec32289a63c54ab8c08,Silo2,Buildings,,,,,Inspect,,1,0,assets/Map Building Assets/Buildings/Farm/Silo2.png,Not started,
+297,project-41336039344f05ddc9aa625c,Bank2,Buildings,,,,,Inspect,,1,0,assets/Map Building Assets/Robbery Buildings/Banks/Bank2.png,Not started,
+298,project-537a13932c775de2983e0ff8,Jewelry Store5,Buildings,,,,,Inspect,,1,0,assets/Map Building Assets/Robbery Buildings/Jewelry store/Jewelry Store5.png,Not started,
+299,project-56072e6b542945c1ac2993c6,Boulder,Nature,,,,,Inspect,,1,0,assets/Map Building Assets/Nature/Boulder.png,Not started,
+300,project-58e7e4778921d342c3ce3a7b,Dumpster,Props,,,,,Revise,art-source/environment/skyline.py,1,0,assets/Map Building Assets/Industrial Cargo/Dumpster.png,Requires improvement,"Check silhouette, material detail and in-game fit against original"
+301,project-62c53b115d7aae07b38b9ef7,Skyscraper3,Buildings,,,,,Inspect,,1,0,assets/Map Building Assets/Buildings/Skyscraper/Skyscraper3.png,Not started,
+302,project-66949a3a0c89f033239580a1,Bank6,Buildings,,,,,Inspect,,1,0,assets/Map Building Assets/Robbery Buildings/Banks/Bank6.png,Not started,
+303,project-757c88c2a5b036f45ef4b028,09 offroad dealership service,Infrastructure,,,,,Inspect,,1,0,assets/Map Building Assets/Buildings/Dealerships/09_offroad_dealership_service.png,Not started,
+304,project-77b6ff575d6bfab7000c2211,Pawn Shop3,Buildings,,,,,Inspect,,1,0,assets/Map Building Assets/Robbery Buildings/Pawn Shops/PawnShop3.png,Not started,
+305,project-93a5bc793b03f66121d48c6c,Jewelry Store3,Buildings,,,,,Inspect,,1,0,assets/Map Building Assets/Robbery Buildings/Jewelry store/Jewelry Store3.png,Not started,
+306,project-9b30b8bb2936a0f3cacf5b45,Garage3,Buildings,,,,,Inspect,,1,0,assets/Map Building Assets/Buildings/Garages/Garage3.png,Not started,
+307,project-a7d14d977847ffdbbb2573d5,04 modern dealership,Buildings,,,,,Inspect,,1,0,assets/Map Building Assets/Buildings/Dealerships/04_modern_dealership.png,Not started,
+308,project-aa0cf75a139b0fa4fa37f8f2,Race Start Lights,Infrastructure,,,,,Inspect,,1,0,assets/Map Building Assets/Racing/RaceStartLights.png,Not started,
+309,project-adbbf421d9bfb42ac688b04e,Convenience5,Buildings,,,,,Inspect,,1,0,assets/Map Building Assets/Robbery Buildings/Convenience Stores/Convenience5.png,Not started,
+310,project-b1e706297f012bf1cfd6e39c,Grand Stand2,Infrastructure,,,,,Inspect,,1,0,assets/Map Building Assets/Racing/GrandStand2.png,Not started,
+311,project-b51479409e494684e2a5a97c,Wrapped Boxes,Props,,,,,Revise,art-source/environment/skyline.py,1,0,assets/Map Building Assets/Industrial Cargo/WrappedBoxes.png,Requires improvement,"Check silhouette, material detail and in-game fit against original"
+312,project-c2fde2d86384be4f1b675068,Jewelry Store1,Buildings,,,,,Inspect,,1,0,assets/Map Building Assets/Robbery Buildings/Jewelry store/Jewelry Store1.png,Not started,
+313,project-c7a13da05269becf4b20f0d9,Grand Stand1,Infrastructure,,,,,Inspect,,1,0,assets/Map Building Assets/Racing/GrandStand1.png,Not started,
+314,project-d879c6ed7d31d383483591e3,03 used car dealership,Buildings,,,,,Inspect,,1,0,assets/Map Building Assets/Buildings/Dealerships/03_used_car_dealership.png,Not started,
+315,project-dc82fc22475dde82eabc2d1a,Pawn Shop5,Buildings,,,,,Inspect,,1,0,assets/Map Building Assets/Robbery Buildings/Pawn Shops/PawnShop5.png,Not started,
+316,project-fdc419b82ef8b9ba94df9476,Drag Light Tree,Infrastructure,,,,,Inspect,,1,0,assets/Map Building Assets/Racing/DragLightTree.png,Not started,
+317,project-78c0492ebcc4411655ac10c2,Connected Building1,Buildings,,,,,Revise,art-source/environment/streetfront.py,0,18,assets/Map Building Assets/Buildings/City Buildings/ConnectedBuilding1.png,Requires improvement,"Check silhouette, material detail and in-game fit against original"
+318,project-3dfcf13a7c80d19212576d7a,Barn2,Buildings,,,,,Inspect,,0,8,assets/Map Building Assets/Buildings/Farm/Barn2.png,Not started,
+319,project-d2fc28369b569b27c5910e7f,Skyscraper2,Buildings,,,,,Inspect,,0,6,assets/Map Building Assets/Buildings/Skyscraper/Skyscraper2.png,Not started,
+320,draw:dock,dock,Procedural,,,,,Inspect,,0,5,,Not started,Capture native draw function and footprint
+321,project-43fd48c490a48321de2cd320,Large Office,Buildings,,,,,Inspect,,0,5,assets/Map Building Assets/Buildings/City Buildings/Large Office.png,Not started,
+322,draw:grandstand,grandstand,Procedural,,,,,Inspect,,0,3,,Not started,Capture native draw function and footprint
+323,project-dc0fc1c15006f3cfe3c1324c,Skyscraper,Buildings,,,,,Inspect,,0,3,assets/Map Building Assets/Buildings/Skyscraper/Skyscraper.png,Not started,
+324,draw:player_garage,player_garage,Procedural,,,,,Inspect,,0,1,,Not started,Capture native draw function and footprint
+325,draw:barrier,barrier,Procedural,,,,,Inspect,,0,0,,Not started,Capture native draw function and footprint
+326,draw:bush,bush,Procedural,,,,,Inspect,,0,0,,Not started,Capture native draw function and footprint
+327,draw:drag_scoreboard,drag_scoreboard,Procedural,,,,,Inspect,,0,0,,Not started,Capture native draw function and footprint
+328,draw:drag_tree,drag_tree,Procedural,,,,,Inspect,,0,0,,Not started,Capture native draw function and footprint
+329,draw:sign,sign,Procedural,,,,,Inspect,,0,0,,Not started,Capture native draw function and footprint
+330,project-018e858b4271d367ed1f5929,Jewelry Store4,Buildings,,,,,Inspect,,0,0,assets/Map Building Assets/Robbery Buildings/Jewelry store/Jewelry Store4.png,Not started,
+331,project-03cf238712b662fa33c0eab8,Meridian Motors,Buildings,,,,,Revise,art-source/environment/build.py,0,0,assets/Map Building Assets/Buildings/Breakwater/Meridian Motors.webp,Requires improvement,Earlier integration needs full visual recheck
+332,project-0efcabc2d7b02ec5030f5e9e,Grey Pole,Buildings,,,,,Inspect,,0,0,assets/Map Building Assets/Misc/GreyPole.png,Not started,
+333,project-17a23ed57fc86dc77475d64e,Poured Concrete Barrier,Infrastructure,,,,,Revise,art-source/environment/build.py,0,0,assets/Map Building Assets/Infrastructure/Breakwater/Poured Concrete Barrier.webp,Requires improvement,Earlier integration needs full visual recheck
+334,project-193fea446573d4a8e02230d3,Signal Diner,Buildings,,,,,Revise,art-source/environment/build.py,0,0,assets/Map Building Assets/Buildings/Breakwater/Signal Diner.webp,Requires improvement,Earlier integration needs full visual recheck
+335,project-19c18db62d4663135687390a,House10,Buildings,,,,,Inspect,,0,0,assets/Map Building Assets/Buildings/Rural Building-Houses/House10.png,Not started,
+336,project-1c63c6ab417f489b9c6f02b9,Garage7,Buildings,,,,,Inspect,,0,0,assets/Map Building Assets/Buildings/Garages/Garage7.png,Not started,
+337,project-1f1e3e0197fa0a3136fec788,Convenience3,Buildings,,,,,Inspect,,0,0,assets/Map Building Assets/Robbery Buildings/Convenience Stores/Convenience3.png,Not started,
+338,project-1fa0f2b7b6dd877b3ec77c3d,Convenience1,Buildings,,,,,Inspect,,0,0,assets/Map Building Assets/Robbery Buildings/Convenience Stores/Convenience1.png,Not started,
+339,project-1ffc243dbab4014d72c6de28,House12,Buildings,,,,,Inspect,,0,0,assets/Map Building Assets/Buildings/Rural Building-Houses/House12.png,Not started,
+340,project-2371762ddde62d2cf996b254,Palm Tree,Nature,,,,,Inspect,,0,0,assets/Map Building Assets/Nature/PalmTree.png,Not started,
+341,project-2409ef7cec0ccc4aeac4bee3,House16,Buildings,,,,,Inspect,,0,0,assets/Map Building Assets/Buildings/Rural Building-Houses/House16.png,Not started,
+342,project-2603344d68e81cd06cfa9789,Garage4,Buildings,,,,,Inspect,,0,0,assets/Map Building Assets/Buildings/Garages/Garage4.png,Not started,
+343,project-297a90b3cd15a2cc4025709d,Armco Rail,Infrastructure,,,,,Revise,art-source/environment/build.py,0,0,assets/Map Building Assets/Infrastructure/Breakwater/Armco Rail.webp,Requires improvement,Earlier integration needs full visual recheck
+344,project-32b2559ec25e0a96d204c6aa,Garage9,Buildings,,,,,Inspect,,0,0,assets/Map Building Assets/Buildings/Garages/Garage9.png,Not started,
+345,project-3441d482c110428076291b33,Bank5,Buildings,,,,,Inspect,,0,0,assets/Map Building Assets/Robbery Buildings/Banks/Bank5.png,Not started,
+346,project-36672cb0290f15c98858d999,Pallet Jack,Props,,,,,Revise,art-source/environment/skyline.py,0,0,assets/Map Building Assets/Industrial Cargo/PalletJack.png,Requires improvement,"Check silhouette, material detail and in-game fit against original"
+347,project-385747ff8ad529985a110d11,House13,Buildings,,,,,Inspect,,0,0,assets/Map Building Assets/Buildings/Rural Building-Houses/House13.png,Not started,
+348,project-39bb7ee8a8a8b36774a3c98f,Bank4,Buildings,,,,,Inspect,,0,0,assets/Map Building Assets/Robbery Buildings/Banks/Bank4.png,Not started,
+349,project-3a898917ffd8bb8e88ab83e0,Pedestrian Signal,Infrastructure,,,,,Revise,art-source/environment/build.py,0,0,assets/Map Building Assets/Infrastructure/Breakwater/Pedestrian Signal.webp,Requires improvement,Earlier integration needs full visual recheck
+350,project-4068a3d6d0724555250f61ee,Garage6,Buildings,,,,,Inspect,,0,0,assets/Map Building Assets/Buildings/Garages/Garage6.png,Not started,
+351,project-412696c26d59e58f0863de6b,Garage5,Buildings,,,,,Inspect,,0,0,assets/Map Building Assets/Buildings/Garages/Garage5.png,Not started,
+352,project-42f01eeb6bb9b91e11f3f807,Beacon Fuel,Buildings,,,,,Revise,art-source/environment/build.py,0,0,assets/Map Building Assets/Buildings/Breakwater/Beacon Fuel.webp,Requires improvement,Earlier integration needs full visual recheck
+353,project-439c660b6fb7a910c630eb4d,House8,Buildings,,,,,Inspect,,0,0,assets/Map Building Assets/Buildings/Rural Building-Houses/House8.png,Not started,
+354,project-47f6adbf23f098384085798a,01 junk car dealership,Buildings,,,,,Inspect,,0,0,assets/Map Building Assets/Buildings/Dealerships/01_junk_car_dealership.png,Not started,
+355,project-4931aa57d23efd73de1eaae0,House15,Buildings,,,,,Inspect,,0,0,assets/Map Building Assets/Buildings/Rural Building-Houses/House15.png,Not started,
+356,project-519c55123d17b91234fa06a8,Wooden Crates,Props,,,,,Revise,art-source/environment/skyline.py,0,0,assets/Map Building Assets/Industrial Cargo/WoodenCrates.png,Requires improvement,"Check silhouette, material detail and in-game fit against original"
+357,project-5b5be257ed8d52be1f318d9f,Convenience2,Buildings,,,,,Inspect,,0,0,assets/Map Building Assets/Robbery Buildings/Convenience Stores/Convenience2.png,Not started,
+358,project-60950febc45967e782370ff1,05 modern showroom dealership,Buildings,,,,,Inspect,,0,0,assets/Map Building Assets/Buildings/Dealerships/05_modern_showroom_dealership.png,Not started,
+359,project-65092a639687cc4daec0dc70,House14,Buildings,,,,,Inspect,,0,0,assets/Map Building Assets/Buildings/Rural Building-Houses/House14.png,Not started,
+360,project-6666f01bc4c496c90627fc15,House11,Buildings,,,,,Inspect,,0,0,assets/Map Building Assets/Buildings/Rural Building-Houses/House11.png,Not started,
+361,project-6e4365769f922dd1e88e55a6,10 offroad dealership showroom,Infrastructure,,,,,Inspect,,0,0,assets/Map Building Assets/Buildings/Dealerships/10_offroad_dealership_showroom.png,Not started,
+362,project-726df0d1d8695161ade6752c,Wire Spool,Props,,,,,Revise,art-source/environment/skyline.py,0,0,assets/Map Building Assets/Industrial Cargo/WireSpool.png,Requires improvement,"Check silhouette, material detail and in-game fit against original"
+363,project-736291748639046afd16b2ec,Skyscraper1,Buildings,,,,,Inspect,,0,0,assets/Map Building Assets/Buildings/Skyscraper/Skyscraper1.png,Not started,
+364,project-763b1263d4e4da74134a670f,Glasshouse Exchange,Buildings,,,,,Revise,art-source/environment/build.py,0,0,assets/Map Building Assets/Buildings/Breakwater/Glasshouse Exchange.webp,Requires improvement,Earlier integration needs full visual recheck
+365,project-76ade6b874341dfa4f2a4319,House4,Buildings,,,,,Inspect,,0,0,assets/Map Building Assets/Buildings/Rural Building-Houses/House4.png,Not started,
+366,project-778adaa1a10ada1da63a7cc5,Quay Parkade,Buildings,,,,,Revise,art-source/environment/build.py,0,0,assets/Map Building Assets/Buildings/Breakwater/Quay Parkade.webp,Requires improvement,Earlier integration needs full visual recheck
+367,project-7a44046c550b8ac8ac5c42f9,House5,Buildings,,,,,Inspect,,0,0,assets/Map Building Assets/Buildings/Rural Building-Houses/House5.png,Not started,
+368,project-83464bb340d743cb2c3719a3,Quay Lamp,Infrastructure,,,,,Revise,art-source/environment/build.py,0,0,assets/Map Building Assets/Infrastructure/Breakwater/Quay Lamp.webp,Requires improvement,Earlier integration needs full visual recheck
+369,project-8d835ce509a0a1febfb71557,Bush1,Nature,,,,,Inspect,,0,0,assets/Map Building Assets/Nature/Bush1.png,Not started,
+370,project-8e53c199de9624f49d6f46e6,Garage1,Buildings,,,,,Revise,art-source/environment/skyline.py,0,0,assets/Map Building Assets/Buildings/Garages/Garage1.png,Requires improvement,"Check silhouette, material detail and in-game fit against original"
+371,project-9330c837c1990982dfe20f23,Slatted Bench,Infrastructure,,,,,Revise,art-source/environment/build.py,0,0,assets/Map Building Assets/Infrastructure/Breakwater/Slatted Bench.webp,Requires improvement,Earlier integration needs full visual recheck
+372,project-96942292d0746d45414b08f9,House9,Buildings,,,,,Inspect,,0,0,assets/Map Building Assets/Buildings/Rural Building-Houses/House9.png,Not started,
+373,project-9a89d2ebcadaf83005bc2164,Pawn Shop2,Buildings,,,,,Inspect,,0,0,assets/Map Building Assets/Robbery Buildings/Pawn Shops/PawnShop2.png,Not started,
+374,project-9dc84778ed4cc0986e27377d,Switchback Garage,Buildings,,,,,Revise,art-source/environment/build.py,0,0,assets/Map Building Assets/Buildings/Breakwater/Switchback Garage.webp,Requires improvement,Earlier integration needs full visual recheck
+375,project-9e94a60de4b1a67376bcb1ae,Bush3,Nature,,,,,Inspect,,0,0,assets/Map Building Assets/Nature/Bush3.png,Not started,
+376,project-a313e5b282beb9a1ff2f3a30,Refrigerated Trailer,Props,,,,,Revise,art-source/environment/build.py,0,0,assets/Map Building Assets/Industrial/Breakwater/Refrigerated Trailer.webp,Requires improvement,Earlier integration needs full visual recheck
+377,project-a49d284e9685d4a228c8b7c3,Pawn Shop1,Buildings,,,,,Inspect,,0,0,assets/Map Building Assets/Robbery Buildings/Pawn Shops/PawnShop1.png,Not started,
+378,project-a74f9b9715424760175e7a81,Freight Container,Props,,,,,Revise,art-source/environment/build.py,0,0,assets/Map Building Assets/Industrial/Breakwater/Freight Container.webp,Requires improvement,Earlier integration needs full visual recheck
+379,project-bb6141a56d119bc7998ceedc,Mariner Casino,Buildings,,,,,Revise,art-source/environment/build.py,0,0,assets/Map Building Assets/Buildings/Breakwater/Mariner Casino.webp,Requires improvement,Earlier integration needs full visual recheck
+380,project-bcc430950ac0a30287ffcbbc,Bank3,Buildings,,,,,Inspect,,0,0,assets/Map Building Assets/Robbery Buildings/Banks/Bank3.png,Not started,
+381,project-be7e9ed5794dfb051300fc0c,Quay House,Buildings,,,,,Revise,art-source/environment/build.py,0,0,assets/Map Building Assets/Buildings/Breakwater/Quay House.webp,Requires improvement,Earlier integration needs full visual recheck
+382,project-c1f8c8fffd21986950bad6ae,Garage8,Buildings,,,,,Inspect,,0,0,assets/Map Building Assets/Buildings/Garages/Garage8.png,Not started,
+383,project-c28ee5472daf2fca88b8298b,Garage10,Buildings,,,,,Inspect,,0,0,assets/Map Building Assets/Buildings/Garages/Garage10.png,Not started,
+384,project-c2e53a0a0953d8df77a98f42,02 budget used car dealership,Buildings,,,,,Inspect,,0,0,assets/Map Building Assets/Buildings/Dealerships/02_budget_used_car_dealership.png,Not started,
+385,project-c75fb0f520cd49b55bdf74c7,06 premium dealership,Buildings,,,,,Inspect,,0,0,assets/Map Building Assets/Buildings/Dealerships/06_premium_dealership.png,Not started,
+386,project-c78795063ccbb96cba8ab726,Bank1,Buildings,,,,,Inspect,,0,0,assets/Map Building Assets/Robbery Buildings/Banks/Bank1.png,Not started,
+387,project-c814587fe1d95ab605d65895,House6,Buildings,,,,,Inspect,,0,0,assets/Map Building Assets/Buildings/Rural Building-Houses/House6.png,Not started,
+388,project-cb9858b1ae168147b53ad93a,Foundry Works,Buildings,,,,,Revise,art-source/environment/build.py,0,0,assets/Map Building Assets/Buildings/Breakwater/Foundry Works.webp,Requires improvement,Earlier integration needs full visual recheck
+389,project-d22d667f447378bafa28234d,Rivermark Gas Station,Buildings,,,,,Inspect,,0,0,assets/Map Building Assets/Buildings/Gas Stations/Rivermark Gas Station.png,Not started,
+390,project-d5de98791794e29985fe853a,Saltbush,Nature,,,,,Revise,art-source/environment/build.py,0,0,assets/Map Building Assets/Nature/Breakwater/Saltbush.webp,Requires improvement,Earlier integration needs full visual recheck
+391,project-d93e24e93254090368c82026,Greenway Fuel,Buildings,,,,,Inspect,,0,0,assets/Map Building Assets/Buildings/Gas Stations/Greenway Fuel.png,Not started,
+392,project-dd3ce62fbe642bbab497cfb7,Pier Nine Cinema,Buildings,,,,,Revise,art-source/environment/build.py,0,0,assets/Map Building Assets/Buildings/Breakwater/Pier Nine Cinema.webp,Requires improvement,Earlier integration needs full visual recheck
+393,project-dea260cadbd666a9f9ecf013,Northline Market,Buildings,,,,,Revise,art-source/environment/build.py,0,0,assets/Map Building Assets/Buildings/Breakwater/Northline Market.webp,Requires improvement,Earlier integration needs full visual recheck
+394,project-def267fee204de2b34e9033b,Convenience4,Buildings,,,,,Inspect,,0,0,assets/Map Building Assets/Robbery Buildings/Convenience Stores/Convenience4.png,Not started,
+395,project-df3485d62a13742141f10a89,Yellow Pole,Buildings,,,,,Inspect,,0,0,assets/Map Building Assets/Misc/YellowPole.png,Not started,
+396,project-e52d6801e36ce92096c27338,Garage2,Buildings,,,,,Inspect,,0,0,assets/Map Building Assets/Buildings/Garages/Garage2.png,Not started,
+397,project-eb6f3908e8f9dbd627df8900,House7,Buildings,,,,,Inspect,,0,0,assets/Map Building Assets/Buildings/Rural Building-Houses/House7.png,Not started,
+398,project-ec744705e580406d92fb4e88,Skyscraper4,Buildings,,,,,Inspect,,0,0,assets/Map Building Assets/Buildings/Skyscraper/Skyscraper4.png,Not started,
+399,project-f098704f32d265213fb017e6,Crown and Chip Casino,Buildings,,,,,Revise,art-source/casino/build_casino.py,0,0,assets/Map Building Assets/Buildings/City Buildings/Crown and Chip Casino.webp,Requires improvement,Earlier integration needs full visual recheck
+400,project-f34c4afbdf253f892485a7cc,Pawn Shop4,Buildings,,,,,Inspect,,0,0,assets/Map Building Assets/Robbery Buildings/Pawn Shops/PawnShop4.png,Not started,
+401,project-f4010946157b60d8f0217eb5,Jewelry Store2,Buildings,,,,,Inspect,,0,0,assets/Map Building Assets/Robbery Buildings/Jewelry store/Jewelry Store2.png,Not started,
+402,project-f4a3a409d8050b299d9c4dd5,07 luxury dealership,Buildings,,,,,Inspect,,0,0,assets/Map Building Assets/Buildings/Dealerships/07_luxury_dealership.png,Not started,
+403,project-f4b0d60c15a6699351bff177,Barrels,Props,,,,,Revise,art-source/environment/skyline.py,0,0,assets/Map Building Assets/Industrial Cargo/Barrels.png,Requires improvement,"Check silhouette, material detail and in-game fit against original"
+404,project-fe703619302cc9dfafca83a6,Ribbed Steel Fence,Infrastructure,,,,,Revise,art-source/environment/build.py,0,0,assets/Map Building Assets/Infrastructure/Breakwater/Ribbed Steel Fence.webp,Requires improvement,Earlier integration needs full visual recheck
+405,res://assets/ToolkitArt/warehouse_01.png,warehouse_01,Buildings,,,,,Inspect,,0,0,assets/ToolkitArt/warehouse_01.png,Not started,
 ,project-5ba201a4b90d9fc802bb102c,Grid Lines,2D & data,,,,,Excluded,,12,0,assets/Map Building Assets/Racing/GridLines.png,Unsuitable,"Flat graphic, map field, material, reference or sound"
 ,res://assets/City Reference Photo.jpg,City Reference Photo,2D & data,,,,,Excluded,,0,0,assets/City Reference Photo.jpg,Unsuitable,"Flat graphic, map field, material, reference or sound"
 ,res://assets/ToolkitArt/asphalt_detail.png,asphalt_detail,2D & data,,,,,Excluded,,0,0,assets/ToolkitArt/asphalt_detail.png,Unsuitable,"Flat graphic, map field, material, reference or sound"
@@ -473,6 +472,7 @@ rank,id,name,category,brand,grade,score,dealership_id,state,source,active,morrow
 ,draw:lamp,lamp,Procedural,,,,,Validated,art-source/skyline/coast.py,0,213,,Validated,Same head and anchor positions. No body or centre hit.
 ,draw:planter,planter,Procedural,,,,,Validated,art-source/skyline/planting.py,0,52,,Validated,"Segmented stone rim, three distinct shrubs and mulch at the retained outer radius."
 ,draw:rock,rock,Procedural,,,,,Validated,art-source/skyline/coast.py,0,252,,Validated,5.369 × 4.027 m local box. Centre hit.
+,project-23234b9dee1dc50f5750f4e9,Pallets,Props,,,,,Validated,art-source/skyline/haul.py,3,0,assets/Map Building Assets/Industrial Cargo/Pallets.png,Validated,"Visible open slats, wood grain, recessed nails and offset stacked runners. Static dock drawing retains stock selection and collision."
 ,project-93eb37bdb23acf8c17844d38,Blue Shipping Container,Props,,,,,Validated,art-source/skyline/yard.py,18,0,assets/Map Building Assets/Shipping Containers/Blue Shipping Container.png,Validated,Original alpha fit and transforms retained. All six placed finishes tested on the active archive. The remaining two share the same fitted path.
 ,res://docs/vehicle_spec_price_audit.brand.translation,vehicle_spec_price_audit.brand,Resources,,,,,Excluded,,0,0,docs/vehicle_spec_price_audit.brand.translation,Unsuitable,"Scene, logic, localization or vector map"
 ,res://docs/vehicle_spec_price_audit.display.translation,vehicle_spec_price_audit.display,Resources,,,,,Excluded,,0,0,docs/vehicle_spec_price_audit.display.translation,Unsuitable,"Scene, logic, localization or vector map"

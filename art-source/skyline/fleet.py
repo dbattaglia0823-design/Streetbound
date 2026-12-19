@@ -137,8 +137,8 @@ def masks(out,key,flip):
     # The editable scene has already been saved. Render semantic channels using
     # the exact same evaluated geometry and framing, including transparent edges.
     for name,mat in M.items():
-        paint=name in ('Silver mist','Gunmetal','Interceptor','Ceramic','Pearl','Pearl navy','Pearl blue','Velocity red','Rally gold','Taxi chrome')
-        glass=name in ('Smoke','Clear','Tint')
+        paint=name in ('Deep blue','Lagoon','Olive','Satin ice','Champagne','Candy red','Silver mist','Gunmetal','Interceptor','Ceramic','Pearl','Pearl navy','Pearl blue','Velocity red','Rally gold','Taxi chrome')
+        glass=name in ('Window black','Smoke','Clear','Tint')
         light=name in ('Blue beacon','Lens','Lens amber','Scarlet','Red','Gold')
         tree=mat.node_tree
         flat=tree.nodes.new('ShaderNodeEmission')

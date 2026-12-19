@@ -1,6 +1,12 @@
 name: Skyline fleet review
 on:
   workflow_dispatch:
+    inputs:
+      subject:
+        description: Review one production group or run the current batch
+        type: choice
+        default: current
+        options: [current, commercial, oak, planting, sports, utility, city, rally, patrol, haul, hedges, wrx, acura, urban, suv, minivan, pickup]
   push:
     branches: [main]
     paths:
@@ -21,7 +27,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        group: ${{ fromJSON(github.event_name == 'workflow_dispatch' && '["commercial","oak","planting","sports","utility","city","rally","patrol","haul","hedges","wrx","acura"]' || '["utility","sports","hedges","haul"]') }}
+        group: ${{ fromJSON(inputs.subject && inputs.subject != 'current' && format('["{0}"]', inputs.subject) || '["urban","suv","minivan","pickup","hedges"]') }}
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:
@@ -50,6 +56,10 @@ jobs:
           out="$RUNNER_TEMP/subjects"
           program=fleet
           case "$GROUP" in
+            pickup) ids=(traffic-08);;
+            urban) ids=(traffic-00 traffic-01);;
+            suv) ids=(traffic-03 traffic-04);;
+            minivan) ids=(traffic-05);;
             wrx) ids=(subaru-wrx-sti-2013 subaru-wrx-sti-2015);;
             acura) ids=(acura-integra-type-r acura-tlx);;
             haul) program=haul; ids=(semitrailer pallets);;
@@ -69,7 +79,9 @@ jobs:
           if [[ "$GROUP" == haul || "$GROUP" == hedges ]]; then
             for id in "${ids[@]}"; do
               cp "$out/$id.webp" "assets/Skyline/$id.webp"
-              sed -i "s/const APPROVED := \[/const APPROVED := [\"$id\",/" scripts/visual/skyline_assets.gd
+              if ! grep -q "^const APPROVED := .*\\\"$id\\\"" scripts/visual/skyline_assets.gd; then
+                sed -i "s/const APPROVED := \[/const APPROVED := [\"$id\",/" scripts/visual/skyline_assets.gd
+              fi
             done
           elif [[ "$GROUP" == planting ]]; then
             cp "$out"/{laurel,garden,planter}.webp assets/Skyline/
@@ -101,4 +113,7 @@ jobs:
             grep -E '^(YARD FIT|RIG |BOUNDS |TRUNK |PARKED )' "/tmp/$phase" > "/tmp/fit-$phase"
           done
           diff -u /tmp/fit-original /tmp/fit-candidate
+          if [[ "$test" == fleet_rig ]]; then
+            /usr/bin/python3 art-source/skyline/fleet_review.py "$RUNNER_TEMP/subjects" /tmp/source /tmp/original /tmp/candidate
+          fi
           git diff --exit-code -- worlds map-editor/maps data assets/Vehicles

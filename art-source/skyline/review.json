@@ -2,7 +2,7 @@
   "acura-integra": {
     "key": "acura-integra",
     "reason": "Hubs match. Narrow the rear header and refine the steep screen and black upper grille.",
-    "render": "50485554714",
+    "render": "50486556814",
     "rig": "Godot 4.6.3 · body, capsule radius and height, hubs in px · (48.312, 113.28) 20.5326023101807 99.6864013671875 [(-18.87406, -34.46273), (19.13762, -34.46273), (-18.46477, 31.87421), (18.52369, 31.87421)]",
     "source": "art-source/skyline/fleet.py"
   },
@@ -29,8 +29,8 @@
   },
   "chevrolet-corvette-c8": {
     "key": "chevrolet-corvette-c8",
-    "reason": "Strengthen the boomerang lamps, hood crease and engine glazing. The upper body still looks too square.",
-    "render": "50485554714",
+    "reason": "Engine and intake runners are visible. The deck edge still needs more curvature and smaller rear corners.",
+    "render": "50486556814",
     "rig": "Godot 4.6.3 · body, capsule radius and height, hubs in px · (50.952, 111.12) 21.6546001434326 97.7856063842773 [(-20.02687, -32.96913), (20.30817, -32.96913), (-20.24268, 32.62059), (20.41608, 32.62059)]",
     "source": "art-source/skyline/fleet.py"
   },
@@ -188,17 +188,23 @@
   },
   "project-1dbd22fc55b62062676b2b7c": {
     "key": "semitrailer",
-    "reason": "Restore the original dry van front wall, stronger bonded seams and tandem wheel visibility.",
-    "render": "50486037829",
+    "reason": "Dry van cap and bonded seams match. Tandem wheel detail and rail width still disappear at the dock.",
+    "render": "50486556814",
     "source": "art-source/skyline/haul.py",
     "study": "semitrailer"
   },
   "project-23234b9dee1dc50f5750f4e9": {
+    "game": "50486556814",
+    "geometry": "All three placements retained the 72.42105 × 73.56938 px box. Solid query at the dock.",
     "key": "pallets",
-    "reason": "Increase grain contrast, uneven wear, slat spacing and shadow depth.",
-    "render": "50486037829",
+    "original": "4e937644883e5afc5c396400d2fff875e3cdba75344e05cb2e4f79f25b4ebed1",
+    "reason": "Visible open slats, wood grain, recessed nails and offset stacked runners. Static dock drawing retains stock selection and collision.",
+    "render": "50486556814",
+    "sha256": "238af852c66b5367719a8f29915c64ba4d57a42976179c9ad9bef84edd8b39d0",
     "source": "art-source/skyline/haul.py",
-    "study": "pallets"
+    "study": "pallets",
+    "tests": "50486556814",
+    "visual": "50486556814"
   },
   "project-2e6f3f2722eb42cf85be29b7": {
     "game": "50431130708",
@@ -212,6 +218,13 @@
     "study": "oak",
     "tests": "50431130741",
     "visual": "50430042123"
+  },
+  "project-35a274ddfeab21815046262a": {
+    "key": "bush2",
+    "reason": "Recheck leaf shadows, crown saturation and outer silhouette. First foliage pass too pale.",
+    "render": "50486556814",
+    "source": "art-source/skyline/hedges.py",
+    "study": "bush2"
   },
   "project-93eb37bdb23acf8c17844d38": {
     "finishes": {
@@ -233,6 +246,13 @@
     "tests": "50423217158",
     "visual": "50423217158"
   },
+  "project-f726476b87e9a543cb493f16": {
+    "key": "bush4",
+    "reason": "Recheck leaf shadows, crown saturation and outer silhouette. First foliage pass too pale.",
+    "render": "50486556814",
+    "source": "art-source/skyline/hedges.py",
+    "study": "bush4"
+  },
   "project-fd4ec3ad3e90e7f79cb70dd6": {
     "game": "50485554767",
     "geometry": "Morrow Coast tree at (210.28019,1608.58), trunk radius 0.598 m, one matching solid.",
@@ -248,7 +268,7 @@
   "subaru-baja": {
     "key": "subaru-baja",
     "reason": "Need sail panels, stronger black cladding and bed depth.",
-    "render": "50485554714",
+    "render": "50486556814",
     "rig": "Godot 4.6.3 · body, capsule radius and height, hubs in px · (46.992, 117.84) 19.9715995788574 103.699203491211 [(-19.18482, -31.77973), (19.34941, -31.77973), (-18.58776, 26.68112), (18.65284, 26.68112)]",
     "source": "art-source/skyline/fleet.py"
   },
@@ -302,8 +322,8 @@
   },
   "traffic-08": {
     "key": "traffic-08",
-    "reason": "Recessed liner and raised arches now read in rain. Lamp bezels still sit proud at the leading corners and the rear panel lacks depth.",
-    "render": "50485554714",
+    "reason": "Headlights recessed, tailgate latch and step fitted. Recover deep blue paint and sharper liner contrast.",
+    "render": "50486556814",
     "rig": "Godot 4.6.3 · body, capsule radius and height, hubs in px · (52.1348, 100.32) 22.9393119812012 95.3040008544922 [] Traffic has no authored wheelbase. Blender axles are visual estimates.",
     "source": "art-source/skyline/fleet.py"
   },

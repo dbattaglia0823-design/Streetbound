@@ -13,12 +13,22 @@ def hedge(flowers):
     daylight()
     randomizer=random.Random(9273 if flowers else 329)
     uniform=randomizer.uniform
-    palette=[(.004,.019,.001),(.009,.053,.001),(.032,.106,.004),(.068,.173,.01),
-             (.136,.277,.008),(.239,.398,.007),(.411,.644,.024),(.566,.746,.057)]
-    for i,c in enumerate(palette):material('Leaf'+str(i),c,.01,.497,.074)
+    palette=[(.002,.006,.0004),(.002,.017,.0003),(.009,.046,.001),(.021,.089,.002),
+             (.056,.167,.003),(.122,.26,.005),(.209,.432,.009),(.356,.566,.023)]
+    for i,c in enumerate(palette):
+        label='Leaf'+str(i)
+        material(label,c,.01,.634)
+        tree=M[label].node_tree
+        bs=tree.nodes.get('Principled BSDF')
+        bs.inputs['Specular IOR Level'].default_value=.14
+        ao=tree.nodes.new('ShaderNodeAmbientOcclusion')
+        ao.inputs['Distance'].default_value=.118
+        ao.inputs['Color'].default_value=(*c,1)
+        ao.samples=5
+        tree.links.new(ao.outputs['Color'],bs.inputs['Base Color'])
     material('Twigs',(.124,.049,.016),0,.727)
-    material('Rose',(.759,.064,.205),0,.518)
-    material('Blush',(.916,.315,.452),0,.469)
+    material('Rose',(.713,.026,.151),0,.518)
+    material('Blush',(.934,.153,.315),0,.469)
     material('White',(.937,.821,.697),0,.537)
     material('Pollen',(.976,.552,.009),0,.426)
     up=Vector((0,0,1))
@@ -40,13 +50,13 @@ def hedge(flowers):
                 axis=Vector((-sin(a),cos(a),uniform(-.183,.177)))
                 length=uniform(.151,.274) if flowers else uniform(.114,.221)
                 idx=len(points)
-                color=max(0,min(6,round(2.66*z+.578*cos(2*phi)+uniform(.48,3.7)-rank*.815)))
+                color=max(0,min(6,round(1.684*z+.864*cos(2*phi)+uniform(.08,4.26)-rank*.815)))
                 for n in range(8):
                     f=n/7
                     centre=base+length*(direction*f+up*(.226*sin(f*math.pi)-.203*f*f))
                     spread=sin(f*math.pi)**.754
                     for side in [-1,-.047,.047,1]:
-                        points.append(centre+length*((.271 if flowers else .308)*side*spread*axis-up*.163*abs(side)*spread))
+                        points.append(centre+length*((.243 if flowers else .254)*side*spread*axis-up*.186*abs(side)*spread))
                     if not n:continue
                     for m in range(3):
                         vi=idx+(n-1)*4+m
@@ -55,7 +65,7 @@ def hedge(flowers):
         spray=mesh('Glossy pointed leaves',points,faces,'Leaf0',smooth=False)
         for n in range(1,8):spray.data.materials.append(M['Leaf'+str(n)])
         spray.data.polygons.foreach_set('material_index',shades)
-        if flowers and i in [1,5,9,13,20,24,29,33,38,41,46,52,61,68,77,83]:
+        if flowers and i in [1,5,9,13,20,24,29,33,38,41,46,52,61,68,77,83,85,94,98]:
             pos=stem+up*.177
             pipe('Flower stalk',[stem,pos],.009,'Twigs')
             for j in range(5):

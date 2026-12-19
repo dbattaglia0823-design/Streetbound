@@ -34,7 +34,7 @@ Use Blender 4.x and set BLENDER if the executable is outside PATH and the usual 
 
 ### Vehicle production and review
 
-[The fleet studio](../.github/workflows/skyline-fleet.yml) builds independent groups in disposable checkouts. Pick an existing group for a new review and keep the automatic list focused on the groups being changed. Direct Blender builds can target a single vehicle or a list of IDs.
+[The fleet studio](../.github/workflows/skyline-fleet.yml) builds independent groups in disposable checkouts. Use the manual subject menu to rebuild one group. Keep the automatic list focused on the current working batch. Direct Blender builds can target a single vehicle or a list of IDs.
 
 ```sh
 blender -b --factory-startup --disable-autoexec -noaudio -t 4 --python-exit-code 1 --python art-source/skyline/fleet.py -- /tmp/skyline-examples acura-integra chevrolet-corvette-c8
