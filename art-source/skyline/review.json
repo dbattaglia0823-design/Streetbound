@@ -194,7 +194,7 @@
     "study": "semitrailer"
   },
   "project-23234b9dee1dc50f5750f4e9": {
-    "game": "50486556814",
+    "game": "50487123001",
     "geometry": "All three placements retained the 72.42105 × 73.56938 px box. Solid query at the dock.",
     "key": "pallets",
     "original": "4e937644883e5afc5c396400d2fff875e3cdba75344e05cb2e4f79f25b4ebed1",
@@ -203,7 +203,7 @@
     "sha256": "238af852c66b5367719a8f29915c64ba4d57a42976179c9ad9bef84edd8b39d0",
     "source": "art-source/skyline/haul.py",
     "study": "pallets",
-    "tests": "50486556814",
+    "tests": "50487123001",
     "visual": "50486556814"
   },
   "project-2e6f3f2722eb42cf85be29b7": {
@@ -220,11 +220,17 @@
     "visual": "50430042123"
   },
   "project-35a274ddfeab21815046262a": {
+    "game": "50487123054",
+    "geometry": "Both placements preserve the 253.7799 × 255.6172 px fitted area and original solidity.",
     "key": "bush2",
-    "reason": "Recheck leaf shadows, crown saturation and outer silhouette. First foliage pass too pale.",
-    "render": "50486556814",
+    "original": "386370cf39e950609d5e5842eba895ac345a85da5fefec356d94e044a1da2821",
+    "reason": "Overlapping leaf whorls give a shaded, rounded crown with distinct foliage and a broken natural rim at game scale.",
+    "render": "50487123054",
+    "sha256": "c67d65bfefb162ea190c1ef3c1e76aacbf1cc06f865676ce758f4de28c8d347a",
     "source": "art-source/skyline/hedges.py",
-    "study": "bush2"
+    "study": "bush2",
+    "tests": "50487123054",
+    "visual": "50487123054"
   },
   "project-93eb37bdb23acf8c17844d38": {
     "finishes": {
@@ -248,8 +254,8 @@
   },
   "project-f726476b87e9a543cb493f16": {
     "key": "bush4",
-    "reason": "Recheck leaf shadows, crown saturation and outer silhouette. First foliage pass too pale.",
-    "render": "50486556814",
+    "reason": "Flower clusters still concentrate along one diagonal. Vary bloom scale and recover fine foliage along the rim.",
+    "render": "50487123054",
     "source": "art-source/skyline/hedges.py",
     "study": "bush4"
   },
@@ -293,11 +299,46 @@
     "rig": "Godot 4.6.3 · body, capsule radius and height, hubs in px · (47.52, 110.4) 20.1960010528564 97.1520004272461 [(-18.82102, -35.30604), (19.59252, -35.30604), (-18.82102, 31.81459), (19.19002, 31.81459)]",
     "source": "art-source/skyline/fleet.py"
   },
+  "traffic-00": {
+    "key": "traffic-00",
+    "reason": "Red compact needs the stock cabin depth beneath its glass roof and a smoother arc at the hatch.",
+    "render": "50487123054",
+    "rig": "Godot 4.6.3 · body, capsule radius and height, hubs in px · (55.176, 87.95178) 24.2774410247803 83.5541915893555 [] Traffic has no authored wheelbase. Blender axles are visual estimates.",
+    "source": "art-source/skyline/fleet.py"
+  },
+  "traffic-01": {
+    "key": "traffic-01",
+    "reason": "Teal hatch needs shorter roof shoulders and the dashboard and seats that show through the stock windshield.",
+    "render": "50487123054",
+    "rig": "Godot 4.6.3 · body, capsule radius and height, hubs in px · (55.176, 82.31385) 24.2774410247803 78.1981582641602 [] Traffic has no authored wheelbase. Blender axles are visual estimates.",
+    "source": "art-source/skyline/fleet.py"
+  },
   "traffic-02": {
     "key": "traffic-02",
     "reason": "Match the original windshield curve, rear seats and body highlights.",
     "render": "50485554714",
     "rig": "Godot 4.6.3 · body, capsule radius and height, hubs in px · (55.176, 95.82806) 24.2774410247803 91.0366516113281 [] Traffic has no authored wheelbase. Blender axles are visual estimates.",
+    "source": "art-source/skyline/fleet.py"
+  },
+  "traffic-03": {
+    "key": "traffic-03",
+    "reason": "Silver SUV needs rounder rear pillars and a less rectangular sunroof surround.",
+    "render": "50487123054",
+    "rig": "Godot 4.6.3 · body, capsule radius and height, hubs in px · (55.176, 93.05044) 24.2774410247803 88.3979187011719 [] Traffic has no authored wheelbase. Blender axles are visual estimates.",
+    "source": "art-source/skyline/fleet.py"
+  },
+  "traffic-04": {
+    "key": "traffic-04",
+    "reason": "Olive crossover needs stronger taper ahead of the mirrors and slimmer light guides at the rear.",
+    "render": "50487123054",
+    "rig": "Godot 4.6.3 · body, capsule radius and height, hubs in px · (55.176, 89.17334) 24.2774410247803 84.7146759033203 [] Traffic has no authored wheelbase. Blender axles are visual estimates.",
+    "source": "art-source/skyline/fleet.py"
+  },
+  "traffic-05": {
+    "key": "traffic-05",
+    "reason": "Minivan roof inserts read as flat repeated panels. Recess the channels and adjust the windshield crown.",
+    "render": "50487123054",
+    "rig": "Godot 4.6.3 · body, capsule radius and height, hubs in px · (55.176, 93.05044) 24.2774410247803 88.3979187011719 [] Traffic has no authored wheelbase. Blender axles are visual estimates.",
     "source": "art-source/skyline/fleet.py"
   },
   "traffic-06": {
@@ -321,11 +362,17 @@
     "source": "art-source/skyline/fleet.py"
   },
   "traffic-08": {
+    "game": "50487123054",
+    "geometry": "Godot 4.6.3 · body, capsule radius and height, hubs in px · (52.1348, 100.32) 22.9393119812012 95.3040008544922 [] Traffic has no authored wheelbase. Blender axles are visual estimates.",
     "key": "traffic-08",
-    "reason": "Headlights recessed, tailgate latch and step fitted. Recover deep blue paint and sharper liner contrast.",
-    "render": "50486556814",
+    "original": "1632375ec8d901b55bdf7b731af408aeccf194ef8d5ee430bc1547c536b14d6e",
+    "reason": "Deep blue cab, hood crease, recessed lamp chambers, bright stop strip and ribbed liner with raised wheel tubs hold up in wet and dry views.",
+    "render": "50487123054",
     "rig": "Godot 4.6.3 · body, capsule radius and height, hubs in px · (52.1348, 100.32) 22.9393119812012 95.3040008544922 [] Traffic has no authored wheelbase. Blender axles are visual estimates.",
-    "source": "art-source/skyline/fleet.py"
+    "sha256": "3f1f5b11a845c8e3b823b1c415eec91c635e4d3054d4883546fb5da344861826",
+    "source": "art-source/skyline/fleet.py",
+    "tests": "50487123054",
+    "visual": "50487123054"
   },
   "traffic-09": {
     "game": "50431130708",

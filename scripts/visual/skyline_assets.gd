@@ -1,6 +1,6 @@
 extends RefCounted
 ## Only reviewed art may use the default route. Restart with -- --skyline-original to compare.
-const APPROVED := ["bumpers","cargo","chassis","engine","garden","iso-blue","iso-green","iso-grey","iso-orange","iso-purple","iso-red","iso-white","iso-yellow","lamp","laurel","nitrous","oak","pallets","planter","protection","rock","suspension","tires","traffic-06","traffic-09","transmission","tree_01","tree_02","turbo"]
+const APPROVED := ["bumpers","bush2","cargo","chassis","engine","garden","iso-blue","iso-green","iso-grey","iso-orange","iso-purple","iso-red","iso-white","iso-yellow","lamp","laurel","nitrous","oak","pallets","planter","protection","rock","suspension","tires","traffic-06","traffic-08","traffic-09","transmission","tree_01","tree_02","turbo"]
 static var trees: Dictionary = {}
 
 static func active(key: String) -> bool:
@@ -50,6 +50,7 @@ static func yard_key(relative: String) -> String:
 # Fleet source paths stay stable in maps, ownership, saved data and the catalog.
 const FLEET := {
     "Vehicles/Traffic Vehicles/Box Truck.png": "traffic-09",
+    "Vehicles/Traffic Vehicles/Pickup Truck.png": "traffic-08",
     "Vehicles/Traffic Vehicles/Van.png": "traffic-06"
 }
 static func vehicle(relative: String) -> Texture2D:

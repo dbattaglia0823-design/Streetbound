@@ -1,5 +1,5 @@
 """Verify identities and gates from independent registries, including runtime-only bindings."""
-import re,json,sys,unittest
+import ast,re,json,sys,unittest
 from pathlib import Path
 from PIL import Image
 
@@ -56,6 +56,32 @@ class Inventory(unittest.TestCase):
         for key in approved.values():
             self.assertTrue(self.rows[key]['rig'])
             self.assertIn('"'+key+'"',(ROOT/'tests/fleet_rig.gd').read_text())
+
+    def test_fleet_geometry(self):
+        from fleet_review import extract
+        code=ast.parse((HERE/'fleet_bodies.py').read_text())
+        data={a.targets[0].id:ast.literal_eval(a.value) for a in code.body if isinstance(a,ast.Assign)
+              and isinstance(a.targets[0],ast.Name) and a.targets[0].id in {'STATIONS','TRAFFIC','CABINS'}}
+        self.assertEqual(data['STATIONS'].keys(),data['CABINS'].keys())
+        for key,points in data['STATIONS'].items():
+            self.assertIn(key,self.rows)
+            self.assertTrue(all(b[0]>a[0] for a,b in zip(points,points[1:])),key)
+            self.assertTrue(all(0<width<=1.02 and z>0 for _,width,z in points),key)
+            _,radius,front,back,rh,fh,sill,high,_,_=data['CABINS'][key]
+            self.assertTrue(back<rh<fh<sill and radius*2<high,key)
+            row=self.rows[key]
+            if key in data['TRAFFIC']:
+                _,length,wheelbase=data['TRAFFIC'][key]
+                self.assertEqual(row['category'],'Traffic')
+            else:
+                length,wheelbase=row['length_m'],row['wheelbase_m']
+            self.assertLess(front*length+radius,length*.5,key)
+            self.assertGreater(front*length-wheelbase-radius,-length*.5,key)
+        self.assertEqual(set(data['TRAFFIC'])|{'traffic-06','traffic-09'},
+                         {k for k,row in self.rows.items() if row['category']=='Traffic'})
+        record='RIG trial (50.0, 100.0) 20.0 90.0 []'
+        self.assertEqual(extract([record,record])[1]['trial'][:2],(50,100))
+        with self.assertRaises(ValueError):extract([record,record.replace('90.0','91.0')])
 
     def test_acceptance(self):
         for a in self.rows.values():

@@ -1,14 +1,16 @@
 # Streetbound — current development handoff
 
-## Skyline • Whole-game coverage • 2026-12-18
+## Skyline • Fleet and scenery • 2026-12-19
 
-[Queue](../art-source/skyline/queue.csv) · [Rebuild and inspect](SKYLINE.md) · [Hash receipts](../art-source/skyline/review.json) · [Tests](../tests/asset_master_test.py)
+[Production queue](../art-source/skyline/queue.csv) · [Build and review](SKYLINE.md) · [Evidence](../art-source/skyline/review.json)
 
-The current audit has 532 logical records, including 444 suitable identities. 15 passed the current standard (3.38%). 429 remain, including 17 blocked. The queue tracks all 256 playable IDs, ten traffic slots, seven police vehicles and the unidentified Lotus separately. Eight named playable entries still carry unverified source flags. The old atlas has eight potentially distinct regions to reconcile. The original audio list includes 37 profile IDs without an exact current vehicle match. Never assign these a sprite or class by guessing.
+24 of 444 suitable assets passed visual review, default routing and validation (5.41%). 420 remain. The 532 logical entries include 88 exclusions. 85 have sources, 45 are integrated and 61 need revisions. Earlier palette options keep their existing IDs. No Testing Map files or game definitions changed.
 
-[Workshop](https://github.com/dbattaglia0823-design/Streetbound/actions/runs/50382943368) covers ten shared icon slots across 150 loot templates and eight black-market templates. [Coast and vehicle comparison](https://github.com/dbattaglia0823-design/Streetbound/actions/runs/50384968690) covers revised tree lighting, the rock, the lamp, cargo finishes and the two new vehicle studies. [Live coast and revised yard review](https://github.com/dbattaglia0823-design/Streetbound/actions/runs/50423217158) uses isolated profiles. Use the original-art switch to compare the defaults. Existing map IDs and saved material choices take precedence.
+New live art includes Bay Laurel, Box Truck, Bush2, Oak Tree, Pallets, Pickup Truck, Van, garden, planter. Restart with `-- --skyline-original` to compare. The 21 current vehicle scenes cover nine playable IDs, ten civilian slots and two police vehicles. Only 3 vehicle replacements passed. The other IDs still resolve to stock artwork. The [commercial review](https://github.com/dbattaglia0823-design/Streetbound/actions/runs/50430042123), [parked and planted checks](https://github.com/dbattaglia0823-design/Streetbound/actions/runs/50485554767), [individual generations](https://github.com/dbattaglia0823-design/Streetbound/actions/runs/50486037829), [dock review](https://github.com/dbattaglia0823-design/Streetbound/actions/runs/50486556814) and [traffic review](https://github.com/dbattaglia0823-design/Streetbound/actions/runs/50487123054) have the per-subject results. Check individual job results for superseded passes. The failed first shrub job was rerun after removing a Python variable shadow.
 
-Keep both vehicle studies outside production. The front axle in the Integra rig moved by 1.705 px in local Y and the traffic truck changed alpha aspect from 228 × 504 to 222 × 532. The fixture preserves the stock truck fit for comparison. Reconcile glass, wheel centers and the actual crop before promotion. No vehicle has current approval. Resume with Oak Tree, Bay Laurel, Audi Sport quattro S1 E2, Subaru Baja. Earlier Breakwater, casino and palette work stays on the ledger pending visual review.
+Run `python3 art-source/skyline/master.py --check --next 15` first. Reopen the ranked render before editing. Current priorities include the S1 E2 arch colors, the Baja sport bars and cladding, the BRZ glass contour and both STI hood openings. For unmodeled work use the active map counts and starter availability. Keep the 17 blockers in scope. Eight legacy atlas cells have known rectangles but no current region route, eight playable identities need trim evidence and the unlabelled Lotus has no confirmed catalog ID.
+
+[Driving benchmark](https://github.com/dbattaglia0823-design/Streetbound/actions/runs/50431130711) passed its automated checks on Mesa llvmpipe. Warm neighborhood and wet-throttle p95 frame times were 134.7 and 170.5 ms. The 144 FPS target remains unverified on representative hardware. Preserve the source crop, texture cache, existing live steering and fixed physics data.
 
 ## Skyline • Streetfront and freight • 2026-12-18
 
@@ -18,7 +20,7 @@ The palette has 23 reviewed Skyline options, comprising 12 buildings and 11 prop
 
 The [street comparison](https://github.com/dbattaglia0823-design/Streetbound/actions/runs/50342530609) and [freight comparison](https://github.com/dbattaglia0823-design/Streetbound/actions/runs/50365316102) use disposable streamed maps. Inspect the exact committed sprites even after a successful [Blender run](https://github.com/dbattaglia0823-design/Streetbound/actions/runs/50365316172). Across 13 pairs of renders the fitted rectangles matched. Compression and sampling differences prevented byte equality for some builds. The [regression suite](https://github.com/dbattaglia0823-design/Streetbound/actions/runs/50365316121) and [macOS build](https://github.com/dbattaglia0823-design/Streetbound/actions/runs/50365316091) cover integration. Real peer and split-screen collision parity and GPU performance at 144 FPS remain open.
 
-The five vehicle studies have revised glass, lighting, trim and axle centers. Their body shapes still need individual work. Compare the pickup and van against current overhead art, then test rotation, alpha trim and wheel clearance in an isolated driving scene before considering a catalog change. Keep the active vehicles and tuning intact. The remaining milestone targets are 14 props, ten traffic models, five playable models, ten natural assets and eight infrastructure assets. Do not count recolors as new models. Use the ledger and inventory to avoid rebuilding approved work. Preserve the Testing Map.
+The five initial vehicle studies are historical. Use the whole-game queue above for current vehicle decisions and remaining scope.
 
 ## Overdrive • 2026-12-17
 

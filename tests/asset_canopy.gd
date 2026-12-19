@@ -70,7 +70,7 @@ func _run()->void:
 	for prop in world.data.props:
 		if prop.kind!="parked_car":continue
 		var id:=posmod(int(prop.seed),10)
-		if id not in [6,9]:continue
+		if id not in [6,8,9]:continue
 		placements+=1
 		var key:="traffic-%02d" % id
 		var art:=preload("res://scripts/world/coast_scenery.gd").parked_art_for(int(prop.seed))
@@ -105,7 +105,7 @@ func _run()->void:
 		for offset in range(0,payload.length(),4096):
 			print("NATURE ",key,"-parked ",payload.substr(offset,4096))
 		parked[id]=true
-	var ok:=placements==7 and parked.size()==2 and seen.size()==7 and world.failed_chunks.is_empty()
+	var ok:=placements==8 and parked.size()==3 and seen.size()==7 and world.failed_chunks.is_empty()
 	world.queue_free()
 	await process_frame
 	if ok:print("CANOPY PASS")

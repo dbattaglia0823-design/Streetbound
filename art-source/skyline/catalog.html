@@ -6,7 +6,7 @@
 *{box-sizing:border-box}body{margin:auto;background:#101218;color:var(--paper);font:14px/1.5 -apple-system,BlinkMacSystemFont,Arial,sans-serif;max-width:1720px;padding:28px 4vw 70px}
 button,select,input{font:inherit;color:inherit;background:#191e28;border:1px solid var(--edge);border-radius:7px;padding:8px 12px;min-width:0}button,select,summary{cursor:pointer}button:hover,select:hover,button:focus-visible{border-color:white}button.on{background:var(--accent);border-color:var(--accent);color:#111619;font-weight:650}header,.bar,nav,.figs,.metric,.tools{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}header{border-bottom:1px solid var(--edge);padding-bottom:17px}.tag,small,th,figcaption{font:600 11px/1.5 ui-monospace,monospace;letter-spacing:1px;text-transform:uppercase;color:var(--soft)}.brand{letter-spacing:2px;font-weight:850;font-style:italic}.brand i{color:#ff5d53;font-size:20px}h1{font-size:clamp(30px,4.4vw,67px);letter-spacing:-.054em;font-weight:720;margin:23px 0 0;line-height:1.14}h2{letter-spacing:-.03em;line-height:1.1;font-size:28px;margin:12px 0}p{color:var(--soft);margin:8px 0 16px}b{color:var(--paper)}.metric{display:grid;grid-template-columns:repeat(5,1fr);gap:12px;margin-top:22px}.metric div{border-top:1px solid var(--edge);padding:10px 0}.metric strong{display:block;font-size:32px;font-variant-numeric:tabular-nums;font-weight:550;letter-spacing:-1px}.metric div:first-child strong,.ok{color:var(--accent)}details{margin:10px 0;overflow:auto}summary{color:var(--cyan);padding:6px 0}table{border-collapse:collapse;width:100%;font-variant-numeric:tabular-nums}td,th{text-align:right;border-bottom:1px solid var(--edge);padding:8px 10px;white-space:nowrap}td:first-child,th:first-child{text-align:left}nav,.tools{justify-content:flex-start}.tools{margin:12px 0}.tools input{flex:2 1 230px}nav{margin-top:17px;border-top:1px solid var(--edge);padding-top:21px}main{display:grid;grid-template-columns:minmax(320px,32%) minmax(0,1fr);gap:24px;margin-top:15px}#rows{height:76vh;overflow:auto;padding-right:6px;scrollbar-color:#586273 transparent}.row{width:100%;display:grid;grid-template-columns:60px minmax(0,1fr) auto;text-align:left;align-items:center;gap:10px;padding:9px 10px;border:1px solid transparent;border-bottom-color:var(--edge);background:none;border-radius:0}.row.active{background:#232d37;border-left:3px solid var(--accent)}.row img{object-fit:contain;width:58px;height:60px}.row small{display:block;font-weight:400;font-size:10px}.row strong{font-size:14px;overflow-wrap:anywhere}.badge{font-size:11px;color:#f3bd84}.badge.Validated{color:var(--accent)}.badge.Inspect{color:var(--soft)}article{min-width:0}code{font-size:12px;overflow-wrap:anywhere;color:#b6c5d5}figure{margin:0;min-width:0}figcaption{padding:8px 0}.figs{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));align-items:start}.figs figure:only-child{grid-column:1/-1}.media{width:100%;padding:0;display:block;overflow:hidden;background:radial-gradient(ellipse at 50% 60%,#343e49,#212630);border-radius:8px}.media img{width:100%;display:block;object-fit:contain;height:clamp(170px,22vw,340px);padding:12px}.media.shot img{height:auto;padding:0}.media:hover{border-color:var(--cyan)}.minor .media img{height:167px}.minor .media.shot img{height:auto}.minor{grid-template-columns:repeat(auto-fit,minmax(155px,1fr))}.rule{padding:10px 0;border-bottom:1px solid var(--edge)}.list{font:12px/1.8 monospace;color:var(--soft);overflow-wrap:anywhere}dialog{width:94vw;max-width:1350px;background:#171d27;border:1px solid var(--edge);border-radius:12px}dialog::backdrop{background:#08090ddb}dialog img{display:block;width:100%;height:76vh;object-fit:contain;margin-top:10px}#summary{margin:15px 0 0}.sub{font-size:12px;color:var(--soft)}.state{color:#ffbf7f}#detail{overflow-wrap:anywhere}#detail .ok{color:var(--accent)}
 @media(max-width:800px){body{padding:17px}main{grid-template-columns:1fr}#rows{height:255px}.metric{grid-template-columns:repeat(3,1fr);gap:6px}.metric strong{font-size:24px}nav button{font-size:12px;padding:6px 9px}.tools select{max-width:47%;flex:1 0 42%}.row img{height:44px}.figs{gap:6px}.minor{grid-template-columns:1fr 1fr}.shots{grid-template-columns:1fr}}
-</style>
+a{color:#7eddd2;text-underline-offset:3px}.sub{overflow-wrap:anywhere}</style>
 <header><div class="brand"><i>///</i> STREETBOUND &nbsp; <span class="tag">SKYLINE</span></div><div class="tag">Art production &nbsp; / &nbsp; 19 DEC 2026</div></header>
 <h1>Master asset catalog</h1>
 <p id="intro"></p><div class="metric" id="metrics"></div>
@@ -21,7 +21,7 @@ button,select,input{font:inherit;color:inherit;background:#191e28;border:1px sol
 const D=/*REPORT*/null;
 const $=id=>document.getElementById(id), all=D.records, t=D.total, esc=v=>String(v??'').replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;');
 const car=a=>['Playable','Traffic','Police','Unidentified'].includes(a.category);
-const modeNames=['Reviewed work','Production queue','Vehicles','Environment','Inventory','All records'];
+const modeNames=['Reviewed work','Production queue','Vehicles','Environment','Inventory','All records','Fleet review'];
 let mode=0,selected=null,filtered=[];
 $('intro').innerHTML='<b>'+t.validated+' of '+t.suitable+' suitable identities validated.</b> The goal covers every suitable game asset. Only visually approved, integrated and tested replacements contribute to progress.';
 $('metrics').innerHTML=[[t.completion+'%','Complete'],[t.remaining,'Remaining'],[t.improve,'Need review'],[D.groups.Playable.total,'Playable vehicles'],[t.blocked,'Blocked']].map(([v,k])=>'<div><small>'+k+'</small><strong>'+v+'</strong></div>').join('');
@@ -33,7 +33,7 @@ function options(id,title,values){$(id).innerHTML='<option value="">'+title+'</o
 options('category','All categories',Object.keys(D.groups));
 options('brand','All manufacturers',[...new Set(all.map(a=>a.brand).filter(Boolean))].sort());
 options('grade','All stock classes',['E','D','C','B','A','S']);
-options('status','All states',[...new Set(all.map(a=>a.state))].sort());
+options('status','All states',[...new Set(all.map(a=>a.production))].sort());
 function picture(a,name,shot=false){
  let k=a.media[name];if(!k)return '';
  return '<figure><figcaption>'+esc(name)+'</figcaption><button class="media '+(shot?'shot':'')+'" data-picture="'+esc(name)+'"><img alt="'+esc(name)+'" src="'+D.pool[k]+'"></button></figure>';
@@ -54,6 +54,7 @@ function show(a){
  if(a.rig)h+='<p class="sub">'+esc(a.rig)+'</p>';
  if(a.modelFit)h+='<p>Blender axle spacing · '+a.modelFit.axle_span_m+' m · '+(a.modelFit.guide_only?'Art guide only':'Verified against the vehicle catalog')+'</p>';
  if(a.atlasRect)h+='<p>Atlas cell · '+esc(a.atlasRect.join(', '))+' px (left, top, right, bottom).</p>';
+ if(/^\d+$/.test(a.render||''))h+='<p class="sub"><a href="https://github.com/dbattaglia0823-design/Streetbound/actions/runs/'+a.render+'" target="_blank" rel="noopener">Open Blender and Godot review run</a></p>';
  if(a.media['Fitted render']){
    group(['Original','Fitted render']);
    group(['Front','Rear','Side','Quarter','Rear quarter','Channels'],'minor');
@@ -69,19 +70,19 @@ function show(a){
  if(parts.length)h+=parts.join('');else h+='<p>No raster preview is recorded for this entry.</p>';
  if(a.media.Quarter)h+='<p class="sub">The rig view uses the production vehicle nodes with stock dimensions. A preview alone does not qualify a vehicle for release.</p>';
  h+='<div class="rule"><b>'+a.active+'</b> active references &nbsp; · &nbsp; <b>'+a.morrow+'</b> Morrow Coast references</div>';
- for(const [title,items] of [['Source and identifiers',[a.path,a.origin,a.paletteId,a.source,a.runtime,a.option,...a.aliases].filter(Boolean)],['Consumers and routes',a.systems],['Map references',Object.entries(a.maps).map(([k,v])=>v+' × '+k)],['Slot templates',(a.templates||[]).map((id,n)=>a.partNames[n]+' · '+id)],['Review evidence',Object.entries(a.receipt||{}).map(([k,v])=>k+' · '+(typeof v==='object'?JSON.stringify(v):v))]]){
+ for(const [title,items] of [['Source and identifiers',[a.path,a.origin,a.paletteId,a.source,a.runtime,a.option,...a.aliases].filter(Boolean)],['Consumers and routes',a.systems],['Map references',Object.entries(a.maps).map(([k,v])=>v+' × '+k)],['Slot templates',(a.templates||[]).map((id,n)=>a.partNames[n]+' · '+id)],['Editable mounts in metres',Object.entries(a.modelFit?.sockets_m||{}).map(([key,point])=>key+' · '+point.map(v=>v.toFixed(3)).join(', '))],['Review evidence',Object.entries(a.receipt||(a.render?{render:a.render}:{})).map(([k,v])=>k+' · '+(typeof v==='object'?JSON.stringify(v):v))]]){
  if(items.length)h+='<details><summary>'+title+' ('+items.length+')</summary><div class="list">'+items.map(esc).join('<br>')+'</div></details>'}
  $('detail').innerHTML=h;
  document.querySelectorAll('[data-picture]').forEach(b=>b.onclick=()=>{let n=b.dataset.picture;$('caption').textContent=a.name+' / '+n;$('zoom').src=D.pool[a.media[n]];$('viewer').showModal()})
 }
 function render(){
  const q=$('search').value.trim().toLowerCase();
- filtered=all.filter(a=>[a.created,!!a.rank,car(a),a.suitable&&!car(a)&&a.category!=='Inventory',a.category==='Inventory',true][mode]&&
- ['category','brand','grade'].every(k=>!$(k).value||a[k]===$(k).value)&&(!$('status').value||a.state===$('status').value)&&(!q||[a.id,a.name,a.grade,a.brand,a.path,a.option,a.dealership_id,...a.aliases,...a.systems,...(a.templates||[]),...(a.partNames||[])].join(' ').toLowerCase().includes(q)));
+ filtered=all.filter(a=>[a.created,!!a.rank,car(a),a.suitable&&!car(a)&&a.category!=='Inventory',a.category==='Inventory',true,a.source.endsWith('fleet.py')][mode]&&
+ ['category','brand','grade'].every(k=>!$(k).value||a[k]===$(k).value)&&(!$('status').value||a.production===$('status').value)&&(!q||[a.id,a.name,a.grade,a.brand,a.path,a.option,a.dealership_id,...a.aliases,...a.systems,...(a.templates||[]),...(a.partNames||[])].join(' ').toLowerCase().includes(q)));
  if(mode===0)filtered.sort((a,b)=>Number(b.validated)-Number(a.validated)||Number(!!b.study)-Number(!!a.study)||a.name.localeCompare(b.name));
- if(mode===2)filtered.sort((a,b)=>(a.brand||'~'+a.category).localeCompare(b.brand||'~'+b.category)||'EDCBAS'.indexOf(a.grade)-'EDCBAS'.indexOf(b.grade)||a.name.localeCompare(b.name));
+ if(mode===2||mode===6)filtered.sort((a,b)=>(a.brand||'~'+a.category).localeCompare(b.brand||'~'+b.category)||'EDCBAS'.indexOf(a.grade)-'EDCBAS'.indexOf(b.grade)||a.name.localeCompare(b.name));
  $('count').textContent=filtered.length+' records'+(mode===2?'  •  '+['E','D','C','B','A','S'].map(k=>k+' '+filtered.filter(a=>a.grade===k).length).join('   '):'');
- $('rows').innerHTML=filtered.map((a,i)=>{let src=a.media.Replacement||a.media.Original||Object.values(a.media)[0];return '<button class="row" data-id="'+esc(a.id)+'" data-row="'+i+'">'+(src?'<img loading="lazy" src="'+D.pool[src]+'" alt="">':'<small>—</small>')+'<strong>'+esc(a.name)+'<small>'+esc(a.grade?'Class '+a.grade+' · '+a.brand:a.category)+(mode===1?' · #'+a.rank:'')+'</small></strong><span class="badge '+a.state+'">'+a.state+'</span></button>'}).join('');
+ $('rows').innerHTML=filtered.map((a,i)=>{let src=a.media['Fitted render']||a.media.Replacement||a.media.Original||Object.values(a.media)[0];return '<button class="row" data-id="'+esc(a.id)+'" data-row="'+i+'">'+(src?'<img loading="lazy" src="'+D.pool[src]+'" alt="">':'<small>—</small>')+'<strong>'+esc(a.name)+'<small>'+esc(a.grade?'Class '+a.grade+' · '+a.brand:a.category)+(mode===1?' · #'+a.rank:'')+'</small></strong><span class="badge '+a.state+'">'+a.state+'</span></button>'}).join('');
  $('rows').scrollTop=0;
  document.querySelectorAll('.row').forEach(b=>b.onclick=()=>show(filtered[+b.dataset.row]));
  show(filtered[0]);
@@ -91,7 +92,7 @@ function change(i){
  $('nav').innerHTML=modeNames.map((k,n)=>'<button data-mode="'+n+'" class="'+(i===n?'on':'')+'">'+k+'</button>').join('');
  document.querySelectorAll('[data-mode]').forEach(b=>b.onclick=()=>change(+b.dataset.mode));
  for(let k of ['category','brand','grade','search','status'])$(k).value='';
- $('brand').hidden=$('grade').hidden=![2,5].includes(mode);
+ $('brand').hidden=$('grade').hidden=![2,5,6].includes(mode);
  render();
 }
 for(let k of ['category','brand','grade','search','status'])$(k).oninput=render;
