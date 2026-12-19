@@ -1,7 +1,27 @@
 {
   "acura-integra": {
-    "reason": "Glass, arches and stance need review. Keep original rig and sprite.",
+    "reason": "The fitted wheels drift from the original anchors. The glass and fascia also need another pass. Keep the original artwork.",
     "source": "art-source/skyline/coach.py"
+  },
+  "draw:lamp": {
+    "game": "50384968690",
+    "geometry": "Same head and anchor positions. No body or centre hit.",
+    "key": "lamp",
+    "reason": "Same head and anchor positions. No body or centre hit.",
+    "sha256": "3a125bb890ff64bb04fb51b376ffda4defa16387b1a8f45b477e692fd1cc56a3",
+    "source": "art-source/skyline/coast.py",
+    "tests": "50384968690",
+    "visual": "50384968690"
+  },
+  "draw:rock": {
+    "game": "50384968690",
+    "geometry": "5.369 × 4.027 m local box. Centre hit.",
+    "key": "rock",
+    "reason": "5.369 × 4.027 m local box. Centre hit.",
+    "sha256": "167d41cd946f0d37b52aee82f244d25806a535407a8319a60f73f9326b6852d2",
+    "source": "art-source/skyline/coast.py",
+    "tests": "50384968690",
+    "visual": "50384968690"
   },
   "part:bumpers": {
     "game": "50382943368",
@@ -93,8 +113,40 @@
     "tests": "50382943368",
     "visual": "50382943368"
   },
+  "project-2e6f3f2722eb42cf85be29b7": {
+    "key": "oak",
+    "reason": "The crown is too flat and leaves an unnaturally regular hole around the trunk. Preserve the original branching silhouette.",
+    "source": "art-source/skyline/yard.py",
+    "study": "oak"
+  },
+  "project-93eb37bdb23acf8c17844d38": {
+    "key": "iso-blue",
+    "reason": "Review light falloff, original corner castings and colour matching in every finish.",
+    "source": "art-source/skyline/yard.py",
+    "study": "iso-blue"
+  },
   "traffic-09": {
-    "reason": "Glass, arches and stance need review. Keep original rig and sprite.",
+    "reason": "Provisional axle positions. Measured crop aspect differs from the production truck. Keep the stock sprite and physics.",
     "source": "art-source/skyline/coach.py"
+  },
+  "tree_01": {
+    "game": "50384968690",
+    "geometry": "Pine 172.547 m, 87.942 m. Trunk radius 0.598 m. Centre hit.",
+    "key": "tree_01",
+    "reason": "Pine 172.547 m, 87.942 m. Trunk radius 0.598 m. Centre hit.",
+    "sha256": "c436d78fba8791dd7039bab654bc825af09c1f5256af8f284d74600e4281dd52",
+    "source": "art-source/skyline/canopy.py",
+    "tests": "50384968690",
+    "visual": "50384968690"
+  },
+  "tree_02": {
+    "game": "50384968690",
+    "geometry": "Pine 75.977 m, 89.042 m. Trunk radius 0.598 m. Centre hit.",
+    "key": "tree_02",
+    "reason": "Pine 75.977 m, 89.042 m. Trunk radius 0.598 m. Centre hit.",
+    "sha256": "bba85ce1f02b7ba16ce3064e01b18b006738e04a570fd2676b5b57edbd29bbbb",
+    "source": "art-source/skyline/canopy.py",
+    "tests": "50384968690",
+    "visual": "50384968690"
   }
 }

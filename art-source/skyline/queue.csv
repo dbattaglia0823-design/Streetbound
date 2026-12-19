@@ -1,421 +1,417 @@
 rank,id,name,category,brand,grade,score,dealership_id,state,source,active,morrow,path
-1,tree_02,tree_02,Nature,,,,,Inspect,,205,8356,assets/ToolkitArt/tree_02.png
-2,tree_01,tree_01,Nature,,,,,Inspect,,204,8461,assets/ToolkitArt/tree_01.png
-3,project-2e6f3f2722eb42cf85be29b7,Oak Tree,Nature,,,,,Inspect,,33,0,assets/Map Building Assets/Nature/OakTree.png
-4,project-93eb37bdb23acf8c17844d38,Blue Shipping Container,Props,,,,,Revise,art-source/environment/freight.py,18,0,assets/Map Building Assets/Shipping Containers/Blue Shipping Container.png
-5,draw:rock,rock,Procedural,,,,,Inspect,,0,252,
-6,project-fd4ec3ad3e90e7f79cb70dd6,Bay Laurel,Nature,,,,,Revise,art-source/environment/build.py,0,864,assets/Map Building Assets/Nature/Breakwater/Bay Laurel.webp
-7,draw:lamp,lamp,Procedural,,,,,Inspect,,0,213,
-8,audi-sport-quattro-s1,Audi Sport quattro S1 E2,Playable,Audi,A,469,exotic,Inspect,,4,0,assets/Vehicles/Audi/Sport Quattro S1.png
-9,subaru-baja,Subaru Baja,Playable,Subaru,E,184,trail,Inspect,,4,0,assets/Vehicles/Subaru/Baja.png
-10,subaru-brz,Subaru BRZ,Playable,Subaru,E,231,budget,Inspect,,4,0,assets/Vehicles/Subaru/BRZ.png
-11,subaru-wrx-sti-2015,Subaru WRX STI (2015),Playable,Subaru,D,284,used,Inspect,,4,0,assets/Vehicles/Subaru/WRX STI 15.png
-12,subaru-wrx-sti-2013,Subaru WRX STI (2013),Playable,Subaru,D,285,budget,Inspect,,3,0,assets/Vehicles/Subaru/WRX STI 13.png
-13,traffic-00,Electric Traffic,Traffic,,,,,Inspect,,0,8,assets/Vehicles/Traffic Vehicles/Electric Traffic.png
-14,traffic-04,SUV,Traffic,,,,,Inspect,,0,7,assets/Vehicles/Traffic Vehicles/SUV.png
-15,traffic-03,Sport SUV,Traffic,,,,,Inspect,,0,6,assets/Vehicles/Traffic Vehicles/SportSUV.png
-16,traffic-01,Car1,Traffic,,,,,Inspect,,0,4,assets/Vehicles/Traffic Vehicles/Car1.png
-17,traffic-02,Sedan,Traffic,,,,,Revise,art-source/environment/motors.py,0,4,assets/Vehicles/Traffic Vehicles/Sedan.png
-18,traffic-06,Van,Traffic,,,,,Revise,art-source/environment/motors.py,0,4,assets/Vehicles/Traffic Vehicles/Van.png
-19,traffic-07,Taxi,Traffic,,,,,Inspect,,0,3,assets/Vehicles/Traffic Vehicles/Taxi.png
-20,traffic-09,Box Truck,Traffic,,,,,Revise,art-source/skyline/coach.py,0,3,assets/Vehicles/Traffic Vehicles/Box Truck.png
-21,traffic-05,Minivan,Traffic,,,,,Inspect,,0,1,assets/Vehicles/Traffic Vehicles/Minivan.png
-22,traffic-08,Pickup Truck,Traffic,,,,,Revise,art-source/environment/motors.py,0,1,assets/Vehicles/Traffic Vehicles/Pickup Truck.png
-23,project-1dbd22fc55b62062676b2b7c,Semi Truck Trailer,Props,,,,,Revise,art-source/environment/freight.py,7,0,assets/Map Building Assets/Industrial Cargo/Semi-Truck Trailer.png
-24,acura-tlx,Acura TLX,Playable,Acura,D,251,used,Inspect,,2,0,assets/Vehicles/Acura/TLX.png
-25,aston-martin-db11,Aston Martin DB11,Playable,Aston Martin,B,431,premium,Inspect,,2,0,assets/Vehicles/Aston Martin/DB11.png
-26,aston-martin-dbx,Aston Martin DBX,Playable,Aston Martin,B,379,luxury,Inspect,,2,0,assets/Vehicles/Aston Martin/DBX.png
-27,bmw-x5,BMW X5,Playable,BMW,D,250,summit,Inspect,,2,0,assets/Vehicles/BMW/X5.png
-28,ford-gt,Ford GT,Playable,Ford,A,506,exotic,Inspect,,2,0,assets/Vehicles/Ford/GT.png
-29,ford-mustang-dark-horse,Ford Mustang Dark Horse,Playable,Ford,C,359,showroom,Inspect,,2,0,assets/Vehicles/Ford/Mustang Dark Horse.png
-30,ford-mustang-gtd,Ford Mustang GTD,Playable,Ford,A,494,exotic,Inspect,,2,0,assets/Vehicles/Ford/Mustang GTD.png
-31,subaru-impreza-wrx-sti,Subaru Impreza WRX STI,Playable,Subaru,D,288,used,Inspect,,2,0,assets/Vehicles/Subaru/Impreza WRX STI.png
-32,acura-integra,Acura Integra,Playable,Acura,E,223,used,Revise,art-source/skyline/coach.py,1,0,assets/Vehicles/Acura/Integra.png
-33,acura-integra-type-r,Acura Integra Type R,Playable,Acura,E,224,used,Inspect,,1,0,assets/Vehicles/Acura/Integra Type R.png
-34,acura-nsx,Acura NSX,Playable,Acura,A,435,exotic,Inspect,,1,0,assets/Vehicles/Acura/NSX.png
-35,alfa-romeo-giulia,Alfa Romeo Giulia,Playable,Alfa Romeo,D,271,modern,Inspect,,1,0,assets/Vehicles/Alfa Romeo/Giulia.png
-36,ariel-atom-500,Ariel Atom 500,Playable,Ariel,S,891,premium,Inspect,,1,0,assets/Vehicles/Ariel/Atom 500.png
-37,aston-martin-db5,Aston Martin DB5,Playable,Aston Martin,D,287,luxury,Inspect,,1,0,assets/Vehicles/Aston Martin/DB5.png
-38,aston-martin-db9,Aston Martin DB9,Playable,Aston Martin,B,369,premium,Inspect,,1,0,assets/Vehicles/Aston Martin/DB9.png
-39,aston-martin-one-77,Aston Martin One-77,Playable,Aston Martin,A,489,exotic,Inspect,,1,0,assets/Vehicles/Aston Martin/One-77.png
-40,aston-martin-rapide,Aston Martin Rapide,Playable,Aston Martin,C,357,premium,Inspect,,1,0,assets/Vehicles/Aston Martin/Rapide.png
-41,aston-martin-valkyrie,Aston Martin Valkyrie,Playable,Aston Martin,S,896,exotic,Inspect,,1,0,assets/Vehicles/Aston Martin/Valkyrie.png
-42,aston-martin-valyrie-amr-pro,Aston Martin Valkyrie AMR Pro,Playable,Aston Martin,S,1003,exotic,Inspect,,1,0,assets/Vehicles/Aston Martin/Valkyrie AMR Pro.png
-43,aston-martin-vanquish,Aston Martin Vanquish,Playable,Aston Martin,A,503,luxury,Inspect,,1,0,assets/Vehicles/Aston Martin/Vanquish.png
-44,aston-martin-vantage,Aston Martin Vantage,Playable,Aston Martin,A,450,premium,Inspect,,1,0,assets/Vehicles/Aston Martin/Vantage.png
-45,aston-martin-vulcan,Aston Martin Vulcan,Playable,Aston Martin,S,603,exotic,Inspect,,1,0,assets/Vehicles/Aston Martin/Vulcan.png
-46,audi-r8,Audi R8,Playable,Audi,B,377,premium,Inspect,,1,0,assets/Vehicles/Audi/R8.png
-47,audi-r8-lms,Audi R8 LMS GT3,Playable,Audi,A,491,exotic,Inspect,,1,0,assets/Vehicles/Audi/R8 LMS.png
-48,audi-rs5,Audi RS5,Playable,Audi,C,338,showroom,Inspect,,1,0,assets/Vehicles/Audi/RS5.png
-49,audi-rs6-avante,Audi RS6 Avant,Playable,Audi,B,380,premium,Inspect,,1,0,assets/Vehicles/Audi/RS6 Avant.png
-50,bac-mono,BAC Mono,Playable,BAC,S,630,premium,Inspect,,1,0,assets/Vehicles/BAC/Mono.png
-51,bmw-i8,BMW i8,Playable,BMW,C,336,showroom,Inspect,,1,0,assets/Vehicles/BMW/I8.png
-52,bmw-m4,BMW M4,Playable,BMW,B,377,showroom,Inspect,,1,0,assets/Vehicles/BMW/M4 Comp.png
-53,bmw-z4,BMW Z4,Playable,BMW,C,339,modern,Inspect,,1,0,assets/Vehicles/BMW/Z4.png
-54,bugatti-bolide,Bugatti Bolide,Playable,Bugatti,S,981,exotic,Inspect,,1,0,assets/Vehicles/Bugatti/Bolide.png
-55,bugatti-centodieci,Bugatti Centodieci,Playable,Bugatti,S,753,exotic,Inspect,,1,0,assets/Vehicles/Bugatti/Centodieci.png
-56,bugatti-chiron,Bugatti Chiron,Playable,Bugatti,S,753,exotic,Inspect,,1,0,assets/Vehicles/Bugatti/Chiron.png
-57,bugatti-divo,Bugatti Divo,Playable,Bugatti,S,764,exotic,Inspect,,1,0,assets/Vehicles/Bugatti/Divo.png
-58,bugatti-mistral,Bugatti Mistral,Playable,Bugatti,S,739,exotic,Inspect,,1,0,assets/Vehicles/Bugatti/Mistral.png
-59,bugatti-tourbillon,Bugatti Tourbillon,Playable,Bugatti,S,901,exotic,Inspect,,1,0,assets/Vehicles/Bugatti/Tourbillon.png
-60,bugatti-veyron,Bugatti Veyron,Playable,Bugatti,S,589,exotic,Inspect,,1,0,assets/Vehicles/Bugatti/Veyron.png
-61,cadillac-ct5-v-blackwing,Cadillac CT5-V Blackwing,Playable,Cadillac,B,419,premium,Inspect,,1,0,assets/Vehicles/Cadillac/CT5-V Blackwing.png
-62,chevrolet-camaro-z28,Chevrolet Camaro Z28,Playable,Chevrolet,B,382,modern,Inspect,,1,0,assets/Vehicles/Cheverolet/Chevrolet_Camaro_Z28.png
-63,dodge-charger-hellcat-redeye,Dodge Charger Hellcat Redeye,Playable,Dodge,A,453,premium,Inspect,,1,0,assets/Vehicles/Dodge/Charger Hellcat Redeye.png
-64,ferrari-296-speciale,Ferrari 296 Speciale,Playable,Ferrari,A,544,exotic,Inspect,,1,0,assets/Vehicles/Ferrari/296 Speciale.png
-65,ferrari-488-gtb,Ferrari 488 GTB,Playable,Ferrari,A,527,luxury,Inspect,,1,0,assets/Vehicles/Ferrari/488 GTB.png
-66,ferrari-599xx,Ferrari 599XX,Playable,Ferrari,A,508,exotic,Inspect,,1,0,assets/Vehicles/Ferrari/599XX.png
-67,ferrari-812-superfast,Ferrari 812 Superfast,Playable,Ferrari,A,478,exotic,Inspect,,1,0,assets/Vehicles/Ferrari/812 Superfast.png
-68,ferrari-f40,Ferrari F40,Playable,Ferrari,A,475,exotic,Inspect,,1,0,assets/Vehicles/Ferrari/F40.png
-69,ferrari-f50,Ferrari F50,Playable,Ferrari,B,434,exotic,Inspect,,1,0,assets/Vehicles/Ferrari/F50.png
-70,ferrari-f80,Ferrari F80,Playable,Ferrari,S,804,exotic,Inspect,,1,0,assets/Vehicles/Ferrari/F80.png
-71,ferrari-fxx-k-evo,Ferrari FXX K Evo,Playable,Ferrari,S,746,exotic,Inspect,,1,0,assets/Vehicles/Ferrari/FXXK Evo.png
-72,ferrari-purosangue,Ferrari Purosangue,Playable,Ferrari,C,358,luxury,Inspect,,1,0,assets/Vehicles/Ferrari/Purosangue.png
-73,ferrari-sf90-xx-stradale,Ferrari SF90 XX Stradale,Playable,Ferrari,S,655,exotic,Inspect,,1,0,assets/Vehicles/Ferrari/SF90XX Stradale.png
-74,ford-bronco,Ford Bronco,Playable,Ford,E,234,trail,Inspect,,1,0,assets/Vehicles/Ford/Bronco.png
-75,ford-explorer,Ford Explorer,Playable,Ford,E,230,trail,Inspect,,1,0,assets/Vehicles/Ford/Explorer.png
-76,ford-f150,Ford F-150,Playable,Ford,D,250,trail,Inspect,,1,0,assets/Vehicles/Ford/F-150.png
-77,ford-focus,Ford Focus,Playable,Ford,E,202,budget,Inspect,,1,0,assets/Vehicles/Ford/Focus.png
-78,ford-gt40-mk-ii,Ford GT40 Mk II,Playable,Ford,A,483,exotic,Inspect,,1,0,assets/Vehicles/Ford/GT40 MkII.png
-79,ford-mustang-1965,Ford Mustang (1965),Playable,Ford,C,292,used,Inspect,,1,0,assets/Vehicles/Ford/1965 Mustang.png
-80,ford-mustang-svt-cobra-r,Ford Mustang SVT Cobra R,Playable,Ford,C,323,premium,Inspect,,1,0,assets/Vehicles/Ford/Mustang SVT Cobra R.png
-81,ford-taurus,Ford Taurus,Playable,Ford,D,238,budget,Inspect,,1,0,assets/Vehicles/Ford/Taurus.png
-82,gmc-hummer-ev,GMC Hummer EV,Playable,GMC,C,309,summit,Inspect,,1,0,assets/Vehicles/GMC/GMC_Hummer_EV.png
-83,gmc-jimmy,GMC Jimmy,Playable,GMC,E,185,trail,Inspect,,1,0,assets/Vehicles/GMC/GMC_Jimmy.png
-84,gmc-sierra,GMC Sierra,Playable,GMC,D,259,trail,Inspect,,1,0,assets/Vehicles/GMC/GMC_Sierra.png
-85,hennessey-venom-f5,Hennessey Venom F5,Playable,Hennessey,S,1055,exotic,Inspect,,1,0,assets/Vehicles/Hennessey/Venom F5.png
-86,hennessey-venom-gt,Hennessey Venom GT,Playable,Hennessey,S,1003,exotic,Inspect,,1,0,assets/Vehicles/Hennessey/Venom GT.png
-87,honda-civic,Honda Civic,Playable,Honda,E,202,budget,Inspect,,1,0,assets/Vehicles/Honda/Honda_Civic.png
-88,honda-s2000,Honda S2000,Playable,Honda,D,237,used,Inspect,,1,0,assets/Vehicles/Honda/Honda_S2000.png
-89,project-2ce0863b6c9c9f97d8227776,House,Buildings,,,,,Inspect,,0,98,assets/Map Building Assets/Buildings/Rural Building-Houses/House.png
-90,project-9654e4d582a2329b429d9e83,House3,Buildings,,,,,Inspect,,0,92,assets/Map Building Assets/Buildings/Rural Building-Houses/House3.png
-91,acura-integra-types,Acura Integra Type S,Playable,Acura,C,307,premium,Inspect,,0,0,assets/Vehicles/Acura/Integra Type S.png
-92,alfa-romeo-33-stradale,Alfa Romeo 33 Stradale,Playable,Alfa Romeo,A,495,exotic,Inspect,,0,0,assets/Vehicles/Alfa Romeo/33 Stradale.png
-93,alfa-romeo-4c,Alfa Romeo 4C,Playable,Alfa Romeo,C,310,showroom,Inspect,,0,0,assets/Vehicles/Alfa Romeo/4C.png
-94,alfa-romeo-brera,Alfa Romeo Brera,Playable,Alfa Romeo,E,233,budget,Inspect,,0,0,assets/Vehicles/Alfa Romeo/Brera.png
-95,alfa-romeo-giulietta,Alfa Romeo Giulietta,Playable,Alfa Romeo,E,212,budget,Inspect,,0,0,assets/Vehicles/Alfa Romeo/Giulietta.png
-96,alfa-romeo-mito,Alfa Romeo MiTo,Playable,Alfa Romeo,E,232,junk,Inspect,,0,0,assets/Vehicles/Alfa Romeo/MiTo.png
-97,alfa-romeo-stelvio,Alfa Romeo Stelvio,Playable,Alfa Romeo,D,242,trail,Inspect,,0,0,assets/Vehicles/Alfa Romeo/Stelvio.png
-98,alfa-romeo-tonale,Alfa Romeo Tonale,Playable,Alfa Romeo,D,242,trail,Inspect,,0,0,assets/Vehicles/Alfa Romeo/Tonale.png
-99,ariel-nomad,Ariel Nomad,Playable,Ariel,B,433,trail,Inspect,,0,0,assets/Vehicles/Ariel/Nomad.png
-100,aston-martin-db12,Aston Martin DB12,Playable,Aston Martin,A,451,luxury,Inspect,,0,0,assets/Vehicles/Aston Martin/DB12.png
-101,aston-martin-dbs,Aston Martin DBS,Playable,Aston Martin,A,494,luxury,Inspect,,0,0,assets/Vehicles/Aston Martin/DBS.png
-102,audi-r8-coupe-v10-plus,Audi R8 V10 Plus,Playable,Audi,B,408,premium,Inspect,,0,0,assets/Vehicles/Audi/R8 Coupe V10 Plus.png
-103,audi-rs3,Audi RS3,Playable,Audi,C,334,premium,Inspect,,0,0,assets/Vehicles/Audi/RS3.png
-104,audi-rs4,Audi RS4,Playable,Audi,C,339,showroom,Inspect,,0,0,assets/Vehicles/Audi/RS4.png
-105,audi-rs6,Audi RS6,Playable,Audi,B,361,used,Inspect,,0,0,assets/Vehicles/Audi/RS6.png
-106,audi-rs7,Audi RS7,Playable,Audi,B,373,premium,Inspect,,0,0,assets/Vehicles/Audi/RS7.png
-107,audi-rsq8,Audi RSQ8,Playable,Audi,C,330,summit,Inspect,,0,0,assets/Vehicles/Audi/RSQ8.png
-108,bentley-arnage,Bentley Arnage,Playable,Bentley,D,272,premium,Inspect,,0,0,assets/Vehicles/Bentley/Arnage.png
-109,bentley-bacalar,Bentley Bacalar,Playable,Bentley,B,370,exotic,Inspect,,0,0,assets/Vehicles/Bentley/Bacalar.png
-110,bentley-batur,Bentley Batur,Playable,Bentley,B,398,exotic,Inspect,,0,0,assets/Vehicles/Bentley/Batur.png
-111,bentley-continental-gt,Bentley Continental GT,Playable,Bentley,B,385,luxury,Inspect,,0,0,assets/Vehicles/Bentley/Continental GT.png
-112,bentley-mulsanne,Bentley Mulsanne,Playable,Bentley,D,264,premium,Inspect,,0,0,assets/Vehicles/Bentley/Mulsanne.png
-113,bmw-m2,BMW M2,Playable,BMW,C,349,modern,Inspect,,0,0,assets/Vehicles/BMW/M2 Comp.png
-114,bmw-m3,BMW M3,Playable,BMW,B,374,showroom,Inspect,,0,0,assets/Vehicles/BMW/M3 Comp.png
-115,bmw-m8,BMW M8,Playable,BMW,B,401,premium,Inspect,,0,0,assets/Vehicles/BMW/M8 Comp.png
-116,bmw-x3,BMW X3,Playable,BMW,E,216,trail,Inspect,,0,0,assets/Vehicles/BMW/X3.png
-117,cadillac-celestiq,Cadillac Celestiq,Playable,Cadillac,D,268,premium,Inspect,,0,0,assets/Vehicles/Cadillac/Celestiq.png
-118,cadillac-cts,Cadillac CTS,Playable,Cadillac,D,281,premium,Inspect,,0,0,assets/Vehicles/Cadillac/CTS.png
-119,cadillac-escalade,Cadillac Escalade,Playable,Cadillac,D,243,summit,Inspect,,0,0,assets/Vehicles/Cadillac/Escalade.png
-120,chevrolet-camaro-zl1,Chevrolet Camaro ZL1,Playable,Chevrolet,A,447,showroom,Inspect,,0,0,assets/Vehicles/Cheverolet/Chevrolet_Camaro_ZL1.png
-121,chevrolet-corvette-c5,Chevrolet Corvette C5,Playable,Chevrolet,C,328,used,Inspect,,0,0,assets/Vehicles/Cheverolet/Chevrolet_Corvette_C5.png
-122,chevrolet-corvette-c6,Chevrolet Corvette C6,Playable,Chevrolet,B,385,modern,Inspect,,0,0,assets/Vehicles/Cheverolet/Chevrolet_Corvette_C6.png
-123,chevrolet-corvette-c7,Chevrolet Corvette C7,Playable,Chevrolet,B,392,modern,Inspect,,0,0,assets/Vehicles/Cheverolet/Chevrolet_Corvette_C7.png
-124,chevrolet-corvette-c8,Chevrolet Corvette C8,Playable,Chevrolet,B,396,showroom,Revise,art-source/environment/motors.py,0,0,assets/Vehicles/Cheverolet/Chevrolet_Corvette_C8.png
-125,chevrolet-corvette-z06,Chevrolet Corvette Z06,Playable,Chevrolet,B,429,premium,Inspect,,0,0,assets/Vehicles/Cheverolet/Chevrolet_Corvette_Z06.png
-126,chevrolet-corvette-zr1,Chevrolet Corvette ZR1,Playable,Chevrolet,S,638,premium,Inspect,,0,0,assets/Vehicles/Cheverolet/ZR1.png
-127,chevrolet-corvette-zr1x,Chevrolet Corvette ZR1X,Playable,Chevrolet,S,615,luxury,Inspect,,0,0,assets/Vehicles/Cheverolet/ZR1X.png
-128,dodge-challenger-hellcat-redeye,Dodge Challenger Hellcat Redeye,Playable,Dodge,A,460,premium,Inspect,,0,0,assets/Vehicles/Dodge/Challenger Hellcat Redeye.png
-129,ferrari-enzo,Ferrari Enzo,Playable,Ferrari,A,511,exotic,Inspect,,0,0,assets/Vehicles/Ferrari/Enzo.png
-130,ferrari-fxx,Ferrari FXX,Playable,Ferrari,S,606,exotic,Inspect,,0,0,assets/Vehicles/Ferrari/FXX.png
-131,ford-fiesta,Ford Fiesta,Playable,Ford,E,188,budget,Inspect,,0,0,assets/Vehicles/Ford/Fiesta.png
-132,ford-mustang,Ford Mustang,Playable,Ford,C,358,modern,Inspect,,0,0,assets/Vehicles/Ford/Mustang.png
-133,ford-mustang-boss-302,Ford Mustang Boss 302,Playable,Ford,D,280,premium,Inspect,,0,0,assets/Vehicles/Ford/Mustang Boss 302.png
-134,ford-mustang-shelby-gt350,Ford Mustang Shelby GT350,Playable,Ford,B,382,showroom,Inspect,,0,0,assets/Vehicles/Ford/Mustang Shelby GT350.png
-135,honda-accord,Honda Accord,Playable,Honda,D,257,used,Inspect,,0,0,assets/Vehicles/Honda/Honda_Accord.png
-136,honda-civic-type-r,Honda Civic Type R,Playable,Honda,C,312,showroom,Inspect,,0,0,assets/Vehicles/Honda/Civic Type R.png
-137,honda-nsx,Honda NSX,Playable,Honda,D,268,premium,Inspect,,0,0,assets/Vehicles/Honda/Honda_NSX.png
-138,honda-prelude,Honda Prelude,Playable,Honda,E,225,budget,Inspect,,0,0,assets/Vehicles/Honda/Honda_Prelude.png
-139,hyundai-elantra-n,Hyundai Elantra N,Playable,Hyundai,D,279,used,Inspect,,0,0,assets/Vehicles/Hyundai/Elantra N.png
-140,hyundai-ioniq-5,Hyundai Ioniq 5,Playable,Hyundai,E,230,trail,Inspect,,0,0,assets/Vehicles/Hyundai/Ioniq 5.png
-141,hyundai-ioniq-6,Hyundai Ioniq 6,Playable,Hyundai,D,239,used,Inspect,,0,0,assets/Vehicles/Hyundai/Ioniq 6.png
-142,hyundai-n-vision-74,Hyundai N Vision 74,Playable,Hyundai,C,356,showroom,Inspect,,0,0,assets/Vehicles/Hyundai/N Vision 74.png
-143,hyundai-veloster-n,Hyundai Veloster N,Playable,Hyundai,D,280,budget,Inspect,,0,0,assets/Vehicles/Hyundai/Veloster N.png
-144,infiniti-g35,Infiniti G35,Playable,Infiniti,D,272,budget,Inspect,,0,0,assets/Vehicles/Infiniti/G35.png
-145,infiniti-q50,Infiniti Q50,Playable,Infiniti,D,259,budget,Inspect,,0,0,assets/Vehicles/Infiniti/Q50.png
-146,jaguar-c-x75,Jaguar C-X75,Playable,Jaguar,S,569,exotic,Inspect,,0,0,assets/Vehicles/Jaguar/C-X75.png
-147,jaguar-f-type,Jaguar F-Type,Playable,Jaguar,B,409,showroom,Inspect,,0,0,assets/Vehicles/Jaguar/F-Type.png
-148,jaguar-xe,Jaguar XE,Playable,Jaguar,D,248,budget,Inspect,,0,0,assets/Vehicles/Jaguar/XE.png
-149,jaguar-xk,Jaguar XK,Playable,Jaguar,C,313,used,Inspect,,0,0,assets/Vehicles/Jaguar/XK.png
-150,jeep-gladiator,Jeep Gladiator,Playable,Jeep,E,205,trail,Inspect,,0,0,assets/Vehicles/Jeep/Gladiator.png
-151,jeep-wrangler,Jeep Wrangler,Playable,Jeep,E,220,trail,Inspect,,0,0,assets/Vehicles/Jeep/Wrangler.png
-152,koenigsegg-agera-rs,Koenigsegg Agera RS,Playable,Koenigsegg,S,849,exotic,Inspect,,0,0,assets/Vehicles/Koenigsegg/Agera RS.png
-153,koenigsegg-ccgt,Koenigsegg CCGT,Playable,Koenigsegg,S,567,exotic,Inspect,,0,0,assets/Vehicles/Koenigsegg/CCGT.png
-154,koenigsegg-gemera,Koenigsegg Gemera,Playable,Koenigsegg,S,1120,exotic,Inspect,,0,0,assets/Vehicles/Koenigsegg/Gemera.png
-155,koenigsegg-jesko,Koenigsegg Jesko Attack,Playable,Koenigsegg,S,1015,exotic,Inspect,,0,0,assets/Vehicles/Koenigsegg/Jesko.png
-156,koenigsegg-regera,Koenigsegg Regera,Playable,Koenigsegg,S,777,exotic,Inspect,,0,0,assets/Vehicles/Koenigsegg/Regera.png
-157,lamborghini-aventador-svj,Lamborghini Aventador SVJ,Playable,Lamborghini,A,502,exotic,Inspect,,0,0,assets/Vehicles/Lamborghini/SVJ.png
-158,lamborghini-centenario,Lamborghini Centenario,Playable,Lamborghini,A,488,exotic,Inspect,,0,0,assets/Vehicles/Lamborghini/Centenario.png
-159,lamborghini-countach,Lamborghini Countach,Playable,Lamborghini,B,391,exotic,Inspect,,0,0,assets/Vehicles/Lamborghini/Countach.png
-160,lamborghini-diablo,Lamborghini Diablo,Playable,Lamborghini,B,418,exotic,Inspect,,0,0,assets/Vehicles/Lamborghini/Diablo.png
-161,lamborghini-essenza-scv12,Lamborghini Essenza SCV12,Playable,Lamborghini,S,610,exotic,Inspect,,0,0,assets/Vehicles/Lamborghini/Essenza SCV12.png
-162,lamborghini-gallardo,Lamborghini Gallardo,Playable,Lamborghini,B,399,premium,Inspect,,0,0,assets/Vehicles/Lamborghini/Gallardo.png
-163,lamborghini-huracan,Lamborghini Huracán,Playable,Lamborghini,A,439,exotic,Inspect,,0,0,assets/Vehicles/Lamborghini/Huracán.png
-164,lamborghini-miura,Lamborghini Miura,Playable,Lamborghini,B,368,exotic,Inspect,,0,0,assets/Vehicles/Lamborghini/Miura.png
-165,lamborghini-murcielago,Lamborghini Murciélago,Playable,Lamborghini,A,444,exotic,Inspect,,0,0,assets/Vehicles/Lamborghini/Murciélago.png
-166,lamborghini-revuelto,Lamborghini Revuelto,Playable,Lamborghini,S,624,exotic,Inspect,,0,0,assets/Vehicles/Lamborghini/Revuelto.png
-167,lamborghini-sesto-elemento,Lamborghini Sesto Elemento,Playable,Lamborghini,S,563,exotic,Inspect,,0,0,assets/Vehicles/Lamborghini/Sesto Elemento.png
-168,lamborghini-temerario,Lamborghini Temerario,Playable,Lamborghini,S,551,exotic,Inspect,,0,0,assets/Vehicles/Lamborghini/Temerario.png
-169,lamborghini-urus,Lamborghini Urus,Playable,Lamborghini,B,367,summit,Inspect,,0,0,assets/Vehicles/Lamborghini/Urus.png
-170,lamborghini-veneno,Lamborghini Veneno,Playable,Lamborghini,A,505,exotic,Inspect,,0,0,assets/Vehicles/Lamborghini/Veneno.png
-171,lexus-gx,Lexus GX,Playable,Lexus,E,232,trail,Inspect,,0,0,assets/Vehicles/Lexus/GX.png
-172,lexus-is,Lexus IS,Playable,Lexus,D,264,used,Inspect,,0,0,assets/Vehicles/Lexus/IS.png
-173,lexus-lc,Lexus LC,Playable,Lexus,C,334,premium,Inspect,,0,0,assets/Vehicles/Lexus/LC.png
-174,lotus-3-eleven,Lotus 3-Eleven,Playable,Lotus,A,466,premium,Inspect,,0,0,assets/Vehicles/Lotus/3-Eleven.png
-175,lotus-emira,Lotus Emira,Playable,Lotus,C,338,premium,Inspect,,0,0,assets/Vehicles/Lotus/Emira.png
-176,lotus-europa,Lotus Europa,Playable,Lotus,D,286,used,Inspect,,0,0,assets/Vehicles/Lotus/Europa.png
-177,lotus-evija,Lotus Evija,Playable,Lotus,S,883,exotic,Inspect,,0,0,assets/Vehicles/Lotus/Evija.png
-178,lotus-evora,Lotus Evora,Playable,Lotus,C,343,showroom,Inspect,,0,0,assets/Vehicles/Lotus/Evora.png
-179,lotus-exige,Lotus Exige,Playable,Lotus,B,387,premium,Inspect,,0,0,assets/Vehicles/Lotus/Exige.png
-180,maserati-mc20,Maserati MC20,Playable,Maserati,A,487,premium,Inspect,,0,0,assets/Vehicles/Maserati/MC20.png
-181,mazda-mx-5-miata,Mazda MX-5 Miata,Playable,Mazda,D,254,used,Inspect,,0,0,assets/Vehicles/Mazda/Mazda_MX5_Miata.png
-182,mazda-rx-7,Mazda RX-7,Playable,Mazda,D,283,showroom,Inspect,,0,0,assets/Vehicles/Mazda/Mazda_RX7_FD.png
-183,mazda-rx-8,Mazda RX-8,Playable,Mazda,E,226,budget,Inspect,,0,0,assets/Vehicles/Mazda/Mazda_RX8.png
-184,mclaren-12c,McLaren 12C,Playable,McLaren,A,452,premium,Inspect,,0,0,assets/Vehicles/McLaren/12C.png
-185,mclaren-570s,McLaren 570S,Playable,McLaren,A,455,premium,Inspect,,0,0,assets/Vehicles/McLaren/570S.png
-186,mclaren-650s,McLaren 650S,Playable,McLaren,A,485,premium,Inspect,,0,0,assets/Vehicles/McLaren/650S.png
-187,mclaren-720s,McLaren 720S,Playable,McLaren,A,546,premium,Inspect,,0,0,assets/Vehicles/McLaren/720S.png
-188,mclaren-750s,McLaren 750S,Playable,McLaren,S,571,exotic,Inspect,,0,0,assets/Vehicles/McLaren/750S.png
-189,mclaren-f1,McLaren F1,Playable,McLaren,S,586,exotic,Inspect,,0,0,assets/Vehicles/McLaren/F1.png
-190,mclaren-f1-gt,McLaren F1 GT,Playable,McLaren,S,594,exotic,Inspect,,0,0,assets/Vehicles/McLaren/F1 GT.png
-191,mclaren-p1,McLaren P1,Playable,McLaren,S,611,exotic,Inspect,,0,0,assets/Vehicles/McLaren/P1.png
-192,mclaren-senna,McLaren Senna,Playable,McLaren,S,595,exotic,Inspect,,0,0,assets/Vehicles/McLaren/Senna.png
-193,mclaren-w1,McLaren W1,Playable,McLaren,S,879,exotic,Inspect,,0,0,assets/Vehicles/McLaren/W1.png
-194,mercedes-benz-a-class,Mercedes-Benz A-Class,Playable,Mercedes-Benz,E,213,budget,Inspect,,0,0,assets/Vehicles/Mercedes-Benz/A-Class.png
-195,mercedes-benz-c-class,Mercedes-Benz C-Class,Playable,Mercedes-Benz,D,238,used,Inspect,,0,0,assets/Vehicles/Mercedes-Benz/C-Class.png
-196,mercedes-benz-cla,Mercedes-Benz CLA,Playable,Mercedes-Benz,E,232,used,Inspect,,0,0,assets/Vehicles/Mercedes-Benz/CLA.png
-197,mercedes-benz-e-class,Mercedes-Benz E-Class,Playable,Mercedes-Benz,E,229,showroom,Inspect,,0,0,assets/Vehicles/Mercedes-Benz/E-Class.png
-198,mercedes-benz-evolution-ii,Mercedes-Benz 190E 2.5-16 Evolution II,Playable,Mercedes-Benz,D,255,luxury,Inspect,,0,0,assets/Vehicles/Mercedes-Benz/190E 2.5-16 Evolution II.png
-199,mercedes-benz-s-class,Mercedes-Benz S-Class,Playable,Mercedes-Benz,C,307,luxury,Inspect,,0,0,assets/Vehicles/Mercedes-Benz/S-Class.png
-200,mitsubishi-3000gt,Mitsubishi 3000GT,Playable,Mitsubishi,D,273,used,Inspect,,0,0,assets/Vehicles/Mitsubishi/3000GT.png
-201,mitsubishi-eclipse-gsx,Mitsubishi Eclipse GSX,Playable,Mitsubishi,D,235,budget,Inspect,,0,0,assets/Vehicles/Mitsubishi/Eclipse GSX.png
-202,mitsubishi-galant,Mitsubishi Galant,Playable,Mitsubishi,E,182,junk,Inspect,,0,0,assets/Vehicles/Mitsubishi/Galant.png
-203,mitsubishi-lancer-evolution-viii-mr,Mitsubishi Lancer Evolution VIII MR,Playable,Mitsubishi,D,285,used,Inspect,,0,0,assets/Vehicles/Mitsubishi/Lancer Evolution VIII MR.png
-204,mitsubishi-starion,Mitsubishi Starion,Playable,Mitsubishi,E,231,budget,Inspect,,0,0,assets/Vehicles/Mitsubishi/Starion.png
-205,nissan-altima-sr,Nissan Altima SR,Playable,Nissan,E,207,budget,Inspect,,0,0,assets/Vehicles/Nissan/Altima SR.png
-206,nissan-fairlady-z-432,Nissan Fairlady Z 432,Playable,Nissan,D,244,luxury,Inspect,,0,0,assets/Vehicles/Nissan/Fairlady Z 432.png
-207,nissan-frontier,Nissan Frontier,Playable,Nissan,E,228,trail,Inspect,,0,0,assets/Vehicles/Nissan/Frontier.png
-208,nissan-gt-r,Nissan GT-R,Playable,Nissan,B,395,premium,Inspect,,0,0,assets/Vehicles/Nissan/GT-R.png
-209,nissan-gt-r-nismo,Nissan GT-R Nismo,Playable,Nissan,B,423,exotic,Inspect,,0,0,assets/Vehicles/Nissan/GT-R Nismo.png
-210,nissan-maxima,Nissan Maxima,Playable,Nissan,D,262,used,Inspect,,0,0,assets/Vehicles/Nissan/Maxima.png
-211,nissan-nismo-gt-r-lm,Nissan NISMO GT-R LM Road Car,Playable,Nissan,D,285,exotic,Inspect,,0,0,assets/Vehicles/Nissan/Nismo GT-R LM.png
-212,nissan-silvia-spec-r,Nissan Silvia Spec-R,Playable,Nissan,D,281,used,Inspect,,0,0,assets/Vehicles/Nissan/Silvia Spec-R.png
-213,nissan-skyline-gt-r,Nissan Skyline GT-R,Playable,Nissan,D,279,showroom,Inspect,,0,0,assets/Vehicles/Nissan/Skyline GT-R.png
-214,nissan-skyline-gtr-v-spec,Nissan Skyline GT-R V-Spec,Playable,Nissan,D,273,premium,Inspect,,0,0,assets/Vehicles/Nissan/Skyline GT-R V-Spec.png
-215,nissan-z,Nissan Z,Playable,Nissan,C,336,used,Inspect,,0,0,assets/Vehicles/Nissan/Z.png
-216,noble-m600,Noble M600,Playable,Noble,S,614,exotic,Inspect,,0,0,assets/Vehicles/Noble/M600.png
-217,pagani-huayra-bc-coupe,Pagani Huayra BC Coupe,Playable,Pagani,S,677,exotic,Inspect,,0,0,assets/Vehicles/Pagani/Huayra BC Coupe.png
-218,pagani-zonda-cinque-roadster,Pagani Zonda Cinque Roadster,Playable,Pagani,S,630,exotic,Inspect,,0,0,assets/Vehicles/Pagani/Zonda Cinque Roadster.png
-219,pagani-zonda-r,Pagani Zonda R,Playable,Pagani,S,657,exotic,Inspect,,0,0,assets/Vehicles/Pagani/Zonda R.png
-220,plymouth-barracuda-formula-s,Plymouth Barracuda Formula S,Playable,Plymouth,C,310,used,Inspect,,0,0,assets/Vehicles/Plymouth/Barracuda Formula S.png
-221,plymouth-cuda-426-hemi,Plymouth Cuda 426 Hemi,Playable,Plymouth,C,341,luxury,Inspect,,0,0,assets/Vehicles/Plymouth/Cuda 426 Hemi.png
-222,pontiac-firebird-trans-am-gta,Pontiac Firebird Trans Am GTA,Playable,Pontiac,D,240,used,Inspect,,0,0,assets/Vehicles/Pontiac/Firebird Trans AM GTA.png
-223,pontiac-pontiac-firebird-trans,Pontiac Firebird Trans Am,Playable,Pontiac,E,227,used,Inspect,,0,0,assets/Vehicles/Pontiac/Firebird Trans Am.png
-224,porsche-356,Porsche 356,Playable,Porsche,E,190,premium,Inspect,,0,0,assets/Vehicles/Porsche/356.png
-225,porsche-718-cayman,Porsche 718 Cayman,Playable,Porsche,C,305,showroom,Inspect,,0,0,assets/Vehicles/Porsche/Cayman.png
-226,porsche-911,Porsche 911,Playable,Porsche,C,341,premium,Inspect,,0,0,assets/Vehicles/Porsche/911.png
-227,porsche-911-gt2-rs,Porsche 911 GT2 RS,Playable,Porsche,A,540,exotic,Inspect,,0,0,assets/Vehicles/Porsche/911 GT2 RS.png
-228,porsche-911-gt3,Porsche 911 GT3,Playable,Porsche,B,382,premium,Inspect,,0,0,assets/Vehicles/Porsche/911 GT3.png
-229,porsche-911-gt3-rs,Porsche 911 GT3 RS,Playable,Porsche,B,378,premium,Inspect,,0,0,assets/Vehicles/Porsche/911 GT3 RS.png
-230,porsche-918-spyder,Porsche 918 Spyder,Playable,Porsche,S,594,exotic,Inspect,,0,0,assets/Vehicles/Porsche/918 Spyder.png
-231,porsche-928,Porsche 928,Playable,Porsche,C,302,used,Inspect,,0,0,assets/Vehicles/Porsche/928.png
-232,porsche-935-motorsport,Porsche 935 (2019),Playable,Porsche,S,565,exotic,Inspect,,0,0,assets/Vehicles/Porsche/935 Motorsport.png
-233,porsche-944,Porsche 944,Playable,Porsche,E,206,budget,Inspect,,0,0,assets/Vehicles/Porsche/944.png
-234,porsche-cayenne,Porsche Cayenne,Playable,Porsche,D,247,trail,Inspect,,0,0,assets/Vehicles/Porsche/Cayenne.png
-235,porsche-macan,Porsche Macan,Playable,Porsche,E,222,trail,Inspect,,0,0,assets/Vehicles/Porsche/Macan.png
-236,porsche-panamera,Porsche Panamera,Playable,Porsche,D,271,luxury,Inspect,,0,0,assets/Vehicles/Porsche/Panamera.png
-237,porsche-taycan,Porsche Taycan,Playable,Porsche,E,232,premium,Inspect,,0,0,assets/Vehicles/Porsche/Taycan.png
-238,rolls-royce-cullinan,Rolls-Royce Cullinan,Playable,Rolls-Royce,C,293,summit,Inspect,,0,0,assets/Vehicles/Rolls-Royce/Cullinan.png
-239,rolls-royce-dawn,Rolls-Royce Dawn,Playable,Rolls-Royce,C,304,luxury,Inspect,,0,0,assets/Vehicles/Rolls-Royce/Dawn.png
-240,rolls-royce-ghost,Rolls-Royce Ghost,Playable,Rolls-Royce,C,309,luxury,Inspect,,0,0,assets/Vehicles/Rolls-Royce/Ghost.png
-241,rolls-royce-phantom,Rolls-Royce Phantom,Playable,Rolls-Royce,C,304,luxury,Inspect,,0,0,assets/Vehicles/Rolls-Royce/Phantom.png
-242,rolls-royce-spectre,Rolls-Royce Spectre,Playable,Rolls-Royce,D,277,luxury,Inspect,,0,0,assets/Vehicles/Rolls-Royce/Spectre.png
-243,rolls-royce-wraith,Rolls-Royce Wraith,Playable,Rolls-Royce,C,334,luxury,Inspect,,0,0,assets/Vehicles/Rolls-Royce/Wraith.png
-244,tesla-cybertruck,Tesla Cybertruck,Playable,Tesla,D,275,trail,Inspect,,0,0,assets/Vehicles/Tesla/Cybertruck.png
-245,tesla-model-3,Tesla Model 3,Playable,Tesla,D,275,used,Inspect,,0,0,assets/Vehicles/Tesla/Model 3.png
-246,tesla-model-s,Tesla Model S,Playable,Tesla,B,387,showroom,Inspect,,0,0,assets/Vehicles/Tesla/Model S.png
-247,tesla-model-x,Tesla Model X,Playable,Tesla,C,347,trail,Inspect,,0,0,assets/Vehicles/Tesla/Model X.png
-248,tesla-model-y,Tesla Model Y,Playable,Tesla,D,263,trail,Inspect,,0,0,assets/Vehicles/Tesla/Model Y.png
-249,tesla-roadster,Tesla Roadster,Playable,Tesla,C,314,premium,Inspect,,0,0,assets/Vehicles/Tesla/Roadster.png
-250,toyota-gr-corolla,Toyota GR Corolla,Playable,Toyota,D,289,used,Inspect,,0,0,assets/Vehicles/Toyota/GR Corolla.png
-251,toyota-gr-supra,Toyota GR Supra,Playable,Toyota,C,340,showroom,Inspect,,0,0,assets/Vehicles/Toyota/Supra MK5.png
-252,toyota-gr86,Toyota GR86,Playable,Toyota,D,258,used,Inspect,,0,0,assets/Vehicles/Toyota/GR86.png
-253,toyota-highlander,Toyota Highlander,Playable,Toyota,E,222,trail,Inspect,,0,0,assets/Vehicles/Toyota/Highlander.png
-254,toyota-land-cruiser,Toyota Land Cruiser,Playable,Toyota,E,223,trail,Inspect,,0,0,assets/Vehicles/Toyota/Land Cruiser.png
-255,toyota-rav4,Toyota RAV4,Playable,Toyota,E,209,trail,Inspect,,0,0,assets/Vehicles/Toyota/Rav4.png
-256,toyota-supra-mk4,Toyota Supra Mk4,Playable,Toyota,C,292,premium,Inspect,,0,0,assets/Vehicles/Toyota/Supra MK4.png
-257,toyota-tacoma-trd-pro,Toyota Tacoma TRD Pro,Playable,Toyota,E,214,trail,Inspect,,0,0,assets/Vehicles/Toyota/Tacoma TRD Pro.png
-258,toyota-tundra,Toyota Tundra,Playable,Toyota,D,243,trail,Inspect,,0,0,assets/Vehicles/Toyota/Tundra.png
-259,volkswagen-arteon,Volkswagen Arteon,Playable,Volkswagen,D,258,used,Inspect,,0,0,assets/Vehicles/Volkswagen/Arteon.png
-260,volkswagen-beetle,Volkswagen Beetle,Playable,Volkswagen,E,206,budget,Inspect,,0,0,assets/Vehicles/Volkswagen/Beetle.png
-261,volkswagen-corrado-vr6,Volkswagen Corrado VR6,Playable,Volkswagen,E,233,budget,Inspect,,0,0,assets/Vehicles/Volkswagen/Corrado VR6.png
-262,volkswagen-golf-gti-16v-mk2,Volkswagen Golf GTI 16V Mk2,Playable,Volkswagen,E,211,budget,Inspect,,0,0,assets/Vehicles/Volkswagen/Golf GTI 16V MK2.png
-263,volkswagen-golf-r,Volkswagen Golf R,Playable,Volkswagen,C,295,used,Inspect,,0,0,assets/Vehicles/Volkswagen/Golf R.png
-264,volkswagen-jetta,Volkswagen Jetta,Playable,Volkswagen,E,206,budget,Inspect,,0,0,assets/Vehicles/Volkswagen/Jetta.png
-265,volkswagen-phaeton,Volkswagen Phaeton,Playable,Volkswagen,D,255,budget,Inspect,,0,0,assets/Vehicles/Volkswagen/Phaeton.png
-266,volkswagen-scirocco-r,Volkswagen Scirocco R,Playable,Volkswagen,D,277,budget,Inspect,,0,0,assets/Vehicles/Volkswagen/Scirocco R.png
-267,volkswagen-touareg,Volkswagen Touareg,Playable,Volkswagen,D,242,trail,Inspect,,0,0,assets/Vehicles/Volkswagen/Touareg.png
-268,zenvo-tsr-s,Zenvo TSR-S,Playable,Zenvo,S,711,exotic,Inspect,,0,0,assets/Vehicles/Zenvo/TSR-S.png
-269,project-c78fff2e748fa131d63700c6,House2,Buildings,,,,,Inspect,,0,89,assets/Map Building Assets/Buildings/Rural Building-Houses/House2.png
-270,project-725e1d9bf2b1ac2886748856,Apartment,Buildings,,,,,Revise,art-source/environment/skyline.py,4,4,assets/Map Building Assets/Buildings/City Buildings/Apartment.png
-271,police-armored-truck,Police Armored Truck,Police,,,,,Inspect,,0,0,assets/Vehicles/Police/Police Armored Truck.png
-272,police-challenger,Police Challenger,Police,,,,,Inspect,,0,0,assets/Vehicles/Police/Police Challenger.png
-273,police-charger,Police Charger,Police,,,,,Inspect,,0,0,assets/Vehicles/Police/Police Charger.png
-274,police-crown-vic,Police Crown Vic,Police,,,,,Inspect,,0,0,assets/Vehicles/Police/Police Crown Vic.png
-275,police-explorer,Police Explorer,Police,,,,,Inspect,,0,0,assets/Vehicles/Police/Police Explorer.png
-276,police-f150,Police F150,Police,,,,,Inspect,,0,0,assets/Vehicles/Police/Police F150.png
-277,police-suburban,Police Suburban,Police,,,,,Inspect,,0,0,assets/Vehicles/Police/Police Suburban.png
-278,project-8e2dd927a1eed85fc55fdd82,Gas Pump,Props,,,,,Revise,art-source/environment/skyline.py,4,0,assets/Map Building Assets/Buildings/Gas Stations/GasPump.png
-279,project-e879e83d56dfe49c5495a6f4,Apartment2,Buildings,,,,,Revise,art-source/environment/streetfront.py,3,2,assets/Map Building Assets/Buildings/City Buildings/Apartment2.png
-280,project-23234b9dee1dc50f5750f4e9,Pallets,Props,,,,,Revise,art-source/environment/skyline.py,3,0,assets/Map Building Assets/Industrial Cargo/Pallets.png
-281,project-f726476b87e9a543cb493f16,Bush4,Nature,,,,,Inspect,,3,0,assets/Map Building Assets/Nature/Bush4.png
-282,draw:planter,planter,Procedural,,,,,Inspect,,0,52,
-283,project-7267577d30a0b16265c42ef8,Farm House1,Buildings,,,,,Inspect,,0,51,assets/Map Building Assets/Buildings/Farm/FarmHouse1.png
-284,project-b24f3f13d1aec267f0e13947,Office2,Buildings,,,,,Inspect,,2,9,assets/Map Building Assets/Buildings/City Buildings/Office2.png
-285,project-8e5a6a4004cf72abd0efeffe,Farm House2,Buildings,,,,,Inspect,,0,44,assets/Map Building Assets/Buildings/Farm/FarmHouse2.png
-286,project-1dca3796aa905fa3c6ef14db,Office1,Buildings,,,,,Inspect,,2,2,assets/Map Building Assets/Buildings/City Buildings/Office1.png
-287,draw:stunt_ramp,stunt_ramp,Procedural,,,,,Inspect,,2,0,
-288,project-35a274ddfeab21815046262a,Bush2,Nature,,,,,Inspect,,2,0,assets/Map Building Assets/Nature/Bush2.png
-289,project-3cc4b447389f0e18b4180bcf,City House2,Buildings,,,,,Revise,art-source/environment/streetfront.py,2,0,assets/Map Building Assets/Buildings/City Buildings/CityHouse2.png
-290,project-c08f0eb9115142003af8f574,Forklift,Props,,,,,Revise,art-source/environment/skyline.py,2,0,assets/Map Building Assets/Industrial Cargo/Forklift.png
-291,project-c6536da60d0fe91e01e2333e,Silo1,Buildings,,,,,Inspect,,2,0,assets/Map Building Assets/Buildings/Farm/Silo1.png
-292,project-c7652a2f31c1078ac4455095,City House1,Buildings,,,,,Revise,art-source/environment/streetfront.py,2,0,assets/Map Building Assets/Buildings/City Buildings/CityHouse1.png
-293,project-cb776379df1cd1cfbc447b11,Grandstand3,Infrastructure,,,,,Inspect,,2,0,assets/Map Building Assets/Racing/Grandstand3.png
-294,project-dd9649230196918e395e27ff,Hotel,Buildings,,,,,Revise,art-source/environment/skyline.py,2,0,assets/Map Building Assets/Buildings/City Buildings/Hotel.png
-295,project-299d0c322a153c3d5eb06113,Connected Building3,Buildings,,,,,Revise,art-source/environment/streetfront.py,0,35,assets/Map Building Assets/Buildings/City Buildings/ConnectedBuilding3.png
-296,project-bc1f2fe44b4a464d1f45f0ac,Connected Building4,Buildings,,,,,Revise,art-source/environment/streetfront.py,0,32,assets/Map Building Assets/Buildings/City Buildings/ConnectedBuilding4.png
-297,project-79bb24aab4d08b05211db53d,Office3,Buildings,,,,,Inspect,,1,10,assets/Map Building Assets/Buildings/City Buildings/Office3.png
-298,project-420c79b8b89a3f67bfd62eef,Barn1,Buildings,,,,,Inspect,,1,8,assets/Map Building Assets/Buildings/Farm/Barn1.png
-299,project-4aeeb3a06cacca7904bb2446,Connected Building5,Buildings,,,,,Revise,art-source/environment/streetfront.py,0,27,assets/Map Building Assets/Buildings/City Buildings/ConnectedBuilding5.png
-300,project-f0f3cb6064607fb8f9afe3d0,Connected Building2,Buildings,,,,,Revise,art-source/environment/streetfront.py,0,27,assets/Map Building Assets/Buildings/City Buildings/ConnectedBuilding2.png
-301,project-8d9ecc9e5985ea8a3314d620,Corner Shop,Buildings,,,,,Revise,art-source/environment/streetfront.py,0,26,assets/Map Building Assets/Buildings/City Buildings/CornerShop.png
-302,project-c534bb126f07b743d0bb9a08,Service Garage,Buildings,,,,,Inspect,,1,5,assets/Map Building Assets/Buildings/Garages/Service Garage.png
-303,project-e50218cf23217f3ad42f69c3,Warehouse,Buildings,,,,,Inspect,,1,5,assets/Map Building Assets/Buildings/City Buildings/Warehouse.png
-304,project-2d3bb85385eeeeedfb36ebe0,Diner,Buildings,,,,,Inspect,,1,1,assets/Map Building Assets/Buildings/City Buildings/Diner.png
-305,project-1565928c28610f93378b343d,08 exotic dealership,Buildings,,,,,Inspect,,1,0,assets/Map Building Assets/Buildings/Dealerships/08_exotic_dealership.png
-306,project-227a9120fc3e6f27480ffe33,Racing Paddock,Infrastructure,,,,,Inspect,,1,0,assets/Map Building Assets/Racing/RacingPaddock.png
-307,project-29fdaec32289a63c54ab8c08,Silo2,Buildings,,,,,Inspect,,1,0,assets/Map Building Assets/Buildings/Farm/Silo2.png
-308,project-41336039344f05ddc9aa625c,Bank2,Buildings,,,,,Inspect,,1,0,assets/Map Building Assets/Robbery Buildings/Banks/Bank2.png
-309,project-537a13932c775de2983e0ff8,Jewelry Store5,Buildings,,,,,Inspect,,1,0,assets/Map Building Assets/Robbery Buildings/Jewelry store/Jewelry Store5.png
-310,project-56072e6b542945c1ac2993c6,Boulder,Nature,,,,,Inspect,,1,0,assets/Map Building Assets/Nature/Boulder.png
-311,project-58e7e4778921d342c3ce3a7b,Dumpster,Props,,,,,Revise,art-source/environment/skyline.py,1,0,assets/Map Building Assets/Industrial Cargo/Dumpster.png
-312,project-62c53b115d7aae07b38b9ef7,Skyscraper3,Buildings,,,,,Inspect,,1,0,assets/Map Building Assets/Buildings/Skyscraper/Skyscraper3.png
-313,project-66949a3a0c89f033239580a1,Bank6,Buildings,,,,,Inspect,,1,0,assets/Map Building Assets/Robbery Buildings/Banks/Bank6.png
-314,project-757c88c2a5b036f45ef4b028,09 offroad dealership service,Infrastructure,,,,,Inspect,,1,0,assets/Map Building Assets/Buildings/Dealerships/09_offroad_dealership_service.png
-315,project-77b6ff575d6bfab7000c2211,Pawn Shop3,Buildings,,,,,Inspect,,1,0,assets/Map Building Assets/Robbery Buildings/Pawn Shops/PawnShop3.png
-316,project-93a5bc793b03f66121d48c6c,Jewelry Store3,Buildings,,,,,Inspect,,1,0,assets/Map Building Assets/Robbery Buildings/Jewelry store/Jewelry Store3.png
-317,project-9b30b8bb2936a0f3cacf5b45,Garage3,Buildings,,,,,Inspect,,1,0,assets/Map Building Assets/Buildings/Garages/Garage3.png
-318,project-a7d14d977847ffdbbb2573d5,04 modern dealership,Buildings,,,,,Inspect,,1,0,assets/Map Building Assets/Buildings/Dealerships/04_modern_dealership.png
-319,project-aa0cf75a139b0fa4fa37f8f2,Race Start Lights,Infrastructure,,,,,Inspect,,1,0,assets/Map Building Assets/Racing/RaceStartLights.png
-320,project-adbbf421d9bfb42ac688b04e,Convenience5,Buildings,,,,,Inspect,,1,0,assets/Map Building Assets/Robbery Buildings/Convenience Stores/Convenience5.png
-321,project-b1e706297f012bf1cfd6e39c,Grand Stand2,Infrastructure,,,,,Inspect,,1,0,assets/Map Building Assets/Racing/GrandStand2.png
-322,project-b51479409e494684e2a5a97c,Wrapped Boxes,Props,,,,,Revise,art-source/environment/skyline.py,1,0,assets/Map Building Assets/Industrial Cargo/WrappedBoxes.png
-323,project-c2fde2d86384be4f1b675068,Jewelry Store1,Buildings,,,,,Inspect,,1,0,assets/Map Building Assets/Robbery Buildings/Jewelry store/Jewelry Store1.png
-324,project-c7a13da05269becf4b20f0d9,Grand Stand1,Infrastructure,,,,,Inspect,,1,0,assets/Map Building Assets/Racing/GrandStand1.png
-325,project-d879c6ed7d31d383483591e3,03 used car dealership,Buildings,,,,,Inspect,,1,0,assets/Map Building Assets/Buildings/Dealerships/03_used_car_dealership.png
-326,project-dc82fc22475dde82eabc2d1a,Pawn Shop5,Buildings,,,,,Inspect,,1,0,assets/Map Building Assets/Robbery Buildings/Pawn Shops/PawnShop5.png
-327,project-fdc419b82ef8b9ba94df9476,Drag Light Tree,Infrastructure,,,,,Inspect,,1,0,assets/Map Building Assets/Racing/DragLightTree.png
-328,project-78c0492ebcc4411655ac10c2,Connected Building1,Buildings,,,,,Revise,art-source/environment/streetfront.py,0,18,assets/Map Building Assets/Buildings/City Buildings/ConnectedBuilding1.png
-329,project-3dfcf13a7c80d19212576d7a,Barn2,Buildings,,,,,Inspect,,0,8,assets/Map Building Assets/Buildings/Farm/Barn2.png
-330,project-d2fc28369b569b27c5910e7f,Skyscraper2,Buildings,,,,,Inspect,,0,6,assets/Map Building Assets/Buildings/Skyscraper/Skyscraper2.png
-331,draw:dock,dock,Procedural,,,,,Inspect,,0,5,
-332,project-43fd48c490a48321de2cd320,Large Office,Buildings,,,,,Inspect,,0,5,assets/Map Building Assets/Buildings/City Buildings/Large Office.png
-333,draw:grandstand,grandstand,Procedural,,,,,Inspect,,0,3,
-334,project-dc0fc1c15006f3cfe3c1324c,Skyscraper,Buildings,,,,,Inspect,,0,3,assets/Map Building Assets/Buildings/Skyscraper/Skyscraper.png
-335,draw:garden,garden,Procedural,,,,,Inspect,,0,2,
-336,draw:player_garage,player_garage,Procedural,,,,,Inspect,,0,1,
-337,draw:barrier,barrier,Procedural,,,,,Inspect,,0,0,
-338,draw:bush,bush,Procedural,,,,,Inspect,,0,0,
-339,draw:drag_scoreboard,drag_scoreboard,Procedural,,,,,Inspect,,0,0,
-340,draw:drag_tree,drag_tree,Procedural,,,,,Inspect,,0,0,
-341,draw:sign,sign,Procedural,,,,,Inspect,,0,0,
-342,project-018e858b4271d367ed1f5929,Jewelry Store4,Buildings,,,,,Inspect,,0,0,assets/Map Building Assets/Robbery Buildings/Jewelry store/Jewelry Store4.png
-343,project-03cf238712b662fa33c0eab8,Meridian Motors,Buildings,,,,,Revise,art-source/environment/build.py,0,0,assets/Map Building Assets/Buildings/Breakwater/Meridian Motors.webp
-344,project-0efcabc2d7b02ec5030f5e9e,Grey Pole,Buildings,,,,,Inspect,,0,0,assets/Map Building Assets/Misc/GreyPole.png
-345,project-17a23ed57fc86dc77475d64e,Poured Concrete Barrier,Infrastructure,,,,,Revise,art-source/environment/build.py,0,0,assets/Map Building Assets/Infrastructure/Breakwater/Poured Concrete Barrier.webp
-346,project-193fea446573d4a8e02230d3,Signal Diner,Buildings,,,,,Revise,art-source/environment/build.py,0,0,assets/Map Building Assets/Buildings/Breakwater/Signal Diner.webp
-347,project-19c18db62d4663135687390a,House10,Buildings,,,,,Inspect,,0,0,assets/Map Building Assets/Buildings/Rural Building-Houses/House10.png
-348,project-1c63c6ab417f489b9c6f02b9,Garage7,Buildings,,,,,Inspect,,0,0,assets/Map Building Assets/Buildings/Garages/Garage7.png
-349,project-1f1e3e0197fa0a3136fec788,Convenience3,Buildings,,,,,Inspect,,0,0,assets/Map Building Assets/Robbery Buildings/Convenience Stores/Convenience3.png
-350,project-1fa0f2b7b6dd877b3ec77c3d,Convenience1,Buildings,,,,,Inspect,,0,0,assets/Map Building Assets/Robbery Buildings/Convenience Stores/Convenience1.png
-351,project-1ffc243dbab4014d72c6de28,House12,Buildings,,,,,Inspect,,0,0,assets/Map Building Assets/Buildings/Rural Building-Houses/House12.png
-352,project-2371762ddde62d2cf996b254,Palm Tree,Nature,,,,,Inspect,,0,0,assets/Map Building Assets/Nature/PalmTree.png
-353,project-2409ef7cec0ccc4aeac4bee3,House16,Buildings,,,,,Inspect,,0,0,assets/Map Building Assets/Buildings/Rural Building-Houses/House16.png
-354,project-2603344d68e81cd06cfa9789,Garage4,Buildings,,,,,Inspect,,0,0,assets/Map Building Assets/Buildings/Garages/Garage4.png
-355,project-297a90b3cd15a2cc4025709d,Armco Rail,Infrastructure,,,,,Revise,art-source/environment/build.py,0,0,assets/Map Building Assets/Infrastructure/Breakwater/Armco Rail.webp
-356,project-32b2559ec25e0a96d204c6aa,Garage9,Buildings,,,,,Inspect,,0,0,assets/Map Building Assets/Buildings/Garages/Garage9.png
-357,project-3441d482c110428076291b33,Bank5,Buildings,,,,,Inspect,,0,0,assets/Map Building Assets/Robbery Buildings/Banks/Bank5.png
-358,project-36672cb0290f15c98858d999,Pallet Jack,Props,,,,,Revise,art-source/environment/skyline.py,0,0,assets/Map Building Assets/Industrial Cargo/PalletJack.png
-359,project-385747ff8ad529985a110d11,House13,Buildings,,,,,Inspect,,0,0,assets/Map Building Assets/Buildings/Rural Building-Houses/House13.png
-360,project-39bb7ee8a8a8b36774a3c98f,Bank4,Buildings,,,,,Inspect,,0,0,assets/Map Building Assets/Robbery Buildings/Banks/Bank4.png
-361,project-3a898917ffd8bb8e88ab83e0,Pedestrian Signal,Infrastructure,,,,,Revise,art-source/environment/build.py,0,0,assets/Map Building Assets/Infrastructure/Breakwater/Pedestrian Signal.webp
-362,project-4068a3d6d0724555250f61ee,Garage6,Buildings,,,,,Inspect,,0,0,assets/Map Building Assets/Buildings/Garages/Garage6.png
-363,project-412696c26d59e58f0863de6b,Garage5,Buildings,,,,,Inspect,,0,0,assets/Map Building Assets/Buildings/Garages/Garage5.png
-364,project-42f01eeb6bb9b91e11f3f807,Beacon Fuel,Buildings,,,,,Revise,art-source/environment/build.py,0,0,assets/Map Building Assets/Buildings/Breakwater/Beacon Fuel.webp
-365,project-439c660b6fb7a910c630eb4d,House8,Buildings,,,,,Inspect,,0,0,assets/Map Building Assets/Buildings/Rural Building-Houses/House8.png
-366,project-47f6adbf23f098384085798a,01 junk car dealership,Buildings,,,,,Inspect,,0,0,assets/Map Building Assets/Buildings/Dealerships/01_junk_car_dealership.png
-367,project-4931aa57d23efd73de1eaae0,House15,Buildings,,,,,Inspect,,0,0,assets/Map Building Assets/Buildings/Rural Building-Houses/House15.png
-368,project-519c55123d17b91234fa06a8,Wooden Crates,Props,,,,,Revise,art-source/environment/skyline.py,0,0,assets/Map Building Assets/Industrial Cargo/WoodenCrates.png
-369,project-5b5be257ed8d52be1f318d9f,Convenience2,Buildings,,,,,Inspect,,0,0,assets/Map Building Assets/Robbery Buildings/Convenience Stores/Convenience2.png
-370,project-60950febc45967e782370ff1,05 modern showroom dealership,Buildings,,,,,Inspect,,0,0,assets/Map Building Assets/Buildings/Dealerships/05_modern_showroom_dealership.png
-371,project-65092a639687cc4daec0dc70,House14,Buildings,,,,,Inspect,,0,0,assets/Map Building Assets/Buildings/Rural Building-Houses/House14.png
-372,project-6666f01bc4c496c90627fc15,House11,Buildings,,,,,Inspect,,0,0,assets/Map Building Assets/Buildings/Rural Building-Houses/House11.png
-373,project-6e4365769f922dd1e88e55a6,10 offroad dealership showroom,Infrastructure,,,,,Inspect,,0,0,assets/Map Building Assets/Buildings/Dealerships/10_offroad_dealership_showroom.png
-374,project-726df0d1d8695161ade6752c,Wire Spool,Props,,,,,Revise,art-source/environment/skyline.py,0,0,assets/Map Building Assets/Industrial Cargo/WireSpool.png
-375,project-736291748639046afd16b2ec,Skyscraper1,Buildings,,,,,Inspect,,0,0,assets/Map Building Assets/Buildings/Skyscraper/Skyscraper1.png
-376,project-763b1263d4e4da74134a670f,Glasshouse Exchange,Buildings,,,,,Revise,art-source/environment/build.py,0,0,assets/Map Building Assets/Buildings/Breakwater/Glasshouse Exchange.webp
-377,project-76ade6b874341dfa4f2a4319,House4,Buildings,,,,,Inspect,,0,0,assets/Map Building Assets/Buildings/Rural Building-Houses/House4.png
-378,project-778adaa1a10ada1da63a7cc5,Quay Parkade,Buildings,,,,,Revise,art-source/environment/build.py,0,0,assets/Map Building Assets/Buildings/Breakwater/Quay Parkade.webp
-379,project-7a44046c550b8ac8ac5c42f9,House5,Buildings,,,,,Inspect,,0,0,assets/Map Building Assets/Buildings/Rural Building-Houses/House5.png
-380,project-83464bb340d743cb2c3719a3,Quay Lamp,Infrastructure,,,,,Revise,art-source/environment/build.py,0,0,assets/Map Building Assets/Infrastructure/Breakwater/Quay Lamp.webp
-381,project-8d835ce509a0a1febfb71557,Bush1,Nature,,,,,Inspect,,0,0,assets/Map Building Assets/Nature/Bush1.png
-382,project-8e53c199de9624f49d6f46e6,Garage1,Buildings,,,,,Revise,art-source/environment/skyline.py,0,0,assets/Map Building Assets/Buildings/Garages/Garage1.png
-383,project-9330c837c1990982dfe20f23,Slatted Bench,Infrastructure,,,,,Revise,art-source/environment/build.py,0,0,assets/Map Building Assets/Infrastructure/Breakwater/Slatted Bench.webp
-384,project-96942292d0746d45414b08f9,House9,Buildings,,,,,Inspect,,0,0,assets/Map Building Assets/Buildings/Rural Building-Houses/House9.png
-385,project-9a89d2ebcadaf83005bc2164,Pawn Shop2,Buildings,,,,,Inspect,,0,0,assets/Map Building Assets/Robbery Buildings/Pawn Shops/PawnShop2.png
-386,project-9dc84778ed4cc0986e27377d,Switchback Garage,Buildings,,,,,Revise,art-source/environment/build.py,0,0,assets/Map Building Assets/Buildings/Breakwater/Switchback Garage.webp
-387,project-9e94a60de4b1a67376bcb1ae,Bush3,Nature,,,,,Inspect,,0,0,assets/Map Building Assets/Nature/Bush3.png
-388,project-a313e5b282beb9a1ff2f3a30,Refrigerated Trailer,Props,,,,,Revise,art-source/environment/build.py,0,0,assets/Map Building Assets/Industrial/Breakwater/Refrigerated Trailer.webp
-389,project-a49d284e9685d4a228c8b7c3,Pawn Shop1,Buildings,,,,,Inspect,,0,0,assets/Map Building Assets/Robbery Buildings/Pawn Shops/PawnShop1.png
-390,project-a74f9b9715424760175e7a81,Freight Container,Props,,,,,Revise,art-source/environment/build.py,0,0,assets/Map Building Assets/Industrial/Breakwater/Freight Container.webp
-391,project-bb6141a56d119bc7998ceedc,Mariner Casino,Buildings,,,,,Revise,art-source/environment/build.py,0,0,assets/Map Building Assets/Buildings/Breakwater/Mariner Casino.webp
-392,project-bcc430950ac0a30287ffcbbc,Bank3,Buildings,,,,,Inspect,,0,0,assets/Map Building Assets/Robbery Buildings/Banks/Bank3.png
-393,project-be7e9ed5794dfb051300fc0c,Quay House,Buildings,,,,,Revise,art-source/environment/build.py,0,0,assets/Map Building Assets/Buildings/Breakwater/Quay House.webp
-394,project-c1f8c8fffd21986950bad6ae,Garage8,Buildings,,,,,Inspect,,0,0,assets/Map Building Assets/Buildings/Garages/Garage8.png
-395,project-c28ee5472daf2fca88b8298b,Garage10,Buildings,,,,,Inspect,,0,0,assets/Map Building Assets/Buildings/Garages/Garage10.png
-396,project-c2e53a0a0953d8df77a98f42,02 budget used car dealership,Buildings,,,,,Inspect,,0,0,assets/Map Building Assets/Buildings/Dealerships/02_budget_used_car_dealership.png
-397,project-c75fb0f520cd49b55bdf74c7,06 premium dealership,Buildings,,,,,Inspect,,0,0,assets/Map Building Assets/Buildings/Dealerships/06_premium_dealership.png
-398,project-c78795063ccbb96cba8ab726,Bank1,Buildings,,,,,Inspect,,0,0,assets/Map Building Assets/Robbery Buildings/Banks/Bank1.png
-399,project-c814587fe1d95ab605d65895,House6,Buildings,,,,,Inspect,,0,0,assets/Map Building Assets/Buildings/Rural Building-Houses/House6.png
-400,project-cb9858b1ae168147b53ad93a,Foundry Works,Buildings,,,,,Revise,art-source/environment/build.py,0,0,assets/Map Building Assets/Buildings/Breakwater/Foundry Works.webp
-401,project-d22d667f447378bafa28234d,Rivermark Gas Station,Buildings,,,,,Inspect,,0,0,assets/Map Building Assets/Buildings/Gas Stations/Rivermark Gas Station.png
-402,project-d5de98791794e29985fe853a,Saltbush,Nature,,,,,Revise,art-source/environment/build.py,0,0,assets/Map Building Assets/Nature/Breakwater/Saltbush.webp
-403,project-d93e24e93254090368c82026,Greenway Fuel,Buildings,,,,,Inspect,,0,0,assets/Map Building Assets/Buildings/Gas Stations/Greenway Fuel.png
-404,project-dd3ce62fbe642bbab497cfb7,Pier Nine Cinema,Buildings,,,,,Revise,art-source/environment/build.py,0,0,assets/Map Building Assets/Buildings/Breakwater/Pier Nine Cinema.webp
-405,project-dea260cadbd666a9f9ecf013,Northline Market,Buildings,,,,,Revise,art-source/environment/build.py,0,0,assets/Map Building Assets/Buildings/Breakwater/Northline Market.webp
-406,project-def267fee204de2b34e9033b,Convenience4,Buildings,,,,,Inspect,,0,0,assets/Map Building Assets/Robbery Buildings/Convenience Stores/Convenience4.png
-407,project-df3485d62a13742141f10a89,Yellow Pole,Buildings,,,,,Inspect,,0,0,assets/Map Building Assets/Misc/YellowPole.png
-408,project-e52d6801e36ce92096c27338,Garage2,Buildings,,,,,Inspect,,0,0,assets/Map Building Assets/Buildings/Garages/Garage2.png
-409,project-eb6f3908e8f9dbd627df8900,House7,Buildings,,,,,Inspect,,0,0,assets/Map Building Assets/Buildings/Rural Building-Houses/House7.png
-410,project-ec744705e580406d92fb4e88,Skyscraper4,Buildings,,,,,Inspect,,0,0,assets/Map Building Assets/Buildings/Skyscraper/Skyscraper4.png
-411,project-f098704f32d265213fb017e6,Crown and Chip Casino,Buildings,,,,,Revise,art-source/casino/build_casino.py,0,0,assets/Map Building Assets/Buildings/City Buildings/Crown and Chip Casino.webp
-412,project-f34c4afbdf253f892485a7cc,Pawn Shop4,Buildings,,,,,Inspect,,0,0,assets/Map Building Assets/Robbery Buildings/Pawn Shops/PawnShop4.png
-413,project-f4010946157b60d8f0217eb5,Jewelry Store2,Buildings,,,,,Inspect,,0,0,assets/Map Building Assets/Robbery Buildings/Jewelry store/Jewelry Store2.png
-414,project-f4a3a409d8050b299d9c4dd5,07 luxury dealership,Buildings,,,,,Inspect,,0,0,assets/Map Building Assets/Buildings/Dealerships/07_luxury_dealership.png
-415,project-f4b0d60c15a6699351bff177,Barrels,Props,,,,,Revise,art-source/environment/skyline.py,0,0,assets/Map Building Assets/Industrial Cargo/Barrels.png
-416,project-fe703619302cc9dfafca83a6,Ribbed Steel Fence,Infrastructure,,,,,Revise,art-source/environment/build.py,0,0,assets/Map Building Assets/Infrastructure/Breakwater/Ribbed Steel Fence.webp
-417,res://assets/ToolkitArt/warehouse_01.png,warehouse_01,Buildings,,,,,Inspect,,0,0,assets/ToolkitArt/warehouse_01.png
+1,project-2e6f3f2722eb42cf85be29b7,Oak Tree,Nature,,,,,Revise,art-source/skyline/yard.py,33,0,assets/Map Building Assets/Nature/OakTree.png
+2,project-93eb37bdb23acf8c17844d38,Blue Shipping Container,Props,,,,,Revise,art-source/skyline/yard.py,18,0,assets/Map Building Assets/Shipping Containers/Blue Shipping Container.png
+3,project-fd4ec3ad3e90e7f79cb70dd6,Bay Laurel,Nature,,,,,Revise,art-source/environment/build.py,0,864,assets/Map Building Assets/Nature/Breakwater/Bay Laurel.webp
+4,audi-sport-quattro-s1,Audi Sport quattro S1 E2,Playable,Audi,A,469,exotic,Inspect,,4,0,assets/Vehicles/Audi/Sport Quattro S1.png
+5,subaru-baja,Subaru Baja,Playable,Subaru,E,184,trail,Inspect,,4,0,assets/Vehicles/Subaru/Baja.png
+6,subaru-brz,Subaru BRZ,Playable,Subaru,E,231,budget,Inspect,,4,0,assets/Vehicles/Subaru/BRZ.png
+7,subaru-wrx-sti-2015,Subaru WRX STI (2015),Playable,Subaru,D,284,used,Inspect,,4,0,assets/Vehicles/Subaru/WRX STI 15.png
+8,subaru-wrx-sti-2013,Subaru WRX STI (2013),Playable,Subaru,D,285,budget,Inspect,,3,0,assets/Vehicles/Subaru/WRX STI 13.png
+9,traffic-00,Electric Traffic,Traffic,,,,,Inspect,,0,8,assets/Vehicles/Traffic Vehicles/Electric Traffic.png
+10,traffic-04,SUV,Traffic,,,,,Inspect,,0,7,assets/Vehicles/Traffic Vehicles/SUV.png
+11,traffic-03,Sport SUV,Traffic,,,,,Inspect,,0,6,assets/Vehicles/Traffic Vehicles/SportSUV.png
+12,traffic-01,Car1,Traffic,,,,,Inspect,,0,4,assets/Vehicles/Traffic Vehicles/Car1.png
+13,traffic-02,Sedan,Traffic,,,,,Revise,art-source/environment/motors.py,0,4,assets/Vehicles/Traffic Vehicles/Sedan.png
+14,traffic-06,Van,Traffic,,,,,Revise,art-source/environment/motors.py,0,4,assets/Vehicles/Traffic Vehicles/Van.png
+15,traffic-07,Taxi,Traffic,,,,,Inspect,,0,3,assets/Vehicles/Traffic Vehicles/Taxi.png
+16,traffic-09,Box Truck,Traffic,,,,,Revise,art-source/skyline/coach.py,0,3,assets/Vehicles/Traffic Vehicles/Box Truck.png
+17,traffic-05,Minivan,Traffic,,,,,Inspect,,0,1,assets/Vehicles/Traffic Vehicles/Minivan.png
+18,traffic-08,Pickup Truck,Traffic,,,,,Revise,art-source/environment/motors.py,0,1,assets/Vehicles/Traffic Vehicles/Pickup Truck.png
+19,project-1dbd22fc55b62062676b2b7c,Semi Truck Trailer,Props,,,,,Revise,art-source/environment/freight.py,7,0,assets/Map Building Assets/Industrial Cargo/Semi-Truck Trailer.png
+20,acura-tlx,Acura TLX,Playable,Acura,D,251,used,Inspect,,2,0,assets/Vehicles/Acura/TLX.png
+21,aston-martin-db11,Aston Martin DB11,Playable,Aston Martin,B,431,premium,Inspect,,2,0,assets/Vehicles/Aston Martin/DB11.png
+22,aston-martin-dbx,Aston Martin DBX,Playable,Aston Martin,B,379,luxury,Inspect,,2,0,assets/Vehicles/Aston Martin/DBX.png
+23,bmw-x5,BMW X5,Playable,BMW,D,250,summit,Inspect,,2,0,assets/Vehicles/BMW/X5.png
+24,ford-gt,Ford GT,Playable,Ford,A,506,exotic,Inspect,,2,0,assets/Vehicles/Ford/GT.png
+25,ford-mustang-dark-horse,Ford Mustang Dark Horse,Playable,Ford,C,359,showroom,Inspect,,2,0,assets/Vehicles/Ford/Mustang Dark Horse.png
+26,ford-mustang-gtd,Ford Mustang GTD,Playable,Ford,A,494,exotic,Inspect,,2,0,assets/Vehicles/Ford/Mustang GTD.png
+27,subaru-impreza-wrx-sti,Subaru Impreza WRX STI,Playable,Subaru,D,288,used,Inspect,,2,0,assets/Vehicles/Subaru/Impreza WRX STI.png
+28,acura-integra,Acura Integra,Playable,Acura,E,223,used,Revise,art-source/skyline/coach.py,1,0,assets/Vehicles/Acura/Integra.png
+29,acura-integra-type-r,Acura Integra Type R,Playable,Acura,E,224,used,Inspect,,1,0,assets/Vehicles/Acura/Integra Type R.png
+30,acura-nsx,Acura NSX,Playable,Acura,A,435,exotic,Inspect,,1,0,assets/Vehicles/Acura/NSX.png
+31,alfa-romeo-giulia,Alfa Romeo Giulia,Playable,Alfa Romeo,D,271,modern,Inspect,,1,0,assets/Vehicles/Alfa Romeo/Giulia.png
+32,ariel-atom-500,Ariel Atom 500,Playable,Ariel,S,891,premium,Inspect,,1,0,assets/Vehicles/Ariel/Atom 500.png
+33,aston-martin-db5,Aston Martin DB5,Playable,Aston Martin,D,287,luxury,Inspect,,1,0,assets/Vehicles/Aston Martin/DB5.png
+34,aston-martin-db9,Aston Martin DB9,Playable,Aston Martin,B,369,premium,Inspect,,1,0,assets/Vehicles/Aston Martin/DB9.png
+35,aston-martin-one-77,Aston Martin One-77,Playable,Aston Martin,A,489,exotic,Inspect,,1,0,assets/Vehicles/Aston Martin/One-77.png
+36,aston-martin-rapide,Aston Martin Rapide,Playable,Aston Martin,C,357,premium,Inspect,,1,0,assets/Vehicles/Aston Martin/Rapide.png
+37,aston-martin-valkyrie,Aston Martin Valkyrie,Playable,Aston Martin,S,896,exotic,Inspect,,1,0,assets/Vehicles/Aston Martin/Valkyrie.png
+38,aston-martin-valyrie-amr-pro,Aston Martin Valkyrie AMR Pro,Playable,Aston Martin,S,1003,exotic,Inspect,,1,0,assets/Vehicles/Aston Martin/Valkyrie AMR Pro.png
+39,aston-martin-vanquish,Aston Martin Vanquish,Playable,Aston Martin,A,503,luxury,Inspect,,1,0,assets/Vehicles/Aston Martin/Vanquish.png
+40,aston-martin-vantage,Aston Martin Vantage,Playable,Aston Martin,A,450,premium,Inspect,,1,0,assets/Vehicles/Aston Martin/Vantage.png
+41,aston-martin-vulcan,Aston Martin Vulcan,Playable,Aston Martin,S,603,exotic,Inspect,,1,0,assets/Vehicles/Aston Martin/Vulcan.png
+42,audi-r8,Audi R8,Playable,Audi,B,377,premium,Inspect,,1,0,assets/Vehicles/Audi/R8.png
+43,audi-r8-lms,Audi R8 LMS GT3,Playable,Audi,A,491,exotic,Inspect,,1,0,assets/Vehicles/Audi/R8 LMS.png
+44,audi-rs5,Audi RS5,Playable,Audi,C,338,showroom,Inspect,,1,0,assets/Vehicles/Audi/RS5.png
+45,audi-rs6-avante,Audi RS6 Avant,Playable,Audi,B,380,premium,Inspect,,1,0,assets/Vehicles/Audi/RS6 Avant.png
+46,bac-mono,BAC Mono,Playable,BAC,S,630,premium,Inspect,,1,0,assets/Vehicles/BAC/Mono.png
+47,bmw-i8,BMW i8,Playable,BMW,C,336,showroom,Inspect,,1,0,assets/Vehicles/BMW/I8.png
+48,bmw-m4,BMW M4,Playable,BMW,B,377,showroom,Inspect,,1,0,assets/Vehicles/BMW/M4 Comp.png
+49,bmw-z4,BMW Z4,Playable,BMW,C,339,modern,Inspect,,1,0,assets/Vehicles/BMW/Z4.png
+50,bugatti-bolide,Bugatti Bolide,Playable,Bugatti,S,981,exotic,Inspect,,1,0,assets/Vehicles/Bugatti/Bolide.png
+51,bugatti-centodieci,Bugatti Centodieci,Playable,Bugatti,S,753,exotic,Inspect,,1,0,assets/Vehicles/Bugatti/Centodieci.png
+52,bugatti-chiron,Bugatti Chiron,Playable,Bugatti,S,753,exotic,Inspect,,1,0,assets/Vehicles/Bugatti/Chiron.png
+53,bugatti-divo,Bugatti Divo,Playable,Bugatti,S,764,exotic,Inspect,,1,0,assets/Vehicles/Bugatti/Divo.png
+54,bugatti-mistral,Bugatti Mistral,Playable,Bugatti,S,739,exotic,Inspect,,1,0,assets/Vehicles/Bugatti/Mistral.png
+55,bugatti-tourbillon,Bugatti Tourbillon,Playable,Bugatti,S,901,exotic,Inspect,,1,0,assets/Vehicles/Bugatti/Tourbillon.png
+56,bugatti-veyron,Bugatti Veyron,Playable,Bugatti,S,589,exotic,Inspect,,1,0,assets/Vehicles/Bugatti/Veyron.png
+57,cadillac-ct5-v-blackwing,Cadillac CT5-V Blackwing,Playable,Cadillac,B,419,premium,Inspect,,1,0,assets/Vehicles/Cadillac/CT5-V Blackwing.png
+58,chevrolet-camaro-z28,Chevrolet Camaro Z28,Playable,Chevrolet,B,382,modern,Inspect,,1,0,assets/Vehicles/Cheverolet/Chevrolet_Camaro_Z28.png
+59,dodge-charger-hellcat-redeye,Dodge Charger Hellcat Redeye,Playable,Dodge,A,453,premium,Inspect,,1,0,assets/Vehicles/Dodge/Charger Hellcat Redeye.png
+60,ferrari-296-speciale,Ferrari 296 Speciale,Playable,Ferrari,A,544,exotic,Inspect,,1,0,assets/Vehicles/Ferrari/296 Speciale.png
+61,ferrari-488-gtb,Ferrari 488 GTB,Playable,Ferrari,A,527,luxury,Inspect,,1,0,assets/Vehicles/Ferrari/488 GTB.png
+62,ferrari-599xx,Ferrari 599XX,Playable,Ferrari,A,508,exotic,Inspect,,1,0,assets/Vehicles/Ferrari/599XX.png
+63,ferrari-812-superfast,Ferrari 812 Superfast,Playable,Ferrari,A,478,exotic,Inspect,,1,0,assets/Vehicles/Ferrari/812 Superfast.png
+64,ferrari-f40,Ferrari F40,Playable,Ferrari,A,475,exotic,Inspect,,1,0,assets/Vehicles/Ferrari/F40.png
+65,ferrari-f50,Ferrari F50,Playable,Ferrari,B,434,exotic,Inspect,,1,0,assets/Vehicles/Ferrari/F50.png
+66,ferrari-f80,Ferrari F80,Playable,Ferrari,S,804,exotic,Inspect,,1,0,assets/Vehicles/Ferrari/F80.png
+67,ferrari-fxx-k-evo,Ferrari FXX K Evo,Playable,Ferrari,S,746,exotic,Inspect,,1,0,assets/Vehicles/Ferrari/FXXK Evo.png
+68,ferrari-purosangue,Ferrari Purosangue,Playable,Ferrari,C,358,luxury,Inspect,,1,0,assets/Vehicles/Ferrari/Purosangue.png
+69,ferrari-sf90-xx-stradale,Ferrari SF90 XX Stradale,Playable,Ferrari,S,655,exotic,Inspect,,1,0,assets/Vehicles/Ferrari/SF90XX Stradale.png
+70,ford-bronco,Ford Bronco,Playable,Ford,E,234,trail,Inspect,,1,0,assets/Vehicles/Ford/Bronco.png
+71,ford-explorer,Ford Explorer,Playable,Ford,E,230,trail,Inspect,,1,0,assets/Vehicles/Ford/Explorer.png
+72,ford-f150,Ford F-150,Playable,Ford,D,250,trail,Inspect,,1,0,assets/Vehicles/Ford/F-150.png
+73,ford-focus,Ford Focus,Playable,Ford,E,202,budget,Inspect,,1,0,assets/Vehicles/Ford/Focus.png
+74,ford-gt40-mk-ii,Ford GT40 Mk II,Playable,Ford,A,483,exotic,Inspect,,1,0,assets/Vehicles/Ford/GT40 MkII.png
+75,ford-mustang-1965,Ford Mustang (1965),Playable,Ford,C,292,used,Inspect,,1,0,assets/Vehicles/Ford/1965 Mustang.png
+76,ford-mustang-svt-cobra-r,Ford Mustang SVT Cobra R,Playable,Ford,C,323,premium,Inspect,,1,0,assets/Vehicles/Ford/Mustang SVT Cobra R.png
+77,ford-taurus,Ford Taurus,Playable,Ford,D,238,budget,Inspect,,1,0,assets/Vehicles/Ford/Taurus.png
+78,gmc-hummer-ev,GMC Hummer EV,Playable,GMC,C,309,summit,Inspect,,1,0,assets/Vehicles/GMC/GMC_Hummer_EV.png
+79,gmc-jimmy,GMC Jimmy,Playable,GMC,E,185,trail,Inspect,,1,0,assets/Vehicles/GMC/GMC_Jimmy.png
+80,gmc-sierra,GMC Sierra,Playable,GMC,D,259,trail,Inspect,,1,0,assets/Vehicles/GMC/GMC_Sierra.png
+81,hennessey-venom-f5,Hennessey Venom F5,Playable,Hennessey,S,1055,exotic,Inspect,,1,0,assets/Vehicles/Hennessey/Venom F5.png
+82,hennessey-venom-gt,Hennessey Venom GT,Playable,Hennessey,S,1003,exotic,Inspect,,1,0,assets/Vehicles/Hennessey/Venom GT.png
+83,honda-civic,Honda Civic,Playable,Honda,E,202,budget,Inspect,,1,0,assets/Vehicles/Honda/Honda_Civic.png
+84,honda-s2000,Honda S2000,Playable,Honda,D,237,used,Inspect,,1,0,assets/Vehicles/Honda/Honda_S2000.png
+85,project-2ce0863b6c9c9f97d8227776,House,Buildings,,,,,Inspect,,0,98,assets/Map Building Assets/Buildings/Rural Building-Houses/House.png
+86,project-9654e4d582a2329b429d9e83,House3,Buildings,,,,,Inspect,,0,92,assets/Map Building Assets/Buildings/Rural Building-Houses/House3.png
+87,acura-integra-types,Acura Integra Type S,Playable,Acura,C,307,premium,Inspect,,0,0,assets/Vehicles/Acura/Integra Type S.png
+88,alfa-romeo-33-stradale,Alfa Romeo 33 Stradale,Playable,Alfa Romeo,A,495,exotic,Inspect,,0,0,assets/Vehicles/Alfa Romeo/33 Stradale.png
+89,alfa-romeo-4c,Alfa Romeo 4C,Playable,Alfa Romeo,C,310,showroom,Inspect,,0,0,assets/Vehicles/Alfa Romeo/4C.png
+90,alfa-romeo-brera,Alfa Romeo Brera,Playable,Alfa Romeo,E,233,budget,Inspect,,0,0,assets/Vehicles/Alfa Romeo/Brera.png
+91,alfa-romeo-giulietta,Alfa Romeo Giulietta,Playable,Alfa Romeo,E,212,budget,Inspect,,0,0,assets/Vehicles/Alfa Romeo/Giulietta.png
+92,alfa-romeo-mito,Alfa Romeo MiTo,Playable,Alfa Romeo,E,232,junk,Inspect,,0,0,assets/Vehicles/Alfa Romeo/MiTo.png
+93,alfa-romeo-stelvio,Alfa Romeo Stelvio,Playable,Alfa Romeo,D,242,trail,Inspect,,0,0,assets/Vehicles/Alfa Romeo/Stelvio.png
+94,alfa-romeo-tonale,Alfa Romeo Tonale,Playable,Alfa Romeo,D,242,trail,Inspect,,0,0,assets/Vehicles/Alfa Romeo/Tonale.png
+95,ariel-nomad,Ariel Nomad,Playable,Ariel,B,433,trail,Inspect,,0,0,assets/Vehicles/Ariel/Nomad.png
+96,aston-martin-db12,Aston Martin DB12,Playable,Aston Martin,A,451,luxury,Inspect,,0,0,assets/Vehicles/Aston Martin/DB12.png
+97,aston-martin-dbs,Aston Martin DBS,Playable,Aston Martin,A,494,luxury,Inspect,,0,0,assets/Vehicles/Aston Martin/DBS.png
+98,audi-r8-coupe-v10-plus,Audi R8 V10 Plus,Playable,Audi,B,408,premium,Inspect,,0,0,assets/Vehicles/Audi/R8 Coupe V10 Plus.png
+99,audi-rs3,Audi RS3,Playable,Audi,C,334,premium,Inspect,,0,0,assets/Vehicles/Audi/RS3.png
+100,audi-rs4,Audi RS4,Playable,Audi,C,339,showroom,Inspect,,0,0,assets/Vehicles/Audi/RS4.png
+101,audi-rs6,Audi RS6,Playable,Audi,B,361,used,Inspect,,0,0,assets/Vehicles/Audi/RS6.png
+102,audi-rs7,Audi RS7,Playable,Audi,B,373,premium,Inspect,,0,0,assets/Vehicles/Audi/RS7.png
+103,audi-rsq8,Audi RSQ8,Playable,Audi,C,330,summit,Inspect,,0,0,assets/Vehicles/Audi/RSQ8.png
+104,bentley-arnage,Bentley Arnage,Playable,Bentley,D,272,premium,Inspect,,0,0,assets/Vehicles/Bentley/Arnage.png
+105,bentley-bacalar,Bentley Bacalar,Playable,Bentley,B,370,exotic,Inspect,,0,0,assets/Vehicles/Bentley/Bacalar.png
+106,bentley-batur,Bentley Batur,Playable,Bentley,B,398,exotic,Inspect,,0,0,assets/Vehicles/Bentley/Batur.png
+107,bentley-continental-gt,Bentley Continental GT,Playable,Bentley,B,385,luxury,Inspect,,0,0,assets/Vehicles/Bentley/Continental GT.png
+108,bentley-mulsanne,Bentley Mulsanne,Playable,Bentley,D,264,premium,Inspect,,0,0,assets/Vehicles/Bentley/Mulsanne.png
+109,bmw-m2,BMW M2,Playable,BMW,C,349,modern,Inspect,,0,0,assets/Vehicles/BMW/M2 Comp.png
+110,bmw-m3,BMW M3,Playable,BMW,B,374,showroom,Inspect,,0,0,assets/Vehicles/BMW/M3 Comp.png
+111,bmw-m8,BMW M8,Playable,BMW,B,401,premium,Inspect,,0,0,assets/Vehicles/BMW/M8 Comp.png
+112,bmw-x3,BMW X3,Playable,BMW,E,216,trail,Inspect,,0,0,assets/Vehicles/BMW/X3.png
+113,cadillac-celestiq,Cadillac Celestiq,Playable,Cadillac,D,268,premium,Inspect,,0,0,assets/Vehicles/Cadillac/Celestiq.png
+114,cadillac-cts,Cadillac CTS,Playable,Cadillac,D,281,premium,Inspect,,0,0,assets/Vehicles/Cadillac/CTS.png
+115,cadillac-escalade,Cadillac Escalade,Playable,Cadillac,D,243,summit,Inspect,,0,0,assets/Vehicles/Cadillac/Escalade.png
+116,chevrolet-camaro-zl1,Chevrolet Camaro ZL1,Playable,Chevrolet,A,447,showroom,Inspect,,0,0,assets/Vehicles/Cheverolet/Chevrolet_Camaro_ZL1.png
+117,chevrolet-corvette-c5,Chevrolet Corvette C5,Playable,Chevrolet,C,328,used,Inspect,,0,0,assets/Vehicles/Cheverolet/Chevrolet_Corvette_C5.png
+118,chevrolet-corvette-c6,Chevrolet Corvette C6,Playable,Chevrolet,B,385,modern,Inspect,,0,0,assets/Vehicles/Cheverolet/Chevrolet_Corvette_C6.png
+119,chevrolet-corvette-c7,Chevrolet Corvette C7,Playable,Chevrolet,B,392,modern,Inspect,,0,0,assets/Vehicles/Cheverolet/Chevrolet_Corvette_C7.png
+120,chevrolet-corvette-c8,Chevrolet Corvette C8,Playable,Chevrolet,B,396,showroom,Revise,art-source/environment/motors.py,0,0,assets/Vehicles/Cheverolet/Chevrolet_Corvette_C8.png
+121,chevrolet-corvette-z06,Chevrolet Corvette Z06,Playable,Chevrolet,B,429,premium,Inspect,,0,0,assets/Vehicles/Cheverolet/Chevrolet_Corvette_Z06.png
+122,chevrolet-corvette-zr1,Chevrolet Corvette ZR1,Playable,Chevrolet,S,638,premium,Inspect,,0,0,assets/Vehicles/Cheverolet/ZR1.png
+123,chevrolet-corvette-zr1x,Chevrolet Corvette ZR1X,Playable,Chevrolet,S,615,luxury,Inspect,,0,0,assets/Vehicles/Cheverolet/ZR1X.png
+124,dodge-challenger-hellcat-redeye,Dodge Challenger Hellcat Redeye,Playable,Dodge,A,460,premium,Inspect,,0,0,assets/Vehicles/Dodge/Challenger Hellcat Redeye.png
+125,ferrari-enzo,Ferrari Enzo,Playable,Ferrari,A,511,exotic,Inspect,,0,0,assets/Vehicles/Ferrari/Enzo.png
+126,ferrari-fxx,Ferrari FXX,Playable,Ferrari,S,606,exotic,Inspect,,0,0,assets/Vehicles/Ferrari/FXX.png
+127,ford-fiesta,Ford Fiesta,Playable,Ford,E,188,budget,Inspect,,0,0,assets/Vehicles/Ford/Fiesta.png
+128,ford-mustang,Ford Mustang,Playable,Ford,C,358,modern,Inspect,,0,0,assets/Vehicles/Ford/Mustang.png
+129,ford-mustang-boss-302,Ford Mustang Boss 302,Playable,Ford,D,280,premium,Inspect,,0,0,assets/Vehicles/Ford/Mustang Boss 302.png
+130,ford-mustang-shelby-gt350,Ford Mustang Shelby GT350,Playable,Ford,B,382,showroom,Inspect,,0,0,assets/Vehicles/Ford/Mustang Shelby GT350.png
+131,honda-accord,Honda Accord,Playable,Honda,D,257,used,Inspect,,0,0,assets/Vehicles/Honda/Honda_Accord.png
+132,honda-civic-type-r,Honda Civic Type R,Playable,Honda,C,312,showroom,Inspect,,0,0,assets/Vehicles/Honda/Civic Type R.png
+133,honda-nsx,Honda NSX,Playable,Honda,D,268,premium,Inspect,,0,0,assets/Vehicles/Honda/Honda_NSX.png
+134,honda-prelude,Honda Prelude,Playable,Honda,E,225,budget,Inspect,,0,0,assets/Vehicles/Honda/Honda_Prelude.png
+135,hyundai-elantra-n,Hyundai Elantra N,Playable,Hyundai,D,279,used,Inspect,,0,0,assets/Vehicles/Hyundai/Elantra N.png
+136,hyundai-ioniq-5,Hyundai Ioniq 5,Playable,Hyundai,E,230,trail,Inspect,,0,0,assets/Vehicles/Hyundai/Ioniq 5.png
+137,hyundai-ioniq-6,Hyundai Ioniq 6,Playable,Hyundai,D,239,used,Inspect,,0,0,assets/Vehicles/Hyundai/Ioniq 6.png
+138,hyundai-n-vision-74,Hyundai N Vision 74,Playable,Hyundai,C,356,showroom,Inspect,,0,0,assets/Vehicles/Hyundai/N Vision 74.png
+139,hyundai-veloster-n,Hyundai Veloster N,Playable,Hyundai,D,280,budget,Inspect,,0,0,assets/Vehicles/Hyundai/Veloster N.png
+140,infiniti-g35,Infiniti G35,Playable,Infiniti,D,272,budget,Inspect,,0,0,assets/Vehicles/Infiniti/G35.png
+141,infiniti-q50,Infiniti Q50,Playable,Infiniti,D,259,budget,Inspect,,0,0,assets/Vehicles/Infiniti/Q50.png
+142,jaguar-c-x75,Jaguar C-X75,Playable,Jaguar,S,569,exotic,Inspect,,0,0,assets/Vehicles/Jaguar/C-X75.png
+143,jaguar-f-type,Jaguar F-Type,Playable,Jaguar,B,409,showroom,Inspect,,0,0,assets/Vehicles/Jaguar/F-Type.png
+144,jaguar-xe,Jaguar XE,Playable,Jaguar,D,248,budget,Inspect,,0,0,assets/Vehicles/Jaguar/XE.png
+145,jaguar-xk,Jaguar XK,Playable,Jaguar,C,313,used,Inspect,,0,0,assets/Vehicles/Jaguar/XK.png
+146,jeep-gladiator,Jeep Gladiator,Playable,Jeep,E,205,trail,Inspect,,0,0,assets/Vehicles/Jeep/Gladiator.png
+147,jeep-wrangler,Jeep Wrangler,Playable,Jeep,E,220,trail,Inspect,,0,0,assets/Vehicles/Jeep/Wrangler.png
+148,koenigsegg-agera-rs,Koenigsegg Agera RS,Playable,Koenigsegg,S,849,exotic,Inspect,,0,0,assets/Vehicles/Koenigsegg/Agera RS.png
+149,koenigsegg-ccgt,Koenigsegg CCGT,Playable,Koenigsegg,S,567,exotic,Inspect,,0,0,assets/Vehicles/Koenigsegg/CCGT.png
+150,koenigsegg-gemera,Koenigsegg Gemera,Playable,Koenigsegg,S,1120,exotic,Inspect,,0,0,assets/Vehicles/Koenigsegg/Gemera.png
+151,koenigsegg-jesko,Koenigsegg Jesko Attack,Playable,Koenigsegg,S,1015,exotic,Inspect,,0,0,assets/Vehicles/Koenigsegg/Jesko.png
+152,koenigsegg-regera,Koenigsegg Regera,Playable,Koenigsegg,S,777,exotic,Inspect,,0,0,assets/Vehicles/Koenigsegg/Regera.png
+153,lamborghini-aventador-svj,Lamborghini Aventador SVJ,Playable,Lamborghini,A,502,exotic,Inspect,,0,0,assets/Vehicles/Lamborghini/SVJ.png
+154,lamborghini-centenario,Lamborghini Centenario,Playable,Lamborghini,A,488,exotic,Inspect,,0,0,assets/Vehicles/Lamborghini/Centenario.png
+155,lamborghini-countach,Lamborghini Countach,Playable,Lamborghini,B,391,exotic,Inspect,,0,0,assets/Vehicles/Lamborghini/Countach.png
+156,lamborghini-diablo,Lamborghini Diablo,Playable,Lamborghini,B,418,exotic,Inspect,,0,0,assets/Vehicles/Lamborghini/Diablo.png
+157,lamborghini-essenza-scv12,Lamborghini Essenza SCV12,Playable,Lamborghini,S,610,exotic,Inspect,,0,0,assets/Vehicles/Lamborghini/Essenza SCV12.png
+158,lamborghini-gallardo,Lamborghini Gallardo,Playable,Lamborghini,B,399,premium,Inspect,,0,0,assets/Vehicles/Lamborghini/Gallardo.png
+159,lamborghini-huracan,Lamborghini Huracán,Playable,Lamborghini,A,439,exotic,Inspect,,0,0,assets/Vehicles/Lamborghini/Huracán.png
+160,lamborghini-miura,Lamborghini Miura,Playable,Lamborghini,B,368,exotic,Inspect,,0,0,assets/Vehicles/Lamborghini/Miura.png
+161,lamborghini-murcielago,Lamborghini Murciélago,Playable,Lamborghini,A,444,exotic,Inspect,,0,0,assets/Vehicles/Lamborghini/Murciélago.png
+162,lamborghini-revuelto,Lamborghini Revuelto,Playable,Lamborghini,S,624,exotic,Inspect,,0,0,assets/Vehicles/Lamborghini/Revuelto.png
+163,lamborghini-sesto-elemento,Lamborghini Sesto Elemento,Playable,Lamborghini,S,563,exotic,Inspect,,0,0,assets/Vehicles/Lamborghini/Sesto Elemento.png
+164,lamborghini-temerario,Lamborghini Temerario,Playable,Lamborghini,S,551,exotic,Inspect,,0,0,assets/Vehicles/Lamborghini/Temerario.png
+165,lamborghini-urus,Lamborghini Urus,Playable,Lamborghini,B,367,summit,Inspect,,0,0,assets/Vehicles/Lamborghini/Urus.png
+166,lamborghini-veneno,Lamborghini Veneno,Playable,Lamborghini,A,505,exotic,Inspect,,0,0,assets/Vehicles/Lamborghini/Veneno.png
+167,lexus-gx,Lexus GX,Playable,Lexus,E,232,trail,Inspect,,0,0,assets/Vehicles/Lexus/GX.png
+168,lexus-is,Lexus IS,Playable,Lexus,D,264,used,Inspect,,0,0,assets/Vehicles/Lexus/IS.png
+169,lexus-lc,Lexus LC,Playable,Lexus,C,334,premium,Inspect,,0,0,assets/Vehicles/Lexus/LC.png
+170,lotus-3-eleven,Lotus 3-Eleven,Playable,Lotus,A,466,premium,Inspect,,0,0,assets/Vehicles/Lotus/3-Eleven.png
+171,lotus-emira,Lotus Emira,Playable,Lotus,C,338,premium,Inspect,,0,0,assets/Vehicles/Lotus/Emira.png
+172,lotus-europa,Lotus Europa,Playable,Lotus,D,286,used,Inspect,,0,0,assets/Vehicles/Lotus/Europa.png
+173,lotus-evija,Lotus Evija,Playable,Lotus,S,883,exotic,Inspect,,0,0,assets/Vehicles/Lotus/Evija.png
+174,lotus-evora,Lotus Evora,Playable,Lotus,C,343,showroom,Inspect,,0,0,assets/Vehicles/Lotus/Evora.png
+175,lotus-exige,Lotus Exige,Playable,Lotus,B,387,premium,Inspect,,0,0,assets/Vehicles/Lotus/Exige.png
+176,maserati-mc20,Maserati MC20,Playable,Maserati,A,487,premium,Inspect,,0,0,assets/Vehicles/Maserati/MC20.png
+177,mazda-mx-5-miata,Mazda MX-5 Miata,Playable,Mazda,D,254,used,Inspect,,0,0,assets/Vehicles/Mazda/Mazda_MX5_Miata.png
+178,mazda-rx-7,Mazda RX-7,Playable,Mazda,D,283,showroom,Inspect,,0,0,assets/Vehicles/Mazda/Mazda_RX7_FD.png
+179,mazda-rx-8,Mazda RX-8,Playable,Mazda,E,226,budget,Inspect,,0,0,assets/Vehicles/Mazda/Mazda_RX8.png
+180,mclaren-12c,McLaren 12C,Playable,McLaren,A,452,premium,Inspect,,0,0,assets/Vehicles/McLaren/12C.png
+181,mclaren-570s,McLaren 570S,Playable,McLaren,A,455,premium,Inspect,,0,0,assets/Vehicles/McLaren/570S.png
+182,mclaren-650s,McLaren 650S,Playable,McLaren,A,485,premium,Inspect,,0,0,assets/Vehicles/McLaren/650S.png
+183,mclaren-720s,McLaren 720S,Playable,McLaren,A,546,premium,Inspect,,0,0,assets/Vehicles/McLaren/720S.png
+184,mclaren-750s,McLaren 750S,Playable,McLaren,S,571,exotic,Inspect,,0,0,assets/Vehicles/McLaren/750S.png
+185,mclaren-f1,McLaren F1,Playable,McLaren,S,586,exotic,Inspect,,0,0,assets/Vehicles/McLaren/F1.png
+186,mclaren-f1-gt,McLaren F1 GT,Playable,McLaren,S,594,exotic,Inspect,,0,0,assets/Vehicles/McLaren/F1 GT.png
+187,mclaren-p1,McLaren P1,Playable,McLaren,S,611,exotic,Inspect,,0,0,assets/Vehicles/McLaren/P1.png
+188,mclaren-senna,McLaren Senna,Playable,McLaren,S,595,exotic,Inspect,,0,0,assets/Vehicles/McLaren/Senna.png
+189,mclaren-w1,McLaren W1,Playable,McLaren,S,879,exotic,Inspect,,0,0,assets/Vehicles/McLaren/W1.png
+190,mercedes-benz-a-class,Mercedes-Benz A-Class,Playable,Mercedes-Benz,E,213,budget,Inspect,,0,0,assets/Vehicles/Mercedes-Benz/A-Class.png
+191,mercedes-benz-c-class,Mercedes-Benz C-Class,Playable,Mercedes-Benz,D,238,used,Inspect,,0,0,assets/Vehicles/Mercedes-Benz/C-Class.png
+192,mercedes-benz-cla,Mercedes-Benz CLA,Playable,Mercedes-Benz,E,232,used,Inspect,,0,0,assets/Vehicles/Mercedes-Benz/CLA.png
+193,mercedes-benz-e-class,Mercedes-Benz E-Class,Playable,Mercedes-Benz,E,229,showroom,Inspect,,0,0,assets/Vehicles/Mercedes-Benz/E-Class.png
+194,mercedes-benz-evolution-ii,Mercedes-Benz 190E 2.5-16 Evolution II,Playable,Mercedes-Benz,D,255,luxury,Inspect,,0,0,assets/Vehicles/Mercedes-Benz/190E 2.5-16 Evolution II.png
+195,mercedes-benz-s-class,Mercedes-Benz S-Class,Playable,Mercedes-Benz,C,307,luxury,Inspect,,0,0,assets/Vehicles/Mercedes-Benz/S-Class.png
+196,mitsubishi-3000gt,Mitsubishi 3000GT,Playable,Mitsubishi,D,273,used,Inspect,,0,0,assets/Vehicles/Mitsubishi/3000GT.png
+197,mitsubishi-eclipse-gsx,Mitsubishi Eclipse GSX,Playable,Mitsubishi,D,235,budget,Inspect,,0,0,assets/Vehicles/Mitsubishi/Eclipse GSX.png
+198,mitsubishi-galant,Mitsubishi Galant,Playable,Mitsubishi,E,182,junk,Inspect,,0,0,assets/Vehicles/Mitsubishi/Galant.png
+199,mitsubishi-lancer-evolution-viii-mr,Mitsubishi Lancer Evolution VIII MR,Playable,Mitsubishi,D,285,used,Inspect,,0,0,assets/Vehicles/Mitsubishi/Lancer Evolution VIII MR.png
+200,mitsubishi-starion,Mitsubishi Starion,Playable,Mitsubishi,E,231,budget,Inspect,,0,0,assets/Vehicles/Mitsubishi/Starion.png
+201,nissan-altima-sr,Nissan Altima SR,Playable,Nissan,E,207,budget,Inspect,,0,0,assets/Vehicles/Nissan/Altima SR.png
+202,nissan-fairlady-z-432,Nissan Fairlady Z 432,Playable,Nissan,D,244,luxury,Inspect,,0,0,assets/Vehicles/Nissan/Fairlady Z 432.png
+203,nissan-frontier,Nissan Frontier,Playable,Nissan,E,228,trail,Inspect,,0,0,assets/Vehicles/Nissan/Frontier.png
+204,nissan-gt-r,Nissan GT-R,Playable,Nissan,B,395,premium,Inspect,,0,0,assets/Vehicles/Nissan/GT-R.png
+205,nissan-gt-r-nismo,Nissan GT-R Nismo,Playable,Nissan,B,423,exotic,Inspect,,0,0,assets/Vehicles/Nissan/GT-R Nismo.png
+206,nissan-maxima,Nissan Maxima,Playable,Nissan,D,262,used,Inspect,,0,0,assets/Vehicles/Nissan/Maxima.png
+207,nissan-nismo-gt-r-lm,Nissan NISMO GT-R LM Road Car,Playable,Nissan,D,285,exotic,Inspect,,0,0,assets/Vehicles/Nissan/Nismo GT-R LM.png
+208,nissan-silvia-spec-r,Nissan Silvia Spec-R,Playable,Nissan,D,281,used,Inspect,,0,0,assets/Vehicles/Nissan/Silvia Spec-R.png
+209,nissan-skyline-gt-r,Nissan Skyline GT-R,Playable,Nissan,D,279,showroom,Inspect,,0,0,assets/Vehicles/Nissan/Skyline GT-R.png
+210,nissan-skyline-gtr-v-spec,Nissan Skyline GT-R V-Spec,Playable,Nissan,D,273,premium,Inspect,,0,0,assets/Vehicles/Nissan/Skyline GT-R V-Spec.png
+211,nissan-z,Nissan Z,Playable,Nissan,C,336,used,Inspect,,0,0,assets/Vehicles/Nissan/Z.png
+212,noble-m600,Noble M600,Playable,Noble,S,614,exotic,Inspect,,0,0,assets/Vehicles/Noble/M600.png
+213,pagani-huayra-bc-coupe,Pagani Huayra BC Coupe,Playable,Pagani,S,677,exotic,Inspect,,0,0,assets/Vehicles/Pagani/Huayra BC Coupe.png
+214,pagani-zonda-cinque-roadster,Pagani Zonda Cinque Roadster,Playable,Pagani,S,630,exotic,Inspect,,0,0,assets/Vehicles/Pagani/Zonda Cinque Roadster.png
+215,pagani-zonda-r,Pagani Zonda R,Playable,Pagani,S,657,exotic,Inspect,,0,0,assets/Vehicles/Pagani/Zonda R.png
+216,plymouth-barracuda-formula-s,Plymouth Barracuda Formula S,Playable,Plymouth,C,310,used,Inspect,,0,0,assets/Vehicles/Plymouth/Barracuda Formula S.png
+217,plymouth-cuda-426-hemi,Plymouth Cuda 426 Hemi,Playable,Plymouth,C,341,luxury,Inspect,,0,0,assets/Vehicles/Plymouth/Cuda 426 Hemi.png
+218,pontiac-firebird-trans-am-gta,Pontiac Firebird Trans Am GTA,Playable,Pontiac,D,240,used,Inspect,,0,0,assets/Vehicles/Pontiac/Firebird Trans AM GTA.png
+219,pontiac-pontiac-firebird-trans,Pontiac Firebird Trans Am,Playable,Pontiac,E,227,used,Inspect,,0,0,assets/Vehicles/Pontiac/Firebird Trans Am.png
+220,porsche-356,Porsche 356,Playable,Porsche,E,190,premium,Inspect,,0,0,assets/Vehicles/Porsche/356.png
+221,porsche-718-cayman,Porsche 718 Cayman,Playable,Porsche,C,305,showroom,Inspect,,0,0,assets/Vehicles/Porsche/Cayman.png
+222,porsche-911,Porsche 911,Playable,Porsche,C,341,premium,Inspect,,0,0,assets/Vehicles/Porsche/911.png
+223,porsche-911-gt2-rs,Porsche 911 GT2 RS,Playable,Porsche,A,540,exotic,Inspect,,0,0,assets/Vehicles/Porsche/911 GT2 RS.png
+224,porsche-911-gt3,Porsche 911 GT3,Playable,Porsche,B,382,premium,Inspect,,0,0,assets/Vehicles/Porsche/911 GT3.png
+225,porsche-911-gt3-rs,Porsche 911 GT3 RS,Playable,Porsche,B,378,premium,Inspect,,0,0,assets/Vehicles/Porsche/911 GT3 RS.png
+226,porsche-918-spyder,Porsche 918 Spyder,Playable,Porsche,S,594,exotic,Inspect,,0,0,assets/Vehicles/Porsche/918 Spyder.png
+227,porsche-928,Porsche 928,Playable,Porsche,C,302,used,Inspect,,0,0,assets/Vehicles/Porsche/928.png
+228,porsche-935-motorsport,Porsche 935 (2019),Playable,Porsche,S,565,exotic,Inspect,,0,0,assets/Vehicles/Porsche/935 Motorsport.png
+229,porsche-944,Porsche 944,Playable,Porsche,E,206,budget,Inspect,,0,0,assets/Vehicles/Porsche/944.png
+230,porsche-cayenne,Porsche Cayenne,Playable,Porsche,D,247,trail,Inspect,,0,0,assets/Vehicles/Porsche/Cayenne.png
+231,porsche-macan,Porsche Macan,Playable,Porsche,E,222,trail,Inspect,,0,0,assets/Vehicles/Porsche/Macan.png
+232,porsche-panamera,Porsche Panamera,Playable,Porsche,D,271,luxury,Inspect,,0,0,assets/Vehicles/Porsche/Panamera.png
+233,porsche-taycan,Porsche Taycan,Playable,Porsche,E,232,premium,Inspect,,0,0,assets/Vehicles/Porsche/Taycan.png
+234,rolls-royce-cullinan,Rolls-Royce Cullinan,Playable,Rolls-Royce,C,293,summit,Inspect,,0,0,assets/Vehicles/Rolls-Royce/Cullinan.png
+235,rolls-royce-dawn,Rolls-Royce Dawn,Playable,Rolls-Royce,C,304,luxury,Inspect,,0,0,assets/Vehicles/Rolls-Royce/Dawn.png
+236,rolls-royce-ghost,Rolls-Royce Ghost,Playable,Rolls-Royce,C,309,luxury,Inspect,,0,0,assets/Vehicles/Rolls-Royce/Ghost.png
+237,rolls-royce-phantom,Rolls-Royce Phantom,Playable,Rolls-Royce,C,304,luxury,Inspect,,0,0,assets/Vehicles/Rolls-Royce/Phantom.png
+238,rolls-royce-spectre,Rolls-Royce Spectre,Playable,Rolls-Royce,D,277,luxury,Inspect,,0,0,assets/Vehicles/Rolls-Royce/Spectre.png
+239,rolls-royce-wraith,Rolls-Royce Wraith,Playable,Rolls-Royce,C,334,luxury,Inspect,,0,0,assets/Vehicles/Rolls-Royce/Wraith.png
+240,tesla-cybertruck,Tesla Cybertruck,Playable,Tesla,D,275,trail,Inspect,,0,0,assets/Vehicles/Tesla/Cybertruck.png
+241,tesla-model-3,Tesla Model 3,Playable,Tesla,D,275,used,Inspect,,0,0,assets/Vehicles/Tesla/Model 3.png
+242,tesla-model-s,Tesla Model S,Playable,Tesla,B,387,showroom,Inspect,,0,0,assets/Vehicles/Tesla/Model S.png
+243,tesla-model-x,Tesla Model X,Playable,Tesla,C,347,trail,Inspect,,0,0,assets/Vehicles/Tesla/Model X.png
+244,tesla-model-y,Tesla Model Y,Playable,Tesla,D,263,trail,Inspect,,0,0,assets/Vehicles/Tesla/Model Y.png
+245,tesla-roadster,Tesla Roadster,Playable,Tesla,C,314,premium,Inspect,,0,0,assets/Vehicles/Tesla/Roadster.png
+246,toyota-gr-corolla,Toyota GR Corolla,Playable,Toyota,D,289,used,Inspect,,0,0,assets/Vehicles/Toyota/GR Corolla.png
+247,toyota-gr-supra,Toyota GR Supra,Playable,Toyota,C,340,showroom,Inspect,,0,0,assets/Vehicles/Toyota/Supra MK5.png
+248,toyota-gr86,Toyota GR86,Playable,Toyota,D,258,used,Inspect,,0,0,assets/Vehicles/Toyota/GR86.png
+249,toyota-highlander,Toyota Highlander,Playable,Toyota,E,222,trail,Inspect,,0,0,assets/Vehicles/Toyota/Highlander.png
+250,toyota-land-cruiser,Toyota Land Cruiser,Playable,Toyota,E,223,trail,Inspect,,0,0,assets/Vehicles/Toyota/Land Cruiser.png
+251,toyota-rav4,Toyota RAV4,Playable,Toyota,E,209,trail,Inspect,,0,0,assets/Vehicles/Toyota/Rav4.png
+252,toyota-supra-mk4,Toyota Supra Mk4,Playable,Toyota,C,292,premium,Inspect,,0,0,assets/Vehicles/Toyota/Supra MK4.png
+253,toyota-tacoma-trd-pro,Toyota Tacoma TRD Pro,Playable,Toyota,E,214,trail,Inspect,,0,0,assets/Vehicles/Toyota/Tacoma TRD Pro.png
+254,toyota-tundra,Toyota Tundra,Playable,Toyota,D,243,trail,Inspect,,0,0,assets/Vehicles/Toyota/Tundra.png
+255,volkswagen-arteon,Volkswagen Arteon,Playable,Volkswagen,D,258,used,Inspect,,0,0,assets/Vehicles/Volkswagen/Arteon.png
+256,volkswagen-beetle,Volkswagen Beetle,Playable,Volkswagen,E,206,budget,Inspect,,0,0,assets/Vehicles/Volkswagen/Beetle.png
+257,volkswagen-corrado-vr6,Volkswagen Corrado VR6,Playable,Volkswagen,E,233,budget,Inspect,,0,0,assets/Vehicles/Volkswagen/Corrado VR6.png
+258,volkswagen-golf-gti-16v-mk2,Volkswagen Golf GTI 16V Mk2,Playable,Volkswagen,E,211,budget,Inspect,,0,0,assets/Vehicles/Volkswagen/Golf GTI 16V MK2.png
+259,volkswagen-golf-r,Volkswagen Golf R,Playable,Volkswagen,C,295,used,Inspect,,0,0,assets/Vehicles/Volkswagen/Golf R.png
+260,volkswagen-jetta,Volkswagen Jetta,Playable,Volkswagen,E,206,budget,Inspect,,0,0,assets/Vehicles/Volkswagen/Jetta.png
+261,volkswagen-phaeton,Volkswagen Phaeton,Playable,Volkswagen,D,255,budget,Inspect,,0,0,assets/Vehicles/Volkswagen/Phaeton.png
+262,volkswagen-scirocco-r,Volkswagen Scirocco R,Playable,Volkswagen,D,277,budget,Inspect,,0,0,assets/Vehicles/Volkswagen/Scirocco R.png
+263,volkswagen-touareg,Volkswagen Touareg,Playable,Volkswagen,D,242,trail,Inspect,,0,0,assets/Vehicles/Volkswagen/Touareg.png
+264,zenvo-tsr-s,Zenvo TSR-S,Playable,Zenvo,S,711,exotic,Inspect,,0,0,assets/Vehicles/Zenvo/TSR-S.png
+265,project-c78fff2e748fa131d63700c6,House2,Buildings,,,,,Inspect,,0,89,assets/Map Building Assets/Buildings/Rural Building-Houses/House2.png
+266,project-725e1d9bf2b1ac2886748856,Apartment,Buildings,,,,,Revise,art-source/environment/skyline.py,4,4,assets/Map Building Assets/Buildings/City Buildings/Apartment.png
+267,police-armored-truck,Police Armored Truck,Police,,,,,Inspect,,0,0,assets/Vehicles/Police/Police Armored Truck.png
+268,police-challenger,Police Challenger,Police,,,,,Inspect,,0,0,assets/Vehicles/Police/Police Challenger.png
+269,police-charger,Police Charger,Police,,,,,Inspect,,0,0,assets/Vehicles/Police/Police Charger.png
+270,police-crown-vic,Police Crown Vic,Police,,,,,Inspect,,0,0,assets/Vehicles/Police/Police Crown Vic.png
+271,police-explorer,Police Explorer,Police,,,,,Inspect,,0,0,assets/Vehicles/Police/Police Explorer.png
+272,police-f150,Police F150,Police,,,,,Inspect,,0,0,assets/Vehicles/Police/Police F150.png
+273,police-suburban,Police Suburban,Police,,,,,Inspect,,0,0,assets/Vehicles/Police/Police Suburban.png
+274,project-8e2dd927a1eed85fc55fdd82,Gas Pump,Props,,,,,Revise,art-source/environment/skyline.py,4,0,assets/Map Building Assets/Buildings/Gas Stations/GasPump.png
+275,project-e879e83d56dfe49c5495a6f4,Apartment2,Buildings,,,,,Revise,art-source/environment/streetfront.py,3,2,assets/Map Building Assets/Buildings/City Buildings/Apartment2.png
+276,project-23234b9dee1dc50f5750f4e9,Pallets,Props,,,,,Revise,art-source/environment/skyline.py,3,0,assets/Map Building Assets/Industrial Cargo/Pallets.png
+277,project-f726476b87e9a543cb493f16,Bush4,Nature,,,,,Inspect,,3,0,assets/Map Building Assets/Nature/Bush4.png
+278,draw:planter,planter,Procedural,,,,,Inspect,,0,52,
+279,project-7267577d30a0b16265c42ef8,Farm House1,Buildings,,,,,Inspect,,0,51,assets/Map Building Assets/Buildings/Farm/FarmHouse1.png
+280,project-b24f3f13d1aec267f0e13947,Office2,Buildings,,,,,Inspect,,2,9,assets/Map Building Assets/Buildings/City Buildings/Office2.png
+281,project-8e5a6a4004cf72abd0efeffe,Farm House2,Buildings,,,,,Inspect,,0,44,assets/Map Building Assets/Buildings/Farm/FarmHouse2.png
+282,project-1dca3796aa905fa3c6ef14db,Office1,Buildings,,,,,Inspect,,2,2,assets/Map Building Assets/Buildings/City Buildings/Office1.png
+283,draw:stunt_ramp,stunt_ramp,Procedural,,,,,Inspect,,2,0,
+284,project-35a274ddfeab21815046262a,Bush2,Nature,,,,,Inspect,,2,0,assets/Map Building Assets/Nature/Bush2.png
+285,project-3cc4b447389f0e18b4180bcf,City House2,Buildings,,,,,Revise,art-source/environment/streetfront.py,2,0,assets/Map Building Assets/Buildings/City Buildings/CityHouse2.png
+286,project-c08f0eb9115142003af8f574,Forklift,Props,,,,,Revise,art-source/environment/skyline.py,2,0,assets/Map Building Assets/Industrial Cargo/Forklift.png
+287,project-c6536da60d0fe91e01e2333e,Silo1,Buildings,,,,,Inspect,,2,0,assets/Map Building Assets/Buildings/Farm/Silo1.png
+288,project-c7652a2f31c1078ac4455095,City House1,Buildings,,,,,Revise,art-source/environment/streetfront.py,2,0,assets/Map Building Assets/Buildings/City Buildings/CityHouse1.png
+289,project-cb776379df1cd1cfbc447b11,Grandstand3,Infrastructure,,,,,Inspect,,2,0,assets/Map Building Assets/Racing/Grandstand3.png
+290,project-dd9649230196918e395e27ff,Hotel,Buildings,,,,,Revise,art-source/environment/skyline.py,2,0,assets/Map Building Assets/Buildings/City Buildings/Hotel.png
+291,project-299d0c322a153c3d5eb06113,Connected Building3,Buildings,,,,,Revise,art-source/environment/streetfront.py,0,35,assets/Map Building Assets/Buildings/City Buildings/ConnectedBuilding3.png
+292,project-bc1f2fe44b4a464d1f45f0ac,Connected Building4,Buildings,,,,,Revise,art-source/environment/streetfront.py,0,32,assets/Map Building Assets/Buildings/City Buildings/ConnectedBuilding4.png
+293,project-79bb24aab4d08b05211db53d,Office3,Buildings,,,,,Inspect,,1,10,assets/Map Building Assets/Buildings/City Buildings/Office3.png
+294,project-420c79b8b89a3f67bfd62eef,Barn1,Buildings,,,,,Inspect,,1,8,assets/Map Building Assets/Buildings/Farm/Barn1.png
+295,project-4aeeb3a06cacca7904bb2446,Connected Building5,Buildings,,,,,Revise,art-source/environment/streetfront.py,0,27,assets/Map Building Assets/Buildings/City Buildings/ConnectedBuilding5.png
+296,project-f0f3cb6064607fb8f9afe3d0,Connected Building2,Buildings,,,,,Revise,art-source/environment/streetfront.py,0,27,assets/Map Building Assets/Buildings/City Buildings/ConnectedBuilding2.png
+297,project-8d9ecc9e5985ea8a3314d620,Corner Shop,Buildings,,,,,Revise,art-source/environment/streetfront.py,0,26,assets/Map Building Assets/Buildings/City Buildings/CornerShop.png
+298,project-c534bb126f07b743d0bb9a08,Service Garage,Buildings,,,,,Inspect,,1,5,assets/Map Building Assets/Buildings/Garages/Service Garage.png
+299,project-e50218cf23217f3ad42f69c3,Warehouse,Buildings,,,,,Inspect,,1,5,assets/Map Building Assets/Buildings/City Buildings/Warehouse.png
+300,project-2d3bb85385eeeeedfb36ebe0,Diner,Buildings,,,,,Inspect,,1,1,assets/Map Building Assets/Buildings/City Buildings/Diner.png
+301,project-1565928c28610f93378b343d,08 exotic dealership,Buildings,,,,,Inspect,,1,0,assets/Map Building Assets/Buildings/Dealerships/08_exotic_dealership.png
+302,project-227a9120fc3e6f27480ffe33,Racing Paddock,Infrastructure,,,,,Inspect,,1,0,assets/Map Building Assets/Racing/RacingPaddock.png
+303,project-29fdaec32289a63c54ab8c08,Silo2,Buildings,,,,,Inspect,,1,0,assets/Map Building Assets/Buildings/Farm/Silo2.png
+304,project-41336039344f05ddc9aa625c,Bank2,Buildings,,,,,Inspect,,1,0,assets/Map Building Assets/Robbery Buildings/Banks/Bank2.png
+305,project-537a13932c775de2983e0ff8,Jewelry Store5,Buildings,,,,,Inspect,,1,0,assets/Map Building Assets/Robbery Buildings/Jewelry store/Jewelry Store5.png
+306,project-56072e6b542945c1ac2993c6,Boulder,Nature,,,,,Inspect,,1,0,assets/Map Building Assets/Nature/Boulder.png
+307,project-58e7e4778921d342c3ce3a7b,Dumpster,Props,,,,,Revise,art-source/environment/skyline.py,1,0,assets/Map Building Assets/Industrial Cargo/Dumpster.png
+308,project-62c53b115d7aae07b38b9ef7,Skyscraper3,Buildings,,,,,Inspect,,1,0,assets/Map Building Assets/Buildings/Skyscraper/Skyscraper3.png
+309,project-66949a3a0c89f033239580a1,Bank6,Buildings,,,,,Inspect,,1,0,assets/Map Building Assets/Robbery Buildings/Banks/Bank6.png
+310,project-757c88c2a5b036f45ef4b028,09 offroad dealership service,Infrastructure,,,,,Inspect,,1,0,assets/Map Building Assets/Buildings/Dealerships/09_offroad_dealership_service.png
+311,project-77b6ff575d6bfab7000c2211,Pawn Shop3,Buildings,,,,,Inspect,,1,0,assets/Map Building Assets/Robbery Buildings/Pawn Shops/PawnShop3.png
+312,project-93a5bc793b03f66121d48c6c,Jewelry Store3,Buildings,,,,,Inspect,,1,0,assets/Map Building Assets/Robbery Buildings/Jewelry store/Jewelry Store3.png
+313,project-9b30b8bb2936a0f3cacf5b45,Garage3,Buildings,,,,,Inspect,,1,0,assets/Map Building Assets/Buildings/Garages/Garage3.png
+314,project-a7d14d977847ffdbbb2573d5,04 modern dealership,Buildings,,,,,Inspect,,1,0,assets/Map Building Assets/Buildings/Dealerships/04_modern_dealership.png
+315,project-aa0cf75a139b0fa4fa37f8f2,Race Start Lights,Infrastructure,,,,,Inspect,,1,0,assets/Map Building Assets/Racing/RaceStartLights.png
+316,project-adbbf421d9bfb42ac688b04e,Convenience5,Buildings,,,,,Inspect,,1,0,assets/Map Building Assets/Robbery Buildings/Convenience Stores/Convenience5.png
+317,project-b1e706297f012bf1cfd6e39c,Grand Stand2,Infrastructure,,,,,Inspect,,1,0,assets/Map Building Assets/Racing/GrandStand2.png
+318,project-b51479409e494684e2a5a97c,Wrapped Boxes,Props,,,,,Revise,art-source/environment/skyline.py,1,0,assets/Map Building Assets/Industrial Cargo/WrappedBoxes.png
+319,project-c2fde2d86384be4f1b675068,Jewelry Store1,Buildings,,,,,Inspect,,1,0,assets/Map Building Assets/Robbery Buildings/Jewelry store/Jewelry Store1.png
+320,project-c7a13da05269becf4b20f0d9,Grand Stand1,Infrastructure,,,,,Inspect,,1,0,assets/Map Building Assets/Racing/GrandStand1.png
+321,project-d879c6ed7d31d383483591e3,03 used car dealership,Buildings,,,,,Inspect,,1,0,assets/Map Building Assets/Buildings/Dealerships/03_used_car_dealership.png
+322,project-dc82fc22475dde82eabc2d1a,Pawn Shop5,Buildings,,,,,Inspect,,1,0,assets/Map Building Assets/Robbery Buildings/Pawn Shops/PawnShop5.png
+323,project-fdc419b82ef8b9ba94df9476,Drag Light Tree,Infrastructure,,,,,Inspect,,1,0,assets/Map Building Assets/Racing/DragLightTree.png
+324,project-78c0492ebcc4411655ac10c2,Connected Building1,Buildings,,,,,Revise,art-source/environment/streetfront.py,0,18,assets/Map Building Assets/Buildings/City Buildings/ConnectedBuilding1.png
+325,project-3dfcf13a7c80d19212576d7a,Barn2,Buildings,,,,,Inspect,,0,8,assets/Map Building Assets/Buildings/Farm/Barn2.png
+326,project-d2fc28369b569b27c5910e7f,Skyscraper2,Buildings,,,,,Inspect,,0,6,assets/Map Building Assets/Buildings/Skyscraper/Skyscraper2.png
+327,draw:dock,dock,Procedural,,,,,Inspect,,0,5,
+328,project-43fd48c490a48321de2cd320,Large Office,Buildings,,,,,Inspect,,0,5,assets/Map Building Assets/Buildings/City Buildings/Large Office.png
+329,draw:grandstand,grandstand,Procedural,,,,,Inspect,,0,3,
+330,project-dc0fc1c15006f3cfe3c1324c,Skyscraper,Buildings,,,,,Inspect,,0,3,assets/Map Building Assets/Buildings/Skyscraper/Skyscraper.png
+331,draw:garden,garden,Procedural,,,,,Inspect,,0,2,
+332,draw:player_garage,player_garage,Procedural,,,,,Inspect,,0,1,
+333,draw:barrier,barrier,Procedural,,,,,Inspect,,0,0,
+334,draw:bush,bush,Procedural,,,,,Inspect,,0,0,
+335,draw:drag_scoreboard,drag_scoreboard,Procedural,,,,,Inspect,,0,0,
+336,draw:drag_tree,drag_tree,Procedural,,,,,Inspect,,0,0,
+337,draw:sign,sign,Procedural,,,,,Inspect,,0,0,
+338,project-018e858b4271d367ed1f5929,Jewelry Store4,Buildings,,,,,Inspect,,0,0,assets/Map Building Assets/Robbery Buildings/Jewelry store/Jewelry Store4.png
+339,project-03cf238712b662fa33c0eab8,Meridian Motors,Buildings,,,,,Revise,art-source/environment/build.py,0,0,assets/Map Building Assets/Buildings/Breakwater/Meridian Motors.webp
+340,project-0efcabc2d7b02ec5030f5e9e,Grey Pole,Buildings,,,,,Inspect,,0,0,assets/Map Building Assets/Misc/GreyPole.png
+341,project-17a23ed57fc86dc77475d64e,Poured Concrete Barrier,Infrastructure,,,,,Revise,art-source/environment/build.py,0,0,assets/Map Building Assets/Infrastructure/Breakwater/Poured Concrete Barrier.webp
+342,project-193fea446573d4a8e02230d3,Signal Diner,Buildings,,,,,Revise,art-source/environment/build.py,0,0,assets/Map Building Assets/Buildings/Breakwater/Signal Diner.webp
+343,project-19c18db62d4663135687390a,House10,Buildings,,,,,Inspect,,0,0,assets/Map Building Assets/Buildings/Rural Building-Houses/House10.png
+344,project-1c63c6ab417f489b9c6f02b9,Garage7,Buildings,,,,,Inspect,,0,0,assets/Map Building Assets/Buildings/Garages/Garage7.png
+345,project-1f1e3e0197fa0a3136fec788,Convenience3,Buildings,,,,,Inspect,,0,0,assets/Map Building Assets/Robbery Buildings/Convenience Stores/Convenience3.png
+346,project-1fa0f2b7b6dd877b3ec77c3d,Convenience1,Buildings,,,,,Inspect,,0,0,assets/Map Building Assets/Robbery Buildings/Convenience Stores/Convenience1.png
+347,project-1ffc243dbab4014d72c6de28,House12,Buildings,,,,,Inspect,,0,0,assets/Map Building Assets/Buildings/Rural Building-Houses/House12.png
+348,project-2371762ddde62d2cf996b254,Palm Tree,Nature,,,,,Inspect,,0,0,assets/Map Building Assets/Nature/PalmTree.png
+349,project-2409ef7cec0ccc4aeac4bee3,House16,Buildings,,,,,Inspect,,0,0,assets/Map Building Assets/Buildings/Rural Building-Houses/House16.png
+350,project-2603344d68e81cd06cfa9789,Garage4,Buildings,,,,,Inspect,,0,0,assets/Map Building Assets/Buildings/Garages/Garage4.png
+351,project-297a90b3cd15a2cc4025709d,Armco Rail,Infrastructure,,,,,Revise,art-source/environment/build.py,0,0,assets/Map Building Assets/Infrastructure/Breakwater/Armco Rail.webp
+352,project-32b2559ec25e0a96d204c6aa,Garage9,Buildings,,,,,Inspect,,0,0,assets/Map Building Assets/Buildings/Garages/Garage9.png
+353,project-3441d482c110428076291b33,Bank5,Buildings,,,,,Inspect,,0,0,assets/Map Building Assets/Robbery Buildings/Banks/Bank5.png
+354,project-36672cb0290f15c98858d999,Pallet Jack,Props,,,,,Revise,art-source/environment/skyline.py,0,0,assets/Map Building Assets/Industrial Cargo/PalletJack.png
+355,project-385747ff8ad529985a110d11,House13,Buildings,,,,,Inspect,,0,0,assets/Map Building Assets/Buildings/Rural Building-Houses/House13.png
+356,project-39bb7ee8a8a8b36774a3c98f,Bank4,Buildings,,,,,Inspect,,0,0,assets/Map Building Assets/Robbery Buildings/Banks/Bank4.png
+357,project-3a898917ffd8bb8e88ab83e0,Pedestrian Signal,Infrastructure,,,,,Revise,art-source/environment/build.py,0,0,assets/Map Building Assets/Infrastructure/Breakwater/Pedestrian Signal.webp
+358,project-4068a3d6d0724555250f61ee,Garage6,Buildings,,,,,Inspect,,0,0,assets/Map Building Assets/Buildings/Garages/Garage6.png
+359,project-412696c26d59e58f0863de6b,Garage5,Buildings,,,,,Inspect,,0,0,assets/Map Building Assets/Buildings/Garages/Garage5.png
+360,project-42f01eeb6bb9b91e11f3f807,Beacon Fuel,Buildings,,,,,Revise,art-source/environment/build.py,0,0,assets/Map Building Assets/Buildings/Breakwater/Beacon Fuel.webp
+361,project-439c660b6fb7a910c630eb4d,House8,Buildings,,,,,Inspect,,0,0,assets/Map Building Assets/Buildings/Rural Building-Houses/House8.png
+362,project-47f6adbf23f098384085798a,01 junk car dealership,Buildings,,,,,Inspect,,0,0,assets/Map Building Assets/Buildings/Dealerships/01_junk_car_dealership.png
+363,project-4931aa57d23efd73de1eaae0,House15,Buildings,,,,,Inspect,,0,0,assets/Map Building Assets/Buildings/Rural Building-Houses/House15.png
+364,project-519c55123d17b91234fa06a8,Wooden Crates,Props,,,,,Revise,art-source/environment/skyline.py,0,0,assets/Map Building Assets/Industrial Cargo/WoodenCrates.png
+365,project-5b5be257ed8d52be1f318d9f,Convenience2,Buildings,,,,,Inspect,,0,0,assets/Map Building Assets/Robbery Buildings/Convenience Stores/Convenience2.png
+366,project-60950febc45967e782370ff1,05 modern showroom dealership,Buildings,,,,,Inspect,,0,0,assets/Map Building Assets/Buildings/Dealerships/05_modern_showroom_dealership.png
+367,project-65092a639687cc4daec0dc70,House14,Buildings,,,,,Inspect,,0,0,assets/Map Building Assets/Buildings/Rural Building-Houses/House14.png
+368,project-6666f01bc4c496c90627fc15,House11,Buildings,,,,,Inspect,,0,0,assets/Map Building Assets/Buildings/Rural Building-Houses/House11.png
+369,project-6e4365769f922dd1e88e55a6,10 offroad dealership showroom,Infrastructure,,,,,Inspect,,0,0,assets/Map Building Assets/Buildings/Dealerships/10_offroad_dealership_showroom.png
+370,project-726df0d1d8695161ade6752c,Wire Spool,Props,,,,,Revise,art-source/environment/skyline.py,0,0,assets/Map Building Assets/Industrial Cargo/WireSpool.png
+371,project-736291748639046afd16b2ec,Skyscraper1,Buildings,,,,,Inspect,,0,0,assets/Map Building Assets/Buildings/Skyscraper/Skyscraper1.png
+372,project-763b1263d4e4da74134a670f,Glasshouse Exchange,Buildings,,,,,Revise,art-source/environment/build.py,0,0,assets/Map Building Assets/Buildings/Breakwater/Glasshouse Exchange.webp
+373,project-76ade6b874341dfa4f2a4319,House4,Buildings,,,,,Inspect,,0,0,assets/Map Building Assets/Buildings/Rural Building-Houses/House4.png
+374,project-778adaa1a10ada1da63a7cc5,Quay Parkade,Buildings,,,,,Revise,art-source/environment/build.py,0,0,assets/Map Building Assets/Buildings/Breakwater/Quay Parkade.webp
+375,project-7a44046c550b8ac8ac5c42f9,House5,Buildings,,,,,Inspect,,0,0,assets/Map Building Assets/Buildings/Rural Building-Houses/House5.png
+376,project-83464bb340d743cb2c3719a3,Quay Lamp,Infrastructure,,,,,Revise,art-source/environment/build.py,0,0,assets/Map Building Assets/Infrastructure/Breakwater/Quay Lamp.webp
+377,project-8d835ce509a0a1febfb71557,Bush1,Nature,,,,,Inspect,,0,0,assets/Map Building Assets/Nature/Bush1.png
+378,project-8e53c199de9624f49d6f46e6,Garage1,Buildings,,,,,Revise,art-source/environment/skyline.py,0,0,assets/Map Building Assets/Buildings/Garages/Garage1.png
+379,project-9330c837c1990982dfe20f23,Slatted Bench,Infrastructure,,,,,Revise,art-source/environment/build.py,0,0,assets/Map Building Assets/Infrastructure/Breakwater/Slatted Bench.webp
+380,project-96942292d0746d45414b08f9,House9,Buildings,,,,,Inspect,,0,0,assets/Map Building Assets/Buildings/Rural Building-Houses/House9.png
+381,project-9a89d2ebcadaf83005bc2164,Pawn Shop2,Buildings,,,,,Inspect,,0,0,assets/Map Building Assets/Robbery Buildings/Pawn Shops/PawnShop2.png
+382,project-9dc84778ed4cc0986e27377d,Switchback Garage,Buildings,,,,,Revise,art-source/environment/build.py,0,0,assets/Map Building Assets/Buildings/Breakwater/Switchback Garage.webp
+383,project-9e94a60de4b1a67376bcb1ae,Bush3,Nature,,,,,Inspect,,0,0,assets/Map Building Assets/Nature/Bush3.png
+384,project-a313e5b282beb9a1ff2f3a30,Refrigerated Trailer,Props,,,,,Revise,art-source/environment/build.py,0,0,assets/Map Building Assets/Industrial/Breakwater/Refrigerated Trailer.webp
+385,project-a49d284e9685d4a228c8b7c3,Pawn Shop1,Buildings,,,,,Inspect,,0,0,assets/Map Building Assets/Robbery Buildings/Pawn Shops/PawnShop1.png
+386,project-a74f9b9715424760175e7a81,Freight Container,Props,,,,,Revise,art-source/environment/build.py,0,0,assets/Map Building Assets/Industrial/Breakwater/Freight Container.webp
+387,project-bb6141a56d119bc7998ceedc,Mariner Casino,Buildings,,,,,Revise,art-source/environment/build.py,0,0,assets/Map Building Assets/Buildings/Breakwater/Mariner Casino.webp
+388,project-bcc430950ac0a30287ffcbbc,Bank3,Buildings,,,,,Inspect,,0,0,assets/Map Building Assets/Robbery Buildings/Banks/Bank3.png
+389,project-be7e9ed5794dfb051300fc0c,Quay House,Buildings,,,,,Revise,art-source/environment/build.py,0,0,assets/Map Building Assets/Buildings/Breakwater/Quay House.webp
+390,project-c1f8c8fffd21986950bad6ae,Garage8,Buildings,,,,,Inspect,,0,0,assets/Map Building Assets/Buildings/Garages/Garage8.png
+391,project-c28ee5472daf2fca88b8298b,Garage10,Buildings,,,,,Inspect,,0,0,assets/Map Building Assets/Buildings/Garages/Garage10.png
+392,project-c2e53a0a0953d8df77a98f42,02 budget used car dealership,Buildings,,,,,Inspect,,0,0,assets/Map Building Assets/Buildings/Dealerships/02_budget_used_car_dealership.png
+393,project-c75fb0f520cd49b55bdf74c7,06 premium dealership,Buildings,,,,,Inspect,,0,0,assets/Map Building Assets/Buildings/Dealerships/06_premium_dealership.png
+394,project-c78795063ccbb96cba8ab726,Bank1,Buildings,,,,,Inspect,,0,0,assets/Map Building Assets/Robbery Buildings/Banks/Bank1.png
+395,project-c814587fe1d95ab605d65895,House6,Buildings,,,,,Inspect,,0,0,assets/Map Building Assets/Buildings/Rural Building-Houses/House6.png
+396,project-cb9858b1ae168147b53ad93a,Foundry Works,Buildings,,,,,Revise,art-source/environment/build.py,0,0,assets/Map Building Assets/Buildings/Breakwater/Foundry Works.webp
+397,project-d22d667f447378bafa28234d,Rivermark Gas Station,Buildings,,,,,Inspect,,0,0,assets/Map Building Assets/Buildings/Gas Stations/Rivermark Gas Station.png
+398,project-d5de98791794e29985fe853a,Saltbush,Nature,,,,,Revise,art-source/environment/build.py,0,0,assets/Map Building Assets/Nature/Breakwater/Saltbush.webp
+399,project-d93e24e93254090368c82026,Greenway Fuel,Buildings,,,,,Inspect,,0,0,assets/Map Building Assets/Buildings/Gas Stations/Greenway Fuel.png
+400,project-dd3ce62fbe642bbab497cfb7,Pier Nine Cinema,Buildings,,,,,Revise,art-source/environment/build.py,0,0,assets/Map Building Assets/Buildings/Breakwater/Pier Nine Cinema.webp
+401,project-dea260cadbd666a9f9ecf013,Northline Market,Buildings,,,,,Revise,art-source/environment/build.py,0,0,assets/Map Building Assets/Buildings/Breakwater/Northline Market.webp
+402,project-def267fee204de2b34e9033b,Convenience4,Buildings,,,,,Inspect,,0,0,assets/Map Building Assets/Robbery Buildings/Convenience Stores/Convenience4.png
+403,project-df3485d62a13742141f10a89,Yellow Pole,Buildings,,,,,Inspect,,0,0,assets/Map Building Assets/Misc/YellowPole.png
+404,project-e52d6801e36ce92096c27338,Garage2,Buildings,,,,,Inspect,,0,0,assets/Map Building Assets/Buildings/Garages/Garage2.png
+405,project-eb6f3908e8f9dbd627df8900,House7,Buildings,,,,,Inspect,,0,0,assets/Map Building Assets/Buildings/Rural Building-Houses/House7.png
+406,project-ec744705e580406d92fb4e88,Skyscraper4,Buildings,,,,,Inspect,,0,0,assets/Map Building Assets/Buildings/Skyscraper/Skyscraper4.png
+407,project-f098704f32d265213fb017e6,Crown and Chip Casino,Buildings,,,,,Revise,art-source/casino/build_casino.py,0,0,assets/Map Building Assets/Buildings/City Buildings/Crown and Chip Casino.webp
+408,project-f34c4afbdf253f892485a7cc,Pawn Shop4,Buildings,,,,,Inspect,,0,0,assets/Map Building Assets/Robbery Buildings/Pawn Shops/PawnShop4.png
+409,project-f4010946157b60d8f0217eb5,Jewelry Store2,Buildings,,,,,Inspect,,0,0,assets/Map Building Assets/Robbery Buildings/Jewelry store/Jewelry Store2.png
+410,project-f4a3a409d8050b299d9c4dd5,07 luxury dealership,Buildings,,,,,Inspect,,0,0,assets/Map Building Assets/Buildings/Dealerships/07_luxury_dealership.png
+411,project-f4b0d60c15a6699351bff177,Barrels,Props,,,,,Revise,art-source/environment/skyline.py,0,0,assets/Map Building Assets/Industrial Cargo/Barrels.png
+412,project-fe703619302cc9dfafca83a6,Ribbed Steel Fence,Infrastructure,,,,,Revise,art-source/environment/build.py,0,0,assets/Map Building Assets/Infrastructure/Breakwater/Ribbed Steel Fence.webp
+413,res://assets/ToolkitArt/warehouse_01.png,warehouse_01,Buildings,,,,,Inspect,,0,0,assets/ToolkitArt/warehouse_01.png
 ,res://assets/City Reference Photo.jpg,City Reference Photo,2D & data,,,,,Excluded,,0,0,assets/City Reference Photo.jpg
 ,res://assets/ToolkitArt/asphalt_detail.png,asphalt_detail,2D & data,,,,,Excluded,,0,0,assets/ToolkitArt/asphalt_detail.png
 ,res://assets/ToolkitArt/concrete_detail.png,concrete_detail,2D & data,,,,,Excluded,,0,0,assets/ToolkitArt/concrete_detail.png
@@ -467,6 +463,8 @@ rank,id,name,category,brand,grade,score,dealership_id,state,source,active,morrow
 ,part:tires,tires,Inventory,,,,,Validated,art-source/skyline/parts.py,0,0,assets/ui/inventory/tires.webp
 ,part:transmission,transmission,Inventory,,,,,Validated,art-source/skyline/parts.py,0,0,assets/ui/inventory/transmission.webp
 ,part:turbo,turbo,Inventory,,,,,Validated,art-source/skyline/parts.py,0,0,assets/ui/inventory/turbo.webp
+,tree_01,tree_01,Nature,,,,,Validated,art-source/skyline/canopy.py,204,8461,assets/ToolkitArt/tree_01.png
+,tree_02,tree_02,Nature,,,,,Validated,art-source/skyline/canopy.py,205,8356,assets/ToolkitArt/tree_02.png
 ,project-5ba201a4b90d9fc802bb102c,Grid Lines,Other,,,,,Excluded,,12,0,assets/Map Building Assets/Racing/GridLines.png
 ,audi-rsq5,Audi RSQ5,Playable,Audi,D,260,trail,Blocked,,0,0,assets/Vehicles/Audi/RSQ5.png
 ,dodge-challenger,Dodge Challenger,Playable,Dodge,D,279,modern,Blocked,,0,0,assets/Vehicles/Dodge/Challenger Scatpack.png
@@ -476,6 +474,8 @@ rank,id,name,category,brand,grade,score,dealership_id,state,source,active,morrow
 ,dodge-neon,Dodge Neon,Playable,Dodge,E,196,junk,Blocked,,1,0,assets/Vehicles/Dodge/Neon.png
 ,dodge-viper,Dodge Viper,Playable,Dodge,A,484,showroom,Blocked,,1,0,assets/Vehicles/Dodge/Viper.png
 ,tesla-plaid,Tesla Plaid,Playable,Tesla,A,529,premium,Blocked,,0,0,assets/Vehicles/Tesla/Plaid.png
+,draw:lamp,lamp,Procedural,,,,,Validated,art-source/skyline/coast.py,0,213,
+,draw:rock,rock,Procedural,,,,,Validated,art-source/skyline/coast.py,0,252,
 ,res://docs/vehicle_spec_price_audit.brand.translation,vehicle_spec_price_audit.brand,Resources,,,,,Excluded,,0,0,docs/vehicle_spec_price_audit.brand.translation
 ,res://docs/vehicle_spec_price_audit.display.translation,vehicle_spec_price_audit.display,Resources,,,,,Excluded,,0,0,docs/vehicle_spec_price_audit.display.translation
 ,res://docs/vehicle_spec_price_audit.new.translation,vehicle_spec_price_audit.new,Resources,,,,,Excluded,,0,0,docs/vehicle_spec_price_audit.new.translation

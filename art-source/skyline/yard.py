@@ -16,8 +16,8 @@ def oak():
     rng=random.Random(1159)
     material("Heartwood",(.125,.054,.016),0,.77)
     material("Bark",(.054,.022,.007),0,.85)
-    colors=[(.012,.042,.003),(.027,.092,.006),(.062,.156,.009),(.129,.262,.015),
-            (.196,.348,.016),(.297,.467,.033),(.456,.597,.063),(.57,.694,.081)]
+    colors=[(.004,.016,.001),(.012,.045,.002),(.033,.087,.002),(.08,.159,.006),
+            (.14,.252,.007),(.215,.363,.017),(.343,.514,.044),(.464,.615,.052)]
     for i,c in enumerate(colors):material('Leaf'+str(i),c,0,.67)
     pipe("Oak bole",[(0,0,0,1.34),(.097,-.13,1.7,.93),(0,0,3.67,.71),(0,0,4.28,.59)],.54,"Bark")
     pipe("Cut face",[(0,0,4.272),(0,0,4.288)],.277,"Heartwood")
@@ -26,7 +26,7 @@ def oak():
         vec=Vector((cos(a),sin(a),0))
         rise=Vector((0,0,1))
         joint=vec*rng.uniform(1.19,1.72)+rise*4.12
-        end=vec*rng.uniform(3.62,4.7)+rise*rng.uniform(4.2,5.02)
+        end=vec*rng.uniform(3.48,4.7)+rise*rng.uniform(3.26,4.6)
         pipe('Bough',[(0,0,3.2,.96),(*joint,.51),(*end,.2)],.34,"Bark")
         pipe('Cambium',[(0,0,3.48,.86),(*(joint+rise*.133),.61),(*(end+rise*.06),.13)],.055,'Heartwood')
         vertices,faces,shades=[],[],[]
@@ -35,16 +35,19 @@ def oak():
             f=j/7
             pos=end.lerp(joint,f)
             tip=pos+Vector((cos(angle),sin(angle),rng.uniform(.05,.49)))*rng.uniform(.73,1.22)
-            if j>=5:tip-=vec*.82
+            tip+=rise*(f*2.46+.33*cos(a*4.46))
+            if j>=5:
+                tip-=vec*(1.68 if i%3==0 else .52)
+                tip+=Vector((-.21,.14,0))
             pipe("Crook",[(*pos,1),(*tip,.25)],.082,"Bark")
             for n in range(5):
                 b=n*2.4+j
-                center=tip+Vector((cos(b)*.395,sin(b)*.395,rng.uniform(-.18,.28)))
+                center=tip+Vector((cos(b)*.37,sin(b)*.37,rng.uniform(-.18,.28)))
                 for k in range(26):
                     m=math.sqrt((k+.5)/26)
                     angle=k*2.4
                     cluster=center+Vector((cos(angle)*m*.49,sin(angle)*m*.49,.46*(1-m*m)))
-                    tone=round(4.7*(1-m)+rng.uniform(-1.25,1.25)+f*2.54)
+                    tone=round(3.9*(1-m)+rng.uniform(-1.29,1.12)+f*3.18+.89*cos(i*3+j))
                     for l in range(3):
                         head=angle+tau*l/3+rng.uniform(-.39,.39)
                         v=Vector((cos(head),sin(head),rng.uniform(-.54,.36)))*rng.uniform(.235,.417)
@@ -74,12 +77,44 @@ def box():
     reset()
     material("Cobalt",(.027,.094,.271),.42,.39)
     material("Automotive",(.016,.053,.16),.5,.284)
-    material("Zinc",(.124,.132,.159),.73,.32)
+    material("Zinc",(.178,.147,.124),.64,.39)
     material("Tar",(.004,.006,.009),.09,.68)
     material("Chrome",(.525,.532,.538),.87,.22)
     material("Slate",(.113,.146,.173),.66,.36)
     material("Oxide",(.187,.059,.017),.38,.55)
+    # Worn powder coating with darker recesses at every corrugation.
+    for key in ["Cobalt","Automotive","Zinc"]:
+        tree=M[key].node_tree
+        shader=tree.nodes.get('Principled BSDF')
+        ao=tree.nodes.new('ShaderNodeAmbientOcclusion')
+        ao.inputs['Distance'].default_value=.189
+        ao.samples=5
+        grime=tree.nodes.new('ShaderNodeTexNoise')
+        grime.inputs['Scale'].default_value=12
+        grime.inputs['Detail'].default_value=5
+        mix=tree.nodes.new('ShaderNodeMath')
+        mix.operation='MULTIPLY'
+        tree.links.new(grime.outputs[0],mix.inputs[0])
+        tree.links.new(ao.outputs[1],mix.inputs[1])
+        ramp=tree.nodes.new('ShaderNodeValToRGB')
+        ramp.color_ramp.elements[0].position=.19
+        ramp.color_ramp.elements[0].color=(.13,.103,.086,1)
+        ramp.color_ramp.elements[1].position=.62
+        tree.links.new(mix.outputs[0],ramp.inputs[0])
+        coat=tree.nodes.new('ShaderNodeMixRGB')
+        coat.name='Paint'
+        coat.blend_type='MULTIPLY'
+        coat.inputs[0].default_value=.85
+        coat.inputs[1].default_value=shader.inputs['Base Color'].default_value
+        tree.links.new(ramp.outputs[0],coat.inputs[2])
+        tree.links.new(coat.outputs[0],shader.inputs['Base Color'])
+        shader.inputs['Roughness'].default_value=.48
     freight.container(Yard(),6.058,2.438)
+    for x in (-2.9,2.9):
+        for y in (-1.11,1.11):
+            solid('Twistlock rebate',(x,y,2.597),(.131,.086,.016),'Tar',.007)
+            for s in (-1,1):
+                solid("Edge wear",(x+.09*s,y,2.594),(.018,.166,.012),"Oxide",.004)
     rng=random.Random(407)
     for i in range(21):
         x=(i-10)*.267-.04
@@ -96,7 +131,7 @@ def box():
         if lamp.type=='LIGHT':
             lamp.location*=2
             lamp.location.z+=2.4
-            lamp.data.energy*=1.74
+            lamp.data.energy*=1.23
             lamp.rotation_euler=(Vector((0,0,1.7))-lamp.location).to_track_quat('-Z','Y').to_euler()
 
 if __name__=='__main__':
@@ -110,7 +145,7 @@ if __name__=='__main__':
                   grey=(.246,.232,.212),white=(.71,.69,.633),yellow=(.8,.452,.007),purple=(.267,.023,.253))
     for key,color in finishes.items():
         for name,f in [('Cobalt',1),('Automotive',.445)]:
-            node=M[name].node_tree.nodes.get("Principled BSDF")
-            node.inputs["Base Color"].default_value=tuple(c*f for c in color)+(1,)
+            node=M[name].node_tree.nodes.get("Paint")
+            node.inputs[1].default_value=tuple(c*f for c in color)+(1,)
         frame(out,'iso-'+key,(0,0,1),roll=pi,size=640,save=key=='blue',margin=1.031)
         if key=='blue':frame(out,'iso-model',(1,-1.8,.94),size=384)

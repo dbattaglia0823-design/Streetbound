@@ -175,6 +175,7 @@ def master():
     for key,review in ledger.items():
         a=rows[key]
         a.update(source=review['source'],created=True,reason=review['reason'],improve=True)
+        if 'study' in review:a['study']=review['study']
         if 'sha256' not in review:continue
         k=review.get('key',key.split(':')[-1])
         runtime_keys.add(k)
@@ -267,6 +268,8 @@ def finish(rows,files,resources,lookup,ids,traffic,unresolved):
         bindings['game-'+kind]=[lookup.get(k,k) for k in paths]
         for ident in bindings['game-'+kind]:
             rows[ident]['systems'].update([SCENE,ART,'scripts/dev/native_map_edit_session.gd','map-editor/morrow-runtime-preview.js'])
+    for entry in audio['profiles']:
+        if entry['id'] in rows:rows[entry['id']]['systems'].add('data/pending_vehicle_audio_profiles.json')
     order=[]
     for a in rows.values():
         a['systems'].update(dynamic_roles.get(a['category'],()))

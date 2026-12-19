@@ -6,7 +6,17 @@ on:
     paths:
       - '.github/workflows/skyline-studio.yml'
       - 'art-source/skyline/**'
-      - 'tests/asset_stock.gd'
+      - 'tests/asset_*.gd'
+      - 'tests/asset_master_test.py'
+      - 'tests/workshop_capture.gd'
+      - 'assets/Skyline/**'
+      - 'scripts/visual/skyline_assets.gd'
+      - 'data/player_vehicle*.json'
+      - 'data/police_vehicle_catalog.json'
+      - 'data/upgrade_parts.json'
+      - 'data/vehicle_asset_exclusions.json'
+      - 'scripts/vehicle/upgrade_parts.gd'
+      - 'scripts/ui/quick_upgrades_overlay.gd'
       - 'assets/ui/inventory/**'
 permissions:
   contents: read
@@ -25,10 +35,11 @@ jobs:
         with:
           path: Godot_v4.6.3-stable_linux.x86_64
           key: godot-linux-4.6.3-${{ runner.arch }}-v1
-      - name: Install Blender, Pillow and Godot 4.6.3
+      - name: Install review tools and Godot 4.6.3
         run: |
           sudo apt-get update -qq
-          sudo apt-get install --no-install-recommends -y blender python3-pil xvfb xauth
+          sudo apt-get install --no-install-recommends -y python3-pil xvfb xauth
+          sudo apt-get install --no-install-recommends -y blender
           if ! test -x ./Godot_v4.6.3-stable_linux.x86_64; then
             curl -fL --retry 3 -o /tmp/godot.zip https://github.com/godotengine/godot/releases/download/4.6.3-stable/Godot_v4.6.3-stable_linux.x86_64.zip
             unzip -q /tmp/godot.zip
@@ -37,31 +48,14 @@ jobs:
       - name: Verify whole-game registry and review receipts
         run: |
           /usr/bin/python3 tests/asset_master_test.py
-      - name: Render study geometry outside the game
+      - name: Stage revised oak and freight surfaces only in the disposable checkout
         run: |
-          set -eo pipefail
-          out="$RUNNER_TEMP/parts"
-          build() {
-            local program=$1
-            shift
-            blender -b --factory-startup --disable-autoexec -noaudio -t 4 --python-exit-code 1 --python "art-source/skyline/$program.py" -- "$@" > /tmp/sources 2>&1 || { tail -35 /tmp/sources; exit 1; }
-            grep -E '^(STUDIO |SOCKETS )' /tmp/sources
-          }
-          build yard "$RUNNER_TEMP/yard"
-          /usr/bin/python3 art-source/skyline/pack_cars.py "$RUNNER_TEMP/yard"
-          build coast "$out"
-          build canopy "$out"
-          /usr/bin/python3 art-source/skyline/pack_parts.py "$out"
-          build coach "$RUNNER_TEMP/cars"
-          /usr/bin/python3 art-source/skyline/pack_cars.py "$RUNNER_TEMP/cars"
-      - name: Stage review-only textures in the disposable checkout
-        run: |
-          for name in rock lamp tree_01 tree_02; do
-            cp "$RUNNER_TEMP/parts/$name.webp" "assets/Skyline/$name.webp"
-          done
-          cp "$RUNNER_TEMP"/yard/{oak,iso-blue,iso-white,iso-green,iso-red,iso-yellow,iso-orange,iso-purple,iso-grey}.webp assets/Skyline/
-          cp "$RUNNER_TEMP"/cars/*-top.webp assets/Skyline/
-          sed -i 's/^const APPROVED := \[/const APPROVED := ["oak","iso-green","iso-white","iso-grey","iso-blue","iso-orange","iso-yellow","iso-red","iso-purple","tree_01","tree_02","rock","lamp",/' scripts/visual/skyline_assets.gd
+          folder="$RUNNER_TEMP/yard"
+          blender -b --factory-startup --disable-autoexec -noaudio -t 4 --python-exit-code 1 --python art-source/skyline/yard.py -- "$folder" > /tmp/yard 2>&1 || { tail -35 /tmp/yard; exit 1; }
+          grep '^STUDIO ' /tmp/yard
+          /usr/bin/python3 art-source/skyline/pack_cars.py "$folder"
+          cp "$folder"/{oak,iso-blue,iso-white,iso-green,iso-red,iso-yellow,iso-orange,iso-purple,iso-grey}.webp assets/Skyline/
+          sed -i 's/^const APPROVED := \[/const APPROVED := ["oak","iso-green","iso-white","iso-grey","iso-blue","iso-orange","iso-yellow","iso-red","iso-purple",/' scripts/visual/skyline_assets.gd
       - name: Check stock grades and capture Workshop and Morrow Coast
         env:
           LIBGL_ALWAYS_SOFTWARE: '1'
@@ -71,24 +65,30 @@ jobs:
           engine=./Godot_v4.6.3-stable_linux.x86_64
           "$engine" --headless --import --quit > /tmp/import 2>&1 || { tail -35 /tmp/import; exit 1; }
           if grep -E '^ERROR:|SCRIPT ERROR:|Parse Error:' /tmp/import; then exit 1; fi
-          "$engine" --headless --script res://tests/asset_stock.gd
+          "$engine" --headless --script res://tests/asset_stock.gd | tee /tmp/stock
+          grep '^STOCK ' /tmp/stock | cut -c7- > /tmp/classes.json
+          /usr/bin/python3 -c 'import json; assert json.load(open("/tmp/classes.json"))==json.load(open("art-source/skyline/stock.json")), "Stock grades have drifted"'
+          tests=(asset_canopy asset_yard workshop_capture)
+          if test -f assets/Skyline/acura-integra-top.webp; then tests+=(asset_vehicle); fi
           for phase in original candidate; do
             export XDG_DATA_HOME="$(mktemp -d)"
             flag=()
             if [[ $phase == original ]]; then flag=(--skyline-original); fi
             echo "ARTPHASE $phase"
-            for test in asset_vehicle asset_canopy asset_yard workshop_capture; do
+            for test in "${tests[@]}"; do
               xvfb-run -a "$engine" --audio-driver Dummy --fixed-fps 30 --script res://tests/$test.gd -- --parts "${flag[@]}" 2>&1 | tee /tmp/$test
               if grep -E '^ERROR:|^FAIL |SCRIPT ERROR:' /tmp/$test; then exit 1; fi
             done
             grep -q '^WORKSHOP VIEWS PASS' /tmp/workshop_capture
             grep -q '^PART ART PASS' /tmp/workshop_capture
-            grep -q '^VEHICLE PASS' /tmp/asset_vehicle
             grep -q '^YARD PASS' /tmp/asset_yard
             grep -q '^CANOPY PASS' /tmp/asset_canopy
             grep '^YARD FIT' /tmp/asset_yard > /tmp/fit-$phase || true
             grep '^TRUNK' /tmp/asset_canopy | cut -d' ' -f1,2,4- >> /tmp/fit-$phase
-            grep '^VEHICLE FIT' /tmp/asset_vehicle | cut -d' ' -f1-6 >> /tmp/fit-$phase
+            if test -f /tmp/asset_vehicle; then
+              grep -q '^VEHICLE PASS' /tmp/asset_vehicle
+              grep '^VEHICLE FIT' /tmp/asset_vehicle | cut -d' ' -f1-6 >> /tmp/fit-$phase
+            fi
           done
           diff -u /tmp/fit-original /tmp/fit-candidate
           git diff --exit-code -- worlds map-editor/maps data assets/Vehicles

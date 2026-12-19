@@ -671,7 +671,9 @@ func _draw_prop(prop: Dictionary) -> void:
 	if kind == "rock":
 		var fixture:=preload("res://scripts/visual/skyline_assets.gd").drawable("rock")
 		if fixture!=null:
-			draw_texture_rect(fixture,Rect2(-size/2,size),false)
+			# The square render has clear rows around the stone. Fit its actual
+			# alpha extent to the local box at any authored width or height.
+			draw_texture_rect_region(fixture,Rect2(-size/2,size),Rect2(3,20,250,217))
 			return
 		_rounded(Rect2(-size/2,size),color.darkened(.07),size.y*.4)
 		_rounded(Rect2(-size*.35,size*.68),color.lightened(.09),size.y*.28)
