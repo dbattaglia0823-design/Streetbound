@@ -802,27 +802,55 @@ func _corner_joints(curve: PackedVector2Array,center: Vector2,width: float) -> v
 
 ## Interpolate authored widths by distance along the outside of the fillet.
 ## Mixed corners fade to zero before the start of a loose shoulder.
-func _tapered_walk(curve:PackedVector2Array,a:float,b:float) -> void:
+static func taper_geometry(curve:PackedVector2Array,a:float,b:float)->Dictionary:
+	var path:=PackedVector2Array()
+	for v in curve:
+		if path.is_empty() or path[-1].distance_squared_to(v)>.01:path.append(v)
+	if path.size()<2 or maxf(a,b)<=0:return {}
 	var distance:=PackedFloat32Array([0.0])
-	for i in range(1,curve.size()):
-		distance.append(distance[-1]+curve[i].distance_to(curve[i-1]))
-	if distance[-1]<.1:return
-	var outer:=Walkways.offset(curve,1.0)
-	var last:=Vector2.ZERO
-	var last_alpha:=0.0
-	for i in curve.size():
-		var t:=smoothstep(.10,.90,distance[i]/distance[-1])
-		var width:=lerpf(a,b,t)
-		var alpha:=smoothstep(.0,13.0,width)
-		var end_point:=curve[i]+(outer[i]-curve[i])*width
-		if i>0 and curve[i].distance_squared_to(curve[i-1])>.01 and minf(alpha,last_alpha)>.001:
-			var col:=Color(Walkways.SIDEWALK_BASE,alpha)
-			var prev:=Color(Walkways.SIDEWALK_BASE,last_alpha)
-			draw_primitive(PackedVector2Array([curve[i-1],curve[i],end_point,last]),PackedColorArray([prev,col,col,prev]),PackedVector2Array())
-			draw_line(last,end_point,Color(Walkways.SIDEWALK_EDGE,minf(alpha,last_alpha)),3.0,true)
-			draw_line(curve[i-1],curve[i],Color(Color("c8c5b9"),minf(alpha,last_alpha)),4.0,true)
-		last=end_point
-		last_alpha=alpha
+	for i in range(1,path.size()):
+		distance.append(distance[-1]+path[i].distance_to(path[i-1]))
+	var outer:=Walkways.offset(path,1.0)
+	var pts:=PackedVector2Array()
+	var inks:=PackedColorArray()
+	var indices:=PackedInt32Array()
+	var joints:=PackedVector2Array()
+	var next_joint:=36.0
+	# One continuous ribbon. Keep the transparent tip in the mesh so the
+	# final segment fades to soil even when a fillet has very few samples.
+	for i in path.size():
+		var n:=outer[i]-path[i]
+		var width:=lerpf(a,b,smoothstep(.10,.90,distance[i]/distance[-1]))
+		var alpha:=smoothstep(0.0,13.0,width)
+		var outside:=path[i]+n*width
+		var base:=pts.size()
+		var lip:=minf(4.0,width*.22)
+		pts.append_array(PackedVector2Array([path[i],path[i]+n*lip,path[i]+n*(lip+minf(1.0,width*.1)),
+			outside-n*lip,outside,outside+n*minf(14.0,width*.6)]))
+		var stone:=Color(Walkways.SIDEWALK_BASE,alpha)
+		var kerb:=Color(Color("c8c5b9"),alpha)
+		inks.append_array(PackedColorArray([kerb,kerb,stone,stone,Color(Walkways.SIDEWALK_EDGE,alpha),Color(.08,.10,.07,0)]))
+		if i==0:continue
+		for k in 5:
+			var idx:=base+k
+			indices.append_array(PackedInt32Array([idx-6,idx,idx+1,idx-6,idx+1,idx-5]))
+		while next_joint<distance[i]:
+			var t:=(next_joint-distance[i-1])/(distance[i]-distance[i-1])
+			var inside:=path[i-1].lerp(path[i],t)
+			var edge:=pts[base-2].lerp(outside,t)
+			if inside.distance_to(edge)>18.0:
+				var axis:=inside.direction_to(edge)
+				joints.append(inside+axis*5.0)
+				joints.append(edge-axis*4.0)
+			next_joint+=48.0
+	return {"points":pts,"colors":inks,"indices":indices,"joints":joints}
+
+func _tapered_walk(curve:PackedVector2Array,a:float,b:float) -> void:
+	var mesh:=taper_geometry(curve,a,b)
+	if mesh.is_empty():return
+	RenderingServer.canvas_item_add_triangle_array(get_canvas_item(),mesh.indices,mesh.points,mesh.colors)
+	if not miniature_detail:
+		DetailBatch.draw(self,mesh.joints,PackedColorArray([Color(.31,.32,.28,.49)]),1.65)
 
 func _junction_sidewalk_foundations() -> void:
 	for j in junction_list:
@@ -1013,13 +1041,19 @@ func _draw() -> void:
 				var main: Dictionary = world.data.roads[main_id]
 				paint_lane_lines(self,through,main,float(main.width)*PPM,0.0,false)
 		# Rounded curb fillets leave vehicle mouths and marked crosswalks open.
-		for curve in j.curbs:
+		for index in j.curbs.size():
+			var curve:Array=j.curbs[index]
 			var path := PackedVector2Array()
 			for p in curve: path.append(point(p))
 			if path.size()<2:continue
+			# Match the tangent at the approach itself. Extending a short
+			# interior chord can put the curb across an acute approach.
+			if j.approaches.size()==j.curbs.size():
+				var first:Array=j.approaches[index].direction
+				var second:Array=j.approaches[(index+1)%j.approaches.size()].direction
+				path.insert(0,path[0]+Vector2(first[0],first[1]).normalized()*8.0)
+				path.append(path[-1]+Vector2(second[0],second[1]).normalized()*8.0)
 			var lip:=Walkways.offset(path,1.5)
-			lip.insert(0,lip[0]+(lip[0]-lip[1]).normalized()*8.0)
-			lip.append(lip[-1]+(lip[-1]-lip[-2]).normalized()*8.0)
 			if not miniature_detail:draw_polyline(lip,Color(.045,.055,.06,.36),11.0,true)
 			draw_polyline(lip,Color("c8c5b9"),4.0,true)
 		JunctionFurniture.draw_junction(self,j,origin_m,PPM,world.data.roads)

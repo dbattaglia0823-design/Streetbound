@@ -14,6 +14,15 @@ func v(p: Array) -> Vector2:
 	return Vector2(float(p[0]),float(p[1]))
 
 func run() -> void:
+	var roads=preload("res://scripts/world/coast_roads.gd")
+	var turn:=PackedVector2Array([Vector2.ZERO,Vector2(44,0),Vector2(44,0),Vector2(65,12),Vector2(88,64)])
+	for pair in [[70.0,0.0],[0.0,62.0],[52.0,87.0]]:
+		var ribbon:Dictionary=roads.taper_geometry(turn,pair[0],pair[1])
+		var sound:bool=ribbon.points.size()==24 and ribbon.indices.size()==90 and ribbon.colors.size()==24
+		for index in ribbon.indices:sound=sound and index>=0 and index<24 and ribbon.points[index].is_finite()
+		check("continuous mixed sidewalk "+str(pair),sound and is_equal_approx(ribbon.points[4].length(),pair[0]) and is_equal_approx(ribbon.points[22].distance_to(turn[-1]),pair[1]) and (ribbon.colors[0].a==0)==(pair[0]==0) and (ribbon.colors[-2].a==0)==(pair[1]==0))
+	check("no pavement for vanished or collapsed paths",roads.taper_geometry(turn,0,0).is_empty() and roads.taper_geometry(PackedVector2Array([Vector2.ZERO,Vector2.ZERO]),10,30).is_empty())
+
 	var data: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://worlds/morrow-coast.world.json"))
 	var invalid: Array = []
 	var uncontrolled: Array = []
