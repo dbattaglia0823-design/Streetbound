@@ -111,7 +111,7 @@ def body(key):
     material('Blue beacon',(.012,.082,.837),.37,.159,.639)
     material('Velocity red',(.522,.006,.014),.45,.238,.69)
     material('Rally gold',(.934,.444,.015),.45,.234,.56)
-    material('Taxi chrome',(.968,.329,.001),.496,.223,.39)
+    material('Taxi chrome',(.91,.337,.0005),.496,.223,.39)
     material('Seat leather',(.031,.038,.046),.02,.57)
     material('Smoke',(.014,.027,.044),.04,.366,.057)
     shader=M['Smoke'].node_tree.nodes.get('Principled BSDF')
@@ -152,12 +152,19 @@ def body(key):
     brz=key=='subaru-brz'
     if key=='subaru-baja' or rally:
         material('Rally gold',(.967,.403,.004),.51,.224,.39)
+    revised=brz or rally or sti or key in ('subaru-baja','traffic-07')
+    if revised:
+        # Use restrained cabin trim. Keep reflective trim below glazing.
+        material('Stitched',(.058,.062,.069),.09,.516)
+        material('Seat leather',(.063,.058,.054),.044,.547)
+        material('Smoke trim',(.014,.018,.019),.011,.634)
+        bpy.context.scene['strip_lights']=True
     rows=STATIONS[key]
     front_axle=fa*d
     rear_axle=front_axle-wb
     ridge=.105 if mid else .147
     lower=.217 if pickup else .144
-    base=loft('Lower tub '+key,[(y*d,x*w,lower,h-ridge,h,.78) for y,x,h in rows],m,1 if rally else 2)
+    base=loft('Lower tub '+key,[(y*d,x*w,lower,h-ridge,h,.842 if revised else .78) for y,x,h in rows],m,1 if rally else 2)
     wells(base,[rear_axle,front_axle],r+.051)
     if pickup:
         # Cut below the rail to recess the liner and leave a separate closed tailgate.
@@ -232,12 +239,23 @@ def body(key):
             patch('Bucket insert',seat,'Velocity red' if dc2 and f else 'Seat leather')
             for side in [-1,1]:
                 trim('Seat piping',lambda t:seat(side*.931,t),'Stitched',.019)
-            if not f:
+            if not f and not revised:
                 solid('Backrest pad',seat(0,.684),(.314,.136,.111),'Stitched',.049)
+        if revised and not f:
+            # Rear headrests sit behind a parcel shelf, not against the glass.
+            for side in [-1,1]:
+                solid('Rear restraint',tray(side*.435,.778),(.329,.154,.118),'Smoke trim',.056)
+            if not pickup:
+                trim('Brake repeater',lambda t:screen(.34*t-.17,.102,0),'Scarlet',.013)
         if f:
             trim('Defroster',lambda t:tray(1.586*t-.793,.208),'Graphite',.019)
             trim('Dash edging',lambda t:tray(1.541*t-.77,.39),'Stitched',.013)
             ring('Wheel leather',tray(-.414,.478),.145,.023,'Stitched',(.294,0,0))
+            if revised:
+                for spoke in [0,pi,1.5*pi]:
+                    x,y,z=tray(-.414,.478)
+                    pipe('Rim spoke',[(x,y,z),(x+.142*cos(spoke),y+.136*sin(spoke),z+.041*sin(spoke))],.023,'Graphite')
+                solid('Wheel boss',tray(-.414,.478),(.127,.109,.069),'Smoke trim',.028)
             trim('Tunnel',lambda t:tray(0,.495+.458*t),'Graphite',.061)
             trim('Shifter',lambda t:tray(0,.674+.137*t),'Brushed',.019)
     # Separate side glazing follows both changing rakes, including the C8 flying buttress.
@@ -267,9 +285,10 @@ def body(key):
         trim('B pillar',lambda t:flank(pivot*2-1,t),'Onyx',.041)
         glass_pos=flank(.802,.184)
         y=glass_pos.y
-        pipe('Mirror arm',[glass_pos,(s*w*1.022,y-.04,glass_pos.z+.043)],.024,'Graphite')
-        solid('Wing mirror',(s*w*1.043,y-.055,glass_pos.z+.054),(.185,.155,.113),'Carbon' if mid else m,.045,(0,0,s*.559))
-        solid('Mirror lens',(s*w*1.05,y-.114,glass_pos.z+.06),(.149,.022,.078),'Chrome',.008,(0,0,s*.559))
+        mirror=.986 if revised else 1.043
+        pipe('Mirror arm',[glass_pos,(s*w*(mirror-.021),y-.04,glass_pos.z+.043)],.024,'Graphite')
+        solid('Wing mirror',(s*w*mirror,y-.055,glass_pos.z+.054),(.185,.155,.113),'Carbon' if mid else m,.045,(0,0,s*.559))
+        solid('Mirror lens',(s*w*(mirror+.007),y-.114,glass_pos.z+.06),(.149,.022,.078),'Chrome',.008,(0,0,s*.559))
         # Recessed interior visible through the laminated screens.
         seat_y=(fh-.064)*d
         solid('Bucket',(s*w*.449,seat_y,high-.34),(.437,.157,.482),'Seat leather',.065,(-.152,0,0))
@@ -330,13 +349,25 @@ def fascia_details(key,w,d,m,rally,mid,pickup,brz,sedan,hood):
     mouth=.47 if mid else .83 if rally or pickup else .598 if brz else .531
     y=.494*d
     low=.565 if pickup else .348
-    grill=low+.311 if pickup else z-.196 if sedan or rally else low
+    formed=brz or key.startswith('subaru-wrx-') or key in ('traffic-07','subaru-baja')
+    grill=z-.258 if key=='subaru-baja' else low+.311 if pickup else z-.196 if sedan or rally else low
     # Individual convex end caps keep the bumper returns out of the wheel openings.
     for sign in (-1,1):
         line=[(x*w,d*sign*(.497-.049*abs(x)**3),low-.123) for x in [-.891,-.748,-.44,0,.44,.748,.891]]
+        if formed:
+            # Wrap the valance back into each corner of the shell.
+            def apron(u,t):
+                y0=.504-.076*abs(u)**4-.011*t
+                width,h=interp(STATIONS[key],sign*min(.5,y0))
+                return .916*w*u,sign*d*y0,low-.086+(h-low+.054)*t
+            patch('Bumper return',apron,m,30,8)
+            line=[apron(j/18,0) for j in range(-18,19)]
         pipe('Lower splitter' if sign>0 else 'Rear valance',line,.054 if not pickup else .088,diff)
-        pipe('Bumper cover',[(x,j,h+.097) for x,j,h in line],.079,m)
+        if not formed:pipe('Bumper cover',[(x,j,h+.097) for x,j,h in line],.079,m)
         socket('bumper_'+str(sign),(0,d*sign*.493,low))
+    if formed:
+        mouth=.42 if pickup else .464 if brz else .386
+        y=.502*d
     if key!='traffic-00':solid('Grille backing',(0,y,grill),(2*mouth*w,.116,.328 if pickup else .205),'Onyx',.039)
     for i in range(0 if key=='traffic-00' else 6):
         xy=(i-2.5)*(.047 if pickup else .028)
@@ -378,7 +409,7 @@ def fascia_details(key,w,d,m,rally,mid,pickup,brz,sedan,hood):
                 y0=root+(tip-root)*t
                 a,h=interp(STATIONS[key],y0)
                 bow=.886+sweep*sin(pi*t)-( .886-inner)*t**(1.45 if key.endswith('2015') else 2)
-                x=bow+width*.48*u*(.15+.85*sin(pi*t)**.73)
+                x=min(bow-.054,a-.129)+width*.45*u*(.15+.85*sin(pi*t)**.73)
                 return s*w*x,d*y0,h+.049-.011*u*u-.015*t
             patch('Scalloped housing',recess,'Onyx',10,20)
             for edge in (-1,1):
@@ -390,7 +421,7 @@ def fascia_details(key,w,d,m,rally,mid,pickup,brz,sedan,hood):
                 cyl('Beam',(x,y0,h+.033),radius*.39,.012,'Lens')
             trim('Daylight hook',lambda t:recess(-.72,.131+.804*t),'Lens',.011)
             trim('Marker',lambda t:recess(.49,.064+.17*t),'Lens amber',.012)
-            solid('Low beam',(s*w*.703,.469*d,z-.087),(.276,.082,.078),'Lens',.024,(0,0,-s*.422))
+            trim('Fascia lens',lambda t:recess(.847,.235+.598*t),'Chrome',.009)
         elif key=='traffic-08':
             # Wide twin chambers with a C-channel daytime light bedded into the nose.
             x=s*w*.719
@@ -451,6 +482,8 @@ def fascia_details(key,w,d,m,rally,mid,pickup,brz,sedan,hood):
         rear=[(s*w*x,-d*f,crest+a) for x,f,a in
               ([(.927,.431,-.077),(.861,.484,-.091),(.297,.496,-.107)] if mid or rally else
                [(.903,.399,-.056),(.883,.438,-.052),(.714,.478,-.08),(.407,.487,-.084)])]
+        if formed:
+            rear=[(x*.939,y+.041,h+.034) for x,y,h in rear]
         pipe('Tail housing',rear,.077,'Graphite')
         pipe('Tail lens',[(x,y-.034,h+.048) for x,y,h in rear],.04,'Scarlet')
         pipe('Light guide',[(x,y-.067,h+.057) for x,y,h in rear],.014,'Red')
@@ -539,12 +572,14 @@ def special(key,w,d,m,rally,mid,pickup,brz,hood,roof):
     if rally:
         for s in [-1,1]:
             # Rolled returns wrap the original body instead of floating boxes.
-            for y0,y1 in ((-.422,-.136),(.126,.422)):
+            # A continuous sill links both arch extensions at the belt line.
+            pipe('Group B sill',[(s*w*.981,d*y,.581) for y in (-.224,-.102,.061,.191)],.075,'Rally gold')
+            for y0,y1 in ((-.436,-.105),(.088,.436)):
                 def blister(u,t):
                     y=y0+(y1-y0)*t
                     x,h=interp(STATIONS[key],y)
                     a=(u+1)/2
-                    lip=x-.22*(.35+.65*sin(pi*t)**.45)
+                    lip=x-.254*(.35+.65*sin(pi*t)**.45)
                     return s*w*(lip+(x+.057-lip)*a),y*d,h+.035+.056*sin(pi*t)-.073*a**8
                 patch('Box flare',blister,'Rally gold',12,24)
                 trim('Folded seam',lambda t:blister(-1,t),'Rally gold',.014)

@@ -2,6 +2,10 @@ name: Skyline fleet review
 on:
   workflow_dispatch:
     inputs:
+      keep_sources:
+        description: Keep editable Blender scenes for one day
+        type: boolean
+        default: false
       subject:
         description: Review one production group or run the current batch
         type: choice
@@ -27,7 +31,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        group: ${{ fromJSON(inputs.subject && inputs.subject != 'current' && format('["{0}"]', inputs.subject) || '["rally","wrx","service"]') }}
+        group: ${{ fromJSON(inputs.subject && inputs.subject != 'current' && format('["{0}"]', inputs.subject) || '["rally","service","wrx","hedges","haul"]') }}
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:
@@ -118,3 +122,12 @@ jobs:
             /usr/bin/python3 art-source/skyline/fleet_review.py "$RUNNER_TEMP/subjects" /tmp/source /tmp/original /tmp/candidate
           fi
           git diff --exit-code -- worlds map-editor/maps data assets/Vehicles
+      - name: Retain reviewed editable scenes on request
+        if: github.event_name == 'workflow_dispatch' && inputs.keep_sources
+        uses: actions/upload-artifact@v4
+        with:
+          name: skyline-${{ matrix.group }}
+          path: ${{ runner.temp }}/subjects/*.blend
+          retention-days: 1
+          compression-level: 0
+          if-no-files-found: error

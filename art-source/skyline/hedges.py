@@ -32,7 +32,11 @@ def hedge(flowers):
     material('White',(.937,.821,.697),0,.537)
     material('Pollen',(.976,.552,.009),0,.426)
     up=Vector((0,0,1))
-    branches=108 if flowers else 155
+    branches=168 if flowers else 155
+    # Distribute flower heads across the crown in plan. Sampling a fixed list of
+    # branch indices in a spiral produced aligned streaks at driving scale.
+    flower_rng=random.Random(7209)
+    buds=[]
     for i in range(branches):
         phi=i*2.4
         r=sqrt((i+.2)/branches)
@@ -48,7 +52,7 @@ def hedge(flowers):
                 a=phi+j*tau/5+rank*2.78+uniform(-.172,.172)
                 direction=Vector((cos(a),sin(a),uniform(-.232,.571)))
                 axis=Vector((-sin(a),cos(a),uniform(-.183,.177)))
-                length=uniform(.151,.274) if flowers else uniform(.114,.221)
+                length=uniform(.106,.211)*(1.09-.217*r) if flowers else uniform(.114,.221)
                 idx=len(points)
                 color=max(0,min(6,round(1.684*z+.864*cos(2*phi)+uniform(.08,4.26)-rank*.815)))
                 for n in range(8):
@@ -65,21 +69,38 @@ def hedge(flowers):
         spray=mesh('Glossy pointed leaves',points,faces,'Leaf0',smooth=False)
         for n in range(1,8):spray.data.materials.append(M['Leaf'+str(n)])
         spray.data.polygons.foreach_set('material_index',shades)
-        if flowers and i in [1,5,9,13,20,24,29,33,38,41,46,52,61,68,77,83,85,94,98]:
-            pos=stem+up*.177
-            pipe('Flower stalk',[stem,pos],.009,'Twigs')
-            for j in range(5):
-                a=phi+j*tau/5
-                axis=Vector((cos(a),sin(a),.24))
-                cross=Vector((-sin(a),cos(a),.035))
-                points=[pos+axis*.067-up*.011]
-                for k in range(12):
-                    b=tau*k/12
-                    points.append(pos+axis*(.066+.065*cos(b))+cross*.049*sin(b)+up*.011*sin(b)**2)
-                obj=mesh('Petal',points,[(0,k+1,(k+1)%12+1) for k in range(12)],'White' if i%3==0 else ('Blush' if i%2 else 'Rose'))
-                obj.modifiers.new('Petal thickness','SOLIDIFY').thickness=.002
-            cyl('Anthers',pos+up*.022,.036,.048,'Pollen',edge=.013,segments=18)
+        if flowers and r<.87:
+            buds.append(stem)
+    if flowers:
+        spaced=[]
+        flower_rng.shuffle(buds)
+        for stem in buds:
+            if any((stem.xy-other.xy).length<.244 for other in spaced):
+                continue
+            spaced.append(stem)
+            flower(stem,flower_rng,up)
+            if len(spaced)==21:break
     bpy.context.scene.cycles.samples=32
+
+
+def flower(stem,rng,up):
+    direction=rng.uniform(0,tau)
+    scale=rng.uniform(.56,.913)
+    offset=Vector((cos(direction),sin(direction),0))
+    pos=stem+up*.163+offset*.025
+    pipe('Flower stalk',[stem,pos],.007,'Twigs')
+    tone=rng.choice(['White','Blush','Blush','Rose','Rose'])
+    for j in range(5):
+        a=direction+j*tau/5
+        axis=Vector((cos(a),sin(a),rng.uniform(.117,.419)))*scale
+        cross=Vector((-sin(a),cos(a),.035))*scale
+        points=[pos+axis*.067-up*.011]
+        for k in range(12):
+            b=tau*k/12
+            points.append(pos+axis*(.066+.065*cos(b))+cross*.049*sin(b)+up*.011*sin(b)**2)
+        obj=mesh('Petal',points,[(0,k+1,(k+1)%12+1) for k in range(12)],tone)
+        obj.modifiers.new('Petal thickness','SOLIDIFY').thickness=.002
+    cyl('Anthers',pos+up*.022,.034*scale,.043,'Pollen',edge=.009,segments=18)
 
 
 if __name__=='__main__':

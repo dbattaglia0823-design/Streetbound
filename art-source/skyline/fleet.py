@@ -137,7 +137,7 @@ def masks(out,key,flip):
     # The editable scene has already been saved. Render semantic channels using
     # the exact same evaluated geometry and framing, including transparent edges.
     for name,mat in M.items():
-        paint=name in ('Deep blue','Lagoon','Olive','Satin ice','Champagne','Candy red','Silver mist','Gunmetal','Interceptor','Ceramic','Pearl','Pearl navy','Pearl blue','Velocity red','Rally gold','Taxi chrome')
+        paint=name in ('Deep blue','Lagoon','Olive','Satin ice','Champagne','Candy red','Silver mist','Gunmetal','Interceptor','Ceramic','Pearl','Pearl navy','Pearl blue','Velocity red','Rally gold','Taxi chrome','Satin spoiler')
         glass=name in ('Window black','Smoke','Clear','Tint')
         light=name in ('Blue beacon','Lens','Lens amber','Scarlet','Red','Gold')
         tree=mat.node_tree
@@ -162,6 +162,15 @@ def build(out,key,fn):
         if group.startswith('Radial'):obj['socket']='wheel_'+group.split()[-1]
     daylight()
     scene=bpy.context.scene
+    if scene.get('strip_lights'):
+        # Long softbox highlights describe compound curves even at traffic scale.
+        scene.world.color=(.28,.31,.36)
+        for light in scene.objects:
+            if light.type=='LIGHT':
+                light.data.size=1.31
+                light.data.size_y=6.38
+                light.data.energy*=1.19
+        scene.view_settings.look='AgX - High Contrast'
     scene['catalog_id']=key
     scene['coordinate_frame']='metres +Y forward Z up'
     scene.cycles.samples=20
@@ -171,7 +180,7 @@ def build(out,key,fn):
     for view,look in [('top',(0,0,1)),('front',(0,1,0)),('rear',(0,-1,0)),('side',(1,0,0)),
                       ('quarter',(1,1.55,.94)),('aft',(-1,-1.4,.87))]:
         top=view=='top'
-        scene.cycles.samples=32 if top else 14
+        scene.cycles.samples=(64 if scene.get('strip_lights') else 32) if top else 14
         frame(out,key+'-'+view,look,roll=pi if top and (key.startswith('traffic-') or key=='police-crown-vic') else 0,
               size=704 if top else 352,save=top,margin=1.062 if top else 1.095)
 

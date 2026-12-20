@@ -98,7 +98,11 @@ class RoadTrailer(Yard):
         if name=='Tandem wheel':
             # The original dry van has two wheel groups and exposed outer sidewalls.
             if loc[0]==4.19:return
-            loc=(loc[0]-.417,loc[1]*1.284,loc[2])
+            # Offset the entire assembly uniformly. Scaling just the offsets
+            # detached the rim from the tire and left daylight at the hub.
+            loc=(loc[0]-.417,loc[1]+(.281 if loc[1]>0 else -.281),loc[2])
+        if name=='Rub rail' and loc[2]>4:
+            dims=(dims[0],.159,.169)
         if name=='Insulated body':edge=.068
         if name=='Bonded seam':dims=(.032,dims[1],.017)
         return Yard.box(name,loc,dims,mat,edge,rot,form)
@@ -116,13 +120,15 @@ def trailer():
         cyl('Axle',(x,0,.519),.083,2.48,'Slate',(pi/2,0,0))
         for s in [-1,1]:
             for j in range(8):
-                cyl('Lug',(x+.213*cos(j*pi/4),s*1.614,.512+.213*sin(j*pi/4)),.032,.039,'Chrome',(pi/2,0,0))
-            solid('Mud flap',(x+.552,s*1.122,.549),(.044,.611,.823),'Rubber')
+                cyl('Lug',(x+.213*cos(j*pi/4),s*1.544,.512+.213*sin(j*pi/4)),.032,.039,'Chrome',(pi/2,0,0))
+            solid('Mud flap',(x+.552,s*1.186,.549),(.044,.611,.823),'Rubber')
     for s in [-1,1]:
         for j in range(48):
             x=-7.344+j*.323
-            cyl('Roof rivet',(x,1.176*s,4.103),.019,.017,'Chrome',segments=12)
-        solid('Roof trim',(.174,1.208*s,4.084),(15.453,.061,.053),'Zinc',.009)
+            cyl('Roof rivet',(x,1.195*s,4.118),.019,.017,'Chrome',segments=12)
+        solid('Roof trim',(.174,1.198*s,4.084),(15.453,.132,.064),'Zinc',.009)
+        solid('Drip channel',(.174,1.154*s,4.118),(15.412,.032,.012),'Slate',.004)
+        solid('Cap bead',(.174,1.25*s,4.119),(15.412,.024,.019),'Chrome',.005)
         for j in range(6):
             x=-7.28+j*2.984
             solid('Lens mount',(x,1.243*s,4.103),(.209,.106,.046),'Slate',.009)
@@ -141,8 +147,15 @@ def trailer():
         for j in range(7):
             solid('Door marker',(7.926,side*(.199+.144*j),4.082),(.061,.071,.063),'Enamel',.012)
         for x in [5.073,6.373]:
-            for j in range(7):
-                solid('Tire siping',(x,side*(1.331+.038*j),1.019),(.147,.014,.006),'Tar',.002)
+            # Raised tread blocks follow the tire circumference, including
+            # the exposed shoulder visible from the overhead camera.
+            for j in range(36):
+                a=tau*j/36
+                for k in range(2):
+                    angle=a+k*.063
+                    solid('Tread block',(x+.514*sin(angle),side*(1.341+.086*k),.512+.514*cos(angle)),
+                          (.066,.072,.024),'Slate' if k else 'Rubber',.005,(0,angle,0))
+            solid('Axle hanger',(x,side*.808,1.047),(.531,.126,.289),'Slate',.018)
 
 if __name__=='__main__':
     out=Path(sys.argv[sys.argv.index('--')+1]).resolve()
