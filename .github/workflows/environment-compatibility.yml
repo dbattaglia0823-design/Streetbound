@@ -52,7 +52,19 @@ jobs:
           ./Godot_v4.6.3-stable_linux.x86_64 --headless --path . --editor --import --quit 2>&1 | tee /tmp/import.log
           ! grep -E 'SCRIPT ERROR:|ERROR: Failed to load script|Parse Error:' /tmp/import.log
       - name: Prepare and verify scenery locally on the runner
-        run: ./Godot_v4.6.3-stable_linux.x86_64 --headless --path . --script res://tools/prepare_scenery.gd
+        run: |
+          set -eo pipefail
+          godot=./Godot_v4.6.3-stable_linux.x86_64
+          STREETBOUND_DISABLE_PREPARED=1 "$godot" --headless --path . --script res://tests/overdrive_previews.gd | tee /tmp/source-previews
+          "$godot" --headless --path . --script res://tools/prepare_scenery.gd
+          "$godot" --headless --path . --script res://tests/overdrive_previews.gd -- --prepared | tee /tmp/baked-previews
+          python3 - <<'PY'
+          import json, pathlib
+          def digest(kind):
+              line = next(line for line in pathlib.Path(f"/tmp/{kind}-previews").read_text().splitlines() if line.startswith("PREVIEW REPORT "))
+              return json.loads(line.removeprefix("PREVIEW REPORT "))["sha256"]
+          assert digest("source") == digest("baked")
+          PY
       - name: Check migration and settlement, run the balance model and exercise real inventory controls
         env:
           LIBGL_ALWAYS_SOFTWARE: '1'

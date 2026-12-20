@@ -90,28 +90,29 @@ static func recipe_key(relative:String)->String:
  var meta:=vehicle_metadata(relative)
  return str([RECIPE,meta.get("sprite_sideways"),meta.get("sprite_rotation_degrees")])
 
-static func prepared_path(relative:String,source:String)->String:
+static func prepared_path(relative:String,source:String,preview:=false)->String:
  if not relative.begins_with("Vehicles/") or source!="res://assets/"+relative:return ""
  if not _checked:
   _checked=true
-  if FileAccess.file_exists(PREPARED+"index.json"):
+  if OS.get_environment("STREETBOUND_DISABLE_PREPARED")!="1" and FileAccess.file_exists(PREPARED+"index.json"):
    var data:Variant=JSON.parse_string(FileAccess.get_file_as_string(PREPARED+"index.json"))
    if data is Dictionary:_manifest=data
- if _resolved.has(relative):return _resolved[relative]
- _resolved[relative]=""
+ var cache_key:=relative+"@128" if preview else relative
+ if _resolved.has(cache_key):return _resolved[cache_key]
+ _resolved[cache_key]=""
  var info:Variant=_manifest.get(relative)
  if not info is Dictionary or info.get("recipe")!=recipe_key(relative):return ""
- var size:Variant=info.get("size")
+ var size:Variant=info.get("preview_size" if preview else "size")
  if not size is Array or size.size()!=2:return ""
  for dimension in size:
-  if typeof(dimension) not in [TYPE_INT,TYPE_FLOAT] or not is_finite(dimension) or dimension<1 or dimension>512 or dimension!=floorf(dimension):return ""
+  if typeof(dimension) not in [TYPE_INT,TYPE_FLOAT] or not is_finite(dimension) or dimension<1 or dimension>(128 if preview else 512) or dimension!=floorf(dimension):return ""
  if OS.has_feature("editor"):
   for stamp in ["mtime","imported"]:
    if typeof(info.get(stamp)) not in [TYPE_INT,TYPE_FLOAT] or not is_finite(info[stamp]):return ""
   if FileAccess.get_modified_time(source)!=int(info.mtime) or FileAccess.get_modified_time(source+".import")!=int(info.imported):return ""
- var path:=PREPARED+relative.sha256_text()+".res"
- if ResourceLoader.exists(path,"Texture2D"):_resolved[relative]=path
- return _resolved[relative]
+ var path:=PREPARED+cache_key.sha256_text()+".res"
+ if ResourceLoader.exists(path,"Texture2D"):_resolved[cache_key]=path
+ return _resolved[cache_key]
 
 static func cached_vehicle_thumbnail(relative: String) -> Texture2D:
  return _vehicle_thumbnails.get(relative) as Texture2D
@@ -121,6 +122,14 @@ static func vehicle_thumbnail(relative: String) -> Texture2D:
  var path:=standalone_path(relative)
  if path.is_empty():return null
  var mark:=Time.get_ticks_usec() if measure else 0
+ var baked_path:=prepared_path(relative,path,true)
+ if not baked_path.is_empty():
+  var baked:=ResourceLoader.load(baked_path,"Texture2D") as Texture2D
+  var dimensions:Array=_manifest[relative].preview_size
+  if baked!=null and baked.get_width()==dimensions[0] and baked.get_height()==dimensions[1]:
+   if measure:_sample("prepared_thumbnail",mark)
+   _vehicle_thumbnails[relative]=baked
+   return baked
  var original:=ResourceLoader.load(path,"Texture2D",ResourceLoader.CACHE_MODE_IGNORE) as Texture2D
  if measure:_sample("thumbnail_load",mark)
  if original==null:return null
