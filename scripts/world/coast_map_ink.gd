@@ -30,13 +30,75 @@ var world: MorrowCoast
 var mirror: Node2D
 var mirror_enabled := false
 
+# Keep the native world underlay separate from the live player, traffic,
+# route and marker layers. The existing translation window is 70 pixels.
+var _surface: SubViewport
+var _sheet: Sprite2D
+var _field: ColorRect
+var _painted_chunks := -1
+var _sample_time := 0.0
+
 func _ready() -> void:
 	texture_filter=CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 	mirror=Node2D.new()
 	mirror.set_script(Mirror)
 	mirror.world=world
 	mirror.miniature_detail=miniature
-	add_child(mirror)
+	if not miniature or DisplayServer.get_name()=="headless":
+		add_child(mirror)
+		set_process(false)
+		return
+	_surface=SubViewport.new()
+	_surface.name="MinimapTerrain"
+	_surface.disable_3d=true
+	_surface.gui_disable_input=true
+	_surface.render_target_update_mode=SubViewport.UPDATE_DISABLED
+	var padding:=Vector2.ONE*Mirror.CACHE_PADDING_PX
+	add_child(_surface)
+	_surface.canvas_transform=Transform2D(0.0,padding)
+	# Match CoastMapView's z=0 field. Negative layers (including underground
+	# passes) would otherwise appear above the background in the composite.
+	_field=ColorRect.new()
+	_field.position=-padding
+	_field.color=Color("a3b789")
+	_surface.add_child(_field)
+	_surface.add_child(mirror)
+	_sheet=Sprite2D.new()
+	_sheet.centered=false
+	_sheet.position=-padding
+	_sheet.z_as_relative=false
+	_sheet.z_index=mirror.z_index
+	_sheet.texture_filter=CanvasItem.TEXTURE_FILTER_LINEAR
+	_sheet.texture=_surface.get_texture()
+	add_child(_sheet)
+	get_viewport().size_changed.connect(_resize_surface)
+
+func _resize_surface() -> void:
+	if not mirror_enabled: return
+	# Match the HUD's 2x–4x resolution, including after a display resize.
+	var parent_view := get_viewport() as SubViewport
+	var density := 1
+	if parent_view != null and parent_view.size_2d_override.x > 0:
+		density = maxi(1, roundi(float(parent_view.size.x) / parent_view.size_2d_override.x))
+	var padded := Vector2i(viewport_size.ceil()) + Vector2i.ONE * int(Mirror.CACHE_PADDING_PX * 2)
+	_surface.size_2d_override = padded
+	_surface.size_2d_override_stretch = true
+	_surface.size = padded * density
+	_sheet.scale = Vector2.ONE / density
+	_field.size = Vector2(padded)
+	_surface.render_target_update_mode = SubViewport.UPDATE_ONCE
+	_painted_chunks = -1
+
+func _process(dt:float)->void:
+	if not mirror_enabled or not is_visible_in_tree():return
+	_sample_time+=dt
+	# A cell may arrive after the parent viewport was last refreshed.
+	# Repaint while streaming and sample changing weather on the ground.
+	if _painted_chunks==mirror.built_count and _sample_time<.5:return
+	if get_viewport() is SubViewport and get_viewport().render_target_update_mode==SubViewport.UPDATE_DISABLED:return
+	_surface.render_target_update_mode=SubViewport.UPDATE_ONCE
+	_painted_chunks=mirror.built_count
+	_sample_time=0.0
 
 func point(p: Vector2) -> Vector2:
 	return (p-center)*ppm+viewport_size*.5
@@ -56,6 +118,9 @@ func configure(next_center: Vector2, scale_value: float, dimensions: Vector2) ->
 	# No saved image: regenerate visible cells from current startup world
 	# data. Both views use this identical mirror and therefore agree.
 	mirror_enabled=mirror.configure(center,ppm,viewport_size,model.extent)
+	if _surface!=null:
+		_sheet.visible=mirror_enabled
+		_resize_surface()
 	queue_redraw()
 
 func label(value: String, at: Vector2, size: int, color: Color, angle := 0.0) -> bool:

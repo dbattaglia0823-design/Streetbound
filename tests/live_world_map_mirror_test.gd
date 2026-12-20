@@ -63,6 +63,45 @@ func run() -> void:
 	check("real_world_chunks_drawn_in_mini",
 		live_mirror.chunks.size() > 0 and live_mirror.built_count > 0,
 		live_mirror.chunks.size())
+	check("atlas_uses_direct_draw", atlas.ink._surface == null)
+	if DisplayServer.get_name() != "headless":
+		var surface: SubViewport = mini.ink._surface
+		var sheet: Sprite2D = mini.ink._sheet
+		check("only_native_minimap_ground_cached",
+			live_mirror.get_viewport() == surface and sheet.visible and
+			sheet.texture == surface.get_texture() and sheet.z_index == live_mirror.z_index and
+			mini.cursor.get_viewport() != surface and
+			Vector2(surface.size) * sheet.scale == Vector2(surface.size_2d_override) and
+			surface.size.x >= 2 * surface.size_2d_override.x and
+			surface.size_2d_override == Vector2i(mini.ink.viewport_size.ceil()) + Vector2i.ONE * int(2 * Mirror.CACHE_PADDING_PX))
+		var pixels := surface.get_texture().get_image()
+		var has_art := false
+		for y in range(0, pixels.get_height(), 8):
+			for x in range(0, pixels.get_width(), 8):
+				if pixels.get_pixel(x, y) != pixels.get_pixel(0, 0):
+					has_art = true
+					break
+			if has_art: break
+		check("minimap_ground_streamed", mini.ink._painted_chunks == live_mirror.built_count and has_art)
+	var section_count := 0
+	var ordered := true
+	for chunk in real.chunks.values():
+		for layer in chunk.get_children():
+			if layer.get_script() != preload("res://scripts/world/coast_roads.gd") or layer._sections.is_empty():
+				continue
+			var batches := []
+			var joins := []
+			for section in layer._sections:
+				section_count += 1
+				ordered = ordered and section.render_stage == layer.render_stage and \
+					section.road_batches.size() + section.junction_list.size() == 1
+				if not section.junction_list.is_empty() and not batches.is_empty():
+					ordered = false
+				batches.append_array(section.road_batches)
+				joins.append_array(section.junction_list)
+			ordered = ordered and batches == (layer.road_batches if layer.render_stage < 3 else []) and \
+				joins == (layer.junction_list if layer.render_stage in [0, 3] else [])
+	check("culled_road_passes_preserve_geometry_and_order", ordered and section_count > 0, section_count)
 	var visible_roads := 0
 	var visible_props := 0
 	for chunk in live_mirror.chunks.values():

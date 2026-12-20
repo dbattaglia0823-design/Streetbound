@@ -19,9 +19,44 @@ var origin_m := Vector2.ZERO
 var extent_px := Vector2.ZERO
 var road_batches: Array[Dictionary] = []
 var junction_list: Array[Dictionary] = []
+
+# Split only static, unordered surface passes. Each CanvasItem then has
+# bounds for just one continuous road or junction. Godot culls it in
+# camera space without clipping the geometry, UVs or marking phases.
+const MAX_SECTIONS_PER_PASS := 96
+var partition_static := false
+var _sections: Array[Node2D]=[]
+
 func point(raw: Array) -> Vector2:
 	return (Vector2(float(raw[0]),float(raw[1]))-origin_m)*PPM
+
+func _section(batch:Dictionary,junction:Dictionary)->void:
+	var section:Node2D=get_script().new()
+	section.world=world
+	section.origin_m=origin_m
+	section.extent_px=extent_px
+	section.render_stage=render_stage
+	section.miniature_detail=miniature_detail
+	if not batch.is_empty():section.road_batches.append(batch)
+	if not junction.is_empty():section.junction_list.append(junction)
+	_sections.append(section)
+	add_child(section)
+
+func _partition()->void:
+	if not partition_static or has_meta("road_layer") or render_stage>3:return
+	for batch in road_batches:
+		if batch.road.kind=="railway" or int(batch.road.get("editor_draw_order",0))!=0:return
+		if render_stage==3 and world.jumps_by_road.has(int(batch.road.id)):return
+	var include_joins:=render_stage==0 or render_stage==3
+	var count: int=(junction_list.size() if include_joins else 0)+(road_batches.size() if render_stage<3 else 0)
+	if count<2 or count>MAX_SECTIONS_PER_PASS:return
+	if include_joins:
+		for junction in junction_list:_section({},junction)
+	if render_stage<3:
+		for batch in road_batches:_section(batch,{})
+
 func _ready() -> void:
+	_partition()
 	if has_meta("road_layer") and int(get_meta("road_layer")) < 0:
 		# The tunnel is lit by its own fixtures, independent of daylight.
 		var interior_material := CanvasItemMaterial.new()
@@ -941,6 +976,9 @@ static func junction_draw_z(junction: Dictionary,roads: Dictionary) -> int:
 	return z
 
 func _draw() -> void:
+	if not _sections.is_empty():
+		for section in _sections:section.queue_redraw()
+		return
 	# Raised foundations belong under their approach surfaces. Their final
 	# junction pass must never stamp a sidewalk over the finished lane.
 	if render_stage==7:

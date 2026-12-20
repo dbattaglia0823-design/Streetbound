@@ -17,28 +17,44 @@ func _measure_frames(game: Node,label: String,count: int,drive: bool=false) -> D
 	var samples:=PackedFloat64Array()
 	var origin: Vector2=game.vehicle.global_position
 	var draw_peak:=0
+	var draw_total:=0
+	var timed:="--timed-run" in OS.get_cmdline_user_args()
 	var memory_peak:=0.0
 	if drive:Input.action_press("throttle")
-	for i in count:
+	while (last-begin<8000000 if timed else samples.size()<count):
 		await process_frame
 		var tick:=Time.get_ticks_usec()
 		samples.append((tick-last)*.001)
 		last=tick
-		draw_peak=maxi(draw_peak,int(Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME)))
+		var draws:=int(Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME))
+		draw_total+=draws
+		draw_peak=maxi(draw_peak,draws)
 		memory_peak=maxf(memory_peak,Performance.get_monitor(Performance.RENDER_TEXTURE_MEM_USED))
 	if drive:Input.action_release("throttle")
 	var elapsed:=float(Time.get_ticks_usec()-begin)/1000000.0
 	samples.sort()
+	count=samples.size()
 	var stats:=world.frame_statistics()
+	if timed:
+		# Use the entire timed window, not just the diagnostic ring's last 1200 frames.
+		var tail:=ceili(count*.01)
+		var slow_ms:=0.0
+		for i in range(count-tail,count):slow_ms+=samples[i]
+		var within:=0
+		for ms in samples:
+			if ms<=1000.0/144.0:within+=1
+		stats={"samples":count,"average_fps":count/maxf(.001,elapsed),
+			"p95_ms":samples[ceili(count*.95)-1],"one_percent_low":1000.0*tail/maxf(.001,slow_ms),
+			"within_budget_pct":100.0*within/count}
 	var display_measurement: bool=DisplayServer.get_name()!="headless"
 	var meets_target: Variant=null
 	if display_measurement and stats.samples>0:meets_target=stats.average_fps>=144.0 and stats.p95_ms<=1000.0/144.0
 	return {"scenario":label,"frames":count,"elapsed_seconds":elapsed,
-		"median_ms":(samples[count/2-1]+samples[count/2])*.5,"observed_fps":count/maxf(.001,elapsed),"display_measurement":display_measurement,"meets_144_target":meets_target,"p95_ms":stats.p95_ms,
+		"median_ms":(samples[(count-1)>>1]+samples[count>>1])*.5,"observed_fps":count/maxf(.001,elapsed),"display_measurement":display_measurement,"meets_144_target":meets_target,"p95_ms":stats.p95_ms,
 		"one_percent_low_fps":stats.one_percent_low,"samples":stats.samples,
 		"target_fps":144,"frame_budget_ms":1000.0/144.0,
 		"average_fps":stats.average_fps,"frames_within_budget_pct":stats.within_budget_pct,
-		"draw_calls_peak":draw_peak,"texture_mb_peak":memory_peak/1048576.0,
+		"draw_calls_mean":float(draw_total)/count,"draw_calls_peak":draw_peak,"texture_mb_peak":memory_peak/1048576.0,
 		"static_memory_mb":Performance.get_monitor(Performance.MEMORY_STATIC)/1048576.0,
 		"distance_m":game.vehicle.global_position.distance_to(origin)/20.0,
 		"traffic":world.get_node("AmbientTraffic").agents.size(),
@@ -53,6 +69,7 @@ func _run() -> void:
 	report["physics_hz"]=Engine.physics_ticks_per_second
 	var extended:="--gpu-run" in OS.get_cmdline_user_args()
 	report["extended"]=extended
+	report["timed_seconds_per_scenario"]=8 if "--timed-run" in OS.get_cmdline_user_args() else 0
 	report["target_fps"]=144
 	report["frame_budget_ms"]=1000.0/144.0
 	report["max_fps_before_game_settings"]=Engine.max_fps
@@ -73,6 +90,8 @@ func _run() -> void:
 		if not is_instance_valid(game.ground) or not game.ground.initialization_complete or not is_instance_valid(game.vehicle):
 			failures.append("game initialization failed");break
 		var startup:=float(Time.get_ticks_usec()-start)/1000.0
+		report["world"]=game.ground.data.get("editor_world_id","morrow-coast")
+		report["published"]=game.published_game_world
 		# Do not persist earnings or tuning during the measurement.
 		game.vehicle_ownership.persist_enabled=false
 		if is_instance_valid(game.get("living_world")):game.living_world.persist=false
