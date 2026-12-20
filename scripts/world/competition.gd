@@ -29,6 +29,15 @@ func clear_chain()->void:
 	grace=0
 	side=0
 
+# Grid slots can sit behind station zero. At the finish, the checkpoint
+# radius can also advance the official lap before projection wraps. Choose
+# the nearest continuous station, capped by the actual checkpoint lap.
+func course_station(station:float,length:float,lap:int,loop:bool)->float:
+	if not loop or length<=0:return station
+	var reference:=maxf(0,previous_station)
+	var turns:=clampi(roundi((reference-station)/length),-1,lap-1)
+	return clampf(station+length*turns,0.0,length*lap)
+
 func tick(car:VehicleController2D,nav:RefCounted,settings:Dictionary,lap:int,dt:float)->void:
 	var pos:=car.global_position/20.0
 	var station:=float(nav.call("station_at",pos))
@@ -38,7 +47,7 @@ func tick(car:VehicleController2D,nav:RefCounted,settings:Dictionary,lap:int,dt:
 	var zone:bool=pos.distance_to(nearest)<=minf(18,settings.get("checkpoint_radius",16)) and pct>=settings.get("drift_from",0) and pct<=settings.get("drift_to",100)
 	# VehicleController2D.linear_velocity is already in metres per second.
 	var v:=car.linear_velocity
-	sample(station+length*(lap-1),v.length(),rad_to_deg(Vector2.UP.rotated(car.global_rotation).angle_to(v)),zone,car.recent_body_contact(),dt)
+	sample(course_station(station,length,lap,bool(nav.get("closed"))),v.length(),rad_to_deg(Vector2.UP.rotated(car.global_rotation).angle_to(v)),zone,car.recent_body_contact(),dt)
 
 func sample(station:float,speed:float,angle:float,zone:bool,hit:bool,dt:float)->void:
 	if dt<=0 or not is_finite(station) or not is_finite(speed) or not is_finite(angle):return

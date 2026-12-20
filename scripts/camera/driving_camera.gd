@@ -164,6 +164,22 @@ func _on_vehicle_reset() -> void:
 	reset_physics_interpolation()
 
 
+# A viewing override only. Ownership, impact and reset signals stay on
+# the player's car. A disconnected peer must never leave a dangling target.
+var _watching:VehicleController2D
+
+func watch_car(car:VehicleController2D)->void:
+	if is_instance_valid(_watching) and _watching==car:return
+	_watching=car
+	var subject:=car if is_instance_valid(car) else target
+	if not is_instance_valid(subject):return
+	_travel_lead=Vector2.ZERO
+	_heading_turn_velocity=0.0
+	_previous_longitudinal=subject.longitudinal_speed
+	global_position=subject.global_position
+	reset_physics_interpolation()
+	force_update_scroll()
+
 func _physics_process(dt: float) -> void:
 	# Continuous input handles remapped keys, held mouse buttons, and the
 	# default right-stick Y axis. Wheel notches stay discrete above.
@@ -176,26 +192,27 @@ func _physics_process(dt: float) -> void:
 			PLAYER_ZOOM_MIN,PLAYER_ZOOM_MAX)
 	if Input.is_action_just_pressed("camera"):
 		follow_heading = not follow_heading
-	var transform_now: Transform2D = target.global_transform
-	var speed := target.linear_velocity.length()
+	var subject:=_watching if is_instance_valid(_watching) else target
+	var transform_now: Transform2D = subject.global_transform
+	var speed := subject.linear_velocity.length()
 	# The overview is an initial composition, not a persistent handling or
 	# zoom change. Driving away, steering into traffic, or manual wheel zoom
 	# restores the player's original 20%-magnified follow camera.
 	if _neighborhood_view_active and \
 			transform_now.origin.distance_to(_neighborhood_start_position) >= 35.0 * 20.0:
 		_neighborhood_view_active = false
-	var forward_speed := maxf(target.longitudinal_speed, 0.0)
+	var forward_speed := maxf(subject.longitudinal_speed, 0.0)
 	var acceleration := (forward_speed - maxf(_previous_longitudinal, 0.0)) / maxf(dt, 0.001)
-	_previous_longitudinal = target.longitudinal_speed
+	_previous_longitudinal = subject.longitudinal_speed
 	_surge = lerpf(_surge, clampf(acceleration / 14.0, 0.0, 1.0), 1.0 - exp(-3.8 * dt))
 	_shift_pulse = move_toward(_shift_pulse,0.0,dt*3.6)
-	_nitrous_pulse = lerpf(_nitrous_pulse,1.0 if target.nitrous_active else 0.0,
+	_nitrous_pulse = lerpf(_nitrous_pulse,1.0 if subject.nitrous_active else 0.0,
 		1.0-exp(-6.0*dt))
-	var drafting := float(target.call("drafting_effect_strength")) \
-		if target.has_method("drafting_effect_strength") else 0.0
+	var drafting := float(subject.call("drafting_effect_strength")) \
+		if subject.has_method("drafting_effect_strength") else 0.0
 	_draft_pulse = lerpf(_draft_pulse,clampf(drafting,0.0,1.0),
 		1.0-exp(-5.0*dt))
-	var lead := travel_lead_for(target.linear_velocity)
+	var lead := travel_lead_for(subject.linear_velocity)
 	if _neighborhood_view_active:
 		lead = Vector2.ZERO
 	_travel_lead = _travel_lead.lerp(lead, 1.0 - exp(-TRAVEL_LEAD_RESPONSE * dt))
@@ -207,7 +224,7 @@ func _physics_process(dt: float) -> void:
 	var from_car := global_position - transform_now.origin
 	if from_car.length_squared() > MAX_FOLLOW_DISTANCE_PX * MAX_FOLLOW_DISTANCE_PX:
 		global_position = transform_now.origin + from_car.limit_length(MAX_FOLLOW_DISTANCE_PX)
-	var travel_heading := drift_camera_heading(transform_now.get_rotation(), target.linear_velocity, target.slip_angle, target.longitudinal_speed)
+	var travel_heading := drift_camera_heading(transform_now.get_rotation(), subject.linear_velocity, subject.slip_angle, subject.longitudinal_speed)
 	_update_heading_rotation(dt, travel_heading, speed)
 	# Manual zoom eases independently from speed-based framing. The speed
 	# response is tempered by the player's chosen distance, and the total
@@ -219,7 +236,7 @@ func _physics_process(dt: float) -> void:
 		_shift_pulse,_nitrous_pulse,_draft_pulse)
 	if _neighborhood_view_active:
 		target_zoom = minf(target_zoom, STARTUP_NEIGHBORHOOD_ZOOM)
-	target_zoom = tunnel_zoom_for(target_zoom,target.elevation_m)
+	target_zoom = tunnel_zoom_for(target_zoom,subject.elevation_m)
 	zoom = zoom.lerp(Vector2.ONE * target_zoom,
 		1.0 - exp(-CAMERA_RESPONSE * dt))
 	_impact_time += dt

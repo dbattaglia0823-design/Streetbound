@@ -12,7 +12,7 @@ signal peer_id_rebound(previous_id: int, current_id: int)
 
 const DEFAULT_PORT := 28163
 const MAX_PLAYERS := 4
-const PROTOCOL_VERSION := 21  # Host-ranked drift results and timed elimination on authored courses.
+const PROTOCOL_VERSION := 22  # Verified elimination placements and live scoring updates.
 const Spec=preload("res://scripts/vehicle/upgrade_parts.gd")
 const RECONNECT_GRACE_MS := 35000
 const CLIENT_RECONNECT_WINDOW_MS := 30000

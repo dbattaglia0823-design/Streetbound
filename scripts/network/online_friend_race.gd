@@ -89,6 +89,9 @@ var status_label: Label
 var ready_button: Button
 var host_button: Button
 var cancel_button: Button
+var watch_button: Button
+var watching:=0
+var view_camera:Camera2D
 
 func _ready() -> void:
 	name = "FriendDragRace"
@@ -205,6 +208,8 @@ func _ready() -> void:
 	ready_button = _button("JOIN / READY", buttons)
 	host_button = _button("OFFER RACE", buttons)
 	cancel_button = _button("CANCEL", buttons)
+	watch_button = _button("WATCH", buttons)
+	watch_button.pressed.connect(_cycle_view)
 	ready_button.pressed.connect(_on_ready_pressed)
 	host_button.pressed.connect(_on_host_pressed)
 	cancel_button.pressed.connect(_on_cancel_pressed)
@@ -695,8 +700,10 @@ func _host_contest(dt:float)->void:
 	if mode not in ["drift","elimination"]:return
 	var nav:=circuit_navigation if event_kind=="circuit" else street_navigation
 	var order:Dictionary={}
+	var finished:=0
 	for id in entries:
 		var row:Dictionary=entries[id]
+		if row.status=="finished":finished+=1
 		if row.status!="racing":continue
 		var car:=_car_for(id)
 		if not is_instance_valid(car):continue
@@ -713,22 +720,32 @@ func _host_contest(dt:float)->void:
 			order[id]=(int(row.get("lap",1))-1)*gates.size()+index+1.0/(1.0+distance)
 	if mode!="elimination":return
 	var ranking:=Contest.order(order)
-	for i in ranking.size():entries[ranking[i]].combo="P%d / %d"%[i+1,ranking.size()]
+	for i in ranking.size():
+		entries[ranking[i]].combo="P%d   /   %d racing"%[finished+i+1,ranking.size()]
 	if ranking.size()<=1:
 		next_cut_ms=0
 	elif Time.get_ticks_msec()>=cut_at_ms:
 		cut_at_ms+=1000*int(active_reward_settings.get("cut_seconds",30))
 		next_cut_ms=cut_at_ms
-		_host_forfeit(ranking.back(),"Eliminated P%d"%ranking.size())
+		var last:=int(ranking.back())
+		var row:Dictionary=entries[last]
+		row.cut_place=finished+ranking.size()
+		row.cut_ms=Time.get_ticks_msec()-started_ms
+		row.gate_cleared=int(row.get("next_gate",0))>0 or int(row.get("lap",1))>1
+		if ranking.size()==2:next_cut_ms=0
+		_host_forfeit(last,"Eliminated P%d"%row.cut_place+("" if row.gate_cleared else " / no checkpoint"))
 
 func _host_evaluate(dt: float) -> void:
-	_host_contest(dt)
+	# Reject illegal jumps and count crossings on the deadline before ranking.
+	if _contest()=="drift":_host_contest(dt)
 	if state!="running":return
 	if event_kind == "circuit":
 		_host_evaluate_circuit(dt)
+		if state=="running" and _contest()=="elimination":_host_contest(dt)
 		return
 	if event_kind == "street":
 		_host_evaluate_street(dt)
+		if state=="running" and _contest()=="elimination":_host_contest(dt)
 		return
 	var now := Time.get_ticks_msec()
 	for id in entries.keys():
@@ -885,7 +902,40 @@ func _host_evaluate_street(dt: float) -> void:
 		_publish()
 	_host_check_done()
 
+func _can_watch()->bool:
+	if state!="running" or session==null or not session.active or _contest()!="elimination":return false
+	var row:Dictionary=entries.get(session.own_id(),{})
+	return int(row.get("cut_place",0))>0 and is_instance_valid(online_world.local_vehicle) and online_world.local_vehicle.linear_velocity.length()<1.0
+
+func _return_view()->void:
+	if watching!=0 and is_instance_valid(view_camera):view_camera.call("watch_car",null)
+	view_camera=null
+	watching=0
+
+func _cycle_view()->void:
+	if not _can_watch():
+		_return_view()
+		return
+	var ids:=entries.keys()
+	ids.sort()
+	for id in ids:
+		if id<=watching or entries[id].get("status")!="racing":continue
+		var car:=online_world.peer_cars.get(id) as VehicleController2D
+		if not is_instance_valid(car):continue
+		var camera:=get_tree().get_first_node_in_group("player_camera") as Camera2D
+		if camera==null or not camera.has_method("watch_car") or camera.get("target")!=online_world.local_vehicle:break
+		watching=id
+		view_camera=camera
+		camera.call("watch_car",car)
+		return
+	_return_view()
+
+func _exit_tree()->void:
+	_return_view()
+
 func _physics_process(dt: float) -> void:
+	if watching!=0 and (not _can_watch() or entries.get(watching,{}).get("status")!="racing" or not is_instance_valid(online_world.peer_cars.get(watching)) or Input.is_action_pressed("throttle")):
+		_return_view()
 	if not available or session == null or not session.active:
 		return
 	if session.hosting:
@@ -924,7 +974,7 @@ func _physics_process(dt: float) -> void:
 					_publish()
 		_progress_elapsed += dt
 		_sync_elapsed += dt
-		if state == "running" and _progress_elapsed >= 0.5:
+		if state == "running" and _progress_elapsed >= (0.16 if _contest() in ["drift","elimination"] else 0.5):
 			_progress_elapsed = 0.0
 			_send_progress()
 		if state in ["lobby", "countdown", "running", "results"] and \
@@ -948,6 +998,8 @@ func _send_progress() -> void:
 			continue
 		progress[id] = roundi(maxf(0.0,
 			float(entries[id]["prev_progress"])))
+		if _contest() in ["drift","elimination"]:
+			progress[id]=[progress[id],int(entries[id].get("score",0)),str(entries[id].get("combo",""))]
 	for id in session.world_ready_peers:
 		if _is_connected(int(id)):
 			_race_progress.rpc_id(int(id), race_id, progress)
@@ -957,8 +1009,16 @@ func _race_progress(received_race: int, progress: Dictionary) -> void:
 	if session.hosting or received_race != race_id or state != "running":
 		return
 	for id in progress:
-		if entries.has(id) and typeof(progress[id]) == TYPE_INT:
-			entries[id]["prev_progress"] = clampi(int(progress[id]), 0, ceili(maxf(500.0, maxf(street_length_m, circuit_length_m))))
+		if not entries.has(id) or entries[id].get("status")!="racing":continue
+		var row:Variant=progress[id]
+		if row is Array and row.size()==3 and _contest() in ["drift","elimination"]:
+			if not row[1] is int or not row[2] is String:continue
+			if row[1]<int(entries[id].get("score",0)) or row[1]>2147483647:continue
+			entries[id].score=row[1]
+			entries[id].combo=row[2].left(96)
+			row=row[0]
+		if typeof(row)==TYPE_INT:
+			entries[id]["prev_progress"] = clampi(int(row), 0, ceili(maxf(500.0, maxf(street_length_m, circuit_length_m))))
 
 func _public_entries() -> Dictionary:
 	var safe: Dictionary = {}
@@ -969,6 +1029,9 @@ func _public_entries() -> Dictionary:
 			"status": str(data.get("status", "waiting")),
 			"ms": int(data.get("ms", 0)),
 			"score":int(data.get("score",0)),
+			"cut_place":int(data.get("cut_place",0)),
+			"cut_ms":int(data.get("cut_ms",0)),
+			"gate_cleared":bool(data.get("gate_cleared",false)),
 			"combo":str(data.get("combo","")),
 			"reason": str(data.get("reason", "")),
 			"car_id": str(data.get("car_id", "")),
@@ -1068,6 +1131,8 @@ func _award_own_finish() -> void:
 		return
 	var personal_id: int = int(session.own_id())
 	var finisher: Dictionary = Rewards.confirmed_finisher(entries,results,personal_id,_contest()=="drift")
+	if finisher.is_empty() and _contest()=="elimination":
+		finisher=Rewards.confirmed_cut(entries,results,personal_id,int(active_reward_settings.get("cut_seconds",30)))
 	if finisher.is_empty():
 		return # DNF, spectator, or malformed/incomplete official finish set.
 	var game: Node = online_world.get_parent()
@@ -1076,7 +1141,7 @@ func _award_own_finish() -> void:
 		return
 	var receipt: Dictionary = owned.record_multiplayer_race(
 		session.reward_session_id,race_id,int(finisher.place),int(finisher.ms),
-		event_kind,str(finisher.car_id),active_reward_settings,int(entries[personal_id].get("score",0)),str(session.world_identity.get("id","unknown")))
+		event_kind,str(finisher.car_id),active_reward_settings,int(entries[personal_id].get("score",0)),str(session.world_identity.get("id","unknown")),bool(finisher.get("cut",false)))
 	_last_reward_race_id = race_id
 	match str(receipt.get("result","")):
 		"completed":
@@ -1134,6 +1199,7 @@ func _on_session_closed(_reason: String) -> void:
 	if online_world != null and is_instance_valid(online_world.local_vehicle) and \
 			state == "countdown":
 		online_world.local_vehicle.external_input = false
+	_return_view()
 	state = "idle"
 	entries.clear()
 
@@ -1175,6 +1241,8 @@ func _refresh_ui() -> void:
 	panel.visible = can_stage or state != "idle"
 	if not panel.visible:
 		return
+	watch_button.visible=_can_watch()
+	watch_button.text="WATCH" if watching==0 else "NEXT / RETURN"
 	host_button.visible = session.hosting
 	ready_button.visible = state == "lobby"
 	cancel_button.visible = session.hosting and state in ["lobby", "countdown",
@@ -1225,6 +1293,7 @@ func _refresh_ui() -> void:
 				("\nAll circuit checkpoints required." if event_kind in \
 				["circuit", "street"] else "\nHost validates each finish.")
 			var mine:Dictionary=entries.get(me,{})
+			if watching!=0:status_label.text+="\nWatching "+str(entries.get(watching,{}).get("name","rival"))+"   /   Throttle to return"
 			if _contest()=="drift":
 				status_label.text+="\n%s   /   Target %d"%[mine.get("combo",""),active_reward_settings.get("drift_goal",500)]
 			elif _contest()=="elimination":
@@ -1240,7 +1309,8 @@ func _refresh_ui() -> void:
 				if _contest()=="drift":lines[-1]+=" (%d drift)"%entries[finish.id].get("score",0)
 			for id in entries:
 				if str(entries[id].get("status", "")) == "dnf":
-					lines.append("%s - DNF" % str(entries[id].get("name", "Driver")))
+					var detail:=str(entries[id].get("reason","DNF")) if _contest()=="elimination" else "DNF"
+					lines.append("%s - %s" % [str(entries[id].get("name","Driver")),detail])
 			status_label.text = header + "\n" + ", ".join(lines) + \
 				"\n" + _session_standings_line() + \
 				("\n" + _last_reward_message if not _last_reward_message.is_empty() else

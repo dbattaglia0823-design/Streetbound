@@ -1121,12 +1121,15 @@ func completed_event_count(event_key: String) -> int:
 	return int(completed_events.get(event_key,0))
 
 func record_authored_race(run_id: String,elapsed_seconds: float,awards: Dictionary,
-		event_key: String="", police_cleared: bool=false,drift_points:int=0) -> Dictionary:
+		event_key: String="", police_cleared: bool=false,drift_points:int=0,place:int=1) -> Dictionary:
 	if run_id.length()<8 or run_id.length()>150 or _claimed_races.has(run_id) or \
 			not is_finite(elapsed_seconds) or elapsed_seconds<0.1 or elapsed_seconds>7200.0 or not owns(active_id):
 		return {"result":"invalid_or_duplicate"}
 	if not EventRules.valid_event(awards) or not Loot.valid(awards):
 		return {"result":"invalid_event"}
+	var placed:=place>1
+	if place<1 or (placed and (awards.get("competition")!="elimination" or place>1+awards.get("enemy_starts",[]).size())):
+		return {"result":"invalid_placement"}
 	if awards.get("competition")=="drift" and drift_points<int(awards.get("drift_goal",500)):
 		return {"result":"target_missed"}
 	if int(awards.get("race_heat",0))>0 and not police_cleared:
@@ -1135,7 +1138,7 @@ func record_authored_race(run_id: String,elapsed_seconds: float,awards: Dictiona
 	var reason: String=EventRules.lock_reason(awards,self,
 		event_key.get_slice("::",0)) if event_key.contains("::") else ""
 	if not reason.is_empty():return {"result":"locked","reason":reason}
-	var first_win:=completed_event_count(event_key)==0
+	var first_win:=not placed and completed_event_count(event_key)==0
 	var values: Array[int]=[]
 	for field in ["reward_cash","reward_player_xp","reward_car_xp"]:
 		var amount: Variant=awards.get(field,0)
@@ -1147,6 +1150,14 @@ func record_authored_race(run_id: String,elapsed_seconds: float,awards: Dictiona
 		var extra: Variant=awards.get(extra_field,0) if first_win else 0
 		var total:=int(amount)+int(extra)
 		values.append(total)
+	if placed:
+		# Use the same placement curves as the online grid. Larger solo
+		# grids share the fourth-place floor. No win, unlock or time record.
+		var scale:=OnlineRewards.payouts("street",mini(4,place),{
+			"multiplayer_reward_custom":true,"multiplayer_reward_cash":values[0],
+			"multiplayer_reward_player_xp":values[1],"multiplayer_reward_car_xp":values[2],
+			"multiplayer_reward_part_chance":100})
+		values.assign([int(scale.cash),int(scale.player_xp),int(scale.car_xp)])
 	var cash:=values[0]
 	if balance>MAX_FUNDS-cash:return {"result":"balance_overflow"}
 	var driver_xp:=values[1]
@@ -1163,21 +1174,22 @@ func record_authored_race(run_id: String,elapsed_seconds: float,awards: Dictiona
 	# A completed race builds driver recognition; underground author rewards
 	# remain the stronger configured reward and still require evading heat.
 	var street_rep:=maxi(DrivingContracts.RACE_REPUTATION,int(awards.get("underground_rep_reward",0)))
+	if placed:street_rep=0
 	underground_reputation=mini(100000,underground_reputation+street_rep)
 	balance+=cash
 	player_xp=mini(Progression.player_threshold(Progression.MAX_PLAYER_LEVEL),player_xp+driver_xp)
 	car_xp[active_id]=mini(Progression.car_threshold(Progression.MAX_CAR_LEVEL),previous_car_xp+vehicle_xp)
 	_claimed_races.append(run_id)
 	if _claimed_races.size()>50:_claimed_races.pop_front()
-	completed_events[event_key]=completed_event_count(event_key)+1
+	if not placed:completed_events[event_key]=completed_event_count(event_key)+1
 	# First wins and subsequent completed runs use the same bounded inventory
 	# and atomic payout contract; use actual authored mode, not race title.
 	var family := "circuit" if str(awards.get("mode",""))=="circuit" else "sprint"
 	var bonus:=.12 if first_win else 0.0
 	if elapsed_seconds>=120.0 and int(awards.get("laps",1))>1:bonus+=.08
-	var batch:=_event_draw(run_id,Loot.settings(awards,family,true),active_car_level(),family,family,bonus,"race",awards,event_key,roundi(elapsed_seconds*1000),active_id,true,drift_points)
+	var batch:=_event_draw(run_id,Loot.settings(awards,family,not placed,place,OnlineRewards.part_chance(mini(place,4)) if placed else -1),active_car_level(),family,family,bonus,"race",awards,event_key,0 if placed else roundi(elapsed_seconds*1000),active_id,not placed,drift_points)
 	var earned_part:Dictionary=batch.first
-	if not batch.get("stored",true) or not _save_finish("races",event_key,roundi(elapsed_seconds*1000.0)):
+	if not batch.get("stored",true) or not (save() if placed else _save_finish("races",event_key,roundi(elapsed_seconds*1000.0))):
 		_undo_draw(batch)
 		balance=previous_balance
 		player_xp=previous_player_xp
@@ -1212,13 +1224,15 @@ static func _valid_multiplayer_session_id(value: String) -> bool:
 
 func record_multiplayer_race(session_id: String, race_id: int, place: int,
 		elapsed_ms: int, kind: String, car_id: String,
-		race_settings: Dictionary = {},drift_points:int=0,world_key:String="online") -> Dictionary:
+		race_settings: Dictionary = {},drift_points:int=0,world_key:String="online",cut:bool=false) -> Dictionary:
 	if not Loot.valid(race_settings) or not _valid_multiplayer_session_id(session_id) or race_id < 1 or \
 			race_id > 1000000000 or elapsed_ms < 1200 or elapsed_ms > 7200000 or \
 			not owns(car_id) or Catalog.find_by_id(car_id).is_empty():
 		return {"result":"invalid"}
 	if race_settings.get("competition")=="drift" and drift_points<int(race_settings.get("drift_goal",500)):
 		return {"result":"target_missed"}
+	if cut and (race_settings.get("competition")!="elimination" or place<2 or elapsed_ms<1000*int(race_settings.get("cut_seconds",30))):
+		return {"result":"invalid_placement"}
 	var previous_race: int = int(multiplayer_claims.get(session_id,0))
 	if race_id <= previous_race:
 		return {"result":"already_claimed"}
@@ -1241,20 +1255,20 @@ func record_multiplayer_race(session_id: String, race_id: int, place: int,
 	var old_claims := multiplayer_claims.duplicate()
 	var prior_car_level := level_for_car(car_id)
 	var prior_rep := underground_reputation
-	underground_reputation = mini(100000,underground_reputation+DrivingContracts.RACE_REPUTATION)
+	if not cut:underground_reputation = mini(100000,underground_reputation+DrivingContracts.RACE_REPUTATION)
 	balance += int(payout.cash)
 	player_xp = mini(Progression.player_threshold(Progression.MAX_PLAYER_LEVEL),
 		player_xp + int(payout.player_xp))
 	car_xp[car_id] = mini(Progression.car_threshold(Progression.MAX_CAR_LEVEL),
 		prior_car_xp + int(payout.car_xp))
 	var key:="%s/%d/%s"%[session_id,race_id,car_id]
-	var chance:=OnlineRewards.part_chance(place,race_settings) if race_settings.get("multiplayer_reward_custom",false) else -1
+	var chance:=OnlineRewards.part_chance(place,race_settings) if cut or race_settings.get("multiplayer_reward_custom",false) else -1
 	var rule:=Loot.settings(race_settings,kind,place==1,place,chance)
-	var batch:=_event_draw(key,rule,level_for_car(car_id),kind,kind,.08 if place==1 else 0.0,"race",race_settings,"online/"+world_key+"/"+str(race_settings.get("id",kind)),elapsed_ms,car_id,true,drift_points,world_key)
+	var batch:=_event_draw(key,rule,level_for_car(car_id),kind,kind,.08 if place==1 else 0.0,"race",race_settings,"online/"+world_key+"/"+str(race_settings.get("id",kind)),0 if cut else elapsed_ms,car_id,not cut,drift_points,world_key)
 	var part:Dictionary=batch.first
 	var part_uid:=str(part.get("item_uid",""))
 	multiplayer_claims[session_id] = race_id
-	if not batch.get("stored",true) or not _save_finish("races"):
+	if not batch.get("stored",true) or not (save() if cut else _save_finish("races")):
 		_undo_draw(batch)
 		balance = prior_balance
 		player_xp = prior_player_xp

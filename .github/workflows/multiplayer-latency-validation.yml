@@ -289,3 +289,24 @@ jobs:
           grep -q 'FRIEND REAL REWARDS WORLD HOST: PASS' /tmp/prize-host.log
           grep -q 'FRIEND REAL REWARDS WORLD GUEST: PASS' /tmp/prize-guest.log
           ! grep -E 'SCRIPT ERROR:|ERROR: Failed to load script|Parse Error:|^FAIL ' /tmp/prize-host.log /tmp/prize-guest.log
+
+      - name: Drive the published elimination sprint and verify the spectator camera and rewards
+        run: |
+          set -euo pipefail
+          python3 tests/published_world_runtime_fixture.py --elimination
+          mkdir -p /tmp/sb-cut-host /tmp/sb-cut-guest
+          XDG_DATA_HOME=/tmp/sb-cut-host timeout --signal=SIGINT --kill-after=5s 115s ./Godot_v4.6.3-stable_linux.x86_64 --headless --path . --script res://tests/online_friend_rewards_world_probe.gd -- host --elimination >/tmp/prize-host.log 2>&1 &
+          host_pid=$!
+          sleep 2
+          XDG_DATA_HOME=/tmp/sb-cut-guest timeout --signal=SIGINT --kill-after=5s 115s ./Godot_v4.6.3-stable_linux.x86_64 --headless --path . --script res://tests/online_friend_rewards_world_probe.gd -- guest --elimination >/tmp/prize-guest.log 2>&1 &
+          guest_pid=$!
+          guest_code=0
+          host_code=0
+          wait "$guest_pid" || guest_code=$?
+          wait "$host_pid" || host_code=$?
+          cat /tmp/prize-host.log /tmp/prize-guest.log
+          test "$guest_code" -eq 0
+          test "$host_code" -eq 0
+          grep -q 'FRIEND REAL REWARDS WORLD HOST: PASS' /tmp/prize-host.log
+          grep -q 'FRIEND REAL REWARDS WORLD GUEST: PASS' /tmp/prize-guest.log
+          ! grep -E 'SCRIPT ERROR:|ERROR: Failed to load script|Parse Error:|^FAIL ' /tmp/prize-host.log /tmp/prize-guest.log

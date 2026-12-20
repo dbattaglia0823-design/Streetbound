@@ -26,6 +26,11 @@ func _initialize()->void:
 	for i in 120:meter.sample(54+i*.15,20,30,true,i==0,1.0/120)
 	check(meter.total==score and meter.chain==0,"stationary, off-route and collision suppression")
 	check(meter.order({1:2.0,2:3.0,3:1.0})==[2,1,3],"cut by progress")
+	var seam:=preload("res://scripts/world/competition.gd").new()
+	check(seam.course_station(995,1000,1,true)==0,"grid behind circuit seam cannot consume lap")
+	seam.previous_station=990
+	check(seam.course_station(991,1000,2,true)==991 and seam.course_station(2,1000,2,true)==1002,"lap gate before seam keeps forward scoring continuous")
+	check(seam.course_station(2,1000,1,true)==2,"no bonus lap without gate")
 	var grid:={1:{"status":"finished","score":800,"ms":12000,"car_id":"audi-rs3"},2:{"status":"finished","score":920,"ms":14000,"car_id":"audi-rs3"}}
 	var results:=preload("res://scripts/network/online_friend_race.gd").sorted_finishers(grid,true)
 	var rewards=preload("res://scripts/network/online_race_rewards.gd")
@@ -44,6 +49,29 @@ func _initialize()->void:
 	host.position=Vector2(200,0)
 	race_node._host_contest(.01)
 	check(race_node.entries[2].status=="dnf" and race_node.entries[1].status=="racing","host cuts trailing driver at deadline")
+	var podium:={1:{"status":"finished","ms":42000,"car_id":"audi-rs3"},2:{"status":"dnf","cut_place":2,"gate_cleared":true,"car_id":"audi-rs3","cut_ms":20000}}
+	var final_times:=[{"id":1,"ms":42000}]
+	check(rewards.confirmed_cut(podium,final_times,2,20).get("place")==2,"gated cut ranks after winner")
+	check(rewards.confirmed_cut(podium,[],2,20).is_empty() and rewards.confirmed_cut(podium,final_times,2,21).is_empty(),"no prize on abort or premature cut")
+	podium[2].gate_cleared=false
+	check(rewards.confirmed_cut(podium,final_times,2,20).is_empty(),"no idle payout")
+	podium[2].gate_cleared=true
+	podium[3]=podium[2].duplicate()
+	check(rewards.confirmed_cut(podium,final_times,2,20).is_empty(),"reject duplicate cut placements")
+	podium[3]={"status":"dnf","reason":"Connection lost"}
+	check(rewards.confirmed_cut(podium,final_times,3,20).is_empty(),"disconnect never pays")
+	var places:=Wallet.new(false)
+	var before:=places.balance
+	var heat:={"competition":"elimination","cut_seconds":20,"reward_cash":1800,"first_win_reward_cash":700,"reward_player_xp":780,"enemy_starts":[{}],"id":"race-knockout"}
+	places.select_series("Street Cup")
+	var silver:=places.record_authored_race("solo-cut-11",20,heat,"map::race-knockout",false,0,2)
+	check(silver.get("cash")==1100 and places.balance==before+1100 and places.player_xp==490 and places.tour.victories==0 and places.completed_events.is_empty() and places.tour.times.is_empty() and places.workshop.races==0,"solo placement without completion, first win, record or title")
+	check(places.record_authored_race("solo-cut-11",20,heat,"map::race-knockout",false,0,2).result=="invalid_or_duplicate","duplicate solo placement blocked")
+	var ticket:="d".repeat(48)
+	var placed:=places.record_multiplayer_race(ticket,1,2,20000,"street",places.active_id,heat,0,"map",true)
+	check(placed.get("cash")==1210 and places.tour.victories==0 and places.workshop.races==0 and places.tour.times.is_empty(),"online placement uses local second-place curve, no false PB")
+	check(places.record_multiplayer_race(ticket,1,2,20000,"street",places.active_id,heat,0,"map",true).result=="already_claimed","repeated placement packet cannot pay twice")
+	check(places.record_authored_race("solo-win-12",40,heat,"map::race-knockout").get("cash")==2500,"first-win bonus remains available")
 	var nav:=preload("res://scripts/world/race_navigation.gd").new()
 	nav.setup(PackedVector2Array([Vector2.ZERO,Vector2(100,0)]))
 	race_node.street_navigation=nav

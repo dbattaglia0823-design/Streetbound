@@ -119,3 +119,25 @@ static func confirmed_finisher(entries: Dictionary, results: Array,
 	if mine.is_empty() or str(mine.get("car_id","")).is_empty():
 		return {}
 	return mine
+
+## A timed cut is separate from a finish. Only a validated grid with a
+## real winner can settle. Disconnects and withdrawals have no cut metadata.
+static func confirmed_cut(entries:Dictionary,results:Array,peer:int,interval:int)->Dictionary:
+	if interval<10 or interval>300 or results.is_empty() or not results[0] is Dictionary:return {}
+	if confirmed_finisher(entries,results,int(results[0].get("id",0))).is_empty():return {}
+	var occupied:Dictionary={}
+	var mine:Dictionary={}
+	for id in entries:
+		var row:Dictionary=entries[id]
+		var rank:Variant=row.get("cut_place",0)
+		if not rank is int:return {}
+		if rank==0:continue
+		var ms:Variant=row.get("cut_ms")
+		if row.status!="dnf" or rank<=results.size() or rank>entries.size() or occupied.has(rank):return {}
+		if not ms is int or ms<interval*1000 or ms>7200000:return {}
+		for past in occupied:
+			if (rank>past and ms>=occupied[past]) or (rank<past and ms<=occupied[past]):return {}
+		occupied[rank]=ms
+		if id==peer and row.get("gate_cleared")==true and not str(row.get("car_id","")).is_empty():
+			mine={"place":rank,"ms":ms,"car_id":str(row.car_id),"cut":true}
+	return mine

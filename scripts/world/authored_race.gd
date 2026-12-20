@@ -19,6 +19,7 @@ const Competition=preload("res://scripts/world/competition.gd")
 var drift:=Competition.new()
 var next_cut:=0.0
 var elimination_line:=""
+var cut_place:=1
 var definition: Dictionary={}
 var world: Node2D
 var player: VehicleController2D
@@ -133,6 +134,7 @@ func start_race() -> bool:
 	drift=Competition.new()
 	next_cut=float(definition.get("cut_seconds",30))
 	elimination_line=""
+	cut_place=1
 	state="countdown";countdown=3;elapsed=0;next_checkpoint=1;lap=1;result="";_gate_armed=true
 	_previous_m=player.global_position/PPM;player.add_to_group("race_participant");_refresh();return true
 
@@ -256,7 +258,7 @@ func _reward_summary() -> String:
 func _award_finish() -> String:
 	if not is_instance_valid(economy):return "REWARDS UNAVAILABLE"
 	var awarded: Dictionary=economy.record_authored_race(_run_id,elapsed,definition,
-		EventRules.event_key(world_id,str(definition.id)),int(definition.get("race_heat",0))==0 or (is_instance_valid(police) and int(police.get("wanted_level"))==0 and float(police.get("bust_timer"))<=0.0),floori(drift.total))
+		EventRules.event_key(world_id,str(definition.id)),int(definition.get("race_heat",0))==0 or (is_instance_valid(police) and int(police.get("wanted_level"))==0 and float(police.get("bust_timer"))<=0.0),floori(drift.total),cut_place)
 	if str(awarded.get("result",""))!="completed":
 		return "REWARDS NOT SAVED: "+str(awarded.get("result","unknown"))
 	var prefix: String="FIRST WIN  " if bool(awarded.get("first_win",false)) else "REWARDS  "
@@ -278,7 +280,9 @@ func _complete_course() -> void:
 	if definition.get("competition","")=="drift" and drift.total<definition.get("drift_goal",500):
 		_finish("DRIFT   %d / %d   TARGET MISSED"%[floori(drift.total),definition.get("drift_goal",500)])
 		return
-	if int(definition.get("race_heat",0))>0 and _won_course() and is_instance_valid(police) and int(police.get("wanted_level"))>0:
+	if cut_place==1 and definition.get("competition")=="elimination":
+		cut_place=1+rival_progress.filter(func(row:Dictionary):return row.finished>=0 and row.finished<=elapsed).size()
+	if int(definition.get("race_heat",0))>0 and (definition.get("competition")=="elimination" or _won_course()) and is_instance_valid(police) and int(police.get("wanted_level"))>0:
 		awaiting_escape=true
 		escape_remaining=float(definition.get("escape_time_limit",90))
 		_clear_rivals()
@@ -287,6 +291,7 @@ func _complete_course() -> void:
 	_finish(_finish_message())
 
 func _finish_message() -> String:
+	if cut_place>1:return "ELIMINATION   /   P%d   /   %.2fs\n%s"%[cut_place,elapsed,_award_finish()]
 	if definition.get("competition","")=="drift":return "DRIFT   %d POINTS   /   %.2fs\n%s"%[floori(drift.total),elapsed,_award_finish()]
 	if rivals.is_empty():
 		return "%s / %.2f SECONDS\nTIME TRIAL COMPLETE / %s"%[race_title,elapsed,_award_finish()]
@@ -447,22 +452,25 @@ func _eliminate()->bool:
 	for i in rival_progress.size():
 		var row:Dictionary=rival_progress[i]
 		if row.get("out",false):continue
-		if row.finished>=0:
-			_finish("ELIMINATION   /   RIVAL FINISHED FIRST")
-			return false
+		if row.finished>=0:continue
 		progress[i+1]=_rank_at(rivals[i],row.next,row.lap)
 	var order:=Competition.order(progress)
+	var finished:=rival_progress.filter(func(row:Dictionary):return row.finished>=0).size()
 	if order.size()==1:
-		elimination_line="LAST CAR   /   Finish the course"
+		elimination_line="P%d   /   Finish the course"%(1+finished)
 		return true
 	var last:=int(order.back())
-	elimination_line="P%d / %d   ·   Cut in %ds"%[order.find(0)+1,order.size(),ceili(next_cut-elapsed)]
+	elimination_line="P%d / %d   ·   Cut in %ds"%[finished+order.find(0)+1,finished+order.size(),ceili(next_cut-elapsed)]
 	for i in rival_drivers.size():
 		if is_instance_valid(rival_drivers[i]):rival_drivers[i].set("cut_pressure",i+1==last and next_cut-elapsed<6)
 	if elapsed<next_cut:return true
 	next_cut+=float(definition.get("cut_seconds",30))
 	if last==0:
-		_finish("ELIMINATED   /   P%d"%order.size())
+		if lap==1 and next_checkpoint==1:
+			_finish("ELIMINATED   /   P%d   /   NO CHECKPOINT CLEARED"%(finished+order.size()))
+		else:
+			cut_place=finished+order.size()
+			_complete_course()
 		return false
 	rival_progress[last-1].out=true
 	rival_drivers[last-1].call("stop")

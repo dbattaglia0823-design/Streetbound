@@ -36,6 +36,7 @@ func _run() -> void:
 		quit(1)
 		return
 	var role: String = str(argv[0])
+	var drive:bool="--elimination" in argv
 	var session: Node = root.get_node_or_null("OnlineSession")
 	if role=="host":
 		check("host_opens_v10_published_world",session.host_session("Prize Host",PORT))
@@ -119,14 +120,21 @@ func _run() -> void:
 					check("no_rewards_paid_before_race_results",
 						economy.balance==prior_cash and
 						economy.player_xp==prior_driver_xp)
-					# Valid result records are normally filled exclusively
-					# by host physics. Inject here to isolate network payout.
-					await create_timer(1.0).timeout
-					race.entries[1]["status"]="finished"
-					race.entries[1]["ms"]=32000
-					race.entries[guest_id]["status"]="finished"
-					race.entries[guest_id]["ms"]=38000
-					race._host_check_done()
+					if drive:
+						Input.action_press("throttle")
+						var arrived:=await _poll(func()->bool:return race.state=="results")
+						Input.action_release("throttle")
+						print("ELIMINATION GRID ",JSON.stringify(race._public_entries()))
+						check("host_crosses_all_gates_after_physical_cut",arrived and race.entries.get(1,{}).get("status")=="finished" and race.entries.get(guest_id,{}).get("cut_place")==2)
+					else:
+						# Valid result records are normally filled exclusively
+						# by host physics. Inject here to isolate network payout.
+						await create_timer(1.0).timeout
+						race.entries[1]["status"]="finished"
+						race.entries[1]["ms"]=32000
+						race.entries[guest_id]["status"]="finished"
+						race.entries[guest_id]["ms"]=38000
+						race._host_check_done()
 					check("host_settles_authoritative_final_result",race.state=="results")
 					var credited: bool = await _poll(func()->bool:
 						return economy.balance>prior_cash and \
@@ -161,6 +169,23 @@ func _run() -> void:
 				return race.state=="countdown")
 			check("guest_receives_staging_and_shared_countdown",staged)
 			if staged:
+				if drive:
+					check("guest_reaches_green",await _poll(func()->bool:return race.state=="running"))
+					Input.action_press("throttle",.45)
+					var cut:=await _poll(func()->bool:return race.entries.get(session.own_id(),{}).get("cut_place")==2 or race.state=="results")
+					Input.action_release("throttle")
+					var entry:Dictionary=race.entries.get(session.own_id(),{})
+					check("guest_receives_real_qualified_cut",cut and entry.get("gate_cleared",false) and int(entry.get("cut_ms",0))>=10000)
+					check("no_prize_before_winner",economy.balance==prior_cash)
+					Input.action_press("brake")
+					var stopped:=await _poll(func()->bool:return race._can_watch() or race.state=="results")
+					Input.action_release("brake")
+					check("guest_can_watch_before_finish",stopped and race.state=="running")
+					if stopped and race.state=="running":
+						race._cycle_view()
+						check("watch_camera_uses_host",race.watching==1 and race.view_camera._watching==network.peer_cars[1])
+						race._cycle_view()
+						check("watch_camera_restored",race.watching==0 and race.view_camera==null)
 				var results: bool = await _poll(func()->bool:
 					return race.state=="results")
 				check("guest_receives_host_only_settled_results",results)
@@ -181,6 +206,7 @@ func _run() -> void:
 					check("guest_cannot_collect_duplicate_result",
 						economy.balance==now_cash)
 					var persisted: VehicleOwnership = Ownership.new()
+					if drive:check("cut_is_not_a_course_record",persisted.tour.times.is_empty() and persisted.tour.victories==0 and persisted.workshop.races==0)
 					check("guest_career_save_reloads_after_network_payout",
 						persisted.balance==economy.balance and
 						persisted.player_xp==economy.player_xp)
@@ -188,6 +214,10 @@ func _run() -> void:
 	if role=="host" and FileAccess.file_exists(INVITE_FILE):
 		DirAccess.remove_absolute(ProjectSettings.globalize_path(INVITE_FILE))
 	paused=false
+	game.queue_free()
+	await process_frame
+	await process_frame
+	await create_timer(.2).timeout
 	print("FRIEND REAL REWARDS WORLD %s: %s" % [role.to_upper(),
 		"PASS" if failures.is_empty() else "FAIL "+str(failures)])
 	quit(0 if failures.is_empty() else 1)

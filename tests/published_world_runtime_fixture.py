@@ -21,6 +21,12 @@ doc["races"][0].update({
     "multiplayer_reward_car_xp":1300,
     "multiplayer_reward_part_chance":100,
 })
+if "--elimination" in sys.argv:
+    doc["races"][0].update(
+        competition="elimination", cut_seconds=10,
+        points=[dict(x=x,y=500) for x in (160,320,530,750,980)],
+        player_start=dict(x=160,y=500,rotation=90),
+        enemy_starts=[dict(x=148,y=500,rotation=90)])
 src=runtime/"published-ci.world.json"
 src.write_text(json.dumps(doc,indent=2),encoding="utf-8")
 info=publish(src,ROOT,runtime/"publication-backups")
