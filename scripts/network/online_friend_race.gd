@@ -1295,7 +1295,10 @@ func _refresh_ui() -> void:
 			var mine:Dictionary=entries.get(me,{})
 			if watching!=0:status_label.text+="\nWatching "+str(entries.get(watching,{}).get("name","rival"))+"   /   Throttle to return"
 			if _contest()=="drift":
-				status_label.text+="\n%s   /   Target %d"%[mine.get("combo",""),active_reward_settings.get("drift_goal",500)]
+				var wallet:=online_world.get_parent().get("vehicle_ownership") as VehicleOwnership
+				var key:="online/%s/%s@%s"%[session.world_identity.get("id","unknown"),active_reward_settings.get("id",event_kind),mine.get("car_id","")]
+				var best:=int(wallet.tour.drift.get(key,0)) if is_instance_valid(wallet) else 0
+				status_label.text+="\n%s   /   Target %d   /   PB %d"%[mine.get("combo",""),active_reward_settings.get("drift_goal",500),best]
 			elif _contest()=="elimination":
 				status_label.text+="\n"+(str(mine.get("reason","Spectating")) if mine.get("status","")!="racing" else str(mine.get("combo",""))+("   /   Cut in %ds"%ceili((next_cut_ms-Time.get_ticks_msec())*.001) if next_cut_ms>0 else "   /   Finish the course"))
 		"results":

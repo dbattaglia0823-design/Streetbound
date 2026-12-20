@@ -800,6 +800,9 @@ func _corner_joints(curve: PackedVector2Array,center: Vector2,width: float) -> v
 		station+=dist
 	DetailBatch.draw(self,lines,PackedColorArray([Color(.31,.32,.28,.49)]),1.65)
 
+static func painted_urban_edge(road:Dictionary)->bool:
+	return road.get("kind","") in ["arterial","local"] and bool(road.get("markings",true)) and Walkways.width_px(road)>0.0
+
 ## Interpolate authored widths by distance along the outside of the fillet.
 ## Mixed corners fade to zero before the start of a loose shoulder.
 static func taper_geometry(curve:PackedVector2Array,a:float,b:float)->Dictionary:
@@ -1056,6 +1059,14 @@ func _draw() -> void:
 			var lip:=Walkways.offset(path,1.5)
 			if not miniature_detail:draw_polyline(lip,Color(.045,.055,.06,.36),11.0,true)
 			draw_polyline(lip,Color("c8c5b9"),4.0,true)
+			# A clipped city road has its white edge 7 px inside the lip.
+			# Continue it around the solid corner only, never across a mouth.
+			if j.approaches.size()!=j.curbs.size() or bool(j.get("continuous_bend",false)):continue
+			var incoming:Dictionary=approach_roads.get(int(j.approaches[index].road),{})
+			var outgoing:Dictionary=approach_roads.get(int(j.approaches[(index+1)%j.approaches.size()].road),{})
+			if not painted_urban_edge(incoming) or not painted_urban_edge(outgoing):continue
+			var stripe_width:=3.0 if incoming.kind=="arterial" and outgoing.kind=="arterial" else 2.4
+			draw_polyline(Walkways.offset(path,-7.0),PAINT_WHITE,stripe_width,true)
 		JunctionFurniture.draw_junction(self,j,origin_m,PPM,world.data.roads)
 		for arm in j.approaches:
 			if str(arm.get("control","")) not in ["stop","yield"]:continue

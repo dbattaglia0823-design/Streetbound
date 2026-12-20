@@ -15,6 +15,8 @@ func v(p: Array) -> Vector2:
 
 func run() -> void:
 	var roads=preload("res://scripts/world/coast_roads.gd")
+	var city:={"kind":"local","surface":"ASPHALT"}
+	check("only connect painted urban edges",roads.painted_urban_edge(city) and not roads.painted_urban_edge(city.merged({"markings":false})) and not roads.painted_urban_edge(city.merged({"sidewalk_width_m":0.0})) and not roads.painted_urban_edge({"kind":"local","surface":"DIRT"}) and not roads.painted_urban_edge({"kind":"alley"}))
 	var turn:=PackedVector2Array([Vector2.ZERO,Vector2(44,0),Vector2(44,0),Vector2(65,12),Vector2(88,64)])
 	for pair in [[70.0,0.0],[0.0,62.0],[52.0,87.0]]:
 		var ribbon:Dictionary=roads.taper_geometry(turn,pair[0],pair[1])
