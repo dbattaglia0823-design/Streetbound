@@ -4,7 +4,12 @@ import json,shutil,subprocess,sys,tempfile
 from pathlib import Path
 ROOT=Path(__file__).resolve().parents[1]
 sys.path.insert(0,str(ROOT/'tools'))
-import map_editor_server as server
+# The bake redirects module globals into a temporary world. Keep the live
+# server module usable by subsequent tests in the same Python process.
+import importlib.util
+spec=importlib.util.spec_from_file_location('basic_editor_server',ROOT/'tools/map_editor_server.py')
+server=importlib.util.module_from_spec(spec)
+spec.loader.exec_module(server)
 from road_widths import ROAD_WIDTH_SCALE
 doc=json.loads((ROOT/'.runtime/basic-editor-test/source.json').read_text())
 house=next(p for p in doc['props'] if p.get('sourceAppearance') and p.get('scaleX')==.9)
