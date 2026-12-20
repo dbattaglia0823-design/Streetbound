@@ -1,5 +1,11 @@
 # Streetbound — current development handoff
 
+## Overdrive follow-up • 2026-12-20
+
+[Driving and validation](OVERDRIVE.md) · [Review](Streetbound_Overdrive_Review.html) · [Code](https://github.com/dbattaglia0823-design/Streetbound/commit/0cfdb1c7b55ae46cd3182d760223ff84b4260a3a)
+
+Protocol 22 adds host-issued timed placements and live drift updates. The isolated published 820 m sprint ran through actual host and guest vehicle physics, a timed cut, spectator switching, finish, saved prizes and replay rejection on macOS. Use tests/published_world_runtime_fixture.py --elimination **only in a disposable test checkout**. Normal fixtures and the published Testing Map are unchanged. Regenerate the 512 and 128 px caches before export. Both preview sweeps produced the same digest. At 0cfdb1c7 the paired Linux software renderer trace showed 3,705 → 833 ms peak warmup and unchanged 8.71 FPS wet throughput. Corner edge stripes and the online drift PB label follow this trace. Recheck sustained wet frames on the RTX 4080, and play full drift runs and disconnections on a real network. Skyline queue ownership and art decisions below are unchanged.
+
 ## Skyline • Fleet and scenery • 2026-12-19
 
 [Production queue](../art-source/skyline/queue.csv) · [Build and review](SKYLINE.md) · [Evidence](../art-source/skyline/review.json)
