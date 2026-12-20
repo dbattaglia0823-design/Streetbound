@@ -171,6 +171,22 @@ def build(out,key,fn):
                 light.data.size_y=6.38
                 light.data.energy*=1.19
         scene.view_settings.look='AgX - High Contrast'
+    if scene.get('coachwork_lighting'):
+        # Place long reflections down the outer edges. Leave the central
+        # roof, rear glass and scoop free of a transverse softbox glare.
+        for light in scene.objects:
+            if light.type=='LIGHT':light.data.energy*=.41
+        for side in (-1,1):
+            bpy.ops.object.light_add(type='AREA',location=(side*4.2,.45,7.3))
+            lamp=bpy.context.object
+            lamp.name='Longitudinal reflector'
+            lamp.rotation_euler=(Vector((0,0,1))-lamp.location).to_track_quat('-Z','X').to_euler()
+            lamp.data.shape='RECTANGLE'
+            lamp.data.size=.94
+            lamp.data.size_y=6.08
+            lamp.data.energy=604 if side==-1 else 465
+            lamp.data.color=(1,.961,.912) if side==-1 else (.831,.904,1)
+        scene.world.color=(.286,.291,.312)
     scene['catalog_id']=key
     scene['coordinate_frame']='metres +Y forward Z up'
     scene.cycles.samples=20
