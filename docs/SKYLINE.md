@@ -32,6 +32,8 @@ python3 art-source/skyline/rebuild.py planting hedges haul
 
 Use Blender 4.x and set BLENDER if the executable is outside PATH and the usual macOS application folder. Every run creates a fresh directory. The `parts` group includes the four black-market slots. The `yard` group uses the freight kit and renders eight paint finishes from one container scene. `fleet` builds the current catalog-specific vehicles, including the two commercial bodies. `coach` remains available for historical comparisons. The earlier five recipes remain available in the environment pipeline below. Blender meshes, curves, cutters, materials, sockets, camera and lights remain editable. Runtime uses transparent 2D WebPs. The build scripts cannot overwrite the game.
 
+For the rally, service, WRX, hedges and haul batch, run **Skyline fleet review** manually with subject `current` and `keep_sources` enabled. Download the five artifacts within one day. Each contains editable Blender scenes. Use the overhead exports and paired Godot captures from the same revision for review. Regular pushes retain no source artifacts.
+
 ### Vehicle production and review
 
 [The fleet studio](../.github/workflows/skyline-fleet.yml) builds independent groups in disposable checkouts. Use the manual subject menu to rebuild one group. Keep the automatic list focused on the current working batch. Direct Blender builds can target a single vehicle or a list of IDs.
@@ -59,6 +61,10 @@ The offline viewer accepts extra media named `ID-stock.webp`, `ID-upright.webp`,
 - Ten existing UI slots cover six loot categories and four black-market groups. A wheel can include a tire, brake disc and caliper in one editable scene. A rolled finish or rarity frame does not create another part. New mechanical categories need an actual inventory or world binding before entering the production queue.
 
 ## In the editor
+
+The native palette, native inspector and browser editor use the reviewed versions of 17 project paths, including the eight container finishes. The browser now lists solid decorative vehicles alongside noncolliding artwork. Saved maps keep their original IDs, asset paths, sizes and collision fields. Preview filenames do not belong in a map. Start Godot with `-- --skyline-original` to compare legacy art.
+
+After adding a reviewed route, stage its WebP and import metadata, run `python3 art-source/skyline/master.py --write` and review both `previews.json` and `queue.csv`. Check the browser with and without a catalog, run `tests/editor_asset_transform_test.gd` with both routes, and compare the two sets of rig and placement records.
 
 Open the [visual catalog](SKYLINE_CATALOG.md) to compare overhead sprites and find their exact Map Builder names. Skyline adds 12 buildings and 11 props. The three earlier buildings are Harbor Flats, Terrace Hotel and Vector Service. The latest block adds Alder Court, Hawthorn House, Kiln House, Arcade Books, Saffron Kitchen, Fern Florist, Verdigris Studio, Lumen Cinema and Union Market. Search for Reefline Trailer and Quayside Box under industrial props. Twin Dispenser appears under gas stations and has no refuelling logic.
 

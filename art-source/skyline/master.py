@@ -366,6 +366,22 @@ def queue(data):
     w.writerows(data['assets'])
     return f.getvalue()
 
+def editor_previews(data):
+    """Only publish routes whose original and replacement hashes passed review."""
+    out={}
+    for a in data['assets']:
+        if not a['validated'] or not a['path'].startswith(('assets/Map Building Assets/','assets/Vehicles/')):
+            continue
+        receipt=a['receipt']
+        if receipt['key']=='laurel':continue  # Location-specific facade override.
+        relative=a['path'].removeprefix('assets/')
+        out[relative]=receipt['key']
+        for finish in receipt.get('finishes',{}):
+            paint=finish.removeprefix('iso-').capitalize()
+            out[relative.replace('Blue Shipping Container',paint+' Shipping Container')]=finish
+    return json.dumps(out,sort_keys=True,indent=2)+'\n'
+
+
 if __name__=='__main__':
     cli=argparse.ArgumentParser()
     cli.add_argument('--write',action='store_true')
@@ -375,7 +391,12 @@ if __name__=='__main__':
     args=cli.parse_args()
     data=master()
     csvpath=HERE/'queue.csv'
-    if args.write:csvpath.write_text(queue(data),encoding='utf8')
+    previews=HERE/'previews.json'
+    if args.write:
+        csvpath.write_text(queue(data),encoding='utf8')
+        previews.write_text(editor_previews(data),encoding='utf8')
+    if args.check and previews.read_text(encoding='utf8')!=editor_previews(data):
+        raise SystemExit('Stale editor previews. Inspect master before refreshing.')
     if args.check and (csvpath.read_text(encoding='utf8')!=queue(data) or data['unresolved']):
         raise SystemExit('Unresolved paths or stale queue. Inspect master before refreshing.')
     args.out.parent.mkdir(exist_ok=True,parents=True)

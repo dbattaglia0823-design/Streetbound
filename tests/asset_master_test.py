@@ -5,7 +5,9 @@ from PIL import Image
 
 ROOT=Path(__file__).resolve().parents[1]
 sys.path.insert(0,str(ROOT/'art-source/skyline'))
-from master import master,queue,metrics,HERE,read,tracked,EXTENSIONS
+sys.path.insert(0,str(ROOT/'tools'))
+from project_asset_catalog import catalog
+from master import master,editor_previews,queue,metrics,HERE,read,tracked,EXTENSIONS
 
 class Inventory(unittest.TestCase):
     @classmethod
@@ -21,6 +23,15 @@ class Inventory(unittest.TestCase):
         self.assertEqual(len(self.data['builtins']),8)
         self.assertEqual(len(self.data['builtins']['game-tree']),2)
         self.assertEqual((HERE/'queue.csv').read_text(),queue(self.data))
+
+    def test_previews(self):
+        self.assertEqual((HERE/'previews.json').read_text(),editor_previews(self.data))
+        previews=read(HERE/'previews.json')
+        self.assertEqual({a['path']:a['preview'] for a in catalog() if 'preview' in a},previews)
+        self.assertEqual(len([v for v in previews.values() if v.startswith('iso-')]),8)
+        for relative,key in previews.items():
+            self.assertTrue((ROOT/'assets'/relative).is_file())
+            self.assertTrue((ROOT/'assets/Skyline'/(key+'.webp')).is_file())
 
     def test_vehicles(self):
         ids=[]

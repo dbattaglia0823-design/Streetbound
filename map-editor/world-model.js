@@ -180,7 +180,7 @@ function validEntity(item,type,w,h){
     }
     if(entity.type==='decorative_vehicle'&&!projectAssetId(entity.assetId))throw new TypeError('Decorative vehicle requires individual vehicle artwork');
     if(projectAssetId(entity.assetId)){
-      const art=projectArtwork({...entity,assetPath:item.assetPath,assetSize:item.assetSize,assetRegion:item.assetRegion});
+      const art=projectArtwork({...entity,assetPath:item.assetPath,assetCollision:item.assetCollision,assetSize:item.assetSize,assetRegion:item.assetRegion});
       if(!art)throw new TypeError('Missing or invalid project building artwork');
       entity.assetPath=art.path;entity.assetSize=[...art.size];
       entity.assetCollision=art.collision;

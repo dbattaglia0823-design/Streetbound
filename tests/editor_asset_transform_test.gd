@@ -136,6 +136,17 @@ func run() -> void:
 		var car_id: String=e.authoring.add_project_prop(str(vehicle_entry.path),"decorative_vehicle",at+Vector2(3,0),Vector2(size_m[0],size_m[1]),str(vehicle_entry.project_id),[],"none",str(vehicle_entry.name))
 		check("individual_police_car_places_as_solid_scenery",not car_id.is_empty() and str(e.authoring.prop_at_id(car_id).get("assetCollision",""))=="solid" and is_equal_approx(float(e.authoring.prop_at_id(car_id).scale),1.0))
 		check("vehicle_project_texture_is_available",preload("res://scripts/world/coast_art.gd").project_sprite(str(vehicle_entry.path))!=null)
+	# Browser and inspector show reviewed art. Bounds still use the original image.
+	const Art=preload("res://scripts/world/coast_art.gd")
+	const Skyline=preload("res://scripts/visual/skyline_assets.gd")
+	for entry in e.asset_entries:
+		var relative:=str(entry.get("path",""))
+		var key:=str(Skyline.FLEET.get(relative,Skyline.yard_key(relative)))
+		if key.is_empty():continue
+		var legacy:=Art.project_sprite(relative)
+		var thumbnail:=Art.editor_preview(relative,legacy)
+		check("reviewed_preview_"+key,legacy!=null and thumbnail!=null and (thumbnail!=legacy)==Skyline.active(key))
+		check("original_footprint_"+key,Art.project_sprite(relative)==legacy and Art.editor_preview(relative,legacy,[0,0,8,8])==legacy)
 	var a_id: String=e.authoring.add_prop("house",at+Vector2(10,10))
 	var b_id: String=e.authoring.add_prop("shop",at+Vector2(35,10))
 	var group: Array[String]=[a_id,b_id]

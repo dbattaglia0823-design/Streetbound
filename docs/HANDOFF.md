@@ -1,5 +1,11 @@
 # Streetbound — current development handoff
 
+## Skyline • Rally and roadside review • 2026-12-20
+
+[Blender and paired Godot review](https://github.com/dbattaglia0823-design/Streetbound/actions/runs/50629966978) · [Queue](../art-source/skyline/queue.csv) · [Editor and source workflow](SKYLINE.md)
+
+The taxi, semi-trailer and flowering Bush4 now use reviewed renders. Their original dimensions and collision records matched in both Godot runs. The native and web palettes share 17 reviewed artwork paths. The master scan counts 27 of 444 suitable identities as validated (6.08%), 417 remaining, 58 needing improvement and no unresolved references. The five revised playable cars stay on original art. Next, separate the Audi wing in wet light, taper the Baja cab, restore BRZ glass curvature and refine both WRX shoulders. Recheck at driving scale before any default switch.
+
 ## Overdrive follow-up • 2026-12-20
 
 [Driving and validation](OVERDRIVE.md) · [Review](Streetbound_Overdrive_Review.html) · [Code](https://github.com/dbattaglia0823-design/Streetbound/commit/0cfdb1c7b55ae46cd3182d760223ff84b4260a3a)

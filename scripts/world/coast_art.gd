@@ -167,6 +167,21 @@ static func finish_prefetch() -> void:
   ResourceLoader.load_threaded_get(path)
   loading.erase(path)
 
+## Draw-only previews. Selection, transforms and collision always use project_sprite.
+static func editor_preview(relative:String, fallback:Texture2D, region:Array=[]) -> Texture2D:
+ if not region.is_empty():return fallback
+ const Skyline=preload("res://scripts/visual/skyline_assets.gd")
+ var yard:=Skyline.yard_key(relative)
+ var replacement:Texture2D=Skyline.vehicle(relative) if yard.is_empty() else Skyline.drawable(yard)
+ if replacement==null:return fallback
+ if relative.begins_with("Vehicles/") and not relative.begins_with("Vehicles/Traffic Vehicles/"):
+  # Playable renders, like their originals, face down. Display them nose up.
+  var cache_key:="preview/"+relative
+  if not _vehicle_thumbnails.has(cache_key):
+   _vehicle_thumbnails[cache_key]=_vehicle_image(relative,replacement,128)
+  return _vehicle_thumbnails[cache_key]
+ return replacement
+
 static func project_sprite(relative: String, region: Array = []) -> Texture2D:
  if not region.is_empty():return null
  var path:=standalone_path(relative)

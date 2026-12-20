@@ -647,9 +647,9 @@ func _filter_assets() -> void:
 		tile.offset_bottom = -5
 		var photo := TextureRect.new()
 		if vehicle_asset:
-			photo.texture=Art.cached_vehicle_thumbnail(str(entry.path))
+			photo.texture=Art.editor_preview(str(entry.path),Art.cached_vehicle_thumbnail(str(entry.path)))
 			if photo.texture==null:_load_asset_thumbnail.call_deferred(photo.get_instance_id(),str(entry.path),asset_search_revision)
-		else:photo.texture=entry.texture
+		else:photo.texture=Art.editor_preview(str(entry.get("path","")),entry.texture,entry.get("region",[]))
 		photo.custom_minimum_size = Vector2(86,68)
 		photo.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 		photo.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
@@ -4370,7 +4370,9 @@ func _update_source_details() -> void:
 		else:
 			details.text=("SIDEWALK  /  %s\n%d path points · %.1fm wide\nSelect / Edit: drag point handles to branch or reshape.\nAlt-drag a handle to detach."%[source_id,prop.sidewalkPoints.size(),float(prop.sidewalkWidth)]) if str(prop.get("type",""))=="sidewalk" else "SCENERY  /  %s\n%s\nX %.1fm · Y %.1fm\nRotation %.0f° · Scale %.2f"%[
 			source_id,str(prop.name),float(prop.x),float(prop.y),float(prop.get("rotation",0)),float(prop.get("scale",1))]
-		selected_preview.texture=gizmos._prop_texture(prop)
+		var source: Dictionary=prop.get("sourceAppearance",{})
+		var preview_path:=str(prop.get("assetPath",source.get("facade_path",source.get("asset_path",""))))
+		selected_preview.texture=Art.editor_preview(preview_path,gizmos._prop_texture(prop),prop.get("assetRegion",source.get("asset_region",[])))
 		selected_preview.visible=selected_preview.texture!=null
 		return
 	var race: Dictionary=authoring.race_at_id(source_id)
@@ -4608,7 +4610,9 @@ func _update_selection(what: Dictionary, measured: Dictionary = {}) -> void:
 		var prop: Dictionary = world.data.props[index]
 		var asset := str(prop.get("asset_path",prop.get("asset_id","builtin")))
 		if prop.has("asset_path"):
-			selected_preview.texture = Art.project_sprite(str(prop.get("facade_path",prop.asset_path)),prop.get("asset_region",[]))
+			var preview_path:=str(prop.get("facade_path",prop.asset_path))
+			var region:Array=prop.get("asset_region",[])
+			selected_preview.texture = Art.editor_preview(preview_path,Art.project_sprite(preview_path,region),region)
 			selected_preview.visible = selected_preview.texture != null
 		elif prop.has("asset_id"):
 			for item in asset_entries:

@@ -2,7 +2,7 @@
 
 Legacy assets/Buildings paths remain valid. New artwork lives under
 assets/Map Building Assets/<category>/ and may use sidecar *.asset.json metadata.
-Individual assets/Vehicles artwork is exposed only as non-colliding scenery.
+Individual assets/Vehicles artwork is exposed as solid decorative scenery.
 Sprite sheets are not supported. Paths are never accepted outside these roots.
 """
 import hashlib
@@ -170,6 +170,8 @@ def _entry(relative, width, height, mtime, meta, label=None, region=None):
 
 def catalog(root=ROOT):
     result = []
+    preview_file = root / 'art-source/skyline/previews.json'
+    previews = json.loads(preview_file.read_text(encoding='utf8')) if preview_file.is_file() else {}
     for base in (LEGACY, LIBRARY, VEHICLES):
         folder = root / 'assets' / base
         if not folder.exists():
@@ -184,8 +186,14 @@ def catalog(root=ROOT):
                 if not (0 < width <= 16384 and 0 < height <= 16384):
                     continue
                 meta = _read_meta(path.with_suffix('.asset.json'))
-                result.append(_entry(relative, width, height,
-                                     path.stat().st_mtime_ns, meta))
+                item = _entry(relative, width, height, path.stat().st_mtime_ns, meta)
+                key = previews.get(relative, '')
+                if re.fullmatch(r'[a-z0-9-]+', key):
+                    art = root / 'assets/Skyline' / (key + '.webp')
+                    if art.is_file():
+                        item['preview'] = key
+                        item['previewVersion'] = str(art.stat().st_mtime_ns)
+                result.append(item)
             except (ValueError, OSError, ET.ParseError, struct.error,
                     json.JSONDecodeError):
                 continue

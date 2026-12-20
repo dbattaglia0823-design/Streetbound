@@ -1,0 +1,19 @@
+{
+  "Map Building Assets/Industrial Cargo/Pallets.png": "pallets",
+  "Map Building Assets/Industrial Cargo/Semi-Truck Trailer.png": "semitrailer",
+  "Map Building Assets/Nature/Bush2.png": "bush2",
+  "Map Building Assets/Nature/Bush4.png": "bush4",
+  "Map Building Assets/Nature/OakTree.png": "oak",
+  "Map Building Assets/Shipping Containers/Blue Shipping Container.png": "iso-blue",
+  "Map Building Assets/Shipping Containers/Green Shipping Container.png": "iso-green",
+  "Map Building Assets/Shipping Containers/Grey Shipping Container.png": "iso-grey",
+  "Map Building Assets/Shipping Containers/Orange Shipping Container.png": "iso-orange",
+  "Map Building Assets/Shipping Containers/Purple Shipping Container.png": "iso-purple",
+  "Map Building Assets/Shipping Containers/Red Shipping Container.png": "iso-red",
+  "Map Building Assets/Shipping Containers/White Shipping Container.png": "iso-white",
+  "Map Building Assets/Shipping Containers/Yellow Shipping Container.png": "iso-yellow",
+  "Vehicles/Traffic Vehicles/Box Truck.png": "traffic-09",
+  "Vehicles/Traffic Vehicles/Pickup Truck.png": "traffic-08",
+  "Vehicles/Traffic Vehicles/Taxi.png": "traffic-07",
+  "Vehicles/Traffic Vehicles/Van.png": "traffic-06"
+}

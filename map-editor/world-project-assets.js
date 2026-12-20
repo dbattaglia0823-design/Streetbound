@@ -13,9 +13,13 @@ export function setProjectAssets(assets){
   for(const item of assets||[])if(projectAssetId(item.id)&&projectAssetPath(item.path)&&types.has(item.type)&&
     Number.isFinite(item.width)&&item.width>0&&Number.isFinite(item.height)&&item.height>0&&
     !item.region&&(item.path.startsWith('Vehicles/')===(item.type==='decorative_vehicle'))&&
-    (item.type!=='decorative_vehicle'||item.collision==='none')&&
     ['solid','none'].includes(item.collision??'solid'))
-    registry.set(item.id,{...item,src:projectAssetUrl(item.path)+'?v='+encodeURIComponent(item.src?.split('?v=')[1]||'')});
+    {
+      const reviewed=typeof item.preview==='string'&&/^[a-z0-9-]+$/.test(item.preview);
+      const src=reviewed?projectAssetUrl('Skyline/'+item.preview+'.webp')+'?v='+encodeURIComponent(item.previewVersion||''):
+        projectAssetUrl(item.path)+'?v='+encodeURIComponent(item.src?.split('?v=')[1]||'');
+      registry.set(item.id,{...item,src});
+    }
 }
 export const projectAssets=()=>[...registry.values()];
 export function projectArtwork(prop){
@@ -34,5 +38,5 @@ export function projectArtwork(prop){
   }
   return {id:prop.assetId,path,size,src:known?.src||projectAssetUrl(path),
     region:null,
-    collision:prop.type==='decorative_vehicle'?'none':(known?.collision||prop.assetCollision||'solid')};
+    collision:['none','solid'].includes(prop.assetCollision)?prop.assetCollision:(known?.collision||'solid')};
 }

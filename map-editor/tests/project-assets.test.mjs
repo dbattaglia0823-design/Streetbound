@@ -75,3 +75,26 @@ test('individual nature artwork retains collision and footprint',()=>{
   assert.equal(prop.assetRegion,undefined);
   setProjectAssets([]);
 });
+
+test('reviewed thumbnails never replace saved artwork paths, sizes or collision',()=>{
+  const car={...asset,type:'decorative_vehicle',path:'Vehicles/Traffic Vehicles/Taxi.png',
+    worldSize:[1.9,4.6],collision:'solid',preview:'traffic-07',previewVersion:'17'};
+  setProjectAssets([car]);
+  const doc=createEntity(createWorld({name:'Test'}),'props',{
+    type:car.type,name:'Taxi',x:500,y:500,rotation:30,scale:1.2,assetId:id});
+  const prop=doc.props[0];
+  assert.equal(projectArtwork(prop).src,'/game-assets/Skyline/traffic-07.webp?v=17');
+  assert.equal(prop.assetPath,car.path);
+  assert.equal(prop.assetCollision,'solid');
+  assert.deepEqual(prop.assetSize,car.worldSize);
+  assert.equal(serializeWorld(doc).includes('Skyline/'),false);
+  const old=JSON.parse(serializeWorld(doc));
+  old.props[0].assetCollision='none';
+  const restored=parseWorld(JSON.stringify(old)).props[0];
+  assert.equal(restored.assetCollision,'none');
+  assert.equal(projectArtwork(restored).collision,'none');
+  setProjectAssets([{...car,preview:'../../../unsafe'}]);
+  assert.equal(projectArtwork(prop).src.startsWith('/game-assets/Vehicles/'),true);
+  setProjectAssets([]);
+  assert.deepEqual(parseWorld(serializeWorld(doc)).props,doc.props);
+});

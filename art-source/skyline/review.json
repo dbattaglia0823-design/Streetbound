@@ -22,8 +22,8 @@
   },
   "audi-sport-quattro-s1": {
     "key": "audi-sport-quattro-s1",
-    "reason": "Increase yellow arch coverage and restore rally graphics and longer hood.",
-    "render": "50485554714",
+    "reason": "Lamp pods and flares read well in perspective. Break up the white rear deck and wing that merge in the wet overhead view.",
+    "render": "50629966978",
     "rig": "Godot 4.6.3 · body, capsule radius and height, hubs in px · (49.104, 101.76) 20.8692016601562 89.5488052368164 [(-20.98683, -26.97967), (21.04884, -26.97967), (-20.25886, 26.65566), (20.11288, 26.65566)]",
     "source": "art-source/skyline/fleet.py"
   },
@@ -187,11 +187,17 @@
     "source": "art-source/skyline/fleet.py"
   },
   "project-1dbd22fc55b62062676b2b7c": {
+    "game": "50629966978",
+    "geometry": "Godot 4.6.3 · 7 placements · 371.2707 × 92.81768 px · unchanged outline and transform",
     "key": "semitrailer",
-    "reason": "Dry van cap and bonded seams match. Tandem wheel detail and rail width still disappear at the dock.",
-    "render": "50486556814",
+    "original": "f8271a288cc2147ed199a14a51bc7bce0177937bc3049497e088782d6ecbc43a",
+    "reason": "Connected wheel assemblies, recessed roof panels and a darker end frame define the white trailer at the loading docks.",
+    "render": "50629966978",
+    "sha256": "cc222d8eddc5a814af5b14a9c651fd5a56b6172b4341cb8b99bcb054d044d56d",
     "source": "art-source/skyline/haul.py",
-    "study": "semitrailer"
+    "study": "semitrailer",
+    "tests": "50629966978",
+    "visual": "50629966978"
   },
   "project-23234b9dee1dc50f5750f4e9": {
     "game": "50487123001",
@@ -253,11 +259,17 @@
     "visual": "50423217158"
   },
   "project-f726476b87e9a543cb493f16": {
+    "game": "50629966978",
+    "geometry": "Godot 4.6.3 · 3 placements · 253.7799 × 240.9187 px · unchanged outline and transform",
     "key": "bush4",
-    "reason": "Flower clusters still concentrate along one diagonal. Vary bloom scale and recover fine foliage along the rim.",
-    "render": "50487123054",
+    "original": "93686294b16a5f4cb4876003bc9807f871bfefad4da8f221528067d16c442e99",
+    "reason": "Varied blossoms and broken leaf edges replace the diagonal rows. Darker undergrowth gives the flowering shrub a clearer silhouette.",
+    "render": "50629966978",
+    "sha256": "edb16266043024a2e3d4783ede96eb57564f11d22c92ea0c223c3bdf7c129d9d",
     "source": "art-source/skyline/hedges.py",
-    "study": "bush4"
+    "study": "bush4",
+    "tests": "50629966978",
+    "visual": "50629966978"
   },
   "project-fd4ec3ad3e90e7f79cb70dd6": {
     "game": "50485554767",
@@ -273,29 +285,29 @@
   },
   "subaru-baja": {
     "key": "subaru-baja",
-    "reason": "Need sail panels, stronger black cladding and bed depth.",
-    "render": "50486556814",
+    "reason": "Bed rails now read clearly. Taper the cab into the bed and soften the squared front corners to match the original.",
+    "render": "50629966978",
     "rig": "Godot 4.6.3 · body, capsule radius and height, hubs in px · (46.992, 117.84) 19.9715995788574 103.699203491211 [(-19.18482, -31.77973), (19.34941, -31.77973), (-18.58776, 26.68112), (18.65284, 26.68112)]",
     "source": "art-source/skyline/fleet.py"
   },
   "subaru-brz": {
     "key": "subaru-brz",
-    "reason": "Corrected bonnet. Improve the curved lamp recesses and change the rear deck and glass shape.",
-    "render": "50485554714",
+    "reason": "Side profile and stop lamps improved. Recover the stock roof highlights and curved rear glass before replacing the playable body.",
+    "render": "50629966978",
     "rig": "Godot 4.6.3 · body, capsule radius and height, hubs in px · (46.728, 101.76) 19.8594017028809 89.5488052368164 [(-19.09736, -28.60224), (18.50362, -28.60224), (-18.40467, 30.19125), (17.81094, 30.19125)]",
     "source": "art-source/skyline/fleet.py"
   },
   "subaru-wrx-sti-2013": {
     "key": "subaru-wrx-sti-2013",
-    "reason": "Shape the air scoop into the hood, deepen the duct and reduce the highlight on the rear wing.",
-    "render": "50486037829",
+    "reason": "The scoop and spoiler survive rain. Refine the squared rear haunches and recover the original fender reflections.",
+    "render": "50629966978",
     "rig": "Godot 4.6.3 · body, capsule radius and height, hubs in px · (47.52, 109.92) 20.1960010528564 96.729606628418 [(-20.26417, -30.89581), (20.06291, -30.89581), (-19.3585, 31.54042), (19.05661, 31.54042)]",
     "source": "art-source/skyline/fleet.py"
   },
   "subaru-wrx-sti-2015": {
     "key": "subaru-wrx-sti-2015",
-    "reason": "Refine the VA arch returns, angled projector pockets and narrow deck stays.",
-    "render": "50486037829",
+    "reason": "The contrast between glass and paint holds up. Separate the spoiler from the trunk and restore the shoulder crease under bright light.",
+    "render": "50629966978",
     "rig": "Godot 4.6.3 · body, capsule radius and height, hubs in px · (47.52, 110.4) 20.1960010528564 97.1520004272461 [(-18.82102, -35.30604), (19.59252, -35.30604), (-18.82102, 31.81459), (19.19002, 31.81459)]",
     "source": "art-source/skyline/fleet.py"
   },
@@ -355,11 +367,17 @@
     "visual": "50430042123"
   },
   "traffic-07": {
+    "game": "50629966978",
+    "geometry": "Godot 4.6.3 · body, capsule radius and height, hubs in px · (55.176, 95.82806) 24.2774410247803 91.0366516113281 [] Traffic has no authored wheelbase. Blender axles are visual estimates.",
     "key": "traffic-07",
-    "reason": "Fixed roof lettering. The sign disappears against the pale paint at traffic scale. Increase the contrast and restore the saturated yellow.",
-    "render": "50485554714",
+    "original": "39310027f035f5e4bcb55818b7e49c61798e341b6e580f2e1fac191aaefc906f",
+    "reason": "The black roof sign with white lettering stays distinct against the restored yellow cab in dry and wet traffic views.",
+    "render": "50629966978",
     "rig": "Godot 4.6.3 · body, capsule radius and height, hubs in px · (55.176, 95.82806) 24.2774410247803 91.0366516113281 [] Traffic has no authored wheelbase. Blender axles are visual estimates.",
-    "source": "art-source/skyline/fleet.py"
+    "sha256": "048e10d29e5367ecf641198340ef44e56f93acd9af7a558ab25454d3cdc92100",
+    "source": "art-source/skyline/fleet.py",
+    "tests": "50629966978",
+    "visual": "50629966978"
   },
   "traffic-08": {
     "game": "50487123054",
