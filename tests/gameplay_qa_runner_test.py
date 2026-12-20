@@ -5,6 +5,7 @@ from pathlib import Path
 import sys
 import tempfile
 import unittest
+from unittest.mock import patch
 
 spec = importlib.util.spec_from_file_location("qa", Path(__file__).resolve().parents[1]/"tools/gameplay_qa.py")
 qa = importlib.util.module_from_spec(spec)
@@ -18,6 +19,16 @@ class RunnerTests(unittest.TestCase):
         self.assertEqual(qa.classify(1, "PASS", "PASS"), "failed")
         self.assertEqual(qa.classify(0, "PASS", "PASS", True), "timeout")
         self.assertEqual(qa.classify(0, "AI DRIVING BENCHMARK: PASS | completed=0/10", "AI DRIVING BENCHMARK: PASS"), "passed")
+
+    def test_macos_home_is_local_to_child(self):
+        with tempfile.TemporaryDirectory() as directory, patch.object(sys, "platform", "darwin"):
+            folder = Path(directory).resolve()
+            original = dict(qa.os.environ)
+            env = qa.profile_env(folder)
+            for key in ("HOME", "CFFIXED_USER_HOME", "STREETBOUND_QA_PROFILE"):
+                self.assertEqual(env[key], str(folder))
+            self.assertTrue((folder / "Library/Application Support/Godot").is_dir())
+            self.assertEqual(dict(qa.os.environ), original)
 
     def test_process_failure_and_timeout(self):
         with tempfile.TemporaryDirectory() as directory:

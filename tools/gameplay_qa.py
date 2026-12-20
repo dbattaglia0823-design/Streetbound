@@ -45,8 +45,15 @@ def profile_env(path):
         env["APPDATA"] = str(path)
     elif sys.platform.startswith("linux"):
         env["XDG_DATA_HOME"] = str(path)
+    elif sys.platform == "darwin":
+        # POSIX and Core Foundation resolve home separately. Let Godot's
+        # existing preflight verify the exact user:// root before every check.
+        path = path.resolve()
+        for folder in ("Application Support", "Caches"):
+            (path / "Library" / folder / "Godot").mkdir(parents=True, exist_ok=True)
+        env["HOME"] = env["CFFIXED_USER_HOME"] = str(path)
     else:
-        raise RuntimeError("Profile isolation is verified only on Windows/Linux")
+        raise RuntimeError("Profile isolation is verified only on Windows, Linux and macOS")
     env["STREETBOUND_QA_PROFILE"] = str(path)
     return env
 

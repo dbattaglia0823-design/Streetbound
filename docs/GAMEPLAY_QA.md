@@ -6,6 +6,14 @@ it does not replace editor, bake, network, macOS, or device checks.
 
 ## Run
 
+The Ashford race, traffic and progression cases need the bundled Morrow Coast map.
+When your selected world is a published custom map, run the suite in a disposable
+clone as CI does. These commands select the fixture only in that new checkout.
+
+```sh
+git clone --local . ../streetbound-qa && cd ../streetbound-qa && cp tests/fixtures/morrow-default.json worlds/active-world.json
+```
+
 ```powershell
 python tools/gameplay_qa.py --godot C:/Godot/godot.exe --ai full
 python tests/gameplay_qa_runner_test.py
@@ -20,8 +28,10 @@ contains exact commands, exit codes, durations, bounded log excerpts, source
 hashes, engine, commit and dirty-worktree status. Full logs and AI JSON/CSV live
 beside it. An unfinished run is marked running, never passed.
 
-Windows APPDATA and Linux XDG_DATA_HOME are isolated per check. A separate
-minimal Godot project verifies actual `user://` resolution before the game
+Each check isolates Windows `APPDATA`, Linux `XDG_DATA_HOME` or both macOS
+`HOME` and `CFFIXED_USER_HOME` in its child process. On macOS use
+`python3 tools/gameplay_qa.py --godot /Applications/Godot.app/Contents/MacOS/Godot --ai smoke`.
+A separate minimal Godot project verifies actual `user://` resolution before the game
 loads saves, including on a cold checkout. Other platforms fail closed until
 their profile isolation is implemented. No production world rebake is run.
 Profiles remain local for diagnosis; CI uploads reports/logs, not profiles.
