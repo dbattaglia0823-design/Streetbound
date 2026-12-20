@@ -1,5 +1,11 @@
 # Streetbound — current development handoff
 
+## Rendering performance • 2026-12-20
+
+[Timed results and reproduction](performance-maintenance.md) · [Implementation](https://github.com/dbattaglia0823-design/Streetbound/commit/32b08a086c5afff18a80ce5fd8a039c691d86af4)
+
+Static road culling and minimap reuse raised wet-throttle averages from 63 to 146 FPS on Morrow Coast and 123 to 191 FPS on the published Testing Map at 1280×800 on an RTX 4080. The slowest frames still need work. Local checks covered the graphical minimap, road pass ordering, startup, pavement, junctions, rendering and split-screen. No physics, traffic rules or published files changed. Check the active world on Windows because line endings can invalidate archive hashes. Next, profile streaming and minimap refresh spikes on integrated graphics and verify the HUD on independent host and guest displays.
+
 ## Skyline • Rally and roadside review • 2026-12-20
 
 [Blender and paired Godot review](https://github.com/dbattaglia0823-design/Streetbound/actions/runs/50629966978) · [Queue](../art-source/skyline/queue.csv) · [Editor and source workflow](SKYLINE.md)

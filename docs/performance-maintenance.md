@@ -4,6 +4,33 @@ This project uses Godot 4.4.1 and 4.6.3 in CI. Performance work must
 preserve driving physics (120 Hz), predictable map streaming, accurate
 vehicle assets, and deterministic navigation.
 
+## Road culling and minimap reuse • 2026-12-20
+
+In the playable world, each eligible ground pass gives Godot separate visibility bounds for continuous road paths and junctions. Foundations precede pavement. Individual paths keep their UVs and paint phase. Ordered roads, special elevation passes, railways, jump overlays and passes above 96 sections retain their grouped drawing where needed. The full atlas still draws directly.
+
+The driving minimap caches its streamed native artwork in memory with 85 logical pixels of overscan and the same 2× to 4× density as the HUD. It refreshes when the view recenters, changes size or gains cells, and samples weather every half second while active. Markers, cursor and routes continue updating at the configured HUD rate. At 1280×800 the extra texture memory was about 5.2 MiB. Refresh frames can still spike.
+
+### Reproduce the comparison
+
+Run in an isolated profile with the same world and settings on each revision. Use the updated benchmark script on both revisions. Verify the reported world, publication state, traffic and displacement before comparing results.
+
+```sh
+godot --path . --rendering-method gl_compatibility --resolution 1280x800 --script res://tests/game_performance_benchmark.gd -- --timed-run --capture
+```
+
+Godot 4.6.3 on Windows, RTX 4080, 120 Hz physics, default quality, uncapped rendering. Each value averages two eight-second samples (first load and reload). Columns run from baseline `6f82d8c9` to `32b08a08`.
+
+| World and workload | FPS | p95 frame time (ms) | 1% low FPS | Mean draw calls |
+| --- | ---: | ---: | ---: | ---: |
+| Morrow Coast, stationary | 74 → 186 | 16.61 → 6.25 | 40 → 54 | 4,430 → 928 |
+| Morrow Coast, wet throttle | 63 → 146 | 19.29 → 7.99 | 28 → 46 | 3,569 → 611 |
+| Testing Map, stationary | 255 → 368 | 7.67 → 3.23 | 93 → 99 | 765 → 393 |
+| Testing Map, wet throttle | 123 → 191 | 12.68 → 6.56 | 44 → 46 | 1,547 → 703 |
+
+Wet runs ended about 210 m from spawn with 16 traffic cars on Morrow Coast and 142 m with four on the Testing Map. The Testing Map throttle path reaches a guardrail. This is a repeatable short workload with a collision. It cannot establish sustained racing, low-end hardware or online performance. Morrow's wet p95 still exceeds the 6.94 ms target.
+
+The Windows checkout had CRLF conversions in both hashed files for published revision `8cc1cb9d88a1457b9b53`, triggering the Morrow fallback. Testing Map runs used exact Git bytes in isolated copies. Keep archive verification enabled and check the reported world before interpreting a result.
+
 ## Existing budgets and safeguards
 
 - Morrow Coast streams at most one new gameplay chunk per render frame
