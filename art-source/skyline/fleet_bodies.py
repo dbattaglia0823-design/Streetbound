@@ -71,9 +71,9 @@ CABINS={
  'chevrolet-corvette-c8':('Pearl blue',.333,.295,-.201,-.174,-.031,.179,1.219,.602,-.176),
  'traffic-02':('Pearl navy',.339,.306,-.371,-.195,.071,.267,1.466,.695,-.069),
  'traffic-08':('Pearl blue',.417,.316,-.145,-.118,.172,.304,1.925,.793,.009),
- 'subaru-brz':('Velocity red',.319,.295,-.414,-.258,-.088,.098,1.277,.636,-.186),
+ 'subaru-brz':('Velocity red',.319,.295,-.396,-.265,-.076,.112,1.277,.636,-.186),
  'subaru-baja':('Rally gold',.355,.292,-.268,-.204,.058,.228,1.586,.728,-.116),
- 'audi-sport-quattro-s1':('Ceramic',.332,.263,-.386,-.209,.034,.174,1.344,.724,-.153),
+ 'audi-sport-quattro-s1':('Ceramic',.332,.263,-.342,-.197,.026,.148,1.344,.724,-.153),
  'traffic-07':('Taxi chrome',.35,.293,-.373,-.204,.106,.289,1.521,.722,-.087)
 }
 TRAFFIC={'traffic-00':(1.881,4.723,2.861),'traffic-01':(1.746,4.172,2.531),
@@ -111,7 +111,7 @@ def body(key):
     material('Blue beacon',(.012,.082,.837),.37,.159,.639)
     material('Velocity red',(.522,.006,.014),.45,.238,.69)
     material('Rally gold',(.934,.444,.015),.45,.234,.56)
-    material('Taxi chrome',(.989,.479,.003),.184,.243,.59)
+    material('Taxi chrome',(.968,.329,.001),.496,.223,.39)
     material('Seat leather',(.031,.038,.046),.02,.57)
     material('Smoke',(.014,.027,.044),.04,.366,.057)
     shader=M['Smoke'].node_tree.nodes.get('Principled BSDF')
@@ -150,6 +150,8 @@ def body(key):
         material('Window black',(.006,.012,.019),.123,.314,.041)
     sedan=commuter or patrol or sti or tlx or key in ('traffic-02','traffic-07','acura-integra')
     brz=key=='subaru-brz'
+    if key=='subaru-baja' or rally:
+        material('Rally gold',(.967,.403,.004),.51,.224,.39)
     rows=STATIONS[key]
     front_axle=fa*d
     rear_axle=front_axle-wb
@@ -161,7 +163,7 @@ def body(key):
         # Cut below the rail to recess the liner and leave a separate closed tailgate.
         rear=-.477*d
         bulkhead=(-.159 if key=='traffic-08' else -.283)*d
-        depth=1.032 if key=='traffic-08' else .924
+        depth=1.032 if key=='traffic-08' else .779
         tool=solid('Cargo cavity',(0,(rear+bulkhead)/2,depth+.36),(1.624*w,bulkhead-rear,.814),'Graphite',.044)
         tool.display_type='WIRE'
         tool.hide_render=True
@@ -194,8 +196,13 @@ def body(key):
         roof_pt=Vector(roof(u,f))
         edge=front if f else back
         y=edge-(1 if f else -1)*(.029 if not pickup or f else .008)*u*u
+        if brz and not f:
+            y+=.026*u**4
         x,h=interp(rows,y)
         sill=Vector((w*x*.892*u,y*d,h+.015-.053*u*u))
+        if brz and not f:
+            sill.x*=.868
+            roof_pt.y-=.069*(1-u*u)
         pt=sill.lerp(roof_pt,t)
         pt.y+=(1 if f else -1)*.056*t*(1-u*u)
         pt.z+=.057*sin(t*pi)*(1-.5*u*u)
@@ -243,6 +250,16 @@ def body(key):
             if t>.85:p=p.lerp(Vector(roof(s,a)),(t-.85)/.15)
             return p
         patch('Quarter glass',flank,'Smoke')
+        if brz or key=='subaru-baja':
+            # Close the C pillar with a painted sail from the glass to the shoulder.
+            def sail(u,t):
+                a=(u+1)/2
+                p=screen(s,t,0)
+                out=Vector((s*w*.956,d*(-.436 if brz else -.358),.938 if brz else 1.136))
+                out=out.lerp(Vector(roof(s,.054)),t)
+                return p.lerp(out,a)+Vector((s*.054,0,.036))*sin(pi*a)
+            patch('Sail panel',sail,m)
+            trim('Sail return',lambda t:sail(1,t),m,.027)
         trim('Window sill',lambda a:flank(a*2-1,0),'Onyx',.025)
         trim('Cantrail',lambda a:flank(a*2-1,1),m,.032)
         trim('Weatherstrip',lambda a:flank(a*2-1,.941),'Graphite',.015)
@@ -285,6 +302,18 @@ def body(key):
     fascia_details(key,w,d,m,rally,mid,pickup,brz,sedan,hood)
     special(key,w,d,m,rally,mid,pickup,brz,hood,roof)
     if commuter:commuter_trim(key,w,d,m,roof,hood,rows,high)
+    if key in ('subaru-baja','subaru-wrx-sti-2015'):
+        for side in (-1,1):
+            for axle in (front_axle,rear_axle):
+                def bead(u,t):
+                    a=pi*(.016+.968*t)
+                    radius=r+.053+(u+1)*(.042 if pickup else .018)
+                    y=axle+radius*cos(a)
+                    x=interp(rows,y/d)[0]*w+.012
+                    return side*(x+.017*(1-u*u)),y,r+radius*sin(a)
+                patch('Arch cladding' if pickup else 'Arch return',bead,'Matte trim' if pickup else m,6,30)
+            if pickup:
+                solid('Rock guard',(side*w*.972,(front_axle+rear_axle)/2,.389),(.088,wb-2*r-.134,.287),'Matte trim',.036)
     if sti or tlx or dc2:performance_trim(key,w,d,m,roof,hood,rows)
     if patrol:interceptor(key,w,d,high,roof,rows)
     for name,y,z in [('front_bumper',.493,.39),('rear_bumper',-.493,.414),('hood',front,.937),('spoiler',-.464,rows[1][2]),('roof',(fh+rh)/2,high)]:
@@ -336,6 +365,32 @@ def fascia_details(key,w,d,m,rally,mid,pickup,brz,sedan,hood):
             trim('Position blade',lambda t:pocket(-.723,.137+.723*t),'Lens',.014)
             solid('Headlight return',(s*w*.71,.463*d,z-.097),(.293,.135,.124),'Graphite',.049,(0,0,-s*.485))
             solid('Low beam',(s*w*.71,.475*d,z-.086),(.243,.051,.073),'Lens',.023,(0,0,-s*.485))
+        elif brz or key.startswith('subaru-wrx-') or key in ('traffic-07','subaru-baja'):
+            # The lamp bodies follow the bonnet slope. Each has a continuous
+            # gasket and a shallow projector recess, without exposed lamp stalks.
+            root,tip,inner,width,sweep={
+                'subaru-brz':(.354,.462,.491,.199,.101),
+                'subaru-wrx-sti-2013':(.352,.458,.509,.218,.054),
+                'subaru-wrx-sti-2015':(.329,.442,.456,.183,.028),
+                'traffic-07':(.362,.478,.457,.216,.095),
+                'subaru-baja':(.383,.476,.482,.234,.066)}[key]
+            def recess(u,t):
+                y0=root+(tip-root)*t
+                a,h=interp(STATIONS[key],y0)
+                bow=.886+sweep*sin(pi*t)-( .886-inner)*t**(1.45 if key.endswith('2015') else 2)
+                x=bow+width*.48*u*(.15+.85*sin(pi*t)**.73)
+                return s*w*x,d*y0,h+.049-.011*u*u-.015*t
+            patch('Scalloped housing',recess,'Onyx',10,20)
+            for edge in (-1,1):
+                trim('Bezel',lambda t:recess(edge,t),'Graphite',.012)
+            for a,radius in ((.412,.055),(.656,.043)):
+                x,y0,h=recess(.08,a)
+                cyl('Reflector',(x,y0,h+.005),radius,.018,'Chrome')
+                cyl('Projector',(x,y0,h+.021),radius*.68,.017,'Clear')
+                cyl('Beam',(x,y0,h+.033),radius*.39,.012,'Lens')
+            trim('Daylight hook',lambda t:recess(-.72,.131+.804*t),'Lens',.011)
+            trim('Marker',lambda t:recess(.49,.064+.17*t),'Lens amber',.012)
+            solid('Low beam',(s*w*.703,.469*d,z-.087),(.276,.082,.078),'Lens',.024,(0,0,-s*.422))
         elif key=='traffic-08':
             # Wide twin chambers with a C-channel daytime light bedded into the nose.
             x=s*w*.719
@@ -356,17 +411,13 @@ def fascia_details(key,w,d,m,rally,mid,pickup,brz,sedan,hood):
         else:
             # Distinct plan traces, including the swept C8 light and the Integra hooks.
             trace={
-                'subaru-wrx-sti-2013':[(.889,.326,.033),(.854,.361,.032),(.752,.389,.039),(.532,.406,.019)],
-                'subaru-wrx-sti-2015':[(.933,.306,.006),(.895,.346,.039),(.754,.378,.025),(.491,.401,.017)],
                 'acura-tlx':[(.922,.302,.024),(.911,.349,.031),(.786,.385,.032),(.532,.421,.016)],
                 'acura-integra-type-r':[(.748,.413,.02),(.681,.423,.032),(.568,.432,.034),(.492,.433,.026)],
                 'police-crown-vic':[(.886,.423,.031),(.846,.451,.047),(.733,.472,.022),(.494,.484,-.013)],
                 'police-explorer':[(.923,.382,.025),(.904,.411,.042),(.809,.441,.021),(.553,.476,-.008)],
                 'chevrolet-corvette-c8':[(.872,.271,.014),(.856,.331,.022),(.797,.371,.014),(.494,.433,.03)],
                 'acura-integra':[(.917,.369,.055),(.881,.399,.041),(.727,.436,.026),(.448,.469,-.003)],
-                'subaru-brz':[(.911,.361,.042),(.89,.396,.049),(.762,.427,.018),(.52,.435,-.027)],
                 'traffic-08':[(.939,.414,.034),(.921,.446,.026),(.819,.469,.012),(.604,.488,-.011)],
-                'subaru-baja':[(.895,.397,.036),(.827,.427,.043),(.706,.439,.025),(.471,.454,.009)]
             }.get(key,[(.912,.373,.027),(.846,.419,.021),(.714,.449,.015),(.499,.474,-.012)])
             lens=[(s*w*x,t*d,interp(STATIONS[key],t)[1]+a-(.073 if pickup else .039)) for x,t,a in trace]
             if key!='acura-integra-type-r':
@@ -460,23 +511,23 @@ def special(key,w,d,m,rally,mid,pickup,brz,hood,roof):
     if pickup:
         # A deep dark insert, perimeter caps and individual pressed floor ribs.
         end=-.145 if key=='traffic-08' else -.271
-        height=1.032 if key=='traffic-08' else .924
+        height=1.032 if key=='traffic-08' else .779
         span=(end+.49)*d
         centre=-.49*d+.5*span
         solid('Bed liner',(0,centre,height),(1.607*w,span-.171,.071),'Bed floor' if key=='traffic-08' else 'Onyx',.031)
         for j in range(-8,9):
             solid('Bed rib',(w*j*.087,centre,height+.043),(.033,span-.18,.027),'Matte trim',.012)
         for s in [-1,1]:
-            solid('Side cap',(s*.866*w,centre,height+(.269 if key=='traffic-08' else .205)),(.161,span,.101),m,.052)
+            solid('Side cap',(s*.866*w,centre,height+(.269 if key=='traffic-08' else .350)),(.161,span,.101),m,.052)
             solid('Bed arch',(s*.708*w,centre,height+.109),(.273,span*.508,.196),'Matte trim',.083)
             solid('Wheel tub top',(s*.69*w,centre,height+.196),(.182,span*.397,.036),'Matte trim',.017)
-            solid('Tie down rail',(s*.807*w,centre,height+(.32 if key=='traffic-08' else .251)),(.046,span*.962,.037),'Liner edge' if key=='traffic-08' else 'Brushed',.015)
+            solid('Tie down rail',(s*.807*w,centre,height+(.32 if key=='traffic-08' else .396)),(.046,span*.962,.037),'Liner edge' if key=='traffic-08' else 'Brushed',.015)
             if key=='subaru-baja':
                 pipe('Sport bar',[(s*w*.714,-.182*d,1.449),(s*w*.711,-.316*d,1.337),(s*w*.717,-.396*d,1.186)],.046,'Brushed')
                 pipe('Rack rail',[(s*.606,-.195*d,1.557),(s*.606,-.139*d,1.676),(s*.606,.034*d,1.666),(s*.606,.061*d,1.53)],.033,'Graphite')
                 for a in [-.119,.016]:
                     solid('Cross rail',(0,d*a,1.684),(1.374,.055,.049),'Brushed',.012)
-        solid('Tailgate cap',(0,-.487*d,height+(.244 if key=='traffic-08' else .195)),(1.711*w,.094,.121),m,.029)
+        solid('Tailgate cap',(0,-.487*d,height+(.244 if key=='traffic-08' else .340)),(1.711*w,.094,.121),m,.029)
         for side in [-1,1]:
             lamp_z=1.249 if key=='traffic-08' else 1.047
             solid('Wraparound stop lamp',(w*side*.863,-.473*d,lamp_z),(.153,.18,.257),'Scarlet',.045)
@@ -487,14 +538,34 @@ def special(key,w,d,m,rally,mid,pickup,brz,hood,roof):
         socket('bed',(0,centre,height+.086))
     if rally:
         for s in [-1,1]:
-            for y in [-.285,.268]:
-                solid('Box flare',(s*w*.927,y*d,.92),(.268,1.092,.213),'Rally gold',.042)
-            for end,t in [(1,.321),(-1,-.329)]:
-                solid('Flare vent',(s*.831,d*t,1.007),(.143,.229,.037),'Onyx',.012)
-            pipe('S1 stripe',[(s*.41,d*.236,1.001),(s*.67,d*.252,.994),(s*.89,d*.271,1.016)],.048,'Carbon')
-            pipe('S1 stripe red',[(s*.441,d*.229,1.02),(s*.895,d*.261,1.032)],.016,'Scarlet')
+            # Rolled returns wrap the original body instead of floating boxes.
+            for y0,y1 in ((-.422,-.136),(.126,.422)):
+                def blister(u,t):
+                    y=y0+(y1-y0)*t
+                    x,h=interp(STATIONS[key],y)
+                    a=(u+1)/2
+                    lip=x-.22*(.35+.65*sin(pi*t)**.45)
+                    return s*w*(lip+(x+.057-lip)*a),y*d,h+.035+.056*sin(pi*t)-.073*a**8
+                patch('Box flare',blister,'Rally gold',12,24)
+                trim('Folded seam',lambda t:blister(-1,t),'Rally gold',.014)
+                def edge(u,t):
+                    x,y,h=blister(1,t)
+                    return x-s*.019*(1+u),y,h-.106*(1+u)
+                patch('Arch skirt',edge,'Rally gold',4,24)
+                for j in range(4):
+                    trim('Flare vent',lambda a:blister(-.71+1.38*a,.332+.043*j),'Carbon',.014)
+            for name,paint,offset,width in [('Chevron','Onyx',.0,.133),('Pinstripe','Scarlet',.157,.038)]:
+                def stripe(u,t):
+                    a=.186+.805*(u+1)/2
+                    x,y,z=hood(s*a,.082+.21*a+offset+width*t)
+                    return x,y,z+.014
+                patch(name,stripe,paint,16,3)
             solid('Tail plane support',(s*.778,-.438*d,1.205),(.063,.202,.569),'Ceramic',.012,(-.209,0,0))
             solid('Intercooler vent',(s*.201,d*.382,.921),(.282,.133,.039),'Onyx',.012)
+        for side in (-1,1):
+            trim('Wing brace',lambda t:(side*.691,d*(-.463+.123*t),1.48-.45*t),'Brushed',.018)
+            trim('Service hatch',lambda t:roof(.519*side,.202+.554*t),'Graphite',.006)
+            trim('Service hatch',lambda t:roof(1.038*t-.519,.202 if side<0 else .756),'Graphite',.006)
         solid('Group B wing',(0,-.462*d,1.471),(1.891,.289,.091),'Ceramic',.022,(-.159,0,0))
         solid('Rally light shelf',(0,.447*d,.907),(1.507,.167,.108),'Graphite',.026)
         for s in [-1,1]:
@@ -509,24 +580,35 @@ def special(key,w,d,m,rally,mid,pickup,brz,hood,roof):
         solid('Diamond mouth',(0,.482*d,.638),(.88,.194,.161),'Onyx',.061)
         for j in range(-6,7):
             solid('Mesh diamond',(j*.059,.504*d,.618),(.039,.017,.041),'Graphite',.003,(0,.72,0))
-    if brz or key=='acura-integra' or key=='traffic-02':
+    if brz:
+        def deck(u,t):
+            y=-.474+.079*t+.043*u*u
+            return w*u*(.766+.075*t),d*y,interp(STATIONS[key],y)[1]+.024+.042*(1-t)**3-.025*u*u
+        patch('Ducktail',deck,m,24,10)
+        trim('Deck break',lambda t:deck(t*2-1,0),'Graphite',.009)
+        solid('Roof fin',roof(0,.05),(.05,.159,.112),m,.023,(-.35,0,0))
+    if key=='acura-integra' or key=='traffic-02':
         h=.992 if not brz else .954
         pipe('Deck lip',[(x*w,-d*(.479-.041*abs(x)**3),h-.037*abs(x)) for x in [-.795,-.632,0,.632,.795]],.028,m)
         x,y,z=roof(0,.046)
         solid('Fin antenna',(0,y,z+.037),(.048,.156,.104),m,.018,(-.377,0,0))
     if key=='subaru-baja':
-        solid('Bonnet scoop',(0,d*.337,1.032 if pickup else .844),(.627,.266,.095),m,.038,(-.077,0,0))
-        solid('Scoop throat',(0,d*.363,1.034 if pickup else .849),(.527,.043,.042),'Graphite',.014)
+        induction(hood,m,.343,.108,.515,.087)
+        for side in (-1,1):
+            solid('Liner side wall',(side*w*.792,-.38*d,.956),(.054,.188*d,.336),'Matte trim',.015)
+            solid('Rubber rail cap',(side*w*.895,-.38*d,1.183),(.123,.183*d,.048),'Matte trim',.019)
+        solid('Tailgate inner skin',(0,-.474*d,.96),(1.57*w,.056,.337),'Matte trim',.015)
     if key=='traffic-07':
-        solid('Metered roof light',(0,-.081*d,1.606),(.671,.259,.201),'Rally gold',.05)
+        solid('Metered roof light',(0,-.081*d,1.606),(.756,.299,.201),'Onyx',.046)
         for sign in [-1,1]:solid('Lamp glass',(0,-.081*d+sign*.118,1.606),(.542,.019,.159),'Lens')
         for pitch in [0,-pi/2]:
             lettering=bpy.data.curves.new('Taxi lettering','FONT')
             lettering.body='TAXI'
             lettering.align_x=lettering.align_y='CENTER'
-            lettering.size=.204
+            lettering.size=.194 if pitch else .254
+            lettering.offset=.005
             lettering.extrude=.003
-            lettering.materials.append(M['Onyx'])
+            lettering.materials.append(M['Onyx' if pitch else 'White'])
             board=bpy.data.objects.new('Dispatch roof sign',lettering)
             bpy.context.collection.objects.link(board)
             board.location=(0,-.081*d+(.129 if pitch else 0),1.607 if pitch else 1.707)
@@ -587,35 +669,36 @@ def interceptor(key,w,d,high,roof,rows):
         solid('Tail deflector',(0,-.466*d,high-.029),(1.618,.214,.068),'Interceptor',.024)
 
 
+def induction(hood,m,half,base,lip,rise):
+    # Sample the same bonnet patch for both ends of every cross-section.
+    def scoop(u,t):
+        f=base+(lip-base)*t
+        a=half*(.86+.14*t)
+        x,y,z=hood(u*a/hood(1,f)[0],f)
+        crown=max(0,1-abs(u)**5)
+        return x,y,z+.005+rise*crown*t**1.4
+    patch('Pressed intake',scoop,m,30,15)
+    def throat(u,t):
+        x,y,z=scoop(.938*u,1)
+        return x,y+.009+.102*t,z-rise*(1-abs(u*.938)**5)*t*.947
+    patch('Intake throat',throat,'Onyx',24,5)
+    for side in (-1,1):
+        def cheek(u,t):
+            x,y,z=scoop(side,t)
+            return x+side*.034*(u+1),y,z-.009*(u+1)
+        patch('Intake shoulder',cheek,m,4,10)
+    trim('Intake lip',lambda t:scoop(2*t-1,1),m,.011)
+    trim('Intake floor',lambda t:throat(2*t-1,1),'Graphite',.009)
+
+
 def performance_trim(key,w,d,m,roof,hood,rows):
     wrx=key.startswith('subaru-wrx-sti-')
     early=key.endswith('2013')
     dc2=key=='acura-integra-type-r'
     if wrx:
         # The GR has circular projectors and a more upright scoop than the VA.
-        y=.254*d
-        z=interp(rows,.254)[1]+.095
-        def intake(u,t):
-            return (.327*u*(.884+.116*t),y+.346*t-.194,
-                    z+.101*t-.037*u*u-.021*u**6+.026*sin(t*pi))
-        patch('Ram air duct',intake,m)
+        induction(hood,m,.332 if early else .358,.148,.52 if early else .465,.089 if early else .073)
         for side in [-1,1]:
-            def cheek(u,t):
-                x,y0,z0=intake(side,t)
-                return x+side*(u+1)*.045,y0,z0-(u+1)*(.033+.054*t)
-            patch('Scoop cheek',cheek,m,6,8)
-        solid('Intercooler opening',(0,y+.145,z+.038),(.612,.112,.108),'Onyx',.038)
-        for j in range(3):
-            solid('Scoop vane',(0,y+.197,z+.029*j),(.568,.022,.011),'Graphite',.004)
-        for side in [-1,1]:
-            for j in range(2):
-                h=interp(rows,.413)[1]
-                if early:
-                    cyl('Twin reflector',(side*(.524+.145*j),.396*d,h+.067),.062,.037,'Chrome')
-                    cyl('Dipped lens',(side*(.524+.145*j),.396*d,h+.089),.036,.016,'Lens')
-                else:
-                    pts=[(side*x*w,t*d,interp(rows,t)[1]+.079-j*.019) for x,t in [(.854,.344),(.817,.36),(.57,.396)]]
-                    pipe('Hockey stick DRL',pts,.012,'Lens')
             solid('Driving lamp bezel',(side*w*.753,.463*d,.474),(.261,.181,.214),'Graphite',.031)
             cyl('Driving lamp',(side*w*.753,.483*d,.475),.067,.045,'Lens',(.5*pi,0,0))
             for j in range(3):
@@ -629,12 +712,14 @@ def performance_trim(key,w,d,m,roof,hood,rows):
         for side in [-1,1]:
             a=.581 if wrx else .654
             pipe('Wing stay',[(side*a,-.417*d,interp(rows,-.417)[1]-.031),
-                               (side*(a+.049),-.433*d,h-.062),(side*(a+.078),-.463*d,h)],.043,m)
+                               (side*(a+.049),-.433*d,h-.062),(side*(a+.078),-.463*d,h)],.029 if wrx and not early else .043,m)
             solid('Wing tip',(side*w*.923,-.466*d,h),(.041,.331,.127),m,.017,(-.134,0,0))
             trim('C pillar return',lambda t:(side*w*(.711+.171*t),-d*(.269+.174*t),1.259-.254*t-.079*int(dc2)),m,.042)
         def plane(u,t):
             return w*u*.919,-d*(.489-.047*t-.019*u*u),h+.049*u*u+.017*sin(pi*t)
-        patch('Bridge wing',plane,m,24,8)
+        if early:
+            material('Satin spoiler',(.054,.059,.081),.496,.378,.172)
+        patch('Bridge wing',plane,'Satin spoiler' if early else m,24,8)
         trim('Trailing lip',lambda t:plane(2*t-1,0),m,.02)
     if dc2:
         for s in [-1,1]:

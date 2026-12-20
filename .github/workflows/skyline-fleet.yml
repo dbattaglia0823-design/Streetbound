@@ -6,7 +6,7 @@ on:
         description: Review one production group or run the current batch
         type: choice
         default: current
-        options: [current, commercial, oak, planting, sports, utility, city, rally, patrol, haul, hedges, wrx, acura, urban, suv, minivan, pickup]
+        options: [current, service, commercial, oak, planting, sports, utility, city, rally, patrol, haul, hedges, wrx, acura, urban, suv, minivan, pickup]
   push:
     branches: [main]
     paths:
@@ -27,7 +27,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        group: ${{ fromJSON(inputs.subject && inputs.subject != 'current' && format('["{0}"]', inputs.subject) || '["urban","suv","minivan","pickup","hedges"]') }}
+        group: ${{ fromJSON(inputs.subject && inputs.subject != 'current' && format('["{0}"]', inputs.subject) || '["rally","wrx","service"]') }}
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:
@@ -56,6 +56,7 @@ jobs:
           out="$RUNNER_TEMP/subjects"
           program=fleet
           case "$GROUP" in
+            service) ids=(subaru-baja traffic-07);;
             pickup) ids=(traffic-08);;
             urban) ids=(traffic-00 traffic-01);;
             suv) ids=(traffic-03 traffic-04);;
