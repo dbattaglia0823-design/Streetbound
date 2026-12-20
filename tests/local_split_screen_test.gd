@@ -144,6 +144,9 @@ func _run() -> void:
 			manager.held[0]["throttle"]>0.9 and manager.held[1]["throttle"]==0.0)
 		manager.stop_split()
 	game.queue_free()
+	await process_frame
+	await process_frame
+	await create_timer(.25).timeout
 	print("LOCAL SPLIT SCREEN: ","PASS" if failures.is_empty() else
 		"FAIL "+str(failures))
 	quit(0 if failures.is_empty() else 1)

@@ -85,7 +85,11 @@ jobs:
           XDG_DATA_HOME: ${{ runner.temp }}/driving-profile
         run: |
           set -eo pipefail
-          timeout 480s xvfb-run -a ./Godot_v4.6.3-stable_linux.x86_64 --audio-driver Dummy --path . --script res://tests/game_performance_benchmark.gd 2>&1 | tee /tmp/drive.log
+          engine=./Godot_v4.6.3-stable_linux.x86_64
+          STREETBOUND_DISABLE_PREPARED=1 XDG_DATA_HOME="$(mktemp -d)" timeout 480s xvfb-run -a "$engine" --audio-driver Dummy --path . --script res://tests/game_performance_benchmark.gd 2>&1 | sed 's/STREETBOUND PERFORMANCE REPORT/UNPREPARED PERFORMANCE REPORT/' | tee /tmp/drive-source.log
+          grep -q 'GAME PERFORMANCE BENCHMARK: PASS' /tmp/drive-source.log
+          ! grep -E 'SCRIPT ERROR:|SHADER ERROR:|^ERROR:|^FAIL ' /tmp/drive-source.log
+          timeout 480s xvfb-run -a "$engine" --audio-driver Dummy --path . --script res://tests/game_performance_benchmark.gd 2>&1 | tee /tmp/drive.log
           grep -q 'GAME PERFORMANCE BENCHMARK: PASS' /tmp/drive.log
           ! grep -E 'SCRIPT ERROR:|SHADER ERROR:|^ERROR:|^FAIL ' /tmp/drive.log
       - name: Compare Skyline models with original artwork in temporary streamed maps

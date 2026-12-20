@@ -119,6 +119,8 @@ func _run() -> void:
 		current_scene=null
 		game.queue_free()
 		await process_frame;await process_frame
+	# Outside the measured runs, drain stopped playback on the audio thread.
+	await create_timer(.25).timeout
 	if Engine.physics_ticks_per_second!=120:failures.append("physics tick rate changed")
 	MapArt.measure=false
 	MapArt.stages={}

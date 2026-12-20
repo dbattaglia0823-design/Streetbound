@@ -213,5 +213,10 @@ func run() -> void:
 	var drift_heading: float = camera.drift_camera_heading(0.0, Vector2(20.0, -20.0), deg_to_rad(45.0), 20.0)
 	check("drift_heading_follows_travel_without_snap", drift_heading > 0.1 and drift_heading < PI / 4.0, drift_heading)
 	check("reverse_heading_does_not_flip", is_zero_approx(camera.drift_camera_heading(0.0, Vector2.DOWN * 20.0, 0.0, -20.0)), 0)
+	main.queue_free()
+	await process_frame
+	await process_frame
+	# Let the audio driver release stopped WAV playback before shutdown.
+	await create_timer(.25).timeout
 	print("CAMERA COMFORT TESTS: ", "PASS" if failures.is_empty() else "FAIL")
 	quit(0 if failures.is_empty() else 1)
