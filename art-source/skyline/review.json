@@ -22,8 +22,8 @@
   },
   "audi-sport-quattro-s1": {
     "key": "audi-sport-quattro-s1",
-    "reason": "Lamp pods and flares read well in perspective. Break up the white rear deck and wing that merge in the wet overhead view.",
-    "render": "50629966978",
+    "reason": "The blade separates from the trunk in rain. Front bumper corners still look rectangular and the yellow flares wash out under headlights.",
+    "render": "50633472691",
     "rig": "Godot 4.6.3 · body, capsule radius and height, hubs in px · (49.104, 101.76) 20.8692016601562 89.5488052368164 [(-20.98683, -26.97967), (21.04884, -26.97967), (-20.25886, 26.65566), (20.11288, 26.65566)]",
     "source": "art-source/skyline/fleet.py"
   },
@@ -285,29 +285,29 @@
   },
   "subaru-baja": {
     "key": "subaru-baja",
-    "reason": "Bed rails now read clearly. Taper the cab into the bed and soften the squared front corners to match the original.",
-    "render": "50629966978",
+    "reason": "Roof rails and cab taper read clearly. Round the tailgate corners and restore the dark cladding and visible seats.",
+    "render": "50633472691",
     "rig": "Godot 4.6.3 · body, capsule radius and height, hubs in px · (46.992, 117.84) 19.9715995788574 103.699203491211 [(-19.18482, -31.77973), (19.34941, -31.77973), (-18.58776, 26.68112), (18.65284, 26.68112)]",
     "source": "art-source/skyline/fleet.py"
   },
   "subaru-brz": {
     "key": "subaru-brz",
-    "reason": "Side profile and stop lamps improved. Recover the stock roof highlights and curved rear glass before replacing the playable body.",
-    "render": "50629966978",
+    "reason": "Glazing is curved now. Restore the broad front intake and cabin depth and soften the strong highlight at the back of the roof.",
+    "render": "50633472691",
     "rig": "Godot 4.6.3 · body, capsule radius and height, hubs in px · (46.728, 101.76) 19.8594017028809 89.5488052368164 [(-19.09736, -28.60224), (18.50362, -28.60224), (-18.40467, 30.19125), (17.81094, 30.19125)]",
     "source": "art-source/skyline/fleet.py"
   },
   "subaru-wrx-sti-2013": {
     "key": "subaru-wrx-sti-2013",
-    "reason": "The scoop and spoiler survive rain. Refine the squared rear haunches and recover the original fender reflections.",
-    "render": "50629966978",
+    "reason": "Better shoulder reflections. Thin the raised hood opening and break up the square front fascia and opaque cabin.",
+    "render": "50633472691",
     "rig": "Godot 4.6.3 · body, capsule radius and height, hubs in px · (47.52, 109.92) 20.1960010528564 96.729606628418 [(-20.26417, -30.89581), (20.06291, -30.89581), (-19.3585, 31.54042), (19.05661, 31.54042)]",
     "source": "art-source/skyline/fleet.py"
   },
   "subaru-wrx-sti-2015": {
     "key": "subaru-wrx-sti-2015",
-    "reason": "The contrast between glass and paint holds up. Separate the spoiler from the trunk and restore the shoulder crease under bright light.",
-    "render": "50629966978",
+    "reason": "The rear lip is distinct. The hood lines disappear in wet light and the fenders need the original taper.",
+    "render": "50633472691",
     "rig": "Godot 4.6.3 · body, capsule radius and height, hubs in px · (47.52, 110.4) 20.1960010528564 97.1520004272461 [(-18.82102, -35.30604), (19.59252, -35.30604), (-18.82102, 31.81459), (19.19002, 31.81459)]",
     "source": "art-source/skyline/fleet.py"
   },

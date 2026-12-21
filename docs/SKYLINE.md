@@ -32,7 +32,7 @@ python3 art-source/skyline/rebuild.py planting hedges haul
 
 Use Blender 4.x and set BLENDER if the executable is outside PATH and the usual macOS application folder. Every run creates a fresh directory. The `parts` group includes the four black-market slots. The `yard` group uses the freight kit and renders eight paint finishes from one container scene. `fleet` builds the current catalog-specific vehicles, including the two commercial bodies. `coach` remains available for historical comparisons. The earlier five recipes remain available in the environment pipeline below. Blender meshes, curves, cutters, materials, sockets, camera and lights remain editable. Runtime uses transparent 2D WebPs. The build scripts cannot overwrite the game.
 
-For the rally, service, WRX, hedges and haul batch, run **Skyline fleet review** manually with subject `current` and `keep_sources` enabled. Download the five artifacts within one day. Each contains editable Blender scenes. Use the overhead exports and paired Godot captures from the same revision for review. Regular pushes retain no source artifacts.
+For the Audi and Subaru batch (rally, Baja and WRX), run **Skyline fleet review** manually with subject `current` and `keep_sources` enabled. Download the three artifacts within one day. Each contains editable Blender scenes. Use the overhead exports and paired Godot captures from the same revision for review. Regular pushes retain no source artifacts.
 
 ### Vehicle production and review
 
