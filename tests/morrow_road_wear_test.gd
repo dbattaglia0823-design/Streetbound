@@ -13,6 +13,19 @@ func check(label: String, passed: bool) -> void:
 		failures.append(label)
 
 func run() -> void:
+	var loop:=PackedVector2Array([Vector2.ZERO,Vector2(200,0),Vector2(200,200),Vector2(0,200),Vector2.ZERO])
+	for side in [-1,1]:
+		var rim:=Roads.Walkways.offset(loop,side*40.0)
+		check("loop_miter_closes_%d"%side,rim[0].is_equal_approx(rim[-1]) and is_equal_approx(rim[0].length_squared(),3200.0))
+	var half:=PackedVector2Array([Vector2(-70,0),Vector2(70,0),Vector2(100,84),Vector2(-30,120)])
+	var start:=Roads.seam_start(half)
+	check("angled_fade_stays_on_shared_edges",start[0].distance_to(half[3])<=30.001 and start[1].distance_to(half[2])<=30.001 and is_zero_approx((half[0]-half[3]).normalized().cross((start[0]-half[3]).normalized())))
+	for count in range(1,7):
+		for width in [40.0,160.0,480.0]:
+			var tracks:=Roads.loose_tracks(width,count)
+			var ordered:bool=tracks.size()==count*6 and tracks[0]>-width*.5 and tracks[-1]<width*.5
+			for i in range(1,tracks.size()):ordered=ordered and tracks[i]>tracks[i-1]
+			check("two_bounded_ruts_per_lane_%d_%d"%[count,width],ordered)
 	var entire: PackedFloat32Array = Roads.wear_stations(0.0, 2400.0)
 	var front: PackedFloat32Array = Roads.wear_stations(0.0, 960.0)
 	var back: PackedFloat32Array = Roads.wear_stations(960.0, 1440.0)

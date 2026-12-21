@@ -1211,7 +1211,7 @@ func _draw() -> void:
 				draw_polyline(path,Roads.PREVIEW_PAVEMENT,pending_road_width*road_width_scale*PPM,true)
 			if pending_tool=="draw_road" and pending_road_surface in ["gravel","dirt","sand"] and pending_road_class!="railway":
 				Roads.draw_loose_shoulder(self,path,pending_road_width*road_width_scale*PPM,pending_road_surface)
-				draw_polyline(path,Roads.pavement_color(pending_road_surface),pending_road_width*road_width_scale*PPM,true)
+				Roads.draw_loose_top(self,path,pending_road_width*road_width_scale*PPM,pending_road_surface)
 			draw_polyline(path,Color("#c4d8e5") if pending_tool=="draw_guardrail" else Color("#ffb653"),4,true)
 		if pending_tool=="draw_race":
 			for i in path.size():
@@ -1278,7 +1278,10 @@ func _paint_draft_road_band(order: int, canvas: Node2D) -> void:
 		var road_width: float=entry.width
 		if str(road.get("roadClass",""))=="railway":continue
 		for section in RailClip.parts(line,0.0,entry.bend_gaps):
-			canvas.draw_polyline(section.path,Roads.pavement_color(str(road.surface)),road_width,true)
+			if AutoWalkways.is_loose(road) and zoom_level>=.10:
+				Roads.draw_loose_top(canvas,section.path,road_width,str(road.surface))
+			else:
+				canvas.draw_polyline(section.path,Roads.pavement_color(str(road.surface)),road_width,true)
 	for entry in entries:
 		var road: Dictionary=entry.road
 		var line: PackedVector2Array=entry.line
@@ -1287,6 +1290,7 @@ func _paint_draft_road_band(order: int, canvas: Node2D) -> void:
 		if zoom_level>=.10:
 			for section in RailClip.parts(line,0.0,entry.rail_gaps):
 				Roads.draw_lane_shading(canvas,section.path,road_width,road)
+				if AutoWalkways.is_loose(road):Roads.draw_loose_wear(canvas,section.path,road_width,road)
 		if preload("res://scripts/world/track_kerbs.gd").is_track(road) and str(road.surface) not in ["gravel","dirt","sand"]:
 			for section in RailClip.parts(line,0.0,entry.rail_gaps):
 				preload("res://scripts/world/track_kerbs.gd").paint(canvas,section.path,road_width,float(section.phase))

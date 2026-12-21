@@ -140,5 +140,9 @@ func run() -> void:
 	world.set_performance_debug(false)
 	check("performance_panel_can_be_hidden",not world.performance_debug_enabled and
 		not world.performance_hud.visible)
+	blank.queue_free()
+	main.queue_free()
+	await process_frame
+	await process_frame
 	print("MORROW MAP STREAM AND VISUAL QUALITY: ","PASS" if failures.is_empty() else "FAIL")
 	quit(0 if failures.is_empty() else 1)

@@ -21,13 +21,14 @@ static func offset(path: PackedVector2Array, distance_px: float) -> PackedVector
 	var result := PackedVector2Array()
 	if path.size() < 2:
 		return result
+	var closed:=path.size()>3 and path[0].is_equal_approx(path[-1])
 	for i in path.size():
 		var before := (path[i] - path[maxi(i - 1, 0)]).normalized()
 		var after := (path[mini(i + 1, path.size() - 1)] - path[i]).normalized()
 		if i == 0:
-			before = after
+			before = (path[0]-path[-2]).normalized() if closed else after
 		elif i == path.size() - 1:
-			after = before
+			after = (path[1]-path[0]).normalized() if closed else before
 		if before.length_squared() < 0.5:
 			before = after
 		if after.length_squared() < 0.5:

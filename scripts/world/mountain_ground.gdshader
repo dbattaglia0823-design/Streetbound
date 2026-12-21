@@ -19,11 +19,7 @@ uniform bool terrain_feather_enabled = false;
 uniform sampler2D terrain_feather_mask : filter_linear, repeat_disable;
 uniform vec4 terrain_feather_rect = vec4(0.0,0.0,1.0,1.0);
 
-float hash21(vec2 p) {
-	vec3 h = fract(vec3(p.xyx) * 0.1031);
-	h += dot(h, h.yzx + 33.33);
-	return fract((h.x + h.y) * h.z);
-}
+#include "res://scripts/world/loose_ground.gdshaderinc"
 
 float field_noise(vec2 p) {
 	vec2 cell = floor(p);
@@ -32,20 +28,6 @@ float field_noise(vec2 p) {
 	float low = mix(hash21(cell), hash21(cell + vec2(1.0, 0.0)), blend.x);
 	float high = mix(hash21(cell + vec2(0.0, 1.0)), hash21(cell + vec2(1.0, 1.0)), blend.x);
 	return mix(low, high, blend.y);
-}
-
-// Analytic derivatives of the smooth world-space height noise. The same
-// hill normal is obtained regardless of zoom, frame or chunk partition.
-vec2 hill_gradient(vec2 p) {
-    vec2 cell=floor(p);
-    vec2 f=fract(p);
-    vec2 t=f*f*(3.0-2.0*f);
-    vec2 dt=6.0*f*(1.0-f);
-    float a=hash21(cell);
-    float b=hash21(cell+vec2(1.0,0.0));
-    float c=hash21(cell+vec2(0.0,1.0));
-    float d=hash21(cell+vec2(1.0,1.0));
-    return vec2(mix(b-a,d-c,t.y)*dt.x,mix(c-a,d-b,t.x)*dt.y);
 }
 
 // Fixed, bounded horizon samples toward the northwest sunlight. The existing
@@ -60,9 +42,7 @@ float horizon_occlusion(vec2 uv,float height_m,float distance_m) {
 }
 
 float local_hill_light(vec2 at,float amplitude) {
-    // Two distinct scales: broad rolling hills and smaller folds/valleys.
-    vec2 gradient=hill_gradient(at*.012+vec2(19.0,7.0))*.88;
-    gradient+=hill_gradient(at*.038+vec2(5.0,38.0))*.49;
+    vec2 gradient=terrain_slope(at);
     vec3 normal=normalize(vec3(-gradient*amplitude,1.0));
     vec3 sunlight=normalize(vec3(SUN_DIRECTION,.75));
     float diffuse=dot(normal,sunlight);
@@ -215,7 +195,7 @@ void fragment() {
         } else if (kind==6 || kind==12) {
             float dune_phase = world_m.y*1.15+world_m.x*.32+medium*1.7;
             float ripple_fade = 1.0-smoothstep(.65,1.6,fwidth(dune_phase));
-            ground = mix(vec3(.70,.58,.37),vec3(.87,.77,.55),broad);
+            ground = sand_base(broad);
             ground += vec3(.028,.023,.014)*sin(dune_phase)*ripple_fade;
             ground += grit*.09+micro*.055;
             ground += vec3(.05,.037,.022)*relief_grain;
@@ -246,8 +226,7 @@ void fragment() {
             ground += grit*.07+micro*.035;
             ground += vec3(.045,.06,.025)*relief_grain*rows;
         } else if (kind==13 || kind==14) {
-            ground = kind==13 ? mix(vec3(.35,.25,.16),vec3(.52,.39,.25),broad)
-                             : mix(vec3(.39,.39,.35),vec3(.57,.55,.47),broad);
+            ground = kind==13 ? soil_base(broad) : gravel_base(broad);
             // Sparse pebble highlights and their darker contact side.
             vec2 cell = world_m*3.2;
             vec2 index = floor(cell);

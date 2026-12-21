@@ -118,7 +118,7 @@ static func draw_lane_shading(canvas: CanvasItem,path: PackedVector2Array,width:
 	var kind:=str(road.get("kind",road.get("roadClass","")))
 	var edge:=width*.5
 	if Walkways.is_loose(road):
-		edge_band(canvas,path,edge,edge-minf(20.0,width*.16),Color(.19,.13,.08,.19))
+		edge_band(canvas,path,edge,edge-minf(20.0,width*.16),Color(.19,.13,.08,.09))
 	elif kind=="alley":
 		edge_band(canvas,path,edge,edge-12.0,Color(.10,.09,.08,.36))
 	elif kind in ["local","arterial","city"] and Walkways.width_px(road)>0.0:
@@ -129,10 +129,15 @@ static func draw_lane_shading(canvas: CanvasItem,path: PackedVector2Array,width:
 static func draw_loose_shoulder(canvas: CanvasItem,path: PackedVector2Array,width: float,surface: String) -> void:
 	if path.size()<2:return
 	var color:=shoulder_color(surface)
-	if color.a>0.0:edge_band(canvas,path,width*.5-2.0,width*.5+LOOSE_SHOULDER_PX,color)
+	if color.a>0.0:edge_band(canvas,path,width*.5-minf(10.0,width*.09),width*.5+LOOSE_SHOULDER_PX,color)
 
 static func _junction_material(surface: String,shoulder: bool) -> Color:
 	return shoulder_color(surface) if shoulder else pavement_color(surface)
+
+static func seam_start(half:PackedVector2Array) -> PackedVector2Array:
+	var span:=maxf(half[2].distance_to(half[1]),half[3].distance_to(half[0]))
+	var ratio:=minf(.55,LOOSE_SHOULDER_PX/maxf(.01,span))
+	return PackedVector2Array([half[3].lerp(half[0],ratio),half[2].lerp(half[1],ratio)])
 
 ## An angled two-road end join has two actual road extensions, not a
 ## separately surfaced intersection apron. Both halves share identical vertices.
@@ -145,7 +150,21 @@ static func draw_road_end_join(canvas: CanvasItem,junction: Dictionary,roads: Di
 		var patch:=PackedVector2Array()
 		for raw in halves[i]:patch.append((Vector2(raw[0],raw[1])-origin)*PPM)
 		if not shoulder:
-			canvas.draw_colored_polygon(patch,pavement_color(surface))
+			var other:Dictionary=roads.get(int(junction.approaches[1-i].road),{})
+			var opposite:=str(other.get("surface","ASPHALT")).to_upper()
+			var crossfade:=Walkways.is_loose(road) and (not Walkways.is_loose(other) or surface<opposite)
+			if crossfade and patch.size()==4:
+				# The seam is edge 2–3. Grade only inside the loose half,
+				# even for dissimilar widths and a join at an acute angle.
+				canvas.draw_colored_polygon(patch,pavement_color(opposite))
+				var ink:=pavement_color(surface)
+				var start:=seam_start(patch)
+				var end:=PackedVector2Array([start[0],start[1],patch[2],patch[3]])
+				var clear:=Color(ink,0.0)
+				canvas.draw_colored_polygon(PackedVector2Array([patch[0],patch[1],start[1],start[0]]),ink)
+				canvas.draw_polygon(end,PackedColorArray([ink,ink,clear,clear]))
+			else:
+				canvas.draw_colored_polygon(patch,pavement_color(surface))
 			continue
 		# Only the two outer road edges receive a shoulder. Never draw
 		# one across the material seam or across the road mouth.
@@ -553,16 +572,81 @@ func _railway_crossing_signs(road: Dictionary) -> void:
 			draw_line(at+Vector2(-8,8),at+Vector2(8,-8),Color("f2eee3"),4.0,true)
 
 
-# Subtle, unpainted wheel-worn corridors follow the actual road curve.
-# Keep them inside the dirt surface; the shader supplies granular relief.
-func _dirt_wear(path: PackedVector2Array,width: float) -> void:
+## A single indexed strip for each cross-section. Reuse the same miter
+## at every rail so the shoulders, wheel paths and crown meet on bends.
+static func _profile(canvas:CanvasItem, path:PackedVector2Array, offsets:PackedFloat32Array, inks:PackedColorArray) -> void:
 	if path.size()<2:return
-	for lane in [-.23,.23]:
+	var stride:=offsets.size()
+	var vertices:=PackedVector2Array()
+	var colors:=PackedColorArray()
+	var indices:=PackedInt32Array()
+	vertices.resize(path.size()*stride)
+	colors.resize(vertices.size())
+	indices.resize((path.size()-1)*(stride-1)*6)
+	# Use a metre-long basis to retain precision on large editor coordinates.
+	var basis:=Walkways.offset(path,PPM)
+	var n:=0
+	for i in path.size():
+		var outward:=(basis[i]-path[i])/PPM
+		for j in stride:
+			var k:=i*stride+j
+			vertices[k]=path[i]+outward*offsets[j]
+			colors[k]=inks[j]
+			if i==0 or j==0:continue
+			indices[n]=k-stride-1
+			indices[n+1]=k-stride
+			indices[n+2]=k-1
+			indices[n+3]=k-1
+			indices[n+4]=k-stride
+			indices[n+5]=k
+			n+=6
+	RenderingServer.canvas_item_add_triangle_array(canvas.get_canvas_item(),indices,vertices,colors)
+
+## Keep the entire authored lane opaque up to the edge transition.
+## The previously drawn shoulder supplies aggregate under this fade.
+static func draw_loose_top(canvas:CanvasItem,path:PackedVector2Array,width:float,surface:String) -> void:
+	var edge:=width*.5
+	var core:=edge-minf(9.0,width*.08)
+	var ink:=pavement_color(surface)
+	var clear:=Color(ink,0.0)
+	_profile(canvas,path,PackedFloat32Array([-edge,-core,core,edge]),PackedColorArray([clear,ink,ink,clear]))
+
+## Continuous shadow, gutter, raised face and cap in one mesh. Positive
+## distances run from the carriageway into the walk, including corner arcs.
+static func curb_section(canvas:CanvasItem,path:PackedVector2Array,edge:float,side:float,walk:float) -> void:
+	var cap:=minf(5.5,walk)
+	var offsets:=PackedFloat32Array([-16.0,-4.0,-1.2,0.0,cap*.30,cap*.78,cap])
+	for i in offsets.size():offsets[i]=(offsets[i]+edge)*side
+	_profile(canvas,path,offsets,PackedColorArray([
+		Color(.09,.08,.07,0),Color(.11,.095,.08,.29),Color(.055,.06,.066,.68),
+		Color("655f55"),Color("f0ecdc"),Color("ccc7b9"),Color("9d9a91")]))
+
+## Two soft, pressure-darkened troughs per lane in one batch. Zero alpha between
+## wheel paths prevents a solid stripe down the middle of a road.
+static func loose_tracks(width:float,lanes:int) -> PackedFloat32Array:
+	var offsets:=PackedFloat32Array()
+	var count:=clampi(lanes,1,6)
+	var lane_width:=width/count
+	var track:=minf(14.0,lane_width*.22)
+	var radius:=minf(10.0,lane_width*.16)
+	for i in count:
+		var center:=(i+.5)*lane_width-width*.5
 		for wheel in [-1.0,1.0]:
-			var offset:=width*float(lane)+float(wheel)*minf(13.0,width*.10)
-			var rut:=_offset(path,offset)
-			draw_polyline(rut,Color(.23,.15,.085,.095),minf(width*.11,18.0),true)
-			draw_polyline(rut,Color(.31,.21,.12,.10),minf(width*.055,8.0),true)
+			var at:=center+track*float(wheel)
+			offsets.append(at-radius)
+			offsets.append(at)
+			offsets.append(at+radius)
+	return offsets
+
+static func draw_loose_wear(canvas:CanvasItem,path:PackedVector2Array,width:float,road:Dictionary) -> void:
+	var offsets:=loose_tracks(width,int(road.get("lanes",2)))
+	var ink:=Color(.185,.125,.075,.25)
+	match str(road.surface).to_upper():
+		"GRAVEL":ink=Color(.13,.14,.13,.19)
+		"SAND":ink=Color(.42,.31,.17,.23)
+	var colors:=PackedColorArray()
+	for i in offsets.size():colors.append(ink if i%3==1 else Color(ink,0.0))
+	_profile(canvas,path,offsets,colors)
 
 func _roads(stage: int, batches: Array[Dictionary]) -> void:
 	for batch in batches:
@@ -649,16 +733,19 @@ func _roads(stage: int, batches: Array[Dictionary]) -> void:
 		elif stage == 1:
 			if r.has("bend_gaps"):
 				for section in Clip.parts(path,float(batch.phase),r.bend_gaps):
-					draw_polyline(section.path,pavement_color(str(r.surface)),width,true)
-					if not miniature_detail:
-						if str(r.surface)=="DIRT":_dirt_wear(section.path,width)
-						elif not gravel:_road_wear(section.path,r,width,float(section.phase))
+					if gravel and not miniature_detail and layer==0 and not open_cut:
+						draw_loose_top(self,section.path,width,str(r.surface))
+					else:
+						draw_polyline(section.path,pavement_color(str(r.surface)),width,true)
+					if not miniature_detail and not gravel:_road_wear(section.path,r,width,float(section.phase))
 				continue
 			if layer < 0:
 				draw_polyline(path,Color("505960"),width,true)
 				continue
-			draw_polyline(path,pavement_color(str(r.surface)),width,true)
-			if str(r.surface)=="DIRT" and not miniature_detail:_dirt_wear(path,width)
+			if gravel and not miniature_detail and layer==0 and not open_cut:
+				draw_loose_top(self,path,width,str(r.surface))
+			else:
+				draw_polyline(path,pavement_color(str(r.surface)),width,true)
 			if not gravel and not miniature_detail:
 				_road_wear(path, r, width, float(batch.phase))
 				# Dark lane wear tracks look like painted stripes on narrow alleys.
@@ -679,6 +766,7 @@ func _roads(stage: int, batches: Array[Dictionary]) -> void:
 				var visible_path: PackedVector2Array = piece.path
 				if not miniature_detail and layer==0 and not open_cut and not urban:
 					draw_lane_shading(self,visible_path,width,r)
+					if gravel:draw_loose_wear(self,visible_path,width,r)
 				if urban and walk_width > 0.0 and visible_path.size() >= 2:
 					for side in [-1.0, 1.0]:
 						# Junctions are already removed from visible_path.
@@ -687,10 +775,9 @@ func _roads(stage: int, batches: Array[Dictionary]) -> void:
 						for section in Clip.parts(visible_path,
 								float(piece.phase), _dealer_curb_gaps(r, float(side))):
 							if not miniature_detail:
-								edge_band(self,section.path,width*.5,width*.5-16.0,Color(.03,.04,.05,.54),float(side))
-							draw_polyline(Walkways.offset(section.path,
-								float(side) * (width * 0.5 + 1.5)),
-								Color("c8c5b9"), 4.0, true)
+								curb_section(self,section.path,width*.5,float(side),walk_width)
+							else:
+								draw_polyline(Walkways.offset(section.path,float(side)*(width*.5+1.5)),Color("c8c5b9"),4.0,true)
 							if not bool(r.get("markings",true)):continue
 							draw_polyline(_offset(section.path,
 								float(side) * (width * .5 - 7.0)),
@@ -1094,9 +1181,10 @@ func _draw() -> void:
 				var second:Array=j.approaches[(index+1)%j.approaches.size()].direction
 				path.insert(0,path[0]+Vector2(first[0],first[1]).normalized()*8.0)
 				path.append(path[-1]+Vector2(second[0],second[1]).normalized()*8.0)
-			var lip:=Walkways.offset(path,1.5)
-			if not miniature_detail:draw_polyline(lip,Color(.045,.055,.06,.36),11.0,true)
-			draw_polyline(lip,Color("c8c5b9"),4.0,true)
+			if miniature_detail:
+				draw_polyline(Walkways.offset(path,1.5),Color("c8c5b9"),4.0,true)
+			else:
+				curb_section(self,path,0.0,1.0,5.5)
 			# A clipped city road has its white edge 7 px inside the lip.
 			# Continue it around the solid corner only, never across a mouth.
 			if j.approaches.size()!=j.curbs.size() or bool(j.get("continuous_bend",false)):continue
