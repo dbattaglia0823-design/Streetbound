@@ -1,5 +1,13 @@
 # Streetbound — current development handoff
 
+## Breakwater • road and terrain integration • 2026-12-21
+
+[Surface measurements](ENVIRONMENT_FINISHING.md) · [Godot regression](https://github.com/dbattaglia0823-design/Streetbound/actions/runs/50831658572) · [Driving and staged maps](https://github.com/dbattaglia0823-design/Streetbound/actions/runs/50831817227) · [Blender review](https://github.com/dbattaglia0823-design/Streetbound/actions/runs/50831713416)
+
+Closed-loop offsets meet at the repeated endpoint. The renderer shares slope samples and pigments with terrain. The production archive, Testing Map and physics inputs are unchanged. At caec60a6 the four fixed views used 10–16% fewer draw calls than 155bef46. Recheck the wet route on the RTX 4080 before claiming 144 FPS. Use the CI fixture in a disposable checkout for tests that require old district landmarks.
+
+Five revised Audi and Subaru sources passed rig checks. Their production textures stay unchanged because wet highlights, cabin detail and silhouettes still need revision. See the [queue](../art-source/skyline/queue.csv) and [ledger](../art-source/skyline/review.json). The scan counts 533 entries, 89 exclusions, 444 suitable, 27 validated, 417 remaining and no unresolved paths. Next inspect the Audi bumper and flares, Baja cladding and stock seat visibility. Check the right-hand gravel transition on authored heightmaps.
+
 ## Rendering performance • 2026-12-20
 
 [Timed results and reproduction](performance-maintenance.md) · [Implementation](https://github.com/dbattaglia0823-design/Streetbound/commit/32b08a086c5afff18a80ce5fd8a039c691d86af4)

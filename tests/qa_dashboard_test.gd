@@ -26,5 +26,10 @@ func run() -> void:
 	if DisplayServer.get_name() != "headless" and not OS.get_environment("STREETBOUND_QA_OUTPUT").is_empty():
 		await RenderingServer.frame_post_draw
 		root.get_texture().get_image().save_png(OS.get_environment("STREETBOUND_QA_OUTPUT").path_join("qa-dashboard.png"))
+	# Let the dummy audio driver release its last engine samples at exit.
+	main.queue_free()
+	await create_timer(.35).timeout
+	await process_frame
+	await process_frame
 	print("QA DASHBOARD: PASS")
 	quit(0)
