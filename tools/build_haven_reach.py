@@ -932,6 +932,33 @@ def container_drift_yard(a):
     ):
         samples=polyline_samples(anchors,14.0)
         for i,(u,v) in enumerate(zip(samples,samples[1:])):add_segment(u,v,label,i)
+    # Interrupt the long tidy rows with staggered loading-bay crossovers.
+    # Preserve original IDs and colors for remaining walls; the northern
+    # and southern mouths are intentionally offset from one another.
+    breaks={"-1":{37,38,43,44,49,50}, "1":{3,4,34,35,36,37,38,42,43}}
+    def omitted(p):
+        if not p["id"].startswith("prop-drift-container-"):return False
+        side,index=p["name"].split()[-2:]
+        return int(index) in breaks.get(side,set())
+    a.doc["props"]=[p for p in a.doc["props"] if not omitted(p)]
+    # Two irregular storage pods. Real individual original solid containers
+    # are grouped side by side; the top-down original art has no stack sprite.
+    # These are physical islands within the level asphalt, not road markings.
+    def pod(label,center,angle,layout):
+        rad=math.radians(angle);c,s=math.cos(rad),math.sin(rad)
+        for i,(u,v,color) in enumerate(layout):
+            p=(center[0]+u*c-v*s,center[1]+u*s+v*c)
+            size=[round(16.15/fitted[color],3),6.4]
+            radius=math.hypot(*size)*.5
+            if any(dist_segment(p,x,y)<radius+half+4.01 for x,y,half in nearby_roads):
+                raise ValueError(f"pod {label} intersects route: {p}")
+            asset=a.art[art[color]]
+            a.doc["props"].append({"id":f"prop-drift-container-pod-{label}-{i:02d}",
+                "name":f"Bluewater clustered container {label} {i:03d}","type":asset["type"],**xy(p),
+                "rotation":angle,"scale":1,"assetId":asset["id"],"assetPath":asset["path"],
+                "assetCollision":asset["collision"],"assetSize":size})
+    pod("east",(2638,1235),-17,[(-8,0,0),(8,0,1),(-8,5.4,2),(8,5.4,3)])
+    pod("loading",(2359,1223),12,[(0,-2.7,4),(0,2.7,5)])
     # A staging and practice pad on both ends of the freight corridor;
     # no obstacle in the actual course or any gate/run-off.
     for x,y in [(2200,1190),(2730,1190),(2200,1298),(2730,1298)]:

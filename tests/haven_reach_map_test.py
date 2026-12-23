@@ -237,7 +237,7 @@ class HavenReach(unittest.TestCase):
         self.assertGreaterEqual(len(race["points"]),15)
         self.assertTrue(all(self.nearest((p["x"],p["y"]))[1]["id"]==60 for p in race["points"]))
         containers=[p for p in self.archive["props"] if p.get("authoring_id","").startswith("prop-drift-container-")]
-        self.assertGreaterEqual(len(containers),60)
+        self.assertGreaterEqual(len(containers),50)
         self.assertTrue(all(p["solid"] and p["asset_path"].endswith(".png") and "Shipping Container" in p["asset_path"] for p in containers))
         for p in containers:
             distance,road=self.nearest(p["p"])
@@ -250,11 +250,15 @@ class HavenReach(unittest.TestCase):
                 "Grey":16.53923/19.2,"Purple":16.62762/19.2,
                 "Red":14.80663/19.2,"Green":14.88619/19.2}
         walls={}
+        pods={}
         for p in self.doc["props"]:
             if not p["id"].startswith("prop-drift-container-"):continue
             side,index=p["name"].split()[-2:]
-            walls.setdefault(side,{})[int(index)]=p
             self.assertGreaterEqual(p["assetSize"][1],6.0)
+            if "-pod-" in p["id"]:
+                pods.setdefault(side,{})[int(index)]=p
+                continue
+            walls.setdefault(side,{})[int(index)]=p
             self.assertLess(p["x"]+math.hypot(*p["assetSize"])*.5,2600)
         touching=0
         angled=0
@@ -275,15 +279,31 @@ class HavenReach(unittest.TestCase):
                 angle=abs((a["rotation"]-b["rotation"]+180)%360-180)
                 if angle>=10:angled+=1
             longest=max(longest,run)
-        self.assertGreaterEqual(touching,50)
-        self.assertGreaterEqual(angled,8)
-        self.assertGreaterEqual(longest,20)
+        self.assertGreaterEqual(touching,25)
+        self.assertGreaterEqual(angled,6)
+        self.assertGreaterEqual(longest,4)
+        self.assertLess(longest,18)
+        self.assertEqual({k:len(v) for k,v in pods.items()},{"east":4,"loading":2})
+        for side,entries in pods.items():
+            adjacent=math.dist((entries[0]["x"],entries[0]["y"]),
+                               (entries[2 if side=="east" else 1]["x"],entries[2 if side=="east" else 1]["y"]))
+            self.assertAlmostEqual(adjacent,5.4,places=2)
+        for side,indices in {"-1":(37,38,43,44,49,50),"1":(3,4,34,35,36,37,38,42,43)}.items():
+            for index in indices:self.assertNotIn(index,walls[side])
+        # Explicit clear cut-through for long staggered rows, not merely
+        # disconnected decorative containers. Conservative radius bounds.
+        for p in self.archive["props"]:
+            if not p.get("solid"):continue
+            x,y=p["p"]
+            for start,end in [((2399,1315),(2399,1203)),((2492,1316),(2492,1263))]:
+                self.assertGreaterEqual(dist_segment((x,y),start,end)-math.hypot(*p["size"])*.5,2.0,
+                                        (p.get("editor_name"),p["p"],start,end))
         # A genuine east freestyle rectangle remains free of all solids,
         # not merely an unmarked lane between the walls.
         for p in self.archive["props"]:
             if not p.get("solid"):continue
             x,y=p["p"];radius=math.hypot(*p["size"])*.5
-            dx=max(2602-x,0,x-2735);dy=max(1185-y,0,y-1303)
+            dx=max(2680-x,0,x-2735);dy=max(1185-y,0,y-1303)
             self.assertGreaterEqual(math.hypot(dx,dy),radius,(p.get("editor_name"),p["p"]))
 
     def test_explicit_catalog_activation_and_testing_restore_are_immutable(self):
