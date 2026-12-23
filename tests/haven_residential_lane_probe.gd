@@ -48,7 +48,13 @@ func _run()->void:
 	for road in neighborhood.values():
 		print("RUNTIME WIDTH ",road.id," ",road.name," ",road.width,"m lanes=",road.lanes," scale=",world.data.road_width_scale)
 	check("neighborhood_widths_measured",neighborhood.size()>=3)
-	check("neighborhood_runtime_widths_within_safe_range",neighborhood.values().all(func(road:Dictionary):return float(road.width)>=7.5 and float(road.width)<=9.5 and int(road.lanes)==2))
+	var public_ids: Array[int]=[0,1,3,4,6,7,9,10,11,12,13,15,16,19,21,23,25,26,27,28,29,30,33,34,35,36,37,48,49,50,52,53,54]
+	var measured: Array[Dictionary]=[]
+	for id in public_ids:
+		var road: Dictionary=world.data.roads[id]
+		measured.append({"id":id,"width":road.width,"lanes":road.lanes,"surface":road.surface})
+	check("standard_public_two_lane_roads_exactly_12m",measured.all(func(r:Dictionary):return absf(float(r.width)-12.0)<=.001 and int(r.lanes)==2 and r.surface=="ASPHALT"),measured)
+	check("neighborhood_runtime_widths_exactly_12m",neighborhood.values().all(func(road:Dictionary):return absf(float(road.width)-12.0)<=.001 and int(road.lanes)==2))
 	var hull_width:float=0.0
 	for entry in Catalog.all():
 		hull_width=maxf(hull_width,Catalog.display_size_px(entry).x/PPM)
