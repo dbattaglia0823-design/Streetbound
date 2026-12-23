@@ -27,7 +27,7 @@ class Inventory(unittest.TestCase):
     def test_previews(self):
         self.assertEqual((HERE/'previews.json').read_text(),editor_previews(self.data))
         previews=read(HERE/'previews.json')
-        self.assertEqual({a['path']:a['preview'] for a in catalog() if 'preview' in a},previews)
+        self.assertEqual({a['path']:a['preview'] for a in catalog(reviewed_preview=True) if 'preview' in a},previews)
         self.assertEqual(len([v for v in previews.values() if v.startswith('iso-')]),8)
         for relative,key in previews.items():
             self.assertTrue((ROOT/'assets'/relative).is_file())

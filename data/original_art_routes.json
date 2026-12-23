@@ -1,0 +1,209 @@
+{
+  "format": "streetbound.original-art-routing",
+  "road_art_retained": [
+    "Map Building Assets/Infrastructure/Breakwater/Armco Rail.webp",
+    "Map Building Assets/Infrastructure/Breakwater/Pedestrian Signal.webp",
+    "Map Building Assets/Infrastructure/Breakwater/Poured Concrete Barrier.webp",
+    "Map Building Assets/Infrastructure/Breakwater/Quay Lamp.webp",
+    "Map Building Assets/Infrastructure/Breakwater/Ribbed Steel Fence.webp",
+    "Map Building Assets/Infrastructure/Breakwater/Slatted Bench.webp"
+  ],
+  "substitutions": {
+    "Map Building Assets/Buildings/Breakwater/Beacon Fuel.webp": {
+      "match": "closest_existing",
+      "path": "Map Building Assets/Buildings/Gas Stations/Rivermark Gas Station.png",
+      "quarter_turns": 0
+    },
+    "Map Building Assets/Buildings/Breakwater/Foundry Works.webp": {
+      "match": "closest_existing",
+      "path": "Map Building Assets/Buildings/City Buildings/Warehouse.png",
+      "quarter_turns": 0
+    },
+    "Map Building Assets/Buildings/Breakwater/Glasshouse Exchange.webp": {
+      "match": "closest_existing",
+      "path": "Map Building Assets/Buildings/City Buildings/Office1.png",
+      "quarter_turns": 0
+    },
+    "Map Building Assets/Buildings/Breakwater/Mariner Casino.webp": {
+      "match": "closest_existing",
+      "path": "Map Building Assets/Buildings/City Buildings/Hotel.png",
+      "quarter_turns": 0
+    },
+    "Map Building Assets/Buildings/Breakwater/Meridian Motors.webp": {
+      "match": "closest_existing",
+      "path": "Map Building Assets/Buildings/Dealerships/04_modern_dealership.png",
+      "quarter_turns": 0
+    },
+    "Map Building Assets/Buildings/Breakwater/Northline Market.webp": {
+      "match": "closest_existing",
+      "path": "Map Building Assets/Buildings/City Buildings/CornerShop.png",
+      "quarter_turns": 0
+    },
+    "Map Building Assets/Buildings/Breakwater/Pier Nine Cinema.webp": {
+      "match": "closest_existing",
+      "path": "Map Building Assets/Buildings/City Buildings/ConnectedBuilding3.png",
+      "quarter_turns": 0
+    },
+    "Map Building Assets/Buildings/Breakwater/Quay House.webp": {
+      "match": "closest_existing",
+      "path": "Map Building Assets/Buildings/Rural Building-Houses/House.png",
+      "quarter_turns": 0
+    },
+    "Map Building Assets/Buildings/Breakwater/Quay Parkade.webp": {
+      "match": "closest_existing",
+      "path": "Map Building Assets/Buildings/City Buildings/Large Office.png",
+      "quarter_turns": 0
+    },
+    "Map Building Assets/Buildings/Breakwater/Signal Diner.webp": {
+      "match": "closest_existing",
+      "path": "Map Building Assets/Buildings/City Buildings/Diner.png",
+      "quarter_turns": 0
+    },
+    "Map Building Assets/Buildings/Breakwater/Switchback Garage.webp": {
+      "match": "closest_existing",
+      "path": "Map Building Assets/Buildings/Garages/Service Garage.png",
+      "quarter_turns": 0
+    },
+    "Map Building Assets/Buildings/City Buildings/Crown and Chip Casino.webp": {
+      "match": "closest_existing",
+      "path": "Map Building Assets/Buildings/City Buildings/Hotel.png",
+      "quarter_turns": 0
+    },
+    "Map Building Assets/Buildings/Skyline/Alder Court.webp": {
+      "match": "historical",
+      "path": "Map Building Assets/Buildings/City Buildings/Apartment2.png",
+      "quarter_turns": 0
+    },
+    "Map Building Assets/Buildings/Skyline/Arcade Books.webp": {
+      "match": "historical",
+      "path": "Map Building Assets/Buildings/City Buildings/ConnectedBuilding1.png",
+      "quarter_turns": 0
+    },
+    "Map Building Assets/Buildings/Skyline/Fern Florist.webp": {
+      "match": "historical",
+      "path": "Map Building Assets/Buildings/City Buildings/ConnectedBuilding3.png",
+      "quarter_turns": 0
+    },
+    "Map Building Assets/Buildings/Skyline/Harbor Flats.webp": {
+      "match": "historical",
+      "path": "Map Building Assets/Buildings/City Buildings/Apartment.png",
+      "quarter_turns": 0
+    },
+    "Map Building Assets/Buildings/Skyline/Hawthorn House.webp": {
+      "match": "historical",
+      "path": "Map Building Assets/Buildings/City Buildings/CityHouse1.png",
+      "quarter_turns": 0
+    },
+    "Map Building Assets/Buildings/Skyline/Kiln House.webp": {
+      "match": "historical",
+      "path": "Map Building Assets/Buildings/City Buildings/CityHouse2.png",
+      "quarter_turns": 0
+    },
+    "Map Building Assets/Buildings/Skyline/Lumen Cinema.webp": {
+      "match": "historical",
+      "path": "Map Building Assets/Buildings/City Buildings/ConnectedBuilding5.png",
+      "quarter_turns": 0
+    },
+    "Map Building Assets/Buildings/Skyline/Saffron Kitchen.webp": {
+      "match": "historical",
+      "path": "Map Building Assets/Buildings/City Buildings/ConnectedBuilding2.png",
+      "quarter_turns": 0
+    },
+    "Map Building Assets/Buildings/Skyline/Terrace Hotel.webp": {
+      "match": "historical",
+      "path": "Map Building Assets/Buildings/City Buildings/Hotel.png",
+      "quarter_turns": 0
+    },
+    "Map Building Assets/Buildings/Skyline/Twin Dispenser.webp": {
+      "match": "historical",
+      "path": "Map Building Assets/Buildings/Gas Stations/GasPump.png",
+      "quarter_turns": 0
+    },
+    "Map Building Assets/Buildings/Skyline/Union Market.webp": {
+      "match": "historical",
+      "path": "Map Building Assets/Buildings/City Buildings/CornerShop.png",
+      "quarter_turns": 0
+    },
+    "Map Building Assets/Buildings/Skyline/Vector Service.webp": {
+      "match": "historical",
+      "path": "Map Building Assets/Buildings/Garages/Garage1.png",
+      "quarter_turns": 0
+    },
+    "Map Building Assets/Buildings/Skyline/Verdigris Studio.webp": {
+      "match": "historical",
+      "path": "Map Building Assets/Buildings/City Buildings/ConnectedBuilding4.png",
+      "quarter_turns": 0
+    },
+    "Map Building Assets/Industrial Cargo/Skyline/Cable Reel.webp": {
+      "match": "historical",
+      "path": "Map Building Assets/Industrial Cargo/WireSpool.png",
+      "quarter_turns": 0
+    },
+    "Map Building Assets/Industrial Cargo/Skyline/Export Crates.webp": {
+      "match": "historical",
+      "path": "Map Building Assets/Industrial Cargo/WoodenCrates.png",
+      "quarter_turns": 0
+    },
+    "Map Building Assets/Industrial Cargo/Skyline/Freight Lift.webp": {
+      "match": "historical",
+      "path": "Map Building Assets/Industrial Cargo/Forklift.png",
+      "quarter_turns": 0
+    },
+    "Map Building Assets/Industrial Cargo/Skyline/Freight Pallets.webp": {
+      "match": "historical",
+      "path": "Map Building Assets/Industrial Cargo/Pallets.png",
+      "quarter_turns": 0
+    },
+    "Map Building Assets/Industrial Cargo/Skyline/Loading Jack.webp": {
+      "match": "historical",
+      "path": "Map Building Assets/Industrial Cargo/PalletJack.png",
+      "quarter_turns": 0
+    },
+    "Map Building Assets/Industrial Cargo/Skyline/Oil Drums.webp": {
+      "match": "historical",
+      "path": "Map Building Assets/Industrial Cargo/Barrels.png",
+      "quarter_turns": 0
+    },
+    "Map Building Assets/Industrial Cargo/Skyline/Quayside Box.webp": {
+      "match": "historical",
+      "path": "Map Building Assets/Shipping Containers/Blue Shipping Container.png",
+      "quarter_turns": 0
+    },
+    "Map Building Assets/Industrial Cargo/Skyline/Reefline Trailer.webp": {
+      "match": "historical",
+      "path": "Map Building Assets/Industrial Cargo/Semi-Truck Trailer.png",
+      "quarter_turns": 0
+    },
+    "Map Building Assets/Industrial Cargo/Skyline/Split Lid Skip.webp": {
+      "match": "historical",
+      "path": "Map Building Assets/Industrial Cargo/Dumpster.png",
+      "quarter_turns": 0
+    },
+    "Map Building Assets/Industrial Cargo/Skyline/Strapped Freight.webp": {
+      "match": "historical",
+      "path": "Map Building Assets/Industrial Cargo/WrappedBoxes.png",
+      "quarter_turns": 0
+    },
+    "Map Building Assets/Industrial/Breakwater/Freight Container.webp": {
+      "match": "closest_existing",
+      "path": "Map Building Assets/Shipping Containers/Blue Shipping Container.png",
+      "quarter_turns": 1
+    },
+    "Map Building Assets/Industrial/Breakwater/Refrigerated Trailer.webp": {
+      "match": "closest_existing",
+      "path": "Map Building Assets/Industrial Cargo/Semi-Truck Trailer.png",
+      "quarter_turns": 1
+    },
+    "Map Building Assets/Nature/Breakwater/Bay Laurel.webp": {
+      "match": "closest_existing",
+      "path": "Map Building Assets/Nature/OakTree.png",
+      "quarter_turns": 0
+    },
+    "Map Building Assets/Nature/Breakwater/Saltbush.webp": {
+      "match": "closest_existing",
+      "path": "Map Building Assets/Nature/Bush2.png",
+      "quarter_turns": 0
+    }
+  },
+  "version": 1
+}

@@ -45,7 +45,14 @@ func _draw() -> void:
 			int(prop.downtown_pilot_style)) if prop.has("downtown_pilot_style") else \
 			Art.sprite_for_prop(prop)
 		if prop.has("asset_path"):artwork=Art.project_sprite(str(prop.asset_path),prop.get("asset_region",[]))
-		if prop.has("facade_path"):
+		if prop.has("asset_path") and artwork!=null:
+			var displayed:=Art.display_sprite(str(prop.asset_path),artwork)
+			if displayed!=artwork:
+				var fitted:=Art.display_rect(str(prop.asset_path),artwork,displayed,size,kind)
+				center+=fitted.get_center().rotated(angle)
+				size=fitted.size
+				artwork=displayed
+		if prop.has("facade_path") and Art.Skyline.displays_facade(str(prop.facade_path)):
 			var skin:=Art.project_sprite(str(prop.facade_path))
 			if skin!=null:
 				var fitted:=preload("res://scripts/dev/building_selection_footprint.gd").selection_rect(artwork,size)

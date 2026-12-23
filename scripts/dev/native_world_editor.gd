@@ -604,6 +604,7 @@ func _filter_assets() -> void:
 	var count := 0
 	var matched := 0
 	for entry in asset_entries:
+		if not Art.Skyline.preview_enabled() and Art.Skyline.paused_path(str(entry.get("path",""))):continue
 		if not keyword.is_empty() and keyword not in str(entry.name).to_lower():
 			continue
 		if category == 1 and entry.category != "house":
@@ -4378,8 +4379,13 @@ func _update_source_details() -> void:
 			details.text=("SIDEWALK  /  %s\n%d path points · %.1fm wide\nSelect / Edit: drag point handles to branch or reshape.\nAlt-drag a handle to detach."%[source_id,prop.sidewalkPoints.size(),float(prop.sidewalkWidth)]) if str(prop.get("type",""))=="sidewalk" else "SCENERY  /  %s\n%s\nX %.1fm · Y %.1fm\nRotation %.0f° · Scale %.2f"%[
 			source_id,str(prop.name),float(prop.x),float(prop.y),float(prop.get("rotation",0)),float(prop.get("scale",1))]
 		var source: Dictionary=prop.get("sourceAppearance",{})
-		var preview_path:=str(prop.get("assetPath",source.get("facade_path",source.get("asset_path",""))))
-		selected_preview.texture=Art.editor_preview(preview_path,gizmos._prop_texture(prop),prop.get("assetRegion",source.get("asset_region",[])))
+		var preview_path:=str(prop.get("assetPath",source.get("asset_path","")))
+		var facade:=str(prop.get("facadePath",source.get("facade_path","")))
+		var preview_texture: Texture2D=gizmos._prop_texture(prop)
+		if not facade.is_empty() and Art.Skyline.displays_facade(facade):
+			preview_path=facade
+			preview_texture=Art.project_sprite(facade)
+		selected_preview.texture=Art.editor_preview(preview_path,preview_texture,prop.get("assetRegion",source.get("asset_region",[])))
 		selected_preview.visible=selected_preview.texture!=null
 		return
 	var race: Dictionary=authoring.race_at_id(source_id)
@@ -4617,7 +4623,8 @@ func _update_selection(what: Dictionary, measured: Dictionary = {}) -> void:
 		var prop: Dictionary = world.data.props[index]
 		var asset := str(prop.get("asset_path",prop.get("asset_id","builtin")))
 		if prop.has("asset_path"):
-			var preview_path:=str(prop.get("facade_path",prop.asset_path))
+			var preview_path:=str(prop.asset_path)
+			if prop.has("facade_path") and Art.Skyline.displays_facade(str(prop.facade_path)):preview_path=str(prop.facade_path)
 			var region:Array=prop.get("asset_region",[])
 			selected_preview.texture = Art.editor_preview(preview_path,Art.project_sprite(preview_path,region),region)
 			selected_preview.visible = selected_preview.texture != null

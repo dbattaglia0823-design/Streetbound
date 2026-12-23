@@ -11,16 +11,7 @@ on:
         type: choice
         default: current
         options: [current, baja, service, commercial, oak, planting, sports, utility, city, rally, patrol, haul, hedges, wrx, acura, urban, suv, minivan, pickup]
-  push:
-    branches: [main]
-    paths:
-      - '.github/workflows/skyline-fleet.yml'
-      - 'art-source/skyline/fleet*.py'
-      - 'art-source/skyline/yard.py'
-      - 'art-source/skyline/planting.py'
-      - 'art-source/skyline/hedges.py'
-      - 'art-source/skyline/haul.py'
-      - 'tests/fleet_rig.gd'
+  # Blender production/review is paused; resume explicitly through this dispatch.
 permissions:
   contents: read
 concurrency:
@@ -111,7 +102,7 @@ jobs:
           for phase in original candidate; do
             export XDG_DATA_HOME="$(mktemp -d)"
             flags=(--study)
-            if [[ $phase == original ]]; then flags+=(--skyline-original); fi
+            if [[ $phase == original ]]; then flags+=(--skyline-original); else flags+=(--skyline-preview); fi
             echo "ARTPHASE $phase"
             xvfb-run -a "$engine" --audio-driver Dummy --fixed-fps 30 --script "res://tests/$test.gd" -- "${flags[@]}" 2>&1 | tee "/tmp/$phase"
             if grep -E '^ERROR:|^FAIL |SCRIPT ERROR:' "/tmp/$phase"; then exit 1; fi

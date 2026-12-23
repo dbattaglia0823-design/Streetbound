@@ -1,10 +1,42 @@
 extends RefCounted
-## Only reviewed art may use the default route. Restart with -- --skyline-original to compare.
+## Original artwork is the production default; reviewed Blender renders are
+## available only for an explicit, isolated art-review session.
 const APPROVED := ["bumpers","bush2","bush4","cargo","chassis","engine","garden","iso-blue","iso-green","iso-grey","iso-orange","iso-purple","iso-red","iso-white","iso-yellow","lamp","laurel","nitrous","oak","pallets","planter","protection","rock","semitrailer","suspension","tires","traffic-06","traffic-07","traffic-08","traffic-09","transmission","tree_01","tree_02","turbo"]
 static var trees: Dictionary = {}
+static var _preview_mode:=-1
+
+static func preview_enabled() -> bool:
+	# The flags cannot change during a process; avoid allocating the command
+	# line on every streamed prop/texture query.
+	if _preview_mode<0:
+		var args:=OS.get_cmdline_user_args()
+		_preview_mode=1 if "--skyline-preview" in args and "--skyline-original" not in args else 0
+	return _preview_mode==1
 
 static func active(key: String) -> bool:
-	return key in APPROVED and "--skyline-original" not in OS.get_cmdline_user_args()
+	return key in APPROVED and preview_enabled()
+
+const ROUTES_PATH := "res://data/original_art_routes.json"
+static var _original_routes: Dictionary = {}
+static var _routes_loaded := false
+
+static func original_routes() -> Dictionary:
+	if not _routes_loaded:
+		_routes_loaded=true
+		var parsed: Variant=JSON.parse_string(FileAccess.get_file_as_string(ROUTES_PATH))
+		if parsed is Dictionary and parsed.get("format","")=="streetbound.original-art-routing":
+			_original_routes=parsed.get("substitutions",{})
+	return _original_routes
+
+static func paused_path(relative: String) -> bool:
+	return "/Skyline/" in relative or "/Breakwater/" in relative or relative.ends_with("/Crown and Chip Casino.webp")
+
+static func display_route(relative: String) -> Dictionary:
+	if preview_enabled():return {}
+	return original_routes().get(relative,{})
+
+static func displays_facade(relative: String) -> bool:
+	return preview_enabled() or not paused_path(relative)
 
 static func path(key: String) -> String:
 	var candidate := "res://assets/Skyline/"+key+".webp"

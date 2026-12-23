@@ -1120,6 +1120,12 @@ function refreshSpriteLists(){
     for(const asset of doc.assets||[])select.append(new Option(asset.name,asset.id));
     if(['house','building','warehouse','garage','gas_station','industrial_prop','road_prop','ground_decal','oak','pine','palm','bush','rock','boulder'].includes(type))
       for(const asset of projectAssets())select.append(new Option('Project folder · '+asset.name,asset.id));
+    // Existing paused Blender identities (and legacy/offline project art)
+    // remain editable without exposing them for placement. Never turn an
+    // unrelated transform into an automatic-illustration replacement.
+    if(id==='inspect-asset'&&current?.type==='props'&&projectArtwork(current.item)&&
+      ![...select.options].some(option=>option.value===current.item.assetId))
+      select.append(new Option('Saved artwork · '+current.item.name,current.item.assetId));
     select.value=[...select.options].some(option=>option.value===previous)?previous:'';
   }
 }

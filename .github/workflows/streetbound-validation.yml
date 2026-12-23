@@ -58,6 +58,21 @@ jobs:
         with:
           path: .godot/imported
           key: ${{ steps.asset_cache.outputs.cache-primary-key }}
+      - name: Verify original production artwork and explicit review routing
+        if: ${{ !cancelled() && steps.cold_import.outcome == 'success' }}
+        run: |
+          set -o pipefail
+          python3 -B tests/original_art_routing_test.py
+          engine=./Godot_v4.6.3-stable_linux.x86_64
+          "$engine" --headless --path . --fixed-fps 60 --script res://tests/original_art_routing_test.gd 2>&1 | tee /tmp/art-production.log
+          "$engine" --headless --path . --fixed-fps 60 --script res://tests/original_art_routing_test.gd -- --skyline-preview 2>&1 | tee /tmp/art-preview.log
+          grep -q 'ORIGINAL ART ROUTING: PASS (production;' /tmp/art-production.log
+          grep -q 'ORIGINAL ART ROUTING: PASS (preview;' /tmp/art-preview.log
+          ! grep -E 'SCRIPT ERROR:|Parse Error:|^ERROR:|^FAIL ' /tmp/art-production.log /tmp/art-preview.log
+          diff <(grep '^TRAFFIC FOOTPRINTS ' /tmp/art-production.log) <(grep '^TRAFFIC FOOTPRINTS ' /tmp/art-preview.log)
+          "$engine" --headless --path . --fixed-fps 60 --script res://tests/native_original_art_palette_test.gd 2>&1 | tee /tmp/art-palette.log
+          grep -q 'NATIVE ORIGINAL ART PALETTE: PASS' /tmp/art-palette.log
+          ! grep -E 'SCRIPT ERROR:|Parse Error:|^ERROR:|^FAIL ' /tmp/art-palette.log
       - name: Verify local QA report snapshot and export
         if: ${{ !cancelled() && steps.cold_import.outcome == 'success' }}
         run: |
@@ -777,7 +792,7 @@ jobs:
         run: |
           set -o pipefail
           python3 tools/build_custom_test_world.py --source tests/fixtures/breakwater.world.json --output .runtime/breakwater.json
-          LIBGL_ALWAYS_SOFTWARE=1 timeout 100s xvfb-run -a ./Godot_v4.6.3-stable_linux.x86_64 --audio-driver Dummy --path . --script res://tests/environment_capture.gd -- --preview 2>&1 | tee /tmp/breakwater.log
+          LIBGL_ALWAYS_SOFTWARE=1 timeout 100s xvfb-run -a ./Godot_v4.6.3-stable_linux.x86_64 --audio-driver Dummy --path . --script res://tests/environment_capture.gd -- --preview --skyline-preview 2>&1 | tee /tmp/breakwater.log
           grep -q 'BREAKWATER PASS' /tmp/breakwater.log
           ! grep -E 'SCRIPT ERROR:|SHADER ERROR:|^ERROR:|^FAIL ' /tmp/breakwater.log
       - name: Compare split terrain, relief binding, detail settings and directional lighting on GL

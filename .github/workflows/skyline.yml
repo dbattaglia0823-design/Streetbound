@@ -1,23 +1,7 @@
 name: Skyline source review
 on:
   workflow_dispatch:
-  push:
-    branches: [main]
-    paths:
-      - '.github/workflows/skyline.yml'
-      - 'art-source/environment/skyline.*'
-      - 'art-source/environment/streetfront.py'
-      - 'art-source/environment/freight.py'
-      - 'art-source/environment/candidates.json'
-      - 'art-source/environment/package.py'
-      - 'art-source/environment/motors.py'
-      - 'art-source/environment/vehicles.json'
-      - 'art-source/environment/build.py'
-      - 'art-source/environment/produce.py'
-      - 'art-source/environment/footprints.py'
-      - 'art-source/environment/inventory.py'
-      - 'art-source/environment/review.py'
-      - 'tests/skyline*'
+  # Blender production/review is paused; resume explicitly through this dispatch.
 permissions:
   contents: read
 concurrency:

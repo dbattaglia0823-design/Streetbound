@@ -11,7 +11,7 @@ func _initialize()->void:
 	call_deferred("_run")
 
 func _run()->void:
-	var original:bool="--skyline-original" in OS.get_cmdline_user_args()
+	var original:bool=not Skyline.preview_enabled()
 	var study:bool="--study" in OS.get_cmdline_user_args()
 	var world:=MorrowCoast.new()
 	var selected:=Publication.current()

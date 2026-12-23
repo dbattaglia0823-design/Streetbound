@@ -168,9 +168,41 @@ static func finish_prefetch() -> void:
   loading.erase(path)
 
 ## Draw-only previews. Selection, transforms and collision always use project_sprite.
+const Skyline=preload("res://scripts/visual/skyline_assets.gd")
+const Fit=preload("res://scripts/dev/building_selection_footprint.gd")
+static var _display_rotated: Dictionary={}
+
+## Drawing only. The original authored asset is still used by collision,
+## selection, source serialization, dependency verification and dimensions.
+static func display_sprite(relative: String, authored: Texture2D) -> Texture2D:
+ var route:=Skyline.display_route(relative)
+ if route.is_empty():return authored
+ var substitute:=project_sprite(str(route.get("path","")))
+ if substitute==null:return authored
+ var turns:=posmod(int(route.get("quarter_turns",0)),4)
+ if turns==0:return substitute
+ if not _display_rotated.has(relative):
+  var image:=substitute.get_image()
+  if image==null or image.is_empty():return authored
+  if image.is_compressed() and image.decompress()!=OK:return authored
+  for i in turns:image.rotate_90(CLOCKWISE)
+  _display_rotated[relative]=ImageTexture.create_from_image(image)
+ return _display_rotated[relative] as Texture2D
+
+static func display_rect(relative:String,authored: Texture2D,displayed: Texture2D,size: Vector2,kind:String) -> Rect2:
+ if displayed==authored:return Rect2(-size*.5,size)
+ var target:=Fit.collision_rect(authored,size,kind,relative)
+ # Fit the opaque replacement pixels inside the unchanged authored collider.
+ # This also handles original art with substantial transparent padding.
+ var bounds:=Fit.collision_rect(displayed,Vector2.ONE,kind,relative)
+ if not target.has_area() or not bounds.has_area():return Rect2(-size*.5,size)
+ var extent:=target.size/bounds.size
+ return Rect2(target.position-(bounds.position+Vector2(.5,.5))*extent,extent)
+
 static func editor_preview(relative:String, fallback:Texture2D, region:Array=[]) -> Texture2D:
  if not region.is_empty():return fallback
- const Skyline=preload("res://scripts/visual/skyline_assets.gd")
+ var displayed:=display_sprite(relative,fallback)
+ if displayed!=fallback:return displayed
  var yard:=Skyline.yard_key(relative)
  var replacement:Texture2D=Skyline.vehicle(relative) if yard.is_empty() else Skyline.drawable(yard)
  if replacement==null:return fallback
@@ -257,7 +289,8 @@ static func generated_canopy(prop: Dictionary) -> Texture2D:
  if prop.get("kind","")!="tree" or prop.get("asset_kind","tree")!="tree":return null
  if prop.has("asset_path") or prop.has("authoring_id") or prop.has("editor_source_id") or prop.has("poi") or prop.has("downtown_pilot_style"):return null
  if posmod(int(prop.get("seed",0)),4)!=1:return null
- var replacement:=preload("res://scripts/visual/skyline_assets.gd").drawable("laurel")
+ if not Skyline.preview_enabled():return canopy_at(posmod(int(prop.get("seed",0)),TOOLKIT_TREES.size()))
+ var replacement:=Skyline.drawable("laurel")
  if replacement!=null:return replacement
  return project_sprite("Map Building Assets/Nature/Breakwater/Bay Laurel.webp")
 

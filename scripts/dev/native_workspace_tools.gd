@@ -211,16 +211,19 @@ func toggle_favorite(entry: Dictionary) -> void:
 	if not _save():e._notice("Could not save asset favorites.")
 	e._filter_assets()
 
+const OriginalArt=preload("res://scripts/visual/skyline_assets.gd")
+
 func open_replace() -> void:
 	if not _ready_to_edit():return
 	captured_ids=_ids()
 	if captured_ids.is_empty():e._notice("Select scenery to replace.");return
 	var panel:=_new("Replace selected scenery")
-	_text(panel,"Artwork only fits matching Breakwater or Skyline models to the original footprint. Full replacement also changes collision.")
+	_text(panel,"Artwork only fits matching Breakwater or Skyline models to the original footprint. Full replacement also changes collision." if OriginalArt.preview_enabled() else "Original artwork is active. Blender facade replacement is paused. Full replacement also changes collision.")
 	query=LineEdit.new();query.placeholder_text="Search replacement assets";panel.add_child(query)
 	list=_list(panel);query.text_changed.connect(func(_v: String)->void:_fill_assets())
 	_fill_assets()
-	e._btn("Artwork only • keep collision",panel,_facade.bind(false))
+	var facade_button: Button=e._btn("Artwork only • keep collision",panel,_facade.bind(false))
+	facade_button.disabled=not OriginalArt.preview_enabled()
 	e._btn("Restore original artwork",panel,_facade.bind(true))
 	e._btn("Full replacement",panel,_replace)
 	_show()
@@ -229,6 +232,7 @@ func _fill_assets() -> void:
 	list.clear()
 	for i in e.asset_entries.size():
 		var entry: Dictionary=e.asset_entries[i]
+		if not OriginalArt.preview_enabled() and OriginalArt.paused_path(str(entry.get("path",""))):continue
 		if query.text.to_lower() not in str(entry.name).to_lower():continue
 		list.add_item(str(entry.name));list.set_item_metadata(list.item_count-1,i)
 

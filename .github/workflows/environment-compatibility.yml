@@ -101,7 +101,9 @@ jobs:
           for phase in before after; do
             export XDG_DATA_HOME="$(mktemp -d)"
             echo "SKYSCENE $phase"
-            timeout 320s xvfb-run -a ./Godot_v4.6.3-stable_linux.x86_64 --audio-driver Dummy --path . --fixed-fps 30 --script res://tests/environment_capture.gd -- --skyline "--$phase" --preview 2>&1 | tee "/tmp/sky-$phase.log"
+            art_flag=(--skyline-original)
+            if [[ "$phase" == after ]]; then art_flag=(--skyline-preview); fi
+            timeout 320s xvfb-run -a ./Godot_v4.6.3-stable_linux.x86_64 --audio-driver Dummy --path . --fixed-fps 30 --script res://tests/environment_capture.gd -- --skyline "--$phase" --preview "${art_flag[@]}" 2>&1 | tee "/tmp/sky-$phase.log"
             grep -q 'SKYLINE FREIGHT PASS 2' "/tmp/sky-$phase.log"
             grep -q 'SKYLINE STREET PASS 9' "/tmp/sky-$phase.log"
             grep -q 'SKYLINE YARD PASS' "/tmp/sky-$phase.log"

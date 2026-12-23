@@ -7,23 +7,7 @@ on:
         required: false
         default: false
         description: 'Retain compressed Blender scenes for one day'
-  push:
-    branches: [main]
-    paths:
-      - '.github/workflows/skyline-studio.yml'
-      - 'art-source/skyline/**'
-      - 'tests/asset_*.gd'
-      - 'tests/asset_master_test.py'
-      - 'tests/workshop_capture.gd'
-      - 'assets/Skyline/**'
-      - 'scripts/visual/skyline_assets.gd'
-      - 'data/player_vehicle*.json'
-      - 'data/police_vehicle_catalog.json'
-      - 'data/upgrade_parts.json'
-      - 'data/vehicle_asset_exclusions.json'
-      - 'scripts/vehicle/upgrade_parts.gd'
-      - 'scripts/ui/quick_upgrades_overlay.gd'
-      - 'assets/ui/inventory/**'
+  # Blender production/review is paused; resume explicitly through this dispatch.
 permissions:
   contents: read
 concurrency:
@@ -105,7 +89,7 @@ jobs:
           for phase in original candidate; do
             export XDG_DATA_HOME="$(mktemp -d)"
             flag=()
-            if [[ $phase == original ]]; then flag=(--skyline-original); fi
+            if [[ $phase == original ]]; then flag=(--skyline-original); else flag=(--skyline-preview); fi
             echo "ARTPHASE $phase"
             xvfb-run -a "$engine" --audio-driver Dummy --fixed-fps 30 --script res://tests/asset_draw.gd -- "${flag[@]}" 2>&1 | tee /tmp/draw
             grep -q '^SOURCE DRAW PASS' /tmp/draw

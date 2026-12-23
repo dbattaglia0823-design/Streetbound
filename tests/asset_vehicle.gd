@@ -7,7 +7,7 @@ func _initialize() -> void:
 	call_deferred("_run")
 
 func _run() -> void:
-	var candidate := "--skyline-original" not in OS.get_cmdline_user_args()
+	var candidate := preload("res://scripts/visual/skyline_assets.gd").preview_enabled()
 	var car: VehicleController2D = load("res://scenes/vehicle.tscn").instantiate()
 	root.add_child(car)
 	car.set_physics_process(false)

@@ -168,10 +168,23 @@ def _entry(relative, width, height, mtime, meta, label=None, region=None):
     return result
 
 
-def catalog(root=ROOT):
+def _original_art_routes(root):
+    file = root / "data/original_art_routes.json"
+    if not file.is_file():
+        return {}
+    raw = json.loads(file.read_text(encoding="utf8"))
+    if raw.get("format") != "streetbound.original-art-routing":
+        return {}
+    return raw.get("substitutions", {})
+
+
+def catalog(root=ROOT, *, reviewed_preview=False):
+    # Keep paused assets resolvable for existing maps, but make them
+    # non-placeable in production editors. Reviewed versions are opt-in.
     result = []
+    original_routes = _original_art_routes(root)
     preview_file = root / 'art-source/skyline/previews.json'
-    previews = json.loads(preview_file.read_text(encoding='utf8')) if preview_file.is_file() else {}
+    previews = json.loads(preview_file.read_text(encoding='utf8')) if reviewed_preview and preview_file.is_file() else {}
     for base in (LEGACY, LIBRARY, VEHICLES):
         folder = root / 'assets' / base
         if not folder.exists():
@@ -187,6 +200,19 @@ def catalog(root=ROOT):
                     continue
                 meta = _read_meta(path.with_suffix('.asset.json'))
                 item = _entry(relative, width, height, path.stat().st_mtime_ns, meta)
+                paused = ("/Skyline/" in relative or "/Breakwater/" in relative
+                          or relative.endswith("/Crown and Chip Casino.webp"))
+                if paused and not reviewed_preview:
+                    item['pausedArt'] = True
+                    route = original_routes.get(relative, {})
+                    if route:
+                        try:
+                            original = building_file(route['path'], root)
+                            item['displayPath'] = route['path']
+                            item['displayQuarterTurns'] = int(route.get('quarter_turns', 0))
+                            item['displayVersion'] = str(original.stat().st_mtime_ns)
+                        except (OSError, ValueError, KeyError):
+                            pass
                 key = previews.get(relative, '')
                 if re.fullmatch(r'[a-z0-9-]+', key):
                     art = root / 'assets/Skyline' / (key + '.webp')

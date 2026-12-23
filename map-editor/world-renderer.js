@@ -538,7 +538,11 @@ export function drawProp(ctx,prop,assets=[],gameArt=false){
     const [w,h]=project.size,image=getSprite({...project,src:project.src});
     if(image?.complete&&image.naturalWidth){
       if(project.region){const [x,y,rw,rh]=project.region;ctx.drawImage(image,x,y,rw,rh,-w/2,-h/2,w,h);}
-      else ctx.drawImage(image,-w/2,-h/2,w,h);
+      else if(project.quarterTurns){
+        ctx.rotate(project.quarterTurns*Math.PI/2);
+        const [rw,rh]=project.quarterTurns%2?[h,w]:[w,h];
+        ctx.drawImage(image,-rw/2,-rh/2,rw,rh);
+      }else ctx.drawImage(image,-w/2,-h/2,w,h);
     }
     else{ctx.fillStyle='#819191';ctx.fillRect(-w/2,-h/2,w,h);}
     ctx.restore();return;

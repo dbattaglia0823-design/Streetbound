@@ -83,6 +83,8 @@ test('reviewed thumbnails never replace saved artwork paths, sizes or collision'
   const doc=createEntity(createWorld({name:'Test'}),'props',{
     type:car.type,name:'Taxi',x:500,y:500,rotation:30,scale:1.2,assetId:id});
   const prop=doc.props[0];
+  assert.match(projectArtwork(prop).src,/Vehicles\/Traffic%20Vehicles\/Taxi.png/);
+  setProjectAssets([car],{reviewedPreview:true});
   assert.equal(projectArtwork(prop).src,'/game-assets/Skyline/traffic-07.webp?v=17');
   assert.equal(prop.assetPath,car.path);
   assert.equal(prop.assetCollision,'solid');
@@ -93,8 +95,29 @@ test('reviewed thumbnails never replace saved artwork paths, sizes or collision'
   const restored=parseWorld(JSON.stringify(old)).props[0];
   assert.equal(restored.assetCollision,'none');
   assert.equal(projectArtwork(restored).collision,'none');
-  setProjectAssets([{...car,preview:'../../../unsafe'}]);
+  setProjectAssets([{...car,preview:'../../../unsafe'}],{reviewedPreview:true});
   assert.equal(projectArtwork(prop).src.startsWith('/game-assets/Vehicles/'),true);
   setProjectAssets([]);
   assert.deepEqual(parseWorld(serializeWorld(doc)).props,doc.props);
+});
+
+
+test('paused explicit Blender asset keeps source properties but displays original art',()=>{
+  const path='Map Building Assets/Industrial/Breakwater/Freight Container.webp';
+  const item={...asset,id:'project-'+'f'.repeat(24),type:'industrial_prop',path,worldSize:[2.44,12.19],collision:'solid'};
+  setProjectAssets([item]);
+  assert.equal(projectAssets().length,0);
+  const prop={assetId:item.id,type:item.type,assetPath:path,assetSize:item.worldSize,assetCollision:'solid'};
+  const art=projectArtwork(prop);
+  assert.equal(art.path,path);
+  assert.deepEqual(art.size,item.worldSize);
+  assert.equal(art.collision,'solid');
+  assert.equal(art.quarterTurns,1);
+  assert.match(art.src,/Shipping%20Containers\/Blue%20Shipping%20Container.png/);
+  setProjectAssets([]);
+  assert.equal(projectArtwork(prop).src,art.src.split('?v=')[0]);
+  setProjectAssets([item],{reviewedPreview:true});
+  assert.equal(projectAssets().length,1);
+  assert.match(projectArtwork(prop).src,/Breakwater\/Freight%20Container.webp/);
+  setProjectAssets([]);
 });

@@ -23,7 +23,7 @@ func _run() -> void:
 	var item:=Scene.new()
 	viewport.add_child(item)
 	item.position=Vector2(192,192)
-	var original:bool="--skyline-original" in OS.get_cmdline_user_args()
+	var original:bool=not Skyline.preview_enabled()
 	var samples:=PROPS.duplicate() if original else {}
 	for paint in Skyline.FINISHES:
 		samples["iso-"+paint.to_lower()]=[12,4,paint]
@@ -40,7 +40,7 @@ func _run() -> void:
 				return
 		if key=="player_garage":
 			prop.kind="garage"
-			prop.poi="Laurel Motor House"
+			prop.poi="Motor House"
 		item.prop_list.clear()
 		item.prop_list.append(prop)
 		var span:=maxf(float(spec[0]),float(spec[1]))*20.0

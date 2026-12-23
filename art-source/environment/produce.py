@@ -92,7 +92,7 @@ def apply(stage,names,verify=True,preview=False):
                 if preview:
                     print("SKYSCENE",label,flush=True)
                 run([gd,"--audio-driver","Dummy","--path",".","--fixed-fps","30",
-                     "--script","res://tests/environment_capture.gd","--","--skyline","--"+label]+(["--preview"] if preview else []))
+                     "--script","res://tests/environment_capture.gd","--","--skyline","--"+label]+(["--skyline-preview"] if label=="after" else ["--skyline-original"])+(["--preview"] if preview else []))
                 for view in ("square","yard","street","freight","rain","street_dusk"):
                     shutil.copy(ROOT/(".runtime/breakwater_"+view+".png"),stage/(label+"-"+view+".png"))
     except BaseException:

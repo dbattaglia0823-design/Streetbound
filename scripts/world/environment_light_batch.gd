@@ -83,8 +83,11 @@ func _prepare() -> void:
 		var center:=Vector2(float(prop.p[0]),float(prop.p[1]))
 		var size:=Vector2(float(prop.size[0]),float(prop.size[1]))*PPM
 		var style: String=world.environment_style_at(center)
-		var artwork:=str(prop.get("facade_path",prop.get("asset_path","")))
-		var modular:=artwork.contains("/Buildings/Breakwater/") or artwork.contains("/Buildings/Skyline/")
+		var artwork:=str(prop.get("asset_path",""))
+		var skyline=preload("res://scripts/visual/skyline_assets.gd")
+		if prop.has("facade_path") and skyline.displays_facade(str(prop.facade_path)):
+			artwork=str(prop.facade_path)
+		var modular:=skyline.preview_enabled() and (artwork.contains("/Buildings/Breakwater/") or artwork.contains("/Buildings/Skyline/"))
 		var frontage:=1.0 if modular else -1.0
 		var angle:=float(prop.get("angle",0.0))
 		# Stable seed leaves some homes dark at night.
