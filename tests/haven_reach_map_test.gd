@@ -44,7 +44,7 @@ func _run() -> void:
 	if not is_instance_valid(world) or not world.initialization_complete:quit(1);return
 	check("real_player_and_isolated_progression",is_instance_valid(main.vehicle) and not main.vehicle_ownership.persist_enabled)
 	check("concrete_service_road_retains_paved_contact",world.data.roads.any(func(r:Dictionary)->bool:return r.surface=="CONCRETE"))
-	check("compiled_roads_and_junction_renderer",world.data.roads.size()==58 and world.data.junctions.size()>=90 and world._junction_polygons.size()==world.data.junctions.size())
+	check("compiled_roads_and_junction_renderer",world.data.roads.size()==61 and world.data.junctions.size()>=90 and world._junction_polygons.size()==world.data.junctions.size())
 	check("release_runtime_health",bool(world.archive_audit.get("compatible",false)),world.archive_audit.get("status",""))
 	var urban_traffic:Node=world.get_node_or_null("AmbientTraffic")
 	check("ambient_lane_graph",is_instance_valid(urban_traffic) and urban_traffic.network.edges.size()>80,urban_traffic.network.edges.size() if is_instance_valid(urban_traffic) else 0)
@@ -188,7 +188,7 @@ func _run() -> void:
 		var actual:Dictionary=world.data.roads[i]
 		if source.source_road_id_for_runtime(i)!=str(row.id) or int(actual.id)!=i or str(actual.name)!=str(row.name):
 			aligned=false;break
-	check("source_road_index_identity",aligned and source.doc.roads.size()==58,source.doc.roads.size())
+	check("source_road_index_identity",aligned and source.doc.roads.size()==61,source.doc.roads.size())
 	check("active_pointer_unchanged",FileAccess.get_sha256(Publication.MANIFEST)==active_before)
 	print("HAVEN REACH MAP: %s"%["PASS" if failures==0 else "FAIL (%d)"%failures])
 	quit(0 if failures==0 else 1)

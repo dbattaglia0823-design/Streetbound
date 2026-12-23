@@ -713,10 +713,13 @@ def frontage(a):
     runtime. Set widths against that actual pavement scale, not raw sprite size.
     Keep dedicated circuits, ramps and freight approaches untouched.
     """
-    local={0:7.8,1:7.8,2:13.8,3:7.8,4:7.8,5:13.8,6:7.8,7:7.2,
-           8:13.8,9:7.2,10:7.8,11:7.8,12:6.8,13:7.2,14:15.0,
-           15:8.0,16:8.0,21:8.0,23:10.5,25:6.8,26:6.8,27:6.8,
-           28:7.2,29:7.2,30:6.8,35:8.0,36:7.8,37:7.8}
+    # Every ordinary two-lane asphalt city/country street resolves to
+    # exactly 12.000 m in published runtime (round(10.435*1.15,3)).
+    # Exclude service alleys, gravel/dirt/sand, dedicated circuit/portal
+    # routes, and four-lane arterials; preserve hierarchy and tunnel geometry.
+    local={i:10.435 for i,r in enumerate(a.doc["roads"]) if r["roadClass"] in ("city","country")
+           and r["lanes"]==2 and r["surface"]=="asphalt" and not r.get("elevation") and i!=44}
+    local.update({2:13.8,5:13.8,8:13.8,14:15.0})
     for i,width in local.items():
         a.doc["roads"][i]["width"]=width
     segments=[]
@@ -821,10 +824,64 @@ def frontage(a):
                       "sidewalkWidth":1.8,"sidewalkPoints":[[round(p[0]-midpoint[0],3),round(p[1]-midpoint[1],3)] for p in (s,e)]})
     a.doc["props"]=[p for p in props if p["id"] not in remove]
 
+def container_drift_yard(a):
+    """Bluewater freight practice yard with an actual directed drift course.
+
+    Post-layout addition preserves existing RNG, authored stable IDs,
+    old race/contract coordinates and underground Blackline routes.
+    """
+    # Two grade-ground junctions connect to the existing surface freight
+    # artery; both loop accesses are physically reachable. Unlike a
+    # one-mouth closed road, the lane graph has two distinct loop nodes.
+    a.road("drift-west-access","Bluewater Yard West Gate",[(2350,1150),(2350,1195)],
+           "service",12,2,"asphalt",0)
+    a.road("drift-east-access","Bluewater Yard East Gate",[(2570,1150),(2570,1195)],
+           "service",12,2,"asphalt",0)
+    a.road("drift-loop","Bluewater Container Drift Course",
+      [(2450,1195),(2570,1195),(2650,1195),
+       (2700,1220),(2700,1260),(2655,1282),(2590,1270),(2530,1258),(2470,1282),
+       (2410,1270),(2350,1258),(2290,1282),(2240,1272),(2220,1245),(2220,1220),
+       (2265,1195),(2350,1195),(2450,1195)],
+      "track",18,2,"track",0,True)
+    # Remove only reserve foliage in the new dedicated asphalt yard.
+    # Other buildings, original car-safe forecourts and service assets stay.
+    a.doc["props"]=[p for p in a.doc["props"] if not
+      (p["name"]=="Blackline reserve pines" and 2178<=p["x"]<=2750 and 1175<=p["y"]<=1312)]
+    a.rect("bluewater-yard","Bluewater shipping and drift yard","asphalt",2180,1176,2750,1310,2)
+    # Two interior container islands with wide maneuver lanes between
+    # them and the track. Containers are individually solid original PNGs,
+    # not a noninteractive backdrop. Keep each >20m from loop centerline
+    # and >12m from other container rows, preserving drift run-off.
+    path=a.paths["drift-loop"]
+    segments=list(zip(path,path[1:]))
+    art=("Blue Shipping Container","Red Shipping Container","Grey Shipping Container","Yellow Shipping Container")
+    count=0
+    for y in (1228,1239):
+        for x in range(2275,2666,15):
+            p=(x,y)
+            if min(dist_segment(p,s,e) for s,e in segments)<20:continue
+            count+=1
+            asset=a.art[art[count%len(art)]]
+            a.doc["props"].append({"id":f"prop-drift-container-{count:03d}","name":"Bluewater shipping container",
+                "type":asset["type"],**xy(p),"rotation":0,"scale":1,"assetId":asset["id"],
+                "assetPath":asset["path"],"assetCollision":asset["collision"],"assetSize":[10,3]})
+    # A staging and practice pad on both ends of the freight corridor;
+    # no obstacle in the actual course or any gate/run-off.
+    for x,y in [(2200,1190),(2730,1190),(2200,1298),(2730,1298)]:
+        a.doc["props"].append({"id":f"prop-drift-lamp-{x}-{y}","name":"Bluewater yard floodlight",
+            "type":"streetlight",**xy((x,y)),"rotation":0,"scale":1})
+    start=min(range(len(path)),key=lambda i:math.dist(path[i],(2425,1195)))
+    ordered=path[start:-1]+path[:start]
+    gates=[p for p in ordered[::max(1,len(ordered)//24)] if
+           all(math.dist(p,q)>23 for q in [(2350,1195),(2570,1195)])]
+    a.race("container-drift","Bluewater Container Drift",gates,"rookie",laps=2,level=1,
+           cash=1200,xp=170,focus="drift",grade="E")
+    a.doc["races"][-1].update(competition="drift",drift_from=0,drift_to=100,drift_goal=700)
+
 def build():
     a=Author()
     road_layout(a);blackline_roads(a);terrain(a);races(a);blackline_races(a);landmarks(a);streetscape(a);blackline_scenery(a);relief(a)
-    frontage(a)
+    frontage(a);container_drift_yard(a)
     # The native Map Builder maps source IDs to baked road indices. Keep
     # human-readable symbolic keys private to the generator and emit the
     # exact sequential road IDs expected by editor picking and topology.

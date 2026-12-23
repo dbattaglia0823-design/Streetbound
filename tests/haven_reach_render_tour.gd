@@ -30,10 +30,12 @@ func _run() -> void:
 		"05_marina":Vector2(810,1655),"06_port":Vector2(980,1505),"07_bayview":Vector2(1310,1250),
 		"08_parkway":Vector2(1740,410),"09_ridge":Vector2(1440,135),
 		"11_old_haven_frontage":Vector2(425,1100),"12_bayview_frontage":Vector2(1270,800),
-		"13_harbor_hill_frontage":Vector2(1310,1260),"14_west_shore_frontage":Vector2(225,760)}
+		"13_harbor_hill_frontage":Vector2(1310,1260),"14_west_shore_frontage":Vector2(225,760),
+		"15_bluewater_drift_west":Vector2(2260,1240),"16_bluewater_drift_east":Vector2(2670,1240),
+		"17_bluewater_yard_overview":Vector2(2470,1235)}
 	for label in captures:
 		var p:Vector2=captures[label]
-		cam.zoom=Vector2.ONE*(.65 if str(label).begins_with("1") else .32)
+		cam.zoom=Vector2.ONE*(.12 if str(label).begins_with("17") else .42 if str(label).begins_with("15") or str(label).begins_with("16") else .65 if str(label).begins_with("1") else .32)
 		# Place the actual vehicle on the nearest real road instead of turf.
 		var nearest:=INF
 		var heading:=Vector2.UP

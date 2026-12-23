@@ -52,7 +52,7 @@ class HavenReach(unittest.TestCase):
             self.assertEqual(audit["warnings"],[])
             self.assertEqual(audit["road_components"],1)
             self.assertEqual(archive["size"],[2900,2000])
-            self.assertEqual(len(archive["roads"]),58)
+            self.assertEqual(len(archive["roads"]),61)
             self.assertLessEqual(len(archive["roads"]),180)
             self.assertGreaterEqual(len(archive["junctions"]),90)
             self.assertLess(audit["peak_cell_assignments"]["segments"],300)
@@ -74,7 +74,7 @@ class HavenReach(unittest.TestCase):
             self.assertGreater(min(archive["terrainHeight"]["values"]),-1)
             self.assertEqual({road["surface"] for road in archive["roads"]},{"ASPHALT","CONCRETE","GRAVEL","DIRT","SAND"})
             # Track is an actual kerbed road type, not decorative art.
-            self.assertEqual(sum(road["kind"]=="track" for road in archive["roads"]),2)
+            self.assertEqual(sum(road["kind"]=="track" for road in archive["roads"]),3)
 
     def test_distinct_authored_district_features(self):
         kinds=Counter(p["kind"] for p in self.archive["props"])
@@ -84,7 +84,7 @@ class HavenReach(unittest.TestCase):
         self.assertGreaterEqual(kinds["industrial_prop"],40)
         self.assertGreaterEqual(kinds["palm"],15)
         self.assertGreaterEqual(kinds["dock"],3)
-        self.assertEqual(len(self.archive["editor_races"]),13)
+        self.assertEqual(len(self.archive["editor_races"]),14)
         markers=Counter(m["type"] for m in self.archive["editor_game_markers"])
         for key,minimum in (("player_spawn",1),("garage",3),("dealership",2),("fuel",2),("traffic_spawn",7),
                             ("contract_contact",3),("contract_dropoff",4),("robbery_target",7),("fast_travel",5)):
@@ -184,9 +184,8 @@ class HavenReach(unittest.TestCase):
                 p["name"].startswith(("Old Haven","Bayview","Harbor Hill","West Shore"))]
         self.assertEqual(len(houses),127)
         roads=self.archive["roads"]
-        for i in (0,1,3,4,6,7,9,10,11,12,13,25,26,27,28,29,30):
-            self.assertGreaterEqual(roads[i]["width"]*1.15,7.8)
-            self.assertLessEqual(roads[i]["width"]*1.15,9.0)
+        for i in (0,1,3,4,6,7,9,10,11,12,13,15,16,19,21,23,25,26,27,28,29,30,33,34,35,36,37,48,49,50,52,53,54):
+            self.assertEqual(round(roads[i]["width"]*1.15,3),12.0)
             self.assertEqual(roads[i]["lanes"],2)
         lengths=[]
         for house in houses:
@@ -218,6 +217,27 @@ class HavenReach(unittest.TestCase):
                 self.assertGreaterEqual(clear,.8,(walk["id"],other.get("editor_name")))
         self.assertLessEqual(statistics.median(lengths),6.0)
         self.assertLessEqual(max(lengths),30.0)
+
+    def test_bluewater_container_drift_yard(self):
+        roads=self.archive["roads"]
+        self.assertEqual(roads[60]["kind"],"track")
+        junctions=[j for j in self.archive["junctions"] if 60 in j["roads"]]
+        self.assertTrue(any(58 in j["roads"] for j in junctions))
+        self.assertTrue(any(59 in j["roads"] for j in junctions))
+        race=next(r for r in self.archive["editor_races"] if r["id"]=="race-hr-container-drift")
+        self.assertEqual(race["competition"],"drift")
+        self.assertEqual(race["drift_goal"],700)
+        self.assertEqual(race["loot_focus"],"drift")
+        self.assertEqual(race["race_heat"],0)
+        self.assertFalse(race["enemy_starts"])
+        self.assertGreaterEqual(len(race["points"]),15)
+        self.assertTrue(all(self.nearest((p["x"],p["y"]))[1]["id"]==60 for p in race["points"]))
+        containers=[p for p in self.archive["props"] if p.get("authoring_id","").startswith("prop-drift-container-")]
+        self.assertGreaterEqual(len(containers),30)
+        self.assertTrue(all(p["solid"] and p["asset_path"].endswith(".png") and "Shipping Container" in p["asset_path"] for p in containers))
+        for p in containers:
+            distance,road=self.nearest(p["p"])
+            self.assertGreaterEqual(distance-math.hypot(*p["size"])*.5-road["width"]*.575,4.0)
 
     def test_explicit_catalog_activation_and_testing_restore_are_immutable(self):
         import tempfile
