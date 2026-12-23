@@ -2,6 +2,7 @@
   "format": "streetbound.map-catalog",
   "version": 1,
   "maps": [
-    "res://worlds/testing-map.json"
+    "res://worlds/testing-map.json",
+    "res://worlds/haven-reach.json"
   ]
 }

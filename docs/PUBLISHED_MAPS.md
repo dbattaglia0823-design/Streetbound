@@ -3,7 +3,7 @@
 Testing Map remains the active/default publication. Its source and compiled
 archive are immutable, content-addressed files; the active pointer and their
 hashes were not changed during catalog cleanup or road geometry repair.
-Historical revisions of Testing Map remain available for rollback.
+Historical revisions of Testing Map remain available for rollback. The second catalog entry, [Haven Reach](HAVEN_REACH.md), is a separate production package; it is not active.
 
 ## Authoring and play
 

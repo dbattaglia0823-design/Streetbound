@@ -1,0 +1,72 @@
+# Haven Reach — new playable map candidate
+
+A separately selectable handcrafted map intended for Streetbound's full game, not a Test Drive fixture. The existing Testing Map remains the default. The published candidate and editor source are independently versioned; this work does not activate a different map, alter the Testing Map bytes, or mutate player saves.
+
+## District plan
+
+- **Old Haven / Market District:** compact four-way street grid, smaller alleys, storefronts, city parks, showrooms and starter garage.
+- **West Shore:** curved coastal approach, residential gardens and neighborhood streets.
+- **Eastgate / Bayview:** denser residential and commercial streets leading to Harbor Hill.
+- **Haven Parkway:** high-speed four-lane regional road, one continuous bidirectional carriageway integrated with the city's actual lane network.
+- **Windfield and Pine Ridge:** working orchard lanes, barn and silo scenery, gravel shortcut, winding dirt trail and mild authored visual relief. Roads remain at ground layer; terrain relief is visual, not a fabricated physical elevation profile.
+- **Haven Autodrome:** connected, kerbed, technical circuit with paddock garages, parking and spectator stands, not an isolated decorative loop.
+- **Port / Marina:** freight boulevard, container yards, concrete service road, workshop, fuel stop, waterfront promenade, sand trail and real contact/contract locations.
+- **Blackline district:** expanded east-side freight neighborhood above an actual covered road system. The original 44 roads, 10 races and 28 markers retain their exact coordinates and settings. Two 110 m ramps (6 m rise, 5.45% grade) connect the 410 m through tunnel to the surface. A 36 m-wide underground circuit is connected at two separate junctions by covered access corridors. All covered roads and gates use real layer −1, not a cosmetic ground marker. Six underground junctions and independent ground-level crossings retain physical separation. The standard no-heat Blackline Underground Cup uses four physically supported same-layer grid slots; the illegal heat-2 Blackline Tunnel Sprint uses the single-player police career. Blackline Freight Circuit is a separate surface event for the existing online race protocol. The elevated Cup can be advertised online only if the host build supports verified same-layer gates; do not disable that guard.
+
+Every service marker has a car-clear paved forecourt or direct pavement location. Authored solid prop collision footprints are checked against the widened road geometry. Only original PNG project artwork is referenced directly; no Breakwater/Skyline Blender facade is required. Built-in scenery use the project's current rendering policy.
+
+## Gameplay
+
+13 authored events (rookie through elite), AI rival grids, lap races, solo time trials, paved/gravel/sand courses; unlock, class recommendations and loot/progression fields use the existing game rules. Two dealership markers have original catalog vehicle IDs. Three garages have one free default starter and two purchasable tiers. The two original contacts retain all four jobs. A third contract contact, Blackline Fixer, adds the existing game-owned five-tier robbery board with seven real ground-level locations (two convenience stores, pawn shop, jewelry store, two warehouses and bank). It uses the normal career locks, reputation, reward caps, risk selection, rotating contracts, cooldown, police pursuit, crew/cargo and interactive minigame systems. No novel payout logic or bypass. Fuel, travel, police restart and traffic spawn markers are real supported marker types, not labels on an image.
+
+2900 × 2000 m; 58 roads; 99 junctions (6 on layer −1); 80 authored terrain regions; 3,169 props; 39 markers; 13 races. One weak road component and zero production release errors or warnings. 176 streaming chunks (peak 241 assigned road segments and 58 props), within release thresholds, not a measured FPS guarantee.
+
+## Files
+
+- `tools/build_haven_reach.py` deterministic authored map construction.
+- `map-editor/maps/haven-reach.world.json` editable Native Map Builder source with sequential runtime-compatible road IDs (`road-0` to `road-57`).
+- `worlds/haven-reach.json` separate standard world descriptor.
+- `worlds/published/source-35a1aab2562aeb203f1e.world.json` exact immutable source snapshot.
+- `worlds/published/world-35a1aab2562aeb203f1e.world.json` immutable production archive.
+- `tests/haven_reach_map_test.py` source, topology, collision, content-address, art and streaming checks.
+- `tests/haven_reach_map_test.gd` real Godot source loader, published gameplay scene, actual lanes, routing, physics surfaces, markers, contracts, race-grid and world identity verification.
+- `tests/haven_reach_catalog_editor_test.gd` actual normal Testing Map editor -> bundled Haven Reach catalog draft selection, all 58 editable road paths and asynchronous graded lane preview, without bypassing the active-world write safeguard.
+- `tests/haven_reach_render_tour.gd` real Godot GPU captures of gameplay and atlas, no user-profile writes.
+- `tests/haven_reach_tunnel_drive_test.gd` actual controller drives both portal directions without a position correction; checks continuous −6 m contact, grade collision bands, open-cut and covered-wall-light visibility, return to ground, camera zoom and streaming.
+- `tests/haven_reach_blackline_render_tour.gd` GPU proof of both portals, real underground grid with three rivals, Blackline Fixer UI, an actual accepted robbery minigame and new atlas.
+
+## Repeatable checks
+
+```sh
+python3 -B tests/haven_reach_map_test.py -v
+python3 -B tools/world_release.py --help
+```
+
+Regenerate the editable source independently, with explicit output path if desired:
+
+```sh
+python3 -B tools/build_haven_reach.py --output /tmp/haven-reach.world.json
+```
+
+The release packager `publish_custom_world.prepare` compiles and audits the exact source in memory without activation. Copy only the resulting distinct source and archive paths after checking `world_release._check_payloads` and the zero-error/zero-warning production audit. Never run the normal publish/activate command merely to add another candidate to the catalog.
+
+On macOS, run Godot tests in an isolated temporary user profile (not the player's home):
+
+```sh
+QA=/tmp/streetbound-haven-qa
+mkdir -p "$QA/Library/Application Support/Godot" "$QA/Library/Caches/Godot"
+export HOME="$QA" CFFIXED_USER_HOME="$QA" STREETBOUND_QA_PROFILE="$QA"
+godot --headless --path . --script res://tests/qa_profile_probe.gd
+godot --headless --path . --script res://tests/haven_reach_map_test.gd
+godot --headless --path . --script res://tests/haven_reach_catalog_editor_test.gd
+godot --headless --path . --fixed-fps 120 --script res://tests/haven_reach_tunnel_drive_test.gd
+```
+
+For the graphical capture tour, create a temporary capture directory, set `STREETBOUND_CAPTURE_OUTPUT` to it, and launch the script with a supported graphics driver and audio disabled:
+
+```sh
+godot --path . --rendering-method gl_compatibility --audio-driver Dummy --windowed --resolution 1440x900 --script res://tests/haven_reach_render_tour.gd
+godot --path . --rendering-method gl_compatibility --audio-driver Dummy --windowed --resolution 1440x900 --script res://tests/haven_reach_blackline_render_tour.gd
+```
+
+These tests exercise the real game runtime and directed routing. They do not claim a complete manual race campaign, live multiplayer session or target hardware frame-rate benchmark. The candidate uses the same immutable world identity and SHA-256 matching rules as the current production map.

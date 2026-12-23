@@ -1,0 +1,199 @@
+"""Map-specific production gates: immutable identity, real geometry and gameplay."""
+from collections import Counter
+from pathlib import Path
+import json
+import math
+import sys
+import unittest
+
+ROOT=Path(__file__).resolve().parents[1]
+sys.path.insert(0,str(ROOT/"tools"))
+from build_haven_reach import build,dist_segment
+from publish_custom_world import prepare
+from world_release_audit import structural_audit
+from world_release import _check_payloads
+
+class HavenReach(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.source=ROOT/"map-editor/maps/haven-reach.world.json"
+        cls.doc=json.loads(cls.source.read_bytes())
+        cls.manifest=json.loads((ROOT/"worlds/haven-reach.json").read_bytes())
+        cls.archive_path=ROOT/cls.manifest["archive"].removeprefix("res://")
+        cls.snapshot=ROOT/cls.manifest["source"].removeprefix("res://")
+        cls.archive=json.loads(cls.archive_path.read_bytes())
+        cls.prepared=prepare(cls.source,ROOT)
+
+    def test_original_art_and_exact_immutable_identity(self):
+        raw=self.source.read_bytes()
+        self.assertEqual(raw,self.snapshot.read_bytes())
+        _check_payloads(self.manifest,self.archive_path.read_bytes(),raw)
+        self.assertEqual(self.archive["name"],"Haven Reach")
+        self.assertEqual(self.archive["editor_world_id"],"haven-reach.world.json")
+        self.assertEqual(self.doc,build())
+        # Terrain positive draw bands sit above ordinary props in the native
+        # renderer; all map terrain must stay under solid authored scenery.
+        self.assertTrue(all(-5<=r["drawOrder"]<=0 for r in self.doc["regions"]))
+        self.assertEqual([r["id"] for r in self.doc["roads"]],[f"road-{i}" for i in range(len(self.doc["roads"]))])
+        for i,road in enumerate(self.doc["roads"]):
+            self.assertEqual(self.archive["roads"][i]["id"],i)
+            self.assertEqual(self.archive["roads"][i]["name"],road["name"])
+        for prop in self.doc["props"]:
+            if "assetPath" in prop:
+                self.assertTrue(prop["assetPath"].endswith(".png"),prop["assetPath"])
+                self.assertNotIn("/breakwater/",prop["assetPath"].lower())
+                self.assertNotIn("/skyline/",prop["assetPath"].lower())
+        self.assertTrue(all(row["path"].endswith(".png") for row in self.prepared["dependencies"]))
+
+    def test_connected_release_and_streaming_limits(self):
+        for archive in (self.archive,self.prepared["archive"]):
+            audit=structural_audit(archive)
+            self.assertEqual(audit["errors"],[])
+            self.assertEqual(audit["warnings"],[])
+            self.assertEqual(audit["road_components"],1)
+            self.assertEqual(archive["size"],[2900,2000])
+            self.assertEqual(len(archive["roads"]),58)
+            self.assertLessEqual(len(archive["roads"]),180)
+            self.assertGreaterEqual(len(archive["junctions"]),90)
+            self.assertLess(audit["peak_cell_assignments"]["segments"],300)
+            self.assertLess(audit["peak_cell_assignments"]["props"],100)
+            self.assertLess(len(self.archive_path.read_bytes()),3_500_000)
+            # Authored visual relief is mild and not claimed as physical grade.
+            self.assertTrue(all(road.get("grade",0)==0 and not road.get("elevation") for road in archive["roads"][:44]))
+            elevated=[road for road in archive["roads"] if road.get("elevation")]
+            self.assertEqual(len(elevated),6)
+            ramps=[road for road in elevated if road["elevation"]["start_layer"]!=road["elevation"]["end_layer"]]
+            self.assertEqual(len(ramps),2)
+            for ramp in ramps:
+                length=sum(math.dist(a,b) for a,b in zip(ramp["points"],ramp["points"][1:]))
+                self.assertGreaterEqual(length,109.9)
+                self.assertLess(6/length,.06)
+            self.assertEqual(sum(j.get("road_layer",0)==-1 for j in archive["junctions"]),6)
+            self.assertFalse(any(j.get("road_layer",0)==0 and 46 in j["roads"] for j in archive["junctions"]))
+            self.assertLessEqual(max(archive["terrainHeight"]["values"]),20)
+            self.assertGreater(min(archive["terrainHeight"]["values"]),-1)
+            self.assertEqual({road["surface"] for road in archive["roads"]},{"ASPHALT","CONCRETE","GRAVEL","DIRT","SAND"})
+            # Track is an actual kerbed road type, not decorative art.
+            self.assertEqual(sum(road["kind"]=="track" for road in archive["roads"]),2)
+
+    def test_distinct_authored_district_features(self):
+        kinds=Counter(p["kind"] for p in self.archive["props"])
+        self.assertGreaterEqual(sum(kinds[k] for k in ("building","house","warehouse","garage","fuel")),250)
+        self.assertGreaterEqual(kinds["lot"],5)
+        self.assertGreaterEqual(kinds["grandstand"],4)
+        self.assertGreaterEqual(kinds["industrial_prop"],40)
+        self.assertGreaterEqual(kinds["palm"],15)
+        self.assertGreaterEqual(kinds["dock"],3)
+        self.assertEqual(len(self.archive["editor_races"]),13)
+        markers=Counter(m["type"] for m in self.archive["editor_game_markers"])
+        for key,minimum in (("player_spawn",1),("garage",3),("dealership",2),("fuel",2),("traffic_spawn",7),
+                            ("contract_contact",3),("contract_dropoff",4),("robbery_target",7),("fast_travel",5)):
+            self.assertGreaterEqual(markers[key],minimum,key)
+        self.assertEqual(markers["player_spawn"],1)
+        self.assertEqual(sum(m["properties"].get("garage_default",False) for m in self.archive["editor_game_markers"]),1)
+        all_ids=[row["id"] for key in ("roads","regions","props","markers","races") for row in self.doc[key]]
+        self.assertEqual(len(all_ids),len(set(all_ids)))
+        self.assertGreaterEqual(len([r for r in self.doc["regions"] if r["id"].startswith("region-approach-")]),12)
+
+    def nearest(self,p,layer=0):
+        segs=self.archive["segments"]
+        roads=self.archive["roads"]
+        def compatible(s):
+            grade=roads[s["road"]].get("elevation",{"start_layer":0,"end_layer":0})
+            return grade["start_layer"]==grade["end_layer"]==layer
+        d,idx=min((dist_segment(p,s["a"],s["b"]),s["road"]) for s in segs if compatible(s))
+        return d,self.archive["roads"][idx]
+
+    def test_blackline_robbery_presets_and_underground_objectives(self):
+        by_id={m["id"]:m for m in self.archive["editor_game_markers"]}
+        contact=by_id["marker-campaign-robbery-contact"]
+        self.assertEqual(contact["type"],"contract_contact")
+        offers=contact["properties"]["offers"]
+        self.assertEqual({o["robbery_tier"] for o in offers},{"convenience","pawn","jewelry","warehouse","bank"})
+        targets=set()
+        for o in offers:
+            self.assertFalse({"cash","player_xp","car_xp","underground_rep","wanted_level","time_limit_seconds","robbery_hold_seconds"}&set(o))
+            self.assertEqual(by_id[o["destination_marker_id"]]["type"],"contract_dropoff")
+            for target_id in o.get("robbery_marker_ids",[o["robbery_marker_id"]]):
+                self.assertEqual(by_id[target_id]["type"],"robbery_target")
+                self.assertNotIn(target_id,targets)
+                targets.add(target_id)
+        self.assertEqual(len(targets),7)
+        underground=[r for r in self.archive["editor_races"] if r["points"][0].get("road_layer",0)==-1]
+        self.assertEqual(len(underground),2)
+        self.assertTrue(all(p.get("road_layer")==-1 for r in underground for p in r["points"]))
+        self.assertTrue(all(r["enemy_starts"] for r in underground))
+        cup=next(r for r in underground if r["id"]=="race-hr-blackline-cup")
+        self.assertEqual(cup["race_heat"],0)
+        self.assertEqual(len(cup["enemy_starts"]),3)
+        self.assertTrue(any(r["race_heat"]>0 for r in underground))
+
+    def test_full_width_race_grids_and_routes(self):
+        for race in self.archive["editor_races"]:
+            for p in race["points"]+[race["player_start"]]+race["enemy_starts"]:
+                layer=race["points"][0].get("road_layer",0) if p not in race["points"] else p.get("road_layer",0)
+                gap,road=self.nearest((p["x"],p["y"]),layer)
+                self.assertLessEqual(gap,road["width"]*.5-2.0,(race["name"],p,gap))
+        for marker in self.archive["editor_game_markers"]:
+            gap,road=self.nearest((marker["x"],marker["y"]),marker["properties"].get("road_layer",0))
+            if marker["type"] in ("player_spawn","traffic_spawn","fast_travel","arrested_spawn"):
+                self.assertLessEqual(gap,road["width"]*.5,marker)
+            else:
+                self.assertLessEqual(gap,55,marker)
+
+    def test_solid_scenery_clear_of_widened_road_pavement(self):
+        # Baked source road widths are tagged 1.10; the runtime adapter
+        # may widen them to 1.265. Check the final worst-case clearances
+        # against nearby segments (including all disconnected cell edges).
+        archive=self.archive
+        ratio=1.265/float(archive.get("road_width_scale",1.1))
+        roads=archive["roads"];segments=archive["segments"]
+        from collections import defaultdict
+        grid=defaultdict(list)
+        for s in segments:
+            a,b=s["a"],s["b"]
+            mid=((a[0]+b[0])*.5,(a[1]+b[1])*.5)
+            grid[(math.floor(mid[0]/64),math.floor(mid[1]/64))].append(s)
+        for p in archive["props"]:
+            if not p.get("solid"):continue
+            pos=p["p"];radius=math.hypot(*p["size"])*.5
+            for x in range(math.floor((pos[0]-radius-30)/64),math.floor((pos[0]+radius+30)/64)+1):
+                for y in range(math.floor((pos[1]-radius-30)/64),math.floor((pos[1]+radius+30)/64)+1):
+                    for s in grid[(x,y)]:
+                        road=roads[s["road"]]
+                        profile=road.get("elevation",{})
+                        # Covered tunnels are below the ground scenery. The
+                        # open cuts and all ground roads must remain clear.
+                        if profile and max(profile["start_layer"],profile["end_layer"])<0:continue
+                        clear=dist_segment(pos,s["a"],s["b"])-radius-float(road["width"])*ratio*.5
+                        self.assertGreaterEqual(clear,1.5,(p.get("editor_name"),road["name"],clear))
+        # Forecourts are real paved regions and no authored solid collision
+        # footprint consumes the marker's access circle.
+        for marker in archive["editor_game_markers"]:
+            if marker["type"] not in {"garage","dealership","fuel","contract_contact","contract_dropoff","robbery_target"}:continue
+            pos=(marker["x"],marker["y"])
+            for p in archive["props"]:
+                if not p.get("solid"):continue
+                self.assertGreaterEqual(math.dist(pos,p["p"])-math.hypot(*p["size"])*.5,10,(marker["name"],p.get("editor_name")))
+
+    def test_explicit_catalog_activation_and_testing_restore_are_immutable(self):
+        import tempfile
+        from publication_fixture import seeded_project, snapshot
+        from publish_custom_world import activate_catalog,restore,active_manifest,DEFAULT
+        original=(ROOT/"worlds/active-world.json").read_bytes()
+        with tempfile.TemporaryDirectory(prefix="streetbound-haven-select-") as name:
+            scratch=seeded_project(Path(name),art=True,current=True)
+            before=snapshot(scratch)
+            selected=activate_catalog(scratch,scratch/".runtime/backups","haven-reach.world.json")
+            self.assertEqual(selected["result"],"activated")
+            manifest,archive,source=active_manifest(scratch)
+            self.assertEqual(manifest,self.manifest)
+            self.assertEqual(archive.read_bytes(),self.archive_path.read_bytes())
+            self.assertEqual(source.read_bytes(),self.source.read_bytes())
+            self.assertEqual(restore(scratch,scratch/".runtime/backups")["result"],"restored")
+            self.assertEqual(active_manifest(scratch)[0],DEFAULT)
+            self.assertEqual(snapshot(scratch),before)
+        self.assertEqual((ROOT/"worlds/active-world.json").read_bytes(),original)
+
+
+if __name__=="__main__":unittest.main()

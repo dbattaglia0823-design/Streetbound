@@ -3,7 +3,9 @@
 ## Current playable map
 
 **Testing Map** is the active game world. Its exact authored source and
-content-addressed baked publication are retained. The game launches from the
+content-addressed baked publication are retained. **Haven Reach** is a separate 2.9 × 2.0 km production candidate with city, coast, freight, robbery contacts, surface motorsport and a genuine underground district. Open it from the catalog to edit or Test Drive; it does not replace Testing Map. See [Haven Reach](docs/HAVEN_REACH.md).
+
+The game launches from the
 validated `worlds/active-world.json` pointer; all players in a private LAN/
 internet lobby must have the same exact compiled map and compatible build.
 
