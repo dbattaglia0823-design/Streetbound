@@ -12,7 +12,7 @@ signal peer_id_rebound(previous_id: int, current_id: int)
 
 const DEFAULT_PORT := 28163
 const MAX_PLAYERS := 4
-const PROTOCOL_VERSION := 22  # Verified elimination placements and live scoring updates.
+const PROTOCOL_VERSION := 23  # Host level-verified authored friend-race staging and gates.
 const Spec=preload("res://scripts/vehicle/upgrade_parts.gd")
 const RECONNECT_GRACE_MS := 35000
 const CLIENT_RECONNECT_WINDOW_MS := 30000
@@ -50,8 +50,8 @@ var _peer: ENetMultiplayerPeer
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	multiplayer.connected_to_server.connect(_on_connected)
-	multiplayer.connection_failed.connect(_on_connection_failed)
-	multiplayer.server_disconnected.connect(_on_server_disconnected)
+	multiplayer.connection_failed.connect(_defer_connection_failed)
+	multiplayer.server_disconnected.connect(_defer_server_disconnected)
 	multiplayer.peer_disconnected.connect(_on_peer_disconnected)
 
 func _process(_dt: float) -> void:
@@ -304,6 +304,23 @@ func _on_connected() -> void:
 		_request_admission.rpc_id(1, PROTOCOL_VERSION, display_name,
 			_joining_secret, _resume_token if reconnecting else "", world_identity)
 
+# ENet emits these callbacks while polling its transport. Closing/replacing
+# that peer inside the callback can invalidate the active poll stack. Defer
+# teardown until the stack unwinds, and ignore notifications for an older peer.
+func _defer_connection_failed() -> void:
+	call_deferred("_handle_deferred_connection_failed", _peer)
+
+func _handle_deferred_connection_failed(origin: ENetMultiplayerPeer) -> void:
+	if origin != null and _peer == origin:
+		_on_connection_failed()
+
+func _defer_server_disconnected() -> void:
+	call_deferred("_handle_deferred_server_disconnected", _peer)
+
+func _handle_deferred_server_disconnected(origin: ENetMultiplayerPeer) -> void:
+	if origin != null and _peer == origin:
+		_on_server_disconnected()
+
 func _on_connection_failed() -> void:
 	if reconnecting:
 		_set_status("Connection attempt failed; retrying your previous slot.")
@@ -337,7 +354,7 @@ func _on_server_disconnected() -> void:
 func _on_peer_disconnected(peer_id: int) -> void:
 	if not hosting:
 		if peer_id == 1 and (active or joining):
-			_on_server_disconnected()
+			_defer_server_disconnected()
 		return
 	if not players.has(peer_id):
 		return

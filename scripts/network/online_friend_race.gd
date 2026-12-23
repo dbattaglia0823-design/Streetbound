@@ -4,6 +4,7 @@ const ObjectiveLayer=preload("res://scripts/world/objective_road_layer.gd")
 ## validates vehicles; network peers can only request a ready/forfeit action.
 ## No multiplayer awards or client-supplied transforms/results are accepted.
 const Grid = preload("res://scripts/world/race_start_grid.gd")
+const Navigation = preload("res://scripts/world/race_navigation.gd")
 const Standings = preload("res://scripts/network/online_race_standings.gd")
 const Rewards = preload("res://scripts/network/online_race_rewards.gd")
 const GuidanceScript = preload("res://scripts/world/race_guidance.gd")
@@ -13,6 +14,9 @@ const DRAG_START_OFFSET_M := 60.0
 const LANE_HALF_WIDTH_M := 9.5
 const STAGE_RADIUS_M := 35.0
 const STAGE_MAX_SPEED_PX := 6.0 * PPM
+const Elevation = preload("res://scripts/world/road_elevation.gd")
+const FLAT_CONTACT_TOLERANCE_M := 0.06
+const ROUTE_CHECK_SPACING_M := 3.0
 const START_DELAY_MS := 4500
 const TIME_LIMIT_MS := 180000
 const RESULTS_SECONDS := 18.0
@@ -35,18 +39,9 @@ var session: Node
 var start_m := Vector2.ZERO
 var direction := Vector2.UP
 var available := false
-var drag_available := false
-var circuit_available := false
-var drag_start_m := Vector2.ZERO
-var drag_direction := Vector2.UP
-var circuit_start_m := Vector2.ZERO
-var circuit_direction := Vector2.UP
 var circuit_navigation: RefCounted
 var circuit_gates: Array[Dictionary] = []
 var circuit_length_m := 0.0
-var street_available := false
-var street_start_m := Vector2.ZERO
-var street_direction := Vector2.UP
 var street_navigation: RefCounted
 var street_gates: Array[Dictionary] = []
 var street_length_m := 0.0
@@ -56,6 +51,8 @@ var race_events: Dictionary = {} # Trusted local world routes, never guest-suppl
 var active_title := ""
 var active_laps := 1
 var active_grid: Dictionary = {}
+var active_road_layer := 0
+var _view_layer := 0
 var active_reward_settings: Dictionary = {}
 var active_stage_radius_m := STAGE_RADIUS_M
 var active_gate_radius_m := STREET_GATE_RADIUS_M
@@ -99,60 +96,8 @@ func _ready() -> void:
 	session = get_node_or_null("/root/OnlineSession")
 	if session == null or not session.active:
 		return
-	for road in online_world.world.data.roads:
-		if str(road.name) != "Ashford Drag Strip":
-			continue
-		var points: Array = road.points
-		if points.size() < 2:
-			break
-		start_m = Vector2(float(points[0][0]), float(points[0][1]))
-		var last: Array = points[points.size() - 1]
-		direction = (Vector2(float(last[0]), float(last[1])) - start_m).normalized()
-		start_m += direction * DRAG_START_OFFSET_M
-		available = direction.length_squared() > 0.9
-		break
-	drag_available = available
-	drag_start_m = start_m
-	drag_direction = direction
-	# Reuse the real prebuilt, verified 1+ km circuit road/racing line.
-	# All server checkpoints use the host's authoritative navigation data.
-	var circuit: Node = online_world.get_parent().get("circuit_race") as Node
-	if is_instance_valid(circuit) and bool(circuit.get("available")):
-		circuit_navigation = circuit.get("navigation") as RefCounted
-		if circuit_navigation != null:
-			circuit_start_m = circuit.get("start_m") as Vector2
-			circuit_direction = circuit.get("heading") as Vector2
-			circuit_length_m = float(circuit_navigation.get("length_m"))
-			circuit_gates = make_circuit_gates(circuit_navigation,
-				CIRCUIT_GATE_SPACING_M)
-			circuit_available = circuit_length_m >= 1000.0 and \
-				circuit_gates.size() >= 8
-	# Use the directed road route from the existing (disabled) solo sprint.
-	var street: Node = online_world.get_parent().get("street_race") as Node
-	if is_instance_valid(street) and bool(street.get("available")):
-		street_navigation = street.get("navigation") as RefCounted
-		if street_navigation != null:
-			street_start_m = street.get("start_m") as Vector2
-			street_direction = street.get("heading") as Vector2
-			street_length_m = float(street_navigation.get("length_m"))
-			street_gates = make_street_gates(street_navigation)
-			street_available = street_length_m >= 600.0 and street_gates.size() >= 8
-	# Built-in locations are catalog entries just like published map races.
-	if drag_available:
-		race_events["drag"] = {"kind":"drag", "title":"ASHFORD / QUARTER MILE",
-			"start":drag_start_m, "direction":drag_direction,
-			"limit_ms":TIME_LIMIT_MS}
-	if circuit_available:
-		race_events["circuit"] = {"kind":"circuit",
-			"title":"ASHFORD GRAND CIRCUIT / FULL LAP",
-			"start":circuit_start_m, "direction":circuit_direction,
-			"navigation":circuit_navigation, "gates":circuit_gates,
-			"length":circuit_length_m, "limit_ms":CIRCUIT_TIMEOUT_MS}
-	if street_available:
-		race_events["street"] = {"kind":"street", "title":"LARKSPUR / STREET SPRINT",
-			"start":street_start_m, "direction":street_direction,
-			"navigation":street_navigation, "gates":street_gates,
-			"length":street_length_m, "limit_ms":STREET_TIMEOUT_MS}
+	# The selected immutable publication owns the event catalog. Legacy
+	# named road probes must not register phantom events in authored maps.
 	var authored: Variant = online_world.get_parent().get("extra_races")
 	if authored is Array:
 		for race_node in authored:
@@ -161,8 +106,17 @@ func _ready() -> void:
 			var definition: Variant = race_node.get("definition")
 			if not definition is Dictionary or not str(definition.get("id","")).begins_with("race-"):
 				continue
-			var record: Dictionary = authored_event_spec(definition,
-				race_node.get("navigation") as RefCounted)
+			var route: RefCounted = race_node.get("navigation") as RefCounted
+			# AuthoredRace's initial navigation is a straight checkpoint preview.
+			# Elevated events must use its real directed, layer-aware course.
+			var authored_points: Array = definition.get("points",[])
+			if authored_points.any(func(point: Dictionary)->bool:return ObjectiveLayer.point_layer(point)!=0):
+				if not race_node.has_method("preview_course"):
+					continue
+				var points: PackedVector2Array = race_node.call("preview_course")
+				route = Navigation.new()
+				route.setup(points, str(definition.get("mode",""))=="circuit")
+			var record: Dictionary = authored_event_spec(definition, route, online_world.world)
 			if not record.is_empty() and not race_events.has(str(definition.id)):
 				race_events[str(definition.id)] = record
 	available = not race_events.is_empty()
@@ -217,6 +171,7 @@ func _ready() -> void:
 	race_guidance.name = "FriendCircuitGuidance"
 	race_guidance.set_script(GuidanceScript)
 	add_child(race_guidance)
+	_sync_view_layer(int(online_world.world.get("viewed_road_layer")))
 	_refresh_ui()
 	queue_redraw()
 
@@ -321,10 +276,83 @@ static func authored_race_heat(definition: Dictionary) -> int:
 		return 0
 	return int(heat)
 
-static func authored_event_spec(definition: Dictionary, nav: RefCounted) -> Dictionary:
-	# Online host gates are still planar; do not advertise elevated events until validated.
-	for point in definition.get("points",[]):
-		if ObjectiveLayer.point_layer(point)!=0:return {}
+## A nonzero-layer friend event initially supports only a single, flat,
+## physically connected deck/interior and standard gate-scored racing.
+## Navigation and stage slots are derived from the same local baked world;
+## nothing about elevation or checkpoint progress is accepted from guests.
+static func flat_contact(world: Node2D, point_m: Vector2, layer: int) -> Dictionary:
+	if layer == 0 or not point_m.is_finite() or not is_instance_valid(world):
+		return {}
+	var grade: Dictionary = ObjectiveLayer.contact(world, point_m, layer)
+	if grade.is_empty() or absf(float(grade.get("height_m", INF)) - float(layer) * Elevation.HEIGHT_M) > FLAT_CONTACT_TOLERANCE_M:
+		return {}
+	var gradient: Vector2 = grade.get("gradient", Vector2.INF)
+	if not gradient.is_finite() or gradient.length() > 0.001:
+		return {}
+	return grade
+
+static func flat_route_supported(world: Node2D, nav: RefCounted, layer: int) -> bool:
+	if not is_instance_valid(world) or nav == null:
+		return false
+	var path: PackedVector2Array = nav.get("points_m")
+	if path.size() < 2:
+		return false
+	for i in range(1, path.size()):
+		var a: Vector2 = path[i-1]
+		var b: Vector2 = path[i]
+		if not a.is_finite() or not b.is_finite():
+			return false
+		var samples := maxi(1, ceili(a.distance_to(b) / ROUTE_CHECK_SPACING_M))
+		for k in samples:
+			if flat_contact(world, a.lerp(b, float(k) / samples), layer).is_empty():
+				return false
+	return not flat_contact(world, path[-1], layer).is_empty()
+
+static func supported_grid_contact(world: Node2D, pose: Dictionary, layer: int) -> Dictionary:
+	if not is_instance_valid(world) or pose.is_empty():
+		return {}
+	var archive: Variant = world.get("data")
+	if not archive is Dictionary:
+		return {}
+	var size: Array = archive.get("size",[])
+	if size.size() < 2 or not Grid.valid_pose(pose, float(size[0]), float(size[1])):
+		return {}
+	var center := Grid.point(pose)
+	var heading := Vector2.UP.rotated(Grid.angle(pose))
+	var side := heading.orthogonal()
+	# Check the standard start-grid vehicle footprint, not just its center.
+	var grade := flat_contact(world, center, layer)
+	if grade.is_empty():
+		return {}
+	for along in [-Grid.CAR_SIZE_M.y * 0.5, Grid.CAR_SIZE_M.y * 0.5]:
+		for across in [-Grid.CAR_SIZE_M.x * 0.5, Grid.CAR_SIZE_M.x * 0.5]:
+			if flat_contact(world, center + heading * float(along) + side * float(across), layer).is_empty():
+				return {}
+	return grade
+
+static func authored_event_spec(definition: Dictionary, nav: RefCounted, world: Node2D = null) -> Dictionary:
+	var points: Variant = definition.get("points", [])
+	if not points is Array or points.size() < 2 or not points[0] is Dictionary or not ObjectiveLayer.valid_layer(points[0].get("road_layer",0)):
+		return {}
+	var layer := ObjectiveLayer.point_layer(points[0])
+	for point in points:
+		if not point is Dictionary or not ObjectiveLayer.valid_layer(point.get("road_layer",0)) or ObjectiveLayer.point_layer(point) != layer:
+			return {}
+	if layer != 0:
+		if str(definition.get("competition", "standard")) != "standard" or definition.get("race_heat",0) != 0 or not flat_route_supported(world, nav, layer):
+			return {}
+		for point in points:
+			if flat_contact(world, Grid.point(point), layer).is_empty():
+				return {}
+		var poses: Array[Dictionary] = []
+		for index in 4:
+			var pose := authored_grid_pose(definition, index)
+			if supported_grid_contact(world, pose, layer).is_empty():
+				return {}
+			for prior in poses:
+				if not Grid.separated(prior, pose):
+					return {}
+			poses.append(pose)
 	if not Contest.valid(definition) or not Rewards.valid_settings(definition):
 		return {}
 	if nav == null or not str(definition.get("id","")).begins_with("race-"):
@@ -356,6 +384,7 @@ static func authored_event_spec(definition: Dictionary, nav: RefCounted) -> Dict
 		float(definition.get("checkpoint_radius",16)), 4.0, 60.0)
 	return {"kind":kind, "title":str(definition.get("name","Custom Race")).left(80),
 		"start":start, "direction":direction, "navigation":nav, "gates":gates,
+		"road_layer":layer,
 		"length":length, "grid":grid, "laps":laps,
 		"reward_settings": definition.duplicate(true),
 		"race_heat": authored_race_heat(definition),
@@ -421,6 +450,8 @@ func _nearest_available_event(car: VehicleController2D) -> String:
 	var distance := INF
 	for key in race_events:
 		var record: Dictionary = race_events[key]
+		if not _layer_eligible(car, int(record.get("road_layer",0))):
+			continue
 		var stage_radius: float = float(record.get("stage_radius",STAGE_RADIUS_M))
 		var gap: float = car.global_position.distance_to(
 			(record["start"] as Vector2) * PPM)
@@ -440,6 +471,7 @@ func _configure_event(key: String) -> bool:
 	direction = record["direction"]
 	active_laps = int(record.get("laps",1))
 	active_grid = record.get("grid",{})
+	active_road_layer = int(record.get("road_layer",0))
 	active_reward_settings = record.get("reward_settings",{})
 	authored_event = not active_grid.is_empty()
 	active_stage_radius_m = float(record.get("stage_radius",STAGE_RADIUS_M))
@@ -491,8 +523,44 @@ func _eligible_model(id:int,key:String) -> bool:
 	if entry.is_empty():return false
 	return preload("res://scripts/vehicle/upgrade_parts.gd").rating(Cars.make_configuration(entry))["class"]==grade
 
+## The authoritative host uses real simulated cars. Ground jumps retain
+## their prior rules; cars on an overlapping bridge or tunnel cannot count
+## toward either a ground gate or an elevated one.
+func _layer_eligible(car: VehicleController2D, layer: int) -> bool:
+	if not is_instance_valid(car):
+		return false
+	if layer == 0:
+		return is_finite(car.elevation_m) and absf(car.elevation_m) < 0.65
+	if not ObjectiveLayer.matches(car, layer) or car.road_contact_id() < 0:
+		return false
+	if not is_instance_valid(car.surface_provider) or car.surface_provider != online_world.world:
+		return false
+	var grade: Dictionary = car.surface_provider.elevation_at(car.global_position, car.road_contact_id(), car.elevation_m)
+	return not grade.is_empty() and int(grade.get("road_layer",0)) == layer and absf(float(grade.get("height_m",INF))-float(layer)*Elevation.HEIGHT_M) <= FLAT_CONTACT_TOLERANCE_M
+
+func _stage_pose(car: VehicleController2D, pose: Dictionary) -> bool:
+	if not is_instance_valid(car) or pose.is_empty():
+		return false
+	if active_road_layer == 0:
+		Grid.teleport(car, pose)
+		# Clear stale authoritative road contact left by a nearby approach.
+		return car.reconcile_road_contact(-1, 0.0)
+	if car.surface_provider != online_world.world:
+		return false
+	var grade := supported_grid_contact(online_world.world, pose, active_road_layer)
+	if grade.is_empty():
+		return false
+	Grid.teleport(car, pose)
+	return car.reconcile_road_contact(int(grade.road), float(grade.height_m)) and _layer_eligible(car, active_road_layer)
+
+func _record_level_pair(record: Dictionary, car: VehicleController2D) -> bool:
+	var current := _layer_eligible(car, active_road_layer)
+	var previous := bool(record.get("prev_level_ok", active_road_layer == 0))
+	record["prev_level_ok"] = current
+	return current and previous
+
 func _near_start(car: VehicleController2D) -> bool:
-	return is_instance_valid(car) and not car.garage_ghost and \
+	return is_instance_valid(car) and not car.garage_ghost and _layer_eligible(car, active_road_layer) and \
 		car.global_position.distance_to(start_m * PPM) <= active_stage_radius_m * PPM and \
 		car.linear_velocity.length() <= STAGE_MAX_SPEED_PX
 
@@ -591,6 +659,14 @@ func _host_start() -> void:
 	var ids: Array = entries.keys()
 	ids.sort()
 	_countdown_slots.clear()
+	# Verify every actual slot before teleporting any participant.
+	if active_road_layer != 0:
+		for index in ids.size():
+			var car := _car_for(int(ids[index]))
+			if car.surface_provider != online_world.world or supported_grid_contact(online_world.world, authored_grid_pose(active_grid, index), active_road_layer).is_empty():
+				_status = "Start grid has no verified pavement on the event level."
+				_publish()
+				return
 	for index in ids.size():
 		var id := int(ids[index])
 		var car := _car_for(id)
@@ -601,17 +677,22 @@ func _host_start() -> void:
 				_host_cancel()
 				return
 			_countdown_slots[id] = spawn_pose
-			Grid.teleport(car, spawn_pose)
+			if not _stage_pose(car, spawn_pose):
+				_host_cancel()
+				return
 		else:
 			var offset := (float(index) - float(ids.size() - 1) * 0.5) * (
 				CIRCUIT_LANE_SPACING_M if event_kind == "circuit" else
 				lane_offset_m(ids.size(), index))
 			var slot_m := start_m + direction.orthogonal().normalized() * offset
 			_countdown_slots[id] = slot_m
-			Grid.teleport(car, Grid.pose(slot_m, direction))
+			if not _stage_pose(car, Grid.pose(slot_m, direction)):
+				_host_cancel()
+				return
 		entries[id]["status"] = "staged"
 		entries[id]["car_id"] = str(session.players.get(id,{}).get("car_id",""))
 		entries[id]["prev_position"] = car.global_position
+		entries[id]["prev_level_ok"] = _layer_eligible(car, active_road_layer)
 		entries[id]["prev_progress"] = 0.0
 		entries[id]["next_gate"] = 0
 		entries[id]["lap"] = 1
@@ -627,6 +708,10 @@ func _host_start() -> void:
 func _host_green() -> void:
 	if state != "countdown":
 		return
+	for id in entries:
+		if str(entries[id].get("status", "")) == "staged" and not _layer_eligible(_car_for(int(id)), active_road_layer):
+			_host_cancel()
+			return
 	state = "running"
 	started_ms = Time.get_ticks_msec()
 	cut_at_ms=started_ms+1000*int(active_reward_settings.get("cut_seconds",30))
@@ -639,6 +724,7 @@ func _host_green() -> void:
 		if _contest()=="drift":entries[id].meter=Contest.new()
 		entries[id]["status"] = "racing"
 		entries[id]["prev_position"] = car.global_position
+		entries[id]["prev_level_ok"] = _layer_eligible(car, active_road_layer)
 		entries[id]["prev_progress"] = 0.0
 	if session.hosting and online_world.has_method("on_illegal_race_started"):
 		online_world.call("on_illegal_race_started")
@@ -764,6 +850,8 @@ func _host_evaluate(dt: float) -> void:
 		var previous_m := race_position_m(prior, start_m, direction)
 		var current_m := race_position_m(current, start_m, direction)
 		record["prev_position"] = current
+		if not _record_level_pair(record, car):
+			continue
 		record["prev_progress"] = maxf(float(record.get("prev_progress", 0.0)),
 			current_m.x)
 		if not valid_finish(previous_m, current_m):
@@ -801,6 +889,8 @@ func _host_evaluate_circuit(dt: float) -> void:
 			_host_forfeit(int(id), "Invalid position jump")
 			continue
 		record["prev_position"] = current_px
+		if not _record_level_pair(record, car):
+			continue
 		var next_gate := int(record.get("next_gate", 0))
 		if next_gate < 0 or next_gate >= circuit_gates.size():
 			_host_forfeit(int(id), "Invalid checkpoint progress")
@@ -864,11 +954,12 @@ func _host_evaluate_street(dt: float) -> void:
 			_host_forfeit(int(id), "Invalid position jump")
 			continue
 		record["prev_position"] = current_px
+		var level_pair := _record_level_pair(record, car)
 		var current_m := current_px / PPM
 		var prior_m := prior_px / PPM
 		var station := float(street_navigation.call("station_at", current_m))
 		var nearest: Vector2 = street_navigation.call("point_at", station)
-		if current_m.distance_to(nearest) > active_off_route_limit_m:
+		if not level_pair or current_m.distance_to(nearest) > active_off_route_limit_m:
 			record["off_route_seconds"] = float(record.get("off_route_seconds", 0.0)) + dt
 			if float(record["off_route_seconds"]) >= STREET_OFF_ROUTE_GRACE_S:
 				_host_forfeit(int(id), "Left street race route")
@@ -933,6 +1024,13 @@ func _cycle_view()->void:
 func _exit_tree()->void:
 	_return_view()
 
+func _sync_view_layer(layer: int) -> void:
+	_view_layer = layer
+	z_index = Elevation.UNDERGROUND_VEHICLE_OFFSET + 6 if layer < 0 else 6 + layer * 16
+	if is_instance_valid(race_guidance):
+		race_guidance.z_index = z_index
+	queue_redraw()
+
 func _physics_process(dt: float) -> void:
 	if watching!=0 and (not _can_watch() or entries.get(watching,{}).get("status")!="racing" or not is_instance_valid(online_world.peer_cars.get(watching)) or Input.is_action_pressed("throttle")):
 		_return_view()
@@ -947,7 +1045,7 @@ func _physics_process(dt: float) -> void:
 						continue
 					car.command = Vector4.ZERO
 					car.nitrous_requested = false
-					if car.global_position.distance_to(
+					if not _layer_eligible(car, active_road_layer) or car.global_position.distance_to(
 							(Grid.point(_countdown_slots[id]) if
 							_countdown_slots[id] is Dictionary else
 							_countdown_slots.get(id, car.global_position)) * PPM) > \
@@ -981,11 +1079,14 @@ func _physics_process(dt: float) -> void:
 				_sync_elapsed >= 2.0:
 			_sync_elapsed = 0.0
 			_publish()
+	var next_view: int = int(online_world.world.get("viewed_road_layer"))
+	if next_view != _view_layer:
+		_sync_view_layer(next_view)
 	if is_instance_valid(race_guidance):
 		race_guidance.call("set_guidance",
 			street_navigation if event_kind == "street" else circuit_navigation,
 			online_world.local_vehicle, event_kind in ["circuit", "street"] and
-			state in ["countdown", "running"])
+			state in ["countdown", "running"] and _view_layer == active_road_layer)
 	_ui_elapsed += dt
 	if _ui_elapsed >= 0.16:
 		_ui_elapsed = 0.0
@@ -1106,10 +1207,11 @@ func _apply_race_state(payload: Dictionary) -> void:
 			var slots: Dictionary = payload.get("slots", {})
 			var my_slot: Variant = slots.get(int(session.own_id()))
 			if my_slot is Dictionary:
-				Grid.teleport(online_world.local_vehicle, my_slot)
+				if not _stage_pose(online_world.local_vehicle, my_slot):
+					_status = "Start grid unsupported on this level; waiting for host correction."
 			elif my_slot is Vector2:
-				Grid.teleport(online_world.local_vehicle,
-					Grid.pose(my_slot, direction))
+				if not _stage_pose(online_world.local_vehicle, Grid.pose(my_slot, direction)):
+					_status = "Start grid unsupported on this level; waiting for host correction."
 			online_world.local_vehicle.external_input = true
 		var half_rtt := clampi(
 			int(session.network_stats().get("rtt_ms", 0)) / 2, 0, 200)
@@ -1327,7 +1429,8 @@ func _draw() -> void:
 	# Every placed Map Builder race becomes visible in the shared world.
 	var starts: Array[Vector2] = []
 	for key in race_events:
-		starts.append(race_events[key]["start"])
+		if int(race_events[key].get("road_layer",0)) == _view_layer:
+			starts.append(race_events[key]["start"])
 	for anchor in starts:
 		var x := anchor * PPM
 		draw_circle(x, STAGE_RADIUS_M * PPM, Color(0.98, 0.48, 0.16, 0.04))

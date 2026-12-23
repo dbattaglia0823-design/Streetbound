@@ -1,0 +1,398 @@
+{
+  "format": "gdt.racing-world",
+  "version": 2,
+  "customMap": true,
+  "name": "Elevated Friend Race QA Fixture",
+  "world": {
+    "width": 1000,
+    "height": 1000,
+    "base": "grass",
+    "seed": 716
+  },
+  "roads": [
+    {
+      "id": "road-0",
+      "name": "Surface crossing",
+      "roadClass": "city",
+      "surface": "asphalt",
+      "width": 16,
+      "lanes": 2,
+      "smooth": false,
+      "markings": false,
+      "points": [
+        {
+          "x": 400,
+          "y": 100
+        },
+        {
+          "x": 400,
+          "y": 900
+        }
+      ]
+    },
+    {
+      "id": "road-1",
+      "name": "Tunnel north",
+      "roadClass": "city",
+      "surface": "asphalt",
+      "width": 36,
+      "lanes": 2,
+      "smooth": false,
+      "markings": false,
+      "points": [
+        {
+          "x": 240,
+          "y": 380
+        },
+        {
+          "x": 760,
+          "y": 380
+        }
+      ],
+      "elevation": {
+        "start_layer": -1,
+        "end_layer": -1
+      }
+    },
+    {
+      "id": "road-2",
+      "name": "Tunnel east",
+      "roadClass": "city",
+      "surface": "asphalt",
+      "width": 36,
+      "lanes": 2,
+      "smooth": false,
+      "markings": false,
+      "points": [
+        {
+          "x": 760,
+          "y": 380
+        },
+        {
+          "x": 760,
+          "y": 680
+        }
+      ],
+      "elevation": {
+        "start_layer": -1,
+        "end_layer": -1
+      }
+    },
+    {
+      "id": "road-3",
+      "name": "Tunnel south",
+      "roadClass": "city",
+      "surface": "asphalt",
+      "width": 36,
+      "lanes": 2,
+      "smooth": false,
+      "markings": false,
+      "points": [
+        {
+          "x": 760,
+          "y": 680
+        },
+        {
+          "x": 240,
+          "y": 680
+        }
+      ],
+      "elevation": {
+        "start_layer": -1,
+        "end_layer": -1
+      }
+    },
+    {
+      "id": "road-4",
+      "name": "Tunnel west",
+      "roadClass": "city",
+      "surface": "asphalt",
+      "width": 36,
+      "lanes": 2,
+      "smooth": false,
+      "markings": false,
+      "points": [
+        {
+          "x": 240,
+          "y": 680
+        },
+        {
+          "x": 240,
+          "y": 380
+        }
+      ],
+      "elevation": {
+        "start_layer": -1,
+        "end_layer": -1
+      }
+    },
+    {
+      "id": "road-5",
+      "name": "West portal",
+      "roadClass": "city",
+      "surface": "asphalt",
+      "width": 24,
+      "lanes": 2,
+      "smooth": false,
+      "markings": false,
+      "points": [
+        {
+          "x": 100,
+          "y": 380
+        },
+        {
+          "x": 240,
+          "y": 380
+        }
+      ],
+      "elevation": {
+        "start_layer": 0,
+        "end_layer": -1
+      }
+    },
+    {
+      "id": "road-6",
+      "name": "East portal",
+      "roadClass": "city",
+      "surface": "asphalt",
+      "width": 24,
+      "lanes": 2,
+      "smooth": false,
+      "markings": false,
+      "points": [
+        {
+          "x": 760,
+          "y": 680
+        },
+        {
+          "x": 900,
+          "y": 680
+        }
+      ],
+      "elevation": {
+        "start_layer": -1,
+        "end_layer": 0
+      }
+    },
+    {
+      "id": "road-7",
+      "name": "Surface west",
+      "roadClass": "city",
+      "surface": "asphalt",
+      "width": 16,
+      "lanes": 2,
+      "smooth": false,
+      "markings": false,
+      "points": [
+        {
+          "x": 100,
+          "y": 380
+        },
+        {
+          "x": 100,
+          "y": 100
+        },
+        {
+          "x": 400,
+          "y": 100
+        }
+      ]
+    },
+    {
+      "id": "road-8",
+      "name": "Surface east",
+      "roadClass": "city",
+      "surface": "asphalt",
+      "width": 16,
+      "lanes": 2,
+      "smooth": false,
+      "markings": false,
+      "points": [
+        {
+          "x": 900,
+          "y": 680
+        },
+        {
+          "x": 900,
+          "y": 100
+        },
+        {
+          "x": 400,
+          "y": 100
+        }
+      ]
+    },
+    {
+      "id": "road-9",
+      "name": "Surface over the underground grid",
+      "roadClass": "city",
+      "surface": "asphalt",
+      "width": 16,
+      "lanes": 2,
+      "smooth": false,
+      "markings": false,
+      "points": [
+        {
+          "x": 310,
+          "y": 380
+        },
+        {
+          "x": 640,
+          "y": 380
+        }
+      ]
+    }
+  ],
+  "regions": [],
+  "props": [],
+  "markers": [
+    {
+      "id": "marker-spawn",
+      "name": "QA ground spawn",
+      "type": "player_spawn",
+      "x": 400,
+      "y": 140,
+      "rotation": 180,
+      "properties": {}
+    }
+  ],
+  "assets": [],
+  "races": [
+    {
+      "id": "race-grade-circuit",
+      "name": "Flat Underground Circuit",
+      "mode": "circuit",
+      "race_kind": "circuit",
+      "category": "circuit",
+      "points": [
+        {
+          "x": 340,
+          "y": 380,
+          "road_layer": -1
+        },
+        {
+          "x": 664,
+          "y": 380,
+          "road_layer": -1
+        },
+        {
+          "x": 760,
+          "y": 480,
+          "road_layer": -1
+        },
+        {
+          "x": 760,
+          "y": 580,
+          "road_layer": -1
+        },
+        {
+          "x": 664,
+          "y": 680,
+          "road_layer": -1
+        },
+        {
+          "x": 340,
+          "y": 680,
+          "road_layer": -1
+        },
+        {
+          "x": 240,
+          "y": 580,
+          "road_layer": -1
+        },
+        {
+          "x": 240,
+          "y": 480,
+          "road_layer": -1
+        }
+      ],
+      "laps": 1,
+      "checkpoint_radius": 16,
+      "start_radius": 16,
+      "formation": "single_file",
+      "player_start": {
+        "x": 340,
+        "y": 380,
+        "rotation": 90
+      },
+      "enemy_starts": [
+        {
+          "x": 330,
+          "y": 380,
+          "rotation": 90
+        },
+        {
+          "x": 320,
+          "y": 380,
+          "rotation": 90
+        },
+        {
+          "x": 310,
+          "y": 380,
+          "rotation": 90
+        }
+      ],
+      "competition": "standard",
+      "race_heat": 0,
+      "repeatable": true,
+      "reward_cash": 100,
+      "reward_player_xp": 100,
+      "reward_car_xp": 50,
+      "required_player_level": 1,
+      "required_car_level": 1
+    },
+    {
+      "id": "race-grade-sprint",
+      "name": "Flat Underground Sprint",
+      "mode": "sprint",
+      "race_kind": "point_to_point",
+      "category": "street",
+      "points": [
+        {
+          "x": 640,
+          "y": 680,
+          "road_layer": -1
+        },
+        {
+          "x": 340,
+          "y": 680,
+          "road_layer": -1
+        }
+      ],
+      "laps": 1,
+      "checkpoint_radius": 16,
+      "start_radius": 16,
+      "formation": "single_file",
+      "player_start": {
+        "x": 640,
+        "y": 680,
+        "rotation": -90
+      },
+      "enemy_starts": [
+        {
+          "x": 650,
+          "y": 680,
+          "rotation": -90
+        },
+        {
+          "x": 660,
+          "y": 680,
+          "rotation": -90
+        },
+        {
+          "x": 670,
+          "y": 680,
+          "rotation": -90
+        }
+      ],
+      "competition": "standard",
+      "race_heat": 0,
+      "repeatable": true,
+      "reward_cash": 100,
+      "reward_player_xp": 100,
+      "reward_car_xp": 50,
+      "required_player_level": 1,
+      "required_car_level": 1
+    }
+  ]
+}

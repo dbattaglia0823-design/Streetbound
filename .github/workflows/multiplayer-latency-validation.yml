@@ -6,11 +6,19 @@ on:
     paths:
       - "tests/online_realtime_world_probe.gd"
       - "scripts/network/**"
+      - "tests/elevated_online_race*.*"
+      - "tests/online_host_disconnect_probe.gd*"
+      - "tests/run_elevated_online_race_probe.py"
+      - "tests/fixtures/elevated-online-race.world.json"
       - "scripts/world/driving_contract_rules.gd"
       - ".github/workflows/multiplayer-latency-validation.yml"
   pull_request:
     paths:
       - "scripts/network/**"
+      - "tests/elevated_online_race*.*"
+      - "tests/online_host_disconnect_probe.gd*"
+      - "tests/run_elevated_online_race_probe.py"
+      - "tests/fixtures/elevated-online-race.world.json"
       - "scripts/main.gd"
       - "scripts/world/world_publication.gd"
       - "tests/online_map_race_rules_test.gd"
@@ -251,6 +259,13 @@ jobs:
           grep -q 'FRIEND DIRT CIRCUIT WORLD GUEST: PASS' /tmp/friend-street-guest.log
           ! grep -E 'SCRIPT ERROR:|ERROR: Failed to load script|Parse Error:|^FAIL ' /tmp/friend-street-host.log /tmp/friend-street-guest.log
 
+      - name: Same-layer elevated friend races and graceful host departure
+        run: |
+          set -euo pipefail
+          test ! -e override.cfg
+          trap 'rm -f override.cfg' EXIT
+          printf '[application]\nconfig/use_custom_user_dir=true\nconfig/custom_user_dir_name="Streetbound_Elevated_CI"\n' > override.cfg
+          python3 -B tests/run_elevated_online_race_probe.py --godot ./Godot_v4.6.3-stable_linux.x86_64
       - name: Build production Map Builder fixture for network race validation
         run: python3 tests/published_world_runtime_fixture.py
       - name: Two-process published Map Builder world and friend sprint with validated results

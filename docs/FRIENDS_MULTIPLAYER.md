@@ -190,3 +190,8 @@ The first participating driver to stop inside the existing pickup radius claims 
 ## Authored robbery location pools — protocol 15
 
 The co-op director discovers robbery offers at enabled map-authored contacts, including published worlds. The host assigns one reachable available target from the configured pool, replicates its stable ID, and keeps first-arrival minigame ownership. Guests derive the offer and target from their identical published world; no reward fields are sent. Custom jobs use the authored solo completion key and bounded split cash; the existing stock receipt behavior is preserved. NPC crew specialists, other contract types and local split-screen parity remain outside this change. CI and actual host/guest gameplay verification pending.
+
+
+## Same-layer elevated friend races — protocol 23
+
+Standard no-heat authored races can run online on a single flat supported road layer. The host validates every route sample, gate and grid position against that layer, requires an actually grounded car at the gate, and retains ordered host-authoritative progress, ranking and reward verification. Mixed-height races, elevated police heat, drift and elimination remain solo. All peers must update to protocol 23 and have the same verified publication. Local loopback tests cover two genuine completed underground sprint drives and graceful host departure/reconnect; this is not a WAN performance or hostile-host-security guarantee.
