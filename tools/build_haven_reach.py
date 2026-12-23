@@ -850,45 +850,88 @@ def container_drift_yard(a):
     # Remove only reserve foliage in the new dedicated asphalt yard.
     # Other buildings, original car-safe forecourts and service assets stay.
     a.doc["props"]=[p for p in a.doc["props"] if not
-      (p["name"]=="Blackline reserve pines" and 2178<=p["x"]<=2750 and 1175<=p["y"]<=1312)]
-    a.rect("bluewater-yard","Bluewater shipping and drift yard","asphalt",2180,1170,2750,1315,2)
-    # The asphalt pad is the freestyle driving surface. The unmarked
-    # service-road graph only supplies route planning and optional scoring.
-    # Container pods, rotated end walls and spaced perimeter rows create
-    # actual visual and physical slalom boundaries without closing the pad.
+      (p["name"]=="Blackline reserve pines" and 2178<=p["x"]<=2750 and 1163<=p["y"]<=1322)]
+    a.rect("bluewater-yard","Bluewater shipping and drift yard","asphalt",2180,1165,2750,1320,2)
+    # Testing Map's published yard has original 19.2 x 6.4m containers
+    # linked nose-to-tail and angled around the drift line. Build our own
+    # continuous curved wall sections from the hidden scoring route. Their
+    # nominal art lengths are adjusted to the actual fitted, color-specific
+    # collider extents measured in the immutable Testing Map reference.
     path=a.paths["drift-loop"]
     segments=list(zip(path,path[1:]))
     for key in ("drift-west-access","drift-east-access"):
         segments.extend(zip(a.paths[key],a.paths[key][1:]))
-    art=("Blue Shipping Container","Red Shipping Container","Grey Shipping Container","Yellow Shipping Container")
-    proposed=[]
-    # Staggered islands with generous gaps between opposing pods.
-    for cx in (2300,2375,2450,2525,2600,2650):
-        for dx,dy,rot in ((-8,-6,0),(8,-6,0),(-8,6,90),(8,6,90)):
-            proposed.append((cx+dx,1234+dy,rot))
-    # Offset perimeter stacks lead through the turns and define the
-    # freestyle outer course while explicitly leaving gate mouths free.
-    for x in range(2240,2701,25):
-        if min(abs(x-2350),abs(x-2570))>23:proposed.append((x,1175,0))
-    for x in range(2240,2701,26):proposed.append((x,1307,0))
-    for x in (2194,2731):
-        for y in (1204,1225,1246,1267,1288):proposed.append((x,y,90))
-    # Supplement sparse pods along the interior, always on open asphalt.
-    for x in range(2280,2661,20):proposed.append((x,1239,0))
+    art=("Blue Shipping Container","Orange Shipping Container","Grey Shipping Container",
+         "Purple Shipping Container","Red Shipping Container","Green Shipping Container")
+    fitted=(14.47956/19.2,16.83094/19.2,16.53923/19.2,16.62762/19.2,14.80663/19.2,14.88619/19.2)
+    originals=list(a.doc["props"])
+    nearby_roads=[]
+    for index,road_path in enumerate(a.paths.values()):
+        road=a.doc["roads"][index];grade=road.get("elevation",{})
+        if grade and max(grade["start_layer"],grade["end_layer"])<0:continue
+        for u,v in zip(road_path,road_path[1:]):
+            if max(u[0],v[0])>=2140 and min(u[0],v[0])<=2780 and max(u[1],v[1])>=1120 and min(u[1],v[1])<=1360:
+                nearby_roads.append((u,v,road["width"]*.575))
     placed=[]
-    for x,y,rot in proposed:
-        p=(x,y)
-        if min(dist_segment(p,s,e) for s,e in segments)<20:continue
-        if any(math.dist(p,q)<12 for q in placed):continue
-        if any(math.dist(p,(q["x"],q["y"]))<math.hypot(*q.get("assetSize",EDITOR_PROP_STYLES[q["type"]][1]))*.5*q.get("scale",1)+6
-               for q in a.doc["props"] if abs(q["x"]-x)<50 and abs(q["y"]-y)<50):continue
-        placed.append(p)
-        count=len(placed)
-        asset=a.art[art[count%len(art)]]
-        a.doc["props"].append({"id":f"prop-drift-container-{count:03d}","name":"Bluewater shipping container",
-            "type":asset["type"],**xy(p),"rotation":rot,"scale":1,"assetId":asset["id"],
-            "assetPath":asset["path"],"assetCollision":asset["collision"],"assetSize":[10,3]})
-        if count==50:break
+    def polyline_samples(points,step=16.0):
+        out=[points[0]]
+        remaining=step
+        for start,end in zip(points,points[1:]):
+            length=math.dist(start,end)
+            if length<1e-8:continue
+            dx,dy=(end[0]-start[0])/length,(end[1]-start[1])/length
+            station=remaining
+            while station<=length:
+                out.append((start[0]+station*dx,start[1]+station*dy));station+=step
+            remaining=station-length
+        return out
+    def add_segment(start,end,side,index):
+        span=math.dist(start,end)
+        if span<10:return
+        p=((start[0]+end[0])/2,(start[1]+end[1])/2)
+        x,y=p
+        # Keep entire 150 x 130m east end open and two wide entry gaps.
+        if x>2590 or x<2193 or y<1167 or y>1316:return
+        color=len(placed)%len(art)
+        # Adjacent collider ends meet within 15cm; angled joints have only
+        # a modest corner overlap, unlike deeply stacked physical obstacles.
+        size=[round((span+.15)/fitted[color],3),6.4]
+        radius=math.hypot(*size)*.5
+        if any(dist_segment(p,u,v)<radius+half+4.01 for u,v,half in nearby_roads):return
+        if any(math.dist(p,q)<radius+rr+.5 for q,rr,wall,j in placed
+               if wall!=side or abs(j-index)>1):return
+        if any(math.dist(p,(q["x"],q["y"]))<math.hypot(*q.get("assetSize",EDITOR_PROP_STYLES[q["type"]][1]))*.5*q.get("scale",1)+radius+.5
+               for q in originals if abs(q["x"]-x)<50 and abs(q["y"]-y)<50):return
+        asset=a.art[art[color]]
+        placed.append((p,radius,side,index))
+        a.doc["props"].append({"id":f"prop-drift-container-{len(placed):03d}",
+            "name":f"Bluewater container wall {side} {index:03d}","type":asset["type"],**xy(p),
+            "rotation":round(math.degrees(math.atan2(end[1]-start[1],end[0]-start[0])),3),"scale":1,
+            "assetId":asset["id"],"assetPath":asset["path"],"assetCollision":asset["collision"],"assetSize":size})
+    # Offset both sides of the true continuous route. Angles follow the
+    # sampled wall tangent, not a row of axis-aligned isolated props.
+    loop=path[:-1]
+    for side in (-1,1):
+        offset=[]
+        for i,p in enumerate(loop):
+            before,after=loop[(i-2)%len(loop)],loop[(i+2)%len(loop)]
+            dx,dy=after[0]-before[0],after[1]-before[1];length=math.hypot(dx,dy)
+            if length<1e-8:continue
+            offset.append((p[0]-side*dy/length*27.0,p[1]+side*dx/length*27.0))
+        offset.append(offset[0])
+        samples=polyline_samples(offset)
+        for i,(u,v) in enumerate(zip(samples,samples[1:])):
+            add_segment(u,v,str(side),i)
+    # Additional freeform angled islands on the north/south perimeter and
+    # inside the broad west pad. Each chain is joined at its true endpoints.
+    for label,anchors in (
+        ("loading-west",[(2194,1190),(2194,1214),(2208,1228)]),
+        ("inner-bend",[(2330,1236),(2362,1236),(2382,1224)]),
+        ("inner-slalom",[(2435,1230),(2466,1230),(2482,1245)]),
+        ("south-apron",[(2440,1308),(2470,1308),(2490,1295)]),
+    ):
+        samples=polyline_samples(anchors,14.0)
+        for i,(u,v) in enumerate(zip(samples,samples[1:])):add_segment(u,v,label,i)
     # A staging and practice pad on both ends of the freight corridor;
     # no obstacle in the actual course or any gate/run-off.
     for x,y in [(2200,1190),(2730,1190),(2200,1298),(2730,1298)]:

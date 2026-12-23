@@ -237,11 +237,54 @@ class HavenReach(unittest.TestCase):
         self.assertGreaterEqual(len(race["points"]),15)
         self.assertTrue(all(self.nearest((p["x"],p["y"]))[1]["id"]==60 for p in race["points"]))
         containers=[p for p in self.archive["props"] if p.get("authoring_id","").startswith("prop-drift-container-")]
-        self.assertGreaterEqual(len(containers),30)
+        self.assertGreaterEqual(len(containers),60)
         self.assertTrue(all(p["solid"] and p["asset_path"].endswith(".png") and "Shipping Container" in p["asset_path"] for p in containers))
         for p in containers:
             distance,road=self.nearest(p["p"])
             self.assertGreaterEqual(distance-math.hypot(*p["size"])*.5-road["width"]*.575,4.0)
+
+    def test_bluewater_joined_angles_and_open_freestyle(self):
+        # Actual fitted lengths measured from the unchanged Testing Map
+        # original PNG colliders, rather than their transparent bounding boxes.
+        ratios={"Blue":14.47956/19.2,"Orange":16.83094/19.2,
+                "Grey":16.53923/19.2,"Purple":16.62762/19.2,
+                "Red":14.80663/19.2,"Green":14.88619/19.2}
+        walls={}
+        for p in self.doc["props"]:
+            if not p["id"].startswith("prop-drift-container-"):continue
+            side,index=p["name"].split()[-2:]
+            walls.setdefault(side,{})[int(index)]=p
+            self.assertGreaterEqual(p["assetSize"][1],6.0)
+            self.assertLess(p["x"]+math.hypot(*p["assetSize"])*.5,2600)
+        touching=0
+        angled=0
+        longest=0
+        for entries in walls.values():
+            run=1
+            for index,a in sorted(entries.items()):
+                b=entries.get(index+1)
+                if b is None:
+                    longest=max(longest,run);run=1;continue
+                def end(p,sign):
+                    angle=math.radians(p["rotation"])
+                    color=Path(p["assetPath"]).name.split()[0]
+                    distance=p["assetSize"][0]*ratios[color]*.5
+                    return (p["x"]+sign*distance*math.cos(angle),p["y"]+sign*distance*math.sin(angle))
+                self.assertLess(math.dist(end(a,1),end(b,-1)),.35)
+                touching+=1;run+=1
+                angle=abs((a["rotation"]-b["rotation"]+180)%360-180)
+                if angle>=10:angled+=1
+            longest=max(longest,run)
+        self.assertGreaterEqual(touching,50)
+        self.assertGreaterEqual(angled,8)
+        self.assertGreaterEqual(longest,20)
+        # A genuine east freestyle rectangle remains free of all solids,
+        # not merely an unmarked lane between the walls.
+        for p in self.archive["props"]:
+            if not p.get("solid"):continue
+            x,y=p["p"];radius=math.hypot(*p["size"])*.5
+            dx=max(2602-x,0,x-2735);dy=max(1185-y,0,y-1303)
+            self.assertGreaterEqual(math.hypot(dx,dy),radius,(p.get("editor_name"),p["p"]))
 
     def test_explicit_catalog_activation_and_testing_restore_are_immutable(self):
         import tempfile
