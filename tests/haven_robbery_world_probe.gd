@@ -40,7 +40,7 @@ func _run()->void:
 		if not check("invite_available",await poll(func():return FileAccess.file_exists(invite))):finish();return
 		if not check("guest_join_invite",session.join_invite(FileAccess.get_file_as_string(invite),"Haven Guest")):finish();return
 		if not check("two_peers_admitted",await poll(func():return session.active and session.players.size()==2)):finish();return
-	check("verified_world_sha",session.world_identity.id=="haven-reach.world.json" and str(session.world_identity.sha256).begins_with("35a1aab2562aeb203f1e"))
+	check("verified_world_sha",Publication.same_network_identity(session.world_identity,Publication.network_identity()) and str(session.world_identity.sha256)==OS.get_environment("STREETBOUND_HAVEN_ARCHIVE_SHA"))
 	check("real_game_started",change_scene_to_file("res://scenes/main.tscn")==OK)
 	if not check("online_world_loaded",await poll(func():return current_scene!=null and current_scene.get("online_world")!=null)):finish();return
 	var game:Node=current_scene

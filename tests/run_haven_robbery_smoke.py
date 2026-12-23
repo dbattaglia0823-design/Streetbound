@@ -23,10 +23,27 @@ def main():
     manifest = json.loads((ROOT / "worlds/active-world.json").read_text())
     if manifest.get("id") != "haven-reach.world.json":
         raise SystemExit("Use an isolated checkout with Haven Reach explicitly selected; active pointer was not changed.")
-    for key, expected in (("archive", "35a1aab2562aeb203f1e"), ("source", manifest.get("source_sha256", ""))):
-        path = (ROOT / manifest[key].removeprefix("res://")).resolve()
-        if not path.is_relative_to(ROOT) or not expected or not hashlib.sha256(path.read_bytes()).hexdigest().startswith(expected):
-            raise SystemExit("Candidate integrity mismatch.")
+    archive_name = Path(manifest.get("archive", "")).name
+    archive_prefix = archive_name.removeprefix("world-").removesuffix(".world.json")
+    source_sha = manifest.get("source_sha256", "")
+    if len(archive_prefix) != 20 or any(c not in "0123456789abcdef" for c in archive_prefix):
+        raise SystemExit("Invalid immutable archive name.")
+    if len(source_sha) != 64 or any(c not in "0123456789abcdef" for c in source_sha):
+        raise SystemExit("Invalid immutable source checksum.")
+    if manifest.get("archive") != f"res://worlds/published/world-{archive_prefix}.world.json" or manifest.get("source") != f"res://worlds/published/source-{archive_prefix}.world.json":
+        raise SystemExit("Manifest paths do not match the immutable candidate convention.")
+    archive_sha = ""
+    for key, expected in (("archive", archive_prefix), ("source", source_sha)):
+        path = (ROOT / manifest[key].removeprefix("res://")).resolve(strict=True)
+        if not path.is_relative_to(ROOT / "worlds/published"):
+            raise SystemExit("Candidate path escaped the checkout.")
+        digest = hashlib.sha256(path.read_bytes()).hexdigest()
+        if key == "archive":
+            if not digest.startswith(expected):
+                raise SystemExit("Candidate archive integrity mismatch.")
+            archive_sha = digest
+        elif digest != expected:
+            raise SystemExit("Candidate source integrity mismatch.")
     folder = ROOT / ".runtime" / f"haven-robbery-{time.time_ns()}"
     folder.mkdir(parents=True)
     invitation = str(folder / "invite.txt")
@@ -40,6 +57,7 @@ def main():
             profile = folder / f"{role}-home"
             profile.mkdir()
             env = profile_env(profile)
+            env["STREETBOUND_HAVEN_ARCHIVE_SHA"] = archive_sha
             preflight = subprocess.run(isolation_command(engine, folder), cwd=ROOT, env=env, capture_output=True, text=True, timeout=30)
             if preflight.returncode or "QA PROFILE: PASS" not in preflight.stdout:
                 raise RuntimeError(f"Profile isolation failed: {role}: {preflight.stdout} {preflight.stderr}")
