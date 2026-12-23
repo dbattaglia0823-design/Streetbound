@@ -316,6 +316,15 @@ func _run()->void:
 		orbit.append(Vector2(2638,1238)+Vector2(cos(deg_to_rad(angle))*38,sin(deg_to_rad(angle))*31))
 	await drive_freestyle(main,world,car,hulls,orbit,"actual_clockwise_grouped_island_orbit",330.0)
 	await drive_freestyle(main,world,car,hulls,[Vector2(2713,1180),Vector2(2713,1304)],"actual_open_east_freestyle_lane",0.0)
+	# Both real public-street entrances, in both directions. Every leg
+	# starts from a stationary test placement, then drives solely by pedal
+	# and steering inputs across the road-to-yard seam.
+	for gate_x in [2350.0,2570.0]:
+		var exterior:=Vector2(gate_x,1145)
+		var interior:=Vector2(gate_x,1213)
+		var gate_name: String="west" if gate_x<2500 else "east"
+		await drive_freestyle(main,world,car,hulls,[exterior,interior],"actual_"+gate_name+"_gate_entry",0.0)
+		await drive_freestyle(main,world,car,hulls,[interior,exterior],"actual_"+gate_name+"_gate_exit",0.0)
 	main.queue_free()
 	await process_frame
 	finish()
