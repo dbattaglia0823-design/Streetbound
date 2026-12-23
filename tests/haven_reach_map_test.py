@@ -33,7 +33,22 @@ class HavenReach(unittest.TestCase):
         self.assertEqual(self.doc,build())
         # Terrain positive draw bands sit above ordinary props in the native
         # renderer; all map terrain must stay under solid authored scenery.
-        self.assertTrue(all(-5<=r["drawOrder"]<=0 for r in self.doc["regions"]))
+        patches={f"region-bluewater-{side}-gate-{part}" for side in ("west","east")
+                 for part in ("mouth","apron")}
+        self.assertEqual({r["id"] for r in self.doc["regions"] if r["drawOrder"]>0},patches)
+        self.assertTrue(all(-5<=r["drawOrder"]<=0 for r in self.doc["regions"] if r["id"] not in patches))
+        for region in self.doc["regions"]:
+            if region["id"] not in patches:continue
+            self.assertEqual((region["drawOrder"],region["biome"]),(1,"asphalt"))
+            # The four isolated identical-material masks cover only empty
+            # gate geometry; they cannot hide containers or other solid art.
+            x0=min(p["x"] for p in region["points"]);x1=max(p["x"] for p in region["points"])
+            y0=min(p["y"] for p in region["points"]);y1=max(p["y"] for p in region["points"])
+            self.assertLessEqual(x1-x0,38);self.assertLessEqual(y1-y0,32)
+            for prop in self.archive["props"]:
+                if not prop.get("solid"):continue
+                x,y=prop["p"];radius=math.hypot(*prop["size"])*.5
+                self.assertGreaterEqual(math.hypot(max(x0-x,0,x-x1),max(y0-y,0,y-y1)),radius)
         self.assertEqual([r["id"] for r in self.doc["roads"]],[f"road-{i}" for i in range(len(self.doc["roads"]))])
         for i,road in enumerate(self.doc["roads"]):
             self.assertEqual(self.archive["roads"][i]["id"],i)
@@ -222,7 +237,12 @@ class HavenReach(unittest.TestCase):
         roads=self.archive["roads"]
         self.assertEqual(roads[60]["kind"],"driveway")
         self.assertFalse(roads[60]["markings"])
-        self.assertEqual(roads[60]["editor_draw_order"],-5)
+        for road_id,x in ((58,2350),(59,2570),(60,None)):
+            self.assertEqual(roads[road_id]["editor_draw_order"],-5)
+            self.assertFalse(roads[road_id]["markings"])
+            if x is not None:
+                self.assertEqual([roads[road_id]["points"][0],roads[road_id]["points"][-1]],[[x,1150],[x,1195]])
+                self.assertTrue(all(p[0]==x for p in roads[road_id]["points"]))
         yard=next(r for r in self.doc["regions"] if r["id"]=="region-bluewater-yard")
         self.assertGreater(yard["drawOrder"],roads[60]["editor_draw_order"])
         junctions=[j for j in self.archive["junctions"] if 60 in j["roads"]]

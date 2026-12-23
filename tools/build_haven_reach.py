@@ -843,15 +843,25 @@ def container_drift_yard(a):
        (2410,1270),(2350,1258),(2290,1282),(2240,1272),(2220,1245),(2220,1220),
        (2265,1195),(2350,1195),(2450,1195)],
       "service",18,2,"asphalt",0,True)
-    for road in a.doc["roads"][-3:]:road.update(markings=False,shoulder=0)
+    for road in a.doc["roads"][-3:]:road.update(markings=False,shoulder=0,drawOrder=-5)
     # This route is for optional scoring/navigation; the continuous asphalt
     # yard above it defines the visible freestyle surface, below all props.
-    a.doc["roads"][-1]["drawOrder"]=-5
     # Remove only reserve foliage in the new dedicated asphalt yard.
     # Other buildings, original car-safe forecourts and service assets stay.
     a.doc["props"]=[p for p in a.doc["props"] if not
       (p["name"]=="Blackline reserve pines" and 2178<=p["x"]<=2750 and 1163<=p["y"]<=1322)]
     a.rect("bluewater-yard","Bluewater shipping and drift yard","asphalt",2180,1165,2750,1320,2)
+    # The native junction pass has a fixed z=4 lower bound, even where
+    # both connecting service roads are explicitly beneath the yard.
+    # Fill ONLY the empty gate-mouth/crossing envelopes with matching
+    # asphalt at a higher author band (final +1 after normalization).
+    # This leaves the through-road, existing container art and all
+    # collision/routing untouched; the actual vehicle is drawn above it.
+    for key,x in (("west",2350),("east",2570)):
+        a.rect("bluewater-"+key+"-gate-mouth","Bluewater "+key+" gate curb blend",
+               "asphalt",x-7.0,1161.8,x+7.0,1166.5,5)
+        a.rect("bluewater-"+key+"-gate-apron","Bluewater "+key+" gate asphalt blend",
+               "asphalt",x-19,1177,x+19,1209,5)
     # Testing Map's published yard has original 19.2 x 6.4m containers
     # linked nose-to-tail and angled around the drift line. Build our own
     # continuous curved wall sections from the hidden scoring route. Their
