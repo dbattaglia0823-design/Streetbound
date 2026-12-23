@@ -43,10 +43,15 @@ func _run()->void:
 		if str(item.definition.id)=="race-hr-container-drift":race=item
 	if not check("new_authored_container_drift_available",is_instance_valid(race) and race.available):finish();return
 	check("race_is_solo_two_lap_drift",race.definition.competition=="drift" and race.definition.mode=="circuit" and int(race.definition.laps)==2 and int(race.definition.drift_goal)==700 and race.definition.get("enemy_starts",[]).is_empty())
+	var source:Dictionary=JSON.parse_string(FileAccess.get_file_as_string(Publication.current().source))
+	var yard_source: Array=source.roads.filter(func(r):return str(r.id) in ["road-58","road-59","road-60"])
+	check("yard_has_no_formal_track_or_road_marking",yard_source.size()==3 and yard_source.all(func(r):return r.roadClass=="service" and not bool(r.get("markings",true))) and world.data.roads[60].kind=="driveway",yard_source.map(func(r):return {"id":r.id,"class":r.roadClass,"markings":r.get("markings",true)}))
 	var containers:Array[Dictionary]=[]
 	for prop in world.data.props:
 		if str(prop.get("authoring_id","")).begins_with("prop-drift-container-"):containers.append(prop)
-	check("50_original_solid_container_props",containers.size()==50 and containers.all(func(p:Dictionary):return bool(p.get("solid",false)) and "container" in str(p.get("asset_path","")).to_lower()))
+	# Every authored container must be present and physically fitted.
+	var expected_count: int=source.props.filter(func(p):return str(p.id).begins_with("prop-drift-container-")).size()
+	check("all_authored_original_solid_container_props",expected_count>=50 and containers.size()==expected_count and containers.all(func(p:Dictionary):return bool(p.get("solid",false)) and "container" in str(p.get("asset_path","")).to_lower()),containers.size())
 	var collision_pass:=0
 	var tight_pass:=0
 	for prop in containers:
