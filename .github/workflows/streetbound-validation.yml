@@ -155,6 +155,14 @@ jobs:
           timeout --signal=SIGINT --kill-after=5s 60s ./Godot_v4.6.3-stable_linux.x86_64 --headless --path . --script res://tests/robbery_minigames_test.gd 2>&1 | tee /tmp/robbery-minigames-463.log
           grep -q 'ROBBERY MINIGAMES: PASS' /tmp/robbery-minigames-463.log
           ! grep -E 'SCRIPT ERROR:|ERROR: Failed to load script|Parse Error:|^FAIL ' /tmp/robbery-minigames-463.log
+      - name: Verify robbery popup compact readouts at desktop and small viewport (4.6.3)
+        if: ${{ !cancelled() && steps.cold_import.outcome == 'success' }}
+        run: |
+          set -o pipefail
+          qa="$(mktemp -d)"
+          XDG_DATA_HOME="$qa" STREETBOUND_QA_PROFILE="$qa" timeout --signal=SIGINT --kill-after=5s 45s ./Godot_v4.6.3-stable_linux.x86_64 --headless --path . --script res://tests/robbery_popup_layout_test.gd 2>&1 | tee /tmp/robbery-popup-layout-463.log
+          grep -q 'ROBBERY POPUP LAYOUT: PASS' /tmp/robbery-popup-layout-463.log
+          ! grep -E 'SCRIPT ERROR:|ERROR: Failed to load script|Parse Error:|^FAIL ' /tmp/robbery-popup-layout-463.log
       - name: Verify realistic wanted response, off-screen police spawns and last-seen searches (4.6.3)
         if: ${{ !cancelled() && steps.cold_import.outcome == 'success' }}
         run: |

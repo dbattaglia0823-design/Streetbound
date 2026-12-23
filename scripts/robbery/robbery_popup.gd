@@ -101,7 +101,13 @@ func _build() -> void:
 	_label(layout,"ROBBERY / "+title_text.to_upper(),24,ORANGE)
 	var header:=HBoxContainer.new();layout.add_child(header)
 	timer_label=_label(header,"",22,ORANGE);timer_label.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+	# These readouts are compact single-line values, not body copy. Wrapping
+	# a label without a width allows HBox to allocate it one character and
+	# expands the entire header vertically as the score changes.
+	timer_label.autowrap_mode=TextServer.AUTOWRAP_OFF
 	score_label=_label(header,"",19,GREEN)
+	score_label.autowrap_mode=TextServer.AUTOWRAP_OFF
+	score_label.horizontal_alignment=HORIZONTAL_ALIGNMENT_RIGHT
 	timer_bar=ProgressBar.new();timer_bar.show_percentage=false
 	timer_bar.max_value=session.seconds;timer_bar.custom_minimum_size.y=9;layout.add_child(timer_bar)
 	var scroll:=ScrollContainer.new()

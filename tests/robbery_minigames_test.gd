@@ -61,7 +61,12 @@ func run() -> void:
 	var popup=RobberyPopup.new()
 	root.add_child(popup)
 	check("popup opens and pauses world",popup.start({"robbery_tier":"jewelry"},10000,42,1.0,"Test") and paused)
-	await process_frame
+	for i in 4:await process_frame
+	var score:Label=popup.score_label
+	var header:HBoxContainer=score.get_parent()
+	var score_width:=score.get_theme_font("font").get_string_size(score.text,HORIZONTAL_ALIGNMENT_LEFT,-1,score.get_theme_font_size("font_size")).x
+	check("score and timer retain one-line readouts",score.autowrap_mode==TextServer.AUTOWRAP_OFF and popup.timer_label.autowrap_mode==TextServer.AUTOWRAP_OFF and score.get_line_count()==1)
+	check("score has actual text width and compact header",score.size.x>=score_width-1.0 and header.size.y<45)
 	popup.cancel()
 	check("cancel restores pause state",not paused)
 	await process_frame
