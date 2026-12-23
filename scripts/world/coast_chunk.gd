@@ -340,16 +340,29 @@ func setup(owner_world: Node2D, index: Vector2i, data: Dictionary) -> void:
 			join.extent_px=(Vector2.ONE*world.chunk_m if render_extent_m==Vector2.ZERO else render_extent_m)*PPM
 			join.z_index=int(junction_z)
 			add_child(join)
-	# A single cached sidewalk-access pass, above kerbs but below scenery.
+	# Clear a connected alley only on the destination road's own draw
+	# band. A single z=5 pass was buried beneath positive-order roads.
 	if batches_by_layer.has(0) and batches_by_layer[0].any(func(b: Dictionary)->bool:return str(b.road.kind)=="alley"):
-		var access:=Node2D.new()
-		access.name="AlleySidewalkAccess"
-		access.set_script(Roads)
-		access.world=world;access.origin_m=origin_m;access.render_stage=5
-		access.road_batches.assign(batches_by_layer[0])
-		access.junction_list.assign(junctions_by_layer.get(0,[]))
-		access.z_index=5
-		add_child(access)
+		var surface_batches: Array=batches_by_layer[0]
+		var alleys: Array=surface_batches.filter(func(b: Dictionary)->bool:return str(b.road.kind)=="alley")
+		var access_orders: Dictionary={}
+		for batch in surface_batches:
+			if str(batch.road.kind) not in ["local","arterial"]:continue
+			var order:=int(batch.road.get("editor_draw_order",0))
+			if not access_orders.has(order):access_orders[order]=[]
+			access_orders[order].append(batch)
+		for order in access_orders:
+			var access:=Node2D.new()
+			access.name="AlleySidewalkAccess_%s"%str(order)
+			access.set_script(Roads)
+			access.world=world;access.origin_m=origin_m;access.render_stage=5
+			access.road_batches.assign(alleys+access_orders[order])
+			for junction in junctions_by_layer.get(0,[]):
+				if not bool(junction.get("continuous_bend",false)):continue
+				var main: Dictionary=world.data.roads[int(junction.approaches[0].road)]
+				if int(main.get("editor_draw_order",0))==order:access.junction_list.append(junction)
+			access.z_index=Roads.surface_draw_z(int(order),5)
+			add_child(access)
 	# Reuse the surface approach geometry in the underground composite so the
 	# route stays visible through the portal as the player's layer changes.
 	var approaches: Array[Dictionary]=[]

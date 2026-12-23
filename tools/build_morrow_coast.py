@@ -505,7 +505,7 @@ for j in JUNCTIONS:
     # Reserve the final widened turning area BEFORE scenery generation.
     # The junction bake itself stays in source metres; scaling the same
     # polygon here and at serialization prevents houses inside new aprons.
-    clearance = {"polygon": junction_clearance_polygon(j)}
+    clearance = {"polygon": junction_clearance_polygon(j,roads=ROADS)}
     x,y=j["p"]; pad=j["radius"]*JUNCTION_APRON_SCALE+25
     for key in keys_for((x-pad,y-pad,x+pad,y+pad),CELL):JUNCTION_CLEARANCE[key].append(clearance)
 

@@ -5,6 +5,7 @@ road layers agree. Legacy water bridge grades do not affect connectivity.
 """
 import bisect
 import math
+from junction_corner_geometry import compact, track_union
 
 from road_elevation import (
     MIN_CROSSING_CLEARANCE_M, height_at_station, layer_at_join, validate_profile,
@@ -571,6 +572,8 @@ def build_junctions(roads,nodes,segments,grid,allow_footprint_joins=False):
         if square:junction['corner_style']='square'
         if e['layer']:
             junction['road_layer']=e['layer']
+        candidate=compact(junction) or track_union(junction,roads)
+        if candidate is not None:junction.update(candidate)
         result.append(junction)
     for road in roads:
         for end in (False,True):

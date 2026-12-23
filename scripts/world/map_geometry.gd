@@ -3,6 +3,7 @@ extends RefCounted
 ## Coordinates in a chunk feature are LOCAL PIXELS; queries use WORLD PIXELS.
 ## In normal gameplay no boundary meshes or collision objects are created.
 const Walkways = preload("res://scripts/world/urban_walkways.gd")
+const CornerGeometry=preload("res://scripts/world/junction_corner_geometry.gd")
 const PPM := 20.0
 const DECK_WIDTH_PX := Walkways.BOARDWALK_WIDTH_PX
 
@@ -83,8 +84,8 @@ static func chunk_features(chunk: Node2D, world: Node2D) -> Array[Dictionary]:
 	for junction in chunk.junction_list:
 		var id: int = world.data.junctions.find(junction)
 		_feature(out, "junction", _raw_path(chunk, junction.polygon), true, id)
-		for fillet in junction.curbs:
-			_feature(out, "corner_curb", _raw_path(chunk, fillet), false, id)
+		for run in CornerGeometry.curb_runs(junction):
+			_feature(out, "corner_curb", _raw_path(chunk, run.points), false, id)
 	for deck in boardwalk_pieces(chunk, world):
 		_feature(out, "boardwalk_center", deck)
 		for side in [-1, 1]:

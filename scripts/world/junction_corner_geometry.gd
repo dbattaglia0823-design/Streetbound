@@ -1,0 +1,424 @@
+extends RefCounted
+## Data-only compact corners for the production world and live map preview.
+## Mirrors tools/junction_corner_geometry.py. Do not change approach stations,
+## lane cuts, controls, road IDs, authored geometry or the indexed safety radius.
+const VERSION := 1
+const TOLERANCE := .05
+
+
+static func eligible(junction: Dictionary) -> bool:
+	var arms: Array = junction.get("approaches",[])
+	if arms.size()<2:return false
+	if arms.size()<3 and not bool(junction.get("street_access",false)) and not bool(junction.get("alley_access",false)):return false
+	if str(junction.get("kind","")) in ["merge","lane_transition"]:return false
+	if arms.size()<3 and bool(junction.get("track_access",false)):return false
+	for flag in ["continuous_bend","road_end_join","tunnel_continuation"]:
+		if bool(junction.get(flag,false)):return false
+	return true
+
+
+static func _point(raw: Array) -> Vector2:
+	return Vector2(float(raw[0]),float(raw[1]))
+
+
+static func _raw(p: Vector2) -> Array:
+	return [p.x,p.y]
+
+
+static func _dedupe(points: Array[Vector2]) -> Array[Vector2]:
+	var result: Array[Vector2]=[]
+	for p in points:
+		if result.is_empty() or result[-1].distance_to(p)>.001:result.append(p)
+	return result
+
+
+static func _on_segment(p: Vector2,a: Vector2,b: Vector2) -> bool:
+	var v:=b-a
+	var length:=v.length()
+	if length<=.001:return false
+	var projection:float=(p-a).dot(v)/length
+	return absf(v.cross(p-a))<=.001*length and projection>=-.001 and projection<=length+.001
+
+
+static func _intersect(a: Vector2,b: Vector2,c: Vector2,d: Vector2) -> bool:
+	var v:=b-a
+	var w:=d-c
+	var det:=v.cross(w)
+	if absf(det)<1e-9:
+		return _on_segment(a,c,d) or _on_segment(b,c,d) or _on_segment(c,a,b) or _on_segment(d,a,b)
+	var delta:=c-a
+	var t:=delta.cross(w)/det
+	var u:=delta.cross(v)/det
+	return t>=-1e-8 and t<=1.0+1e-8 and u>=-1e-8 and u<=1.0+1e-8
+
+
+static func _valid_polygon(center: Vector2,polygon: Array[Vector2]) -> bool:
+	if polygon.size()<3:return false
+	var area:=0.0
+	var inside:=false
+	var center_on_edge:=false
+	for i in polygon.size():
+		var a:=polygon[i]
+		var b:=polygon[(i+1)%polygon.size()]
+		if not a.is_finite() or a.distance_to(b)<=.001:return false
+		area+=(a-center).cross(b-center)
+		for j in range(i+2,polygon.size()):
+			if i==0 and j==polygon.size()-1:continue
+			if _intersect(a,b,polygon[j],polygon[(j+1)%polygon.size()]):return false
+		if _on_segment(center,a,b):center_on_edge=true
+		if (a.y>center.y)!=(b.y>center.y):
+			var at_x:=a.x+(center.y-a.y)*(b.x-a.x)/(b.y-a.y)
+			if center.x<at_x:inside=not inside
+	return absf(area)>=.01 and (inside or center_on_edge) and not Geometry2D.triangulate_polygon(PackedVector2Array(polygon)).is_empty()
+
+
+## Existing approach array is already angularly ordered by the baker. Keep
+## every curb indexed by its actual pair of arms for sidewalk/paint parity.
+static func compact(junction: Dictionary) -> Dictionary:
+	if not eligible(junction):return {}
+	var safe_radius:=float(junction.get("radius",0.0))
+	if not is_finite(safe_radius) or safe_radius<=2.0:return {}
+	var arms: Array=junction.approaches
+	var center:=_point(junction.p)
+	if not center.is_finite():return {}
+	var edges: Array=[]
+	var widths: Array[float]=[]
+	for arm in arms:
+		if not arm.has("p") or not arm.has("direction") or not arm.has("width"):return {}
+		if not arm.p is Array or arm.p.size()!=2 or not arm.direction is Array or arm.direction.size()!=2:return {}
+		var p:=_point(arm.p)
+		var d:=_point(arm.direction)
+		var w:=float(arm.width)
+		var length:=d.length()
+		if not p.is_finite() or not d.is_finite() or not is_finite(w) or length<.99 or length>1.01 or w<=0.0:return {}
+		d/=length
+		var n:=Vector2(-d.y,d.x)*w*.5
+		edges.append({"right":p-n,"left":p+n,"direction":d})
+		widths.append(w)
+	var base:=float(widths.max())*.5+6.0
+	var square:=str(junction.get("corner_style",""))=="square"
+	var polygon: Array[Vector2]=[]
+	var curbs: Array=[]
+	for i in edges.size():
+		var k:=(i+1)%edges.size()
+		var da: Vector2=edges[i].direction
+		var db: Vector2=edges[k].direction
+		var start: Vector2=edges[i].left
+		var end: Vector2=edges[k].right
+		polygon.append(edges[i].right)
+		var det:=da.cross(db)
+		var corner: Array[Vector2]=[start,end]
+		if absf(det)>.08:
+			var handle:=start+da*((end-start).cross(db)/det)
+			var valid:=handle.is_finite() and handle.distance_to(center)<=maxf(55.0,base*3.0) and (start-handle).dot(da)>=-TOLERANCE and (end-handle).dot(db)>=-TOLERANCE
+			if valid:
+				var trim:=minf(minf(1.25,minf(widths[i],widths[k])*.12),minf(start.distance_to(handle),end.distance_to(handle)))
+				if square or trim<=.001:
+					corner=[start,handle,end]
+				else:
+					var first:=handle+da*trim
+					var last:=handle+db*trim
+					corner=[start]
+					for n in 13:
+						var t:=float(n)/12.0
+						var u:=1.0-t
+						corner.append(first*u*u+handle*2.0*u*t+last*t*t)
+					corner.append(end)
+		corner=_dedupe(corner)
+		if corner.size()<2:return {}
+		polygon.append_array(corner)
+		var curve: Array=[]
+		for p in corner:curve.append(_raw(p))
+		curbs.append(curve)
+	polygon=_dedupe(polygon)
+	if polygon.size()>1 and polygon[0].distance_to(polygon[-1])<.001:polygon.pop_back()
+	if not _valid_polygon(center,polygon):return {}
+	var outline: Array=[]
+	for p in polygon:
+		# The existing streaming radius remains conservative. Never introduce
+		# geometry into an unindexed cell on a legacy publication.
+		if p.distance_to(center)+2.0>safe_radius+.001:return {}
+		outline.append(_raw(p))
+	return {"polygon":outline,"curbs":curbs,"radius":safe_radius,"corner_geometry_version":VERSION}
+
+
+## Recover an exact paved outline when very acute track mouths physically
+## overlap and cannot form a single ordered mouth polygon. These are the
+## authored local ribbons, not a convex hull or extra connecting road.
+static func _path_data(road: Dictionary) -> Dictionary:
+	var points: Array[Vector2]=[]
+	var lengths: Array[float]=[]
+	var distance:=0.0
+	for raw in road.get("points",[]):
+		var p:=_point(raw)
+		if not points.is_empty():distance+=points[-1].distance_to(p)
+		points.append(p)
+		lengths.append(distance)
+	return {"points":points,"lengths":lengths}
+
+
+static func _sample(data: Dictionary,station: float) -> Vector2:
+	var points: Array[Vector2]=data.points
+	var lengths: Array[float]=data.lengths
+	for i in range(1,points.size()):
+		if station<=lengths[i]:
+			return points[i-1].lerp(points[i],(station-lengths[i-1])/maxf(lengths[i]-lengths[i-1],1e-9))
+	return points[-1]
+
+
+static func _local_path(road: Dictionary,arm: Dictionary) -> Array[Vector2]:
+	var data:=_path_data(road)
+	var points: Array[Vector2]=data.points
+	var lengths: Array[float]=data.lengths
+	if points.size()<2:return []
+	var end:=float(arm.station)
+	var begin:=float(arm.get("origin_station",end-float(arm.side)*float(arm.get("setback",0.0))))
+	if minf(end,begin)<-.1 or maxf(end,begin)>lengths[-1]+.1:return []
+	begin=clampf(begin,0.0,lengths[-1])
+	end=clampf(end,0.0,lengths[-1])
+	if absf(begin-end)<.001:return []
+	var lo:=minf(begin,end)
+	var hi:=maxf(begin,end)
+	var path: Array[Vector2]=[_sample(data,lo)]
+	for i in points.size():
+		if lengths[i]>lo+.001 and lengths[i]<hi-.001:path.append(points[i])
+	path.append(_sample(data,hi))
+	if begin>end:path.reverse()
+	path=_dedupe(path)
+	if path.size()<2 or path[-1].distance_to(_point(arm.p))>.1:return []
+	path[-1]=_point(arm.p)
+	return path
+
+
+static func _ribbon(path: Array[Vector2],arm: Dictionary) -> PackedVector2Array:
+	var half:=float(arm.width)*.5
+	var left: Array[Vector2]=[]
+	var right: Array[Vector2]=[]
+	for i in path.size():
+		var p:=path[i]
+		var before: Vector2=(p-path[i-1]).normalized() if i else (path[1]-p).normalized()
+		var after: Vector2=(path[i+1]-p).normalized() if i+1<path.size() else _point(arm.direction).normalized()
+		if i==path.size()-1:before=after
+		var normal:=Vector2(-before.y-after.y,before.x+after.x).normalized()
+		var side:=Vector2(-after.y,after.x)
+		if normal.length()<.5:normal=side
+		var offset:=normal*(half/maxf(.55,normal.dot(side)))
+		right.append(p-offset)
+		left.append(p+offset)
+	left.reverse()
+	var polygon:=_dedupe(right+left)
+	if not _valid_polygon(path[mini(path.size()-1,floori(float(path.size())*.5))],polygon):return PackedVector2Array()
+	return PackedVector2Array(polygon)
+
+
+static func _contains(p: Vector2,polygon: PackedVector2Array) -> bool:
+	if Geometry2D.is_point_in_polygon(p,polygon):return true
+	for i in polygon.size():
+		if _on_segment(p,polygon[i],polygon[(i+1)%polygon.size()]):return true
+	return false
+
+
+static func track_union(junction: Dictionary,roads: Array) -> Dictionary:
+	if not eligible(junction) or junction.approaches.size()<3:return {}
+	var all_alleys:=true
+	for arm in junction.approaches:
+		var id:=int(arm.road)
+		if id<0 or id>=roads.size():return {}
+		all_alleys=all_alleys and str(roads[id].get("kind",""))=="alley"
+	if not (bool(junction.get("track_access",false)) or bool(junction.get("alley_access",false)) or all_alleys):return {}
+	var radius:=float(junction.get("radius",0.0))
+	var center:=_point(junction.p)
+	var paths: Array=[]
+	var parts: Array[PackedVector2Array]=[]
+	for arm in junction.approaches:
+		var id:=int(arm.road)
+		if id<0 or id>=roads.size():return {}
+		var path:=_local_path(roads[id],arm)
+		if path.size()<2:return {}
+		var ribbon:=_ribbon(path,arm)
+		if ribbon.size()<3:return {}
+		paths.append(path)
+		parts.append(ribbon)
+	# Retry later pairs if a given pair is separate. A union that has holes
+	# or disconnected regions is never substituted for the proven fallback.
+	while parts.size()>1:
+		var combined:=false
+		for i in parts.size():
+			for k in range(i+1,parts.size()):
+				var merged:=Geometry2D.merge_polygons(parts[i],parts[k])
+				if merged.size()!=1:continue
+				parts[i]=merged[0]
+				parts.remove_at(k)
+				combined=true
+				break
+			if combined:break
+		if not combined:return {}
+	var outline: Array[Vector2]=[]
+	for p in parts[0]:outline.append(p)
+	outline=_dedupe(outline)
+	if outline.size()>1 and outline[0].distance_to(outline[-1])<.001:outline.pop_back()
+	if not _valid_polygon(center,outline):return {}
+	var polygon:=PackedVector2Array(outline)
+	for path in paths:
+		for p in path:
+			if not _contains(p,polygon):return {}
+	var raw_outline: Array=[]
+	for p in outline:
+		if p.distance_to(center)+2.0>radius+.001:return {}
+		raw_outline.append(_raw(p))
+	return {"polygon":raw_outline,"curbs":[],"radius":radius,"corner_geometry_version":VERSION,"corner_union_fallback":true}
+
+
+static func _inside_road(p: Vector2,road: Dictionary) -> bool:
+	var half:=float(road.get("width",0.0))*.5-.075
+	if half<=0.0:return false
+	var points: Array=road.get("points",[])
+	for i in range(1,points.size()):
+		var a:=_point(points[i-1])
+		var b:=_point(points[i])
+		var v:=b-a
+		var length:=v.length()
+		if length<.001:continue
+		var along: float=(p-a).dot(v)/length
+		if along<0.0 or along>length:continue
+		if absf(v.cross(p-a))/length<half:return true
+	return false
+
+
+## A short dead stub completely embedded in another road is not a visible
+## fourth street. Keep its existing graph approach; only the exterior curb
+## uses the true through-road edge instead of an isolated curve in asphalt.
+static func _embedded_arm(arm: Dictionary,junction: Dictionary,roads: Array) -> bool:
+	var id:=int(arm.road)
+	if id<0 or id>=roads.size():return false
+	var road: Dictionary=roads[id]
+	var path:=_path_data(road)
+	var points: Array[Vector2]=path.points
+	var lengths: Array[float]=path.lengths
+	if points.size()<2:return false
+	var side:=int(arm.side)
+	var station:=float(arm.station)
+	var origin:=float(arm.get("origin_station",station-float(side)*float(arm.get("setback",0.0))))
+	var available:=lengths[-1]-origin if side>0 else origin
+	if available<0.0 or available>12.0:return false
+	# A closed loop has no dead terminal arm.
+	if points.size()>=4 and points[0].distance_to(points[-1])<.12:return false
+	var end:=points[-1] if side>0 else points[0]
+	var tangent: Vector2=(points[-1]-points[-2]).normalized() if side>0 else (points[0]-points[1]).normalized()
+	var half:=float(arm.width)*.5
+	var norm:=Vector2(-tangent.y,tangent.x)*half
+	var mouth_dir:=_point(arm.direction).normalized()
+	var mouth_n:=Vector2(-mouth_dir.y,mouth_dir.x)*half
+	var mouth:=_point(arm.p)
+	for other_id in junction.get("roads",[]):
+		var other_index:=int(other_id)
+		if other_index==id or other_index<0 or other_index>=roads.size():continue
+		var other: Dictionary=roads[other_index]
+		if available>float(other.width)*.5+1.0:continue
+		var all_inside:=true
+		for q in [end-norm,end+norm,mouth-mouth_n,mouth+mouth_n,_sample(path,clampf(origin,0.0,lengths[-1]))]:
+			if not _inside_road(q,other):
+				all_inside=false
+				break
+		if all_inside:return true
+	return false
+
+
+## A display run keeps its actual adjacent approach indices. This is not a
+## road or new collider; it is only the physically exposed curb/walkway edge.
+static func curb_runs(junction: Dictionary) -> Array:
+	if junction.has("corner_visual_runs"):return junction.corner_visual_runs
+	var output: Array=[]
+	var arms: Array=junction.get("approaches",[])
+	var curbs: Array=junction.get("curbs",[])
+	if arms.is_empty():return output
+	for i in curbs.size():
+		output.append({"points":curbs[i],"first":i%arms.size(),"second":(i+1)%arms.size(),"aligned":curbs.size()==arms.size(),"start":true,"end":true})
+	return output
+
+
+static func _clip_runs(junction: Dictionary,runs: Array,roads: Array) -> Array:
+	# Use small exact butted strips inset 7.5 cm; true pavement boundaries
+	# survive while stray curb segments wholly inside another lane are cut.
+	var strips: Array[PackedVector2Array]=[]
+	var center:=_point(junction.p)
+	var radius:=float(junction.get("radius",0.0))
+	for raw_id in junction.get("roads",[]):
+		var id:=int(raw_id)
+		if id<0 or id>=roads.size():continue
+		var road: Dictionary=roads[id]
+		var half:=float(road.width)*.5-.075
+		for i in range(1,road.points.size()):
+			var a:=_point(road.points[i-1])
+			var b:=_point(road.points[i])
+			if a.distance_to(b)<.001:continue
+			if center.distance_to(Geometry2D.get_closest_point_to_segment(center,a,b))>radius+half+2.0:continue
+			var d:=(b-a).normalized()
+			var n:=Vector2(-d.y,d.x)*half
+			strips.append(PackedVector2Array([a-n,b-n,b+n,a+n]))
+	var output: Array=[]
+	for run in runs:
+		var source:=PackedVector2Array()
+		for raw in run.points:source.append(_point(raw))
+		if source.size()<2:continue
+		var pieces: Array[PackedVector2Array]=[source]
+		for strip in strips:
+			var next: Array[PackedVector2Array]=[]
+			for piece in pieces:
+				for part in Geometry2D.clip_polyline_with_polygon(piece,strip):
+					if part.size()>=2:next.append(part)
+			pieces=next
+			if pieces.is_empty():break
+		for piece in pieces:
+			var path: Array=[]
+			for p in piece:path.append(_raw(p))
+			if piece[0].distance_to(piece[-1])<.01 and piece.size()==2:continue
+			output.append({"points":path,"first":run.first,"second":run.second,"aligned":run.aligned,
+				"start":bool(run.start) and piece[0].distance_to(source[0])<.01,
+				"end":bool(run.end) and piece[-1].distance_to(source[-1])<.01})
+	return output
+
+
+static func apply_visual_curbs(junction: Dictionary,roads: Array) -> void:
+	if not eligible(junction) or bool(junction.get("track_access",false)) or bool(junction.get("alley_access",false)):return
+	var arms: Array=junction.approaches
+	var filtered: Array=[]
+	var indices: Array[int]=[]
+	for i in arms.size():
+		if not _embedded_arm(arms[i],junction,roads):
+			filtered.append(arms[i])
+			indices.append(i)
+	var runs:=curb_runs(junction)
+	var embedded:=filtered.size()>=3 and filtered.size()<arms.size()
+	if embedded:
+		var descriptor:=junction.duplicate()
+		descriptor.approaches=filtered
+		var shape:=compact(descriptor)
+		if not shape.is_empty():
+			runs=[]
+			for i in shape.curbs.size():
+				runs.append({"points":shape.curbs[i],"first":indices[i],"second":indices[(i+1)%indices.size()],"aligned":true,"start":true,"end":true})
+		else:embedded=false
+	if embedded or int(junction.get("corner_geometry_version",0))!=VERSION:
+		junction["corner_visual_runs"]=_clip_runs(junction,runs,roads)
+
+
+static func repair_world(data: Dictionary) -> Dictionary:
+	var repaired:=0
+	var retained:=0
+	var unions:=0
+	var alley_unions:=0
+	for j in data.get("junctions",[]):
+		if not j is Dictionary or not eligible(j):continue
+		if int(j.get("corner_geometry_version",0))!=VERSION:
+			var shape:=compact(j)
+			if shape.is_empty():shape=track_union(j,data.get("roads",[]))
+			if shape.is_empty():retained+=1
+			else:
+				j.merge(shape,true)
+				repaired+=1
+				if bool(shape.get("corner_union_fallback",false)):
+					if bool(j.get("track_access",false)):unions+=1
+					else:alley_unions+=1
+		apply_visual_curbs(j,data.get("roads",[]))
+	return {"repaired":repaired,"retained":retained,"track_unions":unions,"alley_unions":alley_unions}

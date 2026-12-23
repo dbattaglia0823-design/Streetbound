@@ -2,6 +2,7 @@ extends RefCounted
 ## Rebuild draft traffic off the UI thread. Gameplay keeps its saved graph;
 ## editor lanes use the exact same TrafficNetwork and current road geometry.
 const Network=preload("res://scripts/world/traffic_network.gd")
+const Corners=preload("res://scripts/world/junction_corner_geometry.gd")
 const Session=preload("res://scripts/dev/native_map_edit_session.gd")
 const RANK={"highway":5,"track":5,"arterial":4,"rural":3,"mountain":3,"local":2,"onramp":3,"gravel":1,"driveway":0,"alley":0,"street":0}
 var wanted_key:=""
@@ -299,7 +300,7 @@ static func _junctions(roads: Array) -> Array:
 			var source: Dictionary=roads[int(arm.road)]
 			if str(source.kind) in ["driveway","street","alley"] or bool(source.get("street_access",false)):minor=true
 			else:major=true
-		minor=minor and major and merge.is_empty()
+		minor=not track_access and merge.is_empty() and (bool(event.alley_access) or (minor and major))
 		var continuous_bend := false
 		if not track_access and not minor and end_join and arms.size()==2 and merge.is_empty() and not lane_transition:
 			var ra: Dictionary=roads[int(arms[0].road)]
@@ -321,21 +322,25 @@ static func _junctions(roads: Array) -> Array:
 			var endpoint: bool=absf(float(arm.origin)-(float(source._stations[-1]) if int(arm.side)<0 else 0.0))<.15
 			if str(source.get("junctionStyle","rounded"))=="square" or (endpoint and str(source.get("junctionEnd" if int(arm.side)<0 else "junctionStart","auto"))=="square"):square=true
 		var mouth:=PackedVector2Array()
+		var common_base:=0.0
+		for arm in arms:common_base=maxf(common_base,float(arm.width)*.5+6.0)
 		for arm in arms:
-			var clearance:=float(arm.width)*.5+6
+			var clearance:=1.0 if minor else common_base
 			if continuous_bend:clearance=maxf(clearance,float(arm.width)*1.25+4.0)
 			if lane_transition:clearance=maxf(maxf(float(arms[0].width),float(arms[1].width))*.5+6,18+8*absi(int(roads[int(arms[0].road)].lanes)-int(roads[int(arms[1].road)].lanes)))
 			for other in arms:
 				if other==arm:continue
 				var cosine:=Vector2(arm.direction).dot(other.direction)
 				var sine:=absf(Vector2(arm.direction).cross(other.direction))
-				if cosine>0 and sine>.025:clearance=maxf(clearance,(float(other.width)*.5+float(arm.width)*.5*cosine)/sine+3)
+				if minor and sine>.15:clearance=maxf(clearance,(float(other.width)*.5+float(arm.width)*.5*absf(cosine))/sine+1.0)
+				elif not minor and cosine>0 and sine>.025:clearance=maxf(clearance,(float(other.width)*.5+float(arm.width)*.5*cosine)/sine+3.0)
 			var road: Dictionary=roads[int(arm.road)]
 			var setback:=minf(60 if lane_transition else 40,minf(clearance,float(arm.available)*.7))
 			# Opposite bends on a short connector must never consume the same pavement.
 			if continuous_bend:setback=minf(setback,common_bend_cap)
 			elif direct_end_join:setback=minf(setback,minf(maxf(2.0,float(arm.width)*.85),float(arm.available)*.46))
 			arm.station=float(arm.origin)+int(arm.side)*setback
+			arm["setback"]=setback
 			var p:=_sample(road,float(arm.station))
 			var direction:=(_sample(road,float(arm.station)+int(arm.side)*.4)-_sample(road,float(arm.station)-int(arm.side)*.4)).normalized()
 			var normal:=Vector2(-direction.y,direction.x)*float(arm.width)*.5
@@ -435,6 +440,19 @@ static func _junctions(roads: Array) -> Array:
 		if square:junction["corner_style"]="square"
 		if int(event.layer)!=0:junction["road_layer"]=int(event.layer)
 		junction.merge(merge)
+		if Corners.eligible(junction):
+			var ordered:=arms.duplicate()
+			ordered.sort_custom(func(a: Dictionary,b: Dictionary)->bool:
+				return (_point(a.p)-center).angle()<(_point(b.p)-center).angle())
+			var descriptor:=junction.duplicate()
+			descriptor.approaches=ordered
+			descriptor.radius=radius+2.0
+			var compact:=Corners.compact(descriptor)
+			if compact.is_empty():compact=Corners.track_union(descriptor,roads)
+			if not compact.is_empty():
+				junction.approaches=ordered
+				junction.merge(compact,true)
+		Corners.apply_visual_curbs(junction,roads)
 		junctions.append(junction)
 	for road in roads:road.erase("_stations")
 	return junctions
@@ -453,8 +471,8 @@ static func _mouth_polygon(arms: Array,center: Vector2,square: bool) -> Dictiona
 		var b: Dictionary=ordered[(i+1)%ordered.size()]
 		var da:=_point(a.direction)
 		var db:=_point(b.direction)
-		var na:=da.orthogonal()*float(a.width)*.5
-		var nb:=db.orthogonal()*float(b.width)*.5
+		var na:=Vector2(-da.y,da.x)*float(a.width)*.5
+		var nb:=Vector2(-db.y,db.x)*float(b.width)*.5
 		var first:=_point(a.p)+na
 		var last:=_point(b.p)-nb
 		var right:=_point(a.p)-na

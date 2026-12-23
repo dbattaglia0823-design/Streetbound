@@ -49,7 +49,7 @@ func run() -> void:
 	var local_cut:=not patches.is_empty()
 	for patch in patches:
 		for point_px in patch:
-			local_cut=local_cut and absf(point_px.x-200.0)<=21.0 and point_px.y>=45.0 and point_px.y<=115.0
+			local_cut=local_cut and absf(point_px.x-200.0)<=21.0 and point_px.y>=32.0 and point_px.y<=128.0
 	check("alley_access_cuts_only_near_side_sidewalk_not_road_center",local_cut)
 	var TrafficPreview=preload("res://scripts/dev/native_traffic_preview.gd")
 	var base: Dictionary={"roads":[],"road_width_scale":1.0}

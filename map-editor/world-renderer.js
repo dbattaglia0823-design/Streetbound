@@ -1,6 +1,7 @@
 import {roadJumpPreview} from './world-road-jump.js';
 import {roadElevation,roadsOnLayer} from './world-road-elevation.js';
 import {boundsOf,clamp,distance,pointInPolygon,sampleRoad,scatterPoints,stringSeed,seeded} from './world-geometry.js';
+import {connectedCaps,savedJunctionShape,localRibbons} from './world-junction-shape.js';
 import {buildRoadJunctions} from './world-junctions.js';
 import {roadPieces,isLoose,denseRoadPath} from './world-road-priority.js';
 import {getEntity} from './world-model.js';
@@ -152,8 +153,18 @@ function drawRegion(ctx,region,seed,quality,bounds){
 }
 function drawRoadStroke(ctx,points,width,color,dash=[],cap='round'){
   if(points.length<2)return;
-  ctx.lineJoin='round';ctx.lineCap=cap;ctx.lineWidth=width;ctx.strokeStyle=color;
+  const partial=Array.isArray(cap);
+  ctx.lineJoin='round';ctx.lineCap=partial?'butt':cap;ctx.lineWidth=width;ctx.strokeStyle=color;
   ctx.setLineDash(dash);stroke(ctx,points);ctx.stroke();ctx.setLineDash([]);
+  if(partial){
+    // Only the exterior semicircle, not a second translucent disk over the strip.
+    for(const [i,near,flat] of [[0,1,cap[0]],[points.length-1,points.length-2,cap[1]]]){
+      if(flat)continue;
+      const p=points[i],q=points[near],angle=Math.atan2(p.y-q.y,p.x-q.x);
+      ctx.beginPath();ctx.arc(p.x,p.y,width/2,angle-Math.PI/2,angle+Math.PI/2);
+      ctx.closePath();ctx.fillStyle=color;ctx.fill();
+    }
+  }
 }
 function traceOffset(points,offset){
   const output=[];
@@ -164,9 +175,9 @@ function traceOffset(points,offset){
   }
   return output;
 }
-function drawRoadBase(ctx,road,points,gameSurface=false){
+function drawRoadBase(ctx,road,points,gameSurface=false,caps=null){
   if(road.roadClass==="railway")return;
-  const w=road.width,s=road.shoulder,cap=isLoose(road)?'butt':'round';
+  const w=road.width,s=road.shoulder,cap=isLoose(road)?'butt':caps?.some(Boolean)?caps:'round';
   if(road.roadClass==='alley'&&!isLoose(road)){
     drawRoadStroke(ctx,points,w+.5,'#77736b',[],cap);
     drawRoadStroke(ctx,points,w,'#454e54',[],cap);
@@ -230,7 +241,7 @@ export function roadRenderPlan(roads){
     if(!groups.has(key))groups.set(key,[]);
     groups.get(key).push(road);
   }
-  plan={order,byId,roadBounds,groups};
+  plan={order,byId,roadBounds,groups,capPlans:new Map()};
   roadRenderPlans.set(roads,plan);
   return plan;
 }
@@ -239,7 +250,10 @@ function drawRoads(ctx,roads,bounds,options){
   // Clipped dirt/gravel sections are drawn before paved roads regardless of
   // creation order, preventing the loose shoulders covering asphalt.
   const pieces=roadPieces(roads);
-  const {order,byId,roadBounds,groups}=roadRenderPlan(roads);
+  const {order,byId,roadBounds,groups,capPlans}=roadRenderPlan(roads);
+  const previewKey=options?.runtimePreview||null;
+  if(!capPlans.has(previewKey))capPlans.set(previewKey,new WeakMap());
+  const capPlan=capPlans.get(previewKey);
   // A road can be drawn in several passes. Resolve its baked/live path once per frame.
   const pathCache=new Map();
   const resolvePaths=road=>{
@@ -267,6 +281,46 @@ function drawRoads(ctx,roads,bounds,options){
   // shape: asphalt is the real overlap of road strokes rendered above.
   const allJunctions=options?.junctions===false?[]:buildRoadJunctions(roads);
   const junctions=allJunctions.filter(j=>j.kind!=='endpoint'&&j.roads.length>=2);
+  // Use the same authoritative mouths for saved pavement and lane/track paint.
+  // A live approximation is never stacked on top of an unchanged saved mouth.
+  const saved=[];
+  if(options?.junctions!==false && options?.runtimePreview?.junctions){
+    const preview=options.runtimePreview;
+    const unchangedCache=new Map();
+    const isUnchanged=id=>{
+      const road=byId.get(id);
+      const baked=preview.roads.get(id);
+      return Boolean(road&&baked&&road.points.length===baked.anchors.length&&
+        Math.abs(road.width-baked.width)<.001 &&
+        road.surface.toUpperCase()===baked.surface &&
+        (road.junctionStyle??'rounded')===(baked.junctionStyle??'rounded') &&
+        (road.junctionStart??'auto')===(baked.junctionStart??'auto') &&
+        (road.junctionEnd??'auto')===(baked.junctionEnd??'auto') &&
+        ['street','service'].includes(road.roadClass)===baked.street_access &&
+        road.points.every((p,i)=>Math.abs(p.x-baked.anchors[i][0])<.005&&
+          Math.abs(p.y-baked.anchors[i][1])<.005));
+    };
+    const unchanged=id=>{
+      if(!unchangedCache.has(id))unchangedCache.set(id,isUnchanged(id));
+      return unchangedCache.get(id);
+    };
+    for(const j of preview.junctions){
+      const streetCount=j.roads.filter(id=>['street','service'].includes(byId.get(id)?.roadClass)).length;
+      if(streetCount>0&&streetCount<j.roads.length&&!j.street_access)continue;
+      if(j.alley_access||j.roads.some(id=>byId.get(id)?.roadClass==='alley')||
+        !j.roads.length||!j.roads.every(unchanged))continue;
+      const ribbons=localRibbons(j,j.roads.flatMap(id=>{
+        const road=byId.get(id);
+        return road?displayPaths(road).map(path=>({road,path})):[];
+      }));
+      const shape=savedJunctionShape(j,ribbons);
+      if(shape.polygon.length>=3||shape.paintMasks?.length)saved.push({j,shape,roads:j.roads,x:j.at.x,y:j.at.y,
+        polygon:shape.polygon,radius:Math.max(j.radius,...shape.polygon.map(p=>distance(p,j.at)))});
+    }
+  }
+  const matchesSaved=j=>saved.some(m=>j.roads.length===m.roads.length&&j.roads.every(id=>m.roads.includes(id))&&distance(j,m)<=Math.max(12,Math.min(24,m.radius)));
+  const masks=[...junctions.filter(j=>!matchesSaved(j)),...saved.flatMap(m=>
+    m.shape.paintMasks?m.shape.paintMasks.map(mask=>({...m,...mask})): [m])];
   // Railway beds and ties are beneath road pavement at level crossings.
   for(const road of order){
     if(road.roadClass!=="railway"||!visible(roadBounds.get(road.id),bounds))continue;
@@ -281,37 +335,39 @@ function drawRoads(ctx,roads,bounds,options){
   for(const group of groups.values()){
     for(const road of group){
       if(!visible(roadBounds.get(road.id),bounds))continue;
-      for(const path of displayPaths(road))drawRoadBase(ctx,road,path,Boolean(options?.runtimePreview));
-    }
-    ctx.save();
-  if(junctions.length){
-    ctx.beginPath();
-    // Even-odd exclusion: the outer rectangle remains visible, and the
-    // circular holes remove lines without painting artificial pavement.
-    const b=bounds||{minX:-10000,minY:-10000,maxX:30000,maxY:30000};
-    ctx.rect(b.minX-300,b.minY-300,b.maxX-b.minX+600,b.maxY-b.minY+600);
-    for(const j of junctions){
-      if(!visible({minX:j.x-j.radius,minY:j.y-j.radius,
-        maxX:j.x+j.radius,maxY:j.y+j.radius},bounds))continue;
-      const width=Math.min(j.roads.reduce((max,id)=>Math.max(max,byId.get(id)?.width??0),0),160);
-      if(j.corner_style==='square'&&j.polygon?.length>=3){
-        ctx.moveTo(j.polygon[0].x,j.polygon[0].y);
-        for(const p of j.polygon.slice(1))ctx.lineTo(p.x,p.y);
-        ctx.closePath();
-      }else{
-        ctx.moveTo(j.x+Math.min(64,width*.65+4),j.y);
-        ctx.arc(j.x,j.y,Math.min(64,width*.65+4),0,Math.PI*2);
+      for(const path of displayPaths(road)){
+        if(options?.junctions!==false&&!capPlan.has(path)){
+          const ends=[path[0],path.at(-1)].filter(Boolean);
+          const neighbors=order.filter(other=>other!==road&&ends.some(p=>{
+          const b=roadBounds.get(other.id);
+          return p.x>=b.minX&&p.x<=b.maxX&&p.y>=b.minY&&p.y<=b.maxY;
+        })).flatMap(other=>displayPaths(other).map(path=>({road:other,path})));
+          capPlan.set(path,connectedCaps(road,path,neighbors));
+        }
+        const caps=options?.junctions===false?null:capPlan.get(path);
+        drawRoadBase(ctx,road,path,Boolean(options?.runtimePreview),caps);
       }
     }
-    ctx.clip('evenodd');
-  }
     for(const road of group){
       if(!visible(roadBounds.get(road.id),bounds))continue;
+      ctx.save();
+      // Intersect exclusions one at a time: overlapping mouths cannot toggle
+      // paint back on, and unrelated roads (including other elevations) retain it.
+      for(const j of masks){
+        if(!j.roads.includes(road.id)||j.polygon?.length<3||
+          !visible({minX:j.x-j.radius,minY:j.y-j.radius,maxX:j.x+j.radius,maxY:j.y+j.radius},bounds))continue;
+        const b=bounds||{minX:-10000,minY:-10000,maxX:30000,maxY:30000};
+        ctx.beginPath();
+        ctx.rect(b.minX-300,b.minY-300,b.maxX-b.minX+600,b.maxY-b.minY+600);
+        ctx.moveTo(j.polygon[0].x,j.polygon[0].y);
+        for(const p of j.polygon.slice(1))ctx.lineTo(p.x,p.y);
+        ctx.closePath();ctx.clip('evenodd');
+      }
       for(const path of displayPaths(road))drawRoadLines(ctx,road,path);
+      ctx.restore();
     }
-    ctx.restore();
   }
-  for(const bridge of bridges)if(visible(expand(boundsOf(bridge.points),bridge.width+8),bounds))drawBridge(ctx,bridge,1,junctions);
+  for(const bridge of bridges)if(visible(expand(boundsOf(bridge.points),bridge.width+8),bounds))drawBridge(ctx,bridge,1,masks.filter(j=>j.roads.includes(bridge.road)));
   for(const road of order){
     if(road.roadClass!=="railway"||!visible(roadBounds.get(road.id),bounds))continue;
     for(const path of displayPaths(road))for(const side of [-1,1]){
@@ -335,59 +391,17 @@ function drawRoads(ctx,roads,bounds,options){
     drawRoadStroke(ctx,[lip,at(end)],.75,'#f6d48c',[2,1]);
     drawRoadStroke(ctx,[at(start),at(end)],road.jump.landing_width_m,'#48c69370',[],'butt');
   }
-  // Game-style pavement: road surfaces overlap naturally, without convex
-  // hulls or artificial asphalt blobs. Clear road markings only inside the
-  // actual junction mouths. The exact Godot-baked apron is drawn below when
-  // all participating roads are still identical to the saved game geometry.
-  // Reuse the real baked game junctions only for unchanged roads. The
-  // live-edit fallback above deliberately avoids convex polygon aprons.
-  if(options?.junctions!==false && options?.runtimePreview?.junctions){
-    const preview=options.runtimePreview;
-    const unchangedCache=new Map();
-    const isUnchanged=id=>{
-      const road=byId.get(id);
-      const baked=preview.roads.get(id);
-      return Boolean(road&&baked&&road.points.length===baked.anchors.length&&
-        Math.abs(road.width-baked.width)<.001 &&
-        road.surface.toUpperCase()===baked.surface &&
-        (road.junctionStyle??'rounded')===(baked.junctionStyle??'rounded') &&
-        (road.junctionStart??'auto')===(baked.junctionStart??'auto') &&
-        (road.junctionEnd??'auto')===(baked.junctionEnd??'auto') &&
-        ['street','service'].includes(road.roadClass)===baked.street_access &&
-        road.points.every((p,i)=>Math.abs(p.x-baked.anchors[i][0])<.005&&
-          Math.abs(p.y-baked.anchors[i][1])<.005));
-    };
-    const unchanged=id=>{
-      if(!unchangedCache.has(id))unchangedCache.set(id,isUnchanged(id));
-      return unchangedCache.get(id);
-    };
-    if(options.quality!==0)for(const j of preview.junctions){
-      const streetCount=j.roads.filter(id=>['street','service'].includes(byId.get(id)?.roadClass)).length;
-      if(streetCount>0&&streetCount<j.roads.length&&!j.street_access)continue;
-      if(!j.roads.length||!j.roads.every(unchanged)||
-        !visible({minX:j.at.x-j.radius,minY:j.at.y-j.radius,
-          maxX:j.at.x+j.radius,maxY:j.at.y+j.radius},bounds))continue;
+  // Exact saved junction pavement uses the same compact shape as the marking
+  // pass; special two-arm track transitions retain their baked geometry.
+  if(options.quality!==0)for(const m of saved){
+      const {j,shape}=m;
+      if(!visible({minX:m.x-m.radius,minY:m.y-m.radius,maxX:m.x+m.radius,maxY:m.y+m.radius},bounds))continue;
       ctx.save();
-      // Exact saved junction pavement, matching the game's coast_roads.gd
-      // fill before curb fillets and stop/yield markings. Do not reuse baked
-      // polygons after a participating road has been moved or reshaped.
-      if(j.polygon?.length>=3){
-        // Runtime preview already normalizes archive [x,y] pairs to {x,y}.
-        // Destructuring these objects as pairs used to abort every game-map
-        // render, including scenery, selection overlays and the zoom label.
-        stroke(ctx,j.polygon,true);
-        ctx.fillStyle='#454e54';
-        ctx.fill();
+      if(shape.polygon.length>=3){
+        stroke(ctx,shape.polygon,true);ctx.fillStyle='#454e54';ctx.fill();
       }
-      ctx.strokeStyle='#eee7d5';
-      ctx.lineWidth=.3;
-      for(const curb of j.curbs){
-        if(curb.length<2)continue;
-        ctx.beginPath();
-        ctx.moveTo(curb[0][0],curb[0][1]);
-        for(const p of curb.slice(1))ctx.lineTo(p[0],p[1]);
-        ctx.stroke();
-      }
+      ctx.strokeStyle='#eee7d5';ctx.lineWidth=.3;
+      for(const curb of shape.curbs)if(curb.length>=2){stroke(ctx,curb);ctx.stroke();}
       for(const arm of j.approaches){
         if(byId.get('road-'+arm.road)?.roadClass==='alley')continue;
         if(!['stop','yield'].includes(arm.control))continue;
@@ -400,11 +414,10 @@ function drawRoads(ctx,roads,bounds,options){
         ctx.lineWidth=.4;ctx.strokeStyle='#f2ebd4';ctx.stroke();
       }
       ctx.restore();
-    }
   }
   if(options?.junctions!==false){
     // Live street mouths retain the side-road stop line even before a rebake.
-    for(const j of junctions.filter(j=>j.street_access))for(const arm of j.approaches.filter(a=>a.control==='stop')){
+    for(const j of junctions.filter(j=>j.street_access&&!matchesSaved(j)))for(const arm of j.approaches.filter(a=>a.control==='stop')){
       const road=byId.get(arm.id),mainWidth=Math.max(...j.approaches.filter(a=>a.control==='none').map(a=>a.width));
       if(!road||!Number.isFinite(mainWidth))continue;
       const near=p=>distance(p,j)<Math.max(1,mainWidth/2+road.width/2);

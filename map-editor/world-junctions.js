@@ -5,6 +5,7 @@
  * silently connected just because their wide shoulders touch.
  */
 import {clamp,distance,pointSegment,roadIntersections,sampleRoad} from './world-geometry.js';
+import {directionalArms,compactMouth} from './world-junction-shape.js';
 import {junctionLayer} from './world-road-elevation.js';
 import {pavedVsLoose,denseRoadPath} from './world-road-priority.js';
 const gridSize=160,MAX_WIDTH=160,MAX_SHOULDER=16;
@@ -59,22 +60,6 @@ function tangentAt(index,road,p){
   const pts=index.paths.get(road.id)||road.points;
   return unit(pts[0],pts[1]);
 }
-function convexHull(points){
-  const sorted=points.slice().sort((a,b)=>a.x-b.x||a.y-b.y);
-  const product=(o,a,b)=>(a.x-o.x)*(b.y-o.y)-(a.y-o.y)*(b.x-o.x);
-  const lower=[],upper=[];
-  for(const p of sorted){
-    while(lower.length>=2&&product(lower.at(-2),lower.at(-1),p)<=0)lower.pop();
-    lower.push(p);
-  }
-  for(let i=sorted.length-1;i>=0;i--){
-    const p=sorted[i];
-    while(upper.length>=2&&product(upper.at(-2),upper.at(-1),p)<=0)upper.pop();
-    upper.push(p);
-  }
-  lower.pop();upper.pop();
-  return [...lower,...upper];
-}
 function polygonFor(j,index,byId){
   const involved=j.roads.map(id=>byId.get(id)).filter(Boolean);
   const center={x:j.x,y:j.y};
@@ -85,36 +70,16 @@ function polygonFor(j,index,byId){
       width:road.width,shoulder:road.shoulder,tangent,
       normal:{x:-tangent.y,y:tangent.x},lanes:road.lanes,surface:road.surface});
   }
-  // The corners of the union of each pair of intersecting road strips form
-  // a true pavement-shaped, bevelled junction instead of a circular blob.
-  for(let i=0;i<roadsInfo.length;i++)for(let k=i+1;k<roadsInfo.length;k++){
-    const a=roadsInfo[i],b=roadsInfo[k],det=cross(a.normal,b.normal);
-    if(Math.abs(det)<.22)continue; // Collinear joins use the fallback apron.
-    const aw=a.width/2+2.5,bw=b.width/2+2.5;
-    const limit=Math.min(185,Math.max(a.width,b.width)*2+22);
-    for(const sa of [-1,1])for(const sb of [-1,1]){
-      const va=sa*aw,vb=sb*bw;
-      const x=(va*b.normal.y-a.normal.y*vb)/det;
-      const y=(a.normal.x*vb-va*b.normal.x)/det;
-      const length=Math.hypot(x,y),factor=Math.min(1,limit/(length||1));
-      corners.push({x:center.x+x*factor,y:center.y+y*factor});
-    }
-  }
-  if(corners.length<3){
-    const width=Math.max(20,...roadsInfo.map(x=>x.width));
-    const radius=width*.62+6,segments=12;
-    for(let i=0;i<segments;i++){
-      const angle=i*Math.PI*2/segments;
-      corners.push({x:j.x+Math.cos(angle)*radius,y:j.y+Math.sin(angle)*radius});
-    }
-  }
+  const arms=involved.flatMap(road=>directionalArms(index.paths.get(road.id),center,road.width,road.id));
+  const shape=compactMouth(arms,{square:j.corner_style==='square'});
+  corners.push(...shape.polygon);
   // Match the dominant roadway rather than allowing object ordering to control
   // the visible asphalt color across crossings.
   const priority=r=>(r.surface==='track'?2:r.surface==='concrete'?3:r.surface==='asphalt'?4:1);
   const dominant=roadsInfo.slice().sort((a,b)=>priority(b)-priority(a)||b.width-a.width)[0];
-  return {...j,kind:j.kind||'crossing',polygon:convexHull(corners),approaches:roadsInfo,
+  return {...j,kind:j.kind||'crossing',polygon:corners,approaches:roadsInfo,arms,
     surface:dominant?.surface||'asphalt',width:Math.max(...roadsInfo.map(r=>r.width)),
-    radius:Math.max(...corners.map(p=>distance(p,center)))};
+    radius:Math.max(0,...corners.map(p=>distance(p,center)))};
 }
 const keyPair=roads=>roads.slice().sort().join(':');
 const isStreet=road=>['street','service'].includes(road.roadClass);
@@ -153,6 +118,9 @@ export function buildRoadJunctions(roads){
         const overlap=road.width/2+road.shoulder+other.width/2+other.shoulder+4;
         const angle=Math.abs(cross(ownTangent,s.tangent));
         if(hit.distance>overlap||(!isEnd&&angle<.27))continue;
+        // Endpoint proximity alone cannot connect parallel neighboring lanes.
+        // Accept an aligned seam only when its endpoint coordinates coincide.
+        if(angle<.27&&!ends.some((e,i)=> (i===0||i===ends.length-1)&&distance(e,p)<=.12))continue;
         if(layer===null||layer!==junctionLayer(other,hit))continue;
         if((road.elevation||other.elevation)&&hit.distance>.12)continue;
         const prev=bestByRoad.get(other.id);
@@ -213,7 +181,7 @@ export function buildRoadJunctions(roads){
   const nodes=[];
   for(const rawNode of raw){
     const threshold=Math.max(12,Math.min(...rawNode.roads.map(id=>byId.get(id)?.width||24))*.47);
-    const nearby=nodes.find(j=>j.layer===rawNode.layer&&distance(j,rawNode)<=threshold);
+    const nearby=nodes.find(j=>j.layer===rawNode.layer&&j.roads.some(id=>rawNode.roads.includes(id))&&distance(j,rawNode)<=threshold);
     if(!nearby){
       nodes.push({x:rawNode.x,y:rawNode.y,roads:rawNode.roads.slice(),
         kind:rawNode.kind,layer:rawNode.layer,_count:1});
@@ -250,6 +218,7 @@ export function buildRoadJunctions(roads){
     const minor=j.kind!=='merge'&&involved.some(isStreet)&&involved.some(r=>!isStreet(r));
     const square=minor||involved.some(r=>r.junctionStyle==='square'||[[r.points[0],r.junctionStart],[r.points.at(-1),r.junctionEnd]].some(([p,mode])=>mode==='square'&&distance(p,j)<.5));
     if(minor)j.kind='street_access';
+    if(square)j.corner_style='square';
     const junction=polygonFor(j,index,byId);
     if(minor){junction.street_access=true;junction.control='priority';}
     if(square)junction.corner_style='square';

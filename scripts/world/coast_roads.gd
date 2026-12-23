@@ -5,6 +5,7 @@ const RoadJump = preload("res://scripts/world/road_jump.gd")
 const Elevation = preload("res://scripts/world/road_elevation.gd")
 const TrackKerbs=preload("res://scripts/world/track_kerbs.gd")
 const JunctionFurniture=preload("res://scripts/world/junction_furniture.gd")
+const CornerGeometry=preload("res://scripts/world/junction_corner_geometry.gd")
 ## Editor-only draft masking. Cleared on editor close; game data stays intact.
 static var editor_hidden: Dictionary={}
 const Walkways = preload("res://scripts/world/urban_walkways.gd")
@@ -1017,11 +1018,11 @@ func _junction_sidewalk_foundations() -> void:
 						draw_polyline(bend,Color("96958a"),width+23,true)
 				continue
 		# Foundation-only sidewalk aprons: every pavement pass covers them.
-		for i in j.curbs.size():
+		for run in CornerGeometry.curb_runs(j):
 			if j.approaches.is_empty():
 				continue
-			var first: Dictionary = j.approaches[i % j.approaches.size()]
-			var second: Dictionary = j.approaches[(i + 1) % j.approaches.size()]
+			var first: Dictionary = j.approaches[int(run.first)]
+			var second: Dictionary = j.approaches[int(run.second)]
 			var a_urban: bool = world.data.roads[int(first.road)].kind in ["local", "arterial"]
 			var b_urban: bool = world.data.roads[int(second.road)].kind in ["local", "arterial"]
 			var start_width:=Walkways.width_px(world.data.roads[int(first.road)]) if a_urban else 0.0
@@ -1029,15 +1030,15 @@ func _junction_sidewalk_foundations() -> void:
 			var corner_width:=maxf(start_width,end_width)
 			if corner_width <= 0.0:continue
 			var corner := PackedVector2Array()
-			for p in j.curbs[i]: corner.append(point(p))
+			for p in run.points: corner.append(point(p))
 			if corner.size() < 2:
 				continue
 			# Extend to the clipped straight sidewalks. The pavement pass
 			# masks the inside half, leaving the same width as the road.
 			var lead:=Vector2(first.direction[0],first.direction[1]).normalized()
 			var trail:=Vector2(second.direction[0],second.direction[1]).normalized()
-			corner.insert(0,corner[0]+lead*maxf(18.0,start_width*.44))
-			corner.append(corner[-1]+trail*maxf(18.0,end_width*.44))
+			if bool(run.start):corner.insert(0,corner[0]+lead*maxf(18.0,start_width*.44))
+			if bool(run.end):corner.append(corner[-1]+trail*maxf(18.0,end_width*.44))
 			if not is_equal_approx(start_width,end_width):
 				_tapered_walk(corner,start_width,end_width)
 				continue
@@ -1128,9 +1129,9 @@ func _draw() -> void:
 			draw_colored_polygon(polygon,Color("505960"))
 			if str(j.get("control",""))=="lane_transition":
 				_paint_lane_transition(j)
-			for curve in j.curbs:
+			for run in CornerGeometry.curb_runs(j):
 				var wall_path:=PackedVector2Array()
-				for p in curve:wall_path.append(point(p))
+				for p in run.points:wall_path.append(point(p))
 				if wall_path.size()<2:continue
 				draw_polyline(wall_path,Color("30343a"),26.0,true)
 				draw_polyline(wall_path,Color("8b8e8f"),16.0,true)
@@ -1168,28 +1169,29 @@ func _draw() -> void:
 						if str(arm.get("control","none"))=="none":main_id=int(arm.road);break
 				var main: Dictionary = world.data.roads[main_id]
 				paint_lane_lines(self,through,main,float(main.width)*PPM,0.0,false)
-		# Rounded curb fillets leave vehicle mouths and marked crosswalks open.
-		for index in j.curbs.size():
-			var curve:Array=j.curbs[index]
+		# Compact external curbs leave vehicle mouths, crosswalks and
+		# any tiny stub buried in another roadway free of stray kerbs.
+		for run in CornerGeometry.curb_runs(j):
+			var curve:Array=run.points
 			var path := PackedVector2Array()
 			for p in curve: path.append(point(p))
 			if path.size()<2:continue
 			# Match the tangent at the approach itself. Extending a short
 			# interior chord can put the curb across an acute approach.
-			if j.approaches.size()==j.curbs.size():
-				var first:Array=j.approaches[index].direction
-				var second:Array=j.approaches[(index+1)%j.approaches.size()].direction
-				path.insert(0,path[0]+Vector2(first[0],first[1]).normalized()*8.0)
-				path.append(path[-1]+Vector2(second[0],second[1]).normalized()*8.0)
+			if bool(run.aligned):
+				var first:Array=j.approaches[int(run.first)].direction
+				var second:Array=j.approaches[int(run.second)].direction
+				if bool(run.start):path.insert(0,path[0]+Vector2(first[0],first[1]).normalized()*8.0)
+				if bool(run.end):path.append(path[-1]+Vector2(second[0],second[1]).normalized()*8.0)
 			if miniature_detail:
 				draw_polyline(Walkways.offset(path,1.5),Color("c8c5b9"),4.0,true)
 			else:
 				curb_section(self,path,0.0,1.0,5.5)
 			# A clipped city road has its white edge 7 px inside the lip.
 			# Continue it around the solid corner only, never across a mouth.
-			if j.approaches.size()!=j.curbs.size() or bool(j.get("continuous_bend",false)):continue
-			var incoming:Dictionary=approach_roads.get(int(j.approaches[index].road),{})
-			var outgoing:Dictionary=approach_roads.get(int(j.approaches[(index+1)%j.approaches.size()].road),{})
+			if not bool(run.aligned) or bool(j.get("continuous_bend",false)):continue
+			var incoming:Dictionary=approach_roads.get(int(j.approaches[int(run.first)].road),{})
+			var outgoing:Dictionary=approach_roads.get(int(j.approaches[int(run.second)].road),{})
 			if not painted_urban_edge(incoming) or not painted_urban_edge(outgoing):continue
 			var stripe_width:=3.0 if incoming.kind=="arterial" and outgoing.kind=="arterial" else 2.4
 			draw_polyline(Walkways.offset(path,-7.0),PAINT_WHITE,stripe_width,true)
@@ -1315,7 +1317,10 @@ static func alley_access_polygons(line: PackedVector2Array, road_width: float, s
 	if candidates.is_empty():return output
 	for side in [-1.0,1.0]:
 		var walk:=Walkways.urban_sidewalk_center(line,road_width,float(side),sidewalk_width)
-		for band in Geometry2D.offset_polyline(walk,sidewalk_width*.5+3.0,Geometry2D.JOIN_ROUND,Geometry2D.END_BUTT):
+		# Include the curb shadow and painted edge (7 px inside the
+		# carriageway), but never paint across its centre line.
+		var inset:=minf(17.0,road_width*.25)
+		for band in Geometry2D.offset_polyline(walk,sidewalk_width*.5+inset,Geometry2D.JOIN_ROUND,Geometry2D.END_BUTT):
 			for strip in candidates:
 				for patch in Geometry2D.intersect_polygons(band,strip):
 					if patch.size()>=3 and not Geometry2D.triangulate_polygon(patch).is_empty():output.append(patch)
@@ -1337,8 +1342,9 @@ func _draw_alley_access() -> void:
 		var road: Dictionary=batch.road
 		if str(road.kind) not in ["local","arterial"] or editor_hidden.has(int(road.id)):continue
 		if Elevation.artwork_layer(road)!=0 or Elevation.is_open_cut(road):continue
-		for section in Clip.parts(batch.path,float(batch.phase),road.get("marking_gaps",[])):
-			paint_alley_access(self,section.path,float(road.width)*PPM,Walkways.width_px(road),alleys)
+		# A marking gap is not an asphalt gap. Alley strips must also clear
+		# sidewalks at the very junction that requested the marking gap.
+		paint_alley_access(self,batch.path,float(road.width)*PPM,Walkways.width_px(road),alleys)
 	for junction in junction_list:
 		if not bool(junction.get("continuous_bend",false)):continue
 		var hidden:=false

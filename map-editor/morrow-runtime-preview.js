@@ -134,7 +134,7 @@ export function buildRuntimePreview(raw){
     roads:(j.roads||[]).map(id=>'road-'+id),
     polygon:(j.polygon||[]).map(([x,y])=>({x:+x,y:+y})),
     at:{x:+j.p[0],y:+j.p[1]},
-    radius:+j.radius||40,control:String(j.control||'none'),street_access:j.street_access===true,corner_style:j.corner_style,
+    radius:+j.radius||40,control:String(j.control||'none'),kind:j.kind,layer:j.layer??0,street_access:j.street_access===true,alley_access:j.alley_access===true,track_access:j.track_access===true,corner_style:j.corner_style,
     approaches:j.approaches||[],curbs:j.curbs||[]
   }));
   const sourceTerrain=(raw.terrain||[]).map((t,index)=>({

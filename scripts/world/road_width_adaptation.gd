@@ -46,6 +46,11 @@ static func adapt(world_data: Dictionary) -> void:
 		for approach in junction.get("approaches", []):
 			approach["width"] = roundf(float(approach.width) * ratio * 1000.0) / 1000.0
 		junction["radius"] = float(junction.radius) * apron_ratio
+		# A prior compact polygon used narrower mouths. Rebuild from the final
+		# road widths in ArchivePreparation without moving approach stations.
+		junction.erase("corner_geometry_version")
+		junction.erase("corner_union_fallback")
+		junction.erase("corner_visual_runs")
 		if bool(junction.get("road_end_join",false)):_adapt_end_seam(junction)
 	# Buildings and stationary landscape decorations receive a modest
 	# footprint reduction so widened roads keep at least their original

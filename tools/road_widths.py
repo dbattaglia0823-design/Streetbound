@@ -6,6 +6,8 @@ This deliberately preserves all authored centerlines, POIs and prop positions
 so the cached streaming indexes, traffic connectivity and garage entrances
 remain valid without regenerating players' world layout.
 """
+from junction_corner_geometry import compact, track_union, VERSION as CORNER_VERSION
+
 LEGACY_WIDTH_SCALE = 1.10
 ROAD_WIDTH_SCALE = 1.265
 JUNCTION_APRON_SCALE = 1.2075
@@ -24,8 +26,14 @@ def _outward(point, center, ratio):
             for k in (0, 1)]
 
 
-def junction_clearance_polygon(junction, ratio=JUNCTION_APRON_SCALE):
-    """The final apron footprint, also used before procedural scenery placement."""
+def junction_clearance_polygon(junction, ratio=JUNCTION_APRON_SCALE, width_ratio=ROAD_WIDTH_SCALE, roads=None):
+    """Final compact footprint for scenery reservations, otherwise legacy apron."""
+    candidate={**junction,
+               "approaches":[{**a,"width":round(float(a["width"])*width_ratio,3)}
+                             for a in junction.get("approaches",[])],
+               "radius":float(junction["radius"])*ratio}
+    shape=compact(candidate) or (track_union(candidate,roads) if roads is not None else None)
+    if shape is not None:return shape["polygon"]
     return [_outward(p, junction["p"], ratio) for p in junction["polygon"]]
 
 
@@ -34,6 +42,11 @@ def adapt(world):
         return world
     previous = float(world.get("road_width_scale", 1.0))
     if abs(previous - ROAD_WIDTH_SCALE) < 1e-8:
+        # Old archives could already carry the width marker but not compact corners.
+        for junction in world.get("junctions", []):
+            if junction.get("corner_geometry_version")!=CORNER_VERSION:
+                shape=compact(junction) or track_union(junction,world["roads"])
+                if shape is not None:junction.update(shape)
         return world
     ratio = ROAD_WIDTH_SCALE / previous
     apron_ratio = JUNCTION_APRON_SCALE / (1.05 if abs(previous - LEGACY_WIDTH_SCALE) < 1e-8 else 1.0)
@@ -43,12 +56,16 @@ def adapt(world):
         bridge["width"] = round(float(bridge["width"]) * ratio, 3)
     for junction in world.get("junctions", []):
         center = junction["p"]
-        junction["polygon"] = junction_clearance_polygon(junction, apron_ratio)
+        junction["polygon"] = [_outward(p, center, apron_ratio) for p in junction["polygon"]]
         junction["curbs"] = [[_outward(p, center, apron_ratio) for p in curve]
                              for curve in junction.get("curbs", [])]
         for approach in junction.get("approaches", []):
             approach["width"] = round(float(approach["width"]) * ratio, 3)
         junction["radius"] = float(junction["radius"]) * apron_ratio
+        junction.pop("corner_geometry_version",None)
+        junction.pop("corner_union_fallback",None)
+        shape=compact(junction) or track_union(junction,world["roads"])
+        if shape is not None:junction.update(shape)
     # Keep parking bays, drag timing decals, garages, barriers, and vehicles
     # their exact original size. Static building/foliage assets alone get
     # proportionally smaller physical AND visual bounds.

@@ -12,6 +12,7 @@ const GroundMaterial=preload("res://scripts/world/coast_chunk.gd")
 const TrafficPreviewGeometry=preload("res://scripts/dev/native_traffic_preview.gd")
 const Lanes=preload("res://scripts/world/traffic_lane_geometry.gd")
 const JunctionFurniture=preload("res://scripts/world/junction_furniture.gd")
+const CornerGeometry=preload("res://scripts/world/junction_corner_geometry.gd")
 const Sidewalks=preload("res://scripts/dev/sidewalk_topology.gd")
 const BuildingSelection=preload("res://scripts/dev/building_selection_footprint.gd")
 const Guardrails=preload("res://scripts/world/guardrail_geometry.gd")
@@ -27,7 +28,7 @@ var preview_order_batches: Array[Node2D]=[]
 var preview_road_canvases: Dictionary={}
 var preview_road_groups: Dictionary={}
 var preview_junction_canvases: Array[Node2D]=[]
-var preview_alley_access: Node2D
+var preview_alley_access: Dictionary={}
 var paved_terrain_preview: Node2D
 var paved_preview_regions: Array[Dictionary]=[]
 var _paved_preview_stamp: int=-1
@@ -921,10 +922,12 @@ func _ready() -> void:
 			canvas.draw.connect(_draw_draft_junctions.bind(shoulder,canvas,band))
 			add_child(canvas)
 			preview_junction_canvases.append(canvas)
-	preview_alley_access=Node2D.new()
-	preview_alley_access.z_as_relative=false;preview_alley_access.z_index=5
-	preview_alley_access.draw.connect(_paint_draft_alley_access)
-	add_child(preview_alley_access)
+	for order in range(-5,11):
+		var canvas:=Node2D.new()
+		canvas.z_as_relative=false;canvas.z_index=Roads.surface_draw_z(order,5)
+		canvas.draw.connect(_paint_draft_alley_access.bind(order,canvas))
+		add_child(canvas)
+		preview_alley_access[order]=canvas
 	paved_terrain_preview=Node2D.new()
 	paved_terrain_preview.name="DraftPavedTerrain"
 	paved_terrain_preview.z_as_relative=false
@@ -1006,15 +1009,15 @@ func _draw_draft_junctions(shoulder: bool, canvas: Node2D, band: int) -> void:
 			if not shoulder:Roads.junction_pavement(canvas,polygon,junction,source_roads)
 			continue
 		if shoulder:
-			for i in junction.get("curbs",[]).size():
+			for run in CornerGeometry.curb_runs(junction):
 				var arms: Array=junction.get("approaches",[])
 				if arms.is_empty():continue
-				var first: Dictionary=source_roads.get(int(arms[i%arms.size()].road),{})
-				var second: Dictionary=source_roads.get(int(arms[(i+1)%arms.size()].road),{})
+				var first: Dictionary=source_roads.get(int(arms[int(run.first)].road),{})
+				var second: Dictionary=source_roads.get(int(arms[int(run.second)].road),{})
 				var walk:=maxf(draft_sidewalk_width(first),draft_sidewalk_width(second))
 				if walk<=0.0:continue
 				var corner:=PackedVector2Array()
-				for p in junction.curbs[i]:corner.append(Vector2(p[0],p[1])*PPM)
+				for p in run.points:corner.append(Vector2(p[0],p[1])*PPM)
 				if corner.size()>=2:canvas.draw_polyline(corner,Color("#ccc4ab"),walk*2.0,true)
 		else:Roads.junction_pavement(canvas,polygon,junction,source_roads)
 		if not shoulder and not has_loose:JunctionFurniture.draw_junction(canvas,junction)
@@ -1101,7 +1104,7 @@ func _draw() -> void:
 		for point in measuring:draw_circle(point,4.0/maxf(.003,zoom_level),Color("#ffd266"))
 	if layer_flags.get("markers",true):_draw_races()
 	for canvas in preview_junction_canvases:canvas.queue_redraw()
-	preview_alley_access.queue_redraw()
+	for canvas in preview_alley_access.values():canvas.queue_redraw()
 	_draw_draft()
 	if show_hitboxes and not runtime_playtest and layer_flags.get("scenery",true):_draw_hitbox_view()
 	if not runtime_playtest and layer_flags.get("roads",true):
@@ -1304,7 +1307,7 @@ func _paint_draft_road_band(order: int, canvas: Node2D) -> void:
 			_paint_rail_portals(canvas,entry.road,entry.line,float(entry.width))
 
 
-func _paint_draft_alley_access() -> void:
+func _paint_draft_alley_access(order: int,canvas: CanvasItem) -> void:
 	if draft_doc.is_empty() or not layer_flags.get("roads",true):return
 	if int(layer_flags.get("road_isolation_layer",99)) not in [0,99]:return
 	var alleys: Array=[]
@@ -1321,16 +1324,17 @@ func _paint_draft_alley_access() -> void:
 		var main: Dictionary={}
 		for road in draft_doc.roads:
 			if int(str(road.id).trim_prefix("road-"))==int(junction.approaches[0].road):main=road;break
-		if main.is_empty():continue
+		if main.is_empty() or int(main.get("drawOrder",0))!=order:continue
 		var bend:=PackedVector2Array()
 		for raw in junction.bend_path:bend.append(Vector2(raw[0],raw[1])*PPM)
 		if bend.size()>=2 and _visible_path(bend,PPM*30):
-			Roads.paint_alley_access(preview_alley_access,bend,float(main.width)*road_width_scale*PPM,draft_sidewalk_width(main),alleys,Roads.PREVIEW_PAVEMENT)
+			Roads.paint_alley_access(canvas,bend,float(main.width)*road_width_scale*PPM,draft_sidewalk_width(main),alleys,Roads.PREVIEW_PAVEMENT)
 		for arm in junction.approaches:
 			var id:=int(arm.road)
 			if not gaps_by_road.has(id):gaps_by_road[id]=[]
 			gaps_by_road[id].append([0.0,float(arm.station)] if int(arm.side)>0 else [float(arm.station),1.0e8])
 	for road in draft_doc.roads:
+		if int(road.get("drawOrder",0))!=order:continue
 		var walk:=draft_sidewalk_width(road)
 		if walk<=0.0:continue
 		var line:=_draft_line(road,false)
@@ -1339,7 +1343,7 @@ func _paint_draft_alley_access() -> void:
 		var gaps: Array=gaps_by_road.get(int(str(road.id).trim_prefix("road-")),[])
 		gaps.sort_custom(func(a: Array,b: Array)->bool:return float(a[0])<float(b[0]))
 		for section in RailClip.parts(line,0.0,gaps):
-			Roads.paint_alley_access(preview_alley_access,section.path,width,walk,alleys,Roads.PREVIEW_PAVEMENT)
+			Roads.paint_alley_access(canvas,section.path,width,walk,alleys,Roads.PREVIEW_PAVEMENT)
 
 ## Build a cached ground-only draw list from current draft polygons.
 ## Existing saved paved regions already use the shared shader in chunks.

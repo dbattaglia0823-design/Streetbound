@@ -619,6 +619,10 @@ jobs:
           grep -q 'EDITOR INTEGRITY: PASS' /tmp/editor-integrity.log
           ! grep -E 'SCRIPT ERROR:|^ERROR:|^FAIL ' /tmp/editor-integrity.log
           python3 -B tests/editor_junction_bake_test.py
+          python3 -B tests/junction_corner_geometry_test.py
+          timeout --signal=SIGINT --kill-after=5s 65s ./Godot_v4.6.3-stable_linux.x86_64 --headless --path . --fixed-fps 60 --script res://tests/compact_junction_geometry_test.gd 2>&1 | tee /tmp/compact-junction.log
+          grep -q 'COMPACT JUNCTION GEOMETRY: PASS' /tmp/compact-junction.log
+          ! grep -E 'SCRIPT ERROR:|^ERROR:|^FAIL ' /tmp/compact-junction.log
       - name: Verify actual archived house and road edits through repeated save transactions
         if: ${{ !cancelled() && steps.cold_import.outcome == 'success' }}
         run: |
