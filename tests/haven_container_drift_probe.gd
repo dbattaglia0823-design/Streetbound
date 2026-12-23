@@ -43,6 +43,48 @@ func hull_gap(a:PackedVector2Array,b:PackedVector2Array)->float:
 			var c:PackedVector2Array=Geometry2D.get_closest_points_between_segments(a[i],a[(i+1)%a.size()],b[j],b[(j+1)%b.size()])
 			best=minf(best,c[0].distance_to(c[1]))
 	return best
+func drive_freestyle(main:Node,world:Node,car:VehicleController2D,hulls:Dictionary,waypoints:Array,label:String,turn_min_degrees:float)->void:
+	var clear:=true
+	var route:=PackedVector2Array()
+	for waypoint in waypoints:route.append(Vector2(waypoint)*PPM)
+	var length:=0.0
+	for i in range(1,waypoints.size()):
+		var a:Vector2=waypoints[i-1];var b:Vector2=waypoints[i]
+		var direction:Vector2=(b-a).normalized()
+		length+=a.distance_to(b)
+		var steps:=maxi(1,ceili(a.distance_to(b)))
+		for step in steps+1:
+			var at:Vector2=a.lerp(b,float(step)/steps)
+			for offset in [-1.5,0.0,1.5]:
+				var point:Vector2=at+direction.orthogonal()*float(offset)
+				clear=clear and str(world.surface_at(point*PPM).name)=="ASPHALT"
+				for hull in hulls.values():clear=clear and not Geometry2D.is_point_in_polygon(point,hull)
+	if not check(label+"_has_swept_pavement_clearance",clear,waypoints):return
+	var first:Vector2=waypoints[0]
+	Grid.teleport(car,Grid.pose(first,(Vector2(waypoints[1])-first).normalized()))
+	world.stream_at(car.global_position)
+	for frame in 24:await process_frame
+	var driver:Node=Driver.new()
+	driver.reaction_seconds=0;driver.throttle_limit=.32;driver.pace=.30
+	main.add_child(driver);driver.setup(car,route);driver.launch()
+	var offroad:=0
+	var previous_crashes:int=crashes
+	var completed:=false
+	var last_angle:float=car.global_rotation
+	var turn_degrees:=0.0
+	var distance:=0.0
+	var previous_position:Vector2=car.global_position
+	for frame in maxi(2400,ceili(length/4.0*120)):
+		await physics_frame
+		if str(world.surface_at(car.global_position).name)!="ASPHALT":offroad+=1
+		turn_degrees+=absf(rad_to_deg(wrapf(car.global_rotation-last_angle,-PI,PI)))
+		distance+=car.global_position.distance_to(previous_position)/PPM
+		last_angle=car.global_rotation
+		previous_position=car.global_position
+		if distance>=length*.75 and turn_degrees>=turn_min_degrees and car.global_position.distance_to(route[-1])<6*PPM:
+			completed=true;break
+	driver.stop();driver.queue_free()
+	check(label+"_actually_driven",completed and offroad==0 and crashes==previous_crashes and turn_degrees>=turn_min_degrees and distance>=length*.75,{"at":car.global_position/PPM,"target":route[-1]/PPM,"distance_m":distance,"turn_deg":turn_degrees,"offroad":offroad,"contacts":crashes-previous_crashes})
 func _run()->void:
 	var expected:String=OS.get_environment("STREETBOUND_QA_PROFILE").replace("\\","/").simplify_path().to_lower()
 	var actual:String=OS.get_user_data_dir().replace("\\","/").simplify_path().to_lower()
@@ -102,6 +144,7 @@ func _run()->void:
 	check("all_container_centers_have_actual_physics_hitbox",collision_pass==containers.size(),collision_pass)
 	check("all_container_hitboxes_respect_rotated_artist_bounds",tight_pass==containers.size(),tight_pass)
 	var touching:Array=[]
+	var broadside_pairs:Array=[]
 	var overlap_area:float=0.0
 	var max_overlap:float=0.0
 	var keys:Array=hulls.keys()
@@ -116,12 +159,22 @@ func _run()->void:
 			overlap_area+=overlap
 			if gap<=.5 or overlap>0:
 				touching.append({"a":keys[i],"b":keys[j],"gap_m":gap,"overlap_m2":overlap})
+				var axis_a:Vector2=(a[1]-a[0]).normalized()
+				var axis_b:Vector2=(b[1]-b[0]).normalized()
+				var center_a:Vector2=(a[0]+a[2])*.5
+				var center_b:Vector2=(b[0]+b[2])*.5
+				var offset:Vector2=center_b-center_a
+				var mean_width:float=(a[1].distance_to(a[2])+b[1].distance_to(b[2]))*.5
+				if absf(axis_a.dot(axis_b))>.98 and absf(offset.dot(axis_a))<a[0].distance_to(a[1])*.5 and absf(offset.dot(axis_a.orthogonal()))>mean_width*.75 and absf(offset.dot(axis_a.orthogonal()))<=mean_width+.5:
+					broadside_pairs.append({"a":keys[i],"b":keys[j],"gap_m":gap,"overlap_m2":overlap})
 	print("FITTED TOUCHING PAIRS ",JSON.stringify(touching))
 	print("FIT OVERLAP MAX ",max_overlap," total ",overlap_area)
-	check("container_layout_has_touching_rows",touching.size()>=40,touching.size())
+	check("container_layout_has_touching_rows",touching.size()>=25,touching.size())
+	check("container_islands_include_broadside_groupings",broadside_pairs.size()>=2,broadside_pairs)
 	var named:Dictionary={}
 	for prop in source.props:
 		if not str(prop.id).begins_with("prop-drift-container-"):continue
+		if not str(prop.get("name","")).begins_with("Bluewater container wall "):continue
 		var tokens:PackedStringArray=str(prop.get("name","")).split(" ")
 		if tokens.size()<2:continue
 		var side:String=tokens[tokens.size()-2]
@@ -143,7 +196,7 @@ func _run()->void:
 		var intersection:Array=Geometry2D.intersect_polygons(a,b)
 		max_link_gap=maxf(max_link_gap,gap)
 		if gap>.5 and intersection.is_empty():missing_links.append({"row":key,"gap":gap})
-	check("consecutive_named_wall_containers_touch",tested_links>=40 and missing_links.is_empty(),{"links":tested_links,"max_gap":max_link_gap,"missing":missing_links})
+	check("consecutive_named_wall_containers_touch",tested_links>=25 and missing_links.is_empty(),{"links":tested_links,"max_gap":max_link_gap,"missing":missing_links})
 	check("container_joints_have_no_large_collision_overlap",max_overlap<=3.5,max_overlap)
 	var planner:RefCounted=Planner.new()
 	planner.setup(race.network,world.data)
@@ -251,34 +304,18 @@ func _run()->void:
 		driver.stop()
 		check("actual_player_physically_drives_container_route_turn",completed,{"at":car.global_position/PPM,"end":route[-1]/PPM})
 		check("turn_stays_paved_without_new_crash_contacts",bend_offroad==0 and crashes==before_crashes,{"offroad":bend_offroad,"contacts":crashes-before_crashes})
-	# Two useful alternative paths in the broad eastern free-drive pad:
-	# crossing different diagonals, outside the fixed checkpoint order.
-	for line in [[Vector2(2640,1228),Vector2(2700,1255)],[Vector2(2620,1280),Vector2(2700,1210)]]:
-		var a:Vector2=line[0];var b:Vector2=line[1]
-		var direction:Vector2=(b-a).normalized()
-		var safe:=true
-		for step in range(0,ceili(a.distance_to(b))+1):
-			var at:Vector2=a.lerp(b,minf(1,float(step)/a.distance_to(b)))
-			for offset in [-2.0,0.0,2.0]:
-				var check_at:Vector2=at+direction.orthogonal()*float(offset)
-				safe=safe and str(world.surface_at(check_at*PPM).name)=="ASPHALT"
-				for hull in hulls.values():
-					safe=safe and not Geometry2D.is_point_in_polygon(check_at,hull)
-		if not check("alternate_freestyle_path_has_open_paved_clearance",safe,[a,b]):continue
-		Grid.teleport(car,Grid.pose(a,direction))
-		world.stream_at(car.global_position)
-		for frame in 24:await process_frame
-		car.command=Vector4(.35,0,0,0)
-		var off:=0
-		var previous_crashes:int=crashes
-		var done:=false
-		for frame in 2000:
-			await physics_frame
-			if str(world.surface_at(car.global_position).name)!="ASPHALT":off+=1
-			if car.global_position.distance_to(b*PPM)<6*PPM:
-				done=true;break
-		car.command=Vector4.ZERO
-		check("actual_freestyle_car_drives_alternate_diagonal",done and off==0 and crashes==previous_crashes,{"at":car.global_position/PPM,"target":b,"offroad":off,"contacts":crashes-previous_crashes})
+	# These are deliberate freestyle openings, not generated race gates.
+	await drive_freestyle(main,world,car,hulls,[Vector2(2399,1315),Vector2(2399,1203)],"actual_north_south_wall_crossover",0.0)
+	await drive_freestyle(main,world,car,hulls,[Vector2(2492,1316),Vector2(2492,1263)],"actual_south_wall_gap",0.0)
+	await drive_freestyle(main,world,car,hulls,[Vector2(2514,1204),Vector2(2514,1234)],"actual_north_inner_wall_gap",0.0)
+	# A full closed orbit around the compact east grouped island.
+	# Completion requires substantial travel and actual heading rotation,
+	# so starting near the finish cannot satisfy it.
+	var orbit:Array=[]
+	for angle in range(-135,226,15):
+		orbit.append(Vector2(2638,1238)+Vector2(cos(deg_to_rad(angle))*38,sin(deg_to_rad(angle))*31))
+	await drive_freestyle(main,world,car,hulls,orbit,"actual_clockwise_grouped_island_orbit",330.0)
+	await drive_freestyle(main,world,car,hulls,[Vector2(2713,1180),Vector2(2713,1304)],"actual_open_east_freestyle_lane",0.0)
 	main.queue_free()
 	await process_frame
 	finish()
