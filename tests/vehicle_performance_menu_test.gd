@@ -49,7 +49,11 @@ func _run()->void:
 		economy.owned[id]=true
 	economy.upgrade_inventory.append(Parts.make_item("engine-street-common","up-qa-compare"))
 	economy.upgrade_inventory.append(Parts.make_item("engine-high-rpm-legendary","up-qa-preview"))
-	economy.upgrade_loadouts[economy.active_id]={"engine":"up-qa-compare"}
+	economy.upgrade_inventory.append(Parts.make_item("tires-grip-common","up-qa-tires-current"))
+	economy.upgrade_inventory.append(Parts.make_item("tires-drift-legendary","up-qa-tires-preview"))
+	economy.upgrade_inventory.append(Parts.make_item("suspension-grip-common","up-qa-susp-current"))
+	economy.upgrade_inventory.append(Parts.make_item("suspension-drift-legendary","up-qa-susp-preview"))
+	economy.upgrade_loadouts[economy.active_id]={"engine":"up-qa-compare","tires":"up-qa-tires-current","suspension":"up-qa-susp-current"}
 	var fitted:=Catalog.make_configuration(Catalog.find_by_id(economy.active_id))
 	economy.apply_car_upgrades(fitted,economy.active_id)
 	car.config=fitted
@@ -129,11 +133,58 @@ func _run()->void:
 	var candidate_config:VehicleConfig=game.quick_upgrades._candidate_config(selected_part)
 	var selected:=Stats.measure(candidate_config)
 	check("preview_does_not_install_or_modify_active_car",economy.equipped_uid(economy.active_id,"engine")=="up-qa-compare" and is_equal_approx(car.config.engine_power_kw,fitted.engine_power_kw))
-	var rating_comparison_ok:bool=game.quick_upgrades.picker.visible and game.quick_upgrades.comparison_rating_labels.size()==6
-	for key in Stats.KEYS:
-		var field:Label=game.quick_upgrades.comparison_rating_labels[key]
-		rating_comparison_ok=rating_comparison_ok and field.is_visible_in_tree() and field.text.contains("%.1f→%.1f"%[tuned.ratings[key],selected.ratings[key]])
-	check("actual_visible_part_picker_all_six_current_and_candidate_values",rating_comparison_ok)
+	var expected=preload("res://scripts/vehicle/upgrade_preview_stats.gd").changed_rows(fitted,candidate_config)
+	var changes_ok:bool=game.quick_upgrades.picker.visible and game.quick_upgrades.comparison_change_labels.size()==expected.size()
+	for row in expected:
+		var field:Label=game.quick_upgrades.comparison_change_labels[row.key]
+		changes_ok=changes_ok and field.is_visible_in_tree() and field.text=="%s → %s"%[row.before,row.after]
+		changes_ok=changes_ok and field.get_rect().end.y<=game.quick_upgrades.comparison_changes.size.y+1.0
+	check("actual_visible_part_picker_only_changed_values_no_scroll",changes_ok)
+	check("unchanged_grip_weight_offroad_drift_hidden",not game.quick_upgrades.comparison_change_labels.has("grip") and not game.quick_upgrades.comparison_change_labels.has("weight") and not game.quick_upgrades.comparison_change_labels.has("offroad") and not game.quick_upgrades.comparison_change_labels.has("drift"))
+	check("affected_engine_dyno_available_separately",game.quick_upgrades.comparison_dyno_toggle.visible and not game.quick_upgrades.comparison_dyno_panel.visible)
+	game.quick_upgrades.comparison_dyno_toggle.pressed.emit()
+	check("optional_dyno_opens_without_scroll",game.quick_upgrades.comparison_dyno_panel.visible and not game.quick_upgrades.comparison_changes.visible)
+	game.quick_upgrades.comparison_dyno_toggle.pressed.emit()
+
 	await capture("07_upgrade_lab")
+	root.size=Vector2i(960,600)
+	await settle(10)
+	check("compact_part_picker_all_changes_inside_panel",game.quick_upgrades.comparison_changes.visible and game.quick_upgrades.comparison_change_labels.size()==expected.size())
+	await capture("08_upgrade_compact")
+	var same:Button=game.quick_upgrades.picker_parts.get_node_or_null("Part_up_qa_compare")
+	if same!=null:same.pressed.emit()
+	await settle()
+	check("already_installed_part_shows_no_performance_change",game.quick_upgrades.comparison_change_rows.is_empty() and game.quick_upgrades.comparison_empty.visible and not game.quick_upgrades.comparison_dyno_toggle.visible)
+	await capture("09_upgrade_no_change")
+	# Actual category selection and fitted replacement, with positive,
+	# negative and neutral handling effects all shown at compact size.
+	game.quick_upgrades.inventory_categories["tires"].pressed.emit()
+	await settle()
+	var tires:Button=game.quick_upgrades.picker_parts.get_node_or_null("Part_up_qa_tires_preview")
+	check("real_tire_part_category_preview",tires!=null)
+	if tires!=null:tires.pressed.emit()
+	await settle()
+	var before_rows:Array=game.quick_upgrades.comparison_change_rows
+	var negative:bool=before_rows.any(func(row:Dictionary)->bool:return row.direction<0)
+	var positive:bool=before_rows.any(func(row:Dictionary)->bool:return row.direction>0)
+	var neutral:bool=before_rows.any(func(row:Dictionary)->bool:return row.direction==0)
+	check("actual_tire_replacement_shows_benefits_losses_and_tradeoffs",negative and positive and neutral and not game.quick_upgrades.comparison_dyno_toggle.visible,before_rows.size())
+	check("tire_preview_does_not_install",economy.equipped_uid(economy.active_id,"tires")=="up-qa-tires-current")
+	await capture("10_upgrade_tire_tradeoffs_compact")
+	root.size=Vector2i(1440,900)
+	await settle(8)
+	game.quick_upgrades.inventory_categories["suspension"].pressed.emit()
+	await settle()
+	var suspension:Button=game.quick_upgrades.picker_parts.get_node_or_null("Part_up_qa_susp_preview")
+	check("real_suspension_part_category_preview",suspension!=null)
+	if suspension!=null:suspension.pressed.emit()
+	await settle()
+	var fits:=true
+	for label in game.quick_upgrades.comparison_change_labels.values():fits=fits and label.is_visible_in_tree() and label.get_rect().end.y<=game.quick_upgrades.comparison_changes.size.y+1.0
+	check("actual_suspension_multiple_effects_visible_without_scroll",fits and game.quick_upgrades.comparison_change_rows.size()>=6,game.quick_upgrades.comparison_change_rows.size())
+	await capture("11_upgrade_suspension_tradeoffs")
+	game.quick_upgrades.inventory_categories["nitrous"].pressed.emit()
+	await settle()
+	check("empty_category_reports_select_part_not_fake_delta",game.quick_upgrades.comparison_change_rows.is_empty() and game.quick_upgrades.comparison_empty.text=="SELECT A PART TO COMPARE")
 	game.quick_upgrades.close_menu()
 	quit(1 if failures else 0)

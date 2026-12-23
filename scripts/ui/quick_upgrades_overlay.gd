@@ -7,6 +7,7 @@ const Catalog = preload("res://scripts/vehicle/player_vehicle_catalog.gd")
 const Parts = preload("res://scripts/vehicle/upgrade_parts.gd")
 const Progress = preload("res://scripts/vehicle/race_progression.gd")
 const PerformanceStats=preload("res://scripts/vehicle/vehicle_performance_stats.gd")
+const UpgradePreview=preload("res://scripts/vehicle/upgrade_preview_stats.gd")
 const StatPanel=preload("res://scripts/ui/vehicle_stat_panel.gd")
 const RacingStyle = preload("res://scripts/ui/racing_menu_style.gd")
 const DESIGN := Vector2(1180.0, 660.0)
@@ -55,8 +56,13 @@ const INVENTORY_ACCENT := Color("#c64cff")
 var picker_remove: Button
 var comparison_panel: Panel
 var comparison_title: Label
-var comparison_stats: RichTextLabel
+var comparison_changes:Control
+var comparison_change_rows:Array[Dictionary]=[]
+var comparison_change_labels:Dictionary={}
 var comparison_rating_labels:Dictionary={}
+var comparison_empty:Label
+var comparison_dyno_panel:Control
+var comparison_dyno_toggle:Button
 var comparison_axes: Array[Label] = []
 var duplicate_sell: Button
 var comparison_template_id := ""
@@ -610,38 +616,78 @@ func _build_comparison_panel() -> void:
 	comparison_panel.add_child(comparison_art)
 	comparison_role=_label(comparison_panel,"",12,SUBTLE,Vector2(116,62),Vector2(198,96))
 	comparison_role.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
-	_label(comparison_panel,"CURRENT → SELECTED  /  1–10  ·  WT↑ LIGHTER",12,INK,Vector2(12,159),Vector2(302,20))
-	for i in PerformanceStats.KEYS.size():
-		var key:String=PerformanceStats.KEYS[i]
-		var field:=_label(comparison_panel,"—",11,INK,Vector2(12+152*(i%2),181+18*floori(i/2.0)),Vector2(149,18))
-		field.name="PartRating_"+key
-		field.tooltip_text=PerformanceStats.HELP[key]
-		comparison_rating_labels[key]=field
-	comparison_stats=RichTextLabel.new()
-	comparison_stats.position=Vector2(12,239)
-	comparison_stats.size=Vector2(302,87)
-	comparison_stats.add_theme_color_override("default_color",INK)
-	comparison_stats.add_theme_font_size_override("normal_font_size",13)
-	comparison_stats.scroll_active=true
-	comparison_stats.fit_content=false
-	comparison_panel.add_child(comparison_stats)
-	_label(comparison_panel,"MODELED DYNO  /  CURRENT vs SELECTED",12,INK,Vector2(12,328),Vector2(302,21))
-	comparison_axes.append(_label(comparison_panel,"POWER / HP",10,SUBTLE,Vector2(12,350),Vector2(302,17)))
-	comparison_axes.append(_label(comparison_panel,"TORQUE / NM",10,SUBTLE,Vector2(12,425),Vector2(302,17)))
-	for y in [368.0,443.0]:
+	_label(comparison_panel,"AFFECTED STATS  /  CURRENT → SELECTED",12,INK,Vector2(12,159),Vector2(302,20))
+	comparison_changes=Control.new()
+	comparison_changes.name="ChangedStats"
+	comparison_changes.position=Vector2(12,181)
+	comparison_changes.size=Vector2(302,283)
+	comparison_panel.add_child(comparison_changes)
+	comparison_empty=_label(comparison_changes,"SELECT A PART",15,SUBTLE,Vector2(0,12),Vector2(302,45))
+	comparison_empty.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
+	comparison_dyno_panel=Control.new()
+	comparison_dyno_panel.name="OptionalDyno"
+	comparison_dyno_panel.position=Vector2(12,181)
+	comparison_dyno_panel.size=Vector2(302,283)
+	comparison_panel.add_child(comparison_dyno_panel)
+	_label(comparison_dyno_panel,"MODELED DYNO  /  CURRENT vs SELECTED",12,INK,Vector2(0,0),Vector2(302,21))
+	comparison_axes.append(_label(comparison_dyno_panel,"POWER / HP",10,SUBTLE,Vector2(0,30),Vector2(302,17)))
+	comparison_axes.append(_label(comparison_dyno_panel,"TORQUE / NM",10,SUBTLE,Vector2(0,155),Vector2(302,17)))
+	for y in [48.0,173.0]:
 		var backdrop := ColorRect.new()
-		backdrop.position=Vector2(12,y)
-		backdrop.size=Vector2(302,54)
+		backdrop.position=Vector2(0,y)
+		backdrop.size=Vector2(302,88)
 		backdrop.color=Color(.04,.05,.07,.9)
 		backdrop.mouse_filter=Control.MOUSE_FILTER_IGNORE
-		comparison_panel.add_child(backdrop)
+		comparison_dyno_panel.add_child(backdrop)
 		for color in [SUBTLE,INVENTORY_ACCENT]:
 			var graph := Line2D.new()
 			graph.width=2.0
 			graph.antialiased=true
 			graph.default_color=color
-			comparison_panel.add_child(graph)
+			comparison_dyno_panel.add_child(graph)
 			comparison_graphs.append(graph)
+	comparison_dyno_panel.hide()
+	comparison_dyno_toggle=_make_button(comparison_panel,"VIEW DYNO",Vector2(12,474),Vector2(302,29),_toggle_comparison_dyno)
+	comparison_dyno_toggle.name="ViewDyno"
+	comparison_dyno_toggle.add_theme_font_size_override("font_size",12)
+
+func _toggle_comparison_dyno()->void:
+	var show_dyno:=not comparison_dyno_panel.visible
+	comparison_dyno_panel.visible=show_dyno
+	comparison_changes.visible=not show_dyno
+	comparison_dyno_toggle.text="BACK TO CHANGES" if show_dyno else "VIEW DYNO"
+
+func _present_changed_stats(rows:Array[Dictionary],has_part:bool)->void:
+	for child in comparison_changes.get_children():
+		if child!=comparison_empty:
+			comparison_changes.remove_child(child)
+			child.queue_free()
+	comparison_change_labels.clear()
+	comparison_rating_labels.clear()
+	comparison_change_rows=rows
+	comparison_empty.text="NO PERFORMANCE CHANGE" if has_part else "SELECT A PART TO COMPARE"
+	comparison_empty.visible=rows.is_empty()
+	comparison_dyno_panel.hide()
+	comparison_changes.show()
+	comparison_dyno_toggle.text="VIEW DYNO"
+	comparison_dyno_toggle.visible=has_part and rows.any(func(r:Dictionary)->bool:return r.key in ["engine_power_kw","engine_torque_nm","redline_rpm"])
+	# Two compact columns; all changed values are visible together, with no
+	# scroll region. Larger replacements use the available vertical space.
+	var count:=rows.size()
+	var columns:=1 if count<=4 else 2
+	var height:=minf(47.0,279.0/maxf(1.0,ceilf(float(count)/columns)))
+	var width:=302.0/columns
+	for i in count:
+		var row:=rows[i]
+		var x:=width*(i%columns);var y:=height*floori(float(i)/columns)
+		var caption:=_label(comparison_changes,str(row.label),12 if height>=40 else 11,SUBTLE,Vector2(x+2,y),Vector2(width-7,height*.42))
+		caption.name="ChangedCaption_"+str(row.key)
+		var color:=Color("#43c98c") if row.direction>0 else Color("#ff626b") if row.direction<0 else INK
+		var field:=_label(comparison_changes,"%s → %s"%[row.before,row.after],15 if height>=40 else 13 if height>=31 else 11,color,Vector2(x+2,y+height*.42),Vector2(width-7,height*.58))
+		field.name="ChangedValue_"+str(row.key)
+		field.tooltip_text="%s: %s → %s"%[row.label,row.before,row.after]
+		comparison_change_labels[row.key]=field
+		if row.rating:comparison_rating_labels[row.key]=field
 
 func _candidate_config(template: Dictionary) -> VehicleConfig:
 	var car_id := str(economy.active_id)
@@ -693,34 +739,12 @@ func _show_comparison(template: Dictionary) -> void:
 	if not comparison_item_uid.is_empty():
 		var stamp:=int(template.get("acquired",0))
 		var date:=Time.get_date_string_from_unix_time(stamp) if stamp>0 else "Legacy"
-		comparison_role.text="%s  •  %s\n%s   /   %s\nRoad   %s %d → %s %d"%[str(template.get("source","legacy")).capitalize(),date,Ownership.dollars(Parts.value(template)) if not Parts.is_black_market(template) else "No sale","LV %d"%int(template.get("earned_level",1)),a["class"],a.score,b["class"],b.score]
+		comparison_role.text="%s  •  %s\n%s   /   %s"%[str(template.get("source","legacy")).capitalize(),date,Ownership.dollars(Parts.value(template)) if not Parts.is_black_market(template) else "No sale","LV %d"%int(template.get("earned_level",1))]
+		if a.score!=b.score or a["class"]!=b["class"]:comparison_role.text+="\nRoad   %s %d → %s %d"%[a["class"],a.score,b["class"],b.score]
 		comparison_role.tooltip_text=comparison_title.tooltip_text
-	comparison_stats.clear()
-	var current_data:=PerformanceStats.measure(current)
-	var selected_data:=PerformanceStats.measure(candidate)
-	var before_ratings:Dictionary=current_data.ratings
-	var after_ratings:Dictionary=selected_data.ratings
-	for key in PerformanceStats.KEYS:
-		var old:=float(before_ratings[key])
-		var next:=float(after_ratings[key])
-		var field:Label=comparison_rating_labels[key]
-		field.text="%s %.1f→%.1f"%[PerformanceStats.SHORT[key],old,next]
-		field.add_theme_color_override("font_color",Color("#43c98c") if next>old else Color("#ff626b") if next<old else INK)
-	var raw_power:="HP %.0f→%.0f  ·  Nm %.0f→%.0f"%[current_data.power_hp,selected_data.power_hp,current_data.torque_nm,selected_data.torque_nm]
-	var raw_weight:="kg %.0f→%.0f  ·  μ %.2f→%.2f"%[current_data.mass_kg,selected_data.mass_kg,current_data.tire_grip,selected_data.tire_grip]
-	comparison_stats.add_text(raw_power+"\n"+raw_weight)
-	var plain_lines:=PackedStringArray([raw_power,raw_weight])
-	for row in Parts.comparison_rows(current,candidate):
-		var direction := int(row.direction)
-		var line := str(row.text)
-		if line.begins_with("CURRENT →") or line.begins_with("Rated power:") or line.begins_with("Rated torque:") or line.begins_with("Mass:"):continue
-		comparison_stats.add_text("\n")
-		comparison_stats.push_color(Color("#43c98c") if direction>0 else Color("#ff626b") if direction<0 else INK)
-		comparison_stats.add_text(line)
-		comparison_stats.pop()
-		plain_lines.append(line)
-	comparison_stats.tooltip_text="\n".join(plain_lines)
-	comparison_stats.mouse_filter=Control.MOUSE_FILTER_STOP
+	var affected:Array[Dictionary]=[]
+	if not template.is_empty():affected=UpgradePreview.changed_rows(current,candidate)
+	_present_changed_stats(affected,not template.is_empty())
 	var before := Parts.dyno(current)
 	var after := Parts.dyno(candidate)
 	var rpm_low := minf(current.idle_rpm,candidate.idle_rpm)
@@ -734,7 +758,7 @@ func _show_comparison(template: Dictionary) -> void:
 			var rpms: PackedFloat32Array = before.rpm if series==0 else after.rpm
 			var points := PackedVector2Array()
 			for i in values.size():
-				points.append(Vector2(12.0+302.0*(float(rpms[i])-rpm_low)/maxf(1.0,rpm_high-rpm_low),(422.0 if metric==0 else 497.0)-50.0*float(values[i])/maxf(1.0,peak)))
+				points.append(Vector2(302.0*(float(rpms[i])-rpm_low)/maxf(1.0,rpm_high-rpm_low),(136.0 if metric==0 else 261.0)-84.0*float(values[i])/maxf(1.0,peak)))
 			comparison_graphs[metric*2+series].points=points
 
 
