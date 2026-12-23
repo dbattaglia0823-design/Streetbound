@@ -1,7 +1,9 @@
 extends SceneTree
-## Actual Testing Map render-path comparison. Use a graphical GL runner.
+## Deterministic generated-prop fixture rendered by the actual game. Use a graphical GL runner.
 ## Same camera, map data and frozen simulation for both visual modes.
 const Art = preload("res://scripts/world/coast_art.gd")
+const Fixture = preload("res://tests/fixtures/art_review_fixture.gd")
+const Publication = preload("res://scripts/world/world_publication.gd")
 const FX = preload("res://scripts/visual/toolkit_particle_art.gd")
 const Scenery = preload("res://scripts/world/coast_scenery.gd")
 const Shadows = preload("res://scripts/world/coast_shadows.gd")
@@ -58,12 +60,20 @@ func run() -> void:
 	if output_dir.is_empty():output_dir=ProjectSettings.globalize_path("user://toolkit-art-review")
 	DirAccess.make_dir_recursive_absolute(output_dir)
 	check("graphical_renderer",DisplayServer.get_name()!="headless")
+	var manifest_sha:=FileAccess.get_sha256("res://worlds/active-world.json")
+	var identity:=Publication.network_identity()
+	var fixture_path:=Fixture.stage()
+	if fixture_path.is_empty():
+		quit(1);return
+	set_meta("streetbound_test_drive_archive",fixture_path)
 	var game: Node=load("res://scenes/main.tscn").instantiate()
 	root.add_child(game)
 	current_scene=game
+	Fixture.destroy(fixture_path)
+	if has_meta("streetbound_test_drive_archive"):remove_meta("streetbound_test_drive_archive")
 	await process_frame
 	var world: MorrowCoast=game.ground
-	check("real_map_ready",world.initialization_complete)
+	check("real_map_ready",world.initialization_complete and game.custom_test_drive and str(world.data.name)=="Art review fixture (QA only)")
 	game.vehicle_ownership.persist_enabled=false
 	if is_instance_valid(game.get("living_world")):game.living_world.persist=false
 	game.vehicle.set_physics_process(false)
@@ -76,7 +86,7 @@ func run() -> void:
 				saved["editor_source_id"]="tree-explicit"
 				check("preserve_authored_tree",Art.generated_canopy(saved)==null)
 				check("laurel_uses_shared_resolver",Art.sprite_for_prop(prop)==Art.generated_canopy(prop))
-	check("compiled_canopy_variants",canopy_count>0,canopy_count)
+	check("compiled_canopy_variants",canopy_count==1,canopy_count)
 	var eligible:=0
 	var selected: Dictionary={}
 	for prop in world.data.get("props",[]):
@@ -85,7 +95,7 @@ func run() -> void:
 			eligible+=1
 			if selected.is_empty() or str(prop.kind)=="warehouse" and str(selected.kind)!="warehouse":
 				selected=prop
-	check("actual_map_has_eligible_props",eligible>0,eligible)
+	check("deterministic_fixture_has_eligible_props",eligible==2 and str(selected.get("kind",""))=="warehouse",eligible)
 	if selected.is_empty():
 		quit(1)
 		return
@@ -120,9 +130,13 @@ func run() -> void:
 	mode(world,true)
 	check("generated_variant_loaded",Art.toolkit_sprite(selected)!=null and Art.sprite_for_prop(selected)==Art.toolkit_sprite(selected))
 	report["enhanced"]=await measure(game,"enhanced")
+	var first:=Image.load_from_file(output_dir.path_join("baseline.png"))
+	var second:=Image.load_from_file(output_dir.path_join("enhanced.png"))
+	check("rendered_ab_distinct",not first.is_empty() and first.get_size()==second.get_size() and first.get_data()!=second.get_data())
 	check("no_geometry_mutation",JSON.stringify(world.data)==original_data)
 	check("no_world_nodes_added",world.get_child_count()==children)
-	check("collider_count_preserved",int(chunk.collision_shape_count)==colliders)
+	check("collider_count_preserved",colliders>0 and int(chunk.collision_shape_count)==colliders)
+	check("authoring_pointer_and_network_identity_unchanged",manifest_sha==FileAccess.get_sha256("res://worlds/active-world.json") and Publication.same_network_identity(identity,Publication.network_identity()))
 	check("streaming_budget",world.active_chunk_count()<=9 and world.chunks.size()<=25)
 	for tex in [FX.SMOKE,FX.SPRAY,FX.FLAME,FX.NITROUS]:
 		check("atlas_"+tex.resource_path.get_file(),tex.get_size()==Vector2(256,256))
@@ -132,10 +146,16 @@ func run() -> void:
 	report["eligible_props"]=eligible
 	report["selected_kind"]=str(selected.kind)
 	report["renderer"]=DisplayServer.get_name()
-	report["note"]="Paired static real-map captures under software GL; loaded resources shared in both modes. Not hardware gameplay FPS or a cold-start comparison."
+	report["note"]="Paired static generated-prop fixture captures through the production streamed renderer. Loaded resources shared in both modes; no published map is modified. Not hardware gameplay FPS or a cold-start comparison."
 	report["failures"]=failures
 	var output:=FileAccess.open(output_dir.path_join("metrics.json"),FileAccess.WRITE)
 	if output!=null:output.store_string(JSON.stringify(report,"  "))
 	print("TOOLKIT ART METRICS ",JSON.stringify(report))
 	print("TOOLKIT RUNTIME ART: ","PASS" if failures.is_empty() else "FAIL")
+	# Complete the real game's normal teardown before exiting the GPU test.
+	paused=false
+	camera.queue_free()
+	game.queue_free()
+	await process_frame
+	await process_frame
 	quit(0 if failures.is_empty() else 1)

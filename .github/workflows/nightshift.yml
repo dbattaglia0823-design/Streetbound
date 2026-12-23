@@ -23,12 +23,62 @@ jobs:
     timeout-minutes: 18
     steps:
       - uses: actions/checkout@v4
+      # Stage inputs from the tested revision, before either matrix build
+      # selects its renderer. Old revisions need no new Python test helpers.
+      - name: Freeze identical authored capture inputs
+        env:
+          PYTHONHASHSEED: "0"
+        run: |
+          set -eo pipefail
+          mkdir -p .runtime /tmp/nightshift-inputs
+          python3 -B tools/build_custom_test_world.py --source tests/fixtures/breakwater.world.json --output .runtime/breakwater.json
+          python3 - <<'PYINPUT'
+          import hashlib, json, pathlib, re, shutil
+          root = pathlib.Path(".")
+          stage = pathlib.Path("/tmp/nightshift-inputs")
+          manifest = json.loads((root / "worlds/active-world.json").read_bytes())
+          assert manifest["format"] == "streetbound.active-world" and manifest["mode"] == "published"
+          archive = manifest["archive"]
+          source = manifest["source"]
+          assert re.fullmatch(r"res://worlds/published/world-[0-9a-f]{20}\.world\.json", archive)
+          assert source == archive.replace("/world-", "/source-")
+          digest = archive.split("world-")[-1].split(".")[0]
+          paths = [
+              "tests/nightshift_capture.gd", "tests/nightshift_capture.gd.uid",
+              "tests/fixtures/breakwater.world.json", ".runtime/breakwater.json",
+              "worlds/active-world.json", archive.removeprefix("res://"), source.removeprefix("res://"),
+          ]
+          checks = {}
+          for name in paths:
+              item = root / name
+              checks[name] = hashlib.sha256(item.read_bytes()).hexdigest()
+              out = stage / name
+              out.parent.mkdir(parents=True, exist_ok=True)
+              shutil.copyfile(item, out)
+          assert checks[archive.removeprefix("res://")].startswith(digest)
+          assert checks[source.removeprefix("res://")] == manifest["source_sha256"]
+          (stage / "checksums.json").write_text(json.dumps(checks, sort_keys=True))
+          print("NIGHTSHIFT FIXED INPUTS", json.dumps(checks, sort_keys=True))
+          PYINPUT
       - if: matrix.build == 'before'
         run: |
-          cp tests/nightshift_capture.gd* /tmp/
           git fetch --depth=1 origin 36a26d51c1b623ac5c4a9b86f8757357733546bb
           git checkout --detach FETCH_HEAD
-          cp /tmp/nightshift_capture.gd* tests/
+      - name: Restore and verify frozen inputs
+        run: |
+          python3 - <<'PYINPUT'
+          import hashlib, json, pathlib, shutil
+          stage = pathlib.Path("/tmp/nightshift-inputs")
+          checks = json.loads((stage / "checksums.json").read_text())
+          for name, expected in checks.items():
+              source = stage / name
+              target = pathlib.Path(name)
+              assert hashlib.sha256(source.read_bytes()).hexdigest() == expected, name
+              target.parent.mkdir(parents=True, exist_ok=True)
+              shutil.copyfile(source, target)
+              assert hashlib.sha256(target.read_bytes()).hexdigest() == expected, name
+          print("NIGHTSHIFT VERIFIED INPUTS", json.dumps(checks, sort_keys=True))
+          PYINPUT
       - uses: actions/cache@v4
         with:
           path: Godot_v4.6.3-stable_linux.x86_64
@@ -53,8 +103,30 @@ jobs:
         run: |
           set -eo pipefail
           mkdir -p .runtime
-          python3 tools/build_custom_test_world.py --source tests/fixtures/breakwater.world.json --output .runtime/breakwater.json
-          python3 -B -c "import sys;sys.path.insert(0,'tests');from published_map_fixture import active_paths;active_paths()"
           timeout 420s xvfb-run -a ./Godot_v4.6.3-stable_linux.x86_64 --audio-driver Dummy --path . --fixed-fps 30 --script res://tests/nightshift_capture.gd 2>&1 | tee /tmp/capture.log
           grep -q 'NIGHTSHIFT PASS' /tmp/capture.log
           ! grep -E 'SCRIPT ERROR:|SHADER ERROR:|^ERROR:|^FAIL ' /tmp/capture.log
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: nightshift-inputs-${{ matrix.build }}
+          path: /tmp/nightshift-inputs/checksums.json
+          retention-days: 1
+          if-no-files-found: error
+  verify-pair:
+    needs: compare
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: nightshift-inputs-*
+          path: inputs
+      - name: Require exact shared source, compiled archive, and capture script
+        run: |
+          python3 - <<'PYINPUT'
+          import json, pathlib
+          before = json.loads(pathlib.Path("inputs/nightshift-inputs-before/checksums.json").read_text())
+          after = json.loads(pathlib.Path("inputs/nightshift-inputs-after/checksums.json").read_text())
+          assert before == after, "Nightshift renderer inputs differ: do not compare captures"
+          print("NIGHTSHIFT PAIR: identical verified inputs")
+          PYINPUT

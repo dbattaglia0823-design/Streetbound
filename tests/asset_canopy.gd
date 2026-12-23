@@ -1,13 +1,14 @@
 extends SceneTree
-## Inspect the production Morrow Coast chunks without selecting or publishing a map.
+## Inspect deterministic procedural props through the real streamed renderer.
 const Art=preload("res://scripts/world/coast_art.gd")
+const Fixture=preload("res://tests/fixtures/art_review_fixture.gd")
 
 func _initialize()->void:
 	call_deferred("_run")
 
 func _run()->void:
-	var world:=MorrowCoast.new()
-	root.add_child(world)
+	var world:=Fixture.open_world(root)
+	if world==null:quit(1);return
 	var camera:=Camera2D.new()
 	root.add_child(camera)
 	camera.make_current()

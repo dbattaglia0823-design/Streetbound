@@ -1,0 +1,78 @@
+"""Optional real ENet loopback. Run ONLY on an imported disposable checkout
+whose active-world.json explicitly selects the immutable Haven Reach candidate.
+No production pointer changes, user saves, or full-chase success are implied.
+Usage: python tests/run_haven_robbery_smoke.py /absolute/path/to/Godot
+"""
+import hashlib
+import json
+import socket
+import subprocess
+import sys
+import time
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / "tools"))
+from gameplay_qa import profile_env, isolation_command  # noqa: E402
+
+
+def main():
+    if len(sys.argv) != 2:
+        raise SystemExit(__doc__)
+    engine = str(Path(sys.argv[1]).resolve(strict=True))
+    manifest = json.loads((ROOT / "worlds/active-world.json").read_text())
+    if manifest.get("id") != "haven-reach.world.json":
+        raise SystemExit("Use an isolated checkout with Haven Reach explicitly selected; active pointer was not changed.")
+    for key, expected in (("archive", "35a1aab2562aeb203f1e"), ("source", manifest.get("source_sha256", ""))):
+        path = (ROOT / manifest[key].removeprefix("res://")).resolve()
+        if not path.is_relative_to(ROOT) or not expected or not hashlib.sha256(path.read_bytes()).hexdigest().startswith(expected):
+            raise SystemExit("Candidate integrity mismatch.")
+    folder = ROOT / ".runtime" / f"haven-robbery-{time.time_ns()}"
+    folder.mkdir(parents=True)
+    invitation = str(folder / "invite.txt")
+    with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as sock:
+        sock.bind(("127.0.0.1", 0))
+        port = str(sock.getsockname()[1])
+    processes = {}
+    logs = {}
+    try:
+        for role in ("host", "guest"):
+            profile = folder / f"{role}-home"
+            profile.mkdir()
+            env = profile_env(profile)
+            preflight = subprocess.run(isolation_command(engine, folder), cwd=ROOT, env=env, capture_output=True, text=True, timeout=30)
+            if preflight.returncode or "QA PROFILE: PASS" not in preflight.stdout:
+                raise RuntimeError(f"Profile isolation failed: {role}: {preflight.stdout} {preflight.stderr}")
+            logs[role] = (folder / f"{role}.log").open("w")
+            processes[role] = subprocess.Popen(
+                [engine, "--headless", "--path", str(ROOT), "--script", "res://tests/haven_robbery_world_probe.gd", "--", role, invitation, port],
+                cwd=ROOT, env=env, stdout=logs[role], stderr=subprocess.STDOUT,
+            )
+            if role == "host":
+                deadline = time.monotonic() + 30
+                while not Path(invitation).exists() and time.monotonic() < deadline and processes[role].poll() is None:
+                    time.sleep(.1)
+                if not Path(invitation).exists():
+                    raise RuntimeError("Host did not produce invitation.")
+        deadline = time.monotonic() + 160
+        for process in processes.values():
+            process.wait(timeout=max(1, deadline - time.monotonic()))
+    finally:
+        for process in processes.values():
+            if process.poll() is None:
+                process.kill()
+                process.wait()
+        for log in logs.values():
+            log.close()
+    passed = True
+    for role, process in processes.items():
+        output = (folder / f"{role}.log").read_text()
+        success = process.returncode == 0 and "HAVEN ROBBERY: PASS" in output and "SCRIPT ERROR:" not in output
+        print(f"{role}: {'PASS' if success else 'FAIL'}")
+        passed = passed and success
+    print("Logs:", folder)
+    return 0 if passed else 1
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

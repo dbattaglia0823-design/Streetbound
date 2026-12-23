@@ -70,3 +70,5 @@ godot --path . --rendering-method gl_compatibility --audio-driver Dummy --window
 ```
 
 These tests exercise the real game runtime and directed routing. They do not claim a complete manual race campaign or target hardware frame-rate benchmark. Separate loopback ENet tests verify the candidate's authored co-op robbery contact, guest first-arrival minigame ownership and host replay; completion, getaway and payouts on the candidate were not exercised. The candidate uses the same immutable world identity and SHA-256 matching rules as the current production map.
+
+For the optional authored co-op smoke test, use a separate disposable checkout with Haven Reach already explicitly activated, import its resources with Godot, and run `python3 -B tests/run_haven_robbery_smoke.py /absolute/path/to/Godot`. The harness refuses other active maps, checks candidate integrity and preflights separate temporary profiles. It tests private loopback lobby admission, authored target reservation, guest first-arrival and real minigame actions; arrival is staged and cancellation awards nothing. Do not use a user's active gameplay checkout.

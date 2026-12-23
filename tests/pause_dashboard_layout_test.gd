@@ -179,15 +179,29 @@ func _run() -> void:
 		str(dash.car_rows[0].entry.id)=="test-future-catalog-car" and
 		(dash.car_rows[0].row as Button).disabled)
 	catalog.erase(new_car)
+	# Testing Map intentionally has no authored dealers. Test a genuine
+	# placed shop in the disposable running world and retain missing-site
+	# coverage above, without altering the immutable published source.
+	var sites: Array[Dictionary]=preload("res://tests/fixtures/placed_dealers.gd").place_two(game.ground,game.dealership_world)
+	check("purpose_built_dealership_fixture_placed",sites.size()==2)
 	dash.show_section("cars")
-	var selected: Dictionary=dash.car_rows[0].entry
+	var row: Dictionary={}
+	for candidate in dash.car_rows:
+		if not game.dealership_world.get_site(str(candidate.entry.dealership_id)).is_empty():
+			row=candidate
+			break
+	if row.is_empty():
+		check("catalog_contains_car_with_placed_dealer",false)
+		quit(1)
+		return
+	var selected: Dictionary=row.entry
 	var dealer: Dictionary=game.dealership_world.get_site(str(selected.dealership_id))
 	check("each_car_row_shows_live_price_and_actual_dealer",
 		dealer.size()>0 and
-		(dash.car_rows[0].row as Button).get_node("CarPrice").text==
+		(row.row as Button).get_node("CarPrice").text==
 			"$"+dash._money(int(selected.price_usd)) and
-		(dash.car_rows[0].row as Button).get_node("CarDealer").text==str(dealer.name))
-	(dash.car_rows[0].row as Button).pressed.emit()
+		(row.row as Button).get_node("CarDealer").text==str(dealer.name))
+	(row.row as Button).pressed.emit()
 	var car_destination: Vector2=Vector2(
 		float(dealer.parking_m[0]),float(dealer.parking_m[1]))
 	check("select_car_sets_road_routed_waypoint_to_its_real_dealership",

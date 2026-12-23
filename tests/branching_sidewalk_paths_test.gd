@@ -19,30 +19,30 @@ func _at(item: Dictionary, index: int) -> Vector2:
 
 func _run() -> void:
 	var session=Session.new()
-	check("source_is_valid_before_edit",session.load_source())
+	check("source_is_valid_before_edit",session.load_source("res://tests/fixtures/editor-geometry.world.json"))
 	if session.doc.is_empty():
 		quit(1)
 		return
 	var previous_count: int=session.doc.props.size()
 	var trunk_id: String=session.add_sidewalk([
-		Vector2(3100,3050),Vector2(3200,3050)],3.0)
+		Vector2(300,250),Vector2(400,250)],3.0)
 	check("sidewalk_trunk_created",not trunk_id.is_empty() and
 		session.doc.props.size()==previous_count+1)
 	var branch_id: String=session.add_sidewalk([
-		Vector2(3153,3052),Vector2(3153,3120)],2.5)
+		Vector2(353,252),Vector2(353,320)],2.5)
 	var trunk: Dictionary=session.prop_at_id(trunk_id)
 	var branch: Dictionary=session.prop_at_id(branch_id)
 	var corner: Vector2=_at(branch,0)
 	check("new_branch_snaps_to_middle_of_trunk",
 		Paths.world_points(trunk).any(func(p: Vector2)->bool:
 			return p.distance_to(corner)<.01) and
-		absf(corner.y-3050)<.01 and
-		corner.x >= 3150 and corner.x <= 3156)
+		absf(corner.y-250)<.01 and
+		corner.x >= 350 and corner.x <= 356)
 	check("T_junction_preserves_independent_editable_paths",
 		session.doc.props.size()==previous_count+2 and
 		trunk.sidewalkPoints.size()==3 and branch.sidewalkPoints.size()==2)
 	var third_id: String=session.add_sidewalk([
-		Vector2(3148,3053),Vector2(3075,3120)],2.0)
+		Vector2(348,253),Vector2(275,320)],2.0)
 	var third: Dictionary=session.prop_at_id(third_id)
 	check("Y_branch_joins_shared_trunk_without_erasing_other_branch",
 		session.doc.props.size()==previous_count+3 and
@@ -89,15 +89,15 @@ func _run() -> void:
 	session.undo()
 	# A walk crossing another with neither tip touching should form an X.
 	var crossing_parent: String=session.add_sidewalk([
-		Vector2(3500,3250),Vector2(3600,3250)],3.0)
+		Vector2(700,450),Vector2(800,450)],3.0)
 	var crossing_child: String=session.add_sidewalk([
-		Vector2(3550,3200),Vector2(3550,3300)],2.5)
+		Vector2(750,400),Vector2(750,500)],2.5)
 	var parent_path: Array[Vector2]=Paths.world_points(session.prop_at_id(crossing_parent))
 	var child_path: Array[Vector2]=Paths.world_points(session.prop_at_id(crossing_child))
 	check("X_crossing_has_explicit_shared_vertex",
 		parent_path.size()==3 and child_path.size()==3 and
-		parent_path[1].distance_to(Vector2(3550,3250))<.01 and
-		child_path[1].distance_to(Vector2(3550,3250))<.01)
+		parent_path[1].distance_to(Vector2(750,450))<.01 and
+		child_path[1].distance_to(Vector2(750,450))<.01)
 	check("crossings_are_not_traffic_roads",
 		session.doc.roads.size()==session.initial.roads.size())
 	check("sidewalk_edited_world_remains_valid",session._valid_source(session.doc))

@@ -100,9 +100,17 @@ func run() -> void:
 			# Sample a real road point near the car but outside its artwork and
 			# HUD. In the broken scene every sample is grass instead of asphalt.
 			var asphalt := 0
-			for dy in [-12.0,-8.0,8.0,12.0]:
-				for dx in [-12.0,-8.0,8.0,12.0]:
-					var sample_m := point+Vector2(dx,dy)
+			# Sample inside the actual lane, not only beyond an 8 m
+			# rectangular exclusion: the narrowest authored road here is
+			# 14 m wide, so the old grid missed its pavement entirely.
+			var road: Dictionary=world.data.roads[int(str(name).trim_prefix("road_"))]
+			var line: Array=road.points
+			var middle: int=line.size()/2
+			var tangent: Vector2=(Vector2(line[middle+1][0],line[middle+1][1])-Vector2(line[middle-1][0],line[middle-1][1])).normalized()
+			var lane_offset: float=float(road.width)*.25
+			for along in [-20.0,-16.0,-12.0,-8.0,8.0,12.0,16.0,20.0]:
+				for across in [-lane_offset,0.0,lane_offset]:
+					var sample_m: Vector2 = point+tangent*float(along)+tangent.orthogonal()*float(across)
 					if str(world.surface_at(sample_m*20).name)!="ASPHALT": continue
 					var pixel: Vector2 = root.canvas_transform*(sample_m*20)
 					pixel*=Vector2(shot.get_width(),shot.get_height())/Vector2(1440,900)

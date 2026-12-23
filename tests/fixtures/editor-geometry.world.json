@@ -1,0 +1,17 @@
+{
+  "format": "gdt.racing-world",
+  "version": 2,
+  "customMap": true,
+  "name": "Editor geometry fixture",
+  "world": {
+    "width": 1200,
+    "height": 900,
+    "seed": 1847,
+    "base": "grass"
+  },
+  "roads": [],
+  "regions": [],
+  "props": [],
+  "markers": [],
+  "assets": []
+}

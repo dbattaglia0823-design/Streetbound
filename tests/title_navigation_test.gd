@@ -168,10 +168,22 @@ func _run() -> void:
 		check("camera_tiles_render_real_art_without_gameplay_collision",
 			standalone.map_tiles.tiles.size() > 0 and collision_free)
 		editor._fit_map()
+		# A compact authored map can safely fit entirely inside the 64-tile
+		# detail budget. On a larger extent the same title flow must still
+		# switch globally to the overview, never a detail island.
+		check("full_map_zoom_stays_within_tile_budget",
+			standalone.map_tiles.tiles.size()<=64 and
+			standalone.map_tiles.detailed==(standalone.map_tiles.total_visible>0 and standalone.map_tiles.total_visible<=64))
+		var old_extent: Array=standalone.ground.data.size
+		standalone.ground.data.size=[6400,4800]
+		editor._fit_map()
 		check("full_map_zoom_uses_whole_viewport_overview_without_detail_island",
+			standalone.map_tiles.total_visible>64 and
 			not standalone.map_tiles.detailed and
 			standalone.map_tiles.tiles.is_empty() and
 			editor.overview_sprite.visible)
+		standalone.ground.data.size=old_extent
+		editor._fit_map()
 		editor.close_editor()
 		for frame in 3:
 			await process_frame

@@ -89,9 +89,18 @@ func run() -> void:
 	for item in [world,camera,car,police,sky]:item.queue_free()
 	await process_frame
 	await process_frame
-	# Select the same dense architectural block in both Morrow revisions.
+	# Select the same dense architectural block in the frozen published input.
+	var selected:Dictionary=preload("res://scripts/world/world_publication.gd").current()
+	if not selected.get("published",false):
+		push_error("Nightshift requires the frozen published archive")
+		quit(1)
+		return
 	var district:=MorrowCoast.new()
+	district.archive_override_path=str(selected.archive)
 	root.add_child(district)
+	if not validate_world(district,selected):
+		quit(1)
+		return
 	var counts:Dictionary={}
 	var hotspot:=Vector2i.ZERO
 	var peak:=0
@@ -124,6 +133,9 @@ func run() -> void:
 	root.add_child(game)
 	current_scene=game
 	for frame in 30:await process_frame
+	if not validate_world(game.ground,selected):
+		quit(1)
+		return
 	await capture("city")
 	game.pause_menu.pause_game()
 	game.pause_menu._show_page("garage")
@@ -135,6 +147,17 @@ func run() -> void:
 	await process_frame
 	print("NIGHTSHIFT PASS")
 	quit()
+
+func validate_world(world:Node,selected:Dictionary) -> bool:
+	if not is_instance_valid(world) or not world.initialization_complete or not world.data.get("editor_published_world",false) or str(world.data.get("editor_world_id",""))!=str(selected.id) or str(world.archive_override_path)!=str(selected.archive):
+		push_error("Nightshift loaded a different world from the frozen published input")
+		return false
+	var archive:Variant=JSON.parse_string(FileAccess.get_file_as_string(str(selected.archive)))
+	if not archive is Dictionary or str(world.data.get("editor_source_sha256",""))!=str(archive.get("editor_source_sha256","")):
+		push_error("Nightshift runtime source identity differs from frozen archive")
+		return false
+	print("NIGHTSHIFT PUBLISHED WORLD ",selected.id," sha=",FileAccess.get_sha256(str(selected.archive)))
+	return true
 
 func capture(label:String) -> void:
 	await RenderingServer.frame_post_draw

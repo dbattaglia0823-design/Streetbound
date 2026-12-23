@@ -1,6 +1,6 @@
 extends SceneTree
-## Read an immutable published archive through the production loader, without saving.
-const Publication = preload("res://scripts/world/world_publication.gd")
+## Stream the purpose-built art review yard without touching a published archive.
+const Fixture = preload("res://tests/fixtures/art_review_fixture.gd")
 const Skyline = preload("res://scripts/visual/skyline_assets.gd")
 const Fit = preload("res://scripts/dev/building_selection_footprint.gd")
 const Art = preload("res://scripts/world/coast_art.gd")
@@ -9,10 +9,8 @@ func _initialize()->void:
 	call_deferred("_run")
 
 func _run()->void:
-	var world:=MorrowCoast.new()
-	var selected:=Publication.current()
-	if selected.published:world.archive_override_path=str(selected.archive)
-	root.add_child(world)
+	var world:=Fixture.open_world(root)
+	if world==null:quit(1);return
 	var camera:=Camera2D.new()
 	root.add_child(camera)
 	camera.make_current()
@@ -52,7 +50,7 @@ func _run()->void:
 		for offset in range(0,payload.length(),4096):
 			print("NATURE ",key," ",payload.substr(offset,4096))
 		seen[key]=true
-	var ok:=world.failed_chunks.is_empty()
+	var ok:=world.failed_chunks.is_empty() and seen.size()==13
 	world.queue_free()
 	await process_frame
 	if ok:print("YARD PASS ",seen.keys())

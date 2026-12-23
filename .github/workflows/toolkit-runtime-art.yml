@@ -5,6 +5,8 @@ on:
     paths:
       - 'scripts/world/coast_art.gd'
       - 'tests/toolkit_runtime_art_test.gd'
+      - 'tests/build_art_review_fixture.py'
+      - 'tests/fixtures/art_review_fixture.gd'
       - '.github/workflows/toolkit-runtime-art.yml'
   pull_request:
     paths:
@@ -18,6 +20,8 @@ on:
       - 'scripts/visual/driving_exhaust.gd'
       - 'scripts/visual/toolkit_particle_art.gd'
       - 'tests/toolkit_runtime_art_test.gd'
+      - 'tests/build_art_review_fixture.py'
+      - 'tests/fixtures/art_review_fixture.gd'
       - '.github/workflows/toolkit-runtime-art.yml'
   workflow_dispatch:
 permissions:
@@ -66,7 +70,9 @@ jobs:
           mkdir -p "$RUNNER_TEMP/art-review"
           ./Godot_v4.6.3-stable_linux.x86_64 --headless --path . --editor --import --quit 2>&1 | tee "$RUNNER_TEMP/art-review/import.log"
           ! grep -E 'SCRIPT ERROR:|ERROR: Failed to load script|Parse Error:' "$RUNNER_TEMP/art-review/import.log"
-      - name: Compare real published-map frames
+      - name: Bake deterministic art review fixture
+        run: python3 -B tests/build_art_review_fixture.py
+      - name: Compare real streamed generated-art fixture frames
         env:
           LIBGL_ALWAYS_SOFTWARE: '1'
           TOOLKIT_ART_OUTPUT: ${{ runner.temp }}/art-review

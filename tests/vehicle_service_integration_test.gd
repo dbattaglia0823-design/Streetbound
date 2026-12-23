@@ -29,6 +29,7 @@ func run() -> void:
 	await physics_frame
 	var inventory = Ownership.new(false)
 	var marker_node = Markers.new()
+	marker_node.world_id = "service-fixture"
 	var station: Dictionary = {"type":"fuel","name":"Service Test","x":0.0,"y":0.0,
 		"properties":{"radius_m":12.0}}
 	marker_node.markers.append(station)

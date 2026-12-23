@@ -3,7 +3,7 @@ extends SceneTree
 const Traffic=preload("res://scripts/world/traffic_car.gd")
 const Catalog=preload("res://scripts/vehicle/player_vehicle_catalog.gd")
 const Skyline=preload("res://scripts/visual/skyline_assets.gd")
-const Publication=preload("res://scripts/world/world_publication.gd")
+const Fixture=preload("res://tests/fixtures/art_review_fixture.gd")
 const Finish=preload("res://scripts/visual/motor_finish.gd")
 const ROSTER=["traffic-00","traffic-01","traffic-03","traffic-04","traffic-05","acura-integra","chevrolet-corvette-c8","subaru-brz","subaru-baja","audi-sport-quattro-s1","traffic-02","traffic-06","traffic-08","traffic-09","traffic-07","subaru-wrx-sti-2013","subaru-wrx-sti-2015","acura-integra-type-r","acura-tlx","police-crown-vic","police-explorer"]
 
@@ -13,15 +13,9 @@ func _initialize()->void:
 func _run()->void:
 	var original:bool=not Skyline.preview_enabled()
 	var study:bool="--study" in OS.get_cmdline_user_args()
-	var world:=MorrowCoast.new()
-	var selected:=Publication.current()
-	if selected.published:world.archive_override_path=str(selected.archive)
-	root.add_child(world)
-	var center:=Vector2(1287.89,729.714)*20.0
-	for item in world.data.props:
-		if item.get("kind","")=="parked_car":
-			center=Vector2(item.p[0],item.p[1])*20.0+Vector2(0,155)
-			break
+	var world:=Fixture.open_world(root)
+	if world==null:quit(1);return
+	var center:=Fixture.FLEET_CENTER_M*20.0
 	var camera:=Camera2D.new()
 	root.add_child(camera)
 	camera.position=center
