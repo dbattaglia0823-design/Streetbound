@@ -102,7 +102,7 @@ func setup_navigation(target: VehicleController2D, guide: RefCounted) -> void:
 		for point in points:
 			world_route.append(point * PPM)
 	setup(target, world_route)
-	navigation = guide
+	navigation = guide.call("driver_copy") if guide!=null and guide.has_method("driver_copy") else guide
 	loop_route = bool(guide.get("closed")) if guide!=null else false
 
 

@@ -244,7 +244,9 @@ func _run() -> void:
 	driver.set_physics_process(false)
 	check("traffic_never_replaced_by_noncollidable_ghosts",opponent.collision_mask==3 and opponent.collision_layer==1)
 	check("rival_is_equipped_with_same_car_as_player",opponent.config!=player.config and is_equal_approx(opponent.config.mass_kg,player.config.mass_kg) and is_equal_approx(opponent.config.engine_torque_nm,player.config.engine_torque_nm))
-	check("rival_has_predictive_traffic_planner",driver.get("traffic_planner")!=null and driver.get("navigation")==race.navigation)
+	check("rival_has_predictive_traffic_planner",driver.get("traffic_planner")!=null and
+		driver.get("navigation")!=race.navigation and driver.navigation.points_m==race.navigation.points_m and
+		driver.traffic_planner.navigation==driver.navigation)
 	# Spawn civilian traffic near the real city network rather than a track
 	# with traffic intentionally disabled.
 	var previous_position: Vector2=player.global_position

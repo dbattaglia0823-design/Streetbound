@@ -3,6 +3,8 @@ extends RefCounted
 ## envelope. The racing line never changes vehicle physics or applies brakes.
 const SAMPLE_M := 6.0
 const MAX_GUIDE_SPEED_MPS := 95.0
+const Weather=preload("res://scripts/world/weather_conditions.gd")
+const MATERIAL_REFRESH_TICKS := 120
 var points_m := PackedVector2Array()
 var stations_m := PackedFloat64Array()
 var curve_speed_mps := PackedFloat64Array()
@@ -14,11 +16,25 @@ var _last_brake := -1.0
 var _decel_mps2 := 4.0
 var _visual_cache: Dictionary={}
 var _visual_surface_id: int=-1
+# Only a verified all-ground directed course may sample XY surface
+# material. Elevated/multi-layer courses retain the live contact envelope.
+var _ground_provider: Node
+var _material_names := PackedStringArray()
+var _base_grips := PackedFloat64Array()
+var _material_rain := PackedFloat64Array()
+var _material_key: Array = []
+var _last_weather_frame: int = -1
 
 
 func setup(raw: PackedVector2Array, loop := false) -> void:
 	_visual_cache.clear()
 	_visual_surface_id=-1
+	_ground_provider=null
+	_material_names.clear()
+	_base_grips.clear()
+	_material_rain.clear()
+	_material_key.clear()
+	_last_weather_frame=-1
 	points_m.clear()
 	stations_m.clear()
 	curve_speed_mps.clear()
@@ -59,20 +75,98 @@ func _index_point(index: int) -> Vector2:
 	return points_m[clampi(index, 0, n - 1)]
 
 
+## The route owner explicitly verifies that every directed segment is
+## ground-level before enabling surface lookahead. Cache immutable material
+## samples once; weather is refreshed at a bounded deterministic tick rate.
+func set_ground_surface_provider(provider: Node) -> void:
+	_ground_provider=null
+	_material_names.clear()
+	_base_grips.clear()
+	_material_rain.clear()
+	_material_key.clear()
+	_last_weather_frame=-1
+	_last_grip=-1.0
+	_last_brake=-1.0
+	if not is_instance_valid(provider) or not provider.has_method("surface_at"):return
+	for point in points_m:
+		var contact: Dictionary=provider.call("surface_at",point*20.0)
+		var name:=str(contact.get("name",""))
+		var value:float=float(contact.get("grip",0))
+		if name.is_empty() or not is_finite(value) or value<=0 or value>1.0:
+			_material_names.clear()
+			_base_grips.clear()
+			return
+		_material_names.append(name)
+		_base_grips.append(value)
+	_ground_provider=provider
+
+
+## AI and player guidance must never overwrite one another's mutable speed
+## envelope. Geometry and immutable material samples are copied once; each driver
+## caches its own tire/brake envelope and cannot invalidate another guide.
+func driver_copy() -> RefCounted:
+	var copy:RefCounted=get_script().new()
+	copy.points_m=points_m.duplicate()
+	copy.stations_m=stations_m.duplicate()
+	copy.closed=closed
+	copy.length_m=length_m
+	copy._ground_provider=_ground_provider
+	copy._material_names=_material_names.duplicate()
+	copy._base_grips=_base_grips.duplicate()
+	return copy
+
+
+func _surface_envelope_ready(vehicle: VehicleController2D) -> bool:
+	return is_instance_valid(_ground_provider) and vehicle.surface_provider==_ground_provider and _material_names.size()==points_m.size() and _base_grips.size()==points_m.size()
+
+
+func _refresh_material_rain() -> bool:
+	var tick:int=Engine.get_physics_frames()
+	if _last_weather_frame>=0 and tick-_last_weather_frame<MATERIAL_REFRESH_TICKS and _material_rain.size()==points_m.size():return false
+	_last_weather_frame=tick
+	var changed:=_material_rain.size()!=points_m.size()
+	var next:=PackedFloat64Array()
+	for i in points_m.size():
+		var rain:=Weather.rain_at(_ground_provider,points_m[i]*20.0)
+		if not changed and absf(rain-_material_rain[i])>.01:changed=true
+		next.append(rain)
+	# Preserve cumulative sub-threshold rain changes until they are meaningful.
+	if changed:_material_rain=next
+	return changed
+
+
 func update_envelope(vehicle: VehicleController2D) -> void:
 	if not is_instance_valid(vehicle) or points_m.size() < 2:
 		return
 	var grip := maxf(0.12, vehicle.config.tire_grip * vehicle.surface_grip)
 	var service := maxf(0.2, vehicle.config.brake_force_n * (1.0 + clampf(vehicle.config.tire_braking_bonus,0,.08)) / maxf(vehicle.effective_mass_kg(), 1.0))
 	var decel := maxf(0.8, minf(service, grip * 9.81) * 0.76)
-	if absf(grip - _last_grip) < 0.01 and absf(decel - _last_brake) < 0.05:
+	var predictive:=_surface_envelope_ready(vehicle)
+	var predicted_key:Array=[]
+	if predictive:
+		predicted_key=[vehicle.config.tire_grip,service,vehicle.config.paved_contact,vehicle.config.gravel_contact,vehicle.config.dirt_contact,vehicle.config.sand_contact]
+		var weather_changed:=_refresh_material_rain()
+		# Current live grip still determines the HUD's immediate stopping
+		# distance. It no longer invalidates every future route sample.
+		_decel_mps2=decel
+		if predicted_key==_material_key and not weather_changed and target_speed_mps.size()==points_m.size():return
+	elif _material_key.is_empty() and absf(grip - _last_grip) < 0.01 and absf(decel - _last_brake) < 0.05:
 		return
+	_material_key=predicted_key
 	_last_grip = grip
 	_last_brake = decel
 	_decel_mps2 = decel
 	curve_speed_mps.clear()
 	target_speed_mps.clear()
+	var brake_samples:=PackedFloat64Array()
 	for i in points_m.size():
+		var sample_grip:=grip
+		var sample_decel:=decel
+		if predictive:
+			var kind:String=_material_names[i]
+			sample_grip=maxf(.12,vehicle.config.tire_grip*vehicle.config.effective_surface_grip(kind,_base_grips[i])*Weather.grip_multiplier(kind,_material_rain[i]))
+			sample_decel=maxf(.8,minf(service,sample_grip*9.81)*.76)
+		brake_samples.append(sample_decel)
 		var p0 := _index_point(i - 3)
 		var p1 := _index_point(i)
 		var p2 := _index_point(i + 3)
@@ -82,16 +176,17 @@ func update_envelope(vehicle: VehicleController2D) -> void:
 		var allowed := MAX_GUIDE_SPEED_MPS
 		if left.length() > 0.5 and right.length() > 0.5 and cross > 0.01:
 			var radius := left.length() * right.length() * p2.distance_to(p0) / (2.0 * cross)
-			allowed = minf(MAX_GUIDE_SPEED_MPS, sqrt(grip * 9.81 * maxf(radius, 1.0) * 0.78))
+			allowed = minf(MAX_GUIDE_SPEED_MPS, sqrt(sample_grip * 9.81 * maxf(radius, 1.0) * 0.78))
 		curve_speed_mps.append(allowed)
 		target_speed_mps.append(allowed)
-	# Back-propagate realistic stopping distance through every corner. A
-	# second pass around closed routes carries last-corner braking to start.
+	# Back-propagate braking through the actual material of each segment.
+	# Taking the weaker of adjacent samples is conservative at a seam.
 	for pass_index in range(2 if closed else 1):
 		for i in range(points_m.size() - 2, -1, -1):
 			var distance := maxf(0.0, stations_m[i + 1] - stations_m[i])
+			var segment_brake:=minf(brake_samples[i],brake_samples[i+1])
 			var reachable := sqrt(target_speed_mps[i + 1] * target_speed_mps[i + 1] +
-				2.0 * _decel_mps2 * distance)
+				2.0 * segment_brake * distance)
 			target_speed_mps[i] = minf(curve_speed_mps[i], reachable)
 		if closed and points_m.size() > 2:
 			target_speed_mps[points_m.size() - 1] = target_speed_mps[0]

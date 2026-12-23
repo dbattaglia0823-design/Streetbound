@@ -132,6 +132,8 @@ func _run() -> void:
 		authored.network=graph
 		root.add_child(authored)
 		authored.set_physics_process(false)
+		check("elevated_course_never_samples_unrelated_xy_ground_"+str(def.mode),
+			authored._prepare_guidance() and authored.navigation._ground_provider==null)
 		var nav:=Nav.new()
 		nav.setup(authored.preview_course(),def.mode=="circuit")
 		var event:=Race.authored_event_spec(def,nav,world)

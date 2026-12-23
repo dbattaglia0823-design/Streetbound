@@ -57,6 +57,11 @@ func _run() -> void:
 	driver.set_physics_process(false)
 	check("rival_is_externally_driven_with_world_surface",
 		rival.external_input and rival.surface_provider == main.ground)
+	check("real_ground_course_samples_its_authored_dirt_surface",
+		race.navigation._ground_provider==main.ground and race.navigation._material_names.has("DIRT"))
+	check("real_rival_owns_independent_speed_envelope",
+		driver.navigation!=race.navigation and driver.navigation._ground_provider==main.ground and
+		driver.navigation._material_names==race.navigation._material_names)
 	check("rival_has_independent_identical_vehicle_specs",
 		rival.config != player.config and
 		is_equal_approx(rival.config.engine_torque_nm,player.config.engine_torque_nm) and

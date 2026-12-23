@@ -308,22 +308,34 @@ func _finish_message() -> String:
 var _preview_route_cache:=PackedVector2Array()
 var _preview_route_resolved:=false
 
-func _course_route() -> PackedVector2Array:
+# Private material-preview flag only for the just-resolved route. No
+# geometry, event gates, timing, reward or enrollment behavior is changed.
+var _course_is_ground_only:=false
+
+func _course_route(for_active_guidance:bool=false) -> PackedVector2Array:
+	if for_active_guidance:_course_is_ground_only=false
 	if network==null:
 		if definition.points.any(func(p: Dictionary)->bool:return ObjectiveLayer.point_layer(p)!=0):
 			return PackedVector2Array()
 		return checkpoints.duplicate()
 	var planner=Planner.new();planner.setup(network,world.data)
 	var route:=PackedVector2Array()
+	var verified_ground: bool=definition.points.all(func(p:Dictionary):return ObjectiveLayer.point_layer(p)==0)
 	var count:=checkpoints.size() if definition.mode=="circuit" else checkpoints.size()-1
 	for i in count:
 		var a:=checkpoints[i];var b:=checkpoints[(i+1)%checkpoints.size()]
 		var planned: Dictionary=planner.plan(a,b,(b-a).normalized(),"","",_gate_layer(i),_gate_layer((i+1)%checkpoints.size()))
 		if planned.is_empty() and (_gate_layer(i)!=0 or _gate_layer((i+1)%checkpoints.size())!=0):
 			return PackedVector2Array()
+		if planned.is_empty():verified_ground=false
+		for edge_id in planned.get("edges",[]):
+			var edge:Dictionary=network.edges[int(edge_id)]
+			if bool(edge.get("grade_road",false)) or bool(edge.get("stunt_jump",false)) or absf(float(edge.get("start_height_m",0)))>.01 or absf(float(edge.get("end_height_m",0)))>.01:
+				verified_ground=false
 		var part: PackedVector2Array=planned.get("points_m",PackedVector2Array([a,b]))
 		for p in part:
 			if route.is_empty() or route[-1].distance_to(p)>.1:route.append(p)
+	if for_active_guidance:_course_is_ground_only=verified_ground and route.size()>=2
 	return route
 
 func preview_course() -> PackedVector2Array:
@@ -336,9 +348,10 @@ func preview_course() -> PackedVector2Array:
 	return _preview_route_cache.duplicate()
 
 func _prepare_guidance() -> bool:
-	var route:=_course_route()
+	var route:=_course_route(true)
 	if route.size()<2:return false
 	navigation.setup(route,definition.mode=="circuit")
+	if _course_is_ground_only:navigation.set_ground_surface_provider(world)
 	return true
 
 func quit_race() -> bool:

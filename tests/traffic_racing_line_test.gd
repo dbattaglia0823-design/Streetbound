@@ -123,9 +123,10 @@ func _run() -> void:
 	var nav=preload("res://scripts/world/race_navigation.gd").new()
 	nav.setup(street_points,false)
 	driver.setup_navigation(player,nav)
-	check("racing_AI_can_use_exact_same_waypoints_as_map",
-		driver.navigation == nav and
-		driver.route.size() == street_points.size())
+	var exact_geometry:bool=driver.navigation!=nav and driver.navigation.points_m==nav.points_m and driver.route.size()==nav.points_m.size()
+	for i in driver.route.size():
+		exact_geometry=exact_geometry and driver.route[i].is_equal_approx(nav.points_m[i]*20.0)
+	check("racing_AI_can_use_exact_same_waypoints_as_map",exact_geometry)
 	# A figure-eight racing route crosses itself at the same world position.
 	# Projection should stay on the car's current route leg, not snap back
 	# to an earlier station simply because that one was scanned first.
