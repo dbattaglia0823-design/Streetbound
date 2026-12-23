@@ -59,13 +59,14 @@ const REWARD_LIMITS := {"cash": 10000, "player_xp": 1500,
 	"car_xp": 1200, "underground_rep": 30}
 const MAX_DURATION := 900
 ## Game-owned campaign presets. Legacy authored offers retain their old caps.
-## Standard payouts remain the original phase-one balance.
+## Lower tiers retain their former rewards. High-risk top-tier cash remains
+## premium, with a gentler ceiling relative to repeatable road events.
 const ROBBERY_TIERS := {
 	"convenience": {"title":"Convenience Store Robbery","difficulty":"rookie","cash":2500,"player_xp":450,"car_xp":300,"underground_rep":8,"required_rep":5,"wanted":1,"seconds":300,"hold":7},
 	"pawn": {"title":"Pawn Shop Robbery","difficulty":"amateur","cash":8500,"player_xp":650,"car_xp":450,"underground_rep":12,"required_rep":25,"wanted":2,"seconds":360,"hold":9},
 	"jewelry": {"title":"Jewelry Store Heist","difficulty":"pro","cash":25000,"player_xp":900,"car_xp":650,"underground_rep":18,"required_rep":60,"wanted":3,"seconds":420,"hold":12},
-	"warehouse": {"title":"Warehouse Heist","difficulty":"elite","cash":60000,"player_xp":1200,"car_xp":900,"underground_rep":24,"required_rep":120,"wanted":4,"seconds":480,"hold":16},
-	"bank": {"title":"Bank Heist","difficulty":"elite","cash":175000,"player_xp":1500,"car_xp":1200,"underground_rep":30,"required_rep":250,"wanted":5,"seconds":600,"hold":20}
+	"warehouse": {"title":"Warehouse Heist","difficulty":"elite","cash":52000,"player_xp":1200,"car_xp":900,"underground_rep":24,"required_rep":120,"wanted":4,"seconds":480,"hold":16},
+	"bank": {"title":"Bank Heist","difficulty":"elite","cash":120000,"player_xp":1500,"car_xp":1200,"underground_rep":30,"required_rep":250,"wanted":5,"seconds":600,"hold":20}
 }
 const ROBBERY_ORDER := ["convenience","pawn","jewelry","warehouse","bank"]
 const RACE_REPUTATION := 5

@@ -124,7 +124,7 @@ func first_activity(group:String,key:String,tier:int) -> bool:
 	var previous:=player_xp
 	workshop[group][key]=tier
 	balance+=cash
-	player_xp=mini(Progression.player_threshold(Progression.MAX_PLAYER_LEVEL),player_xp+120*tier)
+	player_xp=mini(Progression.PLAYER_XP_STORAGE_CAP,player_xp+120*tier)
 	if not save():
 		player_xp=previous
 		balance-=cash
@@ -193,13 +193,13 @@ func _init(enable_persistence: bool = true) -> void:
 			active_id = str(owned.keys()[0])
 		# Version 1 saves lack progression; all existing purchases are kept.
 		player_xp = clampi(int(file.get_value("progression","player_xp",0)),
-			0,Progression.player_threshold(Progression.MAX_PLAYER_LEVEL))
+			0,Progression.PLAYER_XP_STORAGE_CAP)
 		var loaded_car_xp: Variant = file.get_value("progression","car_xp",{})
 		if loaded_car_xp is Dictionary:
 			for key in loaded_car_xp:
 				if owns(str(key)):
 					car_xp[str(key)] = clampi(int(loaded_car_xp[key]),0,
-						Progression.car_threshold(Progression.MAX_CAR_LEVEL))
+						Progression.CAR_XP_STORAGE_CAP)
 		best_quarter_mile = maxf(0.0,float(file.get_value(
 			"progression","best_quarter_mile",0.0)))
 		for token in file.get_value("progression","claimed_races",[]):
@@ -276,12 +276,12 @@ func enter_developer_mode(online: bool = false) -> bool:
 	persist_enabled=false
 	developer_mode=true
 	balance=maxi(balance,DEVELOPER_CASH)
-	player_xp=Progression.player_threshold(Progression.MAX_PLAYER_LEVEL)
+	player_xp=Progression.PLAYER_XP_STORAGE_CAP
 	underground_reputation=100000
 	for entry in Catalog.all():
 		var id:=str(entry.id)
 		owned[id]=true
-		car_xp[id]=Progression.car_threshold(Progression.MAX_CAR_LEVEL)
+		car_xp[id]=Progression.CAR_XP_STORAGE_CAP
 	# Use actual inventory objects (not a UI-only unlock). Supply spare copies
 	# even when the normal career already has a part installed on another car.
 	var templates: Array=Parts.all().keys()+Parts.BLACK_MARKET.keys()
@@ -1076,9 +1076,9 @@ func record_completed_race(race_id: String, elapsed_seconds: float) -> Dictionar
 	var prior_claims: Array[String] = _claimed_races.duplicate()
 	var rewards: Dictionary = Progression.race_rewards(elapsed_seconds)
 	if balance>MAX_FUNDS-int(rewards.cash):return {"result":"balance_overflow"}
-	player_xp = mini(Progression.player_threshold(Progression.MAX_PLAYER_LEVEL),
+	player_xp = mini(Progression.PLAYER_XP_STORAGE_CAP,
 		player_xp + int(rewards.player_xp))
-	car_xp[active_id] = mini(Progression.car_threshold(Progression.MAX_CAR_LEVEL),
+	car_xp[active_id] = mini(Progression.CAR_XP_STORAGE_CAP,
 		prior_car_xp + int(rewards.car_xp))
 	balance += int(rewards.cash)
 	underground_reputation = mini(100000,underground_reputation + DrivingContracts.RACE_REPUTATION)
@@ -1177,8 +1177,8 @@ func record_authored_race(run_id: String,elapsed_seconds: float,awards: Dictiona
 	if placed:street_rep=0
 	underground_reputation=mini(100000,underground_reputation+street_rep)
 	balance+=cash
-	player_xp=mini(Progression.player_threshold(Progression.MAX_PLAYER_LEVEL),player_xp+driver_xp)
-	car_xp[active_id]=mini(Progression.car_threshold(Progression.MAX_CAR_LEVEL),previous_car_xp+vehicle_xp)
+	player_xp=mini(Progression.PLAYER_XP_STORAGE_CAP,player_xp+driver_xp)
+	car_xp[active_id]=mini(Progression.CAR_XP_STORAGE_CAP,previous_car_xp+vehicle_xp)
 	_claimed_races.append(run_id)
 	if _claimed_races.size()>50:_claimed_races.pop_front()
 	if not placed:completed_events[event_key]=completed_event_count(event_key)+1
@@ -1257,9 +1257,9 @@ func record_multiplayer_race(session_id: String, race_id: int, place: int,
 	var prior_rep := underground_reputation
 	if not cut:underground_reputation = mini(100000,underground_reputation+DrivingContracts.RACE_REPUTATION)
 	balance += int(payout.cash)
-	player_xp = mini(Progression.player_threshold(Progression.MAX_PLAYER_LEVEL),
+	player_xp = mini(Progression.PLAYER_XP_STORAGE_CAP,
 		player_xp + int(payout.player_xp))
-	car_xp[car_id] = mini(Progression.car_threshold(Progression.MAX_CAR_LEVEL),
+	car_xp[car_id] = mini(Progression.CAR_XP_STORAGE_CAP,
 		prior_car_xp + int(payout.car_xp))
 	var key:="%s/%d/%s"%[session_id,race_id,car_id]
 	var chance:=OnlineRewards.part_chance(place,race_settings) if cut or race_settings.get("multiplayer_reward_custom",false) else -1
@@ -1370,8 +1370,8 @@ func record_driving_contract(run_id: String, event_key: String, kind: String, of
 	if not completed_driving_contracts.has(event_key) and completed_driving_contracts.size()>=1024:return {"result":"history_full"}
 	var prior_completed := int(completed_driving_contracts.get(event_key,0))
 	balance += cash
-	player_xp = mini(Progression.player_threshold(Progression.MAX_PLAYER_LEVEL), player_xp + driver_xp)
-	car_xp[active_id] = mini(Progression.car_threshold(Progression.MAX_CAR_LEVEL), prior_car_xp + vehicle_xp)
+	player_xp = mini(Progression.PLAYER_XP_STORAGE_CAP, player_xp + driver_xp)
+	car_xp[active_id] = mini(Progression.CAR_XP_STORAGE_CAP, prior_car_xp + vehicle_xp)
 	underground_reputation = mini(100000, underground_reputation + reputation)
 	for id in crew_ids:
 		hired_crew[id] = mini(DrivingContracts.CREW_MAX_XP,int(hired_crew[id])+crew_xp)

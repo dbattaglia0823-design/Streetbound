@@ -3,13 +3,18 @@ extends RefCounted
 ## Deterministic total-XP thresholds. Races, contracts and first discoveries contribute to XP.
 ## Levels are derived from lifetime XP; UI and purchase validation use the
 ## same functions, avoiding separate mutable, desynchronizable level saves.
-const DRIVER_CURVE := Vector2i(20,160)
-const VEHICLE_CURVE := Vector2i(25,105)
+const DRIVER_CURVE := Vector2i(16,160)
+const VEHICLE_CURVE := Vector2i(19,105)
 const CONTRACT_DROP := {"courier":25,"smuggling":42,"getaway":55,"robbery":65}
 const BAY_UPGRADES := [0,4500,14000,32000]
 const BAY_LEVELS := [1,3,8,16]
 const MAX_PLAYER_LEVEL := 100
 const MAX_CAR_LEVEL := 50
+## Lifetime XP caps are the original persisted maxima. The newer display
+## thresholds are lower; retaining these independent save bounds avoids
+## silently discarding earned experience from existing max-level profiles.
+const PLAYER_XP_STORAGE_CAP := 211860
+const CAR_XP_STORAGE_CAP := 65170
 const RARITY_THRESHOLDS := {
 	"Common": 10, "Uncommon": 20, "Rare": 30,
 	"Epic": 40, "Legendary": 50

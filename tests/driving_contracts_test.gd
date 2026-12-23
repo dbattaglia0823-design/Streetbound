@@ -175,7 +175,7 @@ func run() -> void:
 	check("bank_remains_locked", progression.record_driving_contract("tier-bank-run-0003","fixture-world::bank","robbery",last_tier).get("result")=="locked")
 	progression.underground_reputation=250
 	var bank: Dictionary = progression.record_driving_contract("tier-bank-run-0004","fixture-world::bank","robbery",last_tier)
-	check("bank_pays_fixed_game_owned_reward", bank.get("cash")==175000 and Contracts.configured_wanted("robbery",last_tier)==5)
+	check("bank_pays_fixed_game_owned_reward", bank.get("cash")==120000 and Contracts.configured_wanted("robbery",last_tier)==5)
 	var altered: Dictionary = last_tier.duplicate(true)
 	altered["cash"]=999999
 	check("tier_cannot_override_game_owned_rewards", not Contracts.valid_robbery_profile("robbery",altered) and progression.record_driving_contract("tier-bank-run-0005","fixture-world::bank","robbery",altered).get("result")=="invalid_reward")
@@ -194,7 +194,7 @@ func run() -> void:
 	check("risk_does_not_change_unlock", Contracts.required_rep(quick)==60 and Contracts.required_rep(maximum)==60)
 	check("risk_invalid_enum_rejected", Contracts.with_robbery_risk(jewel,"arbitrary").is_empty() and not Contracts.valid_robbery_profile("robbery",{"robbery_tier":"jewelry","robbery_risk":"arbitrary"}))
 	check("risk_not_allowed_on_legacy_job", not Contracts.valid_robbery_profile("courier",{"robbery_risk":"maximum"}))
-	check("risk_caps_bank_reward_and_heat", Contracts.configured_reward("robbery",Contracts.with_robbery_risk(last_tier,"maximum")).cash==250000 and Contracts.configured_wanted("robbery",Contracts.with_robbery_risk(last_tier,"maximum"))==5)
+	check("risk_caps_bank_reward_and_heat", Contracts.configured_reward("robbery",Contracts.with_robbery_risk(last_tier,"maximum")).cash==174000 and Contracts.configured_reward("robbery",Contracts.with_robbery_risk(last_tier,"maximum")).cash<=Contracts.MAX_PROFILE_CASH and Contracts.configured_wanted("robbery",Contracts.with_robbery_risk(last_tier,"maximum"))==5)
 	check("risk_checkpoints_require_real_progress", Contracts.completed_lower_risk(maximum,7.9)=="" and Contracts.completed_lower_risk(maximum,8.0)=="quick" and Contracts.completed_lower_risk(maximum,12.0)=="standard" and Contracts.completed_lower_risk(quick,100.0)=="")
 	var risk_rejected: Dictionary = maximum.duplicate(true)
 	risk_rejected["cash"]=999999

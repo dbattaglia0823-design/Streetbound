@@ -33,18 +33,24 @@ func run() -> void:
 	for path in [Catalog.CATALOG_PATH,Catalog.ADDITIONS_PATH]:
 		var raw: Dictionary=JSON.parse_string(FileAccess.get_file_as_string(path))
 		for row in raw.vehicles:raw_prices[str(row.id)]=int(row.price_usd)
-	var exact_markup:=true
-	for entry in all_cars:
+	var valid_pricing:=true
+	var by_reference:=all_cars.duplicate()
+	by_reference.sort_custom(func(a:Dictionary,b:Dictionary)->bool:return int(a.reference_price_usd)<int(b.reference_price_usd))
+	var previous_price:=0
+	for entry in by_reference:
 		var original: int=int(raw_prices.get(str(entry.id),0))
 		var first_price:=roundi(original*1.8)
-		var expected_price:=roundi(first_price*1.3) if first_price<1000000 else first_price
-		exact_markup=exact_markup and original>0 and int(entry.reference_price_usd)==original and int(entry.price_usd)==expected_price
-	check("all_catalog_vehicles_have_correct_two_stage_markup",exact_markup)
-	check("submillion_markup_has_strict_threshold_and_no_price_cap",
-		Catalog.apply_submillion_markup(999999)==1299999 and
-		Catalog.apply_submillion_markup(1000000)==1000000 and
-		Catalog.apply_submillion_markup(1000001)==1000001 and
-		Catalog.game_price_usd(555555)==1299999 and Catalog.game_price_usd(555556)==1000001)
+		var previous_curve:=roundi(first_price*1.3) if first_price<1000000 else first_price
+		var observed:=int(entry.price_usd)
+		valid_pricing=valid_pricing and original>0 and int(entry.reference_price_usd)==original and observed==Catalog.game_price_usd(original) and observed>=previous_price and observed<=previous_curve
+		if original<=150000:valid_pricing=valid_pricing and observed==previous_curve
+		previous_price=observed
+	check("all_catalog_prices_monotonic_preserve_reference_and_reduce_only_high_band",valid_pricing)
+	check("smooth_monotonic_marginal_pricing_anchors",
+		Catalog.game_price_usd(150000)==351000 and Catalog.game_price_usd(300000)==546000 and
+		Catalog.game_price_usd(1000000)==1141000 and Catalog.game_price_usd(5000000)==2541000 and
+		Catalog.game_price_usd(40000000)==6741000 and
+		Catalog.game_price_usd(555555)<=Catalog.game_price_usd(555556))
 	check("catalog_cache_does_not_compound_vehicle_prices",int(Catalog.find_by_id("ford-fiesta").price_usd)==21060 and int(Catalog.find_by_id("ford-fiesta").reference_price_usd)==9000)
 	var counted: Dictionary = {}
 	var valid_prices := true

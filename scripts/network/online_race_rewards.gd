@@ -6,19 +6,31 @@ const Cash := [1800, 1100, 700, 400]
 const DriverXp := [780, 490, 310, 190]
 const CarXp := [560, 360, 220, 130]
 const Types := ["drag","circuit","street"]
+const AUTHORED_CASH_BY_BAND := [.85,1.0,1.20,1.40,1.55]
+const AUTHORED_XP_BY_BAND := [.80,.92,1.06,1.20,1.30]
+const Loot=preload("res://scripts/vehicle/activity_loot.gd")
 ## No gameplay payout ceiling. JSON, JavaScript and the native SpinBox all
 ## represent integers exactly only through 2^53 - 1. Larger values would
 ## silently change while exporting or importing a published world.
 const MAX_EXACT_REWARD := 9007199254740991
 const PART_PLACE_PERCENT := [100, 70, 40, 20]
 
-## Optional, published Map Builder fields. Legacy maps and built-in tracks
-## preserve their original payouts unless the author explicitly opts in.
+## Optional, published Map Builder fields. Explicit custom prizes remain
+## exact. Built-in tracks without authored difficulty retain their original
+## defaults; authored default prizes scale by validated event band.
 ## All fields are validated again at runtime before local career saves.
 static func valid_settings(settings: Dictionary) -> bool:
 	if settings.has("multiplayer_reward_custom") and \
 			typeof(settings["multiplayer_reward_custom"]) != TYPE_BOOL:
 		return false
+	# Only validated authored metadata can promote a default payout band.
+	# Explicit custom prizes continue to obey their original field checks.
+	if not bool(settings.get("multiplayer_reward_custom",false)) and settings.has("difficulty"):
+		if settings.difficulty not in ["rookie","amateur","pro","elite"]:return false
+		for limit in [["required_player_level",1,100],["race_heat",0,5],["wanted_level",0,5]]:
+			if not settings.has(limit[0]):continue
+			var amount: Variant=settings[limit[0]]
+			if typeof(amount) not in [TYPE_INT,TYPE_FLOAT] or not is_finite(float(amount)) or float(amount)!=floorf(float(amount)) or amount<limit[1] or amount>limit[2]:return false
 	for rule in [["multiplayer_reward_cash", MAX_EXACT_REWARD],
 			["multiplayer_reward_player_xp", MAX_EXACT_REWARD],
 			["multiplayer_reward_car_xp", MAX_EXACT_REWARD],
@@ -56,9 +68,17 @@ static func payouts(kind: String, place: int, settings: Dictionary = {}) -> Dict
 			"car_xp": roundi(float(settings["multiplayer_reward_car_xp"]) *
 				float(CarXp[i]) / float(CarXp[0]))}
 	var multiplier := 1.25 if kind == "circuit" else (1.10 if kind == "street" else 1.0)
-	return {"cash":roundi(float(Cash[i])*multiplier),
-		"player_xp":roundi(float(DriverXp[i])*multiplier),
-		"car_xp":roundi(float(CarXp[i])*multiplier)}
+	var cash_band:=1.0
+	var xp_band:=1.0
+	# Locally published event metadata (not host-supplied cash) determines
+	# ordinary authored default rewards. No metadata means legacy payout.
+	if settings.get("difficulty","") in ["rookie","amateur","pro","elite"]:
+		var rank:=Loot.band(settings,kind)
+		cash_band=float(AUTHORED_CASH_BY_BAND[rank])
+		xp_band=float(AUTHORED_XP_BY_BAND[rank])
+	return {"cash":roundi(float(Cash[i])*multiplier*cash_band),
+		"player_xp":roundi(float(DriverXp[i])*multiplier*xp_band),
+		"car_xp":roundi(float(CarXp[i])*multiplier*xp_band)}
 
 static func part_chance(place: int, settings: Dictionary = {}) -> int:
 	if place < 1 or place > 4 or not valid_settings(settings):

@@ -60,6 +60,7 @@ var online_part_chance: SpinBox
 var online_preview: Label
 var pool_search: LineEdit
 const RoadParts=preload("res://scripts/vehicle/upgrade_parts.gd")
+const Loot=preload("res://scripts/vehicle/activity_loot.gd")
 var pool_class:OptionButton
 var entry_class:OptionButton
 var stock_grades:Dictionary={}
@@ -612,9 +613,12 @@ func _build_dialog(e) -> void:
 	_form_label(online_right,"LIVE 1ST–4TH PLACE PREVIEW")
 	online_preview=_form_label(online_right,"")
 	online_preview.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
-	var online_notice:=_form_label(online_right,"Multiplayer prizes are separate from the solo race rewards and career first-win bonuses. Uncheck custom prizes to keep the game's default values for this track. Save Race Settings, then Save to Game / publish the map. Every online player must run the same published world build.")
+	var online_notice:=_form_label(online_right,"Multiplayer prizes are separate from the solo race rewards and career first-win bonuses. Uncheck custom prizes for game-owned values that scale with event difficulty. Save Race Settings, then Save to Game / publish the map. Every online player must run the same published world build.")
 	online_notice.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
 	online_use_custom.toggled.connect(func(_enabled: bool):_update_online_rewards())
+	career_difficulty.item_selected.connect(func(_index: int):_update_online_rewards())
+	for field in [career_level,career_heat]:
+		field.value_changed.connect(func(_value: float):_update_online_rewards())
 	for spin in [online_cash,online_driver_xp,online_car_xp,online_part_chance]:
 		spin.value_changed.connect(func(_value: float):_update_online_rewards())
 	var foot:=HBoxContainer.new();body.add_child(foot)
@@ -661,7 +665,11 @@ func _update_online_rewards() -> void:
 		"multiplayer_reward_player_xp":int(online_driver_xp.value),
 		"multiplayer_reward_car_xp":int(online_car_xp.value),
 		"multiplayer_reward_part_chance":int(online_part_chance.value)}
-	online_preview.text="Custom first-place prizes" if custom else "Standard multiplayer prizes (unchanged)"
+	if is_instance_valid(career_difficulty) and is_instance_valid(career_level) and is_instance_valid(career_heat):
+		rules["difficulty"]=str(career_difficulty.get_selected_metadata())
+		rules["required_player_level"]=int(career_level.value)
+		rules["race_heat"]=int(career_heat.value)
+	online_preview.text="Custom first-place prizes" if custom else "Career-balanced default prizes ("+Loot.NAMES[Loot.band(rules,kind)]+")"
 	for place in range(1,5):
 		var payout: Dictionary=OnlineRewards.payouts(kind,place,rules)
 		online_preview.text+="\n%d.  %s  /  %d DRIVER XP  /  %d CAR XP  /  %d%% PART" % [
@@ -697,7 +705,9 @@ func open_for(e,id: String) -> void:
 	dialog_car_xp.value=float(race.get("reward_car_xp",0))
 	var online_kind: String="circuit" if race.get("mode","")=="circuit" else "street"
 	online_use_custom.button_pressed=bool(race.get("multiplayer_reward_custom",false))
-	var standard: Dictionary=OnlineRewards.payouts(online_kind,1)
+	var standard_rules:=race.duplicate(true)
+	standard_rules["multiplayer_reward_custom"]=false
+	var standard: Dictionary=OnlineRewards.payouts(online_kind,1,standard_rules)
 	online_cash.value=float(race.get("multiplayer_reward_cash",standard.get("cash",0)))
 	online_driver_xp.value=float(race.get("multiplayer_reward_player_xp",standard.get("player_xp",0)))
 	online_car_xp.value=float(race.get("multiplayer_reward_car_xp",standard.get("car_xp",0)))

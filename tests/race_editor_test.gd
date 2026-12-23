@@ -72,6 +72,12 @@ func run() -> void:
 		form.online_cash.max_value>=1000000000 and
 		form.online_driver_xp.max_value>=1000000000 and
 		form.online_car_xp.max_value>=1000000000)
+	form.online_use_custom.button_pressed=false
+	form.career_difficulty.select(2)
+	form.career_level.value=18
+	form._update_online_rewards()
+	check("default_multiplayer_preview_uses_authored_career_band",
+		not form.online_cash.editable and form.online_preview.text.contains("Advanced"))
 	form.online_use_custom.button_pressed=true
 	form.online_cash.value=250000000
 	form.online_driver_xp.value=2800000

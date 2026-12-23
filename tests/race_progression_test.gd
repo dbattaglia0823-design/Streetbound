@@ -207,6 +207,22 @@ func run() -> void:
 	check("old_ownership_save_defaults_to_level_1",
 		migrated.balance == 53000 and migrated.player_level() == 1 and \
 		migrated.level_for_car(other_id) == 1 and migrated.owns(other_id))
+	# Old max-level profiles contain the former, larger thresholds. The
+	# economy rebalance must never discard those lifetime XP totals.
+	legacy.set_value("progression","player_xp",211860)
+	legacy.set_value("progression","car_xp",{other_id:65170,Ownership.STARTER_ID:65170})
+	check("old_capped_xp_fixture_written",legacy.save(saved_path)==OK)
+	var old_max:=Ownership.new()
+	check("legacy_max_xp_preserved_and_unlocks_retained",
+		old_max.player_xp==211860 and int(old_max.car_xp[other_id])==65170 and
+		int(old_max.car_xp[Ownership.STARTER_ID])==65170 and
+		old_max.player_level()==100 and old_max.active_car_level()==50 and old_max.owns(other_id))
+	check("award_after_legacy_cap_is_stable",old_max.record_completed_race("balance-old-max-test-1234",20.0).result=="completed" and
+		old_max.player_xp==211860 and int(old_max.car_xp[other_id])==65170)
+	var old_max_again:=Ownership.new()
+	check("legacy_xp_roundtrips_after_new_award",old_max_again.player_xp==211860 and int(old_max_again.car_xp[other_id])==65170 and
+		old_max_again.active_car_level()==50 and old_max_again.player_level()==100)
+
 	if had_save:
 		var handle := FileAccess.open(saved_path, FileAccess.WRITE)
 		if handle != null:

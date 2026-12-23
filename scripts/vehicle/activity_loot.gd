@@ -6,7 +6,9 @@ const NAMES:=["Beginner","Intermediate","Advanced","Expert","Endgame"]
 const CHANCE:=[60,80,100,100,100]
 const LOW:=[0,0,1,1,2]
 const HIGH:=[1,2,2,3,4]
-const WEIGHTS:=[[650,250,80,18,2],[450,350,150,45,5],[300,350,250,80,20],[200,250,350,150,50],[100,200,350,250,100]]
+const WEIGHTS:=[[650,250,80,18,2],[450,350,150,45,5],[280,340,260,100,20],[180,220,380,170,50],[100,200,330,270,100]]
+const EXTRA_CHANCE:=[.0,.34,.55,.72,.66]
+const ROBBERY_TIER_ORDER:=["convenience","pawn","jewelry","warehouse","bank"]
 const MAX_MISSES:=3
 const GRADES:=["E","D","C","B","A","S"]
 const LIMITS:={"loot_min":[0,4],"loot_max":[0,4],"loot_quality":[-1,1]}
@@ -48,11 +50,14 @@ static func band(e:Dictionary,kind:String="")->int:
 	var requirement:=int(e.get("required_player_level",1))
 	var level:=4 if requirement>=60 else 3 if requirement>=35 else 2 if requirement>=18 else 1 if requirement>=6 else 0
 	var heat:=int(e.get("race_heat",e.get("wanted_level",0)))
-	var stops:Array=e.get("robbery_marker_ids",[]) if e.get("robbery_marker_ids",[]) is Array else []
+	# Campaign profiles have game-owned risk and unlock requirements. Their
+	# marker IDs are alternative destinations, never extra objectives.
+	if kind=="robbery":
+		var campaign:=ROBBERY_TIER_ORDER.find(str(e.get("robbery_tier","")))
+		if campaign>=0:return campaign
 	var risk:=maxi(0,heat-1)
-	if kind=="robbery":risk=maxi(risk,mini(3,stops.size()))
 	if not e.has("difficulty"):rank=maxi(rank,int({"smuggling":1,"getaway":2,"robbery":2}.get(kind,0)))
-	if e.get("robbery_tier","")=="bank" or (rank==3 and (heat>=4 or stops.size()>=3)):return 4
+	if rank==3 and heat>=4:return 4
 	return clampi(maxi(maxi(level,rank),risk),0,4)
 
 static func settings(e:Dictionary,kind:String="",guarantee:bool=false,place:int=1,custom_chance:int=-1)->Dictionary:
@@ -85,7 +90,7 @@ static func draw(rule:Dictionary,token:String,misses:int,bonus:float=0.0)->Array
 	var rng:=RandomNumberGenerator.new()
 	rng.seed=(token+"|activity-v1").sha256_text().left(15).hex_to_int()
 	var amount:=maxi(1,rule.lo)
-	var extra:=clampf(float([.0,.34,.48,.66,.63][rule.rank])+bonus-.08*(int(rule.place)-1),.12,.83)
+	var extra:=clampf(float(EXTRA_CHANCE[rule.rank])+bonus-.08*(int(rule.place)-1),.12,.83)
 	while amount<int(rule.hi) and rng.randf()<extra:amount+=1
 	for i in amount:
 		var roll:=rng.randi_range(1,1000)
@@ -112,8 +117,11 @@ static func item(tier:int,rank:int,token:String,uid:String,family:String,prefere
 		var subset:=key+"/"+preference
 		if not pools.has(subset):
 			var selected:Array=[]
-			for template in Parts.all().values():
-				if template.rarity!=Parts.RARITIES[tier] or not template.get("race_drop_enabled",true) or template.slot not in slots:continue
+			# Focus may narrow the already validated source-family pool, but
+			# never introduce reward templates from another activity.
+			for candidate in ids:
+				var template:=Parts.get_part(str(candidate))
+				if template.is_empty() or template.slot not in slots:continue
 				if preference=="rally" and template.specialty not in ["Dirt","Gravel","Sand"]:continue
 				if preference=="drift" and template.specialty!="Drift":continue
 				selected.append(template.id)

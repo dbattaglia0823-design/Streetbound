@@ -9,10 +9,14 @@ const AppearanceProfileScript = preload("res://scripts/vehicle/vehicle_appearanc
 const CATALOG_PATH := "res://data/player_vehicle_catalog.json"
 const ADDITIONS_PATH := "res://data/player_vehicle_additions.json"
 const PPM := 20.0
-## Economy balancing is separate from audited source prices.
+## Economy pricing is separate from audited reference prices. Retain the
+## original attainable sub-$150k market band, compress increasingly expensive
+## collector/exotic references with positive marginal rates, no price cliff.
 const VEHICLE_PRICE_MULTIPLIER := 1.8
-const SUBMILLION_PRICE_THRESHOLD := 1000000
-const SUBMILLION_PRICE_MULTIPLIER := 1.3
+const INTRO_PRICE_MULTIPLIER := 1.3
+const INTRO_REFERENCE_LIMIT := 150000
+const PRICE_BANDS := [[300000,1.30],[1000000,.85],[5000000,.35]]
+const PRICE_TAIL_RATE := .12
 ## Physically modeled gearbox ratios are class-based approximations. The
 ## number of forward speeds matches the specific catalog trim, but these
 ## ratios are not asserted to be exact OEM gear and final-drive tables.
@@ -80,16 +84,18 @@ static func find_by_id(id: String) -> Dictionary:
 ## Applied once at catalog load; every purchase and stock sort sees the
 ## same rounded whole-dollar price. Source JSON remains unmodified.
 static func game_price_usd(reference_usd: int) -> int:
-	# Eligibility is determined by the whole-dollar price after the first
-	# increase, not the market reference or the final (possibly $1M+) price.
-	var adjusted := roundi(float(reference_usd)*VEHICLE_PRICE_MULTIPLIER)
-	return apply_submillion_markup(adjusted)
-
-
-static func apply_submillion_markup(adjusted_usd: int) -> int:
-	if adjusted_usd < SUBMILLION_PRICE_THRESHOLD:
-		return roundi(float(adjusted_usd)*SUBMILLION_PRICE_MULTIPLIER)
-	return adjusted_usd
+	if reference_usd<=0:return 0
+	var initial:=mini(reference_usd,INTRO_REFERENCE_LIMIT)
+	# Keep exact earlier two-stage rounding for the entry and middle fleet.
+	var total:=float(roundi(float(roundi(float(initial)*VEHICLE_PRICE_MULTIPLIER))*INTRO_PRICE_MULTIPLIER))
+	var previous:=INTRO_REFERENCE_LIMIT
+	if reference_usd<=previous:return roundi(total)
+	for band in PRICE_BANDS:
+		var upper:=int(band[0])
+		total+=float(mini(reference_usd,upper)-previous)*float(band[1])
+		if reference_usd<=upper:return roundi(total)
+		previous=upper
+	return roundi(total+float(reference_usd-previous)*PRICE_TAIL_RATE)
 
 
 static func price_basis_label(entry: Dictionary) -> String:

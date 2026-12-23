@@ -39,12 +39,12 @@ func _run() -> void:
 	robbery_economy.underground_reputation=250
 	check("coop_receipt_rejects_invalid_team_or_profile",robbery_economy.record_coop_robbery(session_id,1,"bank","standard",1,Ownership.STARTER_ID).result=="invalid" and robbery_economy.record_coop_robbery(session_id,1,"fake","standard",2,Ownership.STARTER_ID).result=="invalid")
 	var heist := robbery_economy.record_coop_robbery(session_id,1,"bank","standard",2,Ownership.STARTER_ID)
-	check("coop_split_cash_and_full_rep",heist.result=="completed" and int(heist.cash)==87500 and robbery_economy.balance==initial_cash+87500 and robbery_economy.underground_reputation==280)
-	check("coop_duplicate_receipt_denied",robbery_economy.record_coop_robbery(session_id,1,"bank","standard",2,Ownership.STARTER_ID).result=="invalid_or_duplicate" and robbery_economy.balance==initial_cash+87500)
+	check("coop_split_cash_and_full_rep",heist.result=="completed" and int(heist.cash)==60000 and robbery_economy.balance==initial_cash+60000 and robbery_economy.underground_reputation==280)
+	check("coop_duplicate_receipt_denied",robbery_economy.record_coop_robbery(session_id,1,"bank","standard",2,Ownership.STARTER_ID).result=="invalid_or_duplicate" and robbery_economy.balance==initial_cash+60000)
 	var four_way := robbery_economy.record_coop_robbery(session_id,2,"bank","maximum",4,Ownership.STARTER_ID)
-	check("coop_maximum_reward_is_bounded_and_split",four_way.result=="completed" and int(four_way.cash)==62500)
+	check("coop_maximum_reward_is_bounded_and_split",four_way.result=="completed" and int(four_way.cash)==43500)
 	var partial := robbery_economy.record_coop_robbery(session_id,3,"bank","standard",2,Ownership.STARTER_ID,0.5)
-	check("coop_partial_loot_splits_cash",partial.result=="completed" and int(partial.cash)==43750)
+	check("coop_partial_loot_splits_cash",partial.result=="completed" and int(partial.cash)==30000)
 	var unchanged:=robbery_economy.balance
 	check("coop_invalid_loot_cannot_pay",robbery_economy.record_coop_robbery(session_id,4,"bank","standard",2,Ownership.STARTER_ID,0.0).result=="invalid_reward" and robbery_economy.record_coop_robbery(session_id,4,"bank","standard",2,Ownership.STARTER_ID,1.01).result=="invalid_reward" and robbery_economy.balance==unchanged)
 	check("coop_partial_receipt_cannot_replay",robbery_economy.record_coop_robbery(session_id,3,"bank","standard",2,Ownership.STARTER_ID,1.0).result=="invalid_or_duplicate")

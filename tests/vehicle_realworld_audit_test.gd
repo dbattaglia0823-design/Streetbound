@@ -119,8 +119,7 @@ func _run() -> void:
 	for id in expected:
 		var v: Dictionary = Catalog.find_by_id(id)
 		var values: Array = expected[id]
-		var base_price:=roundi(float(values[2])*1.8)
-		var expected_game_price:=roundi(base_price*1.3) if base_price<1000000 else base_price
+		var expected_game_price:=Catalog.game_price_usd(int(values[2]))
 		priority_corrections = priority_corrections and not v.is_empty() and \
 			absf(float(v.power_kw)*1.341022-float(values[0]))<0.25 and \
 			str(v.drivetrain)==str(values[1]) and \
