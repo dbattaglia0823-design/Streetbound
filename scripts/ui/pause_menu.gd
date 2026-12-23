@@ -75,6 +75,10 @@ var quick_upgrades: CanvasLayer
 var dashboard: Control
 var garage_selector: CanvasLayer
 var _garage_submenu:=false
+const PerformanceStats=preload("res://scripts/vehicle/vehicle_performance_stats.gd")
+const StatPanel=preload("res://scripts/ui/vehicle_stat_panel.gd")
+var legacy_performance
+var vehicle_grip_label:Label
 var vehicle_panel: Panel
 var vehicle_preview: TextureRect
 var vehicle_fallback: Label
@@ -848,40 +852,38 @@ func _build_vehicle_panel() -> void:
 	var preview_back := ColorRect.new()
 	preview_back.name = "VehiclePreviewBackdrop"
 	preview_back.position = Vector2(17, 78)
-	preview_back.size = Vector2(321, 137)
+	preview_back.size = Vector2(321, 75)
 	preview_back.color = Color("#12222e")
 	preview_back.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	vehicle_panel.add_child(preview_back)
 	vehicle_preview = TextureRect.new()
 	vehicle_preview.name = "EquippedCarPreview"
 	vehicle_preview.position = Vector2(26, 83)
-	vehicle_preview.size = Vector2(303, 126)
+	vehicle_preview.size = Vector2(303, 65)
 	vehicle_preview.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	vehicle_preview.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	vehicle_preview.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	vehicle_panel.add_child(vehicle_preview)
 	vehicle_fallback = _info_label(vehicle_panel, "PreviewUnavailable",
-		"PREVIEW UNAVAILABLE", Vector2(35, 123), Vector2(282, 38),
+		"PREVIEW UNAVAILABLE", Vector2(35, 95), Vector2(282, 35),
 		13, Color("#90a1ad"))
 	vehicle_fallback.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_info_label(vehicle_panel, "PowerCaption", "POWER", Vector2(21, 223),
-		Vector2(144, 17), 11, Color("#9eafbe"))
-	_info_label(vehicle_panel, "DriveCaption", "DRIVETRAIN", Vector2(188, 223),
-		Vector2(140, 17), 11, Color("#9eafbe"))
 	vehicle_power_label = _info_label(vehicle_panel, "VehiclePower", "—",
-		Vector2(21, 242), Vector2(144, 27), 20, Color("#f5f7fa"))
+		Vector2(21, 157), Vector2(144, 26), 17, Color("#f5f7fa"))
 	vehicle_drivetrain_label = _info_label(vehicle_panel, "VehicleDrivetrain", "—",
-		Vector2(188, 242), Vector2(140, 27), 20, Color("#f5f7fa"))
-	_info_label(vehicle_panel, "TorqueCaption", "TORQUE", Vector2(21, 275),
-		Vector2(144, 17), 11, Color("#9eafbe"))
-	_info_label(vehicle_panel, "WeightCaption", "WEIGHT", Vector2(188, 275),
-		Vector2(140, 17), 11, Color("#9eafbe"))
+		Vector2(188, 157), Vector2(140, 26), 17, Color("#f5f7fa"))
 	vehicle_torque_label = _info_label(vehicle_panel, "VehicleTorque", "—",
-		Vector2(21, 292), Vector2(144, 27), 19, Color("#f5f7fa"))
+		Vector2(21, 183), Vector2(144, 26), 17, Color("#f5f7fa"))
 	vehicle_weight_label = _info_label(vehicle_panel, "VehicleWeight", "—",
-		Vector2(188, 292), Vector2(140, 27), 19, Color("#f5f7fa"))
+		Vector2(188, 183), Vector2(140, 26), 17, Color("#f5f7fa"))
+	legacy_performance=StatPanel.new()
+	legacy_performance.configure(true,false)
+	vehicle_grip_label=_info_label(vehicle_panel,"VehicleGrip","—",Vector2(21,208),Vector2(318,20),13,Color("#9eafbe"))
+	vehicle_panel.add_child(legacy_performance)
+	legacy_performance.position=Vector2(21,230)
+	legacy_performance.size=Vector2(318,94)
 	vehicle_level_label = _info_label(vehicle_panel, "VehicleLevels", "",
-		Vector2(21, 323), Vector2(318, 17), 11, Color("#ffad76"))
+		Vector2(21, 330), Vector2(318, 17), 11, Color("#ffad76"))
 
 
 func _refresh_vehicle_panel() -> void:
@@ -904,6 +906,8 @@ func _refresh_vehicle_panel() -> void:
 	vehicle_power_label.text = "%.0f HP" % (config.engine_power_kw * 1.341022)
 	vehicle_torque_label.text = "%.0f Nm" % config.engine_torque_nm
 	vehicle_weight_label.text = "%.0f kg" % config.mass_kg
+	vehicle_grip_label.text="GRIP %.2f μ"%config.tire_grip
+	legacy_performance.show_stats(PerformanceStats.measure(config),"FITTED")
 	var drives := ["FWD", "RWD", "AWD"]
 	var index := int(config.drivetrain)
 	vehicle_drivetrain_label.text = drives[index] if index >= 0 and index < drives.size() else "—"

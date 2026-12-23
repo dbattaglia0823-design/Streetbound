@@ -6,6 +6,8 @@ const Ownership = preload("res://scripts/vehicle/vehicle_ownership.gd")
 const Catalog = preload("res://scripts/vehicle/player_vehicle_catalog.gd")
 const Parts = preload("res://scripts/vehicle/upgrade_parts.gd")
 const Progress = preload("res://scripts/vehicle/race_progression.gd")
+const PerformanceStats=preload("res://scripts/vehicle/vehicle_performance_stats.gd")
+const StatPanel=preload("res://scripts/ui/vehicle_stat_panel.gd")
 const RacingStyle = preload("res://scripts/ui/racing_menu_style.gd")
 const DESIGN := Vector2(1180.0, 660.0)
 const QUICK_SLOTS := ["engine","turbo","transmission","tires","suspension","nitrous"]
@@ -28,6 +30,7 @@ var launch_button: Button
 var overlay: Control
 var frame: Panel
 var car_preview: TextureRect
+var current_performance
 var car_name: Label
 var header_car_name: Label
 var feedback: Label
@@ -53,6 +56,7 @@ var picker_remove: Button
 var comparison_panel: Panel
 var comparison_title: Label
 var comparison_stats: RichTextLabel
+var comparison_rating_labels:Dictionary={}
 var comparison_axes: Array[Label] = []
 var duplicate_sell: Button
 var comparison_template_id := ""
@@ -410,11 +414,16 @@ func _build_layout() -> void:
 	car_preview = TextureRect.new()
 	car_preview.name = "EquippedCarPreview"
 	car_preview.position = Vector2(493,151)
-	car_preview.size = Vector2(194,400)
+	car_preview.size = Vector2(194,214)
 	car_preview.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	car_preview.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	car_preview.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	frame.add_child(car_preview)
+	current_performance=StatPanel.new()
+	current_performance.configure(true,true)
+	frame.add_child(current_performance)
+	current_performance.position=Vector2(487,372)
+	current_performance.size=Vector2(206,145)
 	for i in QUICK_SLOTS.size():
 		var slot := str(QUICK_SLOTS[i])
 		var side := 0 if i < 3 else 1
@@ -601,10 +610,16 @@ func _build_comparison_panel() -> void:
 	comparison_panel.add_child(comparison_art)
 	comparison_role=_label(comparison_panel,"",12,SUBTLE,Vector2(116,62),Vector2(198,96))
 	comparison_role.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
-	_label(comparison_panel,"STAT COMPARISON",14,INK,Vector2(12,159),Vector2(302,22))
+	_label(comparison_panel,"CURRENT → SELECTED  /  1–10  ·  WT↑ LIGHTER",12,INK,Vector2(12,159),Vector2(302,20))
+	for i in PerformanceStats.KEYS.size():
+		var key:String=PerformanceStats.KEYS[i]
+		var field:=_label(comparison_panel,"—",11,INK,Vector2(12+152*(i%2),181+18*floori(i/2.0)),Vector2(149,18))
+		field.name="PartRating_"+key
+		field.tooltip_text=PerformanceStats.HELP[key]
+		comparison_rating_labels[key]=field
 	comparison_stats=RichTextLabel.new()
-	comparison_stats.position=Vector2(12,185)
-	comparison_stats.size=Vector2(302,141)
+	comparison_stats.position=Vector2(12,239)
+	comparison_stats.size=Vector2(302,87)
 	comparison_stats.add_theme_color_override("default_color",INK)
 	comparison_stats.add_theme_font_size_override("normal_font_size",13)
 	comparison_stats.scroll_active=true
@@ -681,11 +696,25 @@ func _show_comparison(template: Dictionary) -> void:
 		comparison_role.text="%s  •  %s\n%s   /   %s\nRoad   %s %d → %s %d"%[str(template.get("source","legacy")).capitalize(),date,Ownership.dollars(Parts.value(template)) if not Parts.is_black_market(template) else "No sale","LV %d"%int(template.get("earned_level",1)),a["class"],a.score,b["class"],b.score]
 		comparison_role.tooltip_text=comparison_title.tooltip_text
 	comparison_stats.clear()
-	var plain_lines := PackedStringArray()
+	var current_data:=PerformanceStats.measure(current)
+	var selected_data:=PerformanceStats.measure(candidate)
+	var before_ratings:Dictionary=current_data.ratings
+	var after_ratings:Dictionary=selected_data.ratings
+	for key in PerformanceStats.KEYS:
+		var old:=float(before_ratings[key])
+		var next:=float(after_ratings[key])
+		var field:Label=comparison_rating_labels[key]
+		field.text="%s %.1f→%.1f"%[PerformanceStats.SHORT[key],old,next]
+		field.add_theme_color_override("font_color",Color("#43c98c") if next>old else Color("#ff626b") if next<old else INK)
+	var raw_power:="HP %.0f→%.0f  ·  Nm %.0f→%.0f"%[current_data.power_hp,selected_data.power_hp,current_data.torque_nm,selected_data.torque_nm]
+	var raw_weight:="kg %.0f→%.0f  ·  μ %.2f→%.2f"%[current_data.mass_kg,selected_data.mass_kg,current_data.tire_grip,selected_data.tire_grip]
+	comparison_stats.add_text(raw_power+"\n"+raw_weight)
+	var plain_lines:=PackedStringArray([raw_power,raw_weight])
 	for row in Parts.comparison_rows(current,candidate):
 		var direction := int(row.direction)
 		var line := str(row.text)
-		if not plain_lines.is_empty():comparison_stats.add_text("\n")
+		if line.begins_with("CURRENT →") or line.begins_with("Rated power:") or line.begins_with("Rated torque:") or line.begins_with("Mass:"):continue
+		comparison_stats.add_text("\n")
 		comparison_stats.push_color(Color("#43c98c") if direction>0 else Color("#ff626b") if direction<0 else INK)
 		comparison_stats.add_text(line)
 		comparison_stats.pop()
@@ -903,6 +932,9 @@ func refresh() -> void:
 	car_name.text = "%s   /   CAR LV %d" % [
 		str(entry.get("display_name","CAR")).to_upper(),economy.active_car_level()]
 	header_car_name.text = car_name.text
+	var fitted:=Catalog.make_configuration(entry)
+	economy.apply_car_upgrades(fitted,str(entry.id))
+	current_performance.show_stats(PerformanceStats.measure(fitted),"FITTED")
 	for market_slot in Parts.BLACK_MARKET_SLOTS:
 		var market_button := frame.get_node_or_null("BlackMarket_"+str(market_slot)) as Button
 		if is_instance_valid(market_button):

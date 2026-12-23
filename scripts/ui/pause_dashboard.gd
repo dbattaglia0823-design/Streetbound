@@ -40,6 +40,9 @@ var car_name: Label
 var car_level: Label
 var car_power: Label
 var car_drive: Label
+const PerformanceStats=preload("res://scripts/vehicle/vehicle_performance_stats.gd")
+const StatPanel=preload("res://scripts/ui/vehicle_stat_panel.gd")
+var current_performance
 var car_grip: Label
 var car_weight: Label
 # The 244px driving minimap is too small to enlarge without blur.
@@ -203,32 +206,32 @@ func _build_frame() -> void:
 	_label(car, "CurrentCarCaption", "CURRENT CAR", Rect2(18, 8, 194, 25), 14, LIME)
 	var photo_background := ColorRect.new()
 	photo_background.position = Vector2(18, 35)
-	photo_background.size = Vector2(155, 108)
+	photo_background.size = Vector2(155, 72)
 	photo_background.color = Color("#242a31")
 	car.add_child(photo_background)
 	car_image = TextureRect.new()
 	car_image.material=preload("res://scripts/visual/motor_finish.gd").enamel(true)
 	car_image.name = "EquippedCarImage"
 	car_image.position = Vector2(22, 38)
-	car_image.size = Vector2(147, 102)
+	car_image.size = Vector2(147, 66)
 	car_image.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	car_image.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	car_image.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	car.add_child(car_image)
 	car_name = _label(car, "CarName", "CURRENT VEHICLE",
-		Rect2(190, 46, 159, 47), 20, WHITE, true)
+		Rect2(190, 35, 159, 47), 20, WHITE, true)
 	car_level = _label(car, "CarLevel", "CAR LV 1",
-		Rect2(190, 106, 160, 25), 14, LIME)
-	_label(car, "HorsepowerCaption", "HORSEPOWER", Rect2(18, 151, 150, 19), 12, MUTED)
-	car_power = _label(car, "Horsepower", "—", Rect2(180, 151, 169, 19), 14)
-	car_power.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-	_label(car, "DrivetrainCaption", "DRIVETRAIN", Rect2(18, 177, 150, 20), 12, MUTED)
-	car_drive = _label(car, "Drivetrain", "—", Rect2(180, 177, 169, 20), 14)
-	car_drive.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-	_label(car, "GripCaption", "TIRE GRIP", Rect2(18, 203, 150, 20), 12, MUTED)
-	car_grip = _label(car, "TireGrip", "—", Rect2(180, 203, 169, 20), 14)
+		Rect2(190, 82, 160, 25), 14, LIME)
+	car_power = _label(car, "Horsepower", "—", Rect2(18, 108, 104, 20), 14)
+	car_drive = _label(car, "Drivetrain", "—", Rect2(124, 108, 70, 20), 14)
+	car_grip = _label(car, "TireGrip", "—", Rect2(196, 108, 152, 20), 14)
 	car_grip.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-	car_weight = _label(car, "Mass", "", Rect2(19, 227, 331, 18), 11, MUTED)
+	car_weight = _label(car, "Mass", "", Rect2(19, 129, 331, 18), 11, MUTED)
+	current_performance=StatPanel.new()
+	current_performance.configure(true,false)
+	car.add_child(current_performance)
+	current_performance.position=Vector2(18,150)
+	current_performance.size=Vector2(331,93)
 	var area := _panel(self, "AreaMapCard", Rect2(1043, 525, 367, 222),
 		RacingStyle.PANEL, Color("#48515c"))
 	_label(area, "MapCaption", "AREA MAP — "+_map_name().to_upper(),
@@ -580,8 +583,9 @@ func _refresh_car() -> void:
 	car_level.text = "CAR LV %d" % economy.active_car_level() if is_instance_valid(economy) else "FREE DRIVE"
 	car_power.text = "%.0f HP" % (config.engine_power_kw * 1.341022)
 	car_drive.text = ["FWD", "RWD", "AWD"][clampi(int(config.drivetrain), 0, 2)]
-	car_grip.text = "%.2f μ" % config.tire_grip
+	car_grip.text = "GRIP %.2f μ" % config.tire_grip
 	car_weight.text = "%.0f kg  •  %.0f Nm  •  HEALTH %d" % [config.mass_kg, config.engine_torque_nm, config.max_health_points]
+	current_performance.show_stats(PerformanceStats.measure(config),"FITTED")
 	var path: String = str(entry.get("texture", ""))
 	car_image.material=BodyFinish.finish(int(economy.paint_index(id)) if is_instance_valid(economy) and economy.has_method("paint_index") else 0,true)
 	car_image.texture = load(path) as Texture2D if not path.is_empty() and ResourceLoader.exists(path, "Texture2D") else null
@@ -1013,7 +1017,7 @@ func _car_dealership_site(entry: Dictionary) -> Dictionary:
 
 func _show_cars() -> void:
 	_heading("CARS", "Browse Every Car",
-		"All showroom vehicles, cheapest first. Select a car to get GPS directions to its dealer.")
+		"Stock ratings 1–10 (weight ↑ means lighter). Select a car for GPS directions to its dealer.")
 	car_search = LineEdit.new()
 	car_search.name = "CarSearch"
 	car_search.placeholder_text = "Search by car or dealership"
@@ -1051,9 +1055,9 @@ func _show_cars() -> void:
 func _add_car_row(parent: VBoxContainer, entry: Dictionary) -> void:
 	var site := _car_dealership_site(entry)
 	var row := _button(parent, "Car_" + str(entry.get("id", "")).replace("-", "_"), "",
-		Rect2(Vector2.ZERO, Vector2(710, 94)),
+		Rect2(Vector2.ZERO, Vector2(710, 116)),
 		_route_to_car_dealership.bind(str(entry.get("id", ""))))
-	row.custom_minimum_size = Vector2(710, 94)
+	row.custom_minimum_size = Vector2(710, 116)
 	row.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	row.add_theme_stylebox_override("normal", _skin(RacingStyle.PANEL, Color("#48515c"), 11))
 	row.add_theme_stylebox_override("hover", _skin(Color("#343d47"), LIME, 11))
@@ -1073,14 +1077,16 @@ func _add_car_row(parent: VBoxContainer, entry: Dictionary) -> void:
 	row.add_child(picture)
 	_label(row, "CarName", str(entry.get("display_name", "Unknown vehicle")),
 		Rect2(122, 8, 375, 28), 18, WHITE)
-	_label(row, "CarSpecs", "%.0f HP  •  %s  •  %s  •  HEALTH %d" % [
-		float(entry.get("power_kw", 0.0)) * 1.341022,
-		str(entry.get("drivetrain", "—")),
-		str(entry.get("kind", "car")).to_upper(), int(entry.get("max_health_points",2000))],
+	var data:Dictionary=PerformanceStats.stock(entry)
+	_label(row, "CarSpecs", "%.0f HP  ·  %.0f Nm  ·  %.0f kg  ·  %.2f μ"%[
+		data.power_hp,data.torque_nm,data.mass_kg,data.tire_grip],
 		Rect2(122, 36, 372, 21), 12, MUTED)
+	_label(row,"CarRatings",PerformanceStats.summary(data),
+		Rect2(122, 58, 372, 22), 11, WHITE)
+	row.tooltip_text="STOCK 1–10  /  "+PerformanceStats.EXPLAIN
 	var dealer_name := str(site.get("name", "Dealership unavailable"))
 	_label(row, "CarDealer", dealer_name,
-		Rect2(122, 61, 372, 23), 13, TEAL if not site.is_empty() else MUTED)
+		Rect2(122, 84, 372, 23), 13, TEAL if not site.is_empty() else MUTED)
 	var price := _label(row, "CarPrice", "$" + _money(int(entry.get("price_usd", 0))),
 		Rect2(507, 8, 180, 30), 20, LIME)
 	price.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
@@ -1092,6 +1098,10 @@ func _add_car_row(parent: VBoxContainer, entry: Dictionary) -> void:
 			status = "UNLOCK AT LV %d" % economy.required_player_level(entry)
 		elif not economy.can_afford(entry):
 			status = "SAVE UP TO BUY"
+	var meta:=_label(row,"CarTypeHealth","%s · %s · H %d"%[str(entry.get("drivetrain","—")),str(entry.get("kind","car")).to_upper(),int(entry.get("max_health_points",2000))],
+		Rect2(501,90,186,18),11,MUTED)
+	meta.horizontal_alignment=HORIZONTAL_ALIGNMENT_RIGHT
+	meta.tooltip_text="Drivetrain • vehicle type • structural health"
 	var status_label := _label(row, "CarStatus", status,
 		Rect2(501, 43, 186, 18), 12, MUTED)
 	status_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
@@ -1215,7 +1225,7 @@ func _show_upgrades() -> void:
 		Rect2(24, 22, 657, 38), 26)
 	_label(card, "UpgradePower", "POWER     " + car_power.text,
 		Rect2(25, 75, 648, 32), 19, LIME)
-	_label(card, "UpgradeGrip", "GRIP         " + car_grip.text,
+	_label(card, "UpgradeGrip", car_grip.text,
 		Rect2(25, 118, 648, 31), 18, MUTED)
 	_label(card, "UpgradeTip", "Compare actual power, torque and handling before equipping.\nManage installed parts, dyno curves and spare inventory.",
 		Rect2(25, 183, 655, 62), 16, WHITE, true)

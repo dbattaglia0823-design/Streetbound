@@ -1,0 +1,139 @@
+extends SceneTree
+## Actual published game, normal authored showroom/garage entry and UI
+## bounds at desktop and smaller viewport sizes. Never writes player saves.
+const Publication=preload("res://scripts/world/world_publication.gd")
+const Catalog=preload("res://scripts/vehicle/player_vehicle_catalog.gd")
+const Stats=preload("res://scripts/vehicle/vehicle_performance_stats.gd")
+const Parts=preload("res://scripts/vehicle/upgrade_parts.gd")
+var failures:=0
+var capture_dir:=""
+func _initialize()->void:call_deferred("_run")
+func check(label:String,ok:bool,detail:Variant="")->void:
+	print("%s %s %s"%["PASS" if ok else "FAIL",label,detail])
+	if not ok:failures+=1
+func settle(frames:int=5)->void:
+	for i in frames:await process_frame
+func capture(label:String)->void:
+	if capture_dir.is_empty():return
+	await RenderingServer.frame_post_draw
+	var shot:=root.get_texture().get_image()
+	check("screenshot_"+label,not shot.is_empty() and shot.save_png(capture_dir.path_join(label+".png"))==OK)
+func panel_matches(panel:Control,data:Dictionary,basis:String)->bool:
+	if not is_instance_valid(panel):return false
+	var title:Label=panel.find_child("RatingBasis",true,false)
+	if title==null or not title.text.begins_with(basis):return false
+	for key in Stats.KEYS:
+		var value:Label=panel.find_child("Rating_"+key,true,false)
+		var bar:ProgressBar=panel.find_child("Bar_"+key,true,false)
+		if value==null or bar==null or value.text!="%.1f"%data.ratings[key] or not is_equal_approx(float(bar.value),float(data.ratings[key])):return false
+	return true
+func _run()->void:
+	var profile:=OS.get_environment("STREETBOUND_QA_PROFILE").simplify_path().to_lower()
+	if profile.is_empty() or not OS.get_user_data_dir().simplify_path().to_lower().begins_with(profile+"/"):
+		printerr("FAIL isolated QA profile required");quit(1);return
+	capture_dir=OS.get_environment("STREETBOUND_CAPTURE_OUTPUT")
+	root.size=Vector2i(1440,900)
+	var candidate:=Publication.resolve_manifest(JSON.parse_string(FileAccess.get_file_as_string("res://worlds/haven-reach.json")))
+	if not bool(candidate.get("published",false)):quit(1);return
+	set_meta("streetbound_test_drive_archive",candidate.archive)
+	set_meta("streetbound_test_drive_map",candidate.id)
+	var game:Node=load("res://scenes/main.tscn").instantiate()
+	root.add_child(game)
+	await settle(30)
+	check("published_game_no_persistence",game.ground.initialization_complete and not game.vehicle_ownership.persist_enabled)
+	var car:VehicleController2D=game.vehicle
+	car.set_physics_process(false)
+	var economy=game.vehicle_ownership
+	# Create disposable owned-car examples in the isolated in-memory profile.
+	for id in ["ford-fiesta","audi-rs3","mazda-rx-8","bugatti-chiron","ford-f150"]:
+		economy.owned[id]=true
+	economy.upgrade_inventory.append(Parts.make_item("engine-street-common","up-qa-compare"))
+	economy.upgrade_inventory.append(Parts.make_item("engine-high-rpm-legendary","up-qa-preview"))
+	economy.upgrade_loadouts[economy.active_id]={"engine":"up-qa-compare"}
+	var fitted:=Catalog.make_configuration(Catalog.find_by_id(economy.active_id))
+	economy.apply_car_upgrades(fitted,economy.active_id)
+	car.config=fitted
+	game.ground.living_world.set("seconds",43200.0)
+	var marker_source:Node=game.authored_map_markers
+	var dealer_marker:Dictionary={}
+	var garage_marker:Dictionary={}
+	for marker in marker_source.markers:
+		if str(marker.get("id",""))=="marker-starter-dealer":dealer_marker=marker
+		if str(marker.get("id",""))=="marker-home":garage_marker=marker
+	check("authored_service_markers_found",not dealer_marker.is_empty() and not garage_marker.is_empty())
+	car.global_position=Vector2(dealer_marker.x,dealer_marker.y)*20
+	car.linear_velocity=Vector2.ZERO
+	marker_source.activate()
+	await settle(30)
+	var dealer=game.dealership_menu
+	check("actual_dealership_open",dealer.overlay.visible and dealer.cards.size()>=5,dealer.cards.size())
+	var all_stock:=true
+	for item in dealer.cards:
+		all_stock=all_stock and panel_matches(item.performance,Stats.stock(item.entry),"STOCK")
+	check("every_visible_showroom_card_has_factory_ratings",all_stock)
+	check("stock_showroom_spotlight",panel_matches(dealer.spotlight.ratings,Stats.stock(dealer.cards[0].entry),"STOCK"))
+	await capture("01_dealership")
+	root.size=Vector2i(960,600)
+	await settle(12)
+	var fit:=true
+	for item in dealer.cards:
+		fit=fit and item.panel.get_global_rect().end.x<=dealer.scroll.get_global_rect().end.x+1.0
+	check("compact_dealership_cards_visible_without_spotlight",fit and not dealer.spotlight.panel.visible,[root.size,dealer.get_viewport().get_visible_rect().size,dealer.spotlight.panel.visible,dealer.grid.columns])
+	await capture("02_dealership_compact")
+	dealer.close_menu()
+	root.size=Vector2i(1440,900)
+	await settle()
+	car.global_position=Vector2(garage_marker.x,garage_marker.y)*20
+	car.linear_velocity=Vector2.ZERO
+	marker_source.activate()
+	await settle(20)
+	var selector=game.get_node("VehicleSelector")
+	check("actual_garage_open",selector.overlay.visible and selector.cards.size()>=5,selector.cards.size())
+	var all_fitted:=true
+	for item in selector.cards:
+		all_fitted=all_fitted and panel_matches(item.performance,Stats.fitted(item.entry,economy),"FITTED")
+	check("all_owned_cards_have_actual_installed_build_ratings",all_fitted)
+	var tuned:=Stats.measure(fitted)
+	var stock:=Stats.stock(Catalog.find_by_id(economy.active_id))
+	check("real_part_affects_rated_crank_values",tuned.power_hp>stock.power_hp)
+	check("garage_spotlight_reads_fitted_not_factory",panel_matches(selector.spotlight.ratings,tuned,"FITTED"))
+	await capture("03_garage")
+	root.size=Vector2i(960,600)
+	await settle(12)
+	check("compact_garage_card_ratings_retained",not selector.spotlight.panel.visible and panel_matches(selector.cards[0].performance,Stats.fitted(selector.cards[0].entry,economy),"FITTED"),[root.size,selector.spotlight.panel.visible,selector.grid.columns])
+	await capture("04_garage_compact")
+	selector.close_menu()
+	root.size=Vector2i(1440,900)
+	await settle()
+	game.pause_menu.pause_game()
+	await settle(8)
+	var dashboard=game.pause_menu.dashboard
+	check("actual_current_car_pause_panel",panel_matches(dashboard.current_performance,tuned,"FITTED"))
+	await capture("05_pause_current")
+	dashboard.show_section("cars")
+	await settle(12)
+	var rows_ok:bool=not dashboard.car_rows.is_empty()
+	for row in dashboard.car_rows:
+		rows_ok=rows_ok and row.row.get_node("CarRatings").text==Stats.summary(Stats.stock(row.entry))
+	check("global_car_catalog_all_rows_show_six_stock_values",rows_ok)
+	await capture("06_car_catalog")
+	game.pause_menu.resume_game()
+	game.quick_upgrades.open_menu()
+	await settle(12)
+	check("fitted_stats_available_in_upgrade_lab",game.quick_upgrades.overlay.visible and panel_matches(game.quick_upgrades.current_performance,tuned,"FITTED"))
+	var preview_button:Button=game.quick_upgrades.picker_parts.get_node_or_null("Part_up_qa_preview")
+	check("alternate_real_owned_part_has_preview",preview_button!=null)
+	if preview_button!=null:preview_button.pressed.emit()
+	await settle()
+	var selected_part:=Parts.resolve_item(economy.get_upgrade_item("up-qa-preview"))
+	var candidate_config:VehicleConfig=game.quick_upgrades._candidate_config(selected_part)
+	var selected:=Stats.measure(candidate_config)
+	check("preview_does_not_install_or_modify_active_car",economy.equipped_uid(economy.active_id,"engine")=="up-qa-compare" and is_equal_approx(car.config.engine_power_kw,fitted.engine_power_kw))
+	var rating_comparison_ok:bool=game.quick_upgrades.picker.visible and game.quick_upgrades.comparison_rating_labels.size()==6
+	for key in Stats.KEYS:
+		var field:Label=game.quick_upgrades.comparison_rating_labels[key]
+		rating_comparison_ok=rating_comparison_ok and field.is_visible_in_tree() and field.text.contains("%.1f→%.1f"%[tuned.ratings[key],selected.ratings[key]])
+	check("actual_visible_part_picker_all_six_current_and_candidate_values",rating_comparison_ok)
+	await capture("07_upgrade_lab")
+	game.quick_upgrades.close_menu()
+	quit(1 if failures else 0)

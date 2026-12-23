@@ -112,7 +112,7 @@ static func vehicle_spotlight(parent: Container, caption: String) -> Dictionary:
 	panel.add_theme_stylebox_override("panel",skin)
 	parent.add_child(panel)
 	var body:=VBoxContainer.new()
-	body.add_theme_constant_override("separation",10)
+	body.add_theme_constant_override("separation",6)
 	panel.add_child(body)
 	var title:=Label.new()
 	title.text=caption
@@ -123,7 +123,7 @@ static func vehicle_spotlight(parent: Container, caption: String) -> Dictionary:
 	name_label.add_theme_font_size_override("font_size",20)
 	name_label.add_theme_color_override("font_color",TEXT)
 	name_label.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
-	name_label.custom_minimum_size.y=42
+	name_label.custom_minimum_size.y=30
 	body.add_child(name_label)
 	var stage:=PanelContainer.new()
 	stage.add_theme_stylebox_override("panel",surface(INK,TRACK,3))
@@ -131,7 +131,7 @@ static func vehicle_spotlight(parent: Container, caption: String) -> Dictionary:
 	body.add_child(stage)
 	var picture:=TextureRect.new()
 	picture.name="SpotlightVehicle"
-	picture.custom_minimum_size=Vector2(0,120)
+	picture.custom_minimum_size=Vector2(0,85)
 	picture.expand_mode=TextureRect.EXPAND_IGNORE_SIZE
 	picture.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	picture.texture_filter=CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
@@ -143,12 +143,15 @@ static func vehicle_spotlight(parent: Container, caption: String) -> Dictionary:
 	specs.add_theme_color_override("font_color",TEXT)
 	specs.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
 	body.add_child(specs)
+	var ratings=preload("res://scripts/ui/vehicle_stat_panel.gd").new()
+	ratings.configure(false,true)
+	body.add_child(ratings)
 	var hint:=Label.new()
 	hint.add_theme_color_override("font_color",MUTED)
 	hint.add_theme_font_size_override("font_size",11)
 	hint.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
 	body.add_child(hint)
-	return {"panel":panel,"name":name_label,"picture":picture,"specs":specs,"hint":hint,"id":""}
+	return {"panel":panel,"name":name_label,"picture":picture,"specs":specs,"ratings":ratings,"hint":hint,"id":""}
 
 
 static func show_vehicle(widgets: Dictionary,entry: Dictionary,config: VehicleConfig=null,note: String="") -> void:
@@ -162,6 +165,7 @@ static func show_vehicle(widgets: Dictionary,entry: Dictionary,config: VehicleCo
 		name_label.text="NO MATCHING VEHICLES"
 		photo.texture=null
 		specs.text=""
+		widgets.ratings.clear_stats()
 		hint.text=note
 		return
 	var id:=str(entry.id)
@@ -170,8 +174,9 @@ static func show_vehicle(widgets: Dictionary,entry: Dictionary,config: VehicleCo
 		photo.texture=load(path) as Texture2D if ResourceLoader.exists(path,"Texture2D") else null
 		widgets.id=id
 	name_label.text=str(entry.display_name)
-	var power:=config.engine_power_kw if config!=null else float(entry.power_kw)
-	var torque:=config.engine_torque_nm if config!=null else float(entry.torque_nm)
-	var mass:=config.mass_kg if config!=null else float(entry.mass_kg)
-	specs.text="%.0f HP    /    %.0f LB-FT\n%s    /    %.0f KG\nHEALTH %d"%[power*1.341022,torque*.737562,str(entry.drivetrain),mass,roundi(config.max_health_points) if config!=null else int(entry.get("max_health_points",2000))]
+	var Stats=preload("res://scripts/vehicle/vehicle_performance_stats.gd")
+	var data:Dictionary=Stats.measure(config) if config!=null else Stats.stock(entry)
+	var drive:String=["FWD","RWD","AWD"][int(config.drivetrain)] if config!=null else str(entry.drivetrain)
+	specs.text="%s  ·  HEALTH %d"%[drive,roundi(config.max_health_points) if config!=null else int(entry.get("max_health_points",2000))]
+	widgets.ratings.show_stats(data,"FITTED" if config!=null else "STOCK")
 	hint.text=note

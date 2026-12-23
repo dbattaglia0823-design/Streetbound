@@ -6,6 +6,8 @@ extends CanvasLayer
 const OwnershipModel = preload("res://scripts/vehicle/vehicle_ownership.gd")
 const Catalog = preload("res://scripts/vehicle/player_vehicle_catalog.gd")
 const RacingStyle = preload("res://scripts/ui/racing_menu_style.gd")
+const PerformanceStats=preload("res://scripts/vehicle/vehicle_performance_stats.gd")
+const StatPanel=preload("res://scripts/ui/vehicle_stat_panel.gd")
 const InteractionSpeed=preload("res://scripts/world/interaction_speed.gd")
 var player: VehicleController2D
 var driving_hud: CanvasLayer
@@ -74,6 +76,7 @@ func _ready() -> void:
 	var close := Button.new()
 	close.name = "CloseVehicleSelector"
 	close.text = "BACK TO DRIVING   [ ESC ]"
+	close.custom_minimum_size=Vector2(225,42)
 	RacingStyle.button(close,false,15)
 	close.pressed.connect(close_menu)
 	heading.add_child(close)
@@ -144,12 +147,13 @@ func _ensure_owned_cards() -> void:
 	for entry in available:
 		_create_card(entry)
 	_rendered_ids = current_ids
+	_layout_grid()
 
 
 func _create_card(entry: Dictionary) -> void:
 	var button := Button.new()
 	button.name = "Car_" + str(entry.id).replace("-", "_")
-	button.custom_minimum_size = Vector2(210, 224)
+	button.custom_minimum_size = Vector2(210, 365)
 	RacingStyle.button(button,false,15)
 	button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	button.tooltip_text = "%s  |  %.0f kg  |  %.0f HP  |  %s\n%s  |  %s  |  HEALTH %d" % [
@@ -168,7 +172,7 @@ func _create_card(entry: Dictionary) -> void:
 	photo.offset_left = 12.0
 	photo.offset_right = -12.0
 	photo.offset_top = 10.0
-	photo.offset_bottom = 143.0
+	photo.offset_bottom = 118.0
 	photo.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	photo.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	photo.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -185,12 +189,12 @@ func _create_card(entry: Dictionary) -> void:
 	var label := Label.new()
 	label.name = "VehicleName"
 	label.text = str(entry.display_name)
-	label.position = Vector2(12, 151)
-	label.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_WIDE)
+	label.position = Vector2(12, 119)
+	label.set_anchors_and_offsets_preset(Control.PRESET_TOP_WIDE)
 	label.offset_left = 12
 	label.offset_right = -12
-	label.offset_top = -70
-	label.offset_bottom = -38
+	label.offset_top = 123
+	label.offset_bottom = 155
 	label.clip_text = true
 	label.add_theme_font_size_override("font_size", 15)
 	label.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -200,26 +204,46 @@ func _create_card(entry: Dictionary) -> void:
 		inventory.level_for_car(str(entry.id)) if is_instance_valid(inventory) else 1,
 		inventory.highest_upgrade_rarity(str(entry.id)).to_upper() if \
 			is_instance_valid(inventory) else "UPGRADES LOCKED"]
-	note.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_WIDE)
+	note.set_anchors_and_offsets_preset(Control.PRESET_TOP_WIDE)
 	note.offset_left = 12
 	note.offset_right = -12
-	note.offset_top = -39
-	note.offset_bottom = -13
+	note.offset_top = 155
+	note.offset_bottom = 181
 	note.add_theme_font_size_override("font_size", 11)
 	note.add_theme_color_override("font_color", RacingStyle.MUTED)
 	note.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	button.add_child(note)
+	var ratings=StatPanel.new()
+	ratings.configure(true,true)
+	ratings.set_anchors_and_offsets_preset(Control.PRESET_TOP_WIDE)
+	ratings.offset_left=12
+	ratings.offset_right=-12
+	ratings.offset_top=185
+	ratings.offset_bottom=352
+	button.add_child(ratings)
+	var data:=PerformanceStats.fitted(entry,inventory)
+	ratings.show_stats(data,"FITTED" if is_instance_valid(inventory) else "STOCK")
+	button.tooltip_text=str(entry.display_name)+"\n"+PerformanceStats.numbers(data)+"\n"+str(entry.drivetrain)+" · "+Catalog.reference_label(entry)+"\n"+Catalog.capacity_label(entry)+"\n"+PerformanceStats.EXPLAIN
 	cards.append({"button": button, "preview": photo, "entry": entry,
-		"level_note":note})
+		"level_note":note,"performance":ratings})
 
 
 func _layout_grid() -> void:
 	var viewport_size := get_viewport().get_visible_rect().size
-	var wide:=viewport_size.x>=1120.0 and viewport_size.y>=610.0
+	var pixels:=Vector2(get_window().size)
+	var wide:=viewport_size.x>=1120.0 and viewport_size.y>=610.0 and pixels.x>=1120.0 and pixels.y>=610.0
 	var panel: PanelContainer=spotlight.panel
 	panel.visible=wide
 	var rail_width:=panel.get_combined_minimum_size().x+14.0 if wide else 0.0
-	grid.columns = maxi(1, floori((viewport_size.x - 70.0 - 24.0 - rail_width + 12.0) / 222.0))
+	var target_width:=210.0/maxf(.66,minf(1.0,pixels.x/maxf(1.0,viewport_size.x)))
+	var available:=maxf(1.0,viewport_size.x-70.0-24.0-rail_width)
+	grid.columns=maxi(1,floori((available+12.0)/(target_width+12.0)))
+	var scale_factor:=clampf(viewport_size.x/maxf(1.0,pixels.x),1.0,1.30)
+	for item in cards:
+		var button:Button=item.button
+		button.custom_minimum_size=Vector2(minf(target_width,available),365.0+(scale_factor-1.0)*100.0)
+		item.performance.offset_bottom=button.custom_minimum_size.y-12.0
+		item.performance.set_readable_scale(scale_factor)
 	launch_button.position = Vector2(minf(410.0, maxf(12.0, viewport_size.x - 350.0)), 24.0)
 
 
@@ -251,6 +275,11 @@ func _refresh_owned_cars() -> void:
 			(item.level_note as Label).text = "LV %d/50  /  %s" % [
 				inventory.level_for_car(str(entry.id)),
 				inventory.highest_upgrade_rarity(str(entry.id)).to_upper()]
+			var data:=PerformanceStats.fitted(entry,inventory)
+			item.performance.show_stats(data,"FITTED")
+			item.button.tooltip_text=str(entry.display_name)+"\n"+PerformanceStats.numbers(data)+"\n"+str(entry.drivetrain)+" · "+Catalog.reference_label(entry)+"\n"+Catalog.capacity_label(entry)+"\n"+PerformanceStats.EXPLAIN
+	if is_instance_valid(inventory) and not str(spotlight.get("id","")).is_empty():
+		_preview_vehicle(Catalog.find_by_id(str(spotlight.id)))
 
 
 var remote_garage_allowed:=false

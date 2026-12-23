@@ -9,6 +9,8 @@ const RacingStyle = preload("res://scripts/ui/racing_menu_style.gd")
 const PPM := 20.0
 const SAFE_MARGIN := 28.0
 const CARD_WIDTH := 266.0
+const PerformanceStats=preload("res://scripts/vehicle/vehicle_performance_stats.gd")
+const StatPanel=preload("res://scripts/ui/vehicle_stat_panel.gd")
 const GRID_GAP := 12.0
 const SCROLL_RESERVE := 24.0
 var manager: Node2D
@@ -190,15 +192,18 @@ static func stock_columns(viewport_width: float) -> int:
 
 func _layout() -> void:
 	var viewport := get_viewport().get_visible_rect().size
-	var wide:=viewport.x>=1200.0 and viewport.y>=680.0
+	var pixels:=Vector2(get_window().size)
+	var wide:=viewport.x>=1200.0 and viewport.y>=680.0 and pixels.x>=1200.0 and pixels.y>=680.0
 	var panel: PanelContainer=spotlight.panel
 	panel.visible=wide
 	var rail_width:=panel.get_combined_minimum_size().x+14.0 if wide else 0.0
-	grid.columns=stock_columns(viewport.x-rail_width)
 	var available := maxf(1.0,viewport.x-rail_width-SAFE_MARGIN*2.0-SCROLL_RESERVE)
+	var target_width:=CARD_WIDTH/maxf(.66,minf(1.0,pixels.x/maxf(1.0,viewport.x)))
+	grid.columns=maxi(1,floori((available+GRID_GAP)/(target_width+GRID_GAP)))
 	for item in cards:
 		var stock_panel: Control=item.panel
-		stock_panel.custom_minimum_size.x=minf(CARD_WIDTH,available)
+		stock_panel.custom_minimum_size.x=minf(target_width,available)
+		item.performance.set_readable_scale(clampf(viewport.x/maxf(1.0,pixels.x),1.0,1.30))
 	launch_button.position = Vector2(minf(410.0,maxf(12.0,viewport.x-360.0)),72.0)
 
 
@@ -296,7 +301,7 @@ func _rebuild_cards() -> void:
 func _add_card(entry: Dictionary) -> void:
 	var panel := PanelContainer.new()
 	panel.name = "Stock_" + str(entry.id).replace("-","_")
-	panel.custom_minimum_size = Vector2(CARD_WIDTH,356)
+	panel.custom_minimum_size = Vector2(CARD_WIDTH,430)
 	panel.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	var style := RacingStyle.surface(RacingStyle.PANEL,RacingStyle.EDGE,6)
 	style.set_content_margin_all(10)
@@ -308,7 +313,7 @@ func _add_card(entry: Dictionary) -> void:
 	panel.add_child(column)
 	var picture := TextureRect.new()
 	picture.name = "VehiclePhoto"
-	picture.custom_minimum_size.y = 124
+	picture.custom_minimum_size.y = 100
 	picture.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	picture.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	picture.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
@@ -328,10 +333,7 @@ func _add_card(entry: Dictionary) -> void:
 	reference.clip_text = true
 	column.add_child(reference)
 	var specs := Label.new()
-	specs.text = "%.0f HP  /  %.0f LB-FT  /  %s\n%.0f LB  /  %s  /  GRIP %.2f\nHEALTH %d" % [
-		float(entry.power_kw)*1.34102, float(entry.torque_nm)*0.73756,
-		str(entry.drivetrain),float(entry.mass_kg)*2.20462,
-		str(entry.reference_transmission),float(entry.tire_grip),int(entry.get("max_health_points",2000))]
+	specs.text = "%s  /  %s  /  HEALTH %d"%[str(entry.drivetrain),str(entry.reference_transmission),int(entry.get("max_health_points",2000))]
 	specs.text += "\n" + Catalog.capacity_label(entry)
 	specs.add_theme_font_size_override("font_size",12)
 	specs.add_theme_color_override("font_color",RacingStyle.TEXT)
@@ -339,6 +341,10 @@ func _add_card(entry: Dictionary) -> void:
 	specs.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
 	specs.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 	column.add_child(specs)
+	var ratings=StatPanel.new()
+	ratings.configure(true,true)
+	ratings.show_stats(PerformanceStats.stock(entry),"STOCK")
+	column.add_child(ratings)
 	var price := Label.new()
 	price.name = "PurchasePrice"
 	price.text = OwnershipModel.dollars(int(entry.price_usd))
@@ -387,7 +393,7 @@ func _add_card(entry: Dictionary) -> void:
 	class_label.text="STOCK %s %d  ·  %s"%[rating["class"],rating.score,entry.drivetrain]
 	column.add_child(class_label)
 	column.move_child(class_label,action.get_index())
-	cards.append({"stock":rating,"class_label":class_label,"panel":panel,"picture":picture,"entry":entry,"action":action})
+	cards.append({"performance":ratings,"stock":rating,"class_label":class_label,"panel":panel,"picture":picture,"entry":entry,"action":action})
 
 
 func _refresh_cards() -> void:
@@ -419,7 +425,7 @@ func _refresh_cards() -> void:
 func _preview_stock(entry: Dictionary) -> void:
 	if spotlight.is_empty() or not spotlight.panel.visible or entry.is_empty():return
 	var note:=OwnershipModel.dollars(int(entry.price_usd))+"  /  DRIVER LV %d"%int(entry.get("required_player_level",1))
-	if is_instance_valid(economy) and economy.owns(str(entry.id)):note="OWNED  /  IN GARAGE"
+	if is_instance_valid(economy) and economy.owns(str(entry.id)):note="OWNED  /  STOCK COMPARISON; FITTED STATS IN GARAGE"
 	RacingStyle.show_vehicle(spotlight,entry,null,note)
 
 func _purchase(id: String) -> void:
