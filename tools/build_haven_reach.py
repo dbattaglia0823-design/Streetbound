@@ -300,7 +300,7 @@ def terrain(a):
     for x in range(340,1140,160):
         for y in range(650,1250,150):
             if (x<660 and y>=950) or (x>=980 and y>=950):
-                a.rect(f"res-yard-{x}-{y}","Private residential gardens","grass",x+17,y+17,x+143,y+133,1)
+                a.rect(f"res-yard-{x}-{y}","Private residential gardens","grass",x+4,y+4,x+156,y+146,1)
             elif (x,y) not in {(660,800),(820,650),(340,950),(980,950)}:
                 a.rect(f"central-yard-{x}-{y}","Commercial courtyard","grass",x+42,y+54,x+118,y+96,1)
     a.rect("marina","Marina waterfront","city",370,1440,670,1630,0)
@@ -706,9 +706,125 @@ def relief(a):
             field.append(round(z,1))
     a.doc["terrainHeight"]={"size":129,"values":field}
 
+def frontage(a):
+    """Refine residential frontage without shifting unrelated seeded art/events.
+
+    Published authored roads currently bake at 1.10 and expand by 1.15 at
+    runtime. Set widths against that actual pavement scale, not raw sprite size.
+    Keep dedicated circuits, ramps and freight approaches untouched.
+    """
+    local={0:7.8,1:7.8,2:13.8,3:7.8,4:7.8,5:13.8,6:7.8,7:7.2,
+           8:13.8,9:7.2,10:7.8,11:7.8,12:6.8,13:7.2,14:15.0,
+           15:8.0,16:8.0,21:8.0,23:10.5,25:6.8,26:6.8,27:6.8,
+           28:7.2,29:7.2,30:6.8,35:8.0,36:7.8,37:7.8}
+    for i,width in local.items():
+        a.doc["roads"][i]["width"]=width
+    segments=[]
+    for i,(key,path) in enumerate(a.paths.items()):
+        road=a.doc["roads"][i]
+        elev=road.get("elevation",{})
+        if elev and max(elev["start_layer"],elev["end_layer"])<0:continue
+        for start,end in zip(path,path[1:]):
+            if math.dist(start,end)>0.01:segments.append((i,start,end,road))
+    def nearest(p,start,end):
+        dx,dy=end[0]-start[0],end[1]-start[1]
+        t=max(0,min(1,((p[0]-start[0])*dx+(p[1]-start[1])*dy)/(dx*dx+dy*dy)))
+        return (start[0]+dx*t,start[1]+dy*t)
+    # Keep marker/race coordinates fixed, ensuring existing race grid
+    # and marker footprints stay on authored pavement at bake time.
+    fixed=[(m["x"],m["y"],0.2) for m in a.doc["markers"]
+           if m["type"] in ("player_spawn","traffic_spawn","fast_travel","arrested_spawn")]
+    for r in a.doc["races"]:
+        if r["points"][0].get("road_layer",0):continue
+        fixed.extend((p["x"],p["y"],2.1) for p in r["points"]+[r["player_start"]]+r["enemy_starts"])
+    for x,y,margin in fixed:
+        i,start,end,road=min(segments,key=lambda seg:dist_segment((x,y),seg[1],seg[2]))
+        if i in local:road["width"]=round(max(road["width"],2*(dist_segment((x,y),start,end)+margin)),3)
+    # Keep every original house and asset ID. Find a nearby frontage on
+    # the true road path and fit the conservative footprint, walks and
+    # surrounding landscaping separately from the original RNG sequence.
+    props=a.doc["props"]
+    houses=[p for p in props if p["type"]=="house" and p["name"].startswith(("Old Haven","Bayview","Harbor Hill","West Shore"))]
+    def center(p):return (p["x"],p["y"])
+    def rad(p):
+        return math.hypot(*p.get("assetSize",EDITOR_PROP_STYLES[p["type"]][1]))*.5*p.get("scale",1)
+    grid=defaultdict(list)
+    for p in props:
+        for c in a.cells(center(p),rad(p)+2):grid[c].append(p)
+    def nearby(pos,r):
+        out={}
+        for c in a.cells(pos,r):
+            for p in grid[c]:out[p["id"]]=p
+        return out.values()
+    def fit(house,old):
+        rr=rad(house)
+        depth=house["assetSize"][1]*house.get("scale",1)*.5
+        by_road={}
+        for i,start,end,road in segments:
+            if road["sidewalkWidth"]<=0 or road["lanes"]>4:continue
+            q=nearest(old,start,end)
+            distance=math.dist(q,old)
+            if distance<110 and (i not in by_road or distance<by_road[i][0]):
+                by_road[i]=(distance,q,start,end,road)
+        for distance,q,start,end,road in sorted(by_road.values(),key=lambda x:x[0]):
+            if distance<.01:continue
+            dx,dy=end[0]-start[0],end[1]-start[1]
+            length=math.hypot(dx,dy);tx,ty=dx/length,dy/length
+            side=1 if (old[0]-q[0])*(-ty)+(old[1]-q[1])*tx>=0 else -1
+            nx,ny=-ty*side,tx*side
+            edge=road["width"]*.575 # final widened runtime edge
+            walk=road["sidewalkWidth"]
+            for extra in (0,2,4,7,10,15,22):
+                setback=max(edge+walk+depth+3,edge+rr+1.8)+extra
+                for shift in (0,4,-4,8,-8,12,-12,16,-16,20,-20,26,-26,32,-32):
+                    front=(q[0]+tx*shift,q[1]+ty*shift)
+                    pos=(front[0]+nx*setback,front[1]+ny*setback)
+                    if math.dist(old,pos)>85 or min(*pos,W-pos[0],H-pos[1])<rr+1:continue
+                    # Require the shifted frontage to remain on that exact road.
+                    if min(dist_segment(front,s,e) for _,s,e,r in segments if r is road)>.12:continue
+                    if any(dist_segment(pos,s,e)<rr+r["width"]*.575+1.6 for _,s,e,r in segments
+                           if abs(pos[0]-s[0])<180 and abs(pos[1]-s[1])<180):continue
+                    if any(math.dist(pos,c)<rr+reserve for c,reserve in a.clear_spaces):continue
+                    if any(dist_segment(pos,s,e)<rr+w for s,e,w in a.access_lanes):continue
+                    start_offset=max(road["width"]*.5+walk*.5,min(road["width"]*.5+walk+.2,edge-.2))
+                    walk1=(front[0]+nx*start_offset,front[1]+ny*start_offset)
+                    alpha={"House":.964,"House2":.940,"House3":.959,"House4":.958,"House5":.897,"House11":.855,"House15":.982,"CityHouse1":.994,"CityHouse2":.980}
+                    porch=depth*(2*alpha.get(Path(house["assetPath"]).stem,.97)-1)
+                    walk2=(pos[0]-nx*porch,pos[1]-ny*porch)
+                    if math.dist(walk1,walk2)<.8:continue
+                    # Never overwrite any neighbor or block a previously
+                    # accepted walk; a small amount of obstructing
+                    # landscaping may be removed to form a usable frontage.
+                    obstacles=[p for p in nearby(pos,rr+50) if p is not house and p["id"] not in remove and
+                      (math.dist(pos,center(p))<rr+rad(p)+.8 or
+                       dist_segment(center(p),walk1,walk2)<rad(p)+1)]
+                    if any(p["type"] not in ("oak","pine","bush","planter","garden") for p in obstacles):continue
+                    if any(dist_segment(pos,s,e)<rr+w for s,e,w in walks):continue
+                    return pos,walk1,walk2,math.degrees(math.atan2(-ny,-nx))-90,obstacles
+        return None
+    walks=[];remove=set()
+    for house in houses:
+        old=center(house)
+        chosen=fit(house,old)
+        if not chosen:continue
+        pos,s,e,angle,obstacles=chosen
+        for p in obstacles:remove.add(p["id"])
+        # Remove obsolete front-yard bushes/planters only; unrelated
+        # structures, props, residential art and all gameplay IDs stay stable.
+        for c in a.cells(old,rad(house)+2):grid[c]=[p for p in grid[c] if p is not house and p["id"] not in remove]
+        house.update(**xy(pos),rotation=round(angle%360,3))
+        for c in a.cells(pos,rad(house)+2):grid[c].append(house)
+        walks.append((s,e,1.1))
+        midpoint=((s[0]+e[0])/2,(s[1]+e[1])/2)
+        props.append({"id":"prop-front-walk-"+house["id"],"name":house["name"]+" front sidewalk","type":"sidewalk",
+                      **xy(midpoint),"rotation":0,"scale":1,"assetSize":[round(abs(e[0]-s[0])+2,3),round(abs(e[1]-s[1])+2,3)],
+                      "sidewalkWidth":1.8,"sidewalkPoints":[[round(p[0]-midpoint[0],3),round(p[1]-midpoint[1],3)] for p in (s,e)]})
+    a.doc["props"]=[p for p in props if p["id"] not in remove]
+
 def build():
     a=Author()
     road_layout(a);blackline_roads(a);terrain(a);races(a);blackline_races(a);landmarks(a);streetscape(a);blackline_scenery(a);relief(a)
+    frontage(a)
     # The native Map Builder maps source IDs to baked road indices. Keep
     # human-readable symbolic keys private to the generator and emit the
     # exact sequential road IDs expected by editor picking and topology.

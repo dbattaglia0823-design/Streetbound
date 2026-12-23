@@ -176,6 +176,49 @@ class HavenReach(unittest.TestCase):
                 if not p.get("solid"):continue
                 self.assertGreaterEqual(math.dist(pos,p["p"])-math.hypot(*p["size"])*.5,10,(marker["name"],p.get("editor_name")))
 
+    def test_residential_frontage_and_runtime_street_scale(self):
+        import statistics
+        source={p["id"]:p for p in self.doc["props"]}
+        baked={p["authoring_id"]:p for p in self.archive["props"] if "authoring_id" in p}
+        houses=[p for p in self.doc["props"] if p["type"]=="house" and
+                p["name"].startswith(("Old Haven","Bayview","Harbor Hill","West Shore"))]
+        self.assertEqual(len(houses),127)
+        roads=self.archive["roads"]
+        for i in (0,1,3,4,6,7,9,10,11,12,13,25,26,27,28,29,30):
+            self.assertGreaterEqual(roads[i]["width"]*1.15,7.8)
+            self.assertLessEqual(roads[i]["width"]*1.15,9.0)
+            self.assertEqual(roads[i]["lanes"],2)
+        lengths=[]
+        for house in houses:
+            walk=source["prop-front-walk-"+house["id"]]
+            self.assertEqual(walk["type"],"sidewalk")
+            self.assertFalse(baked[walk["id"]]["solid"])
+            s,e=[(walk["x"]+p[0],walk["y"]+p[1]) for p in walk["sidewalkPoints"]]
+            lengths.append(math.dist(s,e))
+            gap,index=min((dist_segment(s,g["a"],g["b"]),g["road"])
+                for g in self.archive["segments"] if not roads[g["road"]].get("elevation")
+                and roads[g["road"]].get("sidewalk_width_m",0)>0)
+            road=roads[index]
+            half=road["width"]*.5;side=road["sidewalk_width_m"]
+            # Walk ribbon (rendered at 1.12x) overlaps BOTH the baked
+            # editor sidewalk and the widened published runtime sidewalk.
+            radius=walk["sidewalkWidth"]*.5
+            for edge in (half,half*1.15):
+                self.assertGreaterEqual(gap+radius,edge-.01,walk["id"])
+                self.assertLessEqual(gap-radius,edge+side+.01,walk["id"])
+            theta=math.radians(house["rotation"])
+            facing=(-math.sin(theta),math.cos(theta))
+            porch=(e[0]-house["x"],e[1]-house["y"])
+            dot=sum(a*b for a,b in zip(facing,porch))/math.hypot(*porch)
+            self.assertGreater(dot,.998,walk["id"])
+            self.assertLess(math.hypot(*porch),house["assetSize"][1]*.5+.01)
+            for other in self.archive["props"]:
+                if not other.get("solid") or other.get("authoring_id")==house["id"]:continue
+                clear=dist_segment(other["p"],s,e)-math.hypot(*other["size"])*.5
+                self.assertGreaterEqual(clear,.8,(walk["id"],other.get("editor_name")))
+        self.assertLessEqual(statistics.median(lengths),6.0)
+        self.assertLessEqual(max(lengths),30.0)
+
     def test_explicit_catalog_activation_and_testing_restore_are_immutable(self):
         import tempfile
         from publication_fixture import seeded_project, snapshot
