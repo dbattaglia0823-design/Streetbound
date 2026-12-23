@@ -5,6 +5,7 @@ const Publication=preload("res://scripts/world/world_publication.gd")
 const Grid=preload("res://scripts/world/race_start_grid.gd")
 const Planner=preload("res://scripts/world/road_route_planner.gd")
 const Scenery=preload("res://scripts/world/coast_scenery.gd")
+const Driver=preload("res://scripts/world/race_ai_driver.gd")
 const PPM:=20.0
 var failures:Array[String]=[]
 var crashes:=0
@@ -25,6 +26,23 @@ func hit_key(space:PhysicsDirectSpaceState2D,p:Vector2,key:String)->bool:
 		var owner:Object=body.shape_owner_get_owner(owner_id)
 		if is_instance_valid(owner) and str(owner.get_meta("editor_prop_key",""))==key:return true
 	return false
+func poly_area(p:PackedVector2Array)->float:
+	var area:=0.0
+	for i in p.size():area+=(p[i]-p[0]).cross(p[(i+1)%p.size()]-p[0])
+	return absf(area)*.5
+func rectangle_hull(shape:CollisionShape2D)->PackedVector2Array:
+	var half:Vector2=shape.shape.size*.5
+	var points:=PackedVector2Array()
+	for corner in [Vector2(-half.x,-half.y),Vector2(half.x,-half.y),Vector2(half.x,half.y),Vector2(-half.x,half.y)]:
+		points.append((shape.global_position+Vector2(corner).rotated(shape.global_rotation))/PPM)
+	return points
+func hull_gap(a:PackedVector2Array,b:PackedVector2Array)->float:
+	var best:=INF
+	for i in a.size():
+		for j in b.size():
+			var c:PackedVector2Array=Geometry2D.get_closest_points_between_segments(a[i],a[(i+1)%a.size()],b[j],b[(j+1)%b.size()])
+			best=minf(best,c[0].distance_to(c[1]))
+	return best
 func _run()->void:
 	var expected:String=OS.get_environment("STREETBOUND_QA_PROFILE").replace("\\","/").simplify_path().to_lower()
 	var actual:String=OS.get_user_data_dir().replace("\\","/").simplify_path().to_lower()
@@ -52,6 +70,7 @@ func _run()->void:
 	# Every authored container must be present and physically fitted.
 	var expected_count: int=source.props.filter(func(p):return str(p.id).begins_with("prop-drift-container-")).size()
 	check("all_authored_original_solid_container_props",expected_count>=50 and containers.size()==expected_count and containers.all(func(p:Dictionary):return bool(p.get("solid",false)) and "container" in str(p.get("asset_path","")).to_lower()),containers.size())
+	var hulls:Dictionary={}
 	var collision_pass:=0
 	var tight_pass:=0
 	for prop in containers:
@@ -71,6 +90,7 @@ func _run()->void:
 		if not is_instance_valid(shape) or not shape.shape is RectangleShape2D:continue
 		var space:=root.world_2d.direct_space_state
 		if hit_key(space,shape.global_position,key):collision_pass+=1
+		hulls[str(prop.authoring_id)]=rectangle_hull(shape)
 		var size:Vector2=shape.shape.size
 		var original:=Vector2(float(prop.size[0]),float(prop.size[1]))*PPM
 		var bounds_valid:bool=size.x>0 and size.y>0 and size.x<=original.x+.01 and size.y<=original.y+.01
@@ -81,6 +101,50 @@ func _run()->void:
 		if bounds_valid and outside:tight_pass+=1
 	check("all_container_centers_have_actual_physics_hitbox",collision_pass==containers.size(),collision_pass)
 	check("all_container_hitboxes_respect_rotated_artist_bounds",tight_pass==containers.size(),tight_pass)
+	var touching:Array=[]
+	var overlap_area:float=0.0
+	var max_overlap:float=0.0
+	var keys:Array=hulls.keys()
+	for i in keys.size():
+		for j in range(i+1,keys.size()):
+			var a:PackedVector2Array=hulls[keys[i]]
+			var b:PackedVector2Array=hulls[keys[j]]
+			var gap:float=hull_gap(a,b)
+			var overlap:float=0.0
+			for polygon in Geometry2D.intersect_polygons(a,b):overlap+=poly_area(polygon)
+			max_overlap=maxf(max_overlap,overlap)
+			overlap_area+=overlap
+			if gap<=.5 or overlap>0:
+				touching.append({"a":keys[i],"b":keys[j],"gap_m":gap,"overlap_m2":overlap})
+	print("FITTED TOUCHING PAIRS ",JSON.stringify(touching))
+	print("FIT OVERLAP MAX ",max_overlap," total ",overlap_area)
+	check("container_layout_has_touching_rows",touching.size()>=40,touching.size())
+	var named:Dictionary={}
+	for prop in source.props:
+		if not str(prop.id).begins_with("prop-drift-container-"):continue
+		var tokens:PackedStringArray=str(prop.get("name","")).split(" ")
+		if tokens.size()<2:continue
+		var side:String=tokens[tokens.size()-2]
+		var index:int=int(tokens[-1])
+		named[side+"/"+str(index)]=str(prop.id)
+	var tested_links:=0
+	var missing_links:Array=[]
+	var max_link_gap:=0.0
+	for key in named:
+		var tokens:PackedStringArray=str(key).split("/")
+		var successor:String=tokens[0]+"/"+str(int(tokens[-1])+1)
+		if not named.has(successor):continue
+		tested_links+=1
+		if not hulls.has(named[key]) or not hulls.has(named[successor]):
+			missing_links.append(key);continue
+		var a:PackedVector2Array=hulls[named[key]]
+		var b:PackedVector2Array=hulls[named[successor]]
+		var gap:float=hull_gap(a,b)
+		var intersection:Array=Geometry2D.intersect_polygons(a,b)
+		max_link_gap=maxf(max_link_gap,gap)
+		if gap>.5 and intersection.is_empty():missing_links.append({"row":key,"gap":gap})
+	check("consecutive_named_wall_containers_touch",tested_links>=40 and missing_links.is_empty(),{"links":tested_links,"max_gap":max_link_gap,"missing":missing_links})
+	check("container_joints_have_no_large_collision_overlap",max_overlap<=3.5,max_overlap)
 	var planner:RefCounted=Planner.new()
 	planner.setup(race.network,world.data)
 	var access_a:Dictionary=planner.plan(Vector2(2325,1150),race.start_m,Vector2.RIGHT,"Blackline Freight Road","Bluewater Container Drift Course")
@@ -159,6 +223,62 @@ func _run()->void:
 	check("maneuver_has_no_crash_contacts",crashes==0,crashes)
 	check("no_unearned_finish",race.state=="running")
 	race.quit_race()
+	# Sample and physically drive the actual east bend of the event's route.
+	# Only teleport to the start of this separate free-roam maneuver.
+	var route:=PackedVector2Array()
+	var bend_start:float=race.navigation.station_at(Vector2(2630,1195))
+	var bend_end:float=race.navigation.station_at(Vector2(2655,1282))
+	if bend_end<bend_start:bend_end+=race.navigation.length_m
+	for offset in range(0,ceili(bend_end-bend_start)+1,2):
+		route.append(race.navigation.point_at(bend_start+float(offset))*PPM)
+	if check("real_route_turn_has_enough_points",route.size()>10,route.size()):
+		var angle_before:Vector2=(route[1]-route[0]).normalized()
+		Grid.teleport(car,Grid.pose(route[0]/PPM,angle_before))
+		world.stream_at(car.global_position)
+		for frame in 25:await process_frame
+		var driver:Node=Driver.new()
+		driver.reaction_seconds=0;driver.throttle_limit=.35;driver.pace=.35
+		main.add_child(driver);driver.setup(car,route);driver.launch()
+		var completed:bool=false
+		var bend_offroad:=0
+		var before_crashes:int=crashes
+		for frame in 4200:
+			await physics_frame
+			if str(world.surface_at(car.global_position).name)!="ASPHALT":bend_offroad+=1
+			if car.global_position.distance_to(route[-1])<6*PPM:
+				completed=true
+				break
+		driver.stop()
+		check("actual_player_physically_drives_container_route_turn",completed,{"at":car.global_position/PPM,"end":route[-1]/PPM})
+		check("turn_stays_paved_without_new_crash_contacts",bend_offroad==0 and crashes==before_crashes,{"offroad":bend_offroad,"contacts":crashes-before_crashes})
+	# Two useful alternative paths in the broad eastern free-drive pad:
+	# crossing different diagonals, outside the fixed checkpoint order.
+	for line in [[Vector2(2640,1228),Vector2(2700,1255)],[Vector2(2620,1280),Vector2(2700,1210)]]:
+		var a:Vector2=line[0];var b:Vector2=line[1]
+		var direction:Vector2=(b-a).normalized()
+		var safe:=true
+		for step in range(0,ceili(a.distance_to(b))+1):
+			var at:Vector2=a.lerp(b,minf(1,float(step)/a.distance_to(b)))
+			for offset in [-2.0,0.0,2.0]:
+				var check_at:Vector2=at+direction.orthogonal()*float(offset)
+				safe=safe and str(world.surface_at(check_at*PPM).name)=="ASPHALT"
+				for hull in hulls.values():
+					safe=safe and not Geometry2D.is_point_in_polygon(check_at,hull)
+		if not check("alternate_freestyle_path_has_open_paved_clearance",safe,[a,b]):continue
+		Grid.teleport(car,Grid.pose(a,direction))
+		world.stream_at(car.global_position)
+		for frame in 24:await process_frame
+		car.command=Vector4(.35,0,0,0)
+		var off:=0
+		var previous_crashes:int=crashes
+		var done:=false
+		for frame in 2000:
+			await physics_frame
+			if str(world.surface_at(car.global_position).name)!="ASPHALT":off+=1
+			if car.global_position.distance_to(b*PPM)<6*PPM:
+				done=true;break
+		car.command=Vector4.ZERO
+		check("actual_freestyle_car_drives_alternate_diagonal",done and off==0 and crashes==previous_crashes,{"at":car.global_position/PPM,"target":b,"offroad":off,"contacts":crashes-previous_crashes})
 	main.queue_free()
 	await process_frame
 	finish()
