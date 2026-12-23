@@ -842,29 +842,53 @@ def container_drift_yard(a):
        (2700,1220),(2700,1260),(2655,1282),(2590,1270),(2530,1258),(2470,1282),
        (2410,1270),(2350,1258),(2290,1282),(2240,1272),(2220,1245),(2220,1220),
        (2265,1195),(2350,1195),(2450,1195)],
-      "track",18,2,"track",0,True)
+      "service",18,2,"asphalt",0,True)
+    for road in a.doc["roads"][-3:]:road.update(markings=False,shoulder=0)
+    # This route is for optional scoring/navigation; the continuous asphalt
+    # yard above it defines the visible freestyle surface, below all props.
+    a.doc["roads"][-1]["drawOrder"]=-5
     # Remove only reserve foliage in the new dedicated asphalt yard.
     # Other buildings, original car-safe forecourts and service assets stay.
     a.doc["props"]=[p for p in a.doc["props"] if not
       (p["name"]=="Blackline reserve pines" and 2178<=p["x"]<=2750 and 1175<=p["y"]<=1312)]
-    a.rect("bluewater-yard","Bluewater shipping and drift yard","asphalt",2180,1176,2750,1310,2)
-    # Two interior container islands with wide maneuver lanes between
-    # them and the track. Containers are individually solid original PNGs,
-    # not a noninteractive backdrop. Keep each >20m from loop centerline
-    # and >12m from other container rows, preserving drift run-off.
+    a.rect("bluewater-yard","Bluewater shipping and drift yard","asphalt",2180,1170,2750,1315,2)
+    # The asphalt pad is the freestyle driving surface. The unmarked
+    # service-road graph only supplies route planning and optional scoring.
+    # Container pods, rotated end walls and spaced perimeter rows create
+    # actual visual and physical slalom boundaries without closing the pad.
     path=a.paths["drift-loop"]
     segments=list(zip(path,path[1:]))
+    for key in ("drift-west-access","drift-east-access"):
+        segments.extend(zip(a.paths[key],a.paths[key][1:]))
     art=("Blue Shipping Container","Red Shipping Container","Grey Shipping Container","Yellow Shipping Container")
-    count=0
-    for y in (1228,1239):
-        for x in range(2275,2666,15):
-            p=(x,y)
-            if min(dist_segment(p,s,e) for s,e in segments)<20:continue
-            count+=1
-            asset=a.art[art[count%len(art)]]
-            a.doc["props"].append({"id":f"prop-drift-container-{count:03d}","name":"Bluewater shipping container",
-                "type":asset["type"],**xy(p),"rotation":0,"scale":1,"assetId":asset["id"],
-                "assetPath":asset["path"],"assetCollision":asset["collision"],"assetSize":[10,3]})
+    proposed=[]
+    # Staggered islands with generous gaps between opposing pods.
+    for cx in (2300,2375,2450,2525,2600,2650):
+        for dx,dy,rot in ((-8,-6,0),(8,-6,0),(-8,6,90),(8,6,90)):
+            proposed.append((cx+dx,1234+dy,rot))
+    # Offset perimeter stacks lead through the turns and define the
+    # freestyle outer course while explicitly leaving gate mouths free.
+    for x in range(2240,2701,25):
+        if min(abs(x-2350),abs(x-2570))>23:proposed.append((x,1175,0))
+    for x in range(2240,2701,26):proposed.append((x,1307,0))
+    for x in (2194,2731):
+        for y in (1204,1225,1246,1267,1288):proposed.append((x,y,90))
+    # Supplement sparse pods along the interior, always on open asphalt.
+    for x in range(2280,2661,20):proposed.append((x,1239,0))
+    placed=[]
+    for x,y,rot in proposed:
+        p=(x,y)
+        if min(dist_segment(p,s,e) for s,e in segments)<20:continue
+        if any(math.dist(p,q)<12 for q in placed):continue
+        if any(math.dist(p,(q["x"],q["y"]))<math.hypot(*q.get("assetSize",EDITOR_PROP_STYLES[q["type"]][1]))*.5*q.get("scale",1)+6
+               for q in a.doc["props"] if abs(q["x"]-x)<50 and abs(q["y"]-y)<50):continue
+        placed.append(p)
+        count=len(placed)
+        asset=a.art[art[count%len(art)]]
+        a.doc["props"].append({"id":f"prop-drift-container-{count:03d}","name":"Bluewater shipping container",
+            "type":asset["type"],**xy(p),"rotation":rot,"scale":1,"assetId":asset["id"],
+            "assetPath":asset["path"],"assetCollision":asset["collision"],"assetSize":[10,3]})
+        if count==50:break
     # A staging and practice pad on both ends of the freight corridor;
     # no obstacle in the actual course or any gate/run-off.
     for x,y in [(2200,1190),(2730,1190),(2200,1298),(2730,1298)]:

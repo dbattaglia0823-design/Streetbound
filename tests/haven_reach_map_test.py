@@ -74,7 +74,7 @@ class HavenReach(unittest.TestCase):
             self.assertGreater(min(archive["terrainHeight"]["values"]),-1)
             self.assertEqual({road["surface"] for road in archive["roads"]},{"ASPHALT","CONCRETE","GRAVEL","DIRT","SAND"})
             # Track is an actual kerbed road type, not decorative art.
-            self.assertEqual(sum(road["kind"]=="track" for road in archive["roads"]),3)
+            self.assertEqual(sum(road["kind"]=="track" for road in archive["roads"]),2)
 
     def test_distinct_authored_district_features(self):
         kinds=Counter(p["kind"] for p in self.archive["props"])
@@ -220,7 +220,11 @@ class HavenReach(unittest.TestCase):
 
     def test_bluewater_container_drift_yard(self):
         roads=self.archive["roads"]
-        self.assertEqual(roads[60]["kind"],"track")
+        self.assertEqual(roads[60]["kind"],"driveway")
+        self.assertFalse(roads[60]["markings"])
+        self.assertEqual(roads[60]["editor_draw_order"],-5)
+        yard=next(r for r in self.doc["regions"] if r["id"]=="region-bluewater-yard")
+        self.assertGreater(yard["drawOrder"],roads[60]["editor_draw_order"])
         junctions=[j for j in self.archive["junctions"] if 60 in j["roads"]]
         self.assertTrue(any(58 in j["roads"] for j in junctions))
         self.assertTrue(any(59 in j["roads"] for j in junctions))
