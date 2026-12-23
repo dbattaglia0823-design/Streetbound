@@ -37,7 +37,11 @@ static func save(doc: Dictionary,file: String="") -> String:
 	return file
 static func load_map(file: String) -> Dictionary:
 	if not _safe_filename(file):return {}
-	var value=JSON.parse_string(FileAccess.get_file_as_string(folder().path_join(file)))
+	var path:=folder().path_join(file)
+	if not FileAccess.file_exists(path):return {}
+	var parser:=JSON.new()
+	if parser.parse(FileAccess.get_file_as_string(path))!=OK:return {}
+	var value: Variant=parser.data
 	return value if value is Dictionary else {}
 
 static func _safe_filename(file: String) -> bool:
