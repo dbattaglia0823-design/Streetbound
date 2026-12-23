@@ -12,6 +12,15 @@ const InteractionSpeed=preload("res://scripts/world/interaction_speed.gd")
 const ContactScreen = preload("res://scripts/ui/contact_contract_screen.gd")
 const ContactVisual=preload("res://scripts/world/contract_contact_visual.gd")
 const PPM:=20.0
+const RacingStyle=preload("res://scripts/ui/racing_menu_style.gd")
+const TRAVEL_COOLDOWN_MS:=10000
+const TRAVEL_MAX_SPEED:=1.0
+var travel_button:Button
+var travel_scroll:ScrollContainer
+var _owned_travel_open:=false
+var _travel_pending:=false
+var _travel_pending_at:=0
+var _travel_last_at:=-TRAVEL_COOLDOWN_MS
 var world: Node2D
 var player: VehicleController2D
 var economy: Object
@@ -76,30 +85,52 @@ func _ready() -> void:
 	prompt.visible=false
 	prompt.pressed.connect(activate)
 	canvas.add_child(prompt)
+	travel_button=Button.new()
+	travel_button.name="OwnedGarageTravel"
+	travel_button.text="GARAGE TRAVEL"
+	travel_button.position=Vector2(16,24)
+	travel_button.custom_minimum_size=Vector2(225,42)
+	RacingStyle.button(travel_button,false,15)
+	travel_button.pressed.connect(open_owned_travel)
+	canvas.add_child(travel_button)
 	panel=PanelContainer.new()
 	panel.name="FastTravelMenu"
 	panel.set_anchors_preset(Control.PRESET_CENTER)
 	panel.position=Vector2(-240,-210)
-	panel.custom_minimum_size=Vector2(480,420)
+	panel.custom_minimum_size=Vector2(480,380)
+	panel.position=Vector2(-240,-190)
 	panel.visible=false
+	var skin:=RacingStyle.surface(RacingStyle.INK,RacingStyle.EDGE,6)
+	skin.set_content_margin_all(18)
+	skin.border_width_top=3
+	skin.border_color=RacingStyle.ACCENT
+	panel.add_theme_stylebox_override("panel",skin)
 	panel.process_mode=Node.PROCESS_MODE_ALWAYS
 	get_node("/root/MenuNavigation").register_scope(panel,18,_close_travel)
 	canvas.add_child(panel)
 	var box:=VBoxContainer.new()
+	box.add_theme_constant_override("separation",10)
 	panel.add_child(box)
 	dialog_title=Label.new();dialog_title.text="FAST TRAVEL / SELECT DESTINATION"
+	dialog_title.add_theme_font_size_override("font_size",20)
+	dialog_title.add_theme_color_override("font_color",RacingStyle.ACCENT)
 	box.add_child(dialog_title)
 	message=Label.new()
+	message.add_theme_color_override("font_color",RacingStyle.MUTED)
 	message.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
 	box.add_child(message)
-	var scroll:=ScrollContainer.new()
-	scroll.custom_minimum_size.y=300
-	scroll.size_flags_vertical=Control.SIZE_EXPAND_FILL
-	box.add_child(scroll)
+	travel_scroll=ScrollContainer.new()
+	travel_scroll.horizontal_scroll_mode=ScrollContainer.SCROLL_MODE_DISABLED
+	travel_scroll.custom_minimum_size.y=300
+	travel_scroll.size_flags_vertical=Control.SIZE_EXPAND_FILL
+	box.add_child(travel_scroll)
 	destinations=VBoxContainer.new()
+	destinations.add_theme_constant_override("separation",6)
 	destinations.size_flags_horizontal=Control.SIZE_EXPAND_FILL
-	scroll.add_child(destinations)
-	var close:=Button.new();close.text="Close"
+	travel_scroll.add_child(destinations)
+	var close:=Button.new();close.text="CLOSE"
+	close.custom_minimum_size.y=36
+	RacingStyle.button(close,false,15)
 	close.pressed.connect(_close_travel)
 	box.add_child(close)
 	# The contact board is a separate full-screen interface. Fast travel
@@ -216,6 +247,17 @@ func _process(dt: float) -> void:
 	if is_instance_valid(selector):
 		var garage:=nearby_garage_for(player)
 		selector.remote_garage_allowed=not garage.is_empty() and _enabled(garage) and not _is_busy() and InteractionSpeed.allowed(player.linear_velocity.length())
+	var split:Node=get_parent().get("local_split_screen")
+	var menu_busy:bool=get_node("/root/MenuNavigation").blocks_driving()
+	var controls:=get_node_or_null("/root/Controls")
+	var binding:String=str(controls.call("binding_text","reset","keyboard")) if is_instance_valid(controls) else "R"
+	travel_button.text="GARAGE TRAVEL  [ "+binding+" ]"
+	travel_button.visible=not _dialog_open and not get_tree().paused and not menu_busy and not (is_instance_valid(split) and bool(split.get("active")))
+	travel_button.disabled=not travel_available(player) or Time.get_ticks_msec()-_travel_last_at<TRAVEL_COOLDOWN_MS
+	travel_button.tooltip_text="Stop outside active events or pursuit to travel to an owned garage."
+	if _travel_pending and Time.get_ticks_msec()-_travel_pending_at>6000:
+		_travel_pending=false
+		message.text="Travel response timed out. Close and reopen to try again."
 	if _dialog_open or (is_instance_valid(contact_screen) and bool(contact_screen.get("is_open"))):
 		prompt.visible=false
 		return
@@ -240,6 +282,12 @@ func _unhandled_input(event: InputEvent) -> void:
 	if _dialog_open and (event.is_action_pressed("ui_cancel") or event.is_action_pressed("pause")):
 		_close_travel()
 		get_viewport().set_input_as_handled()
+		return
+	if event.is_action_pressed("reset") and not _dialog_open and not get_tree().paused:
+		var split:Node=get_parent().get("local_split_screen")
+		if not (is_instance_valid(split) and bool(split.get("active"))):
+			open_owned_travel()
+			get_viewport().set_input_as_handled()
 		return
 	if event.is_action_pressed("interact") and not _dialog_open and not _nearby.is_empty() and \
 			not get_tree().paused and not _is_busy() and InteractionSpeed.allowed(player.linear_velocity.length()):
@@ -343,20 +391,6 @@ func _open_contact(contact: Dictionary) -> void:
 	contact_screen.call("open_contact", contact)
 
 
-func _safe_destination(marker: Dictionary) -> bool:
-	var target: Vector2=_point(marker)*PPM
-	var road: Dictionary=world.nearest_road_at(target,10.0)
-	if road.is_empty() or str(world.surface_at(target).get("name",""))!="ASPHALT":return false
-	if float(road.get("distance_to_center_m",INF))>maxf(0,float(road.get("road_width_m",0))*.5-2.0):return false
-	var centre: Vector2=_point(marker)
-	for prop in world.data.get("props",[]):
-		if not bool(prop.get("solid",false)):continue
-		var p: Vector2=Vector2(float(prop.p[0]),float(prop.p[1]))
-		var extents: Vector2=Vector2(float(prop.size[0]),float(prop.size[1]))
-		var radius: float=maxf(float(prop.get("radius",0)),extents.length()*.5)
-		if centre.distance_to(p)<radius+3.0:return false
-	return true
-
 func _garage_purchase_access(marker: Dictionary) -> bool:
 	if not is_instance_valid(player) or not is_instance_valid(economy) or player.is_airborne() or _is_busy() or not InteractionSpeed.allowed(player.linear_velocity.length()):return false
 	var actual:=nearby_garage_for(player)
@@ -413,55 +447,185 @@ func _show_info(marker: Dictionary,fallback: String) -> void:
 	_dialog_open=true
 	get_tree().paused=true
 
+## Existing fixed travel points now open the same owned-garage picker.
 func _open_travel() -> void:
-	if _dialog_open or _is_busy() or player.linear_velocity.length()>1.0:return
-	dialog_title.text="FAST TRAVEL / SELECT DESTINATION"
+	open_owned_travel()
+
+func travel_available(car:VehicleController2D) -> bool:
+	if not is_instance_valid(car) or car.garage_ghost or car.garage_exit_pending or car.is_airborne():return false
+	if not car.linear_velocity.is_finite() or car.linear_velocity.length()>TRAVEL_MAX_SPEED:return false
+	if not car.can_reach_ground_marker() or _is_busy():return false
+	var split:Node=get_parent().get("local_split_screen")
+	return not (is_instance_valid(split) and bool(split.get("active")))
+
+func travel_marker(identity:String) -> Dictionary:
+	if identity.is_empty() or identity.length()>100:return {}
+	for marker in markers:
+		if str(marker.get("id",""))==identity and str(marker.type)=="garage":
+			return marker
+	return {}
+
+## There is no trusted cross-peer career wallet. Guests get only canonical
+## always-free garages, never a client-claimed purchased property or host wallet.
+func travel_entitled(marker:Dictionary,guest:bool) -> bool:
+	if marker.is_empty() or str(marker.get("type",""))!="garage" or not is_instance_valid(economy):return false
+	var info:Dictionary=marker.get("properties",{})
+	if not bool(info.get("enabled",true)) or int(info.get("road_layer",0))!=0:return false
+	if guest:
+		return not bool(info.get("garage_requires_purchase",false)) and not info.has("garage_price") and int(info.get("garage_required_level",1))==1 and str(info.get("required_race","")).is_empty()
+	return str(economy.call("garage_status",world_id,marker))=="owned"
+
+## A conservative, fully paved and clear parking footprint inside the
+## actual authored garage interaction shape. Static geometry is independent
+## of client streaming, while dynamic cars are checked in the host world.
+func _travel_pose_clear(car:VehicleController2D,marker:Dictionary,at:Vector2,rotation:float) -> bool:
+	var collider:=car.get_node_or_null("CollisionShape2D") as CollisionShape2D
+	if collider==null or collider.shape==null:return false
+	var size:Vector2
+	if collider.shape is CapsuleShape2D:
+		var capsule:=collider.shape as CapsuleShape2D
+		size=Vector2(capsule.radius*2.0,capsule.height)
+	elif collider.shape is RectangleShape2D:size=(collider.shape as RectangleShape2D).size
+	else:return false
+	var half:Vector2=(size*collider.global_scale.abs()/PPM)*.5+Vector2(.25,.35)
+	var radius:=half.length()
+	if not Rules.contains_interaction(marker,at):return false
+	if not Rect2(Vector2.ONE*radius,Vector2(float(world.data.size[0]),float(world.data.size[1]))-Vector2.ONE*radius*2).has_point(at):return false
+	for x in [-1,0,1]:
+		for y in [-1,0,1]:
+			var p:=at+Vector2(float(x)*half.x,float(y)*half.y).rotated(rotation)
+			var contact:Dictionary=world.surface_at(p*PPM)
+			if str(contact.get("name",""))!="ASPHALT" or float(contact.get("grip",0))<.90:return false
+			var grade:Dictionary=world.elevation_at(p*PPM,-1,0.0)
+			if not grade.is_empty() and absf(float(grade.get("height_m",0)))>.25:return false
+	for prop in world.data.get("props",[]):
+		if not bool(prop.get("solid",false)):continue
+		var point:=Vector2(float(prop.p[0]),float(prop.p[1]))
+		var extent:=maxf(float(prop.get("radius",0)),Vector2(float(prop.size[0]),float(prop.size[1])).length()*.5)
+		if at.distance_to(point)<extent+radius+.3:return false
+	for group in ["drafting_vehicle","traffic_vehicle"]:
+		for other in get_tree().get_nodes_in_group(group):
+			if other==car or not other is Node2D:continue
+			if other.global_position.distance_to(at*PPM)<(radius+4.0)*PPM:return false
+	# An occupied physics body or collision barrier at a streamed target
+	# is an additional fail-closed check. Static checks above apply even
+	# for a remote destination that is not streamed by the local camera.
+	if car.test_move(Transform2D(rotation,at*PPM),Vector2.ZERO,null,.15,true):return false
+	return true
+
+func travel_pose(identity:String,car:VehicleController2D,guest:bool=false) -> Dictionary:
+	var marker:=travel_marker(identity)
+	if not travel_entitled(marker,guest):return {}
+	var centre:=_point(marker)
+	var rotation:=deg_to_rad(float(marker.get("rotation",0)))
+	if not centre.is_finite() or not is_finite(rotation):return {}
+	# Prefer the actual marked forecourt; scan nearby authored area, not a
+	# distant road that would unlock a garage outside its interaction shape.
+	var candidates:Array[Vector2]=[centre]
+	for radius in [4.0,8.0,12.0,16.0,20.0,25.0]:
+		for i in 16:
+			candidates.append(centre+Vector2.RIGHT.rotated(TAU*float(i)/16.0)*float(radius))
+	for at in candidates:
+		if _travel_pose_clear(car,marker,at,rotation):
+			return {"x":at.x,"y":at.y,"rotation":rad_to_deg(rotation)}
+	return {}
+
+func apply_owned_travel(car:VehicleController2D,pose:Dictionary) -> void:
+	# No reset_vehicle(): that would refill nitrous and alter recovery state.
+	# Keep fuel, damage, configured car, career and original recovery spawn.
+	Grid.teleport(car,pose)
+	car.slip_angle=0.0
+	car.command=Vector4.ZERO
+	car.reconcile_road_contact(-1,0.0)
+	if car==player:
+		world.stream_at(car.global_position)
+		var camera:Node=get_viewport().get_camera_2d()
+		if is_instance_valid(camera) and camera.has_method("_on_vehicle_reset"):
+			# Snap camera presentation only; never emit vehicle_reset (which
+			# is the arrest/race/contract recovery signal).
+			camera.call("_on_vehicle_reset")
+
+func open_owned_travel() -> void:
+	if _dialog_open or get_tree().paused or get_node("/root/MenuNavigation").blocks_driving():return
+	if not travel_available(player) or Time.get_ticks_msec()-_travel_last_at<TRAVEL_COOLDOWN_MS:return
+	var guest:bool=is_instance_valid(_online) and _online.active and not _online.hosting
+	dialog_title.text="OWNED GARAGES  /  FAST TRAVEL"
 	for child in destinations.get_children():
 		destinations.remove_child(child);child.queue_free()
 	var total:=0
 	for marker in markers:
-		if str(marker.type)!="fast_travel" or not _enabled(marker) or \
-				str(marker.id)==str(_nearby.id):continue
-		# Use actual production asphalt and collision clearance: never
-		# teleport into ocean, scenery, barriers, or the edge of a map.
-		if not _safe_destination(marker):continue
+		if not travel_entitled(marker,guest):continue
 		var button:=Button.new()
-		button.text=str(marker.get("name","Travel Point"))
-		button.pressed.connect(_travel_to.bind(marker))
+		button.text=str(marker.get("name","Garage"))+"  /  OWNED"
+		button.custom_minimum_size.y=46
+		RacingStyle.button(button,false,16)
+		button.pressed.connect(_travel_to.bind(str(marker.id)))
 		destinations.add_child(button)
 		total+=1
-	message.text="Select an unlocked travel station." if total>0 else "No other unlocked, drivable stations are available."
-	panel.visible=true
+	message.text=("Select a garage. Arrive parked; press G to enter the workshop." if total>0 else "No owned ground-level garages are available.")
+	if guest:message.text+="
+Online guests can travel only to verified free garages."
+	travel_scroll.custom_minimum_size.y=clampf(float(total)*52.0,52.0,220.0)
+	panel.custom_minimum_size=Vector2(480,0)
+	var height:=travel_scroll.custom_minimum_size.y+160.0+(24.0 if guest else 0.0)
+	panel.offset_left=-240;panel.offset_right=240
+	panel.offset_top=-height*.5;panel.offset_bottom=height*.5
+	travel_button.hide()
+	_owned_travel_open=true
 	_dialog_open=true
-	get_tree().paused=true
+	_garage_dialog_online=is_instance_valid(_online) and bool(_online.active)
+	if _garage_dialog_online:
+		_garage_previous_input=player.external_input
+		player.external_input=true
+		player.command=Vector4.ZERO
+		player.nitrous_requested=false
+	else:get_tree().paused=true
+	panel.visible=true
+	if total>0:destinations.get_child(0).grab_focus()
 
-func _travel_to(marker: Dictionary) -> void:
-	if not _dialog_open or not _enabled(marker):return
-	if player.linear_velocity.length()>1.0 or _is_busy():return
-	if not _safe_destination(marker):return
-	var target:=_point(marker)*PPM
-	# Real streaming and camera follow are retained, including traffic.
-	# VehicleController2D uses its own metre/second dynamics rather
-	# than RigidBody2D.angular_velocity. Reset every velocity component
-	# so the car cannot carry pre-teleport drift into its new street.
-	player.global_position=target
-	player.rotation=deg_to_rad(float(marker.get("rotation",0)))
-	player.linear_velocity=Vector2.ZERO
-	player.velocity=Vector2.ZERO
-	player.yaw_rate=0.0
-	player.longitudinal_speed=0.0
-	player.lateral_speed=0.0
-	player.slip_angle=0.0
-	player.reset_physics_interpolation()
-	world.stream_at(target)
+func _travel_to(identity:String) -> void:
+	if not _owned_travel_open or not _dialog_open or _travel_pending:return
+	if not travel_available(player) or Time.get_ticks_msec()-_travel_last_at<TRAVEL_COOLDOWN_MS:
+		message.text="Travel requires a stopped vehicle outside active events and a clear arrival.";return
+	if is_instance_valid(_online) and _online.active:
+		var network:=get_parent().get_node_or_null("OnlineWorld")
+		if not is_instance_valid(network):return
+		if not _online.hosting:
+			if not travel_entitled(travel_marker(identity),true):return
+			_travel_pending=bool(network.call("request_guest_garage_travel",identity))
+			_travel_pending_at=Time.get_ticks_msec()
+			message.text="Checking arrival with the host..." if _travel_pending else "Travel unavailable. Try again."
+			return
+		var result:Dictionary=network.call("host_garage_travel",1,identity)
+		if not bool(result.get("accepted",false)):
+			message.text=str(result.get("reason","Arrival unavailable."));return
+	else:
+		var pose:=travel_pose(identity,player)
+		if pose.is_empty():
+			message.text="No safe clear paved parking spot at that garage. Choose another.";return
+		apply_owned_travel(player,pose)
+	_travel_last_at=Time.get_ticks_msec()
 	_close_travel()
+
+func guest_travel_result(accepted:bool,reason:String) -> void:
+	_travel_pending=false
+	if accepted:
+		_travel_last_at=Time.get_ticks_msec()
+		if _owned_travel_open:_close_travel()
+	elif _owned_travel_open:message.text=reason
 
 func _close_travel() -> void:
 	if not _dialog_open:return
+	if _owned_travel_open and _travel_pending:return
 	panel.visible=false
 	_dialog_open=false
-	if _garage_purchase_open and _garage_dialog_online:
+	if (_garage_purchase_open or _owned_travel_open) and _garage_dialog_online:
 		if is_instance_valid(player):player.external_input=_garage_previous_input
 	else:get_tree().paused=false
 	_garage_purchase_open=false
+	if _owned_travel_open:
+		travel_scroll.custom_minimum_size.y=300
+		panel.custom_minimum_size=Vector2(480,380)
+		panel.offset_top=-210;panel.offset_bottom=210
+	_owned_travel_open=false
 	_garage_dialog_online=false

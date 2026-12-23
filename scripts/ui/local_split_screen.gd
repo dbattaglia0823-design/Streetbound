@@ -32,6 +32,7 @@ var previous_system_state: Dictionary = {}
 var previous_camera_state: Dictionary = {}
 var warning: String = ""
 var _warning_clock := 0.0
+var _travel_warning_seconds:=0.0
 var _stream_enabled := false
 
 func _ready() -> void:
@@ -307,8 +308,9 @@ func route_input(event: InputEvent) -> void:
 	if not event.is_pressed():
 		return
 	if event.is_action_pressed("reset"):
-		if not car.has_method("is_airborne") or not bool(car.call("is_airborne")):
-			car.reset_vehicle()
+		# Split-screen has no independent second career entitlement.
+		warning="Garage travel is unavailable during split-screen. Exit to solo to travel."
+		_travel_warning_seconds=5.0
 	elif event.is_action_pressed("transmission"):
 		car.transmission.automatic = not car.transmission.automatic
 	elif event.is_action_pressed("shift_up"):
@@ -320,6 +322,7 @@ func _input(event: InputEvent) -> void:
 	route_input(event)
 
 func _physics_process(_dt: float) -> void:
+	_travel_warning_seconds=maxf(0.0,_travel_warning_seconds-_dt)
 	if not active:
 		return
 	var players: Array[VehicleController2D] = [player_one,player_two]
@@ -356,7 +359,7 @@ func _refresh_stats() -> void:
 		var pad_id := player_one_controller if i==0 else player_two_controller
 		var disconnected := pad_id >= 0 and not Input.get_connected_joypads().has(pad_id)
 		player_hints[i].text = "CONTROLLER DISCONNECTED" if disconnected else \
-			"FREE ROAM  •  PAUSE TO EXIT"
+			("TRAVEL: EXIT SPLIT-SCREEN FIRST" if _travel_warning_seconds>0 else "FREE ROAM  •  PAUSE TO EXIT")
 		if disconnected:
 			for action in MOVEMENT:
 				held[i][action] = 0.0

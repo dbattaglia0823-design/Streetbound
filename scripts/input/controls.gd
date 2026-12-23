@@ -14,7 +14,7 @@ const LABELS := {
 	"left":"Steer left", "right":"Steer right",
 	"handbrake":"Handbrake", "nitrous":"Nitrous",
 	"shift_up":"Shift up", "shift_down":"Shift down",
-	"transmission":"Auto / Manual", "reset":"Reset car",
+	"transmission":"Auto / Manual", "reset":"Owned garage travel",
 	"camera":"Camera view", "map":"Open map",
 	"garage":"Garage", "upgrades":"Upgrades",
 	"mute":"Mute audio",

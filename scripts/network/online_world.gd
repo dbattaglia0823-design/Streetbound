@@ -30,6 +30,9 @@ var world: Node2D
 var peer_cars: Dictionary = {}
 var garage_guest_states: Dictionary={}
 var garage_request_pending:=false
+var _garage_travel_at:Dictionary={}
+var _garage_travel_attempt_at:Dictionary={}
+const GARAGE_TRAVEL_COOLDOWN_MS:=10000
 var peer_models: Dictionary = {}
 # Host-authored cosmetic brake/reverse indicators. These never drive physics
 # or reward logic, and older snapshots without the optional field still work.
@@ -345,6 +348,8 @@ func _remove_remote(id: int) -> void:
 		nameplate.queue_free()
 	peer_cars.erase(id)
 	garage_guest_states.erase(id)
+	_garage_travel_at.erase(id)
+	_garage_travel_attempt_at.erase(id)
 	peer_labels.erase(id)
 	peer_models.erase(id)
 	peer_light_states.erase(id)
@@ -438,6 +443,84 @@ func _garage_reply(accepted: bool,active: bool,point: Vector2,angle: float,seque
 		menu.call("open_garage")
 		if str(menu.get("menu_state"))!="garage":request_local_garage(false)
 	elif not active and str(menu.get("menu_state"))=="garage":menu.call("resume_game")
+
+## Resolve canonical IDs against the host world and real simulated vehicle.
+## The guest cannot supply a pose or claim paid local career ownership.
+func host_garage_travel(id:int,identity:String) -> Dictionary:
+	if not online_session.hosting or not online_session.players.has(id):return {"accepted":false,"reason":"Session unavailable."}
+	if id!=1 and (not online_session.world_ready_peers.has(id) or online_session.disconnected_since.has(id)):return {"accepted":false,"reason":"Session unavailable."}
+	var now:=Time.get_ticks_msec()
+	if now-int(_garage_travel_attempt_at.get(id,-1000))<1000:return {"accepted":false,"reason":"Please wait before trying again."}
+	_garage_travel_attempt_at[id]=now
+	if now-int(_garage_travel_at.get(id,-GARAGE_TRAVEL_COOLDOWN_MS))<GARAGE_TRAVEL_COOLDOWN_MS:return {"accepted":false,"reason":"Garage travel is cooling down."}
+	var car:=local_vehicle if id==1 else peer_cars.get(id) as VehicleController2D
+	var markers:=get_parent().get_node_or_null("AuthoredMapMarkers")
+	if not is_instance_valid(car) or not is_instance_valid(markers) or not bool(markers.call("travel_available",car)):
+		return {"accepted":false,"reason":"Stop the car outside active events and pursuits first."}
+	var marker:Dictionary=markers.call("travel_marker",identity)
+	if not bool(markers.call("travel_entitled",marker,id!=1)):
+		return {"accepted":false,"reason":"That garage is not an eligible owned destination."}
+	var pose:Dictionary=markers.call("travel_pose",identity,car,id!=1)
+	if pose.is_empty():return {"accepted":false,"reason":"No safe clear paved parking spot at that garage."}
+	markers.call("apply_owned_travel",car,pose)
+	_garage_travel_at[id]=now
+	commands_at[id]=now
+	for raw in online_session.world_ready_peers:
+		var observer:=int(raw)
+		if observer!=id and observer!=1 and online_session.players.has(observer) and not online_session.disconnected_since.has(observer):
+			_garage_travel_replica.rpc_id(observer,id,pose,_snapshot_sequence)
+	return {"accepted":true,"reason":"","pose":pose}
+
+func request_guest_garage_travel(identity:String) -> bool:
+	if not online_session.active or online_session.hosting or online_session.reconnecting or identity.is_empty() or identity.length()>100:return false
+	_request_garage_travel.rpc_id(1,identity)
+	return true
+
+@rpc("any_peer","reliable")
+func _request_garage_travel(identity:String) -> void:
+	if not online_session.hosting:return
+	var id:=multiplayer.get_remote_sender_id()
+	if not online_session.players.has(id) or not online_session.world_ready_peers.has(id) or online_session.disconnected_since.has(id):return
+	var result:=host_garage_travel(id,identity)
+	var pose:Dictionary=result.get("pose",{})
+	_garage_travel_reply.rpc_id(id,bool(result.get("accepted",false)),str(result.get("reason","")),pose,_snapshot_sequence)
+
+## Observers snap to the authoritative parked pose rather than visually
+## interpolating the teleport across unrelated streets.
+@rpc("authority","reliable")
+func _garage_travel_replica(id:int,pose:Dictionary,sequence:int) -> void:
+	if online_session.hosting or not peer_cars.has(id) or sequence<_last_received_sequence:return
+	var size:=Vector2(float(world.data.size[0]),float(world.data.size[1]))
+	if not preload("res://scripts/world/race_start_grid.gd").valid_pose(pose,size.x,size.y):return
+	var replica:=peer_cars[id] as VehicleController2D
+	replica.global_position=Vector2(float(pose.x),float(pose.y))*20.0
+	replica.rotation=deg_to_rad(float(pose.rotation))
+	replica.linear_velocity=Vector2.ZERO
+	replica.longitudinal_speed=0.0
+	replica.lateral_speed=0.0
+	replica.yaw_rate=0.0
+	replica.steering=0.0
+	replica.apply_remote_grade_visual(0.0)
+	replica.reset_physics_interpolation()
+	var state:=_car_state(replica)
+	targets[id]=state
+	histories[id]=[]
+	RemoteBuffer.add_snapshot(histories[id],Time.get_ticks_msec(),state,0.0)
+	_last_received_sequence=maxi(_last_received_sequence,sequence)
+
+@rpc("authority","reliable")
+func _garage_travel_reply(accepted:bool,reason:String,pose:Dictionary,sequence:int) -> void:
+	if online_session.hosting:return
+	var markers:=get_parent().get_node_or_null("AuthoredMapMarkers")
+	if not is_instance_valid(markers):return
+	if accepted:
+		var size:Vector2=Vector2(float(world.data.size[0]),float(world.data.size[1]))
+		if not preload("res://scripts/world/race_start_grid.gd").valid_pose(pose,size.x,size.y):return
+		_last_received_sequence=maxi(_last_received_sequence,sequence)
+		targets.erase(online_session.own_id())
+		_host_road_contact=[-1,0.0]
+		markers.call("apply_owned_travel",local_vehicle,pose)
+	markers.call("guest_travel_result",accepted,reason)
 
 func _physics_process(dt: float) -> void:
 	if not online_session.active:
@@ -745,7 +828,7 @@ func _unhandled_input(event: InputEvent) -> void:
 		return
 	if event is InputEventKey and (event as InputEventKey).echo:
 		return
-	for action in ["reset", "transmission", "shift_up", "shift_down"]:
+	for action in ["transmission", "shift_up", "shift_down"]:
 		if event.is_action_pressed(action):
 			_submit_action.rpc_id(1, action)
 			break
@@ -759,12 +842,7 @@ func _submit_action(action: String) -> void:
 		return
 	var car := peer_cars[sender] as VehicleController2D
 	if car.garage_ghost:return
-	if is_instance_valid(friend_race) and friend_race.has_method("input_locked") and \
-			friend_race.call("input_locked", sender) and action == "reset":
-		return
 	match action:
-		"reset":
-			car.reset_vehicle()
 		"transmission":
 			car.transmission.automatic = not car.transmission.automatic
 		"shift_up":

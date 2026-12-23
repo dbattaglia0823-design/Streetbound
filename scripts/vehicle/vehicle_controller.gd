@@ -612,8 +612,6 @@ func _physics_process(dt: float) -> void:
 		var sliding:=hand>.05 or handbrake_grip_loss>.10 or absf(slip_angle)>deg_to_rad(10.0)
 		_local_steer_intent=local_steering_intent(raw_steer,_local_steer_intent,linear_velocity.length(),dt,analog,sliding)
 		command=Vector4(Input.get_action_strength("throttle"),Input.get_action_strength("brake"),_local_steer_intent,hand)
-		if Input.is_action_just_pressed("reset") and not is_airborne():
-			reset_vehicle()
 		if Input.is_action_just_pressed("transmission"):
 			transmission.automatic = not transmission.automatic
 		if Input.is_action_just_pressed("shift_up"):
