@@ -1,7 +1,7 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {junctionFixtures,drawJunctionFixtures} from '../world-junction-fixtures.js';
-import {readFileSync} from 'node:fs';
+import {archive} from './active-fixture.mjs';
 test('Every authored junction approach receives a neutral fixture without changing traffic data',()=>{
   const junctions=[{approaches:[{p:[10,20],direction:[1,0],width:10},{p:[20,10],direction:[0,1],width:12}]}];
   const original=JSON.stringify(junctions),fixtures=junctionFixtures(junctions);
@@ -22,9 +22,9 @@ test('A terminating branch gets no fixture on its nonexistent fourth arm',()=>{
   assert.ok(fixtures.every(f=>f.p.y>=0));
 });
 test('Every real map approach gets an unlit fixture on the incoming right-hand roadside',()=>{
-  const data=JSON.parse(readFileSync(new URL('../../worlds/morrow-coast.world.json',import.meta.url)));
+  const data=archive();
   const fixtures=junctionFixtures(data.junctions);
-  assert.equal(fixtures.length,data.junctions.reduce((n,j)=>n+j.approaches.length,0));
+  assert.equal(fixtures.length,data.junctions.filter(j=>!j.street_access&&!['merge','lane_transition'].includes(j.kind)&&!['merge','lane_transition'].includes(j.control)).reduce((n,j)=>n+j.approaches.length,0));
   const positions=[],lensColors=[];
   const ctx={save(){},restore(){},translate(x,y){positions.push({x,y});},rotate(){},
     fillRect(){},beginPath(){},arc(){},fill(){lensColors.push(this.fillStyle);}};

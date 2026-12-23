@@ -15,7 +15,7 @@ static func audit(data: Dictionary) -> Dictionary:
 		report.status="INCOMPATIBLE ARCHIVE"
 		return report
 	# A custom Test Drive can intentionally start on blank terrain. Production
-	# Morrow Coast still requires populated geometry; both use the same chunks.
+	# Legacy unmarked archives still require populated geometry; both use the same chunks.
 	var custom: bool=bool(data.get("editor_custom_test_drive",false)) or bool(data.get("editor_published_world",false))
 	if (data.roads.is_empty() or data.segments.is_empty() or data.props.is_empty()) and not custom:
 		errors.append("Source road/scenery arrays are empty")
@@ -66,23 +66,37 @@ static func snapshot(world: Node2D) -> Dictionary:
 		if chunk.road_batches.is_empty() and chunk.prop_list.is_empty(): out.empty+=1
 		if (not chunk.content.get("segments",[]).is_empty() and chunk.road_batches.is_empty()) or (not chunk.content.get("props",[]).is_empty() and chunk.prop_list.is_empty()):
 			out.unexpected_empty+=1
-		var rendered_batches := 0
-		var rendered_props := 0
+		var rendered_batches: Array=[]
+		var rendered_props: Array=[]
+		# Do not traverse private partition children: their parent owns the
+		# entire batch. The explicitly layered stage-4 roads own complete
+		# road rendering, while ordinary roads use stage 1 for pavement.
+		# Clip Controls own authored sidewalk, guardrail and parking pieces;
+		# count their real scenery child once, never the clipping wrapper.
+		var canvases: Array=chunk.get_children()
 		for child in chunk.get_children():
+			if child is Control:
+				for clipped in child.get_children():
+					if clipped.get_script()==preload("res://scripts/world/coast_scenery.gd"):canvases.append(clipped)
+		for child in canvases:
 			if child.get_script()==preload("res://scripts/world/coast_roads.gd"):
 				out.road_nodes+=1
 				if child.is_visible_in_tree():
 					out.visible_road_nodes+=1
-					if child.render_stage==1: rendered_batches+=child.road_batches.size()
+					if child.render_stage in [1,4]:
+						for batch in child.road_batches:
+							if not rendered_batches.has(batch):rendered_batches.append(batch)
 			elif child.get_script()==preload("res://scripts/world/coast_scenery.gd"):
 				out.scenery_nodes+=1
 				if child.is_visible_in_tree():
 					out.visible_scenery_nodes+=1
-					rendered_props+=child.prop_list.size()
-		out.visible_batches+=rendered_batches
-		out.visible_props+=rendered_props
-		if chunk.visible and (rendered_batches<chunk.road_batches.size() or rendered_props<chunk.prop_list.size()):
-			out.render_failures+=1
+					for prop in child.prop_list:
+						if not rendered_props.has(prop):rendered_props.append(prop)
+		out.visible_batches+=rendered_batches.size()
+		out.visible_props+=rendered_props.size()
+		var missing_batch: bool=chunk.road_batches.any(func(batch):return not rendered_batches.has(batch))
+		var missing_prop: bool=chunk.prop_list.any(func(prop):return not rendered_props.has(prop))
+		if chunk.visible and (missing_batch or missing_prop):out.render_failures+=1
 	if not world.archive_audit.get("compatible",false): out.status=world.archive_audit.get("status","ARCHIVE DATA MISSING")
 	elif not world.initialization_complete: out.status="WORLD INITIALIZATION FAILED"
 	elif out.failed>0 or out.unexpected_empty>0: out.status="CHUNK CONSTRUCTION FAILED"

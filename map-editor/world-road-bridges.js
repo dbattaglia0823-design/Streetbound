@@ -83,7 +83,7 @@ function effectiveTerrain(doc,preview){
   if(!preview?.sourceTerrain)return doc.regions.map(r=>({kind:r.biome,points:r.points}));
   const byId=new Map(doc.regions.map(r=>[r.id,r])),known=new Set();
   const [width,height]=preview.sourceSize;
-  const result=preview.sourceTerrain.map(t=>{
+  const result=preview.sourceTerrain.filter(t=>!t.editableSource||byId.has(t.editorId)).map(t=>{
     const id=t.editorId||'region-'+t.index,r=byId.get(id);known.add(id);if(!r)return t;
     let ps=t.points.map(p=>({x:Math.max(0,Math.min(width,p.x)),y:Math.max(0,Math.min(height,p.y))}));
     if(ps.length>1&&dist(ps[0],ps.at(-1))<.001)ps.pop();

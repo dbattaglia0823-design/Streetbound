@@ -1,5 +1,5 @@
 extends SceneTree
-## Host-only Ashford circuit gate checks. Exact physics cars are exercised
+## Host-only circuit gate checks. Exact physics cars are exercised
 ## separately in the real 2-process multiplayer world integration test.
 const FriendRace = preload("res://scripts/network/online_friend_race.gd")
 const Navigation = preload("res://scripts/world/race_navigation.gd")

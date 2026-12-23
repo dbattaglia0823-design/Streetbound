@@ -16,7 +16,7 @@ static func list_maps() -> Array[Dictionary]:
 	return result
 static func create(name: String,width: int,height: int,biome: String) -> Dictionary:
 	return {"format":"gdt.racing-world","version":2,"customMap":true,"name":name.strip_edges().left(60),
-		"world":{"width":width,"height":height,"seed":1847,"base":biome},"roads":[],"regions":[],"props":[],"markers":[],"assets":[],"morrowSourceRoadCount":0,"morrowSourcePoiCount":0}
+		"world":{"width":width,"height":height,"seed":1847,"base":biome},"roads":[],"regions":[],"props":[],"markers":[],"assets":[]}
 static func save(doc: Dictionary,file: String="") -> String:
 	if not doc.get("customMap",false):return ""
 	if file.is_empty():file="map-%s-%s.world.json"%[str(Time.get_unix_time_from_system()).replace(".","-"),str(randi())]

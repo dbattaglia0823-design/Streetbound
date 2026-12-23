@@ -1,5 +1,5 @@
 extends SceneTree
-## First native Map Editor milestone: the actual Morrow Coast render/road
+## First native Map Editor milestone: the actual Testing Map render/road
 ## archive + Godot traffic network, not a JavaScript canvas or second world.
 const NativeEditor = preload("res://scripts/dev/native_world_editor.gd")
 var failures: Array[String] = []
@@ -95,7 +95,7 @@ func _run() -> void:
 			editor.details.text.contains("Legal turn connectors"))
 		editor.editor_camera.global_position = pos
 		editor._update_view(true)
-		check("editor_camera_streams_actual_morrow_coast_cells",
+		check("editor_camera_streams_actual_active_world_cells",
 			world.current_cell == Vector2i((pos/20.0/float(world.chunk_m)).floor()))
 	# Prop geometry comes from the same baked asset record used by game art.
 	var prop_index := -1

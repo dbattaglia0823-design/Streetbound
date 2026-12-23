@@ -1,16 +1,20 @@
 # Automated race-AI driving benchmark
 
-The benchmark runs actual `VehicleController2D` vehicles controlled by the real `race_ai_driver.gd` against existing Morrow Coast race navigation. It does **not** teleport cars along a spline, apply synthetic grip/speed boosts, simulate fake race times, or write to player saves.
+The benchmark runs actual `VehicleController2D` vehicles controlled by the real `race_ai_driver.gd` against validated race navigation for the selected map. It does **not** teleport cars along a spline, apply synthetic grip/speed boosts, simulate fake race times, or write to player saves.
 
 ## Scenarios
 
-| Route | Real game source | Metric type | Time limit |
+| Route (Testing Map) | Real game source | Metric type | Time limit |
 |---|---|---|---|
-| Ashford quarter-mile drag | `main.drag_race.navigation` | route completion/run time | 45 s |
-| Larkspur street sprint | `main.street_race.navigation` | route completion/run time | 115 s |
-| Ashford Grand Circuit | `main.circuit_race.navigation` | one-lap completion/lap time | 165 s |
+| Dirt Drag Race | authored race-1 navigation | route completion/run time | 65 s |
+| Dirt Circuit | authored race-2 navigation | one-lap completion/lap time | 165 s |
+| Circuit | authored race-3 navigation | one-lap completion/lap time | 165 s |
 
-Default full mode runs all three routes with three real stock vehicle configurations (`acura-integra`, `mclaren-570s`, `cadillac-escalade`), for nine primary runs. A tenth **diagnostic** run puts a solid obstacle on the Larkspur route with the Integra to exercise collision and stall/recovery telemetry. Diagnostics may legitimately fail to finish and are excluded from any clean-route success-rate calculation.
+Default full mode runs three selected real authored routes with three stock
+vehicle configurations (`acura-integra`, `mclaren-570s`, `cadillac-escalade`).
+A tenth diagnostic places an obstacle on the open authored route to exercise
+collision and recovery telemetry. Route identities and compiled world SHA
+are reported; do not compare results from different worlds as an AI change.
 
 `--smoke` runs three distinct pairings, covering all three vehicles and all three routes with less CI load. Seeds, initial heading, vehicle starting configuration, and scene setup are fixed. Ambient traffic spawns are disabled to keep comparisons repeatable; the deliberate obstacle case is only present in full mode. The same game engine version and physics tick rate must be used when comparing results.
 
@@ -32,7 +36,7 @@ The dedicated GitHub Actions workflow `.github/workflows/ai-driving-benchmark.ym
 - **Completion:** route finished in allowed simulated time. The circuit requires near-full forward progress and crossing the start/finish; open routes require forward progress, an actual finish approach, and proximity to the endpoint.
 - **Run time / lap time:** simulated seconds from AI release to a valid finish; `null` on DNF. `lap_times_s` contains one value only for completed circuit laps.
 - **Steering corrections:** left/right command sign flips where both directions exceed the 0.22 deadband, excluding neutral wheel centering.
-- **Off-road time:** seconds while the vehicle's actual physics surface is not `ASPHALT`. `offroad_fraction` makes different-length runs comparable.
+- **Non-asphalt time (legacy offroad_time_s):** actual physics surface is not `ASPHALT`. Authored dirt roads count here, so it is not a measure of leaving the intended course; use cross-track deviation and completion for that.
 - **Collisions:** distinct physical-contact episodes from the vehicle's real `crash_contact` signal. Continuous contact with a wall or stopped vehicle counts as one episode; a new collision requires at least 0.75 seconds without contact callbacks.
 - **Stuck detection:** sustained demand of over 25% throttle at under 1.2 m/s for at least 2.5 seconds. Ordinary braking and legitimate stops do not count.
 - **Stuck recovery:** after such a stall, the car physically moves at least 4 m from its stall point at 3 m/s or faster. `unresolved_stuck_events = stuck_events - stuck_recoveries`.

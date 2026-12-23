@@ -69,7 +69,7 @@ function show(a){
  group(p,'minor');
  if(parts.length)h+=parts.join('');else h+='<p>No raster preview is recorded for this entry.</p>';
  if(a.media.Quarter)h+='<p class="sub">The rig view uses the production vehicle nodes with stock dimensions. A preview alone does not qualify a vehicle for release.</p>';
- h+='<div class="rule"><b>'+a.active+'</b> active references &nbsp; · &nbsp; <b>'+a.morrow+'</b> Morrow Coast references</div>';
+ h+='<div class="rule"><b>'+a.active+'</b> active references &nbsp; · &nbsp; <b>'+a.bundled_default+'</b> default publication references</div>';
  for(const [title,items] of [['Source and identifiers',[a.path,a.origin,a.paletteId,a.source,a.runtime,a.option,...a.aliases].filter(Boolean)],['Consumers and routes',a.systems],['Map references',Object.entries(a.maps).map(([k,v])=>v+' × '+k)],['Slot templates',(a.templates||[]).map((id,n)=>a.partNames[n]+' · '+id)],['Editable mounts in metres',Object.entries(a.modelFit?.sockets_m||{}).map(([key,point])=>key+' · '+point.map(v=>v.toFixed(3)).join(', '))],['Review evidence',Object.entries(a.receipt||(a.render?{render:a.render}:{})).map(([k,v])=>k+' · '+(typeof v==='object'?JSON.stringify(v):v))]]){
  if(items.length)h+='<details><summary>'+title+' ('+items.length+')</summary><div class="list">'+items.map(esc).join('<br>')+'</div></details>'}
  $('detail').innerHTML=h;

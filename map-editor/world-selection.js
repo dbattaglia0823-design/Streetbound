@@ -2,7 +2,7 @@
  * Keep selection on the actual rotated footprint, not just a tiny dot
  * at the prop origin. This module has no DOM/canvas dependency.
  */
-import {BASE_SIZE} from './morrow-runtime-preview.js';
+import {BASE_SIZE} from './runtime-preview.js';
 import {projectArtwork} from './world-project-assets.js';
 
 const EDITOR_SIZE={

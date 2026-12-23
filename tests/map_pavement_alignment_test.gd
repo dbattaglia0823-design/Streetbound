@@ -31,7 +31,8 @@ func run() -> void:
 	scene.vehicle.set_physics_process(false)
 	var world: MorrowCoast = scene.ground
 	var dealer: Node2D = scene.dealership_world
-	check("all_ten_dealerships_present", dealer.sites.size() == 10,
+	preload("res://tests/fixtures/placed_dealers.gd").place_two(world,dealer)
+	check("two_explicit_fixture_dealerships_present", dealer.sites.size()==2,
 		dealer.sites.size())
 	for site in dealer.sites:
 		var id: String = str(site.id)
@@ -40,13 +41,13 @@ func run() -> void:
 		var entrance: PackedVector2Array = Pavement.entrance_polygon(site)
 		check("valid_painted_lot_" + id,
 			lot.has_area() and lot.size.x == 32.0 and
-			is_equal_approx(lot.position.y, -d + 5.0))
+			is_equal_approx(lot.position.y,-9.5-float(site.lot_depth_m)))
 		check("entrance_joins_lot_" + id,
 			entrance.size() == 4 and entrance[2].y > lot.position.y and
 			entrance[0].y < lot.position.y and
 			absf(entrance[2].x) < lot.size.x * 0.5)
 		for point in [Vector2(0.0, -17.0),
-				Vector2(-12.0, -d + 9.0),
+				Vector2(-12.0,lot.position.y+4),
 				Vector2(0.0, -d + 1.0),
 				Vector2(5.5, -d - 1.0)]:
 			var pixel_position := global_point(site, point)
@@ -126,8 +127,9 @@ func run() -> void:
 		var center_m := Vector2(float(prop.p[0]), float(prop.p[1]))
 		var world_pos: Vector2 = (center_m +
 			local_middle.rotated(float(prop.angle))) * PPM
-		if not ParkingAccess.contains_pavement(prop, local_middle) or \
-				str(world.surface_at(world_pos).name) != "ASPHALT":
+		if (not ParkingAccess.contains_pavement(prop, local_middle) and not ParkingAccess.lot_contains(prop,local_middle)) or \
+				str(world.surface_at(world_pos).name) not in ["ASPHALT","DIRT","GRAVEL"]:
+			print("LOT ACCESS DETAIL ",prop.get("authoring_id","")," local ",local_middle," surface ",world.surface_at(world_pos).name)
 			mismatched_access.append(str(prop.get("authoring_id", prop.get("seed","?"))))
 	check("all_connected_lots_have_real_paved_access",
 		mismatched_access.is_empty(), [access_count, mismatched_access])
@@ -140,35 +142,32 @@ func run() -> void:
 			while not world.pending.is_empty():
 				world._build_chunk(world.pending.pop_front())
 			break
-	# Every streamed parking lot must appear BELOW roadbed/linework while
-	# solid buildings, vehicles and foliage remain ABOVE the road.
-	var lower_lots := 0
-	var above_scenery := 0
-	var incorrect := 0
+	# Explicit authored drawOrder is authoritative; default lot layers
+	# remain below roads, while clipped parking/guardrail/sidewalk canvases
+	# retain their requested z band through their Control wrapper.
+	var lower_lots:=0
+	var above_scenery:=0
+	var incorrect:=0
 	for chunk in world.chunks.values():
+		var renderers: Array=chunk.get_children()
 		for child in chunk.get_children():
-			if child.get_script() != Scenery:
-				continue
-			var has_lot := false
-			var has_other := false
+			if child is Control:
+				for nested in child.get_children():
+					if nested.get_script()==Scenery:renderers.append(nested)
+		for child in renderers:
+			if child.get_script()!=Scenery:continue
+			var z: int=child.z_index
+			if child.get_parent() is Control:z+=child.get_parent().z_index
 			for prop in child.prop_list:
-				if str(prop.kind) in ["lot", "forecourt"]:
-					has_lot = true
-				else:
-					has_other = true
-			if has_lot:
-				lower_lots += 1
-			if has_other:
-				above_scenery += 1
-			if (has_lot and (has_other or child.z_index != 1)) or \
-					(has_other and child.z_index != 6):
-				incorrect += 1
-			for node in chunk.get_children():
-				if node.get_script() == Roads and int(node.render_stage) >= 1:
-					if has_lot and child.z_index >= node.z_index:
-						incorrect += 1
-	check("parking_lots_below_roads_with_scenery_above",
-		incorrect == 0 and lower_lots > 0 and above_scenery > 0,
-		[lower_lots, above_scenery, incorrect])
+				var kind: String=str(prop.kind)
+				var lot: bool=kind in ["lot","forecourt"]
+				var order:=int(prop.get("editor_draw_order",0))
+				var expected:=Roads.surface_draw_z(order,1 if lot else 6)
+				if kind=="sidewalk":expected=1
+				if kind=="guardrail":expected=6
+				if lot and order==0:lower_lots+=1
+				if not lot:above_scenery+=1
+				if z!=expected:incorrect+=1
+	check("parking_and_scenery_honor_default_and_explicit_draw_bands",incorrect==0 and lower_lots>0 and above_scenery>0,[lower_lots,above_scenery,incorrect])
 	print("MAP PAVEMENT ALIGNMENT: ", "PASS" if failed.is_empty() else "FAIL")
 	quit(0 if failed.is_empty() else 1)

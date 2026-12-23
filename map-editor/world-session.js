@@ -18,5 +18,5 @@ export function decodeSession(text){
     worldSha:typeof value.worldSha==='string'?value.worldSha:''};
 }
 export function shouldRestoreSession(session,projectConnected){
-  return Boolean(session&&(!projectConnected||session.dirty||session.doc.name!=='Morrow Coast'));
+  return Boolean(session&&(!projectConnected||session.dirty||!session.worldSha));
 }

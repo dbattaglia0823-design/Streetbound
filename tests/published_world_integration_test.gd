@@ -13,13 +13,13 @@ func check(label: String,ok: bool,extra: Variant="") -> void:
 
 func _run() -> void:
 	check("default_rejects_untrusted_archive_paths",
-		not Publication.is_published_archive_path("res://worlds/published/../../worlds/morrow-coast.world.json") and
+		not Publication.is_published_archive_path("res://worlds/published/../../secret.world.json") and
 		not Publication.is_published_archive_path("user://streetbound-maps/private.world.json") and
-		not Publication.is_published_archive_path("res://worlds/morrow-coast.world.json"))
-	check("invalid_publish_manifest_falls_back_to_morrow",
-		not bool(Publication.resolve_manifest({"format":"streetbound.active-world",
+		not Publication.is_published_archive_path("res://worlds/unregistered.world.json"))
+	check("invalid_publish_manifest_falls_back_to_active_world",
+		Publication.resolve_manifest({"format":"streetbound.active-world",
 			"version":1,"mode":"published","id":"custom.world.json",
-			"archive":"res://worlds/../../secret.world.json","source":"res://unsafe"}).published))
+			"archive":"res://worlds/../../secret.world.json","source":"res://unsafe"})==Publication.default_world())
 	var selected: Dictionary=Publication.current()
 	if "--active" in OS.get_cmdline_user_args():
 		var saved: Dictionary=JSON.parse_string(FileAccess.get_file_as_string(Publication.MANIFEST))
@@ -53,7 +53,7 @@ func _run() -> void:
 		is_instance_valid(main.authored_map_markers) and
 		main.authored_map_markers.markers.size()==1 and
 		main.ground.get_node_or_null("AmbientTraffic")!=null)
-	check("published_events_staged_without_morrow_only_events",
+	check("published_events_staged_without_legacy_map_only_events",
 		main.extra_races.size()==1 and
 		main.drag_race==null and main.circuit_race==null and
 		main.street_race==null and main.player_garage==null)

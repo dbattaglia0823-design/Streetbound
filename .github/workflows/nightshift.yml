@@ -54,7 +54,7 @@ jobs:
           set -eo pipefail
           mkdir -p .runtime
           python3 tools/build_custom_test_world.py --source tests/fixtures/breakwater.world.json --output .runtime/breakwater.json
-          cp tests/fixtures/morrow-default.json worlds/active-world.json
+          python3 -B -c "import sys;sys.path.insert(0,'tests');from published_map_fixture import active_paths;active_paths()"
           timeout 420s xvfb-run -a ./Godot_v4.6.3-stable_linux.x86_64 --audio-driver Dummy --path . --fixed-fps 30 --script res://tests/nightshift_capture.gd 2>&1 | tee /tmp/capture.log
           grep -q 'NIGHTSHIFT PASS' /tmp/capture.log
           ! grep -E 'SCRIPT ERROR:|SHADER ERROR:|^ERROR:|^FAIL ' /tmp/capture.log

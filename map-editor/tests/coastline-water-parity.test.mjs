@@ -1,8 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
-import {convertMorrowWorld} from '../morrow-coast-bridge.js';
-import {buildRuntimePreview,drawRuntimeTerrain} from '../morrow-runtime-preview.js';
+import {convertStreamedWorld} from '../streamed-world-bridge.js';
+import {buildRuntimePreview,drawRuntimeTerrain} from '../runtime-preview.js';
 import {drawWorld,GAME_BIOME_COLORS} from '../world-renderer.js';
 
 const coastline=Array.from({length:360},(_,i)=>{
@@ -48,7 +48,7 @@ function recordingCanvas(){
 
 test('unedited ocean keeps every baked coastline vertex and does not draw editor proxies',()=>{
   const raw=sourceWorld();
-  const {doc}=convertMorrowWorld(raw);
+  const {doc}=convertStreamedWorld(raw);
   const preview=buildRuntimePreview(raw);
   assert.ok(doc.regions.find(r=>r.id==='region-1').points.length<=180);
   assert.ok(raw.terrain[1].points.length>350);
@@ -63,7 +63,7 @@ test('unedited ocean keeps every baked coastline vertex and does not draw editor
 
 test('editing one coastline region replaces only that original layer without moving roads',()=>{
   const raw=sourceWorld();
-  const {doc}=convertMorrowWorld(raw);
+  const {doc}=convertStreamedWorld(raw);
   const sourceRoad=structuredClone(doc.roads[0]);
   const preview=buildRuntimePreview(raw);
   const modified={...doc,regions:doc.regions.map(r=>r.id==='region-1'
@@ -78,7 +78,7 @@ test('editing one coastline region replaces only that original layer without mov
 
 test('new numeric region is painted once without redrawing existing source regions',()=>{
   const raw=sourceWorld();
-  const {doc}=convertMorrowWorld(raw);
+  const {doc}=convertStreamedWorld(raw);
   const preview=buildRuntimePreview(raw);
   const created={id:'region-37',name:'New cove',biome:'lake',points:[
     {x:4050,y:2050},{x:4150,y:2050},{x:4150,y:2150},{x:4050,y:2150}
@@ -93,7 +93,7 @@ test('new numeric region is painted once without redrawing existing source regio
 
 test('main game-map canvas uses actual Godot base color, coastal polygon and baked road path',()=>{
   const raw=sourceWorld();
-  const {doc}=convertMorrowWorld(raw);
+  const {doc}=convertStreamedWorld(raw);
   const preview=buildRuntimePreview(raw);
   const ctx=recordingCanvas();
   drawWorld(ctx,doc,{runtimePreview:preview,quality:0,junctions:false,

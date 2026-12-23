@@ -103,7 +103,7 @@ func _run() -> void:
 	var standalone:=session.add_marker(Vector2(300,300),"dealership")
 	check("unlinked_marker_stock_persists",not standalone.is_empty() and session.set_marker_dealer_stock(standalone,[stock_id]) and session.marker_at_id(standalone).properties.dealer_inventory==[stock_id])
 	check("marker_stock_rejects_unknown_and_duplicate_ids",not session.set_marker_dealer_stock(standalone,["missing-car"]) and not session.set_marker_dealer_stock(standalone,[stock_id,stock_id]))
-	check("custom_dealers_exclude_morrow_defaults",session.dealership_list().size()==1)
+	check("custom_dealers_exclude_active_defaults",session.dealership_list().size()==1)
 	check("marker_stock_undo_restores_previous_state",session.undo() and not session.marker_at_id(standalone).properties.has("dealer_inventory"))
 	var starter:=marker("garage-starter","garage",{"garage_default":true,"garage_required_level":1,"garage_requires_purchase":false})
 	var paid:=marker("garage-paid","garage",{"garage_required_level":3,"garage_requires_purchase":true,"garage_price":25000})

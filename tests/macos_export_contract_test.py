@@ -44,8 +44,9 @@ def main() -> None:
     assert {"*.json", "*.txt"}.issubset(include), (
         f"Runtime data could be omitted from the .pck: {sorted(include)}"
     )
+    from published_map_fixture import active_paths
+    assert all(p.is_file() for p in active_paths())
     for relative in (
-        "worlds/morrow-coast.world.json",
         "worlds/active-world.json",
         "data/player_vehicle_catalog.json",
         "data/player_vehicle_additions.json",

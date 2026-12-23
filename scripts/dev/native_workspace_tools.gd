@@ -50,7 +50,7 @@ func _save() -> bool:
 	return DirAccess.rename_absolute(ProjectSettings.globalize_path(PREFS+".tmp"),ProjectSettings.globalize_path(PREFS))==OK
 
 func _map_key() -> String:
-	return str(e.map_switcher.current_file) if e.map_switcher.custom else "morrow-coast"
+	return str(e.map_switcher.current_file) if e.map_switcher.custom else str(preload("res://scripts/world/world_publication.gd").current().id)
 
 func _map_prefs() -> Dictionary:
 	var key:=_map_key()
@@ -257,7 +257,7 @@ func _replace() -> void:
 func open_resize() -> void:
 	if not _ready_to_edit():return
 	var panel:=_new("Resize map",Vector2i(480,190))
-	_text(panel,"Custom maps can expand or crop; Morrow Coast can expand east or south only. Existing coordinates remain unchanged.")
+	_text(panel,"Maps can expand or crop if existing geometry and gameplay markers remain valid. Existing coordinates remain unchanged.")
 	width=e._number(panel,"Width m",600 if e.map_switcher.custom else e.authoring.doc.world.width,24000 if e.map_switcher.custom else 9600,e.authoring.doc.world.width)
 	height=e._number(panel,"Height m",600 if e.map_switcher.custom else e.authoring.doc.world.height,24000 if e.map_switcher.custom else 7200,e.authoring.doc.world.height)
 	e._btn("Apply size",panel,_resize)

@@ -11,7 +11,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "tools"))
-from morrow_editor_import import _authoring_props  # noqa: E402
+from authored_map_import import _authoring_props  # noqa: E402
 from road_auto_guardrails import props_for, set_auto_guardrails
 
 SAMPLE = {

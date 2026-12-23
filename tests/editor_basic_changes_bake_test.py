@@ -1,45 +1,32 @@
-"""Reproduce real road+house saves from the existing archive, without retargeting
-the edited house to a newly generated test world."""
-import json,shutil,subprocess,sys,tempfile
+"""Publish actual native road + house edits twice, keeping the prior release immutable."""
+import json,sys,tempfile
 from pathlib import Path
-ROOT=Path(__file__).resolve().parents[1]
-sys.path.insert(0,str(ROOT/'tools'))
-# The bake redirects module globals into a temporary world. Keep the live
-# server module usable by subsequent tests in the same Python process.
-import importlib.util
-spec=importlib.util.spec_from_file_location('basic_editor_server',ROOT/'tools/map_editor_server.py')
-server=importlib.util.module_from_spec(spec)
-spec.loader.exec_module(server)
-from road_widths import ROAD_WIDTH_SCALE
+from unittest.mock import patch
+from publication_fixture import ROOT,seeded_project,selected,snapshot
+import map_editor_server as server
+
 doc=json.loads((ROOT/'.runtime/basic-editor-test/source.json').read_text())
-house=next(p for p in doc['props'] if p.get('sourceAppearance') and p.get('scaleX')==.9)
+house=next(p for p in doc['props'] if p.get('scaleX')==.9 and p.get('scaleY')==1.1)
 with tempfile.TemporaryDirectory(prefix='streetbound-basic-') as tmp:
-    work=Path(tmp);shutil.copytree(ROOT/'tools',work/'tools',ignore=shutil.ignore_patterns('__pycache__'))
-    # Race validation needs the complete live roster in the isolated builder.
-    (work/'data').mkdir(exist_ok=True)
-    for catalog in ('player_vehicle_catalog.json', 'player_vehicle_additions.json'):
-        shutil.copy2(ROOT/'data'/catalog, work/'data'/catalog)
-    path=work/'map-editor/maps/morrow-coast.edits.world.json';path.parent.mkdir(parents=True);(work/'worlds').mkdir()
-    shutil.copy2(ROOT/'map-editor/maps/morrow-coast.edits.world.json',path)
-    shutil.copy2(ROOT/'worlds/morrow-coast.world.json',work/'worlds/morrow-coast.world.json')
-    server.ROOT=work;server.EDIT=path;server.BAKED=work/'worlds/morrow-coast.world.json'
-    server.OVERVIEW=work/'map-editor/maps/morrow-coast.overview.svg';server.BUILDER=work/'tools/build_morrow_coast.py'
-    for prop in doc['props']:
-        if prop.get('assetPath'):
-            target=work/'assets'/prop['assetPath'];target.parent.mkdir(parents=True,exist_ok=True);shutil.copy2(ROOT/'assets'/prop['assetPath'],target)
-    def bake():
-        response=server.transactional_rebuild(doc,server.digest(server.BAKED))
-        assert response['ok'],response
-        return json.loads((work/'worlds/morrow-coast.world.json').read_text())
-    for repeat in range(2):
-        baked=bake()
-        prop=next(p for p in baked['props'] if p.get('authoring_id')==house['id'])
-        assert prop['p']==[round(house['x'],3),round(house['y'],3)]
-        assert prop['kind']==house['sourceAppearance']['kind'] and prop['seed']==house['sourceAppearance']['seed']
-        assert prop['size']==[round(house['assetSize'][0]*.9,3),round(house['assetSize'][1]*1.1,3)]
-        assert baked['roads'][0]['anchors']==[[p['x'],p['y']] for p in doc['roads'][0]['points']]
-        assert abs(baked['roads'][0]['width']-12/doc.get('morrowRoadWidthScale',1)*ROAD_WIDTH_SCALE)<.001
-        assert any('separate' in warning for warning in baked['editor_warnings'])
-        assert any('overlaps a road' in warning for warning in baked['editor_warnings'])
-        house['x']+=.5
-    print('BASIC EDITOR SAVE: PASS (actual archived house, reshaped road, separate road, repeated bake)')
+    work=seeded_project(Path(tmp),art=True,current=True)
+    manifest,baked,source,initial_doc=selected(work)
+    original=snapshot(work)
+    original_house=next((p for p in json.loads(baked.read_bytes())['props'] if p.get('authoring_id')==house['id']),None)
+    assert original_house or house.get('sourceAppearance'),'Native fixture did not choose actual map scenery'
+    base=house.get('assetSize') or (original_house or house['sourceAppearance']).get('editor_base_size') or house['sourceAppearance']['size']
+    with patch.object(server,'ROOT',work):
+        for repeat in range(2):
+            response=server.transactional_rebuild(doc,server.digest(baked));assert response['ok']
+            updated_manifest,baked,source,source_doc=selected(work)
+            data=json.loads(baked.read_bytes())
+            prop=next(p for p in data['props'] if p.get('authoring_id')==house['id'])
+            assert prop['p']==[round(house['x'],3),round(house['y'],3)]
+            assert prop['size']==[round(base[0]*house.get('scale',1)*.9,3),round(base[1]*house.get('scale',1)*1.1,3)]
+            assert prop['editor_scale_x']==.9 and prop['editor_scale_y']==1.1
+            assert data['roads'][0]['anchors']==[[p['x'],p['y']] for p in doc['roads'][0]['points']]
+            assert abs(data['roads'][0]['width']-doc['roads'][0]['width'])<.001
+            assert len(data['roads'])==len(doc['roads'])
+            assert updated_manifest['id']==manifest['id']
+            assert all((work/path).read_bytes()==payload for path,payload in original.items() if path!='worlds/active-world.json')
+            house['x']+=.5
+    print('BASIC EDITOR SAVE: PASS (actual archived house, reshaped road, separate road, repeated immutable bake)')

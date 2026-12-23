@@ -1,5 +1,5 @@
 extends Node2D
-## Resolves ten curated showroom anchors to actual Morrow Coast road segments.
+## Resolves authored showroom anchors to actual road segments.
 ## Shops are placed only on collision-clear land with a road-facing driveway;
 ## no map rebake, detached island, road rewrite or fake teleport is required.
 const Building = preload("res://scripts/world/dealership_building.gd")
@@ -25,18 +25,12 @@ static func v(raw: Array) -> Vector2:
 
 
 func _ready() -> void:
-	name = "MorrowDealerships"
+	name = "WorldDealerships"
 	if not is_instance_valid(world):
 		push_error("Dealership locations unavailable")
 		return
-	var authored := DealerConfig.document()
-	if bool(world.data.get("editor_custom_test_drive",false)) or bool(world.data.get("editor_published_world",false)):
-		# Do not spawn Morrow Coast's default dealers off the edges of a
-		# custom map; use only dealerships explicitly placed in this map.
-		authored={"dealerships":world.data.get("editor_dealerships",[])}
-	elif not authored.has("dealerships") and world.data.has("editor_dealerships"):
-		authored={"dealerships":world.data.editor_dealerships}
-	var definitions: Array=authored.get("dealerships",[]) if (bool(world.data.get("editor_custom_test_drive",false)) or bool(world.data.get("editor_published_world",false))) else DealerConfig.combined(authored)
+	# No hard-coded geography. Published/Test Drive data owns every shop.
+	var definitions: Array=world.data.get("editor_dealerships",[])
 	for definition in definitions:
 		var spec: Dictionary = definition
 		var site := _find_clear_site(spec)

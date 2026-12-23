@@ -83,7 +83,7 @@ jobs:
           set -euo pipefail
           cp worlds/active-world.json "$RUNNER_TEMP/selection.json"
           trap 'cp "$RUNNER_TEMP/selection.json" worlds/active-world.json' EXIT
-          cp tests/fixtures/morrow-default.json worlds/active-world.json
+          python3 -B -c "import sys;sys.path.insert(0,'tests');from published_map_fixture import active_paths;active_paths()"
           for spec in \
             "title_navigation_test.gd|TITLE AND PAUSE NAVIGATION: PASS" \
             "game_startup_smoke_test.gd|REAL GAME STARTUP: PASS" \

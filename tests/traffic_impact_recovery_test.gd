@@ -153,7 +153,7 @@ func run() -> void:
 	flow.network=graph
 	flow.player=player
 	flow.active_junctions={}
-	# Bypass _ready: it requires a full streamed Morrow Coast world.
+	# Bypass _ready: it requires a full streamed Testing Map world.
 	var agent: Dictionary = {
 		"uid":1,"node":actor,"edge":0,"progress":6000.0,
 		"speed":70.0,"cruise":160.0,"next":-2,

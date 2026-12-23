@@ -33,8 +33,11 @@ func run() -> void:
 	var e=scene.native_world_editor;e.building_snap_enabled=false
 	var production=Session.new();production.load_source();production.reconcile_runtime(scene.ground.data)
 	var target: Dictionary=production.road_at_id("road-0")
-	var center: Vector2=(Vector2(target.points[0].x,target.points[0].y)+Vector2(target.points[-1].x,target.points[-1].y))*.5
-	var branch: Array[Vector2]=[center+Vector2(150,0),center]
+	var a:=Vector2(target.points[2].x,target.points[2].y)
+	var b:=Vector2(target.points[3].x,target.points[3].y)
+	var center: Vector2=a.lerp(b,.52)
+	var normal: Vector2=(b-a).normalized().orthogonal()
+	var branch: Array[Vector2]=[center+normal*70,center]
 	production.add_road_path(branch)
 	var source=FileAccess.open("res://.runtime/road-edit-audit/junction-source.json",FileAccess.WRITE)
 	check("junction_fixture_file_opened",source!=null)
@@ -45,12 +48,11 @@ func run() -> void:
 	var original: Dictionary={};var original_index:=-1
 	for i in scene.ground.data.props.size():
 		var p: Dictionary=scene.ground.data.props[i]
-		if p.kind=="house" and not p.has("authoring_id") and not p.has("poi") and p.p[0]>300 and p.p[0]<5000:original=p.duplicate(true);original_index=i;break
-	var id: String=e.authoring.adopt_runtime_prop(original)
-	check("test_asset_is_adopted",not id.is_empty())
+		if p.kind=="house" and p.has("authoring_id") and not p.has("poi") and p.p[0]>300 and p.p[0]<1200:original=p.duplicate(true);original_index=i;break
+	var id: String=str(original.get("authoring_id",""))
+	check("test_asset_has_authoritative_id",not id.is_empty())
 	var prop: Dictionary=e.authoring.prop_at_id(id)
-	# Reproduce a saved replacement whose appearance retains its baked ID.
-	prop.sourceAppearance["authoring_id"]=id
+	# Existing source artwork must remain selectable by its stable identity.
 	e.source_id=id;e._refresh_authoring()
 	var origin:=Vector2(original.p[0],original.p[1])*20
 	e.pending_drag={"kind":"prop","id":id,"from":origin,"grab":origin,"to":origin}

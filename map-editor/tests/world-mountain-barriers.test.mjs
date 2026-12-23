@@ -2,7 +2,7 @@ import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {createWorld,createEntity,parseWorld,serializeWorld,updateEntity} from '../world-model.js';
 import {mountainPlan,isMountainBarrier} from '../world-mountain-barriers.js';
-import {convertMorrowWorld} from '../morrow-coast-bridge.js';
+import {convertStreamedWorld} from '../streamed-world-bridge.js';
 const mountain={name:'West ridge',biome:'mountain',elevation:90,barrier:true,points:[{x:0,y:100},{x:80,y:100},{x:80,y:500},{x:0,y:500}]};
 test('Solid mountain metadata survives normal save, load and source editing',()=>{
   let doc=createEntity(createWorld(),'regions',mountain);
@@ -32,5 +32,5 @@ test('Mountain preview has cached shaded facets and changes with height',()=>{
 test('Opening a saved game map preserves sparse mountain IDs, height and collision intent',()=>{
   const raw={format:'streetbound.streamed-world',version:1,size:[6400,4800],roads:[],terrain:[{kind:'mountain',color:'87917d',authoring_id:'region-200',barrier:true,elevation:90,points:mountain.points.map(p=>[p.x,p.y])}],
     spawn:{position:[1000,1000],rotation:0},pois:[]};
-  const {doc}=convertMorrowWorld(raw);assert.equal(doc.regions[0].id,'region-200');assert.equal(doc.regions[0].barrier,true);assert.equal(doc.regions[0].elevation,90);
+  const {doc}=convertStreamedWorld(raw);assert.equal(doc.regions[0].id,'region-200');assert.equal(doc.regions[0].barrier,true);assert.equal(doc.regions[0].elevation,90);
 });

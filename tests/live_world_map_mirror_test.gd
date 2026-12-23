@@ -33,6 +33,7 @@ func run() -> void:
 	var mini: Control = hud.mini_view
 	var atlas: Control = hud.full_view
 	var real: MorrowCoast = scene.ground
+	preload("res://tests/fixtures/placed_dealers.gd").place_two(real,real.dealerships)
 	var live_mirror: Node2D = mini.ink.mirror
 	check("same_current_world_data_for_both_maps",
 		hud.model.data == real.data and mini.ink.world == real and
@@ -127,9 +128,8 @@ func run() -> void:
 	# Full atlas opens on a broad low-cost overview, but zoomed-in images
 	# switch to the same native renderer and update from the same world.
 	check("full_region_overview_remains_bounded",
-		not atlas.ink.mirror_enabled and
-		atlas.ink.mirror.chunks.is_empty())
-	atlas.focus_on(Vector2(3240.0, 2808.0), atlas.fit_scale * 18.0)
+		atlas.ink.mirror.chunks.size()<=Mirror.MAX_CACHED_CELLS)
+	atlas.focus_on(Vector2(500,575), atlas.fit_scale * 18.0)
 	check("downtown_atlas_switches_to_native_chunk_art",
 		atlas.ink.mirror_enabled and atlas.ink.mirror.available,
 		atlas.pixels_per_m)
@@ -139,31 +139,24 @@ func run() -> void:
 	var physical_collision_count := 0
 	for chunk in atlas.ink.mirror.chunks.values():
 		for prop in chunk.prop_list:
-			if prop.has("downtown_pilot_style"):
+			if prop.has("authoring_id") and str(prop.kind) in ["house","building","warehouse"]:
 				downtown_count += 1
 		if chunk.collider_body != null:
 			physical_collision_count += 1
-	check("edited_downtown_assets_appear_in_rebuilt_atlas",
+	check("authored_city_assets_appear_in_rebuilt_atlas",
 		downtown_count > 0, downtown_count)
 	check("atlas_does_not_duplicate_world_physics",
 		physical_collision_count == 0)
-	# All fifteen archive landmarks use a 42m driveway-to-facility offset.
-	# Player start stays on actual drivable access while atlas pins sit on
-	# the real buildings, rather than looking like shifted architecture.
-	var anchored := 0
+	# Authored POI coordinates belong to actual player-placed marker
+	# positions, not a map-specific hidden 42m facade offset.
+	var anchored:=0
 	for poi in real.data.pois:
-		var actual: Vector2 = hud.model.poi_marker_position(poi)
-		var access: Vector2 = hud.model.v(poi.position)
-		if actual.distance_to(access) > 35.0 and \
-				actual.distance_to(access) < 49.0:
-			anchored += 1
-	check("landmark_map_pins_resolve_actual_building_footprints",
-		anchored >= 15, anchored)
-	var spawn_m: Vector2 = real.spawn_position() / 20.0
-	check("player_start_matches_real_access_road_not_facade",
-		spawn_m.distance_to(hud.model.v(real.data.spawn.position)) < 0.01
-		and spawn_m.distance_to(hud.model.poi_marker_position(
-			real.data.pois[0])) > 35.0, spawn_m)
+		var actual: Vector2=hud.model.poi_marker_position(poi)
+		var access: Vector2=hud.model.v(poi.position)
+		if actual.distance_to(access)<.01:anchored+=1
+	check("placed_map_pins_preserve_authored_coordinates",anchored>=real.data.pois.size()-2,anchored)
+	var spawn_m: Vector2=real.spawn_position()/20.0
+	check("player_start_matches_real_authored_spawn",spawn_m.distance_to(hud.model.v(real.data.spawn.position))<.01,spawn_m)
 	check("map_vehicle_cursor_uses_same_metres_as_world",
 		mini.player_m.distance_to(scene.vehicle.global_position / 20.0) < 0.01,
 		[mini.player_m, scene.vehicle.global_position / 20.0])
@@ -187,7 +180,7 @@ func run() -> void:
 	# Player movement across streamed cells must update the actual art,
 	# instead of retaining an empty snapshot or leaving drawn roads behind.
 	var previously_built: int = live_mirror.built_count
-	scene.vehicle.global_position = Vector2(3200.0, 2900.0) * 20.0
+	scene.vehicle.global_position = Vector2(1060,580) * 20.0
 	scene.vehicle.reset_physics_interpolation()
 	for i in 30:
 		await process_frame
@@ -207,8 +200,12 @@ func run() -> void:
 	check("same_view_reuses_loaded_visual_chunks",
 		atlas.ink.mirror.built_count == prior)
 	atlas.fit_region()
-	check("zooming_out_releases_high_detail_world_mirror",
-		not atlas.ink.mirror_enabled and atlas.ink.mirror.chunks.is_empty())
+	check("fit_view_keeps_native_mirror_bounded",atlas.ink.mirror.chunks.size()<=Mirror.MAX_CACHED_CELLS)
+	# The active map fits below the native cache cap. Exercise the wide
+	# cartographic fallback independently with a synthetic extent.
+	var detailed: bool=atlas.ink.mirror.configure(Vector2(3200,2400),.1,Vector2(1440,900),Vector2(6400,4800))
+	check("oversized_map_overview_releases_high_detail_mirror",not detailed and atlas.ink.mirror.chunks.is_empty())
+	atlas.fit_region()
 	# The full atlas should cover the vehicle status panel at top center.
 	# Its ordinary minimap layer is restored when the atlas closes.
 	hud.large = true

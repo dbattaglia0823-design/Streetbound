@@ -115,7 +115,7 @@ static func plan_neighborhood(doc: Dictionary,center: Vector2,settings: Dictiona
 	var extent:=Vector2(columns,rows)*spacing
 	var area:=Rect2(center-extent*.5,extent)
 	if not City._vacant(doc,area.grow(width+10.0)) or _protected_area(doc,area):return City._error("Neighborhood needs a clear dry area without existing roads, scenery or gameplay locations.")
-	if not doc.get("customMap",false) and not bool(settings.get("connect",false)):return City._error("Connect the neighborhood to the existing Morrow road network.")
+	if not doc.get("customMap",false) and not bool(settings.get("connect",false)):return City._error("Connect the neighborhood to the existing road network.")
 	var rng:=RandomNumberGenerator.new();rng.seed=int(settings.get("seed",1847))
 	var xs:=_axis(area.position.x,columns,spacing,variation,rng)
 	var ys:=_axis(area.position.y,rows,spacing,variation,rng)
@@ -215,7 +215,7 @@ static func plan_diamond(doc: Dictionary,center: Vector2,settings: Dictionary,li
 ## Bake a temporary copy through the real custom-world compiler. The session
 ## validates the source and allocates IDs exactly as the normal Apply does.
 static func preflight(doc: Dictionary,plan: Dictionary) -> Dictionary:
-	if not doc.get("customMap",false):return {"ok":false,"message":"Production scratch bake supports custom maps only. Use the normal Morrow rebake after applying."}
+	if not doc.get("customMap",false):return {"ok":false,"message":"Production scratch bake supports custom maps only. Publish the authored map after applying."}
 	var session:=Session.new()
 	session.doc=doc.duplicate(true)
 	if session.apply_construction(plan).is_empty():return {"ok":false,"message":session.last_error}

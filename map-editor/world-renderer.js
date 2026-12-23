@@ -7,7 +7,7 @@ import {roadPieces,isLoose,denseRoadPath} from './world-road-priority.js';
 import {getEntity} from './world-model.js';
 import {projectArtwork} from './world-project-assets.js';
 import {textureTerrain,textureTerrainRect} from './world-terrain-materials.js';
-import {BASE_SIZE,drawStandaloneArt,drawGameVectorProp,gameArtKind,drawRuntimeScenery,drawRuntimeExpansion,drawRuntimeTerrain,drawNative} from './morrow-runtime-preview.js';
+import {BASE_SIZE,drawStandaloneArt,drawGameVectorProp,gameArtKind,drawRuntimeScenery,drawRuntimeExpansion,drawRuntimeTerrain,drawNative} from './runtime-preview.js';
 import {roadInsertCandidate,regionInsertCandidate} from './world-edit-tools.js';
 import {bridgesForDocument,drawBridge} from './world-road-bridges.js';
 import {isMountainBarrier,drawMountainRegion} from './world-mountain-barriers.js';
@@ -20,7 +20,7 @@ export const BIOME_COLORS={
 };
 export const ROAD_COLORS={asphalt:'#454e54',concrete:'#777a7c',dirt:'#a18359',gravel:'#888476',sand:'#d1b77e',track:'#454e54'};
 /** Real Godot baked terrain colors. World Forge's standalone demo palette is
- * intentionally different and must not recolor the Morrow Coast shoreline. */
+ * intentionally different and must not recolor the selected game-map shoreline. */
 export const GAME_BIOME_COLORS={
   grass:'#a3b789',forest:'#718d70',mountain:'#9baba0',rock:'#9e9580',
   beach:'#e3d4aa',ocean:'#82b5b5',lake:'#82b5b5',city:'#b1b6a0',
@@ -403,7 +403,7 @@ function drawRoads(ctx,roads,bounds,options){
       ctx.strokeStyle='#eee7d5';ctx.lineWidth=.3;
       for(const curb of shape.curbs)if(curb.length>=2){stroke(ctx,curb);ctx.stroke();}
       for(const arm of j.approaches){
-        if(byId.get('road-'+arm.road)?.roadClass==='alley')continue;
+        if(byId.get(arm.roadId||'road-'+arm.road)?.roadClass==='alley')continue;
         if(!['stop','yield'].includes(arm.control))continue;
         const p=arm.p,d=arm.direction;
         if(!Array.isArray(p)||!Array.isArray(d))continue;
@@ -647,7 +647,7 @@ export function drawWorld(ctx,doc,options={}){
   const bounds=options.bounds||null,quality=options.quality??1;
   ctx.save();
   rect(ctx,0,0,doc.world.width,doc.world.height,
-    options.runtimePreview?GAME_BIOME_COLORS.grass:BIOME_COLORS[doc.world.base]);
+    options.runtimePreview?(GAME_BIOME_COLORS[doc.world.base]||BIOME_COLORS[doc.world.base]):BIOME_COLORS[doc.world.base]);
   const texturedBase=textureTerrainRect(ctx,doc.world.base,0,0,doc.world.width,doc.world.height);
   if(quality&&!options.runtimePreview&&!texturedBase){
     const rand=seeded(doc.world.seed+17);

@@ -20,12 +20,12 @@ func _run() -> void:
 	if source.doc.is_empty():
 		quit(1)
 		return
-	var new_id: String = source.add_prop("tree",Vector2(2420,3040))
+	var new_id: String = source.add_prop("tree",Vector2(200,200))
 	check("client_prepares_valid_undoable_source_change",not new_id.is_empty() and source.dirty)
 	bridge = Bridge.new()
 	root.add_child(bridge)
 	bridge.completed.connect(_on_completed)
-	var version: String = FileAccess.get_sha256("res://worlds/morrow-coast.world.json")
+	var version: String = FileAccess.get_sha256(str(preload("res://scripts/world/world_publication.gd").current().archive))
 	paused = true
 	check("native_http_client_starts_while_scene_is_paused",
 		bridge.apply_source(source.doc,source.baseline_hash,version))

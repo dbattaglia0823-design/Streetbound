@@ -357,7 +357,8 @@ class CustomTestWorldBaker(unittest.TestCase):
             src=base/"authoring.world.json"
             output=base/"temporary.stream.json"
             src.write_text(json.dumps(doc),encoding="utf-8")
-            shipped=ROOT/"worlds"/"morrow-coast.world.json"
+            from published_map_fixture import active_paths
+            shipped=active_paths()[1]
             before=(shipped.stat().st_size,shipped.stat().st_mtime_ns)
             baked=build_file(src,output)
             self.assertTrue(output.is_file())

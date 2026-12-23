@@ -29,89 +29,41 @@ def sha(path: pathlib.Path) -> str:
 
 
 def run(godot_binary: str) -> None:
-    original_baked = ROOT / "worlds/morrow-coast.world.json"
-    original_source = ROOT / "map-editor/maps/morrow-coast.edits.world.json"
-    original_overview = ROOT / "worlds/morrow-coast-overview.svg"
-    original_hashes = {p: sha(p) for p in (
-        original_baked, original_source, original_overview
-    )}
-    previous = backend.EDIT, backend.BAKED, backend.OVERVIEW, backend.BUILDER
+    from publication_fixture import seeded_project,selected,snapshot
+    from unittest.mock import patch
+    original_manifest,original_baked,original_source,_=selected(ROOT)
+    original_hashes={p:sha(p) for p in [ROOT/"worlds/active-world.json",original_baked,original_source]}
     with tempfile.TemporaryDirectory(prefix="streetbound-native-http-") as temp:
-        tmp = pathlib.Path(temp)
-        source = tmp / "morrow-source.json"
-        baked = tmp / "playable-world.json"
-        overview = tmp / "overview.svg"
-        builder = tmp / "fake_rebaker.py"
-        for existing, copy_to in (
-            (original_baked,baked),
-            (original_source,source),
-            (original_overview,overview),
-        ):
-            shutil.copy2(existing,copy_to)
-        initial_baked_sha = sha(baked)
-        initial_source_sha = sha(source)
-        # The fake rebaker exercises server transactional semantics but never
-        # writes into worlds/ or the map-editor/ source directory.
-        builder.write_text(
-            "import json\nfrom pathlib import Path\n"
-            f"baked=Path({str(baked)!r})\n"
-            f"overview=Path({str(overview)!r})\n"
-            "data=json.loads(baked.read_text(encoding='utf-8'))\n"
-            "data.setdefault('stats', {})['native_http_roundtrip']=1\n"
-            "baked.write_text(json.dumps(data),encoding='utf-8')\n"
-            "overview.write_text('Native HTTP Test Overview',encoding='utf-8')\n",
-            encoding="utf-8",
-        )
-        backend.EDIT, backend.BAKED = source,baked
-        backend.OVERVIEW,backend.BUILDER = overview,builder
-        # Emit the backend's actual validation failure when debugging an
-        # HTTP client/server roundtrip, never mask it as a network timeout.
-        original_rebuild = backend.transactional_rebuild
-        def traced_rebuild(doc, expected_sha):
-            try:
-                return original_rebuild(doc, expected_sha)
+        tmp=seeded_project(pathlib.Path(temp),art=True,current=True)
+        manifest,baked,source,authored=selected(tmp)
+        initial=snapshot(tmp)
+        initial_sha=sha(baked)
+        original_rebuild=backend.transactional_rebuild
+        def traced_rebuild(doc,expected_sha):
+            try:return original_rebuild(doc,expected_sha)
             except Exception as exc:
-                print("NATIVE HTTP SERVER REBUILD:", repr(exc), flush=True)
-                raise
-        backend.transactional_rebuild = traced_rebuild
-        server = ThreadingHTTPServer(
-            ("127.0.0.1",8765),backend.make_handler("test-token-local-http")
-        )
-        thread = threading.Thread(target=server.serve_forever,daemon=True)
-        thread.start()
-        try:
-            cmd = [
-                godot_binary, "--headless", "--path", str(ROOT),
-                "--fixed-fps", "60",
-                "--script", "res://tests/native_map_bridge_client_test.gd",
-            ]
-            result = subprocess.run(
-                cmd, cwd=ROOT, stdout=subprocess.PIPE,
-                stderr=subprocess.STDOUT, text=True,
-                timeout=110, check=False,
-            )
-            print(result.stdout)
-            if result.returncode != 0 or "NATIVE BRIDGE HTTP ROUNDTRIP: PASS" not in result.stdout:
-                raise AssertionError(
-                    "Real Godot paused native-to-Python map apply failed"
-                )
-            if any(item in result.stdout for item in ("SCRIPT ERROR:","Parse Error:","FAIL ")):
-                raise AssertionError("Godot logged a map bridge error")
-            if sha(source)==initial_source_sha:
-                raise AssertionError("Native edit was not written into isolated source")
-            if sha(baked)==initial_baked_sha:
-                raise AssertionError("Native edit did not rebuild isolated world")
-            if overview.read_text(encoding="utf-8")!="Native HTTP Test Overview":
-                raise AssertionError("Isolated overview was not regenerated")
-            if any(sha(p)!=original for p,original in original_hashes.items()):
-                raise AssertionError("HTTP test modified an actual repository map")
-            print("NATIVE MAP GODOT-TO-PYTHON APPLY: PASS")
-        finally:
-            server.shutdown()
-            server.server_close()
-            thread.join(timeout=6)
-            backend.EDIT, backend.BAKED, backend.OVERVIEW, backend.BUILDER = previous
-            backend.transactional_rebuild = original_rebuild
+                print("NATIVE HTTP SERVER REBUILD:",repr(exc),flush=True);raise
+        with patch.object(backend,"ROOT",tmp),patch.object(backend,"transactional_rebuild",traced_rebuild):
+            server=ThreadingHTTPServer(("127.0.0.1",8765),backend.make_handler("test-token-local-http"))
+            thread=threading.Thread(target=server.serve_forever,daemon=True);thread.start()
+            try:
+                cmd=[godot_binary,"--headless","--path",str(ROOT),"--fixed-fps","60","--script","res://tests/native_map_bridge_client_test.gd"]
+                result=subprocess.run(cmd,cwd=ROOT,stdout=subprocess.PIPE,stderr=subprocess.STDOUT,text=True,timeout=110,check=False)
+                print(result.stdout)
+                if result.returncode!=0 or "NATIVE BRIDGE HTTP ROUNDTRIP: PASS" not in result.stdout:
+                    raise AssertionError("Real Godot paused native-to-Python map apply failed")
+                if any(item in result.stdout for item in ("SCRIPT ERROR:","Parse Error:","FAIL ")):
+                    raise AssertionError("Godot logged a map bridge error")
+                new_manifest,new_baked,new_source,new_doc=selected(tmp)
+                if new_manifest["id"]!=manifest["id"] or sha(new_baked)==initial_sha or new_doc==authored:
+                    raise AssertionError("Native edit did not publish a new isolated revision of the same map")
+                if not all((tmp/path).read_bytes()==data for path,data in initial.items() if path!="worlds/active-world.json"):
+                    raise AssertionError("Previous immutable archive/source bytes changed")
+                if any(sha(p)!=old for p,old in original_hashes.items()):
+                    raise AssertionError("HTTP test modified an actual repository map")
+                print("NATIVE MAP GODOT-TO-PYTHON APPLY: PASS")
+            finally:
+                server.shutdown();server.server_close();thread.join(timeout=6)
 
 
 if __name__ == "__main__":

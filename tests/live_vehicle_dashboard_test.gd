@@ -1,11 +1,17 @@
 extends SceneTree
-## Exercise real physics-backed instruments and layout in Morrow Coast,
+## Exercise real physics-backed instruments and layout in Testing Map,
 ## including boost-equipped and naturally aspirated model swaps.
 const Catalog = preload("res://scripts/vehicle/player_vehicle_catalog.gd")
 const Imperial = preload("res://scripts/ui/imperial_units.gd")
 const DashboardScript = preload("res://scripts/ui/vehicle_dashboard.gd")
 var failures: Array[String] = []
 
+
+class TimingFixture extends Node2D:
+	var state: String="idle"
+	var elapsed: float=0.0
+	var progress_m: float=0.0
+	var countdown: float=0.0
 
 func _initialize() -> void:
 	call_deferred("run")
@@ -227,7 +233,10 @@ func run() -> void:
 	check("reverse_gear_is_identified",dash.gear_label.text == "R" and \
 		dash.mode_label.text == "AUTO")
 	# Existing race coordinator is the source of timing and distance.
-	var race: Node2D = game.drag_race
+	var race:=TimingFixture.new()
+	game.add_child(race)
+	hud.race=race
+	dash.race=race
 	race.set_physics_process(false)
 	race.state = "running"
 	race.elapsed = 9.5

@@ -274,6 +274,7 @@ class ElevationBakeTests(unittest.TestCase):
         cross = copy.deepcopy(source["roads"][5])
         cross["points"] = [{"x": 340, "y": 685}, {"x": 650, "y": 685}]
         cross["name"] = "Crossing Across Ramp"
+        cross["id"] = "road-shallow-crossing"
         source["roads"].append(cross)
         with self.assertRaisesRegex(ValueError,"Crossing Across Ramp.*4.5 m vertical clearance"):
             make_archive(source)

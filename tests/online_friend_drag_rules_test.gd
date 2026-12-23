@@ -31,7 +31,7 @@ func _run() -> void:
 				if a != b and slots[a].distance_to(slots[b]) < 3.0:
 					separated = false
 		check("%d_racers_have_separate_starting_lanes" % count, separated)
-		check("%d_racers_stay_inside_ashford_road_width" % count,
+		check("%d_racers_stay_inside_fixture_road_width" % count,
 			absf(Race.lane_offset_m(count, 0)) <= Race.LANE_HALF_WIDTH_M - 1.0 and \
 			absf(Race.lane_offset_m(count, count - 1)) <= Race.LANE_HALF_WIDTH_M - 1.0)
 	var start_m := Vector2(125.0, 255.0)

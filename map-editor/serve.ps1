@@ -43,10 +43,10 @@ try {
         if ([string]::IsNullOrWhiteSpace($relative)) { $relative = 'index.html' }
         $relative = $relative.Replace('\\', '/')
         try {
-          if ($relative -ceq 'worlds/morrow-coast.world.json') {
+          if ($relative -ceq 'worlds/active-world.json' -or $relative -cmatch '^worlds/published/(source|world)-[a-f0-9]{20}\.world\.json$') {
             # Explicit read-only reference to the playable world. Do not
             # expose the rest of the repository (especially .git metadata).
-            $file = [System.IO.Path]::GetFullPath((Join-Path $root '..\worlds\morrow-coast.world.json'))
+            $file = [System.IO.Path]::GetFullPath((Join-Path (Split-Path $root -Parent) $relative))
           } else {
             $file = [System.IO.Path]::GetFullPath((Join-Path $root $relative))
             if (-not $file.StartsWith($prefix, [System.StringComparison]::OrdinalIgnoreCase)) {

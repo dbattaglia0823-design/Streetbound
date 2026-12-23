@@ -25,6 +25,11 @@ func _run() -> void:
 	for node in game.get_children():
 		if node is Camera2D:
 			cam = node
+	if is_instance_valid(ground.living_world):
+		ground.living_world.persist=false
+		ground.living_world.seconds=12.0*3600
+		ground.living_world._refresh()
+		ground.living_world.set_process(false)
 	var first: Vector2i = Vector2i((ground.spawn_position() / (ground.chunk_m * 20.0)).floor())
 	var chunk: Node2D = ground.chunks.get(first)
 	expect("spawn_chunk_active", chunk != null and chunk.is_visible_in_tree(),
@@ -42,12 +47,10 @@ func _run() -> void:
 		" zoom=",cam.zoom," canvas=",root.canvas_transform,
 		" chunk=",chunk.global_position," chunk_z=",chunk.z_index,
 		" child_roads=",roads," child_scenery=",buildings,
-		" source_segments=",ground.data.chunks["12,15"].segments.size(),
-		" source_props=",ground.data.chunks["12,15"].props.size())
+		" source_segments=",ground.data.chunks["%d,%d"%[first.x,first.y]].segments.size(),
+		" source_props=",ground.data.chunks["%d,%d"%[first.x,first.y]].props.size())
 	expect("spawn_world_render_nodes_ready", roads >= 3 and buildings >= 1)
-	expect("first_driving_frame_shows_entire_neighborhood",
-		is_equal_approx(cam.zoom.x,cam.STARTUP_NEIGHBORHOOD_ZOOM) and
-		bool(cam._neighborhood_view_active),cam.zoom)
+	expect("first_driving_frame_contains_authored_spawn",cam.global_position.distance_to(ground.spawn_position())<250 and cam.zoom.x>0,cam.zoom)
 	await RenderingServer.frame_post_draw
 	var shot := root.get_texture().get_image()
 	print("GAME RENDER DIAG: driver=",DisplayServer.get_name(),
@@ -60,53 +63,30 @@ func _run() -> void:
 			for px in [shot.get_width()/4,shot.get_width()/2,shot.get_width()*3/4]:
 				corners.append(shot.get_pixel(int(px),int(py)).to_html(false))
 		print("GAME RENDER PIXELS 9: ",corners)
-		# Read back the ACTUAL displayed pixel colors at stable, named source
-		# positions. Simply checking that scripts and texture objects loaded is
-		# not sufficient to prove the player can see a street or a building.
-		var samples: Dictionary = {}
-		for item in [
-			{"name":"garage_roof","metres":Vector2(2378.0,3035.0)},
-			{"name":"nearby_house","metres":Vector2(2466.0,3039.5)},
-			{"name":"driveway_asphalt","metres":Vector2(2428.5,3038.5)},
-			{"name":"background_grass","metres":Vector2(2448.0,3003.0)}
-		]:
-			# canvas_transform operates in the logical 1440x900 design
-			# viewport. The GL capture may be a 1280x800 override window, so
-			# convert logical screen coordinates to real framebuffer pixels.
-			var pixel: Vector2 = root.canvas_transform * (item.metres * 20.0)
-			var logical_size := Vector2(float(ProjectSettings.get_setting(
-				"display/window/size/viewport_width", 1440)), float(ProjectSettings.get_setting(
-				"display/window/size/viewport_height", 900)))
-			pixel *= Vector2(float(shot.get_width()) / logical_size.x,
-				float(shot.get_height()) / logical_size.y)
-			var valid := (pixel.x >= 0.0 and pixel.y >= 0.0 and
-				pixel.x < float(shot.get_width()) and pixel.y < float(shot.get_height()))
-			print("GAME WORLD PIXEL ",item.name," at ",pixel," visible=",valid,
-				" color=",shot.get_pixel(int(pixel.x),int(pixel.y)).to_html(false)
-				if valid else "offscreen")
-			expect("game_camera_contains_"+str(item.name),valid)
-			if valid:
-				samples[str(item.name)] = shot.get_pixel(int(pixel.x),int(pixel.y))
-		if (samples.has("garage_roof") and samples.has("nearby_house") and
-				samples.has("driveway_asphalt")):
-			var garage: Color = samples.garage_roof
-			var house: Color = samples.nearby_house
-			var road: Color = samples.driveway_asphalt
-			# Actual GPU pixels, not a node count: opaque grass cannot satisfy
-			# these roof and asphalt color signatures near Laurel spawn.
-			expect("real_game_draws_dark_garage_building",
-				garage.g < 0.55 and garage.b > garage.r + 0.035,
-				garage.to_html(false))
-			expect("real_game_draws_nearby_warm_house_roof",
-				# Current House.png has a light warm-stone roof, not the old
-				# saturated orange roof. Still require a visible warm,
-				# bright, non-grass/non-asphalt material at this location.
-				house.r > 0.75 and house.r > house.g + 0.02 and
-					house.g > house.b + 0.02 and house.r > road.r + 0.30,
-				house.to_html(false))
-			expect("real_game_draws_dark_access_road_asphalt",
-				road.r < 0.55 and road.b > road.r + 0.035,
-				road.to_html(false))
+		# Actual pixel readback at the immutable authored spawn's garage,
+		# entrance parking and nearby grass, away from player/HUD.
+		var samples: Dictionary={}
+		var candidates: Dictionary={"garage":[Vector2(84,617),Vector2(85,625),Vector2(85,633),Vector2(87,630),Vector2(86,612)],"pavement":[Vector2(122,612),Vector2(124,617),Vector2(128,626),Vector2(121,635)],"terrain":[Vector2(106,657),Vector2(135,653),Vector2(126,655),Vector2(145,657)]}
+		var logical_size:=Vector2(float(ProjectSettings.get_setting("display/window/size/viewport_width",1440)),float(ProjectSettings.get_setting("display/window/size/viewport_height",900)))
+		for name in candidates:
+			samples[name]=[]
+			for point in candidates[name]:
+				var pixel: Vector2=root.canvas_transform*(point*20.0)*Vector2(float(shot.get_width())/logical_size.x,float(shot.get_height())/logical_size.y)
+				if not Rect2(Vector2.ZERO,Vector2(shot.get_width(),shot.get_height())).has_point(pixel):continue
+				var ink:=shot.get_pixelv(Vector2i(pixel))
+				samples[name].append(ink)
+				print("GAME WORLD PIXEL ",name," at ",point," = ",ink.to_html(false))
+		var garage_visible: bool=samples.garage.any(func(c:Color):return c.r>.22 and absf(c.r-c.g)<.22 and absf(c.g-c.b)<.22)
+		var pavement_visible: bool=samples.pavement.any(func(c:Color):return c.r<.62 and absf(c.b-c.r)<.18 and c.g<c.r+.15)
+		expect("actual_game_draws_authored_garage_pixels",garage_visible,samples.garage)
+		expect("actual_game_draws_authored_parking_pavement_pixels",pavement_visible,samples.pavement)
+		var distinct:=false
+		for g in samples.garage:
+			for road in samples.pavement:
+				if absf(g.r-road.r)+absf(g.g-road.g)+absf(g.b-road.b)>.13:distinct=true
+		expect("garage_art_distinct_from_drive_surface",distinct)
+		DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path("res://.runtime"))
+		shot.save_png("res://.runtime/active-startup-render.png")
 		# No 120KB base64 payload in normal CI. Set env only for pixel
 		# debugging when an actual visual regression is suspected.
 		if OS.has_environment("STREETBOUND_RENDER_JPEG_DEBUG"):
@@ -121,7 +101,7 @@ func _run() -> void:
 	ground._update_performance_display()
 	var diagnostics: String = ground.performance_label.text
 	expect("F7_reports_live_roads_and_scenery_not_just_archive",
-		diagnostics.contains("Archive roads 120 | scenery 19116") and
+		diagnostics.contains("Archive roads %d | scenery %d"%[ground.data.roads.size(),ground.data.props.size()]) and
 		diagnostics.contains("Visible road batches") and
 		diagnostics.contains("Props "),diagnostics)
 	ground.set_performance_debug(false)

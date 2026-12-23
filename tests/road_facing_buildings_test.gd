@@ -19,7 +19,7 @@ func drag(e,id: String,to: Vector2) -> void:
 func run() -> void:
 	var folder:="res://.runtime/road-facing-test-%d"%Time.get_ticks_usec()
 	OS.set_environment("STREETBOUND_MAP_LIBRARY",folder);OS.set_environment("STREETBOUND_EDITOR_RECOVERY_PATH",folder+"/draft.json")
-	var hash:=FileAccess.get_sha256("res://worlds/morrow-coast.world.json")
+	var hash:=FileAccess.get_sha256("res://worlds/published/world-8cc1cb9d88a1457b9b53.world.json")
 	var scene=load("res://scenes/world_editor.tscn").instantiate();root.add_child(scene)
 	for i in 8:await process_frame
 	var e=scene.native_world_editor;var switcher=e.map_switcher
@@ -129,6 +129,6 @@ func run() -> void:
 		select(e,first);e.editor_camera.position=Vector2(600,455)*20;e.editor_camera.zoom=Vector2.ONE*.09;e._position_camera_canvas();e._update_view(true)
 		for i in 15:await process_frame
 		await RenderingServer.frame_post_draw;root.get_texture().get_image().save_png("res://.runtime/road-facing/editor.png")
-	check("playable_world_archive_is_unchanged",FileAccess.get_sha256("res://worlds/morrow-coast.world.json")==hash)
+	check("playable_world_archive_is_unchanged",FileAccess.get_sha256("res://worlds/published/world-8cc1cb9d88a1457b9b53.world.json")==hash)
 	switcher.save_current(e);switcher.restore(e);e._discard_draft();scene.queue_free();await process_frame;await process_frame
 	print("ROAD-FACING BUILDINGS: ","PASS" if failures.is_empty() else str(failures));quit(0 if failures.is_empty() else 1)

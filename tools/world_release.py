@@ -195,19 +195,15 @@ def rollback(root,backup_dir,backup):
     if backup.stat().st_size>100_000:
         raise ValueError("Oversized backup manifest")
     active=json.loads(backup.read_bytes())
-    if active==DEFAULT:
-        if not (root/"worlds/morrow-coast.world.json").is_file():
-            raise ValueError("Missing Morrow fallback")
-    else:
-        archive,source,_=_manifest_paths(active)
-        for name,cap in ((archive,MAX_ARCHIVE),(source,MAX_SOURCE_BYTES)):
-            target=(root/name).resolve()
-            if not target.is_relative_to(root/"worlds"/"published") or target.stat().st_size>cap:
-                raise ValueError("Invalid historical package path or size")
-        data=_check_payloads(active,(root/archive).read_bytes(),(root/source).read_bytes())
-        actual=dependencies(data,root)
-        if "editor_asset_manifest" in data and data["editor_asset_manifest"]!=actual:
-            raise ValueError("Historical project artwork has changed; restore matching assets first")
+    archive,source,_=_manifest_paths(active)
+    for name,cap in ((archive,MAX_ARCHIVE),(source,MAX_SOURCE_BYTES)):
+        target=(root/name).resolve()
+        if not target.is_relative_to(root/"worlds"/"published") or target.stat().st_size>cap:
+            raise ValueError("Invalid historical package path or size")
+    data=_check_payloads(active,(root/archive).read_bytes(),(root/source).read_bytes())
+    actual=dependencies(data,root)
+    if "editor_asset_manifest" in data and data["editor_asset_manifest"]!=actual:
+        raise ValueError("Historical project artwork has changed; restore matching assets first")
     saved=_activate(root,active,backup_dir)
     return {"result":"rolled_back","name":active["name"],"backup":str(saved)}
 

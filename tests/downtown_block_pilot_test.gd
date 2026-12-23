@@ -20,13 +20,20 @@ func check(label: String, ok: bool, detail: Variant = "") -> void:
 
 func run() -> void:
 	var parsed: Variant = JSON.parse_string(FileAccess.get_file_as_string(
-		"res://worlds/morrow-coast.world.json"))
+		"res://worlds/published/world-8cc1cb9d88a1457b9b53.world.json"))
 	check("world_json_available", parsed is Dictionary)
 	if not parsed is Dictionary:
 		quit(1)
 		return
-	var source: Array = parsed.props
-	var selected: Array[int] = Pilot.find_block(source)
+	var hotspot:=Vector2(1080,1080)
+	var source: Array=[]
+	for i in 7:
+		source.append({"kind":"building","solid":true,"p":[1040.0+(i%3)*25,1040.0+(i/3)*24],"size":[16.0,18.0],"seed":300+i,"radius":12.1,"angle":0.0,"color":"9b8c7f"})
+	# Deliberately exclude landmarks and less dense candidate cells.
+	source.append({"kind":"building","solid":true,"p":[1080.0,1080.0],"poi":"Test landmark","size":[16.0,18.0],"seed":501,"radius":12.1,"angle":0.0,"color":"9b8c7f"})
+	source.append({"kind":"building","solid":true,"p":[1250.0,1080.0],"size":[16.0,18.0],"seed":502,"radius":12.1,"angle":0.0,"color":"9b8c7f"})
+	check("no_implicit_geographic_art_pilot",Pilot.find_block(parsed.props).is_empty())
+	var selected: Array[int]=Pilot.find_block(source,hotspot)
 	check("downtown_block_contains_three_to_eight_authored_buildings",
 		selected.size() >= 3 and selected.size() <= Pilot.MAX_BUILDINGS,
 		selected.size())
@@ -45,12 +52,12 @@ func run() -> void:
 		one_cell = one_cell and cell == block_cell
 		one_commercial_block = one_commercial_block and \
 			str(prop.kind) in Pilot.TYPES and not prop.has("poi") and \
-			location.distance_to(Pilot.HOTSPOT_M) <= Pilot.SEARCH_RADIUS_M
+			location.distance_to(hotspot) <= Pilot.SEARCH_RADIUS_M
 	check("pilot_stays_inside_one_downtown_block", one_cell and one_commercial_block,
 		block_cell)
-	var tagged: Array[int] = Pilot.apply(source)
+	var tagged: Array[int] = Pilot.apply(source,hotspot)
 	check("pilot_selection_deterministic", tagged == selected and \
-		Pilot.apply(source) == tagged)
+		Pilot.apply(source,hotspot) == tagged)
 	var tagged_count := 0
 	for i in source.size():
 		var prop: Dictionary = source[i]
@@ -87,14 +94,26 @@ func run() -> void:
 	await physics_frame
 	game.vehicle.set_physics_process(false)
 	var world: MorrowCoast = game.ground
-	var real_selected := 0
+	check("active_map_does_not_automatically_replace_original_art",world.data.props.all(func(prop):return not prop.has("downtown_pilot_style")))
+	# Stream the deliberately marked fixture using production chunk/scenery
+	# code, without changing the immutable map archive.
+	for chunk in world.chunks.values():chunk.free()
+	world.chunks.clear();world.pending.clear();world.current_cell=Vector2i(-999,-999)
+	world.data=world.data.duplicate(true)
+	var fixture_start: int=world.data.props.size()
+	for prop in source:
+		var index: int=world.data.props.size()
+		world.data.props.append(prop.duplicate(true))
+		var cell: Vector2i=Vector2i((Pilot._position(prop)/world.chunk_m).floor())
+		var key: String="%d,%d"%[cell.x,cell.y]
+		if not world.data.chunks.has(key):world.data.chunks[key]={"segments":[],"props":[],"walls":[],"terrain":[],"junctions":[],"relief":[],"rails":[]}
+		world.data.chunks[key].props.append(index)
+	var real_selected:=0
 	for prop in world.data.props:
-		if prop.has("downtown_pilot_style"):
-			real_selected += 1
-	check("production_world_uses_same_single_block",
-		real_selected == selected.size(), real_selected)
+		if prop.has("downtown_pilot_style"):real_selected+=1
+	check("explicit_fixture_has_one_bounded_art_block",real_selected==selected.size(),real_selected)
 	if not selected.is_empty():
-		var chosen_prop: Dictionary = world.data.props[selected[0]]
+		var chosen_prop: Dictionary = world.data.props[fixture_start+selected[0]]
 		var position_px: Vector2 = Pilot._position(chosen_prop) * PPM
 		world.stream_at(position_px)
 		while not world.pending.is_empty():

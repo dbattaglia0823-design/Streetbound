@@ -4,6 +4,9 @@ extends SceneTree
 const Session = preload("res://scripts/dev/native_map_edit_session.gd")
 var errors: Array[String] = []
 
+func dealership_undo_ok(session,identity: String) -> bool:
+	return session.undo() and session.dealership_at_id(identity).get("inventory",[]).is_empty()
+
 func _initialize() -> void:
 	call_deferred("_run")
 
@@ -209,15 +212,15 @@ func _run() -> void:
 	check("stock_sort_price_high",MarkerEditor.sorted_stock(cars,2).map(func(car: Dictionary)->String:return str(car.id))==["a","b","c"])
 	check("stock_sort_price_low",MarkerEditor.sorted_stock(cars,3).map(func(car: Dictionary)->String:return str(car.id))==["b","c","a"] and cars[0].id=="b")
 	var session = Session.new()
-	check("authored_source_loads",session.load_source())
+	check("authored_source_loads",session.load_source("res://worlds/published/source-8cc1cb9d88a1457b9b53.world.json"))
 	if session.doc.is_empty():
 		quit(1)
 		return
 	check("authoring_doc_is_world_forge_v2",
 		session.doc.format=="gdt.racing-world" and
-		int(session.doc.version)==2 and session.doc.roads.size()>=120)
+		int(session.doc.version)==2 and session.doc.roads.size()==29)
 	var remote: Variant = JSON.parse_string(FileAccess.get_file_as_string(
-		"res://map-editor/maps/morrow-coast.edits.world.json"))
+		"res://worlds/published/source-8cc1cb9d88a1457b9b53.world.json"))
 	check("native_client_source_revision_matches_loaded_authoring_source",
 		remote is Dictionary and session.matches_remote(remote))
 	var altered_remote: Dictionary = remote.duplicate(true)
@@ -231,38 +234,29 @@ func _run() -> void:
 			"0000000000000000000000000000000000000000000000000000000000000000") and
 		backend.phase=="")
 	backend.queue_free()
-	# Dealerships are editable source objects, but legacy shops do not
-	# appear in the saved overrides until someone changes them.
+	# Custom authored dealership records (rather than retired fixed shops)
+	# are independently edited and validated in the same real source session.
 	var dealer_session = Session.new()
 	var DealerConfig = preload("res://scripts/world/dealership_config.gd")
 	var Catalog = preload("res://scripts/vehicle/player_vehicle_catalog.gd")
-	check("dealer_editor_loads_source",dealer_session.load_source())
-	check("all_curated_dealers_appear_without_source_overrides",
-		dealer_session.dealership_list().size()==10 and
-		dealer_session.doc.get("dealerships",[]).is_empty())
+	check("dealer_editor_loads_source",dealer_session.load_source("res://worlds/published/source-8cc1cb9d88a1457b9b53.world.json"))
+	var initial_dealers: int=dealer_session.dealership_list().size()
+	check("no_unregistered_legacy_dealers_in_custom_map",initial_dealers==0)
+	var dealer_id: String=dealer_session.add_dealership(Vector2(1050,270))
+	check("new_dealerships_support_placement_and_undo",not dealer_id.is_empty() and dealer_session.dealership_list().size()==initial_dealers+1 and dealer_session.undo() and dealer_session.dealership_list().size()==initial_dealers and dealer_session.redo())
 	var sample_vehicle: Dictionary = Catalog.all()[0]
 	var sample_id := str(sample_vehicle.id)
 	check("dealer_stock_overrides_are_undoable",
-		dealer_session.update_dealership("budget",{
-			"inventory_mode":"manual","inventory":[sample_id],
-			"lot_width_m":40.0,"lot_depth_m":20.0}) and
-		DealerConfig.available_inventory(dealer_session.dealership_at_id("budget")).size()==1 and
-		DealerConfig.sells(dealer_session.dealership_at_id("budget"),sample_id) and
-		dealer_session.undo() and
-		dealer_session.dealership_at_id("budget").get("inventory_mode","automatic")=="automatic")
-	check("new_dealerships_support_placement_and_undo",
-		dealer_session.add_dealership(Vector2(3050,2570))=="custom-dealer-1" and
-		dealer_session.dealership_list().size()==11 and
-		dealer_session.undo() and dealer_session.dealership_list().size()==10)
-	check("invalid_dealership_geometry_is_rejected",
-		not dealer_session.update_dealership("budget",{"lot_width_m":200.0}) and
-		dealer_session.dealership_at_id("budget").get("lot_width_m",32.0)==32.0)
+		dealer_session.update_dealership(dealer_id,{"inventory_mode":"manual","inventory":[sample_id],"lot_width_m":40.0,"lot_depth_m":20.0}) and
+		DealerConfig.available_inventory(dealer_session.dealership_at_id(dealer_id)).size()==1 and
+		DealerConfig.sells(dealer_session.dealership_at_id(dealer_id),sample_id) and dealership_undo_ok(dealer_session,dealer_id))
+	check("invalid_dealership_geometry_is_rejected",not dealer_session.update_dealership(dealer_id,{"lot_width_m":200.0}) and dealer_session.dealership_at_id(dealer_id).get("lot_width_m",32.0)==32.0)
 	var new_vehicle: Dictionary = sample_vehicle.duplicate(true)
 	new_vehicle.id="test-new-catalog-car"
-	new_vehicle.dealership_id="budget"
+	new_vehicle.dealership_id=dealer_id
 	Catalog.all().append(new_vehicle)
 	check("automatic_stock_tracks_new_catalog_cars",
-		DealerConfig.sells(dealer_session.dealership_at_id("budget"),str(new_vehicle.id)))
+		dealer_session.update_dealership(dealer_id,{"inventory_mode":"automatic"}) and DealerConfig.sells(dealer_session.dealership_at_id(dealer_id),str(new_vehicle.id)))
 	Catalog.all().erase(new_vehicle)
 	var City=preload("res://scripts/dev/native_city_construction.gd")
 	var Library=preload("res://scripts/dev/native_map_library.gd")
@@ -375,7 +369,7 @@ func _run() -> void:
 	check("unknown_bulk_property_is_rejected",not bulk_session.bulk_properties(bulk_ids,"roads",{"points":[]}))
 	var clipboard: Dictionary=bulk_session.copy_group(bulk_ids)
 	check("clipboard_copies_source_roads",clipboard.get("entries",[]).size()==2)
-	var pasted: Array[String]=bulk_session.paste_group(clipboard,Vector2(3000,2400))
+	var pasted: Array[String]=bulk_session.paste_group(clipboard,Vector2(1000,400))
 	check("clipboard_paste_uses_new_ids_and_undo",pasted.size()==2 and pasted[0]!="road-0" and bulk_session.undo() and bulk_session.doc==bulk_before)
 	check("clipboard_out_of_bounds_rejected",bulk_session.paste_group(clipboard,Vector2(-10000,-10000)).is_empty() and bulk_session.doc==bulk_before)
 	var Select=preload("res://scripts/dev/native_editor_multiselect.gd")
@@ -386,29 +380,26 @@ func _run() -> void:
 	var original_hash: String = session.baseline_hash
 	var origin_road: Dictionary = session.road_at_id("road-0")
 	check("stable_source_road_id",not origin_road.is_empty())
-	var old_end := Vector2(float(origin_road.points[origin_road.points.size()-1].x),
-		float(origin_road.points[origin_road.points.size()-1].y))
-	var new_end := old_end + Vector2(4,3)
-	check("moving_real_road_anchor_is_atomic",
-		session.move_road_point("road-0",origin_road.points.size()-1,new_end,0.0))
-	var joined: Dictionary = session.road_at_id("road-1")
-	check("shared_endpoint_stays_connected_without_browser_approximation",
-		Vector2(float(joined.points[0].x),float(joined.points[0].y)).distance_to(new_end)<0.01)
-	check("road_edit_can_be_undone",session.undo() and
-		Vector2(float(session.road_at_id("road-0").points[
-			origin_road.points.size()-1].x),
-			float(session.road_at_id("road-0").points[
-			origin_road.points.size()-1].y)).distance_to(old_end)<0.01)
-	check("redo_restores_both_joined_road_endpoints",session.redo() and
-		Vector2(float(session.road_at_id("road-1").points[0].x),
-			float(session.road_at_id("road-1").points[0].y)).distance_to(new_end)<0.01)
+	# Independent minimal shared-endpoint fixture. Active road-0 is a
+	# closed loop and is not supposed to be joined to road-1 at its end.
+	var join_session=Session.new()
+	join_session.doc=Library.create("Connected endpoints fixture",1000,1000,"grass")
+	var first_road: String=join_session.add_road(Vector2(100,100),Vector2(300,100))
+	var second_road: String=join_session.add_road(Vector2(300,100),Vector2(500,150))
+	var old_end:=Vector2(300,100)
+	var new_end:=old_end+Vector2(4,3)
+	check("moving_real_road_anchor_is_atomic",join_session.move_road_point(first_road,1,new_end,0.0))
+	var joined: Dictionary=join_session.road_at_id(second_road)
+	check("shared_endpoint_stays_connected_without_browser_approximation",Vector2(joined.points[0].x,joined.points[0].y).distance_to(new_end)<.01)
+	check("road_edit_can_be_undone",join_session.undo() and Vector2(join_session.road_at_id(first_road).points[1].x,join_session.road_at_id(first_road).points[1].y).distance_to(old_end)<.01)
+	check("redo_restores_both_joined_road_endpoints",join_session.redo() and Vector2(join_session.road_at_id(second_road).points[0].x,join_session.road_at_id(second_road).points[0].y).distance_to(new_end)<.01)
 	# A long move is valid when its destination and the resulting geometry are valid.
 	check("reject_nonfinite_road_destination",
 		not session.move_road_point("road-0",0,Vector2.INF))
 	check("reject_out_of_bounds_edits",
 		not session.move_road_point("road-0",0,Vector2(-20,0)))
 	var before_count: int = session.doc.props.size()
-	var id: String = session.add_prop("house",Vector2(2300,3200))
+	var id: String = session.add_prop("house",Vector2(200,1100))
 	check("new_game_asset_has_stable_source_id",
 		id.begins_with("prop-native-") and
 		session.doc.props.size()==before_count+1 and
@@ -421,7 +412,7 @@ func _run() -> void:
 	check("repeated_lookup_reuses_relocated_path",locator.resolve(old_path,"Texture2D",true)=="res://assets/"+canonical)
 	check("missing_filename_is_not_substituted",locator.resolve("res://assets/Map Building Assets/NoSuchStreetboundRegression.png","Texture2D",true,false).is_empty())
 	var project_id: String = session.add_project_prop("Buildings/House.png",
-		"house",Vector2(2250,3150),Vector2(12,16))
+		"house",Vector2(225,1050),Vector2(12,16))
 	check("native_browser_uses_same_project_asset_id_as_python_importer",
 		project_id.begins_with("prop-native-") and
 		session.prop_at_id(project_id).assetId==
@@ -432,26 +423,27 @@ func _run() -> void:
 		session.prop_at_id(project_id).is_empty())
 	check("native_rejects_untrusted_asset_paths",
 		session.add_project_prop("../outside.png","house",
-			Vector2(2250,3150),Vector2(12,16)).is_empty())
+			Vector2(225,1050),Vector2(12,16)).is_empty())
 	check("placement_does_not_move_other_objects",
-		session.doc.roads.size()>=120 and
+		session.doc.roads.size()==29 and
 		session.doc.props.size()==before_count+1)
 	check("authored_asset_moves_rotates_and_resizes",
-		session.move_prop(id,Vector2(2320,3210)) and
+		session.move_prop(id,Vector2(220,1110)) and
 		session.rotate_prop(id,15) and
 		session.resize_prop(id,1.15) and
 		absf(float(session.prop_at_id(id).rotation)-15)<0.01 and
 		absf(float(session.prop_at_id(id).scale)-Session.DEFAULT_ASSET_SCALE*1.15)<0.01)
 	check("single_asset_can_move_over_350_metres",
-		session.move_prop(id,Vector2(2920,3210)) and
-		Vector2(session.prop_at_id(id).x,session.prop_at_id(id).y)==Vector2(2920,3210))
+		session.move_prop(id,Vector2(820,1110)) and
+		Vector2(session.prop_at_id(id).x,session.prop_at_id(id).y)==Vector2(820,1110))
 	check("group_asset_can_move_over_350_metres",
 		not session.batch_entities([id],Vector2(-600,0),"move").is_empty() and
-		Vector2(session.prop_at_id(id).x,session.prop_at_id(id).y)==Vector2(2320,3210))
+		Vector2(session.prop_at_id(id).x,session.prop_at_id(id).y)==Vector2(220,1110))
 	check("authored_asset_deletion_undo_and_redo",
 		session.delete_prop(id) and session.prop_at_id(id).is_empty() and
 		session.undo() and not session.prop_at_id(id).is_empty() and
 		session.redo() and session.prop_at_id(id).is_empty())
+	session.add_prop("tree",Vector2(850,1100))
 	check("dirty_state_and_unchanged_source_revision",
 		session.dirty and session.baseline_hash==original_hash)
 	session.discard_changes()
@@ -460,9 +452,9 @@ func _run() -> void:
 		session.doc.props.size()==before_count and
 		session.road_at_id("road-0").points==origin_road.points)
 	check("runtime_procedural_assets_are_never_editable_by_position",
-		session.index_of_runtime_prop({"kind":"tree","p":[2300,3200]})=="")
+		session.index_of_runtime_prop({"kind":"tree","p":[200,1100]})=="")
 	var adopted: String = session.adopt_runtime_prop({
-		"kind":"house","seed":1892,"p":[2240.0,3120.0],
+		"kind":"house","seed":1892,"p":[240.0,1020.0],
 		"size":[12.0,17.0],"angle":0.0
 	})
 	check("replaceable_original_can_be_adopted_by_stable_identity",
@@ -471,25 +463,25 @@ func _run() -> void:
 		int(session.prop_at_id(adopted).replaces.seed)==1892)
 	check("duplicate_original_adoption_rejected",
 		session.adopt_runtime_prop({
-			"kind":"house","seed":1892,"p":[2240.0,3120.0],
+			"kind":"house","seed":1892,"p":[240.0,1020.0],
 			"size":[12.0,17.0]})=="")
 	check("direct_delete_hides_adopted_original_without_losing_identity",
 		session.delete_prop(adopted) and
 		bool(session.prop_at_id(adopted).get("hidden",false)) and
 		session.undo() and not bool(session.prop_at_id(adopted).get("hidden",false)))
 	var poi_prop: String = session.adopt_runtime_prop({"kind":"house","seed":1,
-		"p":[2240,3120],"poi":"Laurel Motor House"})
+		"p":[240,1020],"poi":"Fixture Service House"})
 	check("poi_scenery_is_directly_editable_with_stable_identity",
 		poi_prop.begins_with("prop-native-") and
 		session.prop_at_id(poi_prop).replaces.kind=="house")
 	check("explicitly_protected_and_unstable_props_stay_safe",
 		session.adopt_runtime_prop({"kind":"house","seed":2,
-			"p":[2240,3120],"protected":true})=="" and
+			"p":[240,1020],"protected":true})=="" and
 		session.adopt_runtime_prop({"kind":"house",
-			"p":[2240,3120]})=="")
+			"p":[240,1020]})=="")
 	session.discard_changes()
 	var road_count: int = session.doc.roads.size()
-	var native_road := session.add_road(Vector2(1800,2700),Vector2(1840,2710))
+	var native_road := session.add_road(Vector2(800,700),Vector2(840,710))
 	check("draw_road_uses_unsaved_undoable_browser_source",
 		native_road=="road-%d" % road_count and
 		session.doc.roads.size()==road_count+1 and session.undo())
@@ -529,9 +521,9 @@ func _run() -> void:
 		session.region_at_id(vertex_region).points.size()==3)
 	session.discard_changes()
 	var marker_count: int = session.doc.markers.size()
-	var native_marker := session.add_marker(Vector2(2350,3100))
+	var native_marker := session.add_marker(Vector2(250,1000))
 	check("native_marker_uses_browser_source_contract",
-		native_marker=="marker-%d" % marker_count and
+		native_marker.begins_with("marker-") and not session.initial.markers.any(func(m):return str(m.id)==native_marker) and
 		session.doc.markers.size()==marker_count+1 and session.undo())
 	var game: Node = load("res://scenes/main.tscn").instantiate()
 	root.add_child(game)
@@ -574,7 +566,7 @@ func _run() -> void:
 	editor._refresh_authoring()
 	editor._fit_map()
 	check("fit_map_can_zoom_far_enough_to_show_the_entire_world",
-		editor.editor_camera.zoom.x<0.03)
+		editor.editor_camera.zoom.x<0.06)
 	editor._recenter()
 
 	check("native_editor_has_searchable_asset_thumbnail_dock",
@@ -586,7 +578,7 @@ func _run() -> void:
 	var runtime_road_count: int = game.ground.data.roads.size()
 	var runtime_prop_count: int = game.ground.data.props.size()
 	editor._choose_tool("place:house")
-	editor._source_click(Vector2(2300,3200)*20.0)
+	editor._source_click(Vector2(200,1100)*20.0)
 	check("editor_placement_creates_undoable_source_preview",
 		editor.authoring.dirty and editor.authoring.doc.props.size()==before_count+1 and
 		editor.gizmos.draft_doc.props.size()==before_count+1)
@@ -594,51 +586,29 @@ func _run() -> void:
 		game.ground.data.roads.size()==runtime_road_count and
 		game.ground.data.props.size()==runtime_prop_count and
 		editor.traffic_network.connector_count>0)
-	# A real generated tree can be selected and converted safely, but only
-	# through its baked (kind, seed, position) identity, never by location.
+	# Existing authored scenery resolves by its authoritative ID without
+	# creating a duplicate. Generated-scenery adoption is independently
+	# covered with stable synthetic identities above.
 	editor._discard_draft()
-	var adopt_idx := -1
+	var authored_idx: int=-1
 	for i in game.ground.data.props.size():
-		var item: Dictionary = game.ground.data.props[i]
-		var seed_value: Variant = item.get("seed")
-		var is_integral_seed: bool = (typeof(seed_value) in [TYPE_INT,TYPE_FLOAT] and
-			is_finite(float(seed_value)) and
-			absf(float(seed_value)-roundf(float(seed_value)))<0.0001)
-		if (str(item.get("kind",""))=="tree" and
-				is_integral_seed and
-				not item.has("poi") and not item.has("authoring_id")):
-			adopt_idx = i
+		var item: Dictionary=game.ground.data.props[i]
+		if str(item.get("kind","")) in ["tree","pine","palm"] and item.has("authoring_id"):
+			authored_idx=i
 			break
-	check("real_world_has_safe_generated_scenery_to_adopt",adopt_idx>=0)
-	if adopt_idx>=0:
-		editor._update_selection({"kind":"prop","index":adopt_idx})
+	check("real_world_has_authored_scenery_to_edit",authored_idx>=0)
+	if authored_idx>=0:
+		var runtime_asset: Dictionary=game.ground.data.props[authored_idx]
+		editor._update_selection({"kind":"prop","index":authored_idx})
 		editor._adopt_selected()
-		var preview_asset: Dictionary = editor.authoring.prop_at_id(editor.source_id)
-		var runtime_asset: Dictionary = game.ground.data.props[adopt_idx]
-		check("draft_asset_uses_real_game_artwork",
-			editor.gizmos._prop_texture(preview_asset) != null)
-		check("draft_asset_has_collision_preview_node",
-			is_instance_valid(editor.gizmos.preview_body))
-		var expected_solid := bool(runtime_asset.get("solid",false))
-		var preview_has_collision: bool = is_instance_valid(editor.gizmos.preview_body) and \
-			editor.gizmos.preview_body.get_child_count()>0
-		print("DRAFT COLLISION DIAGNOSTIC expected_solid=",expected_solid,
-			" preview_has_collision=",preview_has_collision,
-			" count=",editor.gizmos.preview_body.get_child_count(),
-			" source=",preview_asset.get("replaces",{}),
-			" kind=",runtime_asset.get("kind",""),
-			" original_size=",runtime_asset.get("size",[]))
-		check("draft_collision_matches_original_asset_solidity",
-			preview_has_collision == expected_solid)
-		check("real_baked_tree_adoption_keeps_identity_and_preview",
-			editor.authoring.dirty and editor.source_id.begins_with("prop-native-") and
-			editor.authoring.prop_at_id(editor.source_id).replaces.kind=="tree")
-		check("adoption_does_not_modify_live_tree_traffic_or_physics",
-			game.ground.data.props.size()==runtime_prop_count and
-			editor.traffic_network.connector_count>0)
+		var preview_asset: Dictionary=editor.authoring.prop_at_id(editor.source_id)
+		check("authored_scenery_keeps_identity_and_never_duplicates",editor.source_id==str(runtime_asset.authoring_id) and not preview_asset.is_empty() and editor.authoring.doc.props.size()==before_count)
+		check("draft_asset_uses_real_game_artwork",editor.gizmos._prop_texture(preview_asset)!=null)
+		check("draft_asset_has_collision_preview_node",is_instance_valid(editor.gizmos.preview_body))
+		check("selection_does_not_modify_live_tree_traffic_or_physics",game.ground.data.props.size()==runtime_prop_count and editor.traffic_network.connector_count>0)
 		editor._discard_draft()
 	editor._choose_tool("place:house")
-	editor._source_click(Vector2(2300,3200)*20.0)
+	editor._source_click(Vector2(200,1100)*20.0)
 	editor._undo()
 	check("native_undo_returns_to_original_authoring_source",
 		not editor.authoring.dirty and

@@ -1,5 +1,5 @@
 extends RefCounted
-## One migration point for the existing 7.5 MB Morrow Coast archive.
+## One migration point for the existing streamed archives.
 ## Width is geometric metres, NOT a camera or car sprite scale. Keep all
 ## centerlines/POIs stable, so routing, terrain, roads and collision agree.
 const LEGACY_WIDTH_SCALE := 1.10

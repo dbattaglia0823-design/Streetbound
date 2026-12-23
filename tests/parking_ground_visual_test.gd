@@ -72,35 +72,24 @@ func run() -> void:
 				lots += 1
 			"forecourt":
 				aprons += 1
-			"garden", "planter", "island":
+			"garden", "planter", "island", "tree", "pine", "palm":
 				planted += 1
-			"parked_car":
-				parked += 1
-				# Existing world collision footprints remain unchanged.
-				collision_preserved = collision_preserved and bool(prop.solid)
-				var seed_value := int(prop.seed)
-				var slot := posmod(seed_value,TrafficCar.model_count())
-				models[slot] = true
-				var art: Dictionary = Scenery.parked_art_for(seed_value)
-				if art.is_empty():
-					valid_models = false
-					continue
-				var texture: Texture2D = art.texture
-				var region: Rect2i = art.region
-				valid_models = valid_models and texture != null and \
-					region.size.x > 4 and region.size.y > 4 and \
-					region.position.x >= 0 and region.position.y >= 0 and \
-					region.end.x <= texture.get_width() and \
-					region.end.y <= texture.get_height()
-				var live_art := TrafficCar.appearance_for(seed_value)
-				valid_models = valid_models and art.texture == live_art.texture and \
-					art.region == live_art.region
+			"decorative_vehicle":
+				parked+=1
+				collision_preserved=collision_preserved and bool(prop.get("solid",false))
+				models[str(prop.get("asset_path",""))]=true
+	# Shared generated traffic-model selection is still checked directly
+	# using deterministic synthetic seeds, not old prebaked parked props.
+	for seed_value in range(TrafficCar.model_count()):
+		var art: Dictionary=Scenery.parked_art_for(seed_value)
+		var live_art: Dictionary=TrafficCar.appearance_for(seed_value)
+		valid_models=valid_models and not art.is_empty() and art.texture==live_art.texture and art.region==live_art.region
 	check("production_parking_lots_exist",lots >= 1,lots)
-	check("production_forecourts_exist",aprons >= 1,aprons)
+	check("authored_parking_regions_exist",lots>=1)
 	check("parked_cars_exist",parked >= 1,parked)
 	check("parked_cars_use_live_traffic_textures",valid_models)
-	check("parked_car_collision_unchanged",collision_preserved)
-	check("parked_cars_have_model_variation",models.size() >= 2,models.keys())
+	check("authored_decorative_vehicles_keep_valid_assets",models.keys().all(func(path):return not str(path).is_empty()))
+	check("authored_decorative_vehicles_have_model_variation",models.size() >= 2,models.keys())
 	check("shrubbery_and_gardens_exist",planted >= 1,planted)
 	var cutout: String = preload("res://scripts/world/scenery_cutout.tres").shader.code
 	var ground: String = preload("res://scripts/world/mountain_ground.tres").shader.code

@@ -310,31 +310,6 @@ static func make_robbery_offer(tier: String, target_id: String, dropoff_id: Stri
 		"robbery_marker_id":target_id,"destination_marker_id":dropoff_id,
 		"repeatable":true}
 
-## Stock campaign objectives only; no changes to published map geometry or
-## authoring archives. Anchors come from named Morrow Coast roads. Runtime
-## verifies proximity to drivable roads before exposing the entire board.
-static func morrow_robbery_board() -> Array[Dictionary]:
-	var board: Array[Dictionary] = []
-	var targets := [Vector2(2640,2845),Vector2(2925,2805),Vector2(3235,2810),Vector2(3510,3105),Vector2(3085,2600)]
-	var names := ["Market Street Convenience Store","Market Street Pawn Shop",
-		"Market Street Jewelry Store","Warehouse Way","Civic Crescent Bank"]
-	var offers: Array[Dictionary] = []
-	var dropoff_id := "marker-campaign-robbery-dropoff"
-	for i in ROBBERY_ORDER.size():
-		var tier: String = ROBBERY_ORDER[i]
-		var target_id := "marker-campaign-robbery-"+tier
-		var point: Vector2 = targets[i]
-		board.append({"id":target_id,"type":"robbery_target","name":names[i],
-			"x":point.x,"y":point.y,"rotation":0.0,"properties":{}})
-		offers.append(make_robbery_offer(tier,target_id,dropoff_id))
-	board.append({"id":dropoff_id,"type":"contract_dropoff","name":"Foundry Crew Drop-off",
-		"x":3310.0,"y":3290.0,"rotation":0.0,"properties":{}})
-	board.append({"id":"marker-campaign-robbery-contact","type":"contract_contact",
-		"name":"Laurel Underground Fixer","x":2499.0,"y":2975.0,"rotation":0.0,
-		"properties":{"contact_style":"street","radius_m":16.0,"offers":offers,
-			"contact_greeting":"Build your reputation on the track. Higher-paying jobs unlock as your name gets around."}})
-	return board
-
 static func valid_offer(offer: Dictionary, contact: Dictionary, markers_by_id: Dictionary) -> bool:
 	if str(contact.get("type","")) != "contract_contact":
 		return false

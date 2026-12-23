@@ -15,15 +15,12 @@
   </div>
   <div class="header-actions">
     <button id="new-world" class="gdt-btn">New world</button>
-    <button id="load-atlas" class="gdt-btn" title="Load the included editable coastal sample">Coastal sample</button>
-    <button id="load-compact" class="gdt-btn" type="button" title="Open the included compact three-district town map">Compact Boroughs</button>
-    <button id="load-drift" class="gdt-btn" type="button" title="Open the compact skidpad and linked drifting course">Drift Grounds</button>
-    <button id="load-morrow" class="gdt-btn gdt-btn--primary" type="button" title="Reload the current playable world including scenery and game artwork">Open Game Map</button>
+    <button id="load-game-map" class="gdt-btn gdt-btn--primary" type="button" title="Reload the current playable world including scenery and game artwork">Open Game Map</button>
     <button id="save-world" class="gdt-btn">Save</button>
     <button id="load-world" class="gdt-btn">Load</button>
     <label class="gdt-btn upload">Import JSON <input id="import-world" type="file" accept=".json,application/json" hidden></label>
     <button id="export-world" class="gdt-btn">Export JSON</button>
-    <button id="save-morrow" class="gdt-btn gdt-btn--primary" type="button" hidden title="Save edits to the playable world and rebuild only when clicked">Save to Game</button>
+    <button id="save-game-map" class="gdt-btn gdt-btn--primary" type="button" hidden title="Save edits to the playable world and rebuild only when clicked">Save to Game</button>
     <button id="export-godot" class="gdt-btn gdt-btn--primary">Godot 4 ZIP</button>
     <button id="audit-top" class="gdt-btn" type="button">Map health</button>
   </div>
@@ -85,17 +82,17 @@
       </div>
     </div>
     <div class="settings-group">
-      <section id="morrow-expand-panel" hidden aria-labelledby="morrow-expand-title">
-        <h3 id="morrow-expand-title">Expand Game Map</h3>
-        <p class="asset-hint">Increase the playable boundary without resizing or moving anything already on the map. New space appears east (+X) as ocean and south (+Y) as natural land.</p>
+      <section id="game-expand-panel" hidden aria-labelledby="game-expand-title">
+        <h3 id="game-expand-title">Expand Game Map</h3>
+        <p class="asset-hint">Increase the playable boundary without resizing or moving anything already on the map. New space uses the selected base terrain along the east (+X) and south (+Y) edges.</p>
         <div class="double-fields">
           <div class="field"><label for="expand-world-width">Width / east edge (m)</label>
-            <input type="number" id="expand-world-width" min="6400" max="9600" step="100" value="6400"></div>
+            <input type="number" id="expand-world-width" min="600" max="24000" step="100" value="1500"></div>
           <div class="field"><label for="expand-world-height">Height / south edge (m)</label>
-            <input type="number" id="expand-world-height" min="4800" max="7200" step="100" value="4800"></div>
+            <input type="number" id="expand-world-height" min="600" max="24000" step="100" value="1200"></div>
         </div>
-        <button id="expand-morrow" class="gdt-btn gdt-btn--primary" type="button">Expand map</button>
-        <p id="morrow-expand-status" class="asset-hint" role="status">No existing roads, buildings, objects or terrain will be moved. Undo reverses uncommitted expansion.</p>
+        <button id="expand-game-map" class="gdt-btn gdt-btn--primary" type="button">Expand map</button>
+        <p id="game-expand-status" class="asset-hint" role="status">No existing roads, buildings, objects or terrain will be moved. Undo reverses uncommitted expansion.</p>
       </section>
       <h3>World details</h3>
       <div class="field"><label for="prop-type">Scenery asset</label><select id="prop-type">
@@ -483,18 +480,11 @@
 </section>
 <dialog id="new-dialog" class="gdt-dialog" aria-labelledby="new-title">
   <h2 id="new-title">Create a world</h2>
-  <p>Start blank or load a ready-made racing landscape. Loading a preset replaces the current canvas.</p>
-  <div class="atlas-preset">
-    <div class="atlas-preset-details">
-      <strong>Coastal Starter · Sample World</strong>
-      <p>An editable demo with roads, terrain, buildings and gameplay markers. Use it to experiment with automatic intersections and road priority.</p>
-      <button id="create-atlas" class="gdt-btn gdt-btn--primary" type="button">Open sample world</button>
-    </div>
-  </div>
+  <p>Create a new editable racing world. Open Game Map loads the current published map separately.</p>
   <div class="field"><label for="new-name">World name</label><input id="new-name" value="My Racing World" maxlength="80"></div>
   <div class="double-fields"><div class="field"><label for="new-width">Width (world units)</label><input id="new-width" type="number" min="600" max="24000" value="3400"></div><div class="field"><label for="new-height">Height</label><input id="new-height" type="number" min="600" max="24000" value="2300"></div></div>
   <div class="field"><label for="new-base">Base ground</label><select id="new-base"><option value="grass">Grassland</option><option value="city">City</option><option value="beach">Beach</option><option value="desert">Desert</option><option value="dirt">Dirt</option><option value="gravel">Gravel</option><option value="asphalt">Asphalt</option></select></div>
-  <div class="dialog-actions"><button id="cancel-new" class="gdt-btn">Cancel</button><button id="create-demo" class="gdt-btn">Coastal demo</button><button id="confirm-new" class="gdt-btn gdt-btn--primary">Create blank</button></div>
+  <div class="dialog-actions"><button id="cancel-new" class="gdt-btn">Cancel</button><button id="confirm-new" class="gdt-btn gdt-btn--primary">Create blank</button></div>
 </dialog>
 <dialog id="busy-dialog" class="gdt-dialog" aria-labelledby="busy-title" aria-describedby="busy-message">
   <h2 id="busy-title">Working on your map</h2>

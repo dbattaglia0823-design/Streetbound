@@ -8,16 +8,17 @@ func run() -> void:
 	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path("res://.runtime/race-editor-test"))
 	OS.set_environment("STREETBOUND_EDITOR_RECOVERY_PATH","res://.runtime/race-editor-test/recovery.json")
 	DirAccess.remove_absolute(ProjectSettings.globalize_path("res://.runtime/race-editor-test/recovery.json"))
-	var archive_hash:=FileAccess.get_sha256("res://worlds/morrow-coast.world.json")
+	var archive_hash:=FileAccess.get_sha256("res://worlds/published/world-8cc1cb9d88a1457b9b53.world.json")
 	var scene=load("res://scenes/world_editor.tscn").instantiate();root.add_child(scene)
 	for i in 6:await process_frame
 	var e=scene.native_world_editor;var form=e.race_editor
-	form.begin_route(e);form.title.text="Laurel Editor Circuit";form.mode.select(1);form.laps.value=3;form.required_level.value=12
-	e.draft_points.assign([Vector2(2500,3200),Vector2(2485,3080),Vector2(2500,2870)])
+	var original_race_count: int=e.authoring.doc.races.size()
+	form.begin_route(e);form.title.text="Editor Fixture Circuit";form.mode.select(1);form.laps.value=3;form.required_level.value=12
+	e.draft_points.assign([Vector2(519.43,219.97),Vector2(772.43,217.57),Vector2(791.98,113.10)])
 	e._update_context_panels();check("race_drawing_has_finish_control",not e.finish_button.disabled and form.panel.visible)
 	e._finish_shape()
 	var id: String=e.source_id;var race: Dictionary=e.authoring.race_at_id(id)
-	check("editor_creates_named_circuit_with_laps",not race.is_empty() and race.name=="Laurel Editor Circuit" and race.mode=="circuit" and int(race.laps)==3)
+	check("editor_creates_named_circuit_with_laps",not race.is_empty() and race.name=="Editor Fixture Circuit" and race.mode=="circuit" and int(race.laps)==3)
 	check("race_setup_opens_automatically_after_placement",form.dialog_race_id==id and form.dialog.visible)
 	check("required_driver_level_saved_during_creation",int(race.get("required_player_level",1))==12 and int(form.career_level.value)==12)
 	form.career_level.value=18
@@ -215,24 +216,24 @@ func run() -> void:
 	check("race_point_edit_is_undoable",e.authoring.move_race_point(id,1,Vector2(float(old.points[1].x)+2,float(old.points[1].y))))
 	e._undo()
 	var copy: String=e.authoring.duplicate_entity(id)
-	check("race_duplicate_and_delete_are_supported",not copy.is_empty() and e.authoring.delete_entity(copy) and e.authoring.doc.races.size()==1)
+	check("race_duplicate_and_delete_are_supported",not copy.is_empty() and e.authoring.delete_entity(copy) and e.authoring.doc.races.size()==original_race_count+1)
 	e.source_id=id;e.source_anchor=-1;e._refresh_authoring()
 	var found:=false
 	for i in e.entity_list.item_count:found=found or str(e.entity_list.get_item_metadata(i))==id
 	check("race_is_listed_with_world_objects",found)
 	var file=FileAccess.open("res://.runtime/race-editor-test/source.json",FileAccess.WRITE)
 	file.store_string(JSON.stringify(e.bridge._python_typed_source(e.authoring.doc)));file.close()
-	var restored=e.authoring.get_script().new();check("race_source_can_be_reopened",restored.load_source("res://.runtime/race-editor-test/source.json") and restored.doc.races[0].name==race.name and
-		int(restored.doc.races[0].get("multiplayer_reward_cash",0))==250000000 and int(restored.doc.races[0].get("required_player_level",1))==18)
+	var restored=e.authoring.get_script().new();check("race_source_can_be_reopened",restored.load_source("res://.runtime/race-editor-test/source.json") and restored.race_at_id(id).name==race.name and
+		int(restored.race_at_id(id).get("multiplayer_reward_cash",0))==250000000 and int(restored.race_at_id(id).get("required_player_level",1))==18)
 	var stamp:=JSON.stringify(e.authoring.doc)
 	var bad: Array[Vector2]=[Vector2(2000,2000),Vector2(2001,2000)]
 	check("invalid_race_does_not_modify_draft",e.authoring.save_race(bad,{"name":"Bad","mode":"sprint"}).is_empty() and stamp==JSON.stringify(e.authoring.doc))
 	for i in 3:await process_frame
 	check("race_controls_fit_in_settings_sidebar",e.settings_panel.get_rect().end.x<=e.canvas_rect.position.x)
 	if DisplayServer.get_name()!="headless":
-		e.editor_camera.global_position=Vector2(2490,3080)*20;e.editor_camera.zoom=Vector2.ONE*.13;e._position_camera_canvas();e._update_view(true)
+		e.editor_camera.global_position=Vector2(600,220)*20;e.editor_camera.zoom=Vector2.ONE*.13;e._position_camera_canvas();e._update_view(true)
 		for i in 6:await process_frame
 		await RenderingServer.frame_post_draw;root.get_texture().get_image().save_png("res://.runtime/race-editor-test/editor.png")
 	e._discard_draft();scene.queue_free();await process_frame;await process_frame
-	check("race_editor_does_not_write_playable_archive",FileAccess.get_sha256("res://worlds/morrow-coast.world.json")==archive_hash)
+	check("race_editor_does_not_write_playable_archive",FileAccess.get_sha256("res://worlds/published/world-8cc1cb9d88a1457b9b53.world.json")==archive_hash)
 	print("RACE EDITOR: ","PASS" if failures.is_empty() else str(failures));quit(0 if failures.is_empty() else 1)

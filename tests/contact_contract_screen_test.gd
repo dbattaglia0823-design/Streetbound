@@ -69,14 +69,14 @@ func run() -> void:
 			"contact_bio":"Selective contracts for drivers with a clean escape record.",
 			"offers":jobs}
 	}
-	var one_time_key := ViewData.event_key("morrow-test",contact,jobs[1])
-	var repeat_key := ViewData.event_key("morrow-test",contact,jobs[0])
+	var one_time_key := ViewData.event_key("contract-fixture",contact,jobs[1])
+	var repeat_key := ViewData.event_key("contract-fixture",contact,jobs[0])
 	economy.completed_driving_contracts[one_time_key] = 1
 	economy.completed_driving_contracts[repeat_key] = 2
 	check("completion_key_matches_contract_save_format",
-		one_time_key == "morrow-test::marker-contact-1_one_time")
+		one_time_key == "contract-fixture::marker-contact-1_one_time")
 	check("legacy_saves_default_to_no_completed_jobs",
-		ViewData.completions({}, "morrow-test", contact, jobs[1]) == 0)
+		ViewData.completions({}, "contract-fixture", contact, jobs[1]) == 0)
 	check("completed_nonrepeatable_job_stays_completed",
 		ViewData.offer_state(1,false,"CONTRACT COMPLETED") == "COMPLETED"
 		and not ViewData.can_accept(1,false,"CONTRACT COMPLETED"))
@@ -104,7 +104,7 @@ func run() -> void:
 	board.set_script(Screen)
 	board.set("contracts",contracts)
 	board.set("economy",economy)
-	board.set("world_id","morrow-test")
+	board.set("world_id","contract-fixture")
 	root.add_child(board)
 	await process_frame
 	check("contact_screen_uses_dedicated_fullscreen_overlay",

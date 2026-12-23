@@ -11,7 +11,7 @@
 | Ambient traffic | `scripts/world/traffic_flow.gd`, `traffic_network.gd`, `traffic_car.gd` | Traffic simulation and road/lane network |
 | Minimap / navigation | `scripts/world/coast_map_view.gd`, `world_map_hud.gd`, `map_enemy_overlay.gd`, `player_waypoints.gd` | Map and enemy overlays, player waypoint handling |
 | Driving UI / warning | `scripts/ui/driving_hud.gd`, `offscreen_vehicle_awareness.gd`, `race_status_strip.gd` | Driving HUD, forward traffic awareness and race status |
-| World geometry/editor | `scripts/world/morrow_coast.gd`, `map-editor/`, `tools/build_morrow_coast.py` | Current region, editing and explicit baking |
+| World geometry/editor | `scripts/world/morrow_coast.gd`, `map-editor/`, `tools/build_custom_test_world.py` | Current region, editing and explicit baking |
 | Content, progression, garages | `scripts/vehicle/player_vehicle_catalog.gd`, `race_progression.gd`, `scripts/world/player_garage.gd` | Vehicle selection/progression and garage-related content |
 | Audio | `scripts/audio/vehicle_audio.gd`, `generic_recorded_engine.gd`, `engine_sound_synthesis.gd` | Vehicle audio mix and sound sources |
 
@@ -21,11 +21,11 @@
 
 Race navigation is measured in metres and the AI driver converts to pixel-world routes with `PPM = 20`. The driver updates normalized commands; the vehicle controller owns force/traction/collision physics. Verify call sites before refactors.
 
-The Morrow Coast authoring data and game-ready baked data are different concerns; follow [the editor/bake guide](MORROW_EDITOR_AND_TRAFFIC.md) for regeneration rather than replacing committed world artifacts by guesswork.
+The Published map authoring data and game-ready baked data are different concerns; follow [the editor/bake guide](PUBLISHED_MAPS.md) for regeneration rather than replacing committed world artifacts by guesswork.
 
 ## Deeper references
 
 - [Racing AI systems](systems/RACING_AI.md)
-- [Morrow Coast](MORROW_COAST.md)
+- [Playable maps](PUBLISHED_MAPS.md)
 - [Physics audit](PHYSICS_AUDIT.md)
 - [Current test entrypoints](TESTING.md)

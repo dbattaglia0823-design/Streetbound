@@ -1,5 +1,5 @@
 extends RefCounted
-## Source-safe, undoable authoring draft. This never mutates a live Morrow Coast
+## Source-safe, undoable authoring draft. This never mutates a live streamed world
 ## Dictionary. Runtime streets, intersections and traffic remain authoritative
 ## until the checked-in production builder has completed an Apply operation.
 const RoadJump=preload("res://scripts/world/road_jump.gd")
@@ -7,7 +7,8 @@ const HeightField=preload("res://scripts/world/authored_height_field.gd")
 const Workspace=preload("res://scripts/dev/native_editor_workspace.gd")
 const Elevation=preload("res://scripts/world/road_elevation.gd")
 const GameplayControls=preload("res://scripts/world/authored_gameplay_controls.gd")
-const SOURCE := "res://map-editor/maps/morrow-coast.edits.world.json"
+const Publication=preload("res://scripts/world/world_publication.gd")
+const SOURCE := Publication.DEFAULT_SOURCE
 const MAX_HISTORY := 100
 const HISTORY_BUDGET_BYTES := 32*1024*1024
 const RaceDefinition=preload("res://scripts/world/authored_race_definition.gd")
@@ -52,14 +53,15 @@ var preview_only := false
 # Editor-only guard; never persisted in map files.
 var unlocked_road_layer:=99
 
-func load_source(path: String = SOURCE) -> bool:
+func load_source(path: String = "") -> bool:
+	if path.is_empty():path=str(Publication.current().source)
 	var content := FileAccess.get_file_as_string(path)
 	if content.is_empty():
-		last_error = "No Morrow Coast authoring source found."
+		last_error = "No published authoring source found."
 		return false
 	var parsed: Variant = JSON.parse_string(content)
 	if not parsed is Dictionary or not _valid_source(parsed):
-		last_error = "Morrow Coast source format, IDs or coordinates are invalid."
+		last_error = "Published map source format, IDs or coordinates are invalid."
 		return false
 	doc = parsed.duplicate(true)
 	initial = doc.duplicate(true)
@@ -83,7 +85,7 @@ func matches_remote(remote: Dictionary) -> bool:
 
 func _valid_source(value: Dictionary) -> bool:
 	if value.get("format") != "gdt.racing-world" or int(value.get("version",-1)) != 2 or \
-			(value.get("name") != "Morrow Coast" and not value.get("customMap",false)):
+			not value.get("customMap",false):
 		return false
 	var world: Variant = value.get("world")
 	if not world is Dictionary:
@@ -472,64 +474,11 @@ func road_at_id(road_id: String) -> Dictionary:
 			return item
 	return {}
 
-func reconcile_runtime(data: Dictionary) -> bool:
-	# The generator may introduce new default roads/POIs between editor saves.
-	# Keep the on-disk hash for conflict detection, but edit the complete current
-	# layout. Otherwise road-120 could mask a new highway instead of the user's road.
-	var basis:=int(doc.get("morrowSourceRoadCount",120))
-	var current:=int(data.get("editor_source_road_count",basis))
-	var poi_basis:=int(doc.get("morrowSourcePoiCount",15))
-	var poi_current:=int(data.get("editor_source_poi_count",poi_basis))
-	var recovered:=false
-	var authored: Dictionary={}
-	for runtime in data.get("props",[]):
-		if runtime.has("authoring_id"):authored[str(runtime.authoring_id)]=runtime
-	for prop in doc.props:
-		if not prop.has("replaces") or prop.has("sourceAppearance") or not authored.has(str(prop.id)):continue
-		var runtime: Dictionary=authored[str(prop.id)]
-		prop["sourceAppearance"]=runtime.duplicate(true)
-		var scale_value: float=float(prop.get("scale",1))
-		prop["assetSize"]=[float(runtime.size[0])/scale_value/float(prop.get("scaleX",1)),float(runtime.size[1])/scale_value/float(prop.get("scaleY",1))]
-		recovered=true
-	if recovered:
-		initial=doc.duplicate(true);draft_baseline_hash=_fingerprint(doc);edit_revision+=1
-	if current<=basis and poi_current<=poi_basis:return true
-	var next:=doc.duplicate(true)
-	if current>basis:
-		for road in next.roads:
-			var number:=int(str(road.id).trim_prefix("road-"))
-			if number>=basis:road.id="road-%d"%(number+current-basis)
-		for i in range(basis,current):
-			if i>=data.roads.size():return false
-			var raw: Dictionary=data.roads[i]
-			var points: Array[Dictionary]=[]
-			for p in raw.get("anchors",raw.points):points.append({"x":float(p[0]),"y":float(p[1])})
-			next.roads.append({"id":"road-%d"%i,"name":str(raw.name),
-				"roadClass":{"highway":"highway","rural":"country","mountain":"mountain","driveway":"street","gravel":"street","track":"track","alley":"alley","onramp":"onramp","railway":"railway"}.get(str(raw.kind),"city"),
-				"surface":str(raw.surface).to_lower(),"width":float(raw.width)/float(data.get("road_width_scale",1))*float(doc.get("morrowRoadWidthScale",1)),
-				"lanes":int(raw.lanes),"shoulder":0.0 if str(raw.kind) in ["alley","railway"] else 2.0,"smooth":true,"markings":str(raw.kind) not in ["alley","railway"],"points":points})
-			for key in ["junctionStyle","junctionStart","junctionEnd"]:
-				if raw.has(key):next.roads[-1][key]=raw[key]
-			if raw.has("traffic_enabled"):next.roads[-1].trafficEnabled=bool(raw.traffic_enabled)
-			if raw.has("sidewalk_width_m"):next.roads[-1].sidewalkWidth=raw.sidewalk_width_m
-			if raw.has("elevation"):next.roads[-1].elevation=raw.elevation.duplicate()
-			if raw.has("jump"):next.roads[-1].jump=raw.jump.duplicate()
-		next.roads.sort_custom(func(a: Dictionary,b: Dictionary)->bool:return int(str(a.id).trim_prefix("road-"))<int(str(b.id).trim_prefix("road-")))
-		next.morrowSourceRoadCount=current
-	if poi_current>poi_basis:
-		for marker in next.markers:
-			var number:=int(str(marker.id).trim_prefix("marker-"))
-			if number>poi_basis:marker.id="marker-%d"%(number+poi_current-poi_basis)
-		for i in range(poi_basis,poi_current):
-			if i>=data.pois.size():return false
-			var poi: Dictionary=data.pois[i]
-			next.markers.append({"id":"marker-%d"%(i+1),"name":str(poi.name),"type":"fuel" if "FUEL" in str(poi.category) else "custom",
-				"x":float(poi.position[0]),"y":float(poi.position[1]),"rotation":0.0,"properties":{}})
-		next.morrowSourcePoiCount=poi_current
-	if not _valid_source(next):return false
-	doc=next;initial=doc.duplicate(true);draft_baseline_hash=_fingerprint(doc)
-	history.clear();future.clear();dirty=false;edit_revision+=1
-	return true
+func reconcile_runtime(_data: Dictionary) -> bool:
+	# Published source is the exact immutable authoring authority. Never
+	# invent or re-number source entities from runtime indices.
+	return bool(doc.get("customMap",false)) and _valid_source(doc)
+
 
 func prop_at_id(prop_id: String) -> Dictionary:
 	for item in doc.get("props",[]):
@@ -970,7 +919,7 @@ static func apply_asset_size_default(prop: Dictionary, config_path: String=ASSET
 
 func add_prop(art_kind: String, position_m: Vector2) -> String:
 	if not ART.has(art_kind) or not _scenery_point_allowed(position_m) or doc.props.size() >= prop_limit():
-		last_error = "Choose a supported game asset inside Morrow Coast."
+		last_error = "Choose a supported game asset inside the map."
 		return ""
 	var entry: Dictionary = ART[art_kind]
 	var identity := _new_prop_id()
@@ -2437,12 +2386,7 @@ func resize_custom_world(width: int,height: int) -> bool:
 	return _commit(next)
 
 func restore_snapshot(snapshot: Dictionary) -> bool:
-	if bool(snapshot.get("customMap",false))!=bool(doc.get("customMap",false)):return false
-	if not doc.get("customMap",false):
-		if snapshot.get("name")!="Morrow Coast":return false
-		var extent: Dictionary=snapshot.get("world",{})
-		if int(extent.get("width",0))<int(initial.world.width) or int(extent.get("height",0))<int(initial.world.height):return false
-		if snapshot.get("morrowSourceRoadCount",-1)!=doc.get("morrowSourceRoadCount",-2):return false
+	if not bool(snapshot.get("customMap",false)) or not bool(doc.get("customMap",false)):return false
 	return _commit(snapshot.duplicate(true))
 
 ## Keep the original project asset as the authoritative size and collider.

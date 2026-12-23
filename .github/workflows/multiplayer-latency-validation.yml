@@ -43,8 +43,10 @@ on:
       - "tests/online_friend_circuit_world_probe.gd.uid"
       - "tests/online_friend_street_rules_test.gd"
       - "tests/online_friend_street_rules_test.gd.uid"
-      - "tests/online_friend_street_world_probe.gd"
-      - "tests/online_friend_street_world_probe.gd.uid"
+      - "tests/online_friend_dirt_circuit_world_probe.gd"
+      - "tests/online_friend_dirt_circuit_world_probe.gd.uid"
+      - "tests/fixtures/authored_friend_world_probe.gd"
+      - "tests/fixtures/authored_friend_world_probe.gd.uid"
       - ".github/workflows/multiplayer-latency-validation.yml"
   workflow_dispatch:
 
@@ -58,8 +60,8 @@ jobs:
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
-      - name: Use the stock map for transport fixtures
-        run: cp tests/fixtures/morrow-default.json worlds/active-world.json
+      - name: Verify current published map for transport fixtures
+        run: python3 -B -c "import sys;sys.path.insert(0,'tests');from published_map_fixture import active_paths;active_paths()"
       - name: Verify stable resource UIDs
         run: python3 tests/resource_uid_test.py
       - name: Cache pinned Godot executable
@@ -189,7 +191,7 @@ jobs:
           grep -q 'RECONNECT REAL WORLD GUEST: PASS' /tmp/reconnect-guest.log
           ! grep -E 'SCRIPT ERROR:|ERROR: Failed to load script|Parse Error:|^FAIL ' /tmp/reconnect-host.log /tmp/reconnect-guest.log
 
-      - name: Repeat real Ashford friend drag countdown and host-only results twice
+      - name: Repeat real authored sprint countdown and host-only results twice
         run: |
           set -euo pipefail
           for attempt in 1 2; do
@@ -211,7 +213,7 @@ jobs:
             ! grep -E 'SCRIPT ERROR:|ERROR: Failed to load script|Parse Error:|^FAIL ' /tmp/friend-drag-host.log /tmp/friend-drag-guest.log
           done
 
-      - name: Real two-process Ashford circuit host-selected event and validated DNF
+      - name: Real two-process authored paved circuit host-selected event and validated DNF
         run: |
           set -euo pipefail
           timeout --signal=SIGINT --kill-after=5s 115s ./Godot_v4.6.3-stable_linux.x86_64 --headless --path . --script res://tests/online_friend_circuit_world_probe.gd -- host >/tmp/friend-circuit-host.log 2>&1 &
@@ -230,13 +232,13 @@ jobs:
           grep -q 'FRIEND CIRCUIT WORLD GUEST: PASS' /tmp/friend-circuit-guest.log
           ! grep -E 'SCRIPT ERROR:|ERROR: Failed to load script|Parse Error:|^FAIL ' /tmp/friend-circuit-host.log /tmp/friend-circuit-guest.log
 
-      - name: Real two-process Larkspur street race with DNF and no solo rewards
+      - name: Real two-process authored dirt circuit race with DNF and no solo rewards
         run: |
           set -euo pipefail
-          timeout --signal=SIGINT --kill-after=5s 115s ./Godot_v4.6.3-stable_linux.x86_64 --headless --path . --script res://tests/online_friend_street_world_probe.gd -- host >/tmp/friend-street-host.log 2>&1 &
+          timeout --signal=SIGINT --kill-after=5s 115s ./Godot_v4.6.3-stable_linux.x86_64 --headless --path . --script res://tests/online_friend_dirt_circuit_world_probe.gd -- host >/tmp/friend-street-host.log 2>&1 &
           host_pid=$!
           sleep 2
-          timeout --signal=SIGINT --kill-after=5s 115s ./Godot_v4.6.3-stable_linux.x86_64 --headless --path . --script res://tests/online_friend_street_world_probe.gd -- guest >/tmp/friend-street-guest.log 2>&1 &
+          timeout --signal=SIGINT --kill-after=5s 115s ./Godot_v4.6.3-stable_linux.x86_64 --headless --path . --script res://tests/online_friend_dirt_circuit_world_probe.gd -- guest >/tmp/friend-street-guest.log 2>&1 &
           guest_pid=$!
           guest_code=0
           host_code=0
@@ -245,8 +247,8 @@ jobs:
           cat /tmp/friend-street-host.log /tmp/friend-street-guest.log
           test "$guest_code" -eq 0
           test "$host_code" -eq 0
-          grep -q 'FRIEND STREET WORLD HOST: PASS' /tmp/friend-street-host.log
-          grep -q 'FRIEND STREET WORLD GUEST: PASS' /tmp/friend-street-guest.log
+          grep -q 'FRIEND DIRT CIRCUIT WORLD HOST: PASS' /tmp/friend-street-host.log
+          grep -q 'FRIEND DIRT CIRCUIT WORLD GUEST: PASS' /tmp/friend-street-guest.log
           ! grep -E 'SCRIPT ERROR:|ERROR: Failed to load script|Parse Error:|^FAIL ' /tmp/friend-street-host.log /tmp/friend-street-guest.log
 
       - name: Build production Map Builder fixture for network race validation

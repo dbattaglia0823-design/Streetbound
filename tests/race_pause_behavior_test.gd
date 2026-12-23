@@ -14,7 +14,7 @@ func run() -> void:
 	var police: Node=game.police_pursuit
 	police.set_physics_process(false)
 	game.vehicle_ownership.persist_enabled=false
-	game.vehicle_ownership.balance=32000
+	game.vehicle_ownership.balance=8260
 	game.vehicle_ownership.underground_reputation=6
 	game.vehicle_damage_service.persist_enabled=false
 	game.vehicle_damage_service.set_physics_process(false)
@@ -33,11 +33,12 @@ func run() -> void:
 		InteractionSpeed.allowed(6.7056) and
 		not InteractionSpeed.allowed(6.71))
 	menu.pause_game();check("quit_race_is_hidden_in_free_roam",not menu.quit_race_button.visible);menu.resume_game()
-	var events: Array=[game.drag_race,game.circuit_race,game.street_race];events.append_array(game.extra_races)
+	var events: Array=game.extra_races.duplicate()
+	game.vehicle_ownership.car_xp[game.vehicle_ownership.active_id]=preload("res://scripts/vehicle/race_progression.gd").car_threshold(50)
 	for race in events:
 		race.set_physics_process(false)
 		player.global_position=race.start_m*20;player.linear_velocity=Vector2.ZERO
-		var forward: Vector2=race.direction if race==game.drag_race else race.heading
+		var forward: Vector2=race.heading
 		player.rotation=forward.angle()+PI/2
 		player.linear_velocity=forward*7.0
 		check(str(race.race_title)+"_blocks_entry_above_15_mph",not race.can_stage())
@@ -78,12 +79,12 @@ func run() -> void:
 		menu.pause_game();check(str(race.race_title)+"_quit_available_while_running",menu.quit_race_button.visible)
 		menu.quit_race_button.pressed.emit()
 		check(str(race.race_title)+"_quit_cleans_race_state",race.state=="idle" and not player.is_in_group("race_participant"))
-		if race==game.drag_race or race==game.street_race or race in game.extra_races:check(str(race.race_title)+"_quit_clears_opponent",race.opponent==null)
+		check(str(race.race_title)+"_quit_clears_opponents",race.rivals.is_empty() and race.rival_drivers.is_empty())
 		# Quitting a race does not clear an active pursuit. Confirm escape
 		# before staging the next independent test event.
 		if police.wanted_level>0:police._escape()
 	var authored=Authored.new();authored.world=game.ground;authored.player=player
-	authored.definition={"id":"race-test","name":"Editor Sprint","mode":"sprint","laps":1,"checkpoint_radius":4,"start_radius":8,"time_limit":0,"points":[{"x":2400,"y":3200},{"x":2450,"y":3200},{"x":2500,"y":3200}]}
+	authored.definition={"id":"race-test","name":"Editor Sprint","mode":"sprint","laps":1,"checkpoint_radius":4,"start_radius":8,"time_limit":0,"points":[{"x":300,"y":826},{"x":350,"y":826},{"x":400,"y":826}]}
 	game.ground.add_child(authored);authored.set_physics_process(false)
 	player.global_position=authored.start_m*20;player.rotation=PI/2
 	player.linear_velocity=Vector2.RIGHT*7.0
@@ -94,11 +95,11 @@ func run() -> void:
 		authored.available and authored.can_stage() and authored.start_race() and
 		player.linear_velocity.is_zero_approx() and player.velocity.is_zero_approx())
 	authored._physics_process(3.05)
-	player.global_position=Vector2(2500,3200)*20;authored._physics_process(.016);authored._physics_process(.016)
+	player.global_position=Vector2(400,826)*20;authored._physics_process(.016);authored._physics_process(.016)
 	check("finish_cannot_skip_ordered_checkpoints",authored.state=="running" and authored.next_checkpoint==1)
-	player.global_position=Vector2(2425,3200)*20;authored._physics_process(.016)
-	for x in range(2426,2501):
-		player.global_position=Vector2(x,3200)*20;player.linear_velocity=Vector2(5,0);authored._physics_process(.2)
+	player.global_position=Vector2(325,826)*20;authored._physics_process(.016)
+	for x in range(326,401):
+		player.global_position=Vector2(x,826)*20;player.linear_velocity=Vector2(5,0);authored._physics_process(.2)
 		if authored.state=="results":break
 	check("authored_race_finishes_after_ordered_gates",authored.state=="results")
 	menu.pause_game();check("quit_race_is_hidden_after_finish",not menu.quit_race_button.visible);menu.resume_game()

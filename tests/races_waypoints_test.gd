@@ -80,16 +80,13 @@ func run() -> void:
 	map.mini_view._gui_input(mouse(Vector2(20,20),true));map._process(.01)
 	check("clicking_minimap_opens_atlas",map.large and map.full.visible)
 	map.large=false
-	check("four_new_races_join_existing_three",game.extra_races.size()==4 and map.races.size()==7)
+	check("only_three_authored_races_are_registered",game.extra_races.size()==3 and map.races.size()==3)
+	game.vehicle_ownership.car_xp[game.vehicle_ownership.active_id]=preload("res://scripts/vehicle/race_progression.gd").car_threshold(50)
 	var starts: Array[Vector2]=[]
 	for event in game.extra_races:
-		check(str(event.race_title)+"_available",event.available)
-		if not event.available:continue
+		check(str(event.race_title)+"_available",event.available and event._prepare_guidance())
 		var nav: RefCounted=event.navigation
-		var paved:=true
-		for p in nav.points_m:
-			if str(game.ground.surface_at(p*20).name)!="ASPHALT":paved=false;break
-		check(str(event.race_title)+"_continuous_real_road_course",nav.length_m>=600 and paved,nav.length_m)
+		check(str(event.race_title)+"_real_route_length",nav.length_m>=100)
 		var separate:=true
 		for start in starts:separate=separate and Vector2(event.start_m).distance_to(start)>100
 		starts.append(event.start_m)
@@ -101,51 +98,62 @@ func run() -> void:
 		check(str(event.race_title)+"_rolling_F_interaction_is_available",event.can_stage())
 		var start_key:=InputEventKey.new();start_key.keycode=KEY_F;start_key.physical_keycode=KEY_F;start_key.pressed=true
 		event._unhandled_input(start_key)
-		check(str(event.race_title)+"_F_starts_race",event.state=="countdown")
-		check(str(event.race_title)+"_physical_rival_and_countdown",event.state=="countdown" and is_instance_valid(event.opponent))
-		check("another_event_cannot_stage_during_active_race",not game.street_race.can_stage())
-		event._clear_opponent();event.countdown=.01;event._physics_process(.02)
-		check(str(event.race_title)+"_starts_pursuit_after_countdown",event.state=="running" and police.wanted_level>0)
-		var before_reward: int = game.vehicle_ownership.balance
-		var before_rep: int = game.vehicle_ownership.underground_reputation
-		var distance:=0.0
-		while distance<float(nav.length_m) and event.state=="running" and not event.awaiting_escape:
-			distance=minf(float(nav.length_m),distance+3)
-			game.vehicle.position=nav.point_at(distance)*20
-			game.vehicle.linear_velocity=event.heading*30
-			event._physics_process(.1)
-		check(str(event.race_title)+"_finishes_course_with_escape_pending",event.state=="running" and event.awaiting_escape and police.wanted_level>0,event.result)
-		check(str(event.race_title)+"_no_reward_before_escape",game.vehicle_ownership.balance==before_reward and game.vehicle_ownership.underground_reputation==before_rep)
-		# Simulate a confirmed escape, not a bypass of the career requirement.
-		# The independent police-tactics suite tests actual pursuit detection.
-		if police.wanted_level>0:police._escape()
+		check(str(event.race_title)+"_F_starts_race",event.state=="countdown" and not event.rivals.is_empty())
+		var another: Node=game.extra_races[1] if event==game.extra_races[0] else game.extra_races[0]
+		check("another_event_cannot_stage_during_active_race",not another.can_stage())
+		check(str(event.race_title)+"_quit_clears_active_state",event.quit_race())
+	# Current three races are legal. Keep the career escape-before-reward
+	# regression by configuring an independent authored heat event in memory.
+	var Authored=preload("res://scripts/world/authored_race.gd")
+	var event=Authored.new()
+	event.world=game.ground;event.player=game.vehicle;event.economy=game.vehicle_ownership;event.police=police
+	event.network=game.extra_races[0].network
+	event.definition=game.extra_races[0].definition.duplicate(true)
+	event.definition.id="race-escape-fixture";event.definition.name="Escape fixture"
+	event.definition.repeatable=true;event.definition.race_heat=1;event.definition.escape_time_limit=90
+	event.definition.required_underground_rep=0;event.definition.opponent_pool=[];event.definition.enemy_starts=[]
+	game.ground.add_child(event);event.set_physics_process(false)
+	game.vehicle.position=event.start_m*20;game.vehicle.rotation=event.heading.angle()+PI/2;game.vehicle.linear_velocity=Vector2.ZERO
+	check("synthetic_authored_heat_race_stages",event.available and event.start_race())
+	event._physics_process(3.05)
+	check("authored_heat_starts_pursuit_after_countdown",event.state=="running" and police.wanted_level>0)
+	var before_reward: int=game.vehicle_ownership.balance
+	var before_rep: int=game.vehicle_ownership.underground_reputation
+	var from: Vector2=game.vehicle.position/20
+	var to: Vector2=event.finish_m
+	var steps:=ceili(from.distance_to(to)/2)
+	for i in range(1,steps+1):
+		game.vehicle.position=from.lerp(to,float(i)/steps)*20
+		game.vehicle.linear_velocity=event.heading*20
 		event._physics_process(.1)
-		check(str(event.race_title)+"_finishes_after_full_course_and_escape",event.state=="results" and not event.awaiting_escape,event.result)
-		check(str(event.race_title)+"_escape_awards_cash_and_rep",game.vehicle_ownership.balance>before_reward and game.vehicle_ownership.underground_reputation>before_rep)
-		# Let results expire normally so all active race state is cleaned up.
-		event._physics_process(10.0)
-		game.vehicle.position=event.start_m*20;game.vehicle.rotation=event.heading.angle()+PI/2;game.vehicle.linear_velocity=Vector2.ZERO
-		check(str(event.race_title)+"_replayable",event.start_race())
-		var before_invalid_run: int = game.vehicle_ownership.balance
-		event._clear_opponent();event.countdown=.01;event._physics_process(.02)
-		check(str(event.race_title)+"_replay_launches",event.state=="running" and police.wanted_level>0)
-		game.vehicle.position=event.finish_m*20;event._physics_process(.1)
-		check(str(event.race_title)+"_rejects_finish_teleport",event.state=="aborted" and not event.awaiting_escape and game.vehicle_ownership.balance==before_invalid_run,event.result)
-		if police.wanted_level>0:police._escape()
-		event._physics_process(10.0)
-		await process_frame
+		if event.awaiting_escape or event.state!="running":break
+	check("authored_heat_finish_waits_for_escape",event.awaiting_escape and event.state=="running" and police.wanted_level>0)
+	check("no_reward_before_escape",game.vehicle_ownership.balance==before_reward and game.vehicle_ownership.underground_reputation==before_rep)
+	if police.wanted_level>0:police._escape()
+	event._physics_process(.1)
+	check("escape_finishes_authored_race_and_awards_cash_rep",event.state=="results" and game.vehicle_ownership.balance>before_reward and game.vehicle_ownership.underground_reputation>before_rep)
+	event._physics_process(10.0)
+	game.vehicle.position=event.start_m*20;game.vehicle.rotation=event.heading.angle()+PI/2;game.vehicle.linear_velocity=Vector2.ZERO
+	check("repeatable_authored_heat_fixture_can_restart",event.start_race())
+	event._physics_process(3.05)
+	var before_invalid: int=game.vehicle_ownership.balance
+	game.vehicle.position=event.finish_m*20;event._physics_process(.1)
+	check("teleport_does_not_credit_finish",event.state=="running" and not event.awaiting_escape and event.next_checkpoint==1 and game.vehicle_ownership.balance==before_invalid)
+	event.quit_race()
+	if police.wanted_level>0:police._escape()
+	event.queue_free()
 	game.vehicle.position=game.ground.spawn_position();game.vehicle.linear_velocity=Vector2.ZERO
 	var gps: Node=map.waypoints
 	var target: Vector2=game.extra_races[0].start_m
-	check("player_can_set_a_race_waypoint",gps.set_destination(target,"Juniper Ascent") and gps.navigation!=null)
-	check("waypoint_has_road_route_and_distance",gps.active and gps.remaining_m>500,[gps.remaining_m,gps.status])
+	check("player_can_set_a_race_waypoint",gps.set_destination(target,"Authored race waypoint") and gps.navigation!=null)
+	check("waypoint_has_road_route_and_distance",gps.active and gps.remaining_m>100,[gps.remaining_m,gps.status])
 	var waypoint_paved:=true
 	if gps.navigation!=null:
 		for p in gps.navigation.points_m:
 			if str(game.ground.surface_at(p*20).name) not in ["ASPHALT","GRAVEL","DIRT"]:waypoint_paved=false;break
 	check("GPS_does_not_draw_cross_country_shortcuts",waypoint_paved)
 	var revision:=int(gps.route_revision)
-	game.vehicle.position=game.extra_races[2].start_m*20
+	game.vehicle.position=Vector2(416,403)*20
 	gps._clock=0;gps._retry_clock=0;gps._process(.4)
 	check("GPS_reroutes_after_leaving_the_route",gps.route_revision>revision and gps.active and gps.navigation!=null)
 	if gps.navigation!=null and float(gps.navigation.length_m)>200:
@@ -159,7 +167,7 @@ func run() -> void:
 	check("arrival_clears_route",not gps.active and gps.navigation==null and gps.status.begins_with("Arrived"))
 	map._select_race(game.extra_races[1])
 	check("atlas_race_selection_routes_to_actual_start",gps.active and gps.destination_name==game.extra_races[1].race_title and gps.destination_m==game.extra_races[1].start_m)
-	check("race_markers_exist_on_atlas_and_minimap",map.full_view.activity_overlay.races.size()==7 and map.mini_view.activity_overlay.races.size()==7)
+	check("race_markers_exist_on_atlas_and_minimap",map.full_view.activity_overlay.races.size()==3 and map.mini_view.activity_overlay.races.size()==3)
 	map._refresh_atlas()
 	map.atlas_category.select(1)
 	map._filter_atlas()

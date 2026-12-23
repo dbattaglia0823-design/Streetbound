@@ -17,14 +17,16 @@ func paved(p: Vector2) -> bool:
 	for index in archive.surface_index.get("%d,%d"%[cell.x,cell.y],[]):
 		var segment: Dictionary=archive.segments[int(index)]
 		var road: Dictionary=archive.roads[int(segment.road)]
-		if str(road.surface) in ["DIRT","GRAVEL"]:continue
+		if str(road.surface) in ["DIRT","GRAVEL","SAND"] and not bool(road.get("traffic_enabled",false)):continue
 		if p.distance_to(Geometry2D.get_closest_point_to_segment(p,point(segment.a),point(segment.b)))<=float(road.width)*.5+.05:return true
 	for polygon in junction_grid.get(cell,[]):
 		if Geometry2D.is_point_in_polygon(p,polygon):return true
 	return false
 
 func run() -> void:
-	archive=JSON.parse_string(FileAccess.get_file_as_string("res://worlds/morrow-coast.world.json"))
+	archive=JSON.parse_string(FileAccess.get_file_as_string("res://worlds/published/world-8cc1cb9d88a1457b9b53.world.json"))
+	preload("res://scripts/world/road_width_adaptation.gd").adapt(archive)
+	preload("res://scripts/world/junction_corner_geometry.gd").repair_world(archive)
 	for junction in archive.junctions:
 		var polygon:=PackedVector2Array()
 		var bounds:=Rect2(point(junction.p),Vector2.ZERO)

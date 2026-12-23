@@ -23,7 +23,7 @@ CASES = [
     ("world_validation_test", "WORLD VALIDATION: PASS"),
     ("race_progression_test", "RACING / DRIVER / CAR LEVELS: PASS"),
     ("driving_contracts_test", "DRIVING CONTRACTS: 0 failures"),
-    ("race_ai_test", "ASHFORD HEAD TO HEAD AI: PASS"),
+    ("race_ai_test", "AUTHORED HEAD TO HEAD AI: PASS"),
     ("racing_traffic_overtaking_test", "RACING TRAFFIC OVERTAKING: PASS"),
     ("ai_benchmark_metrics_test", "AI BENCHMARK METRICS: PASS"),
     ("ai_command_safety_test", "AI COMMAND SAFETY: PASS"),

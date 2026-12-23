@@ -10,7 +10,7 @@ func run() -> void:
 	var car: VehicleController2D = main.vehicle
 	var world: MorrowCoast = main.ground
 	car.set_physics_process(false)
-	var destinations := {"spawn":world.spawn_position()/20,"market":Vector2(2880,2810),"coast":Vector2(5270,2830),"mountain":Vector2(650,1530),"hairpin":Vector2(260,1645),"summit":Vector2(1490,720),"country":Vector2(1500,3240),"circuit":Vector2(3490,3870)}
+	var destinations := {"spawn":world.spawn_position()/20,"city":Vector2(500,580),"industrial":Vector2(1060,580),"dirt":Vector2(525,826),"track":Vector2(519,220),"hill":Vector2(1000,175),"east":Vector2(1450,575)}
 	for name in destinations:
 		var desired: Vector2 = destinations[name]
 		if name != "spawn":
@@ -28,29 +28,29 @@ func run() -> void:
 		for i in 28:
 			await process_frame
 		await RenderingServer.frame_post_draw
-		root.get_texture().get_image().save_png("res://.runtime/morrow_%s.png" % name)
+		root.get_texture().get_image().save_png("res://.runtime/active_%s.png" % name)
 	for child in main.get_children():
 		if child.get_script()==load("res://scripts/world/world_map_hud.gd"):
 			child.large=true
 			for i in 3:
 				await process_frame
 			await RenderingServer.frame_post_draw
-			root.get_texture().get_image().save_png("res://.runtime/morrow_atlas.png")
-			child.full_view.focus_on(Vector2(2800,2800),child.full_view.fit_scale*7)
+			root.get_texture().get_image().save_png("res://.runtime/active_map.png")
+			child.full_view.focus_on(Vector2(500,580),child.full_view.fit_scale*7)
 			for i in 3: await process_frame
 			await RenderingServer.frame_post_draw
-			root.get_texture().get_image().save_png("res://.runtime/morrow_atlas_detail.png")
-			child.full_view.focus_on(Vector2(1050,1160),child.full_view.fit_scale*3.2)
+			root.get_texture().get_image().save_png("res://.runtime/active_map_detail.png")
+			child.full_view.focus_on(Vector2(1050,175),child.full_view.fit_scale*3.2)
 			for i in 3: await process_frame
 			await RenderingServer.frame_post_draw
-			root.get_texture().get_image().save_png("res://.runtime/morrow_mountain_atlas.png")
+			root.get_texture().get_image().save_png("res://.runtime/active_terrain_map.png")
 			child.large=false
 	var times: Array[float] = []
 	var slowest_frame := 0
 	var slowest_time := 0.0
 	var route: Array = []
 	for road in world.data.roads:
-		if road.name=="Laurel Avenue" or road.name=="Market Street" or road.name=="Foundry Crescent":
+		if str(road.kind)=="local" and str(road.surface)=="ASPHALT":
 			route.append_array(road.points)
 	for frame in 720:
 		var started := Time.get_ticks_usec()
@@ -77,7 +77,7 @@ func run() -> void:
 	times.clear()
 	route.clear()
 	for road in world.data.roads:
-		if road.name in ["Juniper Pass","Summit Ribbon"]: route.append_array(road.points)
+		if str(road.surface) in ["DIRT","GRAVEL"]: route.append_array(road.points)
 	for frame in 720:
 		var started := Time.get_ticks_usec()
 		var raw: Array = route[(frame*2)%route.size()]
@@ -89,5 +89,5 @@ func run() -> void:
 	times.sort()
 	total=0
 	for t in times: total+=t
-	print("MOUNTAIN RENDER ms mean=%.2f p95=%.2f p99=%.2f max=%.2f | max build=%.2f ms" % [total/times.size(),times[int(times.size()*.95)],times[int(times.size()*.99)],times.back(),world.max_chunk_build_usec/1000.0])
+	print("LOOSE-SURFACE RENDER ms mean=%.2f p95=%.2f p99=%.2f max=%.2f | max build=%.2f ms" % [total/times.size(),times[int(times.size()*.95)],times[int(times.size()*.99)],times.back(),world.max_chunk_build_usec/1000.0])
 	quit()

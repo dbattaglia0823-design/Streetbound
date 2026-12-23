@@ -76,13 +76,12 @@ func run() -> void:
 	var types: Dictionary = {}
 	for polygon in world.data.terrain:
 		types[str(polygon.kind)] = true
-	check("multiple_biomes", types.has("forest") and types.has("farmland") and
-		types.has("beach") and types.has("water") and types.has("ocean"), types.keys())
+	check("authored_terrain_materials_preserved",types.has("city") and types.has("mountain") and types.size()>=3,types.keys())
 
 	var exterior: Node2D=world.get_node_or_null("MapEdgeTerrain")
-	check("gameplay_uses_static_exterior_terrain",is_instance_valid(exterior) and not exterior.patches.is_empty() and exterior.material==ground_material and exterior.get_child_count()==0)
+	check("gameplay_uses_static_exterior_terrain",is_instance_valid(exterior) and not exterior.patches.is_empty() and exterior.material is ShaderMaterial and exterior.material.shader==ground_material.shader and exterior.get_child_count()==0)
 	var first_chunk: Variant = world.chunks.values()[0]
-	check("chunk_uses_ground_material", first_chunk.material == ground_material)
+	check("chunk_uses_ground_material", first_chunk.material is ShaderMaterial and first_chunk.material.shader==ground_material.shader)
 	check("cached_foliage_method", first_chunk.has_method("_draw_ground_foliage"))
 	var local_point := Vector2(200.0, 200.0)
 	check("terrain_classification_stable",
@@ -98,18 +97,16 @@ func run() -> void:
 			break
 	check("roads_render_separately", has_road_material)
 
-	# Test a separate streamed coastline cell and ensure its polygons are
-	# still recognized as non-grass (no foliage added atop open water/sand).
-	var coast := Vector2(5310.0, 2000.0) * 20.0
-	world.stream_at(coast)
-	while not world.pending.is_empty():
-		world._build_chunk(world.pending.pop_front())
-	var index := Vector2i((coast / 20.0 / world.chunk_m).floor())
-	check("coast_chunk_streamed", world.chunks.has(index), index)
+	# Test real active authored mountain terrain, not absent old ocean.
+	var terrain_point:=Vector2(1080,90)*20.0
+	world.stream_at(terrain_point)
+	while not world.pending.is_empty():world._build_chunk(world.pending.pop_front())
+	var index:=Vector2i((terrain_point/20.0/world.chunk_m).floor())
+	check("authored_terrain_chunk_streamed",world.chunks.has(index),index)
 	if world.chunks.has(index):
-		var coast_chunk: Variant = world.chunks[index]
-		var kind: String = coast_chunk.ground_kind_at(coast - coast_chunk.position)
-		check("coastland_classified", kind in ["beach", "ocean", "foam", "water", "riverbank"], kind)
+		var chunk: Variant=world.chunks[index]
+		var kind: String=chunk.ground_kind_at(terrain_point-chunk.position)
+		check("authored_non_grass_terrain_classified",kind in ["mountain","rock","forest","city"],kind)
 	check("stream_pool_bounded", world.chunks.size() <= 25, world.chunks.size())
 	print("TERRAIN DETAIL TESTS: ", "PASS" if failures.is_empty() else "FAIL")
 	quit(0 if failures.is_empty() else 1)

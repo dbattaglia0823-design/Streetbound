@@ -18,7 +18,7 @@ const HIGHLIGHT := RacingStyle.ACCENT
 
 var economy: Object
 var contracts: Node2D
-var world_id := "morrow-coast"
+var world_id := ""
 var active_contact: Dictionary = {}
 var offers: Array[Dictionary] = []
 var selected_index := -1

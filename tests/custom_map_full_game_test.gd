@@ -1,6 +1,6 @@
 extends SceneTree
 ## An authored map must launch the REAL driving scene: same streamed junctions,
-## AI lane network, audio, HUD, map, car menu and vehicle physics as Morrow Coast.
+## AI lane network, audio, HUD, map, car menu and vehicle physics as Testing Map.
 const Library=preload("res://scripts/dev/native_map_library.gd")
 const Coast=preload("res://scripts/world/morrow_coast.gd")
 const Weather=preload("res://scripts/world/weather_conditions.gd")
@@ -78,7 +78,7 @@ func _run() -> void:
 	root.add_child(main)
 	for i in 16:await process_frame
 	var world: Node=main.ground
-	check("uses_real_morrow_coast_gameplay_world",bool(main.custom_test_drive) and
+	check("uses_real_active_world_gameplay_world",bool(main.custom_test_drive) and
 		world.initialization_complete and world.data.get("editor_custom_test_drive",false))
 	var nearby_candidates: PackedInt32Array=world._terrain_candidates(Vector2(100,100))
 	check("terrain_broad_phase_excludes_distant_region",nearby_candidates==PackedInt32Array([2,1,0]),nearby_candidates)
@@ -117,7 +117,7 @@ func _run() -> void:
 		main.vehicle.surface_provider==world and is_instance_valid(main.local_split_screen))
 	check("custom_map_races_use_normal_authored_gameplay_system",
 		main.extra_races.size()==1 and main.extra_races[0].get("definition").name=="Map Race")
-	check("no_morrow_only_dealers_or_fixed_track_races_spawn",
+	check("no_legacy_map_only_dealers_or_fixed_track_races_spawn",
 		main.drag_race==null and main.street_race==null and main.circuit_race==null and
 		is_instance_valid(main.dealership_world) and main.dealership_world.sites.is_empty())
 	check("test_driver_cannot_modify_real_player_progression",
@@ -167,7 +167,7 @@ func _run() -> void:
 		mark._nearby.get("type","")=="garage" and main.get_node("VehicleSelector").remote_garage_allowed)
 
 	# The authored stock uses the real dealership menu without spawning any
-	# default Morrow Coast shop or requiring an artificial forecourt.
+	# default Testing Map shop or requiring an artificial forecourt.
 	if is_instance_valid(world.living_world):world.living_world.set("seconds",43200.0)
 	main.vehicle.global_position=Vector2(950,500)*20
 	main.vehicle.linear_velocity=Vector2.ZERO

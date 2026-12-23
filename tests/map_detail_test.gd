@@ -41,7 +41,7 @@ func run() -> void:
 	check("minimap_native_supersampling_preserves_logical_coordinates",hud.mini_render.size.x>=488 and hud.mini_render.size_2d_override==Vector2i(244,244) and hud.mini_render.size_2d_override_stretch and mini.custom_minimum_size==Vector2(244,244) and hud.mini_image.size==Vector2(244,244))
 	hud.large=true
 	await process_frame
-	atlas.focus_on(Vector2(2800,2800),atlas.fit_scale*8)
+	atlas.focus_on(Vector2(500,580),atlas.fit_scale*8)
 	var pointer := Vector2(620,300)
 	var before: Vector2 = atlas.center_m+(pointer-atlas.custom_minimum_size*.5)/atlas.pixels_per_m
 	atlas.zoom_at(1.3,pointer)
@@ -61,7 +61,7 @@ func run() -> void:
 	check("drag_releases",not atlas.dragging)
 	atlas.zoom_at(1000,atlas.custom_minimum_size*.5)
 	check("zoom_is_bounded",is_equal_approx(atlas.pixels_per_m,atlas.fit_scale*18))
-	atlas.focus_on(Vector2(2800,2800),atlas.fit_scale*8)
+	atlas.focus_on(Vector2(500,580),atlas.fit_scale*8)
 	atlas._update_translation()
 	var cached: Vector2 = atlas.ink.center
 	atlas.center_m+=Vector2(10,0)/atlas.pixels_per_m
@@ -71,16 +71,16 @@ func run() -> void:
 	atlas._update_translation()
 	check("large_pan_refreshes_padded_detail",atlas.ink.center==atlas.center_m)
 	atlas.follow_car=true
-	atlas.focus_on(Vector2(1800,2200))
-	check("destination_focus_leaves_car_tracking",not atlas.follow_car and atlas.center_m==Vector2(1800,2200))
-	check("neighborhood_has_building_footprints",hud.model.props_in(Rect2(Vector2(2500,2500),Vector2(500,500))).size()>30)
+	atlas.focus_on(Vector2(1050,580))
+	check("destination_focus_leaves_car_tracking",not atlas.follow_car and atlas.center_m==Vector2(1050,580))
+	check("neighborhood_has_building_footprints",hud.model.props_in(Rect2(Vector2(250,350),Vector2(400,300))).size()>30)
 	atlas.fit_region()
 	check("fit_restores_whole_region",atlas.center_m==hud.model.extent*.5 and is_equal_approx(atlas.pixels_per_m,atlas.fit_scale))
 	hud.large=false
-	main.vehicle.position=Vector2(2800,2800)*20
+	main.vehicle.position=Vector2(500,580)*20
 	for i in 3: await process_frame
-	check("minimap_tracks_car_at_local_scale",mini.center_m.distance_to(main.vehicle.position/20)<.01 and mini.pixels_per_m>atlas.fit_scale*3)
+	check("minimap_tracks_car_at_local_scale",mini.center_m.distance_to(main.vehicle.position/20)<.01 and is_equal_approx(mini.pixels_per_m,mini.custom_minimum_size.x/460.0))
 	check("minimap_cursor_stays_centered",mini.cursor.position.distance_to(mini.custom_minimum_size*.5)<.01)
-	check("local_street_lookup",not hud.model.nearest_road(Vector2(2800,2800)).is_empty())
+	check("local_street_lookup",not hud.model.nearest_road(Vector2(500,580)).is_empty())
 	print("MAP DETAIL TESTS: ","PASS" if failures.is_empty() else "FAIL")
 	quit(0 if failures.is_empty() else 1)

@@ -1,5 +1,5 @@
 extends SceneTree
-## End-to-end AI driving benchmark: real Morrow Coast racing routes,
+## End-to-end AI driving benchmark: real Testing Map racing routes,
 ## stock vehicle configs, live VehicleController2D physics and AI commands.
 ## Use: godot --headless --path . --fixed-fps 120 --script res://tests/ai_driving_benchmark.gd
 ## Optional: -- --smoke (one vehicle on each of the three real layouts)
@@ -11,9 +11,9 @@ const PPM := 20.0
 const OUTPUT_DIR := "res://.runtime/ai_benchmark"
 const VEHICLES := ["acura-integra", "mclaren-570s", "cadillac-escalade"]
 const LAYOUTS := [
-	{"id":"ashford_drag", "race":"drag_race", "time_limit_s":45.0},
-	{"id":"larkspur_street", "race":"street_race", "time_limit_s":115.0},
-	{"id":"ashford_circuit", "race":"circuit_race", "time_limit_s":165.0}
+	{"id":"testing_dirt_drag", "race_id":"race-1", "time_limit_s":65.0},
+	{"id":"testing_dirt_circuit", "race_id":"race-2", "time_limit_s":165.0},
+	{"id":"testing_paved_circuit", "race_id":"race-3", "time_limit_s":165.0}
 ]
 const PROGRESS_SAMPLE_STEPS := 12
 var _failures: Array[String] = []
@@ -55,12 +55,12 @@ func _run() -> void:
 		traffic.set("enabled", false)
 		traffic.set_physics_process(false)
 		traffic.call("clear_traffic")
-	for id in ["drag_race", "street_race", "circuit_race"]:
-		var race: Node = main.get(id)
-		_check(is_instance_valid(race) and bool(race.get("available")) and
-			race.get("navigation") != null, "race route available: " + id)
+	for layout in LAYOUTS:
+		var race: Node=_authored_race(main,str(layout.race_id))
+		_check(is_instance_valid(race) and bool(race.get("available")) and race.get("navigation")!=null,"authored race route available: "+str(layout.race_id))
 		if is_instance_valid(race):
 			race.set_physics_process(false)
+			_check(bool(race.call("_prepare_guidance")),"actual authored race graph can prepare course: "+str(layout.race_id))
 	if not _failures.is_empty():
 		quit(1)
 		return
@@ -79,7 +79,7 @@ func _run() -> void:
 	if not smoke:
 		# Deliberately blocked physical road: exposes whether an AI stuck
 		# behind a real collision can recover without teleporting.
-		rows.append(await _run_case(main, world, LAYOUTS[1],
+		rows.append(await _run_case(main, world, LAYOUTS[0],
 			"acura-integra", true))
 	var finished := 0
 	for row in rows:
@@ -92,9 +92,11 @@ func _run() -> void:
 		"godot_version": Engine.get_version_info().get("string", "unknown"),
 		"physics_hz": Engine.physics_ticks_per_second,
 		"seed": 20261118,
-		"real_world": "Morrow Coast",
+		"real_world": str(world.data.get("name","")),
+		"surface_metric_semantics": "offroad_time_s records non-ASPHALT time, including authored dirt and gravel routes",
+		"world_identity": preload("res://scripts/world/world_publication.gd").network_identity(),
 		"vehicles": VEHICLES,
-		"layouts": ["ashford_drag", "larkspur_street", "ashford_circuit"],
+		"layouts": LAYOUTS.map(func(layout):return str(layout.id)),
 		"cases": rows.size(),
 		"completions": finished,
 		"results": rows
@@ -110,9 +112,15 @@ func _run() -> void:
 	quit(0 if _failures.is_empty() else 1)
 
 
+func _authored_race(main: Node,id: String) -> Node:
+	for race in main.extra_races:
+		if str(race.get("definition").get("id",""))==id:return race
+	return null
+
+
 func _run_case(main: Node, world: Node, layout: Dictionary,
 		vehicle_id: String, obstructed: bool) -> Dictionary:
-	var race: Node = main.get(str(layout["race"]))
+	var race: Node = _authored_race(main,str(layout.race_id))
 	var navigation: RefCounted = race.get("navigation") as RefCounted
 	var entry: Dictionary = Catalog.find_by_id(vehicle_id)
 	if entry.is_empty() or navigation == null:
@@ -212,6 +220,8 @@ func _run_case(main: Node, world: Node, layout: Dictionary,
 	record["vehicle_name"] = str(entry.get("model",vehicle_id))
 	record["vehicle_kind"] = str(entry.get("kind","unknown"))
 	record["layout"] = layout["id"]
+	record["race_id"] = str(layout.race_id)
+	record["race_name"] = str(race.race_title)
 	record["obstructed"] = obstructed
 	record["route_length_m"] = snappedf(length_m, 0.01)
 	record["closed_circuit"] = closed
@@ -227,7 +237,7 @@ func _run_case(main: Node, world: Node, layout: Dictionary,
 		" / ", "blocked" if obstructed else "clear", ": ",
 		record["status"], " t=", record["elapsed_s"],
 		" collisions=", record["collisions"],
-		" offroad_s=", record["offroad_time_s"],
+		" non_asphalt_s=", record["offroad_time_s"],
 		" recoveries=", record["stuck_recoveries"])
 	driver.queue_free()
 	car.queue_free()
@@ -260,7 +270,7 @@ func _write_reports(report: Dictionary, rows: Array[Dictionary]) -> bool:
 	json_file.store_string(JSON.stringify(report, "\t") + "\n")
 	json_file.close()
 	var columns := [
-		"vehicle_id", "layout", "obstructed", "status", "completed",
+		"vehicle_id", "layout", "race_id", "race_name", "obstructed", "status", "completed",
 		"laps_completed", "run_time_s", "elapsed_s", "route_length_m",
 		"forward_route_distance_m", "steering_corrections", "offroad_time_s",
 		"offroad_fraction", "collisions", "stuck_events",

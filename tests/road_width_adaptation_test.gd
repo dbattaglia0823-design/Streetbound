@@ -18,7 +18,7 @@ func check(label: String, valid: bool, detail: Variant = "") -> void:
 
 func _run() -> void:
 	var source: Dictionary = JSON.parse_string(
-		FileAccess.get_file_as_string("res://worlds/morrow-coast.world.json"))
+		FileAccess.get_file_as_string("res://worlds/published/world-8cc1cb9d88a1457b9b53.world.json"))
 	check("world_archive_loaded", not source.is_empty())
 	var source_scale := float(source.get("road_width_scale", 1.0))
 	var target_factor := 1.265 / source_scale
@@ -60,13 +60,15 @@ func _run() -> void:
 			float(source.bridges[i].width) * target_factor) < 0.002
 	check("bridge_decks_and_rails_match_wider_roads", bridges_valid,
 		world.data.bridges.size())
+	var adapted := source.duplicate(true)
+	Widths.adapt(adapted)
+	preload("res://scripts/world/junction_corner_geometry.gd").repair_world(adapted)
 	var junctions_valid := true
 	for i in source.junctions.size():
 		var old: Dictionary = source.junctions[i]
 		var current: Dictionary = world.data.junctions[i]
-		var radius_factor := 1.2075 if source_scale < 1.09 else 1.15 if source_scale < 1.2 else 1.0
 		junctions_valid = junctions_valid and \
-			absf(float(current.radius) - float(old.radius) * radius_factor) < 0.005
+			absf(float(current.radius) - float(adapted.junctions[i].radius)) < 0.005
 		for j in old.approaches.size():
 			junctions_valid = junctions_valid and absf(
 				float(current.approaches[j].width) -
@@ -110,29 +112,26 @@ func _run() -> void:
 		if str(road.surface) != "ASPHALT" or road.points.size() < 2:
 			continue
 		var samples: Array = road.points
-		var a := Vector2(float(samples[0][0]),float(samples[0][1]))
-		var b := Vector2(float(samples[1][0]),float(samples[1][1]))
-		if a.distance_to(b) < 2.0:
-			continue
-		var tangent := (b-a).normalized()
-		var old_width := float(source.roads[road_id].width)
-		var half_old := old_width * .5
-		var half_new := float(road.width) * .5
-		if half_new - half_old < 0.25:
-			continue
-		var sample_m := a.lerp(b, 0.5) + tangent.orthogonal() * (half_new - .08)
-		var nearest: Dictionary = world.nearest_road_at(sample_m * PPM, 9.0)
-		if nearest.is_empty() or int(nearest.road_id) != road_id:
-			continue
-		widened_edge_samples += 1
-		var hit: Dictionary = world.surface_at(sample_m * PPM)
-		if str(hit.get("name", "")) == "ASPHALT" and float(hit.get("grip",0.0)) > .95:
-			valid_edge_samples += 1
-		else:
-			print("ROAD EDGE DIAGNOSTIC: road=",road_id, " ",str(road.name),
-				" point=",sample_m," surface=",hit,
-				" dist=",nearest.get("distance_to_center_m",-1.0),
-				" width=",road.width)
+		# Authored splines have short first segments; sample multiple
+		# independent stretches on each real road instead.
+		for fraction in [.15,.35,.55,.75,.9]:
+			var index:=mini(int((samples.size()-1)*fraction),samples.size()-2)
+			var a := Vector2(float(samples[index][0]),float(samples[index][1]))
+			var b := Vector2(float(samples[index+1][0]),float(samples[index+1][1]))
+			if a.distance_to(b) < .1:continue
+			var tangent := (b-a).normalized()
+			var half_old := float(source.roads[road_id].width) * .5
+			var half_new := float(road.width) * .5
+			if half_new - half_old < .25:continue
+			var sample_m := a.lerp(b, .5) + tangent.orthogonal() * (half_new - .08)
+			var nearest: Dictionary = world.nearest_road_at(sample_m * PPM, 9.0)
+			if nearest.is_empty() or int(nearest.road_id) != road_id:continue
+			widened_edge_samples += 1
+			var hit: Dictionary = world.surface_at(sample_m * PPM)
+			if str(hit.get("name", "")) == "ASPHALT" and float(hit.get("grip",0.0)) > .95:
+				valid_edge_samples += 1
+			else:
+				print("ROAD EDGE DIAGNOSTIC: road=",road_id, " ",str(road.name)," point=",sample_m," surface=",hit," dist=",nearest.get("distance_to_center_m",-1.0)," width=",road.width)
 	check("new_outer_road_edges_have_full_asphalt_grip",
 		widened_edge_samples >= 10 and valid_edge_samples >= widened_edge_samples - 2,
 		[valid_edge_samples,widened_edge_samples])
@@ -159,6 +158,6 @@ func _run() -> void:
 	check("ambient_traffic_lanes_follow_new_centered_width",width_drives_traffic)
 	var original_prop_count: int = (source.get("props", []) as Array).size()
 	check("no_buildings_or_assets_deleted", world.data.props.size() == original_prop_count)
-	print("MORROW ROAD WIDTH MIGRATION: ",
+	print("ROAD WIDTH MIGRATION: ",
 		"PASS" if failures.is_empty() else "FAIL " + str(failures))
 	quit(0 if failures.is_empty() else 1)

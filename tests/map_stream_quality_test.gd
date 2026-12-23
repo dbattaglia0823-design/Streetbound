@@ -1,6 +1,6 @@
 extends SceneTree
 ## Verify map chunk display/physics activation, cached edge reuse, boardwalk
-## spatial index and image import budgets with the REAL Morrow Coast scene.
+## spatial index and image import budgets with the REAL Testing Map scene.
 const Chunk = preload("res://scripts/world/coast_chunk.gd")
 var failures: Array[String] = []
 
@@ -74,16 +74,13 @@ func run() -> void:
 		check("no_prediction_when_target_already_cached_or_missing",true)
 	main.vehicle.global_position=original_position
 	main.vehicle.linear_velocity=original_velocity
-	check("shoreline_cell_index_present",world._boardwalk_cells.size() > 4,
-		world._boardwalk_cells.size())
-	check("shoreline_path_cached",world.boardwalk_path.size() > 2)
-	check("spawn_is_not_coastal_boardwalk",not world.boardwalk_near_cell(old_cell))
-	var indexed: bool = true
-	for cell in world._boardwalk_cells.keys():
-		if not world.boardwalk_near_cell(cell):
-			indexed = false
-			break
-	check("boardwalk_lookup_matches_baked_cells",indexed)
+	check("active_map_has_no_unregistered_shoreline_boardwalk",world.boardwalk_path.is_empty() and world._boardwalk_cells.is_empty())
+	# Explicit synthetic cached cells test the lookup independent of any
+	# obsolete coastline geometry.
+	var sample_cell:=Vector2i(3,3)
+	world._boardwalk_cells[sample_cell]=true
+	check("boardwalk_lookup_matches_cached_cells",world.boardwalk_near_cell(sample_cell) and not world.boardwalk_near_cell(sample_cell+Vector2i(1,0)))
+	world._boardwalk_cells.clear()
 	# Empty land/ocean chunk should not instantiate four empty road stages,
 	# two empty relief stages, a pair of scenery layers, or an empty physics body.
 	var blank := Node2D.new()
@@ -144,5 +141,5 @@ func run() -> void:
 	main.queue_free()
 	await process_frame
 	await process_frame
-	print("MORROW MAP STREAM AND VISUAL QUALITY: ","PASS" if failures.is_empty() else "FAIL")
+	print("MAP STREAM AND VISUAL QUALITY: ","PASS" if failures.is_empty() else "FAIL")
 	quit(0 if failures.is_empty() else 1)

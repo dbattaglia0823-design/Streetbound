@@ -1,5 +1,5 @@
 extends SceneTree
-## Actual Morrow Coast render-path comparison. Use a graphical GL runner.
+## Actual Testing Map render-path comparison. Use a graphical GL runner.
 ## Same camera, map data and frozen simulation for both visual modes.
 const Art = preload("res://scripts/world/coast_art.gd")
 const FX = preload("res://scripts/visual/toolkit_particle_art.gd")

@@ -20,6 +20,21 @@ class PoliceStub extends Node2D:
 		return true
 var failures: Array[String] = []
 
+# Test-only authoring fixture for all game-owned reward tiers, with explicit
+# generic locations. No registration or retired geography is consumed.
+func robbery_board_fixture() -> Array[Dictionary]:
+	var board: Array[Dictionary]=[]
+	var offers: Array[Dictionary]=[]
+	var dropoff_id:="marker-fixture-dropoff"
+	for i in Contracts.ROBBERY_ORDER.size():
+		var tier: String=Contracts.ROBBERY_ORDER[i]
+		var target_id: String="marker-fixture-"+tier
+		board.append({"id":target_id,"type":"robbery_target","name":"Fixture target "+tier,"x":330.0+i*120.0,"y":400.0,"rotation":0.0,"properties":{}})
+		offers.append(Contracts.make_robbery_offer(tier,target_id,dropoff_id))
+	board.append({"id":dropoff_id,"type":"contract_dropoff","name":"Fixture delivery","x":900.0,"y":900.0,"rotation":0.0,"properties":{}})
+	board.append({"id":"marker-fixture-contact","type":"contract_contact","name":"Fixture contact","x":50.0,"y":50.0,"rotation":0.0,"properties":{"contact_style":"street","radius_m":16.0,"offers":offers}})
+	return board
+
 func _initialize() -> void:
 	call_deferred("run")
 
@@ -141,29 +156,29 @@ func run() -> void:
 
 	# Stock phase-one robbery progression uses game-owned presets and actual
 	# marker validation, not arbitrary increased map reward bounds.
-	var board: Array[Dictionary] = Contracts.morrow_robbery_board()
-	check("stock_robbery_board_links_validate", MarkerRules.valid_links(board,[],[]))
+	var board: Array[Dictionary] = robbery_board_fixture()
+	check("fixture_robbery_board_links_validate", MarkerRules.valid_links(board,[],[]))
 	var board_contact: Dictionary = board.back()
 	var tiers: Array = board_contact.properties.offers
 	check("five_stock_robbery_tiers", tiers.size()==5)
 	var progression := Ownership.new(false)
 	var first_tier: Dictionary = tiers[0]
 	var last_tier: Dictionary = tiers[4]
-	check("starter_robbery_locked_until_racing", progression.record_driving_contract("tier-locked-run-0001","morrow-coast::starter","robbery",first_tier).get("result")=="locked")
+	check("starter_robbery_locked_until_racing", progression.record_driving_contract("tier-locked-run-0001","fixture-world::starter","robbery",first_tier).get("result")=="locked")
 	var race_reward: Dictionary = progression.record_completed_race("rep-race-run-0001",14.0)
 	check("valid_race_earns_reputation", race_reward.get("underground_rep")==5 and progression.underground_reputation==5)
 	check("saved_race_result_announces_promotion",str(race_reward.get("rank_up","")).contains("STREET PROSPECT") and str(progression.underground_career().rank)=="Street Prospect")
 	progression.record_completed_race("rep-race-run-0001",14.0)
 	check("duplicate_race_cannot_earn_more_rep", progression.underground_reputation==5)
-	var actual_tier: Dictionary = progression.record_driving_contract("tier-starter-run-0002","morrow-coast::starter","robbery",first_tier)
+	var actual_tier: Dictionary = progression.record_driving_contract("tier-starter-run-0002","fixture-world::starter","robbery",first_tier)
 	check("starter_robbery_pays_after_unlock", actual_tier.get("cash")==2500 and progression.underground_reputation==13)
-	check("bank_remains_locked", progression.record_driving_contract("tier-bank-run-0003","morrow-coast::bank","robbery",last_tier).get("result")=="locked")
+	check("bank_remains_locked", progression.record_driving_contract("tier-bank-run-0003","fixture-world::bank","robbery",last_tier).get("result")=="locked")
 	progression.underground_reputation=250
-	var bank: Dictionary = progression.record_driving_contract("tier-bank-run-0004","morrow-coast::bank","robbery",last_tier)
+	var bank: Dictionary = progression.record_driving_contract("tier-bank-run-0004","fixture-world::bank","robbery",last_tier)
 	check("bank_pays_fixed_game_owned_reward", bank.get("cash")==175000 and Contracts.configured_wanted("robbery",last_tier)==5)
 	var altered: Dictionary = last_tier.duplicate(true)
 	altered["cash"]=999999
-	check("tier_cannot_override_game_owned_rewards", not Contracts.valid_robbery_profile("robbery",altered) and progression.record_driving_contract("tier-bank-run-0005","morrow-coast::bank","robbery",altered).get("result")=="invalid_reward")
+	check("tier_cannot_override_game_owned_rewards", not Contracts.valid_robbery_profile("robbery",altered) and progression.record_driving_contract("tier-bank-run-0005","fixture-world::bank","robbery",altered).get("result")=="invalid_reward")
 	for i in tiers.size():
 		var offer: Dictionary = tiers[i]
 		check("robbery_tier_heat_%d" % i, Contracts.configured_wanted("robbery",offer)==i+1)
@@ -183,7 +198,7 @@ func run() -> void:
 	check("risk_checkpoints_require_real_progress", Contracts.completed_lower_risk(maximum,7.9)=="" and Contracts.completed_lower_risk(maximum,8.0)=="quick" and Contracts.completed_lower_risk(maximum,12.0)=="standard" and Contracts.completed_lower_risk(quick,100.0)=="")
 	var risk_rejected: Dictionary = maximum.duplicate(true)
 	risk_rejected["cash"]=999999
-	check("risk_cannot_override_payout", progression.record_driving_contract("risk-forged-run-0001","morrow-coast::jewelry","robbery",risk_rejected).get("result")=="invalid_reward")
+	check("risk_cannot_override_payout", progression.record_driving_contract("risk-forged-run-0001","fixture-world::jewelry","robbery",risk_rejected).get("result")=="invalid_reward")
 
 	# A visible roadside person has multiple individually configured jobs.
 	var robbery_offer: Dictionary = {"id":"job_1","title":"Harbor Bank Pickup",

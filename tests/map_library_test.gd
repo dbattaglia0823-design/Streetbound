@@ -9,11 +9,11 @@ func run() -> void:
 	var folder="res://.runtime/map-library-test-%d"%Time.get_ticks_usec()
 	OS.set_environment("STREETBOUND_MAP_LIBRARY",folder)
 	OS.set_environment("STREETBOUND_EDITOR_RECOVERY_PATH",folder+"/draft.json")
-	var map_hash:=FileAccess.get_sha256("res://worlds/morrow-coast.world.json")
+	var map_hash:=FileAccess.get_sha256("res://worlds/published/world-8cc1cb9d88a1457b9b53.world.json")
 	var scene=load("res://scenes/world_editor.tscn").instantiate();root.add_child(scene)
 	for i in 6:await process_frame
 	var e=scene.native_world_editor;var original=e.authoring;var switcher=e.map_switcher
-	check("publish_controls_exist_and_morrow_default_is_safe",
+	check("publish_controls_exist_and_active_default_is_safe",
 		is_instance_valid(switcher.publish_button) and
 		switcher.publish_button.disabled and switcher.restore_button.disabled and
 		is_instance_valid(switcher.publication_status))
@@ -53,7 +53,7 @@ func run() -> void:
 	check("terrain_overhang_still_rejects_extreme_coordinates",not e.authoring.resize_region(lake,1000,1000))
 	check("terrain_overhang_does_not_allow_outside_markers",e.authoring.add_marker(Vector2(-10,50),"custom").is_empty())
 	e._refresh_authoring()
-	check("new_terrain_has_no_morrow_relief_texture",switcher.terrain.land_material.get_shader_parameter("relief").get_image().get_pixel(0,0).a==0)
+	check("new_terrain_has_no_legacy_relief_texture",switcher.terrain.land_material.get_shader_parameter("relief").get_image().get_pixel(0,0).a==0)
 	var depth_field: Dictionary=switcher.terrain.shore_field(lake_points.map(func(p):return {"x":p.x,"y":p.y}),[])
 	var distance: Image=depth_field.texture.get_image()
 	check("water_depth_is_continuous_and_shallow_near_shore",distance.get_pixel(0,0).r==0 and distance.get_pixel(distance.get_width()/2,distance.get_height()/2).r>distance.get_pixel(4,4).r)
@@ -99,9 +99,9 @@ func run() -> void:
 	check("saved_custom_terrain_can_be_deleted",e.authoring.delete_entity(lake))
 	e._undo();check("terrain_deletion_supports_undo",e.authoring.doc.regions.size()==2)
 	switcher.select(e,0)
-	check("morrow_coast_returns_without_modification",not switcher.custom and e.authoring==original and not e.world.data.roads.is_empty() and FileAccess.get_sha256("res://worlds/morrow-coast.world.json")==map_hash)
+	check("active_world_returns_without_modification",not switcher.custom and e.authoring==original and not e.world.data.roads.is_empty() and FileAccess.get_sha256("res://worlds/published/world-8cc1cb9d88a1457b9b53.world.json")==map_hash)
 	check("publish_disables_when_no_custom_map_is_selected",switcher.publish_button.disabled)
-	check("morrow_delete_disabled",switcher.delete_button.disabled)
+	check("active_delete_disabled",switcher.delete_button.disabled)
 	check("protected_and_traversal_rejected",not Library.trash_map(first,first,FileAccess.get_sha256(Library.folder().path_join(first))).ok and not Library.trash_map("../escape.world.json","","invalid").ok)
 	check("stale_delete_rejected",not Library.trash_map(first,"","stale").ok and not Library.load_map(first).is_empty())
 	for i in switcher.selector.item_count:
@@ -114,7 +114,7 @@ func run() -> void:
 	switcher._change_weather(e,3)
 	switcher._show_delete(e)
 	switcher._delete_current(e);switcher.delete_dialog.hide()
-	check("delete_returns_to_morrow_and_refreshes_list",not switcher.custom and switcher.selector.item_count==2 and Library.list_maps().size()==1 and Library.load_map(first).is_empty())
+	check("delete_returns_to_active_world_and_refreshes_list",not switcher.custom and switcher.selector.item_count==2 and Library.list_maps().size()==1 and Library.load_map(first).is_empty())
 	var trash:=DirAccess.open(Library.folder().path_join("deleted-maps"))
 	var recovered: Dictionary={}
 	if trash!=null:
@@ -122,7 +122,7 @@ func run() -> void:
 			var parsed: Variant=JSON.parse_string(FileAccess.get_file_as_string(Library.folder().path_join("deleted-maps").path_join(name).path_join(first)))
 			if parsed is Dictionary:recovered=parsed
 	check("deleted_map_preserves_latest_edits",recovered.get("name","")=="Lake district" and is_equal_approx(float(recovered.get("rain_intensity",0)),1.0))
-	check("delete_leaves_other_map_and_stock_world",Library.list_maps().size()==1 and FileAccess.get_sha256("res://worlds/morrow-coast.world.json")==map_hash)
+	check("delete_leaves_other_map_and_stock_world",Library.list_maps().size()==1 and FileAccess.get_sha256("res://worlds/published/world-8cc1cb9d88a1457b9b53.world.json")==map_hash)
 	for i in 5:await process_frame
 	check("new_header_does_not_overlap_toolbar",e.root_ui.get_node("BuilderHeader").get_rect().end.y<=e.root_ui.get_node("BuilderTools").position.y)
 	e._discard_draft();scene.queue_free();await process_frame;await process_frame

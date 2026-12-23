@@ -4,7 +4,7 @@ config_version=5
 config/name="Streetbound | Driving Lab"
 run/main_scene="res://scenes/title_menu.tscn"
 config/features=PackedStringArray("4.3", "GL Compatibility")
-config/description="Explore Morrow Coast, a streamed coastal driving world with a preserved driving lab."
+config/description="Explore Streetbound, a streamed driving world with races, contracts and a native map builder."
 
 [display]
 window/size/viewport_width=1440

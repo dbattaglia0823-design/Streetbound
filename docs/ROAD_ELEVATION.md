@@ -17,8 +17,8 @@ adjacent layers, with at least 50 m of road length per 6 m of rise.
 3. Use the browser **Road elevation** filter to select stacked roads. Blue
    strokes mark raised roads. Purple strokes mark tunnels. Dashed strokes
    indicate ramps.
-4. Use the existing Test Drive or explicit Morrow Coast rebake workflow. The
-   playable Morrow Coast source and baked archive are kept as supplied.
+4. Use the existing Test Drive or explicit map publication workflow. The
+   playable authored source and baked archive are kept as supplied.
 
 The existing World Forge format stores only the optional road
 `elevation` profile with integer `start_layer` and `end_layer`.

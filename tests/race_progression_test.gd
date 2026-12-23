@@ -1,6 +1,6 @@
 extends SceneTree
 ## Race-only player/car XP, persistence, purchase locks, rarity thresholds,
-## and the physical Ashford 1/4-mile finish trigger.
+## and the physical authored point-to-point finish trigger.
 const Progress = preload("res://scripts/vehicle/race_progression.gd")
 const Ownership = preload("res://scripts/vehicle/vehicle_ownership.gd")
 const Catalog = preload("res://scripts/vehicle/player_vehicle_catalog.gd")
@@ -85,9 +85,9 @@ func run() -> void:
 	await physics_frame
 	var vehicle: VehicleController2D = main.vehicle
 	vehicle.set_physics_process(false)
-	var race: Node2D = main.drag_race
+	var race: Node2D = main.extra_races[0] if not main.extra_races.is_empty() else null
 	var pause_dash: Control = main.pause_menu.dashboard
-	check("playable_ashford_race_and_pause_progression_exist",race!=null and race.available and pause_dash!=null)
+	check("playable_authored_race_and_pause_progression_exist",race!=null and race.available and pause_dash!=null)
 	check("progression_removed_from_free_roam",main.progression_hud==null and main.get_node_or_null("DrivingHUD")!=null)
 
 	if race == null or not race.available:
@@ -98,13 +98,13 @@ func run() -> void:
 	pause_dash.economy = neutral
 	neutral.changed.connect(pause_dash._refresh_profile)
 	neutral.changed.connect(pause_dash._refresh_car)
-	check("racing_cannot_start_from_laurel_garage",not race.can_stage())
+	check("racing_cannot_start_from_spawn",not race.can_stage())
 	var start: Vector2 = race.start_m * PPM
 	vehicle.global_position = start
-	vehicle.rotation = race.direction.angle() + PI/2.0
-	vehicle.linear_velocity = race.direction * 7.0
+	vehicle.rotation = race.heading.angle() + PI/2.0
+	vehicle.linear_velocity = race.heading * 7.0
 	check("drag_race_rejects_above_15_mph",not race.can_stage())
-	vehicle.linear_velocity = race.direction * 6.7056
+	vehicle.linear_velocity = race.heading * 6.7056
 	vehicle.velocity = vehicle.linear_velocity * PPM
 	check("drag_race_accepts_exactly_15_mph",race.can_stage())
 	check("race_countdown_starts_only_once",race.start_race() and \
@@ -113,17 +113,19 @@ func run() -> void:
 		vehicle.linear_velocity.is_zero_approx() and vehicle.velocity.is_zero_approx())
 	check("cannot_earn_during_countdown",
 		neutral.player_xp == 0 and neutral.active_car_level() == 1)
+	for rival in race.rivals:rival.set_physics_process(false)
+	for driver in race.rival_drivers:driver.set_physics_process(false)
 	race._physics_process(3.05)
 	check("race_transitions_to_live_run",race.state == "running")
 	var elapsed_step := 0.025
-	var forward: Vector2 = race.direction
-	for i in range(405):
+	var forward: Vector2 = race.heading
+	for i in range(ceili(race.start_m.distance_to(race.finish_m))+5):
 		vehicle.global_position = start + forward * (float(i+1) * PPM)
 		vehicle.linear_velocity = forward * 40.0
 		race._physics_process(elapsed_step)
 		if race.state != "running":
 			break
-	check("quarter_mile_finish_is_valid_and_recorded",
+	check("point_to_point_finish_is_valid_and_recorded",
 		race.state == "results",race.state)
 	check("race_awards_driver_and_only_active_car_xp",
 		neutral.player_xp > 0 and int(neutral.car_xp.get(
@@ -135,7 +137,7 @@ func run() -> void:
 		pause_dash.driver_level.text == "DRIVER LV %d" % neutral.player_level() and \
 		pause_dash.car_level.text == "CAR LV %d" % neutral.active_car_level())
 	var earned_xp := neutral.player_xp
-	race._complete()
+	race._award_finish()
 	check("finish_payout_is_not_repeatable",
 		neutral.player_xp == earned_xp)
 	var other_id := "dodge-neon"
@@ -152,14 +154,20 @@ func run() -> void:
 	# longitudinal road progress. This must never credit either XP track.
 	race.state = "idle"
 	vehicle.global_position = start
-	vehicle.rotation = race.direction.angle()+PI/2.0
+	vehicle.rotation = race.heading.angle()+PI/2.0
 	vehicle.linear_velocity = Vector2.ZERO
+	check("completed_one_time_event_stays_locked",not race.can_stage() and race._lock_reason()=="EVENT COMPLETED")
+	# Independent repeatable test-only event on the same real route.
+	race.definition=race.definition.duplicate(true)
+	race.definition.id="race-teleport-fixture"
+	race.definition.repeatable=true
 	check("second_race_can_be_staged",race.start_race())
 	race._physics_process(3.05)
-	vehicle.global_position = start + forward * (100.0*PPM)
+	vehicle.global_position = race.finish_m * PPM
 	vehicle.linear_velocity = forward * 40.0
 	race._physics_process(0.025)
-	check("race_teleport_is_rejected",race.state == "aborted")
+	check("race_teleport_cannot_credit_finish",race.state=="running" and race.next_checkpoint==1 and not race._gate_armed)
+	race.quit_race()
 	check("aborted_run_awards_zero_xp_to_new_car",
 		int(neutral.car_xp.get(other_id,0)) == 0 and neutral.player_xp == earned_xp)
 	var first_car_xp := int(neutral.car_xp.get(Ownership.STARTER_ID,0))

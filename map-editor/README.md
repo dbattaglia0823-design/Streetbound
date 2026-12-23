@@ -19,28 +19,7 @@ Zooming out retains the entire map's real terrain, roads and scenery in a
 cached 4096-pixel overview. Close views switch to collision-free detail tiles
 only after all requested tiles are ready. The tile budget never blanks the map.
 
-**Dealership areas and vehicle inventory (native Morrow Coast editor):** In the
-left Tool Settings panel, select **Dealership areas & stock**. Choose one of
-the ten existing dealerships or **Place new dealership**, then **Move selected
-on map** to click its new location. Place the building center on clear land
-at least 35 metres from a road, leaving room for the drive-in lot and paved
-entrance. The map overlays the editable forecourt; the selected shop and
-parking/browse bay are highlighted. Edit the dealership name, tier, artwork,
-center coordinates, lot width and lot depth in the manager. Default shops
-keep their existing automatic roadside placement until you explicitly move
-them; changes to inventory alone never relocate them. The currently supported
-playable deployment is Morrow Coast.
-
-Inventory can use **Automatic** (every car whose catalog `dealership_id`
-matches this shop, including newly added models) or **Custom** (Ctrl-click
-the vehicle catalog list to select vehicle IDs). The selector loads the
-latest `data/player_vehicle_catalog.json`; no copied car prices or stats
-are stored. In the running game, both shop listings and purchase validation
-use the same resolved catalog, and the outlined forecourt remains the actual
-drivable pavement / slow-speed interaction area. **Save to Game**, then
-**Reload World** to use the changed dealerships. Authoring overrides are
-saved with the World Forge source and included in baked Morrow Coast export
-data; Undo/Redo/Discard protect them like other map edits.
+**Dealership areas and vehicle inventory:** Place a dealership marker and compatible project scenery. Configure interaction bounds and catalog IDs in the native editor. Test Drive verifies the resulting real interaction region before publication.
 
 **Road elevation:** Select a road and apply its start and end layers in the
 inspector (browser) or Road Designer (native). Layers are spaced 6 m apart.
@@ -151,7 +130,7 @@ or rebake is required to see the updated bridges.
   them by dragging. Grid controls allow individual player/AI start placements
   or auto-arranged formations; switching to Time trial removes all AI starts.
   Edits are undoable. **Save to Game** bakes the race and grid into the playable
-  Morrow Coast archive. Reload/Test Drive to see race starts and markers; drive
+  the published map archive. Reload/Test Drive to see race starts and markers; drive
   into the start circle facing the route and press F. You must cross every
   checkpoint in order. Both formats are practice events without economy
   rewards. Custom maps retain their races in editor documents.
@@ -187,9 +166,9 @@ or rebake is required to see the updated bridges.
   **Reset asset size** restores all size multipliers to one in a single undo
   step, preserving artwork, position and rotation.
 
-New custom maps start empty. Morrow Coast's separate dealership and forecourt
-display layer stays with Morrow Coast, including when the Scenery layer is
-toggled. Custom-map data is isolated from the cached Morrow road/bridge
+New custom maps start empty. the published map's separate dealership and forecourt
+display layer stays with the published map, including when the Scenery layer is
+toggled. Custom-map data is isolated from the cached published road/bridge
 canvases; switching maps does not rewrite the playable archive.
 
   **Escape** cancels an unfinished shape or drag. **Delete** removes a selected
@@ -202,21 +181,21 @@ The native header also includes a saved-map dropdown and **New map**. The dialog
 asks for a name, width/height (600–24,000 m), and base terrain. Custom maps are
 saved independently in Godot's `user://streetbound-maps/` folder; Ctrl+S saves
 the selected custom map, and switching away saves its edits. Recovery journals
-keep unsaved custom-map drafts separate from Morrow Coast. New maps have full
+keep unsaved custom-map drafts separate from the published map. New maps have full
 terrain coverage, support terrain polygons right to the edge, and draw land
 over water in authored order. Water uses a cached shoreline distance field for
 shallow/deep coloration, island shorelines, animated ripples and subtle foam.
 Custom maps support **Test Drive (F6)** directly from the native map builder.
 The editor saves the selected custom map, compiles its real production-style
 road/junction geometry into a temporary `user://` streamed archive, then
-launches the **same main game scene** used by Morrow Coast. This includes
+launches the **same main game scene** used by the published map. This includes
 curved intersections, lane markings, stop/yield controls, active traffic,
 streamed world collision, driving HUD, minimap/atlas, vehicle selection,
 audio, effects, settings, and mapped races/eligible dealerships. Only
-Morrow-specific races and default showroom locations are omitted when no
+Legacy stock races and default showroom locations are omitted when no
 matching content exists on the custom map. Python 3 is needed locally for
 the same junction baker used by the regular world build. No source world
-or playable Morrow Coast archive is overwritten; the playtest uses a separate
+or playable the published map archive is overwritten; the playtest uses a separate
 in-memory economy, so it does not update career balances, XP or ownership.
 Use **Return to Map Editor** or **F6** to return to the same authored map
 and camera view. **Esc** now opens the full normal pause/settings menu.
@@ -243,60 +222,21 @@ rotation buttons, with radial guide lines while drawing. The Arrange menu
 aligns or evenly distributes ordinary scenery centres, excluding path assets
 and roads. **Prefabs** saves named clipboard groups in a local persistent
 library for reuse after restarting. Custom maps support up to 360 authored
-roads and 8,000 authored scenery objects; legacy Morrow limits stay unchanged.
+roads and 8,000 authored scenery objects; schema limits are validated.
 Road visibility changes redraw affected loaded tiles rather than every tile.
 Custom Test Drive can reuse a fingerprinted local geometry cache on scenery-only
 changes and revalidates all scenery and jump corridors; road, terrain, event
-or compiler changes trigger a full bake. Publishing and Morrow Coast Apply
+or compiler changes trigger a full bake. Publishing and the published map Apply
 retain the authoritative full production rebuild. Capacity and cache-equivalence
 regression tests are included; hardware performance remains to be measured.
 
 ## Publish a custom map as the real game world
 
-The **Game World / Publish** section in the standalone Map Builder is
-separate from both **Save to Game (Ctrl+S)** and **Test Drive (F6)**.
+Testing Map is the current published PLAY world. Select a saved custom map in the native editor, place exactly one Player Spawn marker, and click **Build Game World...** to validate and publish. Playtest with F6 first; it never alters career saves or active publication.
 
-1. Create or select your custom map in the saved-map selector. Build roads,
-   scenery, events and interactions. Place **exactly one Player Spawn marker on a
-   drivable road**. Test it using F6 first.
-2. Click **Build Game World...** in the tool sidebar and confirm. The editor
-   saves the current map, validates its geometry and event/marker links, checks
-   that the player spawn sits on the road, verifies referenced in-project
-   artwork, and runs the production junction/streaming-world compiler.
-3. The publisher writes a versioned, **immutable compiled archive** and an
-   editable source snapshot into `worlds/published/`. Only after those files
-   exist does it switch `worlds/active-world.json` to the newly built map.
-   Previous selections are backed up under
-   `user://streetbound-maps/publish-backups/`.
-4. Return to the title screen and select **PLAY**. The published map is now the
-   normal game world with live traffic, your race progression, garages,
-   dealerships, waypoints, fast travel, actual vehicle physics and **persistent**
-   career rewards. Custom Test Drive still runs in an isolated save sandbox.
-   Default Morrow Coast races and fixed facilities are not spawned off-map.
-5. Click **Open Published Source...** to reimport the editable, checked-in
-   source into the map selector on another development machine. This does not
-   overwrite a different local draft with the same filename.
-6. Click **Restore Morrow Coast...** to switch PLAY back without erasing the
-   published archives or your saved custom map.
+The compiler validates event/marker links and project asset dependencies, writes immutable source and archive files under `worlds/published/`, and replaces `worlds/active-world.json` last. Previous selections and local recovery backups remain intact. **Open Published Source...** imports the selected snapshot without overwriting a different local draft. No retired map is offered as a restore option.
 
-The publish command requires Python 3 (Windows: Python launcher `py -3`).
-It writes into the **local development project**, not into an installed game's
-read-only executable. **Commit `worlds/active-world.json` and the referenced
-`worlds/published/*.world.json` files to Git before exporting/releasing** so the
-published world is included in the shipped build. Referenced custom scenery
-artwork must already live under `assets/` and must also be committed. Map
-source snapshots are packaged alongside the compiled world, but player saves,
-temporary Test Drive archives and Morrow Coast's original world data are never
-overwritten. Failure to validate/build leaves the active game-world selection
-unchanged; the game itself falls back to the original world if an active
-published archive is unreadable or fails its runtime audit.
-
-For scripted builds, the same operation is available from the repository root:
-
-```sh
-python tools/publish_custom_world.py --project . --source /path/to/saved-map.world.json --backup-dir /path/to/backups
-python tools/publish_custom_world.py --project . --restore --backup-dir /path/to/backups
-```
+For scripted builds, use `python tools/publish_custom_world.py --project . --source /path/to/saved-map.world.json --backup-dir /path/to/backups`. Commit the selected manifest and referenced source/archive before exporting the game.
 
 The standalone editor reloads the rebuilt world automatically and retains the
 camera position. In the free-roam editor, use **Reload World** after saving.
@@ -314,7 +254,7 @@ dark and neutral: there are no signal phases, timers, or new AI traffic rules.
 Committed unsaved changes in the standalone editor have a local recovery copy,
 restored only against the same source and world revision. **Discard** clears
 the draft and recovery copy. Keep the editor open while saving. **Test Drive**
-opens Morrow Coast after saving or discarding its standalone edits, or saves
+opens the published map after saving or discarding its standalone edits, or saves
 and opens the selected custom map in isolated drive mode.
 
 ## Career events and gameplay markers
@@ -349,60 +289,15 @@ markers to their IDs. Rename names freely, but keep the underlying IDs
 stable once the game ships because save progression is keyed to them.
 Test Drive runs the complete gameplay path but never updates career saves.
 Custom maps still require the separate production-world publishing workflow
-before they can replace Morrow Coast as the shipped default.
+before they can replace the published map as the shipped default.
 
 ## Browser editor
 
-On Windows 11, open your local Streetbound checkout and double-click
-**map-editor/Start Map Editor.cmd**. This now starts the local-only Python 3
-project server at http://127.0.0.1:8765/ and opens the browser. It requires
-the same Python 3 installation used by the production Morrow Coast rebaker;
-no Node or additional Python packages are needed.
+Launch **Start Map Editor.cmd** to start the local Python project service at http://127.0.0.1:8765/. The browser imports the active published manifest, checks SHA-256 identity for the source and archive, then edits the exact authored snapshot while using baked geometry for its preview. No retired starter maps are registered.
 
-The editor **automatically imports the current**
-`worlds/morrow-coast.world.json` on startup. It previews the actual baked
-road layout, biome regions, named destinations, parked traffic, existing
-buildings, scenery and foliage. The imagery comes from the **real game-folder
-scenery atlas and traffic-vehicle PNGs** rather than placeholder symbols.
+**Open Game Map** reloads the selected published map. **Save to Game** explicitly publishes changes through the token-authenticated service and rejects stale revisions. Content-addressed source/archive revisions remain immutable, and the active pointer changes last. Failed validation leaves the previous selection intact. Restart Streetbound to load the new revision in gameplay.
 
-With **Select** active, click or drag a visible ordinary building, tree or rock
-in the baked game map. The first click makes the object editable automatically
-and it can be dragged immediately; scenery takes priority over underlying
-roads and terrain. The **Edit existing game scenery** button and Ctrl-click
-remain available as alternatives. Move, rotate, resize, change its
-compatible game atlas artwork, or use **Hide original from game**. The next
-world rebuild replaces/hides the original instead of creating an overlapping
-duplicate. Important game structures such as Laurel Motor House's active
-garage are protected from this conversion.
-
-Click **Apply to Game** after editing. The local server validates the document,
-writes its authoring source to
-`map-editor/maps/morrow-coast.edits.world.json`, runs the actual
-`tools/build_morrow_coast.py` generation, then updates the playable
-`worlds/morrow-coast.world.json` and overview. **No manual export, moving
-files, or separate rebuild step is required.** A failed validation restores
-the previous authoring, playable map, and overview together. External file
-changes are detected before applying, to prevent overwriting a newer map.
-
-Restart Streetbound after Apply to Game: a game that was already launched
-keeps its old world in memory. Review the changes, then commit the edited
-authoring JSON and generated `worlds/` files to Git as normal.
-
-The browser still cannot write a checkout opened remotely from GitHub Pages.
-If Python 3 is absent or you use a regular static server, Morrow Coast import
-is read-only; **Export Morrow edits** remains a fallback, followed by running
-`tools/Rebuild Morrow Coast.cmd` yourself. To use a different port:
-`python tools/map_editor_server.py --port 8766`.
-
-The project server binds **only to 127.0.0.1**, serves a restricted asset
-allowlist, requires a same-origin private session token for writes, and
-accepts changes only to the single Morrow Coast map. Keep its terminal open
-during editing; press Ctrl+C to stop.
-
-The canvas uses the same game sprite atlas and real baked object positions,
-but Godot's shaders, dynamic shadows and animated vehicles are not reproduced
-pixel-for-pixel inside the browser. Run the game to confirm final lighting,
-collision behavior, traffic navigation and framerate.
+Static mode is read-only for the project: **Export JSON** saves an editable copy for later native import. A blank custom map can also be created. The local server binds loopback only, accepts same-origin writes, and serves only a restricted set of project files. The browser preview does not reproduce Godot physics, lighting, or vehicle simulation; confirm them with native Test Drive.
 
 ## Editing
 
@@ -452,39 +347,11 @@ traversable centerlines rather than the author's unbroken control spline.
 
 ## Increasing the existing map size
 
-Open **Game Map** in the editor and use **Expand Game Map** under World
-details. Enter a larger Width to extend the **east (+X) edge** and/or a
-larger Height to extend the **south (+Y) edge**, then click **Expand map**.
-The editor refreshes the overview and keeps this change in Undo/Redo until
-you choose **Apply to Game**. This action writes the updated source and
-rebakes the playable world as usual.
-
-Morrow Coast starts at **6,400 × 4,800 metres**. Expansion is supported
-up to **9,600 × 7,200 metres**, in steps of 100 metres in the UI. It is
-**growth only**: the west/north origin always stays (0,0), no existing
-objects are repositioned, and no roads, building dimensions, region IDs,
-garage positions or road samples are scaled. The old map remains fully
-playable. New room to the east is ocean/coast; new room south is natural
-land with sparse, deterministic vegetation and a continuous shoreline.
-Build new roads and districts there using the existing Map Builder tools.
-The existing world is not automatically stretched or tiled into the new
-area.
-
-The first 6,400 × 4,800 metres are generated using the exact original
-source coastline, procedural RNG sequence, props, buildings, and road
-layout. Added scenery uses an independent coordinate-seeded generator
-and never consumes the original random sequence. Future expansions
-reproduce the same trees in previously added areas.
-
-The project server rejects shrinking, oversized bounds or overwriting a
-newer map revision; failed rebakes restore the playable world and
-authoring file. Commit both the edited source and rebuilt world files to
-Git, restart Streetbound, and check the new area in the actual game.
-Large maps use more storage, streaming chunks, and rendering resources.
+Open **Game Map**, choose **Expand Game Map**, and increase the east and/or south edge. The editor retains every existing coordinate and ID, never scales geometry, and supports growth up to 24,000 × 24,000 metres. Undo/Redo remains available until explicit publication. Newly added room uses the map's base terrain; author new roads and scenery normally.
 
 ## Production-world editing notes
 
-Morrow Coast has more baked objects than authorable control points. The
+the published map has more baked objects than authorable control points. The
 editor keeps full production scenery in spatial preview buckets, rather
 than duplicating thousands of generated trees in the editable source overlay.
 The **Map assets** panel counts the actual baked game objects even when
@@ -512,7 +379,7 @@ The inspector's game-art picker lists compatible **actual game-folder assets**
 (houses, shops, garages, trees, palms, pines and rocks). Its references are
 saved as game asset identifiers and resolve to the atlas at runtime.
 Custom imported PNG/WebP files are still supported for standalone test maps;
-unapproved external images cannot be installed in Morrow Coast through the
+unapproved external images cannot be installed in the published map through the
 editor because the production game must ship them in its own assets folder.
 
 Safety: selected source props cannot be reassigned to gameplay landmark
@@ -613,7 +480,7 @@ must replace or delete those placements before rebaking. Generic legacy region
 metadata support remains for compatibility.
 
 **Regression checks:** Run `node --test map-editor/tests/*.test.mjs` for editor
-checks. Run `python tests/morrow_rebuild_stability_test.py` for two real production
+checks. Run the published-map baking tests for real production
 bakes in an isolated temporary copy. It verifies stable roads, widths, scenery,
 coastal edits and custom checkpoints without modifying the playable map.
 

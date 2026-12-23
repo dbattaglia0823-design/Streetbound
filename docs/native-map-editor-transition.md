@@ -3,7 +3,7 @@
 ## Native editing in Godot (developer builds)
 
 Launch Streetbound from its local Godot project in debug/development mode, drive
-in Morrow Coast, and press **F6**. The game pauses while you edit. **F6 / Test
+in the active game world, and press **F6**. The game pauses while you edit. **F6 / Test
 Drive** restores your original vehicle and camera. The native editor is not
 installed in release builds, cannot be opened while split-screen is active,
 and does not create a second game world.
@@ -19,7 +19,7 @@ and orange intersection turn connectors come from the same
 - **Road Anchor:** Click an authored road control point and drag it. A connected
   endpoint on another compatible road moves with it, in the same undo step.
   Existing source road IDs are preserved. Grid snapping is 1 metre by default;
-  use **GRID 1m** to toggle it. Dangerous 350m moves, out-of-bounds coordinates
+  use **GRID 1m** to toggle it. Out-of-bounds coordinates
   and zero-length resulting road segments are rejected.
 - **Move Asset:** Move a source-authored scenery object.
 - **Adopt Prop:** First use Inspect to select a real existing building, tree,
@@ -46,59 +46,24 @@ separate intersection or traffic solver.
 
 ## Safe Apply to Game
 
-The native editor uses the **same authoritative local backend** as the browser
-Map Builder: `tools/map_editor_server.py`. It writes only the World Forge v2
-authoring source, invokes `tools/build_morrow_coast.py`, and verifies the
-rebuilt, versioned `streetbound.streamed-world` output.
+The editor and browser use the shared authored-world compiler and the active
+publication. The backend is local-only; its authenticated revision check
+requires the exact loaded world SHA and immutable source snapshot. Saving
+an edited active world creates a new compiled immutable archive and source,
+then replaces the active pointer last. A rejected build or stale editor
+leaves the prior pointer and archives intact.
 
-1. Have **Python 3** installed on the development PC. Select **START BACKEND**
-   in F6 to launch the local-only service *without opening a browser*. If
-   Python is not on PATH, use `map-editor/Start Native Map Backend.cmd` in the
-   repository checkout and leave its terminal open.
-2. Edit the map and select **APPLY TO GAME**. The native client checks the
-   locally loaded baked world SHA, the local server's world SHA and the exact
-   authored source snapshot before sending the edit using the local token.
-3. The backend validates the revision and source, rebuilds road geometry,
-   intersections, traffic inputs, collisions and spatial indices, and either
-   commits all three files or **restores the source, world and overview** on
-   failure. Changes by another editor/rebuilder cause a conflict rather than
-   an overwrite.
-4. On success select **RELOAD WORLD**. This reloads the real Godot game scene
-   and reopens the editor at the same camera location, with freshly rebuilt
-   junctions, pavement, traffic and assets. The car is re-created for this
-   explicit reload; Test Drive without reloading preserves the original car.
-
-The affected versioned files are
-`map-editor/maps/morrow-coast.edits.world.json`,
-`worlds/morrow-coast.world.json`, and
-`worlds/morrow-coast-overview.svg`. Commit those generated changes to Git
-after verifying them. **Never paste the authoring file over the baked world.**
-
-Source edits during Apply are locked. If the backend is unavailable or the
-loaded source and backend source disagree, no files are modified. Restart
-Godot to import the latest source before trying again.
-
-The browser Map Builder remains functional and may still be used, but don't
-edit the same document in both clients simultaneously.
-
-## Current limitations and remaining transition
-
-This is a genuine editing-and-rebuild milestone, **not yet feature parity with
-the entire browser editor**. Source road anchor movement, source-authored
-scenery, and identity-safe adoption of ordinary existing game scenery are
-supported. Adding new road branches and junction design, region painting,
-full asset browsing and complex multi-object operations still require the
-browser editor. These should be
-migrated after validation of the source-identity and rollback workflow. The
-Python builder stays authoritative; only the UI is being replaced.
+Use Python 3 and `tools/map_editor_server.py`. Select Reload World after a
+successful live save to see the new streamed geometry. Other maps can be
+saved locally and tested via F6 without changing PLAY. See
+[publication and catalog](PUBLISHED_MAPS.md).
 
 ## Verification
 
 - `node --test map-editor/tests/*.test.mjs` — browser geometry and source
   editor regressions.
 - `python tests/native_map_bridge_contract_test.py` — native-to-local backend
-  status/token/revision authorization; stale apply; failed rebuild rollback of
-  source, playable map and overview; successful apply.
+  status/token/revision authorization; stale apply; failed publication leaves the active pointer and source/archive unchanged; successful apply.
 - Godot `tests/native_world_editor_test.gd` — real map/traffic inspection,
   editor cameras, streaming and Test Drive restoration.
 - Godot `tests/native_map_authoring_test.gd` — real source anchors,

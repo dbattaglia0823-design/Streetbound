@@ -21,7 +21,7 @@ func run() -> void:
 	for i in 6:await process_frame
 	var e=scene.native_world_editor;var count: int=e.authoring.doc.props.size()
 	e._choose_tool("draw_sidewalk")
-	e.draft_points.assign([Vector2(3000,3000),Vector2(3300,3000),Vector2(3300,3300)])
+	e.draft_points.assign([Vector2(900,900),Vector2(1200,900),Vector2(1200,1100)])
 	e._update_context_panels()
 	check("sidewalk_finish_available_with_road_style_points",not e.finish_button.disabled)
 	e._finish_shape()

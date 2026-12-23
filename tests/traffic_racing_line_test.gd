@@ -61,37 +61,38 @@ func _run() -> void:
 	player.set_physics_process(false)
 	var traffic: Node = world.get_node("AmbientTraffic")
 	var network: RefCounted = traffic.get("network") as RefCounted
-	var sprint: Node = main.street_race
-	check("street_event_instantiated", sprint != null and sprint.get_script() ==
-		load("res://scripts/world/larkspur_street_sprint.gd"))
-	check("street_race_constructed_from_connected_traffic_edges",
-		sprint != null and sprint.available and sprint.edge_ids.size() > 4)
-	if sprint == null or not sprint.available:
-		print("TRAFFIC-AWARE RACING LINE: FAIL")
-		quit(1)
-		return
-	var legal := true
-	var edges: Array = network.get("edges")
-	for i in range(1, sprint.edge_ids.size()):
-		var from: Dictionary = edges[sprint.edge_ids[i - 1]]
-		legal = legal and (from.get("next", []) as Array).has(sprint.edge_ids[i])
-	check("street_sprint_only_uses_legal_forward_traffic_graph_links", legal)
-	var street_points: PackedVector2Array = sprint.navigation.get("points_m")
-	var paved := true
-	var mismatches := 0
-	for i in range(0, street_points.size(), 8):
-		var surface: Dictionary = world.surface_at(street_points[i] * 20.0)
-		if str(surface.get("name","")) != "ASPHALT":
-			if mismatches < 10:
-				print("ROUTE PAVEMENT DIAGNOSTIC: station_idx=",i,
-					" world_m=",street_points[i]," surface=",surface.get("name",""),
-					" road=",world.nearest_road_at(street_points[i]*20.0,30.0).get("road_id","none"))
-			mismatches += 1
-			paved = false
-	print("ROUTE PAVEMENT MISSES: ",mismatches)
-	check("street_line_stays_on_authored_asphalt", paved)
+	var sprint: Node=main.extra_races[0] if not main.extra_races.is_empty() else null
+	check("authored_event_instantiated",sprint!=null and sprint.available)
+	if sprint==null:quit(1);return
+	# Discover a legal multi-edge asphalt corridor on the current road
+	# graph. This exercises the actual traffic racing-line builder
+	# independently of the previously fixed-location street event.
+	var edges: Array=network.get("edges")
+	var edge_ids: Array[int]=[]
+	for first in edges:
+		if str(world.data.roads[int(first.road)].surface)!="ASPHALT":continue
+		var candidate: Array[int]=[int(first.id)]
+		for step in 20:
+			var next_id: int=-1
+			for to in edges[candidate[-1]].next:
+				if not candidate.has(int(to)) and str(world.data.roads[int(edges[int(to)].road)].surface)=="ASPHALT":
+					next_id=int(to);break
+			if next_id<0:break
+			candidate.append(next_id)
+		if candidate.size()>edge_ids.size():edge_ids=candidate
+		if edge_ids.size()>=10:break
+	check("current_asphalt_network_has_multi_edge_racing_corridor",edge_ids.size()>4)
+	if edge_ids.size()<=4:quit(1);return
+	var legal:=true
+	for i in range(1,edge_ids.size()):legal=legal and edges[edge_ids[i-1]].next.has(edge_ids[i])
+	check("street_line_only_uses_legal_forward_traffic_graph_links",legal)
+	var street_points: PackedVector2Array=RacingLine.traffic_line(network,world,edge_ids)
+	check("actual_graph_line_generated",street_points.size()>10)
+	var paved:=not street_points.is_empty()
+	for i in range(0,street_points.size(),8):paved=paved and str(world.surface_at(street_points[i]*20).name)=="ASPHALT"
+	check("street_line_stays_on_authored_asphalt",paved)
 	var road_center := PackedVector2Array()
-	for edge_id in sprint.edge_ids:
+	for edge_id in edge_ids:
 		var e: Dictionary = edges[edge_id]
 		var pts: PackedVector2Array = e.points
 		for p in pts:
@@ -104,10 +105,11 @@ func _run() -> void:
 		lane_apex = lane_apex or error > 0.12
 	check("city_apex_never_enters_opposing_lane", lane_safe)
 	check("city_course_uses_racing_line_for_real_turns", lane_apex)
-	var invalid_edges: Array[int] = [sprint.edge_ids[0], sprint.edge_ids[0]]
+	var invalid_edges: Array[int] = [edge_ids[0],edge_ids[0]]
 	check("illegal_traffic_sequence_is_refused",
 		RacingLine.traffic_line(network, world, invalid_edges).is_empty())
-	var circuit: Node = main.circuit_race
+	var circuit: Node=main.extra_races[2]
+	circuit._prepare_guidance()
 	check("existing_circuit_race_remains_available", circuit.available)
 	var circuit_points: PackedVector2Array = circuit.navigation.get("points_m")
 	var circuit_paved := true
@@ -118,9 +120,11 @@ func _run() -> void:
 	var driver := AIDriver.new()
 	root.add_child(driver)
 	driver.set_physics_process(false)
-	driver.setup_navigation(player, sprint.navigation)
+	var nav=preload("res://scripts/world/race_navigation.gd").new()
+	nav.setup(street_points,false)
+	driver.setup_navigation(player,nav)
 	check("racing_AI_can_use_exact_same_waypoints_as_map",
-		driver.navigation == sprint.navigation and
+		driver.navigation == nav and
 		driver.route.size() == street_points.size())
 	# A figure-eight racing route crosses itself at the same world position.
 	# Projection should stay on the car's current route leg, not snap back

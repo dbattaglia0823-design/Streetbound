@@ -20,13 +20,13 @@ func _run() -> void:
 	await physics_frame
 	var car: VehicleController2D = main.vehicle
 	car.set_physics_process(false)
-	var drag: Node2D = main.drag_race
-	var circuit: Node2D = main.circuit_race
+	var drag: Node2D = main.extra_races[0]
+	var circuit: Node2D = main.extra_races[2]
 	check("drag_race_exposes_an_authored_route",drag != null and
 		drag.navigation != null and not bool(drag.navigation.closed))
 	check("circuit_lap_available_and_closed",circuit != null and
 		circuit.available and circuit.navigation != null and
-		bool(circuit.navigation.closed) and float(circuit.navigation.length_m) > 2000.0)
+		bool(circuit.navigation.closed) and float(circuit.navigation.length_m)>100.0)
 	if circuit == null or not circuit.available:
 		print("RACE ROUTE AND BRAKING GUIDE: FAIL")
 		quit(1)
@@ -70,14 +70,14 @@ func _run() -> void:
 	test_route.update_envelope(car)
 	drag.set_physics_process(false)
 	car.global_position = drag.start_m * 20.0
-	car.rotation = drag.direction.angle() + PI / 2.0
+	car.rotation = drag.heading.angle() + PI / 2.0
 	car.linear_velocity = Vector2.ZERO
 	car.velocity = Vector2.ZERO
 	check("drag_staging_still_works",drag.can_stage() and drag.start_race())
 	hud._process(0.0)
 	check("active_drag_race_draws_on_both_maps",mini.race_overlay.enabled and
 		atlas.race_overlay.enabled and mini.race_overlay.navigation == drag.navigation)
-	drag.state = "idle"
+	drag.quit_race()
 	hud._process(0.0)
 	check("route_is_hidden_after_race",not mini.race_overlay.enabled)
 	circuit.set_physics_process(false)
@@ -90,6 +90,7 @@ func _run() -> void:
 	hud._process(0.0)
 	check("circuit_route_replaces_drag_route_on_map",
 		mini.race_overlay.enabled and mini.race_overlay.navigation == circuit.navigation)
+	circuit._physics_process(.01)
 	check("circuit_world_line_tracks_selected_player_car",
 		circuit.world_guidance != null and circuit.world_guidance.player == car)
 	print("RACE ROUTE AND BRAKING GUIDE: ",

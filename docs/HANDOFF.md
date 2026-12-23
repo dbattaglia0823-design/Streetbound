@@ -12,7 +12,7 @@ Five revised Audi and Subaru sources passed rig checks. Their production texture
 
 [Timed results and reproduction](performance-maintenance.md) · [Implementation](https://github.com/dbattaglia0823-design/Streetbound/commit/32b08a086c5afff18a80ce5fd8a039c691d86af4)
 
-Static road culling and minimap reuse raised wet-throttle averages from 63 to 146 FPS on Morrow Coast and 123 to 191 FPS on the published Testing Map at 1280×800 on an RTX 4080. The slowest frames still need work. Local checks covered the graphical minimap, road pass ordering, startup, pavement, junctions, rendering and split-screen. No physics, traffic rules or published files changed. Check the active world on Windows because line endings can invalidate archive hashes. Next, profile streaming and minimap refresh spikes on integrated graphics and verify the HUD on independent host and guest displays.
+Static road culling and minimap reuse raised wet-throttle averages from 123 to 191 FPS on the published Testing Map at 1280×800 on an RTX 4080. The slowest frames still need work. Local checks covered the graphical minimap, road pass ordering, startup, pavement, junctions, rendering and split-screen. No physics, traffic rules or published files changed. Check the active world on Windows because line endings can invalidate archive hashes. Next, profile streaming and minimap refresh spikes on integrated graphics and verify the HUD on independent host and guest displays.
 
 ## Skyline • Rally and roadside review • 2026-12-20
 
@@ -110,7 +110,7 @@ mobile, audio and multiplayer checks are not certified by these runs.
 - Streetbound remains a Godot 4 driving/racing project. `scripts/vehicle/vehicle_controller.gd` owns vehicle physics and race AI supplies driver inputs; see [RACING_AI](systems/RACING_AI.md) and [PHYSICS_AUDIT](PHYSICS_AUDIT.md).
 - `main` includes the merged Phase 2 wake/drafting refinements (PR #192) and Phase 3 environmental effects (PR #193), including rain, spray, collisions and reflections. This is **merge confirmation**, not visual/physical validation. Relevant documentation: [handling](CAR_HANDLING_AND_DRIFT.md), [rendering/performance](performance-maintenance.md) and `tests/driving_phase_three_effects_test.gd`.
 - The friend-session multiplayer implementation has separate design and validation requirements in [FRIENDS_MULTIPLAYER.md](FRIENDS_MULTIPLAYER.md). Do not infer working remote Internet play or complete platform compatibility from source or isolated localhost probes.
-- The playable Morrow Coast world is authoritative. Do not replace it with toolkit sample maps; see [map documentation](MORROW_COAST.md) and [editor/rebake instructions](MORROW_EDITOR_AND_TRAFFIC.md).
+- The playable Testing Map world is authoritative. Do not replace it with toolkit sample maps; see [map documentation](PUBLISHED_MAPS.md) and [editor/rebake instructions](PUBLISHED_MAPS.md).
 
 ## Road elevation foundation
 
@@ -141,7 +141,7 @@ mobile, audio and multiplayer checks are not certified by these runs.
 
 **Shared guidance:** [Game-Dev-Toolkit knowledge](https://github.com/dbattaglia0823-design/Game-Dev-Toolkit/tree/main/knowledge); project-specific mechanics and evidence stay in this repository.
 
-- Robbery career phase 1: five game-owned payout/heat/reputation tiers, race reputation progression, stock Morrow Coast solo contact board using existing road anchors and regression coverage. No crew hiring or cargo yet; CI and live validation pending.
+- Robbery career phase 1: five game-owned payout/heat/reputation tiers, race reputation progression, authored solo contact board support and regression coverage. No crew hiring or cargo yet; CI and live validation pending.
 
 - Robbery career phase 2: selectable Quick/Standard/Maximum profile risks, bounded risk-dependent cash/rep and heat, live crew progress meter and optional lower completed checkpoint, with regression tests. Existing legacy offers unchanged. CI and visual playtest pending.
 

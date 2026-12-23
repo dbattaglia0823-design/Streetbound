@@ -1,5 +1,5 @@
 /**
- * Reversible Morrow Coast / standalone editor environment presets.
+ * Reversible Custom map / standalone editor environment presets.
  * All edits use normal world-v2 validation and create a single undo snapshot.
  * Roadside placement enforces shoulder clearance; don't manually put props
  * in an intersection or silently alter the production streamed world.
@@ -77,8 +77,6 @@ function parkingLot(doc,anchor,{size=1,stallWidth=3.2,occupancy=.4,entranceWidth
     throw new RangeError('The parking footprint would cross the world boundary.');
   if(nearbyObjects(doc,requested,110*size))
     throw new RangeError('Move this parking lot away from other scenery.');
-  if(doc.name==='Morrow Coast'&&doc.props.length>=196)
-    throw new RangeError('Morrow Coast supports at most 200 editor-authored scenery props.');
   // Place the lot before making its access road so it isn't pushed away
   // from the asphalt connection by the safety-placement system.
   let next=createEntity(doc,'props',{name:'Parking lot',type:'parking',

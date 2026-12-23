@@ -47,7 +47,13 @@ class AutomaticBridgesTests(unittest.TestCase):
         path=ROOT/'.runtime/bridges-audit/runtime-spans.json'
         if not path.exists():self.skipTest('Run automatic_bridges_test.gd to compare real Godot geometry')
         runtime=json.loads(path.read_text())
-        raw=json.loads((ROOT/'worlds/morrow-coast.world.json').read_text())
+        from published_map_fixture import bake
+        authored=path.with_name('runtime-source.json')
+        self.assertTrue(authored.is_file(),'Runtime bridge span probe must export the exact companion authored fixture')
+        raw=bake(json.loads(authored.read_text()))
+        # The native fixture is a published game world, not an isolated Test Drive.
+        # Match the existing runtime width adaptation without changing authored bytes.
+        raw['editor_custom_test_drive']=False
         from road_widths import adapt
         adapt(raw)
         mask=WaterMask(raw['terrain'])

@@ -1,20 +1,13 @@
 # Races and player waypoints
 
-Open the atlas with **Tab** or by clicking the minimap. All seven playable
-events have cyan race flags on the atlas and minimap. Choose a race in the
-sidebar, or click its flag, to set a road route to its actual start circle.
+Open the atlas with **Tab** or by clicking the minimap. Every available
+race comes from the active publication. Select its name or cyan flag to
+navigate to its actual authored start. Testing Map provides the Dirt Drag
+Race, Dirt Circuit and Circuit; other maps have their own events.
 
-| New event | Route | Approximate distance |
-| --- | --- | --- |
-| Juniper Ascent | Juniper Approach through the mountain hairpins to Summit Ribbon | 1.9 mi |
-| Coastline Dash | Bellwether waterfront to the northern scenic highway | 1.2 mi |
-| Harvest Run | Meadow Road through the Willowmere countryside to Harvest Road | 1.2 mi |
-| Parkway Express | Northern Morrow Parkway around to the eastern highway | 1.8 mi |
-
-These four events use the existing street-practice 1v1 rules: a physical rival
-uses the player's equipped car configuration, traffic stays active, and the
-whole course must be driven. They do not award cash or XP. Existing Ashford
-drag rewards and circuit/street practice rules are preserved.
+The authored race definition controls category, grid, AI competitors,
+checkpoints, duration, lap count, progression requirements and rewards.
+The production compiler keeps these definitions with each immutable map.
 
 Stop inside the visible start circle, face along the course, and press **F**.
 Wait for the three-second countdown. False starts, route shortcuts and
@@ -33,9 +26,7 @@ Drag to pan without changing the waypoint. Right-click the map or choose
 **Clear waypoint** to remove it. **Close [Tab]** returns to driving. GPS guidance
 pauses during an event so the active race's cyan/braking guidance stays clear.
 
-Event definitions live in `resources/races/`. They select named road pieces
-and positions along them. The route planner follows the current loaded road
-graph, so saved road edits generate updated event routes on the next world load.
+Event definitions live in each authored map's race list. The production compiler validates linked roads, start grids and checkpoint geometry before packaging the world.
 
 
 ## Compact free-roam HUD

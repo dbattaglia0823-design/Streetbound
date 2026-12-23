@@ -17,9 +17,6 @@ const PlayerGarageScript = preload("res://scripts/world/player_garage.gd")
 const DealerWorldScript = preload("res://scripts/world/dealership_world.gd")
 const DealerMenuScript = preload("res://scripts/ui/dealership_menu.gd")
 const OwnershipScript = preload("res://scripts/vehicle/vehicle_ownership.gd")
-const DragRaceScript = preload("res://scripts/world/ashford_ai_race.gd")
-const CircuitPracticeScript = preload("res://scripts/world/ashford_circuit_practice.gd")
-const StreetSprintScript = preload("res://scripts/world/larkspur_street_sprint.gd")
 const AuthoredRaceScript=preload("res://scripts/world/authored_race.gd")
 const AuthoredMarkersScript=preload("res://scripts/world/authored_map_markers.gd")
 const AudioScript = preload("res://scripts/audio/vehicle_audio.gd")
@@ -93,11 +90,11 @@ func _ready() -> void:
 			ground.archive_override_path=str(active_world.archive)
 	add_child(ground)
 	# An invalid/missing compiled package gracefully loads the original
-	# Morrow Coast data without changing a player's progress or map assets.
+	# Testing Map data without changing a player's progress or map assets.
 	published_game_world=not proving_ground and bool(ground.data.get("editor_published_world",false))
 	var custom_game_world: bool=custom_test_drive or published_game_world
 	if not proving_ground and not ground.initialization_complete:
-		# Do not run a broken/partial Test Drive as Morrow Coast.
+		# Do not run a broken/partial Test Drive as the default world.
 		if custom_test_drive:
 			get_tree().set_meta("streetbound_test_drive_error","Custom map failed gameplay world validation.")
 			call_deferred("_return_from_test_drive")
@@ -154,7 +151,7 @@ func _ready() -> void:
 	ground.add_child(rain_fx)
 	var traffic: Node2D = null
 	if not proving_ground:
-		# Traffic uses the same baked Morrow road curves/intersections as roads
+		# Traffic uses the same baked road curves/intersections as roads
 		# and the map editor. It has no influence on the player's handling.
 		traffic = Node2D.new()
 		traffic.name = "AmbientTraffic"
@@ -162,7 +159,7 @@ func _ready() -> void:
 		traffic.world = ground
 		traffic.player = vehicle
 		ground.add_child(traffic)
-		# Morrow-only facilities are not spawned off the edges of a custom map.
+		# Unplaced stock facilities are not spawned off the edges of a custom map.
 		# The vehicle menu remains usable anywhere in Test Drive.
 		if not custom_game_world:
 			player_garage = Node2D.new()
@@ -184,28 +181,6 @@ func _ready() -> void:
 			dealership_world.player = vehicle
 			ground.dealerships = dealership_world
 			ground.add_child(dealership_world)
-		# Named Morrow Coast events are only valid on their original circuit
-		# and drag-strip locations; custom maps load their own placed races.
-		if not custom_game_world:
-			drag_race = Node2D.new()
-			drag_race.set_script(DragRaceScript)
-			drag_race.world=ground;drag_race.player=vehicle;drag_race.economy=vehicle_ownership
-			ground.add_child(drag_race)
-			circuit_race = Node2D.new()
-			circuit_race.set_script(CircuitPracticeScript)
-			circuit_race.world=ground;circuit_race.player=vehicle
-			ground.add_child(circuit_race)
-			street_race = Node2D.new()
-			street_race.set_script(StreetSprintScript)
-			street_race.world=ground;street_race.player=vehicle;street_race.network=traffic.network;street_race.traffic=traffic
-			ground.add_child(street_race)
-			for resource in ["juniper_ascent","coastline_dash","harvest_run","parkway_express"]:
-				var event:=Node2D.new()
-				event.set_script(StreetSprintScript)
-				event.definition=load("res://resources/races/"+resource+".tres")
-				event.world=ground;event.player=vehicle;event.network=traffic.network;event.traffic=traffic
-				ground.add_child(event)
-				extra_races.append(event)
 		# Authored races must use the navigation graph, not the ambient-only graph.
 		# Dedicated track roads remain excluded from civilian traffic.
 		var authored_definitions: Array = ground.data.get("editor_races",[])
@@ -224,7 +199,7 @@ func _ready() -> void:
 	camera.process_callback = Camera2D.CAMERA2D_PROCESS_PHYSICS
 	camera.set_script(CameraScript)
 	camera.target = vehicle
-	# On Morrow Coast, the spawn is a parking lot roughly 42m from its
+	# For older world archives, the spawn can be offset from its
 	# garage building and 46m from the nearest houses. Show that neighborhood
 	# before accelerating, then return to normal driver-controlled zoom.
 	camera.startup_neighborhood_view = not proving_ground and not custom_game_world
@@ -261,7 +236,7 @@ func _ready() -> void:
 	hud.camera = camera
 	hud.race = drag_race
 	if not proving_ground:
-		var world_name: String=str(ground.data.get("name","Morrow Coast"))
+		var world_name: String=str(ground.data.get("name",str(WorldPublication.current().name)))
 		hud.environment_title=("TEST DRIVE    /    "+world_name.to_upper()) if map_test_drive else world_name.to_upper()+"    /    OPEN ROAD"
 		get_window().title="Streetbound | Test Drive" if map_test_drive else "Streetbound | "+world_name
 	add_child(hud)
@@ -283,9 +258,6 @@ func _ready() -> void:
 		# Solo event menus must not start locally timed/rewarded races
 		# during a shared player-hosted friend session.
 		if not online_session.active:
-			world_hud.races.append(drag_race)
-			world_hud.races.append(circuit_race)
-			world_hud.races.append(street_race)
 			world_hud.races.append_array(extra_races)
 		world_hud.driving_hud = hud
 		add_child(world_hud)
@@ -338,7 +310,6 @@ func _ready() -> void:
 		authored_map_markers=Node2D.new()
 		authored_map_markers.set_script(AuthoredMarkersScript)
 		authored_map_markers.world=ground
-		authored_map_markers.enable_stock_robberies = not custom_game_world and not map_test_drive
 		authored_map_markers.player=vehicle
 		authored_map_markers.economy=vehicle_ownership
 		authored_map_markers.selector=selector
@@ -403,7 +374,7 @@ func _ready() -> void:
 		add_child(driving_contracts)
 		authored_map_markers.set("contracts", driving_contracts)
 	# One world, two cars, two cameras. This manager never creates a second
-	# Morrow Coast instance or touches the single-player career save.
+	# world instance or touches the single-player career save.
 	local_split_screen = CanvasLayer.new()
 	local_split_screen.set_script(LocalSplitScript)
 	local_split_screen.player_one = vehicle
@@ -440,9 +411,9 @@ func _ready() -> void:
 	else:
 		pause_menu.map_editor_requested.connect(_open_native_map_editor)
 	# This is a developer-only transition workspace. It renders the EXISTING
-	# Morrow Coast scene and visualizes the traffic network already built by
+	# current world scene and visualizes the traffic network already built by
 	# the game. Release players cannot open it, and it never writes map files.
-	if not proving_ground and not custom_game_world and not map_test_drive and (OS.has_feature("debug") or OS.has_feature("editor")):
+	if not proving_ground and not map_test_drive and (OS.has_feature("debug") or OS.has_feature("editor")):
 		native_world_editor = CanvasLayer.new()
 		native_world_editor.set_script(NativeWorldEditorScript)
 		native_world_editor.world = ground
@@ -454,7 +425,7 @@ func _ready() -> void:
 		add_child(native_world_editor)
 	# The title screen supplies one explicit launch target. Tests that
 	# instantiate main.tscn directly still start in normal single-player.
-	pause_menu.set_map_editor_available(is_instance_valid(native_world_editor) or map_test_drive)
+	pause_menu.set_map_editor_available((is_instance_valid(native_world_editor) and not online_session.active and not online_session.joining) or map_test_drive)
 	if map_test_drive:
 		_add_test_drive_return_button()
 		if cursor.has("validation") and not online_session.active:
@@ -508,7 +479,7 @@ func _apply_title_launch_mode() -> void:
 
 
 func _open_native_map_editor() -> void:
-	if not is_instance_valid(native_world_editor) or \
+	if not is_instance_valid(native_world_editor) or online_session.active or online_session.joining or \
 			(is_instance_valid(local_split_screen) and local_split_screen.active):
 		return
 	# The pause-menu editor uses the same isolated authoring scene as title.
@@ -691,7 +662,7 @@ func _career_notice(message:String) -> void:
 	_notice_tween.tween_callback(_notice_layer.queue_free)
 
 func _preferred_garage_spawn() -> Dictionary:
-	var world_id:=str(ground.data.get("editor_world_id","morrow-coast"))
+	var world_id:=str(ground.data.get("editor_world_id",str(WorldPublication.current().id)))
 	var marker: Dictionary=vehicle_ownership.preferred_garage(world_id,ground.data.get("editor_markers",[]))
 	if marker.is_empty() or int(marker.get("properties",{}).get("road_layer",0))!=0:return {}
 	var centre:=Vector2(float(marker.x),float(marker.y))

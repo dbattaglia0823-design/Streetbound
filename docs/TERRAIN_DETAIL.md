@@ -1,4 +1,4 @@
-# Morrow Coast terrain depth
+# Streamed terrain depth
 
 Streetbound's non-road ground no longer relies on large flat polygons alone.
 The existing authored terrain palettes, mountain lighting, collisions and
@@ -58,9 +58,9 @@ Grass has deeper vegetation tone shifts and organic brown exposed-earth
 patches. Those variations use the original world-space terrain shader,
 rather than particle or grass nodes. Planters, house gardens and the roundabout
 island now have a warmer soil bed with varied foliage using the same tree
-and pine atlas cutouts as the rest of Morrow Coast.
+and pine atlas cutouts as the rest of the streamed map.
 
-**Visual review:** Inspect Laurel Motor House parking, rural farmland,
+**Visual review:** Inspect authored parking, rural land,
 city planting beds and the roundabout at several camera zooms. Check painted
 stall alignment with the parked cars and confirm the new asphalt remains
 dark enough without looking black. Shader and art data are verified by

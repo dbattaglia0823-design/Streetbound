@@ -196,7 +196,7 @@ func _build_frame() -> void:
 	driver_balance = _label(driver, "DriverCash", "$0",
 		Rect2(164, 100, 186, 23), 17, LIME)
 	driver_balance.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-	driver_district = _label(driver, "DriverDistrict", "MORROW COAST",
+	driver_district = _label(driver, "DriverDistrict", _map_name().to_upper(),
 		Rect2(18, 131, 332, 21), 13, WHITE)
 	var car := _panel(self, "CurrentCarCard", Rect2(1043, 267, 367, 248),
 		RacingStyle.PANEL, Color("#48515c"))
@@ -231,7 +231,7 @@ func _build_frame() -> void:
 	car_weight = _label(car, "Mass", "", Rect2(19, 227, 331, 18), 11, MUTED)
 	var area := _panel(self, "AreaMapCard", Rect2(1043, 525, 367, 222),
 		RacingStyle.PANEL, Color("#48515c"))
-	_label(area, "MapCaption", "AREA MAP — MORROW COAST",
+	_label(area, "MapCaption", "AREA MAP — "+_map_name().to_upper(),
 		Rect2(16, 6, 244, 24), 13, LIME)
 	var map_action := _button(area, "OpenMap", "OPEN MAP",
 		Rect2(262, 6, 91, 27), _navigate.bind("map"))
@@ -258,7 +258,7 @@ func _build_frame() -> void:
 	_label(self, "FooterInstructions",
 		"ESC  Back / Resume     •     ENTER  Select     •     Drive to an event to start",
 		Rect2(42, 755, 940, 32), 13, MUTED)
-	_label(self, "FooterBrand", "STREETBOUND  •  MORROW COAST",
+	_label(self, "FooterBrand", "STREETBOUND  •  "+_map_name().to_upper(),
 		Rect2(1096, 755, 292, 32), 12, LIME)
 
 func _build_detail_map() -> void:
@@ -552,7 +552,7 @@ func _refresh_profile() -> void:
 	driver_xp.value = progress
 	driver_xp_text.text = "%d / %d XP" % [current, total] if level < Progression.MAX_PLAYER_LEVEL else "MAX LEVEL"
 	driver_balance.text = "$ %s" % _money(int(economy.balance))
-	var district_name := "MORROW COAST"
+	var district_name := _map_name().to_upper()
 	if is_instance_valid(map_hud) and is_instance_valid(vehicle):
 		var world: Node2D = map_hud.get("world") as Node2D
 		if is_instance_valid(world) and world.has_method("location_at"):
@@ -895,10 +895,9 @@ func _event_card(race: Node) -> void:
 		Rect2(273, 84, 291, 23), 12, MUTED)
 	_label(row, "SetDestination", "SELECT TO SET GPS",
 		Rect2(273, 121, 291, 22), 12, TEAL)
-	var is_rewarded: bool = race.get_script().resource_path.ends_with("/ashford_drag_race.gd")
 	_label(row, "PayoutTitle", "REWARDS", Rect2(589, 41, 115, 19), 11, MUTED)
-	var rewards := "XP + CASH" if is_rewarded else "PRACTICE"
-	var note: String="VARIABLE" if is_rewarded else "NO PAYOUT"
+	var rewards := "PRACTICE"
+	var note: String="NO PAYOUT"
 	if not definition.is_empty():
 		var wallet: Object=economy
 		var world_id: String=str(race.get("world_id"))
@@ -923,7 +922,7 @@ func _route_event(race: Node) -> void:
 	show_section("map")
 
 func _show_map() -> void:
-	_heading("MAP", "Explore Morrow Coast",
+	_heading("MAP", "Explore "+_map_name(),
 		"Preview the live road network. Choose an event to navigate to its starting marker.")
 	_panel(content, "MapPreviewPanel", Rect2(24, 147, 493, 458),
 		Color("#1c222a"), Color("#48515c"))
@@ -1287,3 +1286,8 @@ func _series_page()->void:
 
 func _track_series(title:String)->void:
 	if economy.select_series(title):_series_page()
+
+func _map_name() -> String:
+	if is_instance_valid(map_hud) and is_instance_valid(map_hud.get("world")):
+		return str(map_hud.world.data.get("name","Streetbound"))
+	return str(preload("res://scripts/world/world_publication.gd").current().name)

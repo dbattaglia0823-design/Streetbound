@@ -12,7 +12,7 @@ test('asset dock uses compact dimensions and keeps thumbnail labels visible',asy
 });
 test('connected project map has a single visible save action while retaining project save handler',async()=>{
   const js=await read('../world-editor.js');
-  assert.match(js,/\$\('save-morrow'\)\.hidden=true/);
-  assert.match(js,/\$\('save-morrow'\)\.click\(\)/);
-  assert.match(js,/\$\('save-world'\)\.textContent=isMorrowEdit\(doc\)&&liveSession\?'Save to Game':'Save'/);
+  assert.match(js,/\$\('save-game-map'\)\.hidden=true/);
+  assert.match(js,/\$\('save-game-map'\)\.click\(\)/);
+  assert.match(js,/\$\('save-world'\)\.textContent=isPublishedEdit\(\)&&liveSession\?'Save to Game':'Save'/);
 });

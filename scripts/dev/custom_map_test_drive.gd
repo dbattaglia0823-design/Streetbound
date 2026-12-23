@@ -25,7 +25,7 @@ func _ready() -> void:
 	if not bool(source.get("customMap",false)) or not Session.new()._valid_source(source):
 		_fail(file,"Saved custom map failed validation. Returning to the editor for recovery; your source file was retained.")
 		return
-	# These files stay in user://; the shipped Morrow Coast archive, source
+	# These files stay in user://; the shipped world archive, source
 	# overlays and player career data are NEVER rebuilt or replaced.
 	var input_path: String=Library.folder().path_join(file)
 	var output_path: String=Library.folder().path_join(file+".test-drive.stream.json")

@@ -8,7 +8,7 @@ the artwork or physics.
 
 ## F4 developer mode (off by default)
 
-Press **F4** while driving in Morrow Coast to show non-gameplay outlines.
+Press **F4** while driving in the active world to show non-gameplay outlines.
 Press F4 again to hide them. The overlay is not persisted to player settings.
 The HUD shows the current region, ground type, grip, nearest road, distance
 to road edge, and whether a hypothetical 2m radius prop fits at the car.

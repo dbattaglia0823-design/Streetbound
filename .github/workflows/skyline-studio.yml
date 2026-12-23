@@ -89,7 +89,7 @@ jobs:
             ${{ runner.temp }}/cars/*.blend
             ${{ runner.temp }}/yard/*.blend
             ${{ runner.temp }}/landscape/*.blend
-      - name: Check stock grades and capture Workshop and Morrow Coast
+      - name: Check stock grades and capture Workshop and published map
         env:
           LIBGL_ALWAYS_SOFTWARE: '1'
           STREETBOUND_WORKSHOP_TEST: isolated

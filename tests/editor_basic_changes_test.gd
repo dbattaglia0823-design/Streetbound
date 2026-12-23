@@ -13,8 +13,10 @@ func run() -> void:
 	var e=scene.native_world_editor
 	var original: Dictionary={}
 	for prop in scene.ground.data.props:
-		if prop.kind=="house" and not prop.has("authoring_id") and not prop.has("poi"):original=prop.duplicate(true);break
-	e.source_id=e.authoring.adopt_runtime_prop(original);e._refresh_authoring()
+		if prop.kind=="house" and prop.has("authoring_id") and not prop.has("poi"):original=prop.duplicate(true);break
+	check("authored_house_exists",not original.is_empty())
+	if original.is_empty():quit(1);return
+	e.source_id=str(original.authoring_id);e._refresh_authoring()
 	var id: String=e.source_id;var origin:=Vector2(original.p[0],original.p[1])*20
 	if DisplayServer.get_name()!="headless":
 		e.editor_camera.global_position=origin;e.editor_camera.zoom=Vector2.ONE*.24;e._position_camera_canvas();e._update_view(true)
@@ -39,7 +41,7 @@ func run() -> void:
 	var road: Dictionary=e.authoring.road_at_id("road-0")
 	check("basic_road_reshape_and_width_change",e.authoring.move_road_point("road-0",road.points.size()-1,Vector2(road.points[-1].x+8,road.points[-1].y),0) and e.authoring.set_road_settings("road-0",{"width":12.0}))
 	check("manual_house_can_be_placed_for_overlap_warning",not e.authoring.add_prop("house",Vector2(road.points[0].x,road.points[0].y)).is_empty())
-	var points: Array[Vector2]=[Vector2(1000,4000),Vector2(1200,4100)]
+	var points: Array[Vector2]=[Vector2(1000,1000),Vector2(1200,1100)]
 	check("separate_road_is_an_editable_object",not e.authoring.add_road_path(points).is_empty())
 	var file=FileAccess.open("res://.runtime/basic-editor-test/source.json",FileAccess.WRITE)
 	file.store_string(JSON.stringify(e.bridge._python_typed_source(e.authoring.doc)));file.close()

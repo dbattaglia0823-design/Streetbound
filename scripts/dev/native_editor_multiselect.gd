@@ -114,7 +114,7 @@ static func within_rect(doc: Dictionary,area: Rect2,layers: Dictionary) -> Array
 	return found
 
 
-## The live Morrow Coast starts with many generated (not yet authored) props.
+## The live streamed world can start with many generated (not yet authored) props.
 ## A marquee must be able to select these as well as already-authored assets.
 ## Return indices rather than editing the source during pointer motion.
 static func baked_indices_in_rect(data: Dictionary,area: Rect2,limit: int=64) -> Array[int]:

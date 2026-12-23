@@ -24,7 +24,7 @@ var definition: Dictionary={}
 var world: Node2D
 var player: VehicleController2D
 var economy: OwnershipModel
-var world_id: String="morrow-coast"
+var world_id: String=""
 var _run_id:=""
 var police: Node2D
 var awaiting_escape:=false
@@ -60,7 +60,7 @@ func _ready() -> void:
 	if not is_instance_valid(world) or not is_instance_valid(player):return
 	if not Definition.valid(definition,float(world.data.size[0]),float(world.data.size[1])):return
 	name=str(definition.id);race_title=str(definition.name)
-	world_id=str(world.data.get("editor_world_id","morrow-coast"))
+	world_id=str(world.data.get("editor_world_id",preload("res://scripts/world/world_publication.gd").current().id))
 	start_radius_m=float(definition.get("start_radius",8))
 	var kind: String=str(definition.get("race_kind","circuit" if definition.mode=="circuit" else ("time_trial" if definition.get("enemy_starts",[]).is_empty() else "point_to_point")))
 	var type_label: String=str({"circuit":"Circuit","point_to_point":"Point to Point","time_trial":"Time Trial"}.get(kind,"Street Race"))

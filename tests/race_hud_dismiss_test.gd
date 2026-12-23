@@ -69,30 +69,30 @@ func _run() -> void:
 	await physics_frame
 	var car: VehicleController2D = main.vehicle
 	car.set_physics_process(false)
-	var drag: Node = main.drag_race
-	var circuit: Node = main.circuit_race
-	var street: Node = main.street_race
+	var drag: Node = main.extra_races[0]
+	var circuit: Node = main.extra_races[2]
+	var street: Node = main.extra_races[1]
 	drag.set_physics_process(false)
 	circuit.set_physics_process(false)
 	street.set_physics_process(false)
-	_check_strip(drag, drag.get("_status_strip") as Control, "drag")
+	_check_strip(drag, drag.get("status_strip") as Control, "drag")
 	_check_strip(circuit, circuit.get("status_strip") as Control, "circuit")
 	_check_strip(street, street.get("status_strip") as Control, "street")
 	# The race still starts even if its information was closed before staging.
-	var hud: Control = drag.get("_status_strip") as Control
+	var hud: Control = drag.get("status_strip") as Control
 	hud.call("set_status", "idle", true, "STAGING")
 	hud.call("dismiss")
 	car.global_position = drag.start_m * 20.0
-	car.global_rotation = drag.direction.angle() + PI * 0.5
+	car.global_rotation = drag.heading.angle() + PI * 0.5
 	car.linear_velocity = Vector2.ZERO
 	car.velocity = Vector2.ZERO
 	check("dismissed_hud_does_not_disable_race_start",
 		drag.can_stage() and drag.start_race())
-	drag._refresh_overlay()
+	drag._refresh()
 	check("countdown_respects_manual_close_without_reopening",
 		bool(hud.get("dismissed")) and not (hud.get("panel") as PanelContainer).visible)
 	hud.call("dismiss")
-	drag._refresh_overlay()
+	drag._refresh()
 	check("dismissed_hud_stays_closed_during_countdown",
 		not (hud.get("panel") as PanelContainer).visible)
 	check("closing_hud_does_not_stop_race",
@@ -122,7 +122,8 @@ func _run() -> void:
 	check("H_key_restores_race_status",not bool(hud.get("dismissed")))
 	var sprint_hud: Control = street.get("status_strip") as Control
 	street.set_physics_process(false)
-	car.global_position = street.start_m * 20.0 + Vector2(18.0 * 20.0,0)
+	car.global_position = street.start_m * 20.0
+	car.rotation=street.heading.angle()+PI*.5
 	car.linear_velocity = Vector2(12.0,0)
 	street._refresh()
 	check("fast_driveby_no_longer_shows_street_popup",

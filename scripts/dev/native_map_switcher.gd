@@ -6,10 +6,6 @@ const WorldPublication=preload("res://scripts/world/world_publication.gd")
 const ReleaseComparison=preload("res://scripts/dev/map_release_comparison.gd")
 const RELEASE="res://tools/world_release.py"
 const PUBLISHER="res://tools/publish_custom_world.py"
-const COMPACT_PRESET="res://map-editor/maps/compact-boroughs.world.json"
-const COMPACT_FILE="compact-boroughs.world.json"
-const DRIFT_PRESET="res://map-editor/maps/drift-grounds.world.json"
-const DRIFT_FILE="drift-grounds.world.json"
 var selector: OptionButton
 var dialog: ConfirmationDialog
 var map_name: LineEdit
@@ -31,6 +27,8 @@ var publish_dialog: ConfirmationDialog
 var restore_dialog: ConfirmationDialog
 var custom:=false
 var current_file:=""
+var loaded_label:=""
+var loaded_identity:=""
 var original_session
 var original_world: Dictionary={}
 var original_world_node: MorrowCoast
@@ -40,16 +38,12 @@ var revision:=-1
 var drag_revision:=""
 var recovery_revision:=-1
 func build(e,parent: Node) -> void:
+	loaded_label=str(e.world.data.get("name","Current world"))
+	loaded_identity=str(e.world.data.get("editor_world_id",WorldPublication.current().id))
 	var row:=HBoxContainer.new();parent.add_child(row)
 	selector=OptionButton.new();selector.custom_minimum_size=Vector2(150,28);selector.fit_to_longest_item=false;row.add_child(selector)
 	selector.item_selected.connect(func(index):select(e,index))
 	e._btn("New map",row,func():show_create(e)).custom_minimum_size.y=26
-	var compact_button=e._btn("Compact Boroughs",row,func():open_compact_preset(e))
-	compact_button.custom_minimum_size.y=26
-	compact_button.tooltip_text="Open a compact, fully editable three-district map, independent of Morrow Coast."
-	var drift_button=e._btn("Drift Grounds",row,func():open_drift_preset(e))
-	drift_button.custom_minimum_size.y=26
-	drift_button.tooltip_text="Open a compact linked skidpad, technical S-corners and tandem drift loop."
 	reload_list()
 	dialog=ConfirmationDialog.new();dialog.title="Create a new map";dialog.ok_button_text="Create map";dialog.min_size=Vector2i(390,280);dialog.process_mode=Node.PROCESS_MODE_ALWAYS;e.add_child(dialog)
 	var fields:=VBoxContainer.new();dialog.add_child(fields)
@@ -97,10 +91,12 @@ func build_publish_ui(e,parent: Node) -> void:
 	e.add_child(delete_dialog)
 	publish_button=e._btn("Build Game World...",parent,func():_show_publish(e))
 	publish_button.tooltip_text="Package the selected saved custom map as the main playable world. Test Drive remains a sandbox."
+	var activate_button=e._btn("Activate bundled PLAY map...",parent,func():_show_catalog_activation(e))
+	activate_button.tooltip_text="Choose the exact verified bundled publication, without overwriting local drafts."
 	import_published_button=e._btn("Open Published Source...",parent,func():_open_published_source(e))
 	import_published_button.tooltip_text="Restore the compiled game's editable source snapshot into your map library without overwriting different local edits."
-	restore_button=e._btn("Restore Morrow Coast...",parent,func():_show_restore(e))
-	restore_button.tooltip_text="Set Morrow Coast as the active game without deleting your published map or editing source."
+	restore_button=e._btn("Restore Testing Map...",parent,func():_show_restore(e))
+	restore_button.tooltip_text="Set Testing Map as the active game without deleting your published map or editing source."
 	publish_dialog=ConfirmationDialog.new()
 	publish_dialog.title="Build selected map as main game world"
 	publish_dialog.ok_button_text="Validate & Publish"
@@ -109,9 +105,9 @@ func build_publish_ui(e,parent: Node) -> void:
 	publish_dialog.confirmed.connect(func():_publish(e,false))
 	e.add_child(publish_dialog)
 	restore_dialog=ConfirmationDialog.new()
-	restore_dialog.title="Restore original Morrow Coast game world?"
-	restore_dialog.dialog_text="Set Morrow Coast as the active PLAY world. Your published map, source copy, and backups remain intact."
-	restore_dialog.ok_button_text="Restore Morrow Coast"
+	restore_dialog.title="Restore original Testing Map game world?"
+	restore_dialog.dialog_text="Set Testing Map as the active PLAY world. Your published map, source copy, and backups remain intact."
+	restore_dialog.ok_button_text="Restore Testing Map"
 	restore_dialog.process_mode=Node.PROCESS_MODE_ALWAYS
 	restore_dialog.confirmed.connect(func():_publish(e,true))
 	e.add_child(restore_dialog)
@@ -129,13 +125,13 @@ func _refresh_publication_ui() -> void:
 	publish_button.disabled=not custom
 	import_published_button.disabled=not bool(active.get("published",false))
 	if is_instance_valid(delete_button):delete_button.disabled=not custom or current_file==str(active.get("id",""))
-	restore_button.disabled=not bool(active.get("published",false))
+	restore_button.disabled=str(active.get("archive",""))==WorldPublication.DEFAULT_ARCHIVE
 
 func _can_delete(e) -> bool:
 	if not e.active or not e.source_ready or not custom or current_file.is_empty():
-		e._notice("Select a saved custom map. The bundled Morrow Coast cannot be deleted.");return false
+		e._notice("Select a saved custom map. The bundled Testing Map cannot be deleted.");return false
 	if current_file==str(WorldPublication.current().get("id","")):
-		e._notice("Restore Morrow Coast or publish another world before deleting the active game's source.");return false
+		e._notice("Restore Testing Map or publish another world before deleting the active game's source.");return false
 	if e._editing_locked() or not e.draft_points.is_empty() or not e.pending_drag.is_empty():
 		e._notice("Finish or cancel the current edit before deleting a map.");return false
 	return true
@@ -148,7 +144,7 @@ func _show_delete(e) -> void:
 	delete_sha=FileAccess.get_sha256(Library.folder().path_join(current_file))
 	if delete_sha.is_empty():
 		e._notice("The saved map could not be read.");return
-	delete_dialog.dialog_text="Remove '%s' from your map library?\n\nThe map and its current edits will be moved to a recovery folder. Existing backups, bundled presets, published archives and career saves are kept. The editor will return to Morrow Coast."%str(e.authoring.doc.get("name",current_file))
+	delete_dialog.dialog_text="Remove '%s' from your map library?\n\nThe map and its current edits will be moved to a recovery folder. Existing backups, bundled presets, published archives and career saves are kept. The editor will return to Testing Map."%str(e.authoring.doc.get("name",current_file))
 	delete_dialog.popup_centered()
 
 func _delete_current(e) -> void:
@@ -202,8 +198,39 @@ func _show_publish(e) -> void:
 		e._notice("Select a custom map before publishing.")
 		return
 	if not _can_publish(e):return
-	publish_dialog.dialog_text="Publish '%s' as the real game world?\n\nThis will package saved roads, junctions, terrain, art references, races, markers, and dealerships. The compiler requires at least one drivable road and exactly one Player Spawn marker. Spawn placement is unrestricted; choose a location where the car can drive away. It will back up the previous game selection. Your Morrow Coast world and career save remain untouched.\n\nAfter publishing, return to the title screen and select PLAY."%str(e.authoring.doc.get("name","Custom Map"))
+	publish_dialog.dialog_text="Publish '%s' as the real game world?\n\nThis will package saved roads, junctions, terrain, art references, races, markers, and dealerships. The compiler requires at least one drivable road and exactly one Player Spawn marker. Spawn placement is unrestricted; choose a location where the car can drive away. It will back up the previous game selection. Your Testing Map world and career save remain untouched.\n\nAfter publishing, return to the title screen and select PLAY."%str(e.authoring.doc.get("name","Custom Map"))
 	publish_dialog.popup_centered()
+
+func _show_catalog_activation(e) -> void:
+	if not ready_to_switch(e):return
+	var dialog:=ConfirmationDialog.new()
+	dialog.title="Choose bundled PLAY world"
+	dialog.ok_button_text="Activate selected world"
+	dialog.dialog_text="The current PLAY selection will be backed up. Local drafts, career saves and published map history remain unchanged."
+	var choices:=OptionButton.new()
+	for map in WorldPublication.catalog():
+		choices.add_item(str(map.name));choices.set_item_metadata(choices.item_count-1,str(map.id))
+	dialog.add_child(choices)
+	e.add_child(dialog)
+	dialog.get_ok_button().disabled=choices.item_count==0
+	dialog.confirmed.connect(func():
+		if choices.selected<0:dialog.queue_free();return
+		var identity:=str(choices.get_item_metadata(choices.selected))
+		var args:=PackedStringArray([ProjectSettings.globalize_path(PUBLISHER),"--project",
+			ProjectSettings.globalize_path("res://"),"--backup-dir",
+			ProjectSettings.globalize_path(Library.folder().path_join("publish-backups")),"--select",identity])
+		var program: String="py" if OS.get_name()=="Windows" else "python3"
+		if OS.get_name()=="Windows":args.insert(0,"-3")
+		var output: Array=[]
+		var code:=OS.execute(program,args,output,true)
+		if code==0:
+			e._notice("PLAY now loads "+str(WorldPublication.current().name)+". Return to the title screen to play.")
+			_refresh_publication_ui();reload_list()
+		else:e._notice("Map activation failed; previous PLAY selection kept: "+str(output).left(280))
+		dialog.queue_free())
+	dialog.canceled.connect(dialog.queue_free)
+	dialog.popup_centered()
+
 
 func _show_restore(e) -> void:
 	if e._editing_locked() or not e.draft_points.is_empty() or not e.pending_drag.is_empty():
@@ -249,7 +276,7 @@ func _publish(e,restore_default: bool,source_already_saved: bool=false) -> bool:
 		return false
 	var detail: Variant=JSON.parse_string(str(output[0]).strip_edges()) if not output.is_empty() else {}
 	if restore_default:
-		e._notice("Morrow Coast is the active game world. Published maps and backups were preserved.")
+		e._notice("Testing Map is the active game world. Published maps and backups were preserved.")
 	else:
 		var summary: Dictionary=detail if detail is Dictionary else {}
 		e._notice("Published %s to PLAY: %d roads, %d junctions, %d races. Return to the title menu to play it."%[
@@ -286,7 +313,11 @@ func _sync_weather(e) -> void:
 
 
 func reload_list() -> void:
-	selector.clear();selector.add_item("Morrow Coast");selector.set_item_metadata(0,"")
+	var active:=WorldPublication.current()
+	selector.clear();selector.add_item(loaded_label+(" (PLAY)" if loaded_identity==str(active.id) else " (loaded)"));selector.set_item_metadata(0,"")
+	for map in WorldPublication.catalog():
+		if str(map.id)==loaded_identity:continue
+		selector.add_item(str(map.name)+" (bundled)");selector.set_item_metadata(selector.item_count-1,"catalog:"+str(map.id))
 	for map in Library.list_maps():
 		selector.add_item(map.name);selector.set_item_metadata(selector.item_count-1,map.file)
 	for i in selector.item_count:
@@ -294,16 +325,15 @@ func reload_list() -> void:
 func ready_to_switch(e) -> bool:
 	if e._editing_locked() or not e.draft_points.is_empty() or not e.pending_drag.is_empty():e._notice("Finish or cancel the current edit before switching maps.");return false
 	if custom:return save_current(e)
-	if e.source_ready and e.authoring.dirty:e._notice("Save or discard Morrow Coast edits before switching maps.");return false
+	if e.source_ready and e.authoring.dirty:e._notice("Save or discard active map edits before switching maps.");return false
 	return true
-## Import a bundled starter into the user's writable map library once. Never
-## replace a customized local map; reopening this preset resumes their edits.
-func open_compact_preset(e) -> void:
-	_open_bundled_preset(e,COMPACT_PRESET,COMPACT_FILE,"Compact Boroughs")
-
-
-func open_drift_preset(e) -> void:
-	_open_bundled_preset(e,DRIFT_PRESET,DRIFT_FILE,"Drift Grounds")
+func open_catalog(e,identity: String) -> bool:
+	for map in WorldPublication.catalog():
+		if str(map.id)!=identity:continue
+		_open_bundled_preset(e,str(map.source),identity,str(map.name))
+		return true
+	e._notice("Bundled map publication is missing or damaged.")
+	return false
 
 
 ## An immutable bundled starter is copied only once to the local map library.
@@ -331,7 +361,7 @@ func _open_bundled_preset(e,resource_path: String,file_name: String,label: Strin
 			return
 	activate(e,doc,file)
 	reload_list()
-	e._notice(label+" loaded as a separate editable custom map. F6 test drives it without changing Morrow Coast.")
+	e._notice(label+" loaded as a separate editable custom map. F6 test drives it without changing PLAY.")
 
 
 func show_create(e) -> void:
@@ -348,6 +378,9 @@ func select(e,index: int) -> void:
 	if file==current_file:return
 	if not ready_to_switch(e):reload_list();return
 	if file.is_empty():restore(e);e._refresh_authoring();e._fit_map();return
+	if file.begins_with("catalog:"):
+		if not open_catalog(e,file.trim_prefix("catalog:")):reload_list()
+		return
 	if not open_saved(e,file):reload_list()
 
 ## A recovery is a draft, never an automatic overwrite of the saved file.
@@ -480,12 +513,12 @@ func activate(e,doc: Dictionary,file: String,load_journal: bool=true) -> void:
 		e.authoring.dirty=true;e.authoring.edit_revision+=1
 	recovery_revision=-1
 	_sync_weather(e)
-	# Cached Morrow render canvases retain their original world owner. Swapping
+	# Cached world render canvases retain their original world owner. Swapping
 	# that owner's data underneath queued draw calls left stale road/bridge
 	# indices referencing empty arrays, even when their parent was hidden.
 	if not is_instance_valid(custom_world):
 		custom_world=MorrowCoast.new();custom_world.editor_render_only=true
-		# Do not add this data-only world to the tree: _ready loads Morrow.
+		# Do not add this data-only world to the tree: _ready loads the active world.
 	e.world=custom_world;e.gizmos.world=custom_world
 	e.world.data=original_world.duplicate(false);e.world.data.size=[doc.world.width,doc.world.height]
 	for key in ["roads","segments","props","terrain","junctions","bridges","pois","relief_faces","mountain_rails"]:e.world.data[key]=[]

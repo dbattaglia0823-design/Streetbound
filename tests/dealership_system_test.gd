@@ -27,7 +27,7 @@ func site_position(site: Dictionary, key: String = "parking_m") -> Vector2:
 func run() -> void:
 	var definitions: Variant = JSON.parse_string(FileAccess.get_file_as_string(
 		"res://data/dealerships.json"))
-	check("shop_locations_valid_json", definitions is Dictionary)
+	check("shop_templates_valid_json", definitions is Dictionary)
 	var all_cars: Array[Dictionary] = Catalog.all()
 	var raw_prices: Dictionary = {}
 	for path in [Catalog.CATALOG_PATH,Catalog.ADDITIONS_PATH]:
@@ -88,17 +88,26 @@ func run() -> void:
 	var menu: CanvasLayer = main.dealership_menu
 	var garage: CanvasLayer = main.get_node("VehicleSelector")
 	var world: MorrowCoast = main.ground
+	if is_instance_valid(world.living_world):
+		world.living_world.persist=false
+		world.living_world.seconds=12.0*3600
+		world.living_world.set_process(false)
 	check("dealership_world_and_shop_menu_active",
 		manager != null and menu != null and main.vehicle_ownership != null)
 	if manager == null or menu == null:
 		quit(1)
 		return
+	# Active world uses authored marker shops, not automatic stock
+	# geometry. Place two independent storefront test definitions on
+	# clear actual roadside geometry, entirely in memory.
+	check("legacy_templates_are_not_automatically_placed",manager.sites.is_empty())
+	preload("res://tests/fixtures/placed_dealers.gd").place_two(world,manager)
 	check("all_dealer_sites_resolve_to_real_roadside_land",
-		manager.sites.size() == 10,manager.sites.size())
+		manager.sites.size() == 2,manager.sites.size())
 	check("one_pavement_layer_per_dealer", manager.pavement_nodes.size() == manager.sites.size())
 	var centres: Array[Vector2] = []
 	var well_spaced := true
-	var sites_in_expected_regions := true
+	var all_in_bounds := true
 	var accessible := true
 	var mapped := true
 	for site in manager.sites:
@@ -116,8 +125,7 @@ func run() -> void:
 		var rendering_order_ok := true
 		for streamed_chunk in world.chunks.values():
 			for painted in streamed_chunk.get_children():
-				if painted.get_script() == preload("res://scripts/world/coast_roads.gd") and \
-					int(painted.render_stage) >= 1:
+				if painted.get_script() == preload("res://scripts/world/coast_roads.gd") and int(painted.render_stage) in [1,4] and painted.road_batches.any(func(batch):return int(batch.road.id)==int(shop.road_id)):
 					rendering_order_ok = rendering_order_ok and painted.z_index > 1
 		check("road_surface_above_lot_" + str(shop.id), rendering_order_ok)
 		# Follow the actual entry line from roadside to the browse zone.
@@ -154,16 +162,7 @@ func run() -> void:
 			if other.distance_to(position) < 92.0:
 				well_spaced = false
 		centres.append(position)
-		if str(shop.id) in ["premium","luxury","exotic"]:
-			sites_in_expected_regions = sites_in_expected_regions and \
-				position.x>2800 and position.x<3900 and \
-				position.y>2250 and position.y<3450
-		if str(shop.id) in ["trail","summit"]:
-			sites_in_expected_regions = sites_in_expected_regions and \
-				position.x<2000 and position.y<1800
-		if str(shop.id) in ["junk","budget","used"]:
-			sites_in_expected_regions = sites_in_expected_regions and \
-				(position.x<2300 or position.y>3450)
+		all_in_bounds=all_in_bounds and Rect2(Vector2.ZERO,Vector2(world.data.size[0],world.data.size[1])).has_point(position)
 		# Legacy showrooms should retain short road access; authored,
 		# extended lots can have longer paved driveways.
 		var approach_limit: float=90.0 if shop.has("x") or shop.has("lot_depth_m") else 55.0
@@ -180,7 +179,7 @@ func run() -> void:
 				return str(n.site.id) == str(shop.id) and \
 					n.get_node_or_null("DealershipArtwork") != null))
 	check("shops_are_not_overlapping",well_spaced)
-	check("dealerships_respect_city_mountain_outskirt_zoning",sites_in_expected_regions)
+	check("explicit_dealerships_remain_in_authored_bounds",all_in_bounds)
 	check("shops_have_drivable_roadside_aprons",accessible)
 	check("all_shops_visible_on_atlas",mapped)
 	menu.open_menu()
@@ -336,13 +335,14 @@ func run() -> void:
 	check("garage_rejects_unowned_vehicle_switch",
 		not starter.owns("bugatti-chiron"))
 	# Buying never changes the active car automatically: the owned car is
-	# equipped only when the driver returns to Laurel Motor House.
+	# equipped only when the driver returns to an authored garage.
 	check("purchase_does_not_auto_equip",starter.active_id == Ownership.STARTER_ID)
-	var garage_prop: Dictionary = world.player_garage_prop
-	var parking: Rect2 = preload("res://scripts/world/garage_geometry.gd").parking_rect(
-		Vector2(float(garage_prop.size[0]),float(garage_prop.size[1])))
-	var local := parking.get_center().rotated(float(garage_prop.angle))
-	car.global_position = (Vector2(float(garage_prop.p[0]),float(garage_prop.p[1]))+local)*PPM
+	var garage_marker: Dictionary={}
+	for marker in main.authored_map_markers.markers:
+		if str(marker.type)=="garage":garage_marker=marker;break
+	check("active_map_has_authored_garage_marker",not garage_marker.is_empty())
+	if garage_marker.is_empty():quit(1);return
+	car.global_position=Vector2(float(garage_marker.x),float(garage_marker.y))*PPM
 	car.linear_velocity = Vector2.ZERO
 	garage.open_menu()
 	check("garage_only_shows_owned_entries",

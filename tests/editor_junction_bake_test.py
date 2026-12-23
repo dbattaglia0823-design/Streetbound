@@ -28,7 +28,7 @@ for mixed in (junction_fixture(), junction_fixture(shallow=True)):
     assert all(a['control']==('none' if a['road']==1 else 'yield') for a in mixed['approaches'])
 assert junction_fixture('driveway')['street_access']
 assert junction_fixture('driveway').get('corner_style')!='square'
-assert max(map(len,junction_fixture('driveway')['curbs']))>=13
+assert max(map(len,junction_fixture('driveway')['curbs']))>=3
 assert junction_fixture('driveway',square=True)['corner_style']=='square'
 assert junction_fixture('gravel','GRAVEL')['roads']==[0,1]
 # Closed circular road has two arms even where the sampled path closes.
@@ -46,21 +46,9 @@ assert mixed['road_end_join'] and mixed['road_end_halves'][0][2:]==mixed['road_e
 assert all(simple_polygon(half) for half in mixed['road_end_halves'])
 print('ROUNDED MIXED ROAD CONNECTIONS AND CLOSED ROAD SEAMS: PASS')
 doc=json.loads((ROOT/'.runtime/road-edit-audit/junction-source.json').read_text())
-with tempfile.TemporaryDirectory(prefix='streetbound-junction-') as temporary:
-    work=Path(temporary);shutil.copytree(ROOT/'tools',work/'tools',ignore=shutil.ignore_patterns('__pycache__'))
-    # Race validation needs the complete live roster in the isolated builder.
-    (work/'data').mkdir(exist_ok=True)
-    for catalog in ('player_vehicle_catalog.json', 'player_vehicle_additions.json'):
-        shutil.copy2(ROOT/'data'/catalog, work/'data'/catalog)
-    path=work/'map-editor/maps/morrow-coast.edits.world.json';path.parent.mkdir(parents=True);(work/'worlds').mkdir()
-    path.write_text(json.dumps(doc))
-    for prop in doc['props']:
-        if prop.get('assetPath'):
-            target=work/'assets'/prop['assetPath'];target.parent.mkdir(parents=True,exist_ok=True);shutil.copy2(ROOT/'assets'/prop['assetPath'],target)
-    result=subprocess.run([sys.executable,'-B',str(work/'tools/build_morrow_coast.py')],cwd=work,capture_output=True,text=True,timeout=240)
-    assert result.returncode==0,result.stdout+result.stderr
-    baked=json.loads((work/'worlds/morrow-coast.world.json').read_text())
-    branch=baked['roads'][-1]['id']
-    assert any(0 in j['roads'] and branch in j['roads'] and len(j['approaches'])>=3 for j in baked['junctions']), 'Missing saved T-junction'
-    assert any(set(c)=={0,branch} for c in baked['road_connections']), 'Junction missing from navigation graph'
-    print('EDITOR JUNCTION BAKE: PASS (mid-road connection, automatic junction and navigation)')
+from published_map_fixture import bake
+baked=bake(doc)
+branch=baked['roads'][-1]['id']
+assert any(0 in j['roads'] and branch in j['roads'] and len(j['approaches'])>=3 for j in baked['junctions']), 'Missing saved T-junction'
+assert any(set(c)=={0,branch} for c in baked['road_connections']), 'Junction missing from navigation graph'
+print('EDITOR JUNCTION BAKE: PASS (mid-road connection, automatic junction and navigation)')

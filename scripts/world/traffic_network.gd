@@ -1,5 +1,5 @@
 extends RefCounted
-## Streaming-friendly directional road graph for Morrow Coast traffic.
+## Streaming-friendly directional road graph for world traffic.
 ## One directed lane edge per road segment between real junction arms.
 ## Internal turn links are cubic splines, never straight shortcuts through
 ## painted intersections. Skips dirt/gravel and racing-track roads.

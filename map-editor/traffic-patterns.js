@@ -1,6 +1,6 @@
 /** Right-hand directed lane previews, inspired by SUMO's lane/edge model.
  * Not persisted as road paint: the same lane offsets can be regenerated
- * from the full-resolution Morrow road centerlines in the game.
+ * from the full-resolution published road centerlines in the game.
  */
 import {distance,sampleRoad} from './world-geometry.js';
 import {isLoose} from './world-road-priority.js';

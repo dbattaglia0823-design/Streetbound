@@ -2,7 +2,7 @@
 
 ## City streets
 
-Both sides of every Morrow Coast `local` and `arterial` road now draw
+Both sides of every `local` and `arterial` road now draw
 continuous 3.3m concrete sidewalks outside the asphalt edge. The same
 road centerline is used for both sidewalk offsets, with bounded miter
 joins so bends cannot turn into disconnected straight rectangles.
@@ -20,7 +20,7 @@ controller are otherwise unchanged.
 
 ## Beach boardwalk
 
-The Morrow Coast ocean polygon contains the exact authored shoreline.
+An authored ocean polygon contains the exact authored shoreline.
 At runtime we derive the boardwalk path along the populated coastal beach
 segment, inset by 35m into the 65m sandy beach. This keeps the walkway
 attached to the actual curving coast rather than using an arbitrary

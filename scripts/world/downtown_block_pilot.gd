@@ -1,10 +1,9 @@
 extends RefCounted
-## Controlled one-block city-art pilot in central Larkspur. Tags existing
+## Controlled opt-in one-block city-art pilot. Tags existing
 ## authored buildings ONLY; never creates/moves roads, props or colliders.
 ## Reuses existing PNG rooftop artwork from the map building asset library.
 ## No separate pilot SVGs, duplicate raster files, or new colliders required.
 const Art = preload("res://scripts/world/coast_art.gd")
-const HOTSPOT_M := Vector2(3150.0, 2820.0) # Market Street downtown district
 const SEARCH_RADIUS_M := 620.0
 const BLOCK_CELL_M := 144.0
 const MAX_BUILDINGS := 8
@@ -37,8 +36,9 @@ static func sprite(index: int) -> Texture2D:
 	return _textures[index] as Texture2D
 
 ## Group by a stable 144m block cell so the city art cannot spread across
-## multiple downtown neighborhoods. Prefer a dense cell near Market Street.
-static func find_block(props: Array) -> Array[int]:
+## multiple downtown neighborhoods. Prefer a dense cell near the explicitly authored hotspot.
+static func find_block(props: Array,hotspot: Vector2=Vector2.INF) -> Array[int]:
+	if not hotspot.is_finite():return []
 	var groups: Dictionary = {}
 	var centroid_sum: Dictionary = {}
 	for i in props.size():
@@ -48,7 +48,7 @@ static func find_block(props: Array) -> Array[int]:
 		if not bool(prop.get("solid", false)):
 			continue
 		var p := _position(prop)
-		if p.distance_to(HOTSPOT_M) > SEARCH_RADIUS_M:
+		if p.distance_to(hotspot) > SEARCH_RADIUS_M:
 			continue
 		var key := _cell(p)
 		if not groups.has(key):
@@ -62,7 +62,7 @@ static func find_block(props: Array) -> Array[int]:
 		var group: Array = groups[key]
 		var center: Vector2 = centroid_sum[key] / float(group.size())
 		var score: float = float(mini(group.size(), MAX_BUILDINGS)) * 75.0 - \
-			center.distance_to(HOTSPOT_M) * 0.3
+			center.distance_to(hotspot) * 0.3
 		if score > best_score:
 			best_score = score
 			winner = key
@@ -74,8 +74,8 @@ static func find_block(props: Array) -> Array[int]:
 	chosen.sort_custom(func(a: int, b: int) -> bool:
 		var pa := _position(props[a])
 		var pb := _position(props[b])
-		return pa.distance_squared_to(HOTSPOT_M) < \
-			pb.distance_squared_to(HOTSPOT_M))
+		return pa.distance_squared_to(hotspot) < \
+			pb.distance_squared_to(hotspot))
 	if chosen.size() > MAX_BUILDINGS:
 		chosen.resize(MAX_BUILDINGS)
 	return chosen
@@ -83,8 +83,8 @@ static func find_block(props: Array) -> Array[int]:
 
 ## Idempotent: re-tagging the same authored world doesn't accumulate buildings
 ## or depend on chunk streaming order.
-static func apply(props: Array) -> Array[int]:
-	var chosen := find_block(props)
+static func apply(props: Array,hotspot: Vector2=Vector2.INF) -> Array[int]:
+	var chosen := find_block(props,hotspot)
 	# Cycle deliberately through the four looks, rather than relying on
 	# baked prop seeds which can share a modulus across one city block.
 	for order in chosen.size():

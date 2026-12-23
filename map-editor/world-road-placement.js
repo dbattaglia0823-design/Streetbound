@@ -8,7 +8,7 @@
  * approximate sprite bounds cannot extend onto a roadway or its shoulder.
  */
 import {clamp, distance, pointSegment, sampleRoad} from './world-geometry.js';
-import {nativeAdoptedRadius} from './morrow-runtime-preview.js';
+import {nativeAdoptedRadius} from './runtime-preview.js';
 import {projectArtwork} from './world-project-assets.js';
 
 const CELL=160, BUFFER=9, MAX_ROAD_HALF_WIDTH=100;

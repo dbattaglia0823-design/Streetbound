@@ -12,7 +12,7 @@ func check(label: String,ok: bool,detail: Variant="") -> void:
 	if not ok:failures.append(label)
 
 func _run() -> void:
-	var points: Array=[{"x":2400.0,"y":3200.0},{"x":2460.0,"y":3200.0},{"x":2520.0,"y":3200.0}]
+	var points: Array=[{"x":300.0,"y":826.0},{"x":360.0,"y":826.0},{"x":420.0,"y":826.0}]
 	var grid: Dictionary=Grid.layout(points,3,"staggered")
 	var race: Dictionary={"id":"race-grid-audit","name":"Starting grid audit","mode":"sprint","points":points,
 		"laps":1,"start_radius":8,"checkpoint_radius":16,"time_limit":0}
@@ -61,7 +61,7 @@ func _run() -> void:
 		economy.record_authored_race("authored-unit-test-3",0.0,race).get("result","")=="invalid_or_duplicate")
 	var session: Variant=Session.new()
 	check("authoring_source_loaded",session.load_source())
-	var route: Array[Vector2]=[Vector2(2400,3200),Vector2(2460,3200),Vector2(2520,3200)]
+	var route: Array[Vector2]=[Vector2(300,826),Vector2(360,826),Vector2(420,826)]
 	var id: String=session.save_race(route,{"name":"Native grid","mode":"sprint",
 		"laps":1,"start_radius":8,"checkpoint_radius":16,"time_limit":0,
 		"opponent_count":2,"formation":"single_file"})
@@ -102,7 +102,7 @@ func _run() -> void:
 	game.ground.add_child(event)
 	event.set_physics_process(false)
 	# Stage five metres away, then require teleportation to the saved slot.
-	car.global_position=Vector2(2395,3200)*Grid.PPM
+	car.global_position=Vector2(295,826)*Grid.PPM
 	car.global_rotation=PI/2.0
 	car.linear_velocity=Vector2(3,1)
 	check("race_can_stage_from_staging_circle",event.available and event.can_stage())
@@ -133,11 +133,13 @@ func _run() -> void:
 	event.quit_race()
 	# Existing street/circuit/drag events also move a nearby staged player
 	# to one exact, stationary starting location, regardless of entry offset.
-	var builtin: Array=[game.drag_race,game.circuit_race,game.street_race]
+	var builtin: Array=game.extra_races.duplicate()
+	game.vehicle_ownership.persist_enabled=false
+	game.vehicle_ownership.car_xp[game.vehicle_ownership.active_id]=preload("res://scripts/vehicle/race_progression.gd").car_threshold(50)
 	for existing in builtin:
 		existing.set_physics_process(false)
 		var start: Vector2=existing.start_m
-		var forward: Vector2=existing.direction if existing==game.drag_race else existing.heading
+		var forward: Vector2=existing.heading
 		car.global_position=(start-forward*3.0)*Grid.PPM
 		car.global_rotation=forward.angle()+PI*.5
 		car.linear_velocity=Vector2.ZERO
@@ -145,7 +147,7 @@ func _run() -> void:
 			check(str(existing.race_title)+"_approach_is_stageable",false)
 			continue
 		var staged: bool=existing.start_race()
-		var expected: Vector2=(start+existing.direction.orthogonal().normalized()*4.1)*Grid.PPM if existing==game.drag_race else start*Grid.PPM
+		var expected: Vector2=Grid.point(Grid.player_slot(existing.definition))*Grid.PPM
 		check(str(existing.race_title)+"_uses_fixed_grid_teleport",staged and car.global_position.distance_to(expected)<.05)
 		check(str(existing.race_title)+"_starts_stationary",car.linear_velocity.is_zero_approx())
 		existing.quit_race()

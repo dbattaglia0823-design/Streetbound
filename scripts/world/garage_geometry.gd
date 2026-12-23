@@ -1,6 +1,7 @@
 extends RefCounted
-## Shared Laurel Motor House garage geometry. The saved Morrow Coast building
+## Shared garage geometry. The saved building
 ## remains authoritative; only its center bay is cut out of the solid roof.
+## Legacy save/archive name is accepted only for backward compatibility.
 const POI_NAME := "Laurel Motor House"
 const PPM := 20.0
 const BAY_WIDTH_M := 13.0
@@ -10,7 +11,7 @@ const InteractionSpeed = preload("res://scripts/world/interaction_speed.gd")
 
 static func is_player_garage(prop: Dictionary) -> bool:
 	return str(prop.get("kind", "")) == "garage" and \
-		str(prop.get("poi", "")) == POI_NAME
+		(bool(prop.get("drive_in",false)) or str(prop.get("poi", "")) == POI_NAME)
 
 
 static func size_of(prop: Dictionary) -> Vector2:

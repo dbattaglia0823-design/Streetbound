@@ -1,6 +1,6 @@
 extends RefCounted
-## The authored map stores only dealership overrides. Vehicle details always
-## come from the live catalog; the ten legacy shops remain the defaults.
+## Unplaced dealership templates supply art and stable vehicle inventory IDs.
+## Only the selected authored map supplies shop positions.
 const PATH := "res://data/dealerships.json"
 const CATALOG = preload("res://scripts/vehicle/player_vehicle_catalog.gd")
 const MAX_SHOPS := 64
@@ -15,29 +15,17 @@ static func defaults() -> Array[Dictionary]:
 	return result
 
 static func combined(doc: Dictionary = {}) -> Array[Dictionary]:
-	var shops := defaults()
-	var by_id: Dictionary = {}
-	for i in shops.size():
-		by_id[str(shops[i].id)] = i
-	for raw in doc.get("dealerships", []):
-		if not raw is Dictionary:
-			continue
-		var id := str(raw.get("id", ""))
-		if by_id.has(id):
-			shops[int(by_id[id])].merge(raw, true)
-		elif not id.is_empty() and shops.size() < MAX_SHOPS:
-			by_id[id] = shops.size()
+	var shops: Array[Dictionary]=[]
+	for raw in doc.get("dealerships",[]):
+		if raw is Dictionary and not str(raw.get("id","")).is_empty() and shops.size()<MAX_SHOPS:
 			shops.append(raw.duplicate(true))
 	return shops
 
 static func document() -> Dictionary:
-	# Editor source is saved transactionally by the map builder. A game
-	# exported without the authoring source still has the curated shops.
-	var path := "res://map-editor/maps/morrow-coast.edits.world.json"
-	if not FileAccess.file_exists(path):
-		return {}
-	var parsed: Variant = JSON.parse_string(FileAccess.get_file_as_string(path))
+	var path:=str(preload("res://scripts/world/world_publication.gd").current().source)
+	var parsed: Variant=JSON.parse_string(FileAccess.get_file_as_string(path))
 	return parsed if parsed is Dictionary else {}
+
 
 static func available_inventory(shop: Dictionary) -> Array[Dictionary]:
 	var stock: Array[Dictionary] = []

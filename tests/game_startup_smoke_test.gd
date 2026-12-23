@@ -27,7 +27,7 @@ func _run() -> void:
 	await process_frame
 	var world: MorrowCoast = main.get("ground") as MorrowCoast
 	var car: VehicleController2D = main.get("vehicle") as VehicleController2D
-	check("actual_morrow_coast_initialized", world is MorrowCoast)
+	check("actual_active_world_initialized", world is MorrowCoast)
 	check("player_vehicle_spawned", car is VehicleController2D and is_instance_valid(car))
 	# On Godot 4.6.3 the wheel resource's registered class was missing on
 	# startup. Testing only the car physics would not catch its visual rig.
@@ -59,14 +59,9 @@ func _run() -> void:
 				hud_panel_count += 1
 	check("f1_panel_absent_at_startup", hud_panel_count == 0)
 	check("camera_created_and_current", camera != null and camera.is_current())
-	# The starter parking lot is 42m from the garage and 46m from the first
-	# houses. A 1.272x spawn view hid both even when scenery rendered normally.
-	# Headless viewports can report zero render dimensions until the
-	# graphics server owns a window; screen-pixel coverage is verified by
-	# the separate X11/OpenGL framebuffer test.
-	check("initial_camera_frames_real_garage_and_nearby_houses",
-		camera != null and bool(camera.get("startup_neighborhood_view")) and
-		absf(camera.zoom.x - 0.62) < 0.02)
+	# Current authored maps use ordinary startup camera semantics rather
+	# than a retired fixed starter neighborhood zoom.
+	check("initial_camera_frames_authored_spawn",camera!=null and camera.global_position.distance_to(car.global_position)<250 and camera.zoom.x>0)
 	check("map_interface_initialized", map_hud != null and map_hud.get("mini_view") != null)
 	check("controls_autoload_available", root.get_node_or_null("Controls") != null)
 	check("spawn_chunk_built", world is MorrowCoast and world.chunks.size() > 0)
@@ -86,7 +81,7 @@ func _run() -> void:
 					visible_art_nodes += 1
 					var scenery: Array = art.get("prop_list")
 					visible_assets += scenery.size()
-	check("world_archive_contains_baked_map_assets", baked_assets > 1000)
+	check("world_archive_contains_baked_map_assets", baked_assets == 819)
 	check("player_neighborhood_has_visible_scenery_assets",
 		visible_assets > 0 and visible_art_nodes > 0)
 	check("spawn_coordinates_not_zero", car != null and car.global_position.length() > 1000)

@@ -12,16 +12,22 @@ func blocked(at_m: Vector2) -> bool:
 	query.shape=circle;query.transform=Transform2D(0,at_m*20);query.collision_mask=1
 	return not root.world_2d.direct_space_state.intersect_shape(query,1).is_empty()
 func run() -> void:
-	var world_sha:=FileAccess.get_sha256("res://worlds/morrow-coast.world.json")
-	var source_sha:=FileAccess.get_sha256("res://map-editor/maps/morrow-coast.edits.world.json")
+	var world_sha:=FileAccess.get_sha256("res://worlds/published/world-8cc1cb9d88a1457b9b53.world.json")
+	var source_sha:=FileAccess.get_sha256("res://worlds/published/source-8cc1cb9d88a1457b9b53.world.json")
 	var game: Node=load("res://scenes/main.tscn").instantiate();root.add_child(game)
 	for i in 3:await process_frame
 	var world: Node=game.ground;game.vehicle.set_physics_process(false);world.set_process(false)
-	check("old_mountain_biomes_remain_drivable",world.mountain_diagnostics.barriers==0)
+	check("active_authored_mountain_retains_solid_identity",world.mountain_diagnostics.barriers>=1)
 	# Test-only terrain in the actual game scene. Keep the checked-in map intact.
 	for chunk in world.chunks.values():chunk.free()
 	world.chunks.clear();world.pending.clear();world.current_cell=Vector2i(-999,-999)
 	world.data=world.data.duplicate(true);world.data.props=[]
+	# The active map uses perimeter walls exactly at x=0 and contains a
+	# user-authored barrier. Isolate the older recessed-wall clipping
+	# geometry in memory, without replacing that published archive.
+	for region in world.data.terrain:
+		if region.get("barrier",false):region.barrier=false
+	world.data.walls.append([[25,900],[25,1200]])
 	for chunk in world.data.chunks.values():chunk.props=[]
 	var thin: Dictionary={"kind":"mountain","color":"87917d","barrier":true,"elevation":80,
 		"authoring_id":"region-test-edge","points":[[0,1000],[12,1000],[12,1200],[0,1200]]}
@@ -35,7 +41,7 @@ func run() -> void:
 	await physics_frame
 	check("visible_edge_mountain_is_a_real_obstacle",blocked(Vector2(6,1100)))
 	check("old_invisible_wall_is_removed_in_front_of_thin_mountain",not blocked(Vector2(25,1100)))
-	check("uncovered_edge_gaps_keep_the_safety_boundary",blocked(Vector2(25,1240)))
+	check("uncovered_edge_gaps_keep_the_safety_boundary",blocked(Vector2(25,950)))
 	game.vehicle.global_position=Vector2(35,1100)*20;game.vehicle.global_rotation=-PI*.5
 	game.vehicle.linear_velocity=Vector2.LEFT*8;game.vehicle.reset_physics_interpolation()
 	var closest:=35.0
@@ -71,6 +77,11 @@ func run() -> void:
 	var walls: int=world.data.walls.size();Mountains.apply(world.data)
 	check("boundary_replacement_is_idempotent",world.data.walls.size()==walls)
 	var editor=game.native_world_editor
+	if not is_instance_valid(editor):
+		editor=preload("res://scripts/dev/native_world_editor.gd").new()
+		editor.world=world;editor.player=game.vehicle;editor.driving_camera=get_first_node_in_group("player_camera");editor.traffic_network=world.get_node("AmbientTraffic").network
+		game.add_child(editor)
+		await process_frame
 	check("native_editor_opens",editor.open_editor())
 	editor._mountain_tool()
 	check("mountain_tool_selects_solid_terrain_and_height",editor.tool_name=="draw_terrain" and editor.terrain_barrier.button_pressed and editor.terrain_elevation.value==80)
@@ -93,7 +104,7 @@ func run() -> void:
 	check("terrain_layer_hides_mountain_preview_and_world_art",not editor.gizmos.mountain_preview.visible and not editor.overview_renderer.full_world.get_node("MountainArtworkClip").visible)
 	editor._set_layer(true,"terrain");editor._discard_draft();editor.close_editor()
 	check("editor_exit_disables_preview_collision_and_clears_masks",editor.gizmos.mountain_preview.body.collision_layer==0 and Art.editor_hidden.is_empty())
-	check("real_archive_and_source_are_unchanged",FileAccess.get_sha256("res://worlds/morrow-coast.world.json")==world_sha and FileAccess.get_sha256("res://map-editor/maps/morrow-coast.edits.world.json")==source_sha)
+	check("real_archive_and_source_are_unchanged",FileAccess.get_sha256("res://worlds/published/world-8cc1cb9d88a1457b9b53.world.json")==world_sha and FileAccess.get_sha256("res://worlds/published/source-8cc1cb9d88a1457b9b53.world.json")==source_sha)
 	game.queue_free();await process_frame;await process_frame
 	print("MOUNTAIN BARRIERS: ","PASS" if failures.is_empty() else "FAIL "+str(failures))
 	quit(0 if failures.is_empty() else 1)

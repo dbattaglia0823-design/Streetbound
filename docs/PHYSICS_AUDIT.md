@@ -27,21 +27,17 @@ These features are substantially beyond a basic arcade controller. The existing 
 - Audio streams are placeholders, not recordings mapped to real engine RPM/load or road noise.
 - Any change to racing grip or steering should continue to pass the existing high-speed, slalom, lift-off and drift-recovery comparisons, followed by hands-on tests.
 
-## Atlas Coast map scale and integration risks
+## Map scale and validation
 
-Saved files are in the worlds folder: atlas-coast.world.json, atlas-coast-overview.svg and world_loader.gd. The level design notes are in docs/ATLAS_COAST_PLAN.md. The source is World Forge in Game-Dev-Toolkit at commit 825780debc1e760239297d9bf661c4ab3bde546c.
+Authored and production map geometry uses metres; runtime vehicle motion
+uses 20 pixels per metre. The production map compiler creates streamed
+chunks, surface indices, junctions and gameplay definitions. Preserve
+explicit road widths, elevation and authored coordinates.
 
-The Driving Lab controller uses 20 pixels per meter. Atlas Coast uses independent authoring units: a 32-unit two-lane street would be only 1.6 metres across if treated as native game pixels, while the current Porsche collision is about 39 pixels (1.95 metres) wide. Do not load that map as-is for physical driving.
-
-A reasonable INITIAL layout conversion to evaluate is scaling world coordinates and widths by 4. A 32-unit road becomes 128 pixels, or 6.4 metres at 20 px/m; the full map becomes 88,000 by 72,000 pixels (roughly 4.4 by 3.6 km). This is a starting hypothesis, not a surveyed road plan. Validate proportions against the final car asset and camera in gameplay before committing to scale.
-
-The archived loader renders roads, regions, decorative props and collision without streaming, and checks road segments without a runtime spatial index. Activating all of Atlas Coast at once could be prohibitively expensive, especially on mobile. Before switching the game from the existing proving ground, implement chunked rendering/props/collisions, indexed queries, spawn alignment, highway overpass semantics and verified traffic/race route connectivity. Automatically generated crossings currently assume at-grade intersections.
-
-## Validation
-
-The runnable main scene stays the current Driving Lab. Run run_tests.ps1 locally under the installed Godot 4.6.3 for multi-render-rate physics comparisons. The new Actions workflow runs a pinned Godot 4.4.1 compatibility test for driver physics, racing grip, runtime input/UI/audio and saved Atlas Coast markers.
-
-These tests detect regressions but are not real-car telemetry validation. No production map streaming, dealership gameplay, traffic AI or progression is claimed.
+Physical driving regressions use the proving ground and current authored
+maps or isolated purpose-built fixtures. Keep Godot 4.6.3 and the existing
+legacy engine compatibility checks. Tests establish regression bounds,
+not real-car telemetry validation.
 
 ## Vehicle stats after removal of the F1 performance menu (2026-11-20)
 

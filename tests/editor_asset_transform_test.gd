@@ -11,32 +11,37 @@ func run() -> void:
 	var scene=load("res://scenes/world_editor.tscn").instantiate();root.add_child(scene)
 	for i in 6:await process_frame
 	var e=scene.native_world_editor
+	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path("res://.runtime/road-edit-audit"))
 	var original: Dictionary={}
 	for prop in scene.ground.data.props:
-		if prop.kind=="house" and not prop.has("authoring_id") and not prop.has("poi") and not prop.get("protected",false):original=prop.duplicate(true);break
-	var id: String=e.authoring.adopt_runtime_prop(original)
-	check("real_house_can_be_adopted",not id.is_empty())
+		if prop.kind=="house" and prop.has("authoring_id") and not prop.has("poi") and not prop.get("protected",false):
+			original=prop.duplicate(true);break
+	check("real_authored_house_can_be_selected",not original.is_empty())
+	if original.is_empty():quit(1);return
+	var id: String=str(original.authoring_id)
 	e.source_id=id;e._refresh_authoring()
 	var draft: Dictionary=e.authoring.prop_at_id(id)
-	var preview: Dictionary={}
-	for prop in e.gizmos.preview_scenery.prop_list:
-		if prop.seed==original.seed:preview=prop
-	check("selecting_house_preserves_exact_model_and_dimensions",not preview.is_empty() and preview.kind==original.kind and Vector2(preview.size[0],preview.size[1]).is_equal_approx(Vector2(original.size[0],original.size[1])) and preview.get("asset_kind")==original.get("asset_kind"))
+	var asset_path: String=str(draft.get("assetPath",""))
+	var initial_scale: float=float(draft.get("scale",1))
+	var initial_x: float=float(draft.get("scaleX",1))
+	var initial_y: float=float(draft.get("scaleY",1))
+	var initial_size: Vector2=e.gizmos._prop_size(draft)/20.0
+	check("selecting_house_preserves_exact_model_and_dimensions",not draft.is_empty() and asset_path==str(original.get("asset_path",asset_path)).trim_prefix("res://assets/") and initial_size.is_equal_approx(Vector2(original.size[0],original.size[1])) and e.gizmos._prop_texture(draft)!=null)
 	e.inspector_scale_x.value=.8;e.inspector_scale_y.value=.6
 	e._refresh_authoring();draft=e.authoring.prop_at_id(id)
 	var size: Vector2=e.gizmos._prop_size(draft)/20.0
-	check("independent_xy_resize_is_applied",size.is_equal_approx(Vector2(original.size[0]*.8,original.size[1]*.6)))
+	check("independent_xy_resize_is_applied",size.is_equal_approx(initial_size/Vector2(initial_x,initial_y)*Vector2(.8,.6)))
 	e.source_id="";e._refresh_authoring();e.source_id=id;e._refresh_authoring()
-	check("reselection_keeps_model_and_xy_dimensions",e.authoring.prop_at_id(id).sourceAppearance.seed==original.seed and is_equal_approx(e.inspector_scale_x.value,.8) and is_equal_approx(e.inspector_scale_y.value,.6))
+	check("reselection_keeps_model_and_xy_dimensions",str(e.authoring.prop_at_id(id).get("assetPath",""))==asset_path and is_equal_approx(e.inspector_scale_x.value,.8) and is_equal_approx(e.inspector_scale_y.value,.6))
 	var file=FileAccess.open("res://.runtime/road-edit-audit/asset-source.json",FileAccess.WRITE)
 	file.store_string(JSON.stringify(e.bridge._python_typed_source(e.authoring.doc)));file.close()
-	e.authoring.undo();check("axis_resize_supports_undo",is_equal_approx(float(e.authoring.prop_at_id(id).get("scaleY",1)),1))
+	e.authoring.undo();check("axis_resize_supports_undo",is_equal_approx(float(e.authoring.prop_at_id(id).get("scaleY",1)),initial_y))
 	e.authoring.redo();check("axis_resize_supports_redo",is_equal_approx(float(e.authoring.prop_at_id(id).scaleY),.6))
 	e.authoring.edit_entity(id,{"rotation":12.345,"scale":.783},Vector2(original.p[0],original.p[1]));e._refresh_authoring()
 	e.inspector_name.text="Renamed house";e._commit_inspector()
 	check("name_or_focus_changes_do_not_round_other_transform_fields",is_equal_approx(float(e.authoring.prop_at_id(id).rotation),12.345) and is_equal_approx(float(e.authoring.prop_at_id(id).scale),.783))
 	e._reset_asset_size()
-	check("size_reset_preserves_model_rotation_and_position",is_equal_approx(float(e.authoring.prop_at_id(id).scale),1) and is_equal_approx(float(e.authoring.prop_at_id(id).scaleX),1) and is_equal_approx(float(e.authoring.prop_at_id(id).scaleY),1) and is_equal_approx(float(e.authoring.prop_at_id(id).rotation),12.345) and e.authoring.prop_at_id(id).sourceAppearance.seed==original.seed)
+	check("size_reset_preserves_model_rotation_and_position",is_equal_approx(float(e.authoring.prop_at_id(id).scale),1) and is_equal_approx(float(e.authoring.prop_at_id(id).scaleX),1) and is_equal_approx(float(e.authoring.prop_at_id(id).scaleY),1) and is_equal_approx(float(e.authoring.prop_at_id(id).rotation),12.345) and str(e.authoring.prop_at_id(id).get("assetPath",""))==asset_path)
 	e._undo()
 	check("size_reset_is_one_undo_step",is_equal_approx(float(e.authoring.prop_at_id(id).scale),.783) and is_equal_approx(float(e.authoring.prop_at_id(id).scaleX),.8) and is_equal_approx(float(e.authoring.prop_at_id(id).scaleY),.6))
 	check("small_fractional_sizes_are_not_rounded_in_inspector",is_equal_approx(e.inspector_scale.value,.783))

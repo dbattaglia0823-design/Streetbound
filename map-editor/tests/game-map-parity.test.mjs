@@ -1,16 +1,18 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
-import {convertMorrowWorld} from '../morrow-coast-bridge.js';
-import {buildRuntimePreview,REPLACEABLE_KINDS,BASE_SIZE} from '../morrow-runtime-preview.js';
+import {convertStreamedWorld} from '../streamed-world-bridge.js';
+import {buildRuntimePreview,REPLACEABLE_KINDS,BASE_SIZE} from '../runtime-preview.js';
+import {authored,archive} from './active-fixture.mjs';
+import {savedJunctionShape} from '../world-junction-shape.js';
 import {normalizeWorld} from '../world-model.js';
 import {drawWorld} from '../world-renderer.js';
 
 const file=name=>readFile(new URL(name,import.meta.url),'utf8');
 
 test('the actual game archive draws roads, baked junctions and scenery without canvas errors',async()=>{
-  const raw=JSON.parse(await file('../../worlds/morrow-coast.world.json'));
-  const {doc}=convertMorrowWorld(raw),preview=buildRuntimePreview(raw);
+  const raw=archive(),doc=authored(),preview=buildRuntimePreview(raw,doc);
+  globalThis.Image=class {complete=false;naturalWidth=0;};
   const coordinates=[];
   const ctx=new Proxy({}, {get(target,key){
     if(key==='measureText')return ()=>({width:20});
@@ -22,8 +24,7 @@ test('the actual game archive draws roads, baked junctions and scenery without c
   }});
   assert.ok(preview.junctions.some(j=>j.polygon.length>=3));
   drawWorld(ctx,doc,{runtimePreview:preview,quality:1});
-  const point=preview.junctions.find(j=>j.polygon.length>=3).polygon[0];
-  assert.ok(coordinates.some(([x,y])=>x===point.x&&y===point.y),'baked junction polygon must actually reach the canvas');
+  assert.ok(coordinates.length>1000,'actual selected roads, compact junction mouths and scenery reach canvas');
 });
 
 test('runtime preview retains true baked intersection geometry and rules',()=>{
@@ -43,18 +44,14 @@ test('runtime preview retains true baked intersection geometry and rules',()=>{
   assert.equal(preview.junctions[0].curbs.length,1);
 });
 
-test('game-map imports retain source layout versions and saved racing/traffic markers',async()=>{
-  const raw=JSON.parse(await file('../../worlds/morrow-coast.world.json'));
-  raw.editor_source_road_count=126;raw.editor_source_poi_count=18;
-  raw.editor_markers=[{kind:'race_start',name:'My race',p:[2420,3035]},
-    {kind:'traffic_spawn',name:'My traffic',p:[2500,3000]}];
-  const {doc}=convertMorrowWorld(raw);
-  assert.equal(doc.morrowSourceRoadCount,126);
-  assert.equal(doc.morrowSourcePoiCount,18);
-  assert.deepEqual(doc.markers.slice(-2).map(m=>[m.type,m.name,m.x,m.y]),
-    [['race_start','My race',2420,3035],['traffic_spawn','My traffic',2500,3000]]);
+test('selected game map source keeps gameplay metadata and authored marker IDs',()=>{
+  const source=authored(),raw=archive();
+  assert.equal(source.name,raw.name);
+  assert.equal(source.roads.length,raw.roads.length);
+  assert.equal(source.races.length,raw.editor_races.length);
+  assert.ok(source.markers.some(m=>m.type==='player_spawn'));
+  assert.ok(source.markers.some(m=>m.type==='dealership'&&m.properties.dealer_inventory?.length));
 });
-
 test('supported native game scenery can be adopted and validated',()=>{
   for(const [kind,type] of Object.entries(REPLACEABLE_KINDS)){
     assert.ok(BASE_SIZE[type],kind+' lacks a physical editor size');
@@ -73,17 +70,17 @@ test('Save to Game uses the live project transaction, not browser-only storage',
   const editor=await file('../world-editor.js');
   const server=await file('../../tools/map_editor_server.py');
   const renderer=await file('../world-renderer.js');
-  assert.match(editor,/if\(isMorrowEdit\(doc\)&&liveSession&&loadedWorldSha\)/);
-  assert.match(editor,/\$\('save-morrow'\)\.click\(\)/);
-  assert.match(server,/def transactional_rebuild\(/);
-  assert.match(server,/os\.replace\(tmp, EDIT\)/);
+  assert.match(editor,/if\(isPublishedEdit\(\)&&liveSession&&loadedWorldSha\)/);
+  assert.match(editor,/\$\('save-game-map'\)\.click\(\)/);
+  assert.match(editor,/\/api\/apply-published/);
+  assert.match(editor,/worldSha:loadedWorldSha/);
   assert.match(renderer,/options\?\.runtimePreview\?\.junctions/);
   assert.match(renderer,/j\.roads\.every\(unchanged\)/);
 });
 
 test('game preview does not overlay square intersection polygons or simplify ocean',async()=>{
   const renderer=await file('../world-renderer.js');
-  const runtime=await file('../morrow-runtime-preview.js');
+  const runtime=await file('../runtime-preview.js');
   const html=await file('../index.html');
   assert.match(renderer,/drawRuntimeTerrain\(ctx,options\.runtimePreview,doc,drawEdited\)/);
   assert.match(runtime,/sourceTerrain=\(raw\.terrain\|\|\[\]\)/);

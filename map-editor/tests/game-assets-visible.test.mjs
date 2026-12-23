@@ -1,8 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
-import {convertMorrowWorld} from '../morrow-coast-bridge.js';
-import {buildRuntimePreview,browseRuntimeAssets,pickRuntimeProp} from '../morrow-runtime-preview.js';
+import {convertStreamedWorld} from '../streamed-world-bridge.js';
+import {buildRuntimePreview,browseRuntimeAssets,pickRuntimeProp} from '../runtime-preview.js';
+import {authored,archive} from './active-fixture.mjs';
 import {normalizeWorld} from '../world-model.js';
 
 function fixture(){
@@ -25,7 +26,7 @@ function fixture(){
 test('existing baked scenery is browseable even when editable props count is zero',()=>{
   const raw=fixture();
   raw.props=raw.props.filter(p=>!p.authoring_id);
-  const {doc}=convertMorrowWorld(raw);
+  const {doc}=convertStreamedWorld(raw);
   assert.equal(doc.props.length,0,'zero authoring records is legitimate');
   const preview=buildRuntimePreview(raw);
   const browser=browseRuntimeAssets(preview,doc);
@@ -40,7 +41,7 @@ test('existing baked scenery is browseable even when editable props count is zer
 });
 
 test('already editable or replaced game objects are not duplicated in the browser',()=>{
-  const raw=fixture(),{doc}=convertMorrowWorld(raw);
+  const raw=fixture(),{doc}=convertStreamedWorld(raw);
   assert.equal(doc.props.length,1);
   const preview=buildRuntimePreview(raw);
   assert.equal(preview.authoredIds.has('prop-22'),true);
@@ -65,7 +66,7 @@ test('browse list stays bounded for large streamed maps and protected objects re
     size:i%3?[7,7]:[28,37],angle:0,seed:i+10
   }));
   const preview=buildRuntimePreview(raw);
-  const {doc}=convertMorrowWorld(raw);
+  const {doc}=convertStreamedWorld(raw);
   const browser=browseRuntimeAssets(preview,doc,180);
   assert.equal(browser.total,4500);
   assert.equal(browser.rows.length,180);
@@ -73,29 +74,23 @@ test('browse list stays bounded for large streamed maps and protected objects re
   assert.equal(doc.props.length,0,'procedural 4500 never pollute editable source cap of 4000');
 });
 
-test('committed game world actually contains thousands of renderable scenery assets',async()=>{
-  const raw=JSON.parse(await readFile(
-    new URL('../../worlds/morrow-coast.world.json',import.meta.url),'utf8'));
-  const preview=buildRuntimePreview(raw);
-  const {doc,stats}=convertMorrowWorld(raw);
-  assert.ok(preview.propsCount>1000,
-    'the game archive lost its baked scenery: rebake before releasing');
+test('committed selected game world preserves all renderable scenery assets',()=>{
+  const raw=archive(),doc=authored(),preview=buildRuntimePreview(raw,doc);
+  assert.ok(preview.propsCount>500);
   assert.equal(preview.propsCount,raw.props.length);
-  assert.equal(stats.proceduralProps,raw.props.length);
-  assert.ok(preview.assetBrowser.length>1000);
+  assert.equal(preview.assetBrowser.length,raw.props.length);
+  assert.ok(doc.props.length>500);
+  assert.ok(doc.props.every(p=>preview.authoredIds.has(p.id)),'every authored prop still has an archive identity');
   const browser=browseRuntimeAssets(preview,doc,180);
-  assert.equal(browser.rows.length,180);
-  assert.ok(browser.rows.some(entry=>entry.editable),
-    'the nearest 180 entries should expose at least one editable native asset');
+  assert.ok(browser.rows.length>0&&browser.rows.length<=180);
 });
-
 test('editor initializes preview and visible count before drawing the large game world',async()=>{
   const editor=await readFile(new URL('../world-editor.js',import.meta.url),'utf8');
   const html=await readFile(new URL('../index.html',import.meta.url),'utf8');
   assert.match(editor,/browseRuntimeAssets\(runtimePreview,doc,(?:nativeRows|maxRows)\)/);
-  assert.match(editor,/startWorld\(world,[\s\S]*?\{preview\}\)/);
+  assert.match(editor,/startWorld\(world,[\s\S]*?\{preview,worldSha\}\)/);
   assert.match(editor,/setZoom\(Math\.max\(zoom,0\.65\)\)/);
-  assert.match(editor,/if\(!Array\.isArray\(raw\.props\)\|\|!raw\.props\.length\)/);
+  assert.match(editor,/buildRuntimePreview\(raw,world\)/);
   assert.match(html,/>Map assets<\/h2>/);
   assert.match(html,/>Game scenery & edits<\/option>/);
 });

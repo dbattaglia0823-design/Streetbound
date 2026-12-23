@@ -8,10 +8,15 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "tools"))
 from road_widths import adapt, ROAD_WIDTH_SCALE, SCENERY_FACTORS, junction_clearance_polygon
 
 ROOT = Path(__file__).resolve().parents[1]
-data = json.loads((ROOT / "worlds" / "morrow-coast.world.json").read_text(encoding="utf-8"))
+from published_map_fixture import active_archive,active_source
+selected=active_archive()
+assert [r['width'] for r in selected['roads']]==[r['width'] for r in active_source()['roads']], 'Authored published width must remain exact'
+data={"roads":[{"kind":kind,"width":width} for kind,width in (("local",9),("arterial",12),("highway",18),("track",14))],
+      "bridges":[{"road":0,"width":9}],"props":[],"junctions":[{"p":[0,0],"polygon":[[0,0],[9,0],[9,9]],"curbs":[],"radius":10,
+      "approaches":[{"road":i,"width":w} for i,w in enumerate((9,12,18,14))]}]}
 adapt(data)  # Legacy checked-in maps receive this same migration at load.
 assert math.isclose(data["road_width_scale"], 1.265)
-assert len(data["roads"]) > 60
+assert len(data["roads"]) == 4
 assert all(r["width"] > 0 for r in data["roads"])
 by_kind = {}
 for r in data["roads"]:
@@ -72,4 +77,4 @@ assert legacy == snapshot
 custom={"editor_custom_test_drive":True,"road_width_scale":1.1,"roads":[{"width":9}]}
 adapt(custom)
 assert custom["roads"][0]["width"] == 9
-print("MORROW ROAD WIDTH REBAKE: PASS")
+print("LEGACY ROAD WIDTH MIGRATION: PASS")

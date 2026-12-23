@@ -32,7 +32,7 @@ Parts apply **flat, bounded normalized increments** to `high_speed_stability` an
 
 The dedicated test compares the **same real controller** with different upgrade loadouts on a 120 Hz steering trace. It checks three differently sized/driven cars, stock moving handbrake 180°s, high-speed cornering, drift hold, and no steering movement at rest. A separate CI job exercises pre-existing parked-brake conflicts and the entire 120-template catalog on Godot 4.4.1/4.6.3.
 
-The small **Drift Grounds** map is a useful manual driving target but is not required by the handling change. It has no special grip script; the car and upgrades provide the difference.
+Use a suitable authored track or the proving-ground tests for manual driving evaluation. There is no special map grip override; the car and upgrades provide the difference.
 
 ### Design limits
 

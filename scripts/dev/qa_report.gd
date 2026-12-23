@@ -3,7 +3,7 @@ extends RefCounted
 static func snapshot(world: Node, pixels_per_metre: float = 20.0) -> Dictionary:
 	var player: Node2D = world.vehicle if is_instance_valid(world.vehicle) else null
 	var position_m := Vector2.ZERO
-	# Morrow Coast uses 20 pixels per metre; passed by caller below.
+	# Streetbound uses 20 pixels per metre; passed by caller below.
 	if is_instance_valid(player):
 		position_m = player.global_position / pixels_per_metre
 	var errors: Array = []

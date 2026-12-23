@@ -1,6 +1,6 @@
 import {distance, polygonArea, roadAt, scatterPoints, stringSeed} from './world-geometry.js';
 import {placeBesideRoad,roadwayClearance,placementFootprint} from './world-road-placement.js';
-import {GAME_ART_KINDS} from './morrow-runtime-preview.js';
+import {GAME_ART_KINDS} from './runtime-preview.js';
 import {projectArtwork,projectAssetId} from './world-project-assets.js';
 import {normalizeRoadJump} from './world-road-jump.js';
 import {normalizeRoadElevation} from './world-road-elevation.js';
@@ -136,6 +136,7 @@ function validEntity(item,type,w,h){
       rotation:real(item.rotation,-360,360,'prop rotation'),
       scale:real(item.scale,.2,5,'prop scale'),assetId:!item.assetId?'':(idOk(item.assetId)?item.assetId:(()=>{throw new TypeError('Invalid asset ID');})())};
     for(const axis of ['scaleX','scaleY'])if(item[axis]!==undefined)entity[axis]=real(item[axis],.2,5,'prop axis scale');
+    if(item.collisionEnabled!==undefined){if(typeof item.collisionEnabled!=='boolean')throw new TypeError('Invalid collision preference');entity.collisionEnabled=item.collisionEnabled;}
     if(item.drawOrder!==undefined){
       const order=integer(item.drawOrder,-5,10,'draw order');
       if(order&&['sidewalk','guardrail'].includes(entity.type))throw new RangeError('Path assets keep their normal draw order');
@@ -204,6 +205,7 @@ function validEntity(item,type,w,h){
         entity.assetSize=item.assetSize.map(v=>real(v,6,300,'parking footprint'));
         entity.parkingOutline=item.parkingOutline.map(p=>{if(!Array.isArray(p)||p.length!==2)throw new RangeError('Invalid parking vertex');return p.map(v=>real(v,-.501,.501,'parking vertex'));});
       }
+      if(item.stallDirection!==undefined)entity.stallDirection=oneOf(item.stallDirection,['auto','horizontal','vertical'],'parking stall direction');
       entity.stallWidth=real(item.stallWidth??3.2,2.6,5.2,'parking stall width');
       entity.occupancy=real(item.occupancy??.4,0,1,'parking occupancy');
       entity.entranceWidth=real(item.entranceWidth??8,6,10,'parking entrance width');
@@ -673,61 +675,4 @@ export function scatterVegetation(doc,regionId,count=50,type='auto'){
     }catch{/* Skip unavailable curb space; never place a prop into a road. */}
   }
   return {...doc,props:[...doc.props,...newProps]};
-}
-export function demoWorld(){
-  const doc=createWorld({name:'Coastal Ridge · Open World',width:3400,height:2300,seed:4319});
-  let regionId=0,roadId=0,propId=0,markerId=0;
-  const region=(biome,name,xy,elevation=0)=>({id:'region-'+(++regionId),biome,name,
-    elevation,points:xy.map(([x,y])=>({x,y}))});
-  doc.regions.push(
-    region('mountain','Highland cliffs',[[0,0],[1450,0],[1280,240],[800,440],[400,770],[0,690]],540),
-    region('rock','Rocky foothills',[[0,610],[420,520],[710,790],[1150,840],[970,1280],[250,1440],[0,1160]],155),
-    region('forest','Pinewood preserve',[[0,1140],[380,1220],[730,1410],[1100,1740],[1250,2250],[0,2300]],45),
-    region('city','Harbor city',[[1170,560],[2410,390],[2880,840],[2810,1650],[1970,1940],[1110,1480]],22),
-    region('beach','Coastline',[[2750,0],[3050,0],[2960,500],[3020,900],[2890,1410],[3100,1950],[3400,2200],[3400,2300],[2990,2300],[2750,1740],[2650,1080]],2),
-    region('ocean','Open ocean',[[3060,0],[3400,0],[3400,2300],[3290,2300],[3060,1960],[2960,1580],[3010,1020],[3000,680]],0),
-    region('lake','Mountain reservoir',[[410,230],[770,190],[1000,340],[950,550],[670,620],[400,490]],95),
-    region('grass','Coastal park',[[1980,1530],[2470,1480],[2840,1710],[2920,2110],[2550,2300],[2110,2110]],13)
-  );
-  const road=(name,roadClass,surface,width,lanes,xy,shoulder=5,markings=true)=>({
-    id:'road-'+(++roadId),name,roadClass,surface,width,lanes,shoulder,markings,smooth:true,
-    points:xy.map(([x,y])=>({x,y}))
-  });
-  doc.roads.push(
-    road('Coastal Parkway','highway','asphalt',46,2,[[1080,240],[1500,390],[1970,450],[2480,560],[2650,780],[2720,1180],[2570,1650],[2380,2090],[2120,2290]],7),
-    road('Ridge Pass','city','asphalt',30,2,[[110,1180],[410,1050],[580,770],[900,720],[1150,520],[1260,300],[1060,180],[780,210]],4),
-    road('Old Forest Road','city','asphalt',32,2,[[0,1780],[380,1690],[730,1590],[1070,1440],[1390,1290],[1660,1130],[1970,1050],[2250,930],[2700,950]],5),
-    road('Downtown Avenue','city','asphalt',40,2,[[1420,730],[1760,820],[2100,880],[2460,970],[2720,1180]],4),
-    road('Harbor Boulevard','city','concrete',38,2,[[1610,1780],[1740,1500],[1930,1190],[2100,880],[2250,540]],3),
-    road('Cedar Street','city','asphalt',28,2,[[1220,1100],[1590,1190],[1930,1190],[2300,1320],[2630,1440]],3),
-    road('Mountain access','city','gravel',23,1,[[410,1050],[300,790],[150,540],[290,360],[480,240]],3,false),
-    road('Beach approach','street','dirt',20,1,[[2570,1650],[2820,1800],[2950,1960],[3100,2070]],2,false),
-    road('Factory access','street','concrete',23,1,[[1760,820],[1690,620],[1550,540]],2,false)
-  );
-  const prop=(type,x,y,scale=1,rotation=0,name)=>({id:'prop-'+(++propId),name:name||type.replace(/_/g,' '),type,x,y,scale,rotation});
-  for(let i=0;i<28;i++)for(let j=0;j<2;j++){
-    const x=1410+i%7*165+j*65,y=680+Math.floor(i/7)*280+j*85;
-    if(x<2530&&y<1680 && !roadAt(doc,{x,y}))doc.props.push(prop(i%5===0?'warehouse':i%3===0?'building':'house',x,y,.75+(i%4)*.14,i%2?90:0));
-  }
-  doc.props.push(prop('garage',1620,580,1.6),prop('gas_station',2290,1160,1.35,12),
-    prop('parking',2100,1430,2,0),prop('dock',3180,1690,2.2,95),
-    prop('streetlight',1960,890,.8),prop('streetlight',2020,910,.8),prop('streetlight',2080,930,.8));
-  for(const r of doc.regions.filter(r=>['forest','mountain','rock','beach','grass'].includes(r.biome))){
-    const sample=scatterPoints(r.points,r.biome==='forest'?160:r.biome==='mountain'?95:r.biome==='beach'?47:65,stringSeed(r.name+doc.world.seed));
-    for(let i=0;i<sample.length;i++){
-      const p=sample[i];
-      if(roadAt(doc,p))continue;
-      const type=r.biome==='beach'?'palm':r.biome==='mountain'?(i%5?'pine':'rock'):r.biome==='rock'?(i%3?'boulder':'bush'):r.biome==='forest'?(i%5?'pine':'oak'):(i%3?'oak':'bush');
-      doc.props.push(prop(type,p.x,p.y,.58+(i%7)*.13,i*67%360));
-    }
-  }
-  const marker=(type,name,x,y,properties={})=>({id:'marker-'+(++markerId),type,name,x,y,rotation:0,properties});
-  doc.markers.push(marker('player_spawn','Player start',1530,720),
-    marker('garage','Motorsport workshop',1600,570),
-    marker('race_start','Coastal sprint start',1870,440),
-    marker('checkpoint','Harbor checkpoint',2650,825),
-    marker('finish','Coastal sprint finish',2600,1600),
-    marker('fuel','Harbor fuel station',2300,1190),
-    marker('fast_travel','Pinewood lookout',650,1040));
-  return normalizeWorld(doc);
 }

@@ -90,7 +90,7 @@ func _run() -> void:
 		if not is_instance_valid(game.ground) or not game.ground.initialization_complete or not is_instance_valid(game.vehicle):
 			failures.append("game initialization failed");break
 		var startup:=float(Time.get_ticks_usec()-start)/1000.0
-		report["world"]=game.ground.data.get("editor_world_id","morrow-coast")
+		report["world"]=game.ground.data.get("editor_world_id","active-world")
 		report["published"]=game.published_game_world
 		# Do not persist earnings or tuning during the measurement.
 		game.vehicle_ownership.persist_enabled=false

@@ -1,6 +1,6 @@
 extends CanvasLayer
 ## First native Streetbound world editor milestone: directly inspect the real
-## rendered Morrow Coast, paved junctions, source props, and traffic network.
+## rendered world, paved junctions, source props, and traffic network.
 ## Source edits are undoable drafts; writes use the existing validated Python rebaker.
 const Geometry = preload("res://scripts/world/map_geometry.gd")
 const Gizmos = preload("res://scripts/dev/native_world_editor_gizmos.gd")
@@ -1628,7 +1628,7 @@ func _apply_draft() -> void:
 		return
 	if bridge.apply_source(authoring.doc,authoring.baseline_hash,loaded_world_sha):
 		submitted_source = authoring.doc.duplicate(true)
-		_notice("Verifying map revision and source, then rebuilding Morrow Coast...")
+		_notice("Verifying map revision and source, then rebuilding the active map...")
 		_refresh_authoring()
 	else:
 		_notice(bridge.last_error)
@@ -2212,6 +2212,8 @@ func _can_enter() -> bool:
 	# A split-screen game has two cameras and a different input owner. Keep
 	# this development workspace exclusively in single-player free roam.
 	var split: Variant = get_parent().get("local_split_screen")
+	var online:=get_node_or_null("/root/OnlineSession")
+	if is_instance_valid(online) and (bool(online.get("active")) or bool(online.get("joining"))):return false
 	return not active and not get_tree().paused and \
 		is_instance_valid(player) and is_instance_valid(world) and \
 		bool(world.initialization_complete) and \
@@ -2241,8 +2243,13 @@ func open_editor() -> bool:
 	_build_workspace()
 	if not gizmos.is_inside_tree():
 		get_parent().add_child(gizmos)
-	if loaded_world_sha.is_empty():
-		loaded_world_sha = FileAccess.get_sha256("res://worlds/morrow-coast.world.json")
+	var active_manifest:=preload("res://scripts/world/world_publication.gd").current()
+	var current_sha:=FileAccess.get_sha256(str(active_manifest.archive))
+	var runtime_sha:=str(world.get("loaded_archive_sha"))
+	if runtime_sha.is_empty() or runtime_sha!=current_sha:
+		_notice("PLAY changed since this world loaded. Return to the title screen and reload before editing.")
+		return false
+	if loaded_world_sha.is_empty():loaded_world_sha=runtime_sha
 	_owns_pause = not get_tree().paused
 	if not source_ready:
 		source_ready = authoring.load_source()
@@ -2379,7 +2386,7 @@ func _test_drive(cursor_spawn: Dictionary={}) -> void:
 		_notice("Wait for the current map save to complete before Test Drive.")
 		return
 	if map_switcher.custom:
-		# A custom drive is isolated from Morrow Coast and career progression.
+		# A custom drive is isolated from the active world and career progression.
 		# Saving first guarantees the test and return both use this revision.
 		if not map_switcher.save_current(self):
 			return
@@ -2471,7 +2478,7 @@ func _update_view(force: bool = false) -> void:
 		map_switcher.update_view(self)
 		if performance_stats:_append_performance_stats()
 		return
-	# Morrow Coast normally streams around the player in _process(), which
+	# The world normally streams around the player in _process(), which
 	# is paused in this mode. Load one real, collision-bearing chunk per UI
 	# update instead of creating a fake editor-only representation.
 	var here: Vector2 = editor_camera.global_position
@@ -4317,7 +4324,7 @@ func _apply_landmark_layer() -> void:
 	if is_instance_valid(landmark_world) and is_instance_valid(landmark_world.dealerships):
 		var node: Node2D=landmark_world.dealerships
 		if not _landmark_visibility.has(node):_landmark_visibility[node]=node.visible
-		# Morrow's dynamically placed showrooms/forecourts are a separate
+		# Dynamically placed showrooms/forecourts are a separate
 		# render layer, not authored objects in a blank custom map.
 		node.visible=bool(layer_flags.scenery) and not map_switcher.custom
 

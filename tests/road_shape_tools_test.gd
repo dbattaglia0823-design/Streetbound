@@ -11,17 +11,17 @@ func run() -> void:
 	var folder:="res://.runtime/road-shapes-test-%d"%Time.get_ticks_usec()
 	OS.set_environment("STREETBOUND_MAP_LIBRARY",folder)
 	OS.set_environment("STREETBOUND_EDITOR_RECOVERY_PATH",folder+"/draft.json")
-	var map_hash:=FileAccess.get_sha256("res://worlds/morrow-coast.world.json")
+	var map_hash:=FileAccess.get_sha256("res://worlds/published/world-8cc1cb9d88a1457b9b53.world.json")
 	var scene=load("res://scenes/world_editor.tscn").instantiate();root.add_child(scene)
 	for i in 8:await process_frame
 	var e=scene.native_world_editor;var switcher=e.map_switcher
 	var dealers=scene.editor_dealerships;var dealer_count: int=dealers.shop_nodes.size()
 	var original_roads: int=scene.ground.data.roads.size()
-	check("original_map_has_its_existing_dealership_layer",dealer_count>0 and dealers.is_visible_in_tree())
+	check("original_map_has_its_existing_dealership_layer",dealer_count==scene.ground.data.editor_dealerships.size() and dealers.is_visible_in_tree())
 	switcher.map_name.text="Road shapes test";switcher.width.value=2400;switcher.height.value=1800;switcher.create_map(e)
 	for i in 4:await process_frame
 	check("new_map_has_no_inherited_showrooms_or_parking_lots",switcher.custom and e.authoring.doc.props.is_empty() and not dealers.is_visible_in_tree() and dealers.pavement_nodes.all(func(n):return not n.is_visible_in_tree()))
-	check("custom_data_cannot_invalidate_cached_morrow_renderers",e.world!=scene.ground and e.world.data.roads.is_empty() and scene.ground.data.roads.size()==original_roads)
+	check("custom_data_cannot_invalidate_cached_active_world_renderers",e.world!=scene.ground and e.world.data.roads.is_empty() and scene.ground.data.roads.size()==original_roads)
 	e._set_layer(false,"scenery");e._set_layer(true,"scenery")
 	check("scenery_toggle_cannot_restore_foreign_dealerships",not dealers.is_visible_in_tree())
 	var minimum_session:=Session.new();minimum_session.doc=Library.create("Minimum circle",2400,1800,"grass")
@@ -85,6 +85,6 @@ func run() -> void:
 		await RenderingServer.frame_post_draw
 		root.get_texture().get_image().save_png("res://.runtime/road-shapes/editor.png")
 	switcher.select(e,0)
-	check("returning_to_morrow_restores_only_its_original_dealerships",dealers.is_visible_in_tree() and dealers.shop_nodes.size()==dealer_count and FileAccess.get_sha256("res://worlds/morrow-coast.world.json")==map_hash)
+	check("returning_to_active_world_restores_only_its_original_dealerships",dealers.is_visible_in_tree() and dealers.shop_nodes.size()==dealer_count and FileAccess.get_sha256("res://worlds/published/world-8cc1cb9d88a1457b9b53.world.json")==map_hash)
 	e._discard_draft();scene.queue_free();await process_frame;await process_frame
 	print("ROAD SHAPE TOOLS: ","PASS" if failures.is_empty() else str(failures));quit(0 if failures.is_empty() else 1)

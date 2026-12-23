@@ -1,44 +1,33 @@
-# Streetbound â€” Morrow Coast
+# Streetbound
 
-## Map Builder — included in this repository
+## Current playable map
 
-Open **map-editor/Start Map Editor.cmd** from your Streetbound checkout on
-Windows. It opens the browser-based 2D map editor using a local-only server
-(no installs or external Toolkit required). Draw and edit smooth roads,
-intersections, terrain, roadside scenery, and gameplay markers.
+**Testing Map** is the active game world. Its exact authored source and
+content-addressed baked publication are retained. The game launches from the
+validated `worlds/active-world.json` pointer; all players in a private LAN/
+internet lobby must have the same exact compiled map and compatible build.
 
-Paved roads automatically create intersections where they meet. Dirt and
-gravel tracks stop cleanly before paved road edges and resume on the far
-side, without generating artificial intersections or traffic links.
-Export JSON to preserve work in Git; Godot ZIP exports include separate
-navigable dirt-road pieces. The editor now also opens the actual
-playable Morrow Coast: save a versioned Morrow edit overlay, then run the
-full world rebake to regenerate the production map and traffic routes.
+The **native Map Builder** (development builds, F6 while driving) edits the
+active map or a separate map from the catalog. F6 Test Drive is isolated
+from career progress. **Save to Game** publishes edits to the active source
+as a new immutable version; **Build Game World** selects an edited map for
+normal PLAY. **Activate bundled PLAY map** selects an exact verified
+publication, preserving the previous pointer and local drafts.
 
-**[Map Builder setup, controls and integration guide](map-editor/README.md)**
+The browser Map Builder is available via `map-editor/Start Map Editor.cmd`
+(Windows), or `python3 tools/map_editor_server.py` (macOS/Linux). It loads the
+actual active publication, not an old demo, and validates a source revision
+before applying changes. See the [Map Builder guide](map-editor/README.md),
+[world selection and publication](docs/PUBLISHED_MAPS.md), and
+[release documentation](docs/WORLD_RELEASE.md).
 
-The editor also includes **Map health** geometry validation, click-to-fix road
-warnings, compatible road snapping, backup/recovery and an export preflight.
-Morrow Coast's high-detail source is preserved by default. Edits reach
-the playable game only after the explicit Python/GitHub Actions full rebake.
-See the [Morrow editor and traffic integration guide](docs/MORROW_EDITOR_AND_TRAFFIC.md).
+## Events and navigation
 
-## Races and player waypoints
-
-Seven events now have flags on the atlas and minimap, including Juniper Ascent,
-Coastline Dash, Harvest Run and Parkway Express. Stop in a race's circular start
-area, face the course and press **F**. The new 1v1 street events use practice rules.
-
-Open the atlas with **Tab** or click the minimap. Click a race, place or map
-position to set an amber road-following waypoint; right-click or choose
-**Clear waypoint** to remove it. See the [race and waypoint guide](docs/RACES_AND_WAYPOINTS.md).
-
-## Archived Atlas Coast world and physics review
-
-The [Atlas Coast editable map](worlds/atlas-coast.world.json), [overview](worlds/atlas-coast-overview.svg), [level-design plan](docs/ATLAS_COAST_PLAN.md) and [reference loader](worlds/world_loader.gd) remain untouched. Normal launch now opens the original **Morrow Coast** region: a streamed 6.4 Ã— 4.8 km world with a starting city, coastal town, countryside, mountain roads and motorsport district. See [the playable-world guide](docs/MORROW_COAST.md) and [new overview](worlds/morrow-coast-overview.svg).
-
-
-The existing driving, transmission, camera, audio, pause/settings and model-specific vehicle stats are preserved. **Tab** opens the detailed atlas: wheel to zoom, drag to pan, select a destination, or use **Find car**. The local minimap shows nearby streets and building footprints. The ~66 km connected road network includes a ridge traverse, orchard loop, gravel quarry route, coastal highway, city streets and circuit. Juniper Pass now climbs through linked hairpins with shaded slopes, rock cuts, downhill guardrails and a matching relief atlas. Road junctions have rounded corners, trimmed lane markings and explicit side-road stop signs, all-way stops or roundabout yield priority. You start at Laurel Motor House in Larkspur. The original lab remains in `scenes/proving_ground.tscn` (open it and press F6). Service locations are reachable parking/landmark content; progression and shop transactions are not implemented. A capped, lane-following ambient traffic simulation now drives local, arterial, highway, rural, and mountain roads. Traffic currently uses noncollidable visual vehicles; F5 toggles it and F6 previews its lane routes.
+Use the markers and races defined in the selected world; stop in the marked
+start area to interact. Open the field map with **Tab** or click the minimap.
+Click a destination or map position to set a road-following waypoint;
+right-click or use Clear waypoint to remove it. See the
+[race and waypoint guide](docs/RACES_AND_WAYPOINTS.md).
 
 ## Pause menu â€” toolkit integration
 
@@ -85,7 +74,7 @@ Releasing the handbrake preserves rear tire slip and the existing travel directi
 
 ## Proving ground
 
-For continued physics development, open `scenes/proving_ground.tscn` and press **F6**. The directions below describe this preserved testing scene; normal F5 launch opens Morrow Coast instead.
+For continued physics development, open `scenes/proving_ground.tscn` and press **F6**. The directions below describe this preserved testing scene; normal F5 launch opens the active game world.
 
 Launch north along the long straight. The circuit continues clockwise through high-speed sweepers into a technical section and hairpin, then back to the start. The gate east of the launch joins a circular skidpad. The gravel bed lies north of the skidpad, reached across the grass. Grass surrounds the road. Guardrails, two standalone impact-test barriers and a distant perimeter provide collision tests. R always returns to the launch. Road labels, brake markers, painted curbs and persistent bounded skid marks aid orientation.
 
@@ -134,17 +123,13 @@ Test coverage: launch and upshift; stop before reversing; reverse and reverse st
 
 `tests/handbrake_recovery_test.gd` checks momentum continuity on release, persistent rear slip, torque-induced wheelspin, faster contact recovery when lifting, eventual recovery and reset. A repeatable right-angle corner checks that clean steering exits sooner than a handbrake turn or repeated handbrake taps under the same entry speed, engine and steering policy. This is a regression scenario for the release exploit, not a guarantee of optimal balance on every future track.
 
-The tests establish repeatability and regression bounds, not a substitute for personal handling preference. A physical controller and the subjective sound mix still benefit from a hands-on pass. Morrow Coast now includes streamed world geometry and noncollidable ambient lane-following traffic. Networking, multi-body traffic crashes, full vehicle collision/damage AI, suspension and tire heat remain future work.
+The tests establish repeatability and regression bounds, not a substitute for personal handling preference. A physical controller and the subjective sound mix still benefit from a hands-on pass. Published maps use streamed geometry and lane-following traffic. Consult the current networking, career and handling documentation for verification.
 
-### Map environmental presets and completed streetscapes
+### Map environmental presets
 
-The map builder now offers road-furniture, paved parking access, woodland,
-coast and industrial presets. Morrow Coast's full baker imports up to 200
-validated authoring props while preserving procedural map and physics.
-Playable streets gain coherent static street furniture, POI signs, parking
-entrances and improved vegetation shading.
-
-[Map editor and rebake documentation](docs/MORROW_EDITOR_AND_TRAFFIC.md)
+The Map Builder includes validated terrain, road-furniture, road geometry,
+parking, vegetation, race and contract tools. The shared production builder
+compiles a complete streamed world without rewriting an existing package.
 
 ## Godot resource identifiers
 

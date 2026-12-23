@@ -209,7 +209,7 @@ func _ready() -> void:
 	full.add_child(body)
 	var header := HBoxContainer.new()
 	body.add_child(header)
-	var heading := text(header,"MORROW COAST / FIELD ATLAS",25)
+	var heading := text(header,str(world.data.get("name","Streetbound")).to_upper()+" / FIELD ATLAS",25)
 	heading.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 	button(header,"−",func():full_view.zoom_at(1/1.3,full_view.custom_minimum_size*.5))
 	button(header,"+",func():full_view.zoom_at(1.3,full_view.custom_minimum_size*.5))
@@ -308,7 +308,7 @@ func _atlas_row(title: String,category: String,state: String,point: Vector2,laye
 func _refresh_atlas() -> void:
 	if not is_instance_valid(atlas_destinations):return
 	atlas_rows.clear()
-	var world_id:=str(world.data.get("editor_world_id","morrow-coast"))
+	var world_id:=str(world.data.get("editor_world_id",str(preload("res://scripts/world/world_publication.gd").current().id)))
 	var authored_names: Dictionary={}
 	for race in races:
 		if not is_instance_valid(race) or not bool(race.get("available")):continue

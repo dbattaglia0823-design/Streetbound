@@ -9,6 +9,7 @@ ROOT=Path(__file__).resolve().parents[1]
 sys.path.insert(0,str(ROOT/"tools"))
 from custom_test_world_bake_test import source
 from publish_custom_world import publish
+from publication_fixture import seeded_project,snapshot
 from world_release import preflight, export_package, verify_package, compare, rollback, install_package
 from world_release_audit import structural_audit, dependencies
 
@@ -17,8 +18,8 @@ class WorldRelease(unittest.TestCase):
         self.temp=tempfile.TemporaryDirectory()
         self.addCleanup(self.temp.cleanup)
         self.root=Path(self.temp.name)/"game"
-        (self.root/"worlds").mkdir(parents=True)
-        (self.root/"worlds/morrow-coast.world.json").write_text("{}")
+        seeded_project(self.root,active=False)
+        self.original=snapshot(self.root)
         self.backups=Path(self.temp.name)/"backups"
         self.file=Path(self.temp.name)/"sample.world.json"
         self.doc=source()
@@ -28,10 +29,12 @@ class WorldRelease(unittest.TestCase):
     def test_dry_run_export_and_publish_match(self):
         result=preflight(self.file,self.root)
         self.assertFalse(self.pointer.exists())
+        self.assertEqual(snapshot(self.root),self.original)
         self.assertEqual(result["audit"]["error_count"],0)
         path=Path(self.temp.name)/"package.zip"
         exported=export_package(self.file,self.root,path)
         self.assertFalse(self.pointer.exists())
+        self.assertEqual(snapshot(self.root),self.original)
         self.assertEqual(verify_package(path)["archive_sha256"],result["archive_sha256"])
         published=publish(self.file,self.root,self.backups)
         self.assertIn(exported["archive_sha256"][:20],published["archive"])
@@ -42,13 +45,13 @@ class WorldRelease(unittest.TestCase):
         path=Path(self.temp.name)/"release.zip"
         info=export_package(self.file,self.root,path)
         second=Path(self.temp.name)/"second-game"
-        (second/"worlds").mkdir(parents=True)
-        (second/"worlds/morrow-coast.world.json").write_text("{}")
+        seeded_project(second,active=False)
         installed=install_package(path,second,second/"backups")
         self.assertEqual(installed["archive_sha256"],info["archive_sha256"])
         self.assertEqual(installed["result"],"installed")
         self.assertEqual(json.loads((second/"worlds/active-world.json").read_bytes())["id"],self.file.name)
         self.assertFalse(self.pointer.exists())
+        self.assertEqual(snapshot(self.root),self.original)
 
     def test_signed_padding_cells_are_valid(self):
         from build_custom_test_world import make_archive

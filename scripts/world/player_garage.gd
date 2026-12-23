@@ -17,7 +17,7 @@ func _ready() -> void:
 	if is_instance_valid(world):
 		garage_prop = world.player_garage_prop
 	if garage_prop.is_empty():
-		push_warning("Laurel Motor House garage was not found in Morrow Coast")
+		push_warning("Garage was not found in the current world")
 		return
 	available = true
 	position = Geometry.position_of(garage_prop) * PPM

@@ -2,7 +2,7 @@
 
 The compiler is the same one used for full-game Test Drive. Output archives
 are immutable/content-addressed; the active-world pointer is replaced LAST.
-No operation modifies Morrow Coast or the player's save. Old archives remain
+No operation modifies an existing immutable publication or the player's save. Old archives remain
 available for rollback. All referenced project artwork must already exist
 in the game repository so it can be included in the exported build.
 
@@ -11,6 +11,7 @@ Usage:
   python tools/publish_custom_world.py --project . --restore --backup-dir /path/to/backups
 """
 import argparse
+from contextlib import contextmanager
 from datetime import datetime, timezone
 import hashlib
 import json
@@ -26,11 +27,8 @@ from world_release_audit import dependencies as dependency_manifest, structural_
 
 MANIFEST = "worlds/active-world.json"
 OUTPUT_DIR = "worlds/published"
-DEFAULT = {
-    "format": "streetbound.active-world", "version": 1,
-    "mode": "morrow", "id": "morrow-coast", "name": "Morrow Coast",
-    "archive": "res://worlds/morrow-coast.world.json",
-}
+DEFAULT = {'archive': 'res://worlds/published/world-8cc1cb9d88a1457b9b53.world.json', 'format': 'streetbound.active-world', 'id': 'map-1795996713-455-1496614044.world.json', 'mode': 'published', 'name': 'Testing Map', 'source': 'res://worlds/published/source-8cc1cb9d88a1457b9b53.world.json', 'source_sha256': '9b60e66041c3dc4f49258a564ae08a39ae66a89e89c2193b780060b5a01f98b8', 'version': 1}
+CATALOG = "worlds/map-catalog.json"
 MAX_SOURCE_BYTES = 8_000_000
 
 
@@ -75,8 +73,7 @@ def _production_checks(doc, archive, root):
             if not candidate.is_relative_to((root/"assets").resolve()) or not candidate.is_file():
                 raise ValueError("Missing map artwork in game assets: " + resource)
             dependencies.add("res://assets/"+name)
-    if not (root/"worlds"/"morrow-coast.world.json").is_file():
-        raise ValueError("Fallback Morrow Coast world is missing")
+    validated_manifest(DEFAULT,root)
     return sorted(dependencies)
 
 
@@ -94,6 +91,54 @@ def _atomic_write(target, data):
             os.unlink(temporary)
 
 
+def validated_manifest(value, root):
+    """Check immutable descriptor identity, contained paths and exact hashes."""
+    root=Path(root).resolve()
+    if not isinstance(value,dict) or value.get("format")!="streetbound.active-world" or value.get("version")!=1 or value.get("mode")!="published":
+        raise ValueError("Invalid published map descriptor")
+    identity=value.get("id")
+    if not isinstance(identity,str) or len(identity)>100 or not re.fullmatch(r"[A-Za-z0-9_.-]+\.world\.json",identity):
+        raise ValueError("Invalid published map identity")
+    archive=value.get("archive","")
+    match=re.fullmatch(r"res://worlds/published/world-([0-9a-f]{20})\.world\.json",archive) if isinstance(archive,str) else None
+    if not match:raise ValueError("Unrecognized published archive")
+    source="res://worlds/published/source-"+match.group(1)+".world.json"
+    if value.get("source")!=source:raise ValueError("Published source path mismatch")
+    paths=[]
+    for resource,cap in ((archive,MAX_ARCHIVE),(source,MAX_SOURCE_BYTES)):
+        target=(root/resource.removeprefix("res://")).resolve()
+        if not target.is_relative_to(root/"worlds"/"published") or not target.is_file() or target.stat().st_size>cap:
+            raise ValueError("Missing or invalid immutable publication")
+        paths.append(target)
+    archive_raw,source_raw=(path.read_bytes() for path in paths)
+    if not hashlib.sha256(archive_raw).hexdigest().startswith(match.group(1)) or hashlib.sha256(source_raw).hexdigest()!=value.get("source_sha256"):
+        raise ValueError("Published package checksum mismatch")
+    return value,paths[0],paths[1]
+
+
+def catalog(root):
+    root=Path(root).resolve()
+    data=json.loads((root/CATALOG).read_bytes())
+    if data.get("format")!="streetbound.map-catalog" or data.get("version")!=1:
+        raise ValueError("Invalid map catalog")
+    result={}
+    for entry in data.get("maps",[]):
+        if not isinstance(entry,str) or not re.fullmatch(r"res://worlds/[A-Za-z0-9_-]+\.json",entry):raise ValueError("Invalid map catalog path")
+        path=(root/entry.removeprefix("res://")).resolve()
+        if not path.is_relative_to(root/"worlds"):raise ValueError("Invalid map catalog location")
+        manifest,_,_=validated_manifest(json.loads(path.read_bytes()),root)
+        if manifest["id"] in result:raise ValueError("Duplicate map identity")
+        result[manifest["id"]]=manifest
+    return result
+
+
+def active_manifest(root):
+    root=Path(root).resolve()
+    file=root/MANIFEST
+    if not file.is_file():raise ValueError("Active map pointer is missing")
+    return validated_manifest(json.loads(file.read_bytes()),root)
+
+
 def _backup_manifest(root, backup_dir):
     path = root/MANIFEST
     prior = path.read_bytes() if path.is_file() else _json_bytes(DEFAULT)
@@ -107,14 +152,48 @@ def _backup_manifest(root, backup_dir):
     return backup
 
 
-def _activate(root, manifest, backup_dir):
-    current = root/MANIFEST
-    backup = _backup_manifest(root,backup_dir)
-    try:
-        _atomic_write(current,_json_bytes(manifest))
-    except BaseException:
-        _atomic_write(current,backup.read_bytes())
-        raise
+@contextmanager
+def _publication_lock(root):
+    """OS-managed pointer lock shared by native CLI, browser and rollback."""
+    directory=root/".runtime"
+    directory.mkdir(parents=True,exist_ok=True)
+    with (directory/"publication.lock").open("a+b") as lock:
+        if lock.tell()==0:
+            lock.write(b"\0");lock.flush()
+        lock.seek(0)
+        try:
+            if os.name=="nt":
+                import msvcrt
+                msvcrt.locking(lock.fileno(),msvcrt.LK_NBLCK,1)
+            else:
+                import fcntl
+                fcntl.flock(lock.fileno(),fcntl.LOCK_EX|fcntl.LOCK_NB)
+        except OSError as error:
+            raise ValueError("Another map publication is changing PLAY; retry after it finishes") from error
+        try:yield
+        finally:
+            lock.seek(0)
+            if os.name=="nt":msvcrt.locking(lock.fileno(),msvcrt.LK_UNLCK,1)
+            else:fcntl.flock(lock.fileno(),fcntl.LOCK_UN)
+
+
+def _check_expected(root, expected_sha):
+    if expected_sha is not None:
+        _,current,_=active_manifest(root)
+        if hashlib.sha256(current.read_bytes()).hexdigest()!=expected_sha:
+            raise ValueError("The active map changed during compilation; reload before saving")
+
+
+def _activate(root, manifest, backup_dir, expected_sha=None):
+    current=root/MANIFEST
+    with _publication_lock(root):
+        _check_expected(root,expected_sha)
+        backup=_backup_manifest(root,backup_dir)
+        try:
+            _atomic_write(current,_json_bytes(manifest))
+        except BaseException:
+            _atomic_write(current,backup.read_bytes())
+            raise
     return backup
 
 
@@ -164,7 +243,7 @@ def publish(source, root, backup_dir):
     return publish_prepared(prepare(source,root),root,backup_dir)
 
 
-def publish_prepared(prepared, root, backup_dir):
+def publish_prepared(prepared, root, backup_dir, expected_sha=None):
     root=Path(root).resolve()
     raw=prepared["raw"]
     binary=prepared["binary"]
@@ -175,6 +254,7 @@ def publish_prepared(prepared, root, backup_dir):
     source_rel=prepared["source_rel"]
     archive_path = root/archive_rel
     source_path = root/source_rel
+    _check_expected(root,expected_sha)
     # Historical packages are immutable. Never overwrite a different map's
     # world data, and never change the active pointer before both are safe.
     for path, payload in ((archive_path,binary),(source_path,raw)):
@@ -182,7 +262,7 @@ def publish_prepared(prepared, root, backup_dir):
             raise ValueError("Existing immutable world package has conflicting bytes: "+path.name)
         if not path.exists():
             _atomic_write(path,payload)
-    previous = _activate(root,active,backup_dir)
+    previous = _activate(root,active,backup_dir,expected_sha=expected_sha)
     return {
         "result":"published","name":active["name"],"world_id":active["id"],
         "archive":active["archive"],"source":active["source"],
@@ -193,12 +273,28 @@ def publish_prepared(prepared, root, backup_dir):
     }
 
 
-def restore(root, backup_dir):
+def activate_catalog(root, backup_dir, identity):
     root=Path(root).resolve()
-    if not (root/"worlds"/"morrow-coast.world.json").is_file():
-        raise ValueError("Morrow Coast fallback archive is missing")
-    previous=_activate(root,DEFAULT,backup_dir)
-    return {"result":"restored","name":"Morrow Coast","backup":str(previous)}
+    manifest=catalog(root).get(identity)
+    if manifest is None:raise ValueError("Unknown catalog map")
+    _,archive,_=validated_manifest(manifest,root)
+    data=json.loads(archive.read_bytes())
+    if (data.get("format")!="streetbound.streamed-world" or data.get("version")!=1 or
+            not data.get("editor_published_world") or data.get("editor_world_id")!=manifest["id"] or
+            data.get("editor_source_sha256")!=manifest["source_sha256"]):
+        raise ValueError("Catalog archive identity or production marker is invalid")
+    audit=structural_audit(data)
+    if audit["error_count"]:raise ValueError("Catalog archive failed structural validation")
+    dependencies=dependency_manifest(data,root)
+    if "editor_asset_manifest" in data and dependencies!=data["editor_asset_manifest"]:
+        raise ValueError("Catalog map artwork has changed")
+    previous=_activate(root,manifest,backup_dir)
+    return {"result":"activated","name":manifest["name"],"world_id":identity,"backup":str(previous)}
+
+
+def restore(root, backup_dir):
+    # Exact bundled Testing Map, not a rebake. Preserve all edited packages.
+    return dict(activate_catalog(root,backup_dir,DEFAULT["id"]),result="restored")
 
 
 def main():
@@ -207,11 +303,15 @@ def main():
     cli.add_argument("--source")
     cli.add_argument("--backup-dir",required=True)
     cli.add_argument("--restore",action="store_true")
+    cli.add_argument("--select",help="Activate an immutable catalog map by source identity")
     args=cli.parse_args()
     try:
+        if sum(bool(value) for value in (args.restore,args.select,args.source))!=1:
+            raise ValueError("Choose exactly one saved source, catalog map or restore")
         if args.restore:
-            if args.source:raise ValueError("Restore does not take a map source")
             result=restore(args.project,args.backup_dir)
+        elif args.select:
+            result=activate_catalog(args.project,args.backup_dir,args.select)
         else:
             if not args.source:raise ValueError("Select a saved custom map to publish")
             result=publish(args.source,args.project,args.backup_dir)

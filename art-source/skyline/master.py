@@ -23,7 +23,7 @@ TRAFFIC='scripts/world/traffic_car.gd'
 UP='scripts/vehicle/upgrade_parts.gd'
 UI='scripts/ui/quick_upgrades_overlay.gd'
 ROUTE='scripts/visual/skyline_assets.gd'
-MORROW='worlds/morrow-coast.world.json'
+DEFAULT_WORLD=json.loads((ROOT/'worlds/testing-map.json').read_text())['archive'].removeprefix('res://')
 SURFACES=set('field sidewalk lot island start_line finish_line forecourt parking guardrail drag_prep drag_lane_mark'.split())
 OBJECTS=set('grandstand bush sign barrier garden planter rock dock lamp drag_tree drag_scoreboard stunt_ramp player_garage'.split())
 VEHICLES=('Playable','Traffic','Police','Unidentified')
@@ -259,7 +259,7 @@ def finish(rows,files,resources,lookup,ids,traffic,unresolved):
             data=read(ROOT/path)
             if not isinstance(data,dict):continue
             props=data.get('props',[])
-            mode='fixture' if 'tests/' in path else 'active' if path==active else 'base' if path==MORROW else 'archive' if any('kind' in p for p in props) else 'authoring'
+            mode='fixture' if 'tests/' in path else 'active' if path==active else 'base' if path==DEFAULT_WORLD else 'archive' if any('kind' in p for p in props) else 'authoring'
             tally=Counter()
             for p in props:
                 refs=[norm(p.get(k,'')) for k in ('asset_path','assetPath','facade_path','facadePath') if p.get(k)]
@@ -314,7 +314,7 @@ def finish(rows,files,resources,lookup,ids,traffic,unresolved):
         paths=building.get(kind,['ToolkitArt/tree_01.png','ToolkitArt/tree_02.png'] if kind!='rock' else ['draw:rock'])
         bindings['game-'+kind]=[lookup.get(k,k) for k in paths]
         for ident in bindings['game-'+kind]:
-            rows[ident]['systems'].update([SCENE,ART,'scripts/dev/native_map_edit_session.gd','map-editor/morrow-runtime-preview.js'])
+            rows[ident]['systems'].update([SCENE,ART,'scripts/dev/native_map_edit_session.gd','map-editor/runtime-preview.js'])
     for entry in audio['profiles']:
         if entry['id'] in rows:rows[entry['id']]['systems'].add('data/pending_vehicle_audio_profiles.json')
     order=[]
@@ -326,7 +326,7 @@ def finish(rows,files,resources,lookup,ids,traffic,unresolved):
         a['systems'].update(uses.get(a['path'],()))
         a['systems']=sorted(a['systems'])
         a['active']=a['maps'][active]
-        a['morrow']=a['maps'][MORROW]
+        a['bundled_default']=a['maps'][DEFAULT_WORLD]
         if not a['suitable']:state='Excluded'
         elif a['blocked']:state='Blocked'
         elif a['validated']:state='Validated'
@@ -338,7 +338,7 @@ def finish(rows,files,resources,lookup,ids,traffic,unresolved):
         if state=='Revise' and not a['reason']:
             a['production']='Rendered' if a.get('render') else 'Modeling'
         # Never promote a test fixture, archive duplicate or colorway by frequency.
-        a['priority']=a['active']*20+min(250,a['morrow'])+({'Playable':90,'Traffic':140,'Police':80,'Inventory':160}.get(a['category'],0))
+        a['priority']=a['active']*20+min(250,a['bundled_default'])+({'Playable':90,'Traffic':140,'Police':80,'Inventory':160}.get(a['category'],0))
         if state in ('Revise','Inspect','Validate'):order.append(a)
     order.sort(key=lambda a:(-a['priority'],a['id']))
     for i,a in enumerate(order,1):a['rank']=i
@@ -360,7 +360,7 @@ def finish(rows,files,resources,lookup,ids,traffic,unresolved):
 
 def queue(data):
     f=io.StringIO()
-    fields='rank id name category brand grade score dealership_id state source active morrow path production reason'.split()
+    fields='rank id name category brand grade score dealership_id state source active bundled_default path production reason'.split()
     w=csv.DictWriter(f,fields,extrasaction='ignore',lineterminator='\n')
     w.writeheader()
     w.writerows(data['assets'])
@@ -403,4 +403,4 @@ if __name__=='__main__':
     args.out.write_text(json.dumps(data,ensure_ascii=False,indent=1)+'\n',encoding='utf8')
     print(data['total'],len(data['unresolved']),'unresolved')
     for a in data['assets']:
-        if a.get('rank',10**7)<=args.next:print(a['rank'],a['id'],a['name'],a['state'],a['active'],a['morrow'])
+        if a.get('rank',10**7)<=args.next:print(a['rank'],a['id'],a['name'],a['state'],a['active'],a['bundled_default'])

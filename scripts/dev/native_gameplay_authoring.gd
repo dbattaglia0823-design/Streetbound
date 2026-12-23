@@ -479,7 +479,7 @@ func open_validation(e) -> void:
 		if not _ready(e):return
 		var hash: String=e.authoring._fingerprint(e.authoring.doc)
 		var compiled: Dictionary={}
-		# Morrow uses only the exact baked graph, never a flattened draft.
+		# The runtime editor uses only the exact baked graph, never a flattened draft.
 		if e.map_switcher.custom:
 			compiled=_race_graph(e)
 		elif e.authoring.doc.get("roads",[])==e.authoring.initial.get("roads",[]) and e.authoring.doc.get("junctionControls",[])==e.authoring.initial.get("junctionControls",[]):
@@ -574,7 +574,7 @@ func open_validation_route(e) -> void:
 		var compiled: Dictionary={}
 		if e.map_switcher.custom:compiled=_race_graph(e)
 		elif e.authoring.doc.get("roads",[])==e.authoring.initial.get("roads",[]) and e.authoring.doc.get("junctionControls",[])==e.authoring.initial.get("junctionControls",[]):compiled=_graph(e)
-		if compiled.is_empty():status.text="Current graph unavailable. Bake Morrow road edits first.";return
+		if compiled.is_empty():status.text="Current graph unavailable. Publish the current road edits first.";return
 		var planner:=Planner.new();planner.setup(compiled.network,compiled.data)
 		var route:=Validation.route(planner,{"x":x1.value,"y":y1.value,"road_layer":int(l1.value)},{"x":x2.value,"y":y2.value,"road_layer":int(l2.value)})
 		if route.is_empty():status.text="Unreachable on selected road levels.";return

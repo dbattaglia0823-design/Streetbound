@@ -13,6 +13,22 @@ func check(name: String, passed: bool, details: Variant = "") -> void:
 func v(p: Array) -> Vector2:
 	return Vector2(float(p[0]),float(p[1]))
 
+func footprint_conflicts(data: Dictionary) -> Array:
+	var conflicts: Array=[]
+	for i in data.junctions.size():
+		var j: Dictionary=data.junctions[i]
+		var polygon:=PackedVector2Array()
+		for raw in j.polygon:polygon.append(v(raw))
+		for index in data.props.size():
+			var prop: Dictionary=data.props[index]
+			if not prop.solid or v(prop.p).distance_to(v(j.p))>float(j.radius)+float(prop.radius):continue
+			var size:=v(prop.get("size",[float(prop.radius)*2.0,float(prop.radius)*2.0]))*.5
+			var footprint:=PackedVector2Array()
+			for corner in [Vector2(-size.x,-size.y),Vector2(size.x,-size.y),Vector2(size.x,size.y),Vector2(-size.x,size.y)]:
+				footprint.append(v(prop.p)+Vector2(corner).rotated(float(prop.get("angle",0.0))))
+			if not Geometry2D.intersect_polygons(polygon,footprint).is_empty():conflicts.append([i,index])
+	return conflicts
+
 func run() -> void:
 	var roads=preload("res://scripts/world/coast_roads.gd")
 	var city:={"kind":"local","surface":"ASPHALT"}
@@ -25,7 +41,10 @@ func run() -> void:
 		check("continuous mixed sidewalk "+str(pair),sound and is_equal_approx(ribbon.points[4].length(),pair[0]) and is_equal_approx(ribbon.points[22].distance_to(turn[-1]),pair[1]) and (ribbon.colors[0].a==0)==(pair[0]==0) and (ribbon.colors[-2].a==0)==(pair[1]==0))
 	check("no pavement for vanished or collapsed paths",roads.taper_geometry(turn,0,0).is_empty() and roads.taper_geometry(PackedVector2Array([Vector2.ZERO,Vector2.ZERO]),10,30).is_empty())
 
-	var data: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://worlds/morrow-coast.world.json"))
+	var data: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://worlds/published/world-8cc1cb9d88a1457b9b53.world.json"))
+	preload("res://scripts/world/road_width_adaptation.gd").adapt(data)
+	var before: Dictionary=data.duplicate(true)
+	preload("res://scripts/world/junction_corner_geometry.gd").repair_world(data)
 	var invalid: Array = []
 	var uncontrolled: Array = []
 	for i in data.junctions.size():
@@ -60,23 +79,32 @@ func run() -> void:
 	var untrimmed: Array = []
 	for i in data.junctions.size():
 		for arm in data.junctions[i].approaches:
+			# Access mouths intentionally preserve the main road centerline.
+			# The actual side-specific apron is checked below.
+			if bool(data.junctions[i].get("alley_access",false)):continue
 			var covered := false
 			for gap in data.roads[int(arm.road)].marking_gaps:
 				if float(gap[0])<=float(arm.station) and float(gap[1])>=float(arm.station): covered=true
 			if not covered: untrimmed.append([i,arm.road])
 	check("every_approach_has_a_paint_exclusion",untrimmed.is_empty(),untrimmed)
-	var blocked: Array = []
-	for i in data.junctions.size():
-		var j: Dictionary = data.junctions[i]
-		var polygon := PackedVector2Array()
-		for p in j.polygon: polygon.append(v(p))
-		for prop in data.props:
-			if not prop.solid or v(prop.p).distance_to(v(j.p))>float(j.radius)+float(prop.radius): continue
-			var inside := Geometry2D.is_point_in_polygon(v(prop.p),polygon)
-			for edge in polygon.size():
-				if Geometry2D.get_closest_point_to_segment(v(prop.p),polygon[edge],polygon[(edge+1)%polygon.size()]).distance_to(v(prop.p))<float(prop.radius): inside=true
-			if inside: blocked.append([i,prop.kind,prop.p])
-	check("junction_turning_areas_clear_of_solid_scenery",blocked.is_empty(),blocked)
+	# Compare exact physical footprints against the original authored
+	# apron and the repaired apron. Retaining legacy authored objects is
+	# required; a repair must never introduce a new intersection conflict.
+	var before_conflicts:=footprint_conflicts(before)
+	var after_conflicts:=footprint_conflicts(data)
+	var new_conflicts: Array=after_conflicts.filter(func(value):return not before_conflicts.has(value))
+	check("corner_repair_introduces_no_new_solid_scenery_conflict",new_conflicts.is_empty(),new_conflicts)
+	print("AUTHORED FIXTURE existing footprint conflicts: ",after_conflicts)
+	# Synthetic non-overlapping and obstructed props make the predicate
+	# testable without pretending the preserved user archive is obstruction-free.
+	var demo={"junctions":[{"p":[0,0],"radius":20,"polygon":[[-8,-8],[8,-8],[8,8],[-8,8]]}],"props":[{"p":[20,20],"radius":2,"size":[3,3],"solid":true,"angle":0,"kind":"house"},{"p":[6,0],"radius":2,"size":[6,3],"solid":true,"angle":0,"kind":"house"}]}
+	check("actual_footprint_clearance_detects_only_overlapping_prop",footprint_conflicts(demo)==[[0,1]])
+	var alley_path:=PackedVector2Array([Vector2(100,180),Vector2(100,0)])
+	var apron: Array=roads.alley_access_polygons(PackedVector2Array([Vector2(0,0),Vector2(200,0)]),100.0,40.0,[{"line":alley_path,"width":30.0}])
+	var local_apron:=not apron.is_empty()
+	for patch in apron:
+		for vertex in patch:local_apron=local_apron and absf(vertex.x-100.0)<=15.1 and vertex.y>=32.0
+	check("alley_clears_near_side_without_erasing_centerline",local_apron)
 	var path := PackedVector2Array([Vector2.ZERO,Vector2(100,0),Vector2(200,0),Vector2(300,0)])
 	var pieces := Clip.parts(path,0,[[3.0,8.0],[10.0,11.0]])
 	check("markings_stop_before_and_resume_after_gaps",pieces.size()==3 and pieces[0].path[-1].is_equal_approx(Vector2(60,0)) and pieces[1].path[0].is_equal_approx(Vector2(160,0)) and pieces[1].path[-1].is_equal_approx(Vector2(200,0)) and pieces[2].path[0].is_equal_approx(Vector2(220,0)))

@@ -105,7 +105,7 @@ static func _next_road(doc: Dictionary) -> int:
 	return next
 
 static func plan_grid(doc: Dictionary,center: Vector2,settings: Dictionary,road_limit: int,prop_limit: int) -> Dictionary:
-	if not doc.get("customMap",false) and not bool(settings.get("connect",false)):return _error("Morrow Coast grids must connect to an existing road.")
+	if not doc.get("customMap",false) and not bool(settings.get("connect",false)):return _error("Connected road grids must connect to an existing road.")
 	var columns:=int(settings.get("columns",3));var rows:=int(settings.get("rows",3))
 	var block:=float(settings.get("block",120));var width:=float(settings.get("width",12))
 	var lanes:=int(settings.get("lanes",2));var alleys:=bool(settings.get("alleys",false))

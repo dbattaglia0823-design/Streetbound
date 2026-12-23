@@ -1,4 +1,4 @@
-# Morrow Coast: streaming and map quality
+# Streamed world: rendering and map quality
 
 ## Workshop diagnostics
 
@@ -74,7 +74,7 @@ Surface grip, lane width and collision footprints are unchanged.
 
 ## Live measurements (F7)
 
-Press **F7** while driving Morrow Coast to toggle the lightweight performance
+Press **F7** while driving the active world to toggle the lightweight performance
 HUD. It shows measured FPS, per-frame/physics CPU time, draw calls, texture
 memory, active versus cached chunk counts, nearby traffic, cumulative chunk
 builds/cache reuses and worst recorded chunk setup duration.
@@ -89,7 +89,7 @@ traffic routing.
 ## Validation and visual review
 
 GitHub Actions now runs `tests/map_stream_quality_test.gd` against the
-real Morrow Coast scene. It checks the active/dormant chunk cycle, collision
+real game scene. It checks the active/dormant chunk cycle, collision
 activation, cached reuse, sparse-chunk allocation, boardwalk indexing,
 shader properties and all ten traffic image imports.
 

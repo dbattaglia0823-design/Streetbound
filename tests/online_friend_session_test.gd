@@ -47,7 +47,7 @@ func _run() -> void:
 		OS.delay_msec(1)
 	for frame in 2:await process_frame
 	var game: Node = current_scene
-	check("host_transitions_to_real_morrow_coast",
+	check("host_transitions_to_real_active_world",
 		game != null and game != title and game.get("ground") != null and
 		game.get("vehicle") != null)
 	check("host_session_persists_across_scene_transition",

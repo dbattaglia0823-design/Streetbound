@@ -18,8 +18,8 @@ jobs:
     timeout-minutes: 25
     steps:
       - uses: actions/checkout@v4
-      - name: Select bundled district for Morrow-specific regressions
-        run: cp tests/fixtures/morrow-default.json worlds/active-world.json
+      - name: Verify the committed published map identity
+        run: python3 -B -c "import sys;sys.path.insert(0,'tests');from published_map_fixture import active_paths;active_paths()"
       - name: Verify persistent Godot resource IDs before import
         run: python3 tests/resource_uid_test.py
       - name: Cache Godot 4.6.3 executable
@@ -317,8 +317,8 @@ jobs:
     timeout-minutes: 25
     steps:
       - uses: actions/checkout@v4
-      - name: Select bundled district for Morrow-specific regressions
-        run: cp tests/fixtures/morrow-default.json worlds/active-world.json
+      - name: Verify the committed published map identity
+        run: python3 -B -c "import sys;sys.path.insert(0,'tests');from published_map_fixture import active_paths;active_paths()"
       - name: Verify persistent Godot resource IDs before import
         run: python3 tests/resource_uid_test.py
       - name: Cache Godot 4.6.3 executable
@@ -523,8 +523,8 @@ jobs:
     timeout-minutes: 25
     steps:
       - uses: actions/checkout@v4
-      - name: Select bundled district for Morrow-specific regressions
-        run: cp tests/fixtures/morrow-default.json worlds/active-world.json
+      - name: Verify the committed published map identity
+        run: python3 -B -c "import sys;sys.path.insert(0,'tests');from published_map_fixture import active_paths;active_paths()"
       - name: Verify persistent Godot resource IDs before import
         run: python3 tests/resource_uid_test.py
       - name: Cache Godot 4.6.3 executable
@@ -690,8 +690,8 @@ jobs:
     timeout-minutes: 25
     steps:
       - uses: actions/checkout@v4
-      - name: Select bundled district for Morrow-specific regressions
-        run: cp tests/fixtures/morrow-default.json worlds/active-world.json
+      - name: Verify the committed published map identity
+        run: python3 -B -c "import sys;sys.path.insert(0,'tests');from published_map_fixture import active_paths;active_paths()"
       - name: Verify persistent Godot resource IDs before import
         run: python3 tests/resource_uid_test.py
       - name: Cache Godot 4.6.3 executable
@@ -719,7 +719,7 @@ jobs:
           fi
       # Report every independent test group after a successful import, even
       # if an earlier test failed. Failed steps still fail this required job.
-      - name: Start real Morrow Coast with ownership, wheel rig, HUD and camera
+      - name: Start the committed playable map with ownership, wheel rig, HUD and camera
         if: ${{ !cancelled() && steps.cold_import.outcome == 'success' }}
         run: |
           set -o pipefail
@@ -767,7 +767,7 @@ jobs:
         if: ${{ !cancelled() && steps.cold_import.outcome == 'success' }}
         run: |
           set -eo pipefail
-          trap 'cp tests/fixtures/morrow-default.json worlds/active-world.json' EXIT
+          trap 'git show HEAD:worlds/active-world.json > worlds/active-world.json' EXIT
           git show HEAD:worlds/active-world.json > worlds/active-world.json
           timeout 90s ./Godot_v4.6.3-stable_linux.x86_64 --headless --path . --fixed-fps 60 --script res://tests/published_world_integration_test.gd -- --active 2>&1 | tee /tmp/active-map.log
           grep -q 'PASS committed_game' /tmp/active-map.log
@@ -806,7 +806,7 @@ jobs:
         run: |
           set -o pipefail
           timeout --signal=SIGINT --kill-after=5s 65s ./Godot_v4.6.3-stable_linux.x86_64 --headless --path . --fixed-fps 60 --script res://tests/road_width_adaptation_test.gd 2>&1 | tee /tmp/godot463-road-width.log
-          grep -q 'MORROW ROAD WIDTH MIGRATION: PASS' /tmp/godot463-road-width.log
+          grep -q 'ROAD WIDTH MIGRATION: PASS' /tmp/godot463-road-width.log
           ! grep -E 'SCRIPT ERROR:|ERROR: Failed to load script|Parse Error:|^FAIL ' /tmp/godot463-road-width.log
       - name: Validate traffic crash recovery, junction queues and player collision sensing
         if: ${{ !cancelled() && steps.cold_import.outcome == 'success' }}
@@ -882,7 +882,7 @@ jobs:
         run: |
           set -o pipefail
           ./Godot_v4.6.3-stable_linux.x86_64 --headless --path . --fixed-fps 60 --script res://tests/race_ai_test.gd 2>&1 | tee /tmp/godot463-racing-ai.log
-          grep -q 'ASHFORD HEAD TO HEAD AI: PASS' /tmp/godot463-racing-ai.log
+          grep -q 'AUTHORED HEAD TO HEAD AI: PASS' /tmp/godot463-racing-ai.log
           ! grep -E 'SCRIPT ERROR:|ERROR: Failed to load script|Parse Error:|^FAIL ' /tmp/godot463-racing-ai.log
       - name: Verify slimmer and inset wheels across model changes (Godot 4.6.3)
         if: ${{ !cancelled() && steps.cold_import.outcome == 'success' }}
@@ -1031,8 +1031,8 @@ jobs:
     timeout-minutes: 25
     steps:
       - uses: actions/checkout@v4
-      - name: Select bundled district for Morrow-specific regressions
-        run: cp tests/fixtures/morrow-default.json worlds/active-world.json
+      - name: Verify the committed published map identity
+        run: python3 -B -c "import sys;sys.path.insert(0,'tests');from published_map_fixture import active_paths;active_paths()"
       - name: Use Node 22 for the repo-owned map builder
         uses: actions/setup-node@v4
         with:
@@ -1044,37 +1044,36 @@ jobs:
           node --check map-editor/tests/contract-contacts.test.mjs
       - name: Test map health, safe snaps, recovery and road priority
         run: node --test map-editor/tests/*.test.mjs
-      - name: Validate Morrow Coast editable source overlays and road endpoint safety
-        run: python3 tests/morrow_editor_bridge_test.py
+      - name: Validate legacy streamed schema compatibility and road endpoint safety
+        run: python3 tests/authored_map_schema_test.py
       - name: Verify native editor authenticated map apply, SHA safety and complete rollback
         run: python tests/native_map_bridge_contract_test.py
       - name: Test local project file access, source revision checks and safe rebuild rollback
         run: python3 tests/map_editor_server_test.py
-      - name: Verify actual Morrow Coast editor no-edit round trip preserves the playable source
+      - name: Verify actual published source no-edit browser round trip preserves all gameplay geometry
         run: |
           node --input-type=module <<'JS'
           import fs from 'node:fs';
-          import {convertMorrowWorld,morrowEditText} from './map-editor/morrow-coast-bridge.js';
-          const map=JSON.parse(fs.readFileSync('worlds/morrow-coast.world.json','utf8'));
-          fs.writeFileSync('/tmp/morrow-edit-roundtrip.json',morrowEditText(convertMorrowWorld(map).doc));
+          import {authored} from './map-editor/tests/active-fixture.mjs';
+          fs.writeFileSync('/tmp/published-edit-roundtrip.json',JSON.stringify(authored()));
           JS
-          python3 tests/morrow_roundtrip_validate.py /tmp/morrow-edit-roundtrip.json
-      - name: Rebuild complete Morrow Coast for geometry, surface and collision regression
-        run: python3 tools/build_morrow_coast.py
-      - name: Confirm source rebake widens all streets and retains vehicle sizes
+          python3 -B tests/published_roundtrip_validate.py /tmp/published-edit-roundtrip.json
+      - name: Validate immutable selected source and archive without replacing them
+        run: python3 -B tests/published_rebuild_stability_test.py
+      - name: Confirm legacy migration and exact authored road widths
         run: python3 tests/road_width_bake_test.py
       - name: Prove edit-existing-scenery and Apply to Game rebuild the playable world safely
         run: python3 tests/map_editor_live_apply_test.py
       - name: Ensure two consecutive map expansions leave every existing object and landmark in place
-        run: python3 tests/morrow_expansion_stability_test.py
+        run: python3 tests/published_expansion_stability_test.py
 
   godot-441-physics-ui:
     runs-on: ubuntu-24.04
     timeout-minutes: 25
     steps:
       - uses: actions/checkout@v4
-      - name: Select bundled district for Morrow-specific regressions
-        run: cp tests/fixtures/morrow-default.json worlds/active-world.json
+      - name: Verify the committed published map identity
+        run: python3 -B -c "import sys;sys.path.insert(0,'tests');from published_map_fixture import active_paths;active_paths()"
       - name: Use Node 22 for the repo-owned map builder
         uses: actions/setup-node@v4
         with:
@@ -1090,8 +1089,8 @@ jobs:
           curl -fL --retry 3 -o godot.zip https://github.com/godotengine/godot/releases/download/4.4.1-stable/Godot_v4.4.1-stable_linux.x86_64.zip
           unzip -q godot.zip
           chmod +x Godot_v4.4.1-stable_linux.x86_64
-      - name: Rebuild complete Morrow Coast for geometry, surface and collision regression
-        run: python3 tools/build_morrow_coast.py
+      - name: Validate immutable selected source and archive without replacing them
+        run: python3 -B tests/published_rebuild_stability_test.py
       - name: Restore imported asset cache (no script metadata)
         id: asset_cache
         uses: actions/cache/restore@v4
@@ -1243,8 +1242,8 @@ jobs:
     timeout-minutes: 25
     steps:
       - uses: actions/checkout@v4
-      - name: Select bundled district for Morrow-specific regressions
-        run: cp tests/fixtures/morrow-default.json worlds/active-world.json
+      - name: Verify the committed published map identity
+        run: python3 -B -c "import sys;sys.path.insert(0,'tests');from published_map_fixture import active_paths;active_paths()"
       - name: Use Node 22 for the repo-owned map builder
         uses: actions/setup-node@v4
         with:
@@ -1260,8 +1259,8 @@ jobs:
           curl -fL --retry 3 -o godot.zip https://github.com/godotengine/godot/releases/download/4.4.1-stable/Godot_v4.4.1-stable_linux.x86_64.zip
           unzip -q godot.zip
           chmod +x Godot_v4.4.1-stable_linux.x86_64
-      - name: Rebuild complete Morrow Coast for geometry, surface and collision regression
-        run: python3 tools/build_morrow_coast.py
+      - name: Validate immutable selected source and archive without replacing them
+        run: python3 -B tests/published_rebuild_stability_test.py
       - name: Restore imported asset cache (no script metadata)
         id: asset_cache
         uses: actions/cache/restore@v4
@@ -1293,12 +1292,12 @@ jobs:
         run: ./Godot_v4.4.1-stable_linux.x86_64 --headless --path . --fixed-fps 60 --script res://tests/camera_comfort_test.gd
       - name: Verify optimized chunk activation, road detail and imported texture budgets
         run: timeout --signal=SIGINT --kill-after=5s 60s ./Godot_v4.4.1-stable_linux.x86_64 --headless --path . --fixed-fps 60 --script res://tests/map_stream_quality_test.gd
-      - name: Validate safe Morrow editor scenery baking
-        run: python3 tests/morrow_environment_props_test.py
+      - name: Validate safe authored scenery baking
+        run: python3 tests/environment_props_test.py
       - name: Verify roadside furniture, POI facades and parking/ground detail
-        run: timeout --signal=SIGINT --kill-after=5s 60s ./Godot_v4.4.1-stable_linux.x86_64 --headless --path . --fixed-fps 60 --script res://tests/morrow_environment_visual_test.gd
+        run: timeout --signal=SIGINT --kill-after=5s 60s ./Godot_v4.4.1-stable_linux.x86_64 --headless --path . --fixed-fps 60 --script res://tests/environment_visual_test.gd
       - name: Verify deterministic road patches, crack stationing and faded lane paint
-        run: ./Godot_v4.4.1-stable_linux.x86_64 --headless --path . --fixed-fps 60 --script res://tests/morrow_road_wear_test.gd
+        run: ./Godot_v4.4.1-stable_linux.x86_64 --headless --path . --fixed-fps 60 --script res://tests/road_wear_test.gd
       - name: Validate parking lot layer order and ten dealership painted/drivable entrances
         run: timeout --signal=SIGINT --kill-after=5s 80s ./Godot_v4.4.1-stable_linux.x86_64 --headless --path . --fixed-fps 60 --script res://tests/map_pavement_alignment_test.gd
       - name: Verify one-block downtown modern building art pilot without world geometry changes
@@ -1317,14 +1316,14 @@ jobs:
         run: timeout --signal=SIGINT --kill-after=5s 110s ./Godot_v4.4.1-stable_linux.x86_64 --headless --path . --fixed-fps 60 --script res://tests/curb_suspension_animation_test.gd
       - name: Verify joined tire marks on asphalt and grass
         run: ./Godot_v4.4.1-stable_linux.x86_64 --headless --path . --fixed-fps 60 --script res://tests/continuous_tire_marks_test.gd
-      - name: Verify distinctive Morrow landmarks and surface-reactive visual effects
-        run: timeout --signal=SIGINT --kill-after=5s 60s ./Godot_v4.4.1-stable_linux.x86_64 --headless --path . --fixed-fps 60 --script res://tests/morrow_destination_surface_test.gd
+      - name: Verify authored destinations and surface-reactive visual effects
+        run: timeout --signal=SIGINT --kill-after=5s 60s ./Godot_v4.4.1-stable_linux.x86_64 --headless --path . --fixed-fps 60 --script res://tests/destination_surface_test.gd
       - name: Verify invisible road/sidewalk outlines and geometry APIs
         run: timeout --signal=SIGINT --kill-after=5s 55s ./Godot_v4.4.1-stable_linux.x86_64 --headless --path . --fixed-fps 60 --script res://tests/map_geometry_tools_test.gd
       - name: Verify standalone map-builder Godot loader follows road priority
         run: timeout --signal=SIGINT --kill-after=5s 45s ./Godot_v4.4.1-stable_linux.x86_64 --headless --path . --script res://tests/map_editor_adapter_test.gd
-      - name: Verify Morrow Coast right-hand traffic graph, legal turns and spawn cap
-        run: timeout --signal=SIGINT --kill-after=5s 55s ./Godot_v4.4.1-stable_linux.x86_64 --headless --path . --fixed-fps 60 --script res://tests/morrow_traffic_test.gd
+      - name: Verify right-hand traffic graph, legal turns and spawn cap
+        run: timeout --signal=SIGINT --kill-after=5s 55s ./Godot_v4.4.1-stable_linux.x86_64 --headless --path . --fixed-fps 60 --script res://tests/traffic_network_test.gd
       - name: Verify imported traffic artwork, physical collisions and post-impact route recovery
         run: timeout --signal=SIGINT --kill-after=5s 90s ./Godot_v4.4.1-stable_linux.x86_64 --headless --path . --fixed-fps 60 --script res://tests/traffic_impact_recovery_test.gd
       - name: Verify four-way intersection queue restarts and smooth turn geometry
@@ -1346,8 +1345,8 @@ jobs:
     timeout-minutes: 25
     steps:
       - uses: actions/checkout@v4
-      - name: Select bundled district for Morrow-specific regressions
-        run: cp tests/fixtures/morrow-default.json worlds/active-world.json
+      - name: Verify the committed published map identity
+        run: python3 -B -c "import sys;sys.path.insert(0,'tests');from published_map_fixture import active_paths;active_paths()"
       - name: Use Node 22 for the repo-owned map builder
         uses: actions/setup-node@v4
         with:
@@ -1363,8 +1362,8 @@ jobs:
           curl -fL --retry 3 -o godot.zip https://github.com/godotengine/godot/releases/download/4.4.1-stable/Godot_v4.4.1-stable_linux.x86_64.zip
           unzip -q godot.zip
           chmod +x Godot_v4.4.1-stable_linux.x86_64
-      - name: Rebuild complete Morrow Coast for geometry, surface and collision regression
-        run: python3 tools/build_morrow_coast.py
+      - name: Validate immutable selected source and archive without replacing them
+        run: python3 -B tests/published_rebuild_stability_test.py
       - name: Import scripts and artwork
         run: |
           set -o pipefail
@@ -1406,7 +1405,7 @@ jobs:
         run: timeout --signal=SIGINT --kill-after=5s 125s ./Godot_v4.4.1-stable_linux.x86_64 --headless --path . --fixed-fps 60 --script res://tests/race_progression_test.gd
       - name: Verify dealership locations, building art, stock, purchases and owned garage collection
         run: timeout --signal=SIGINT --kill-after=5s 120s ./Godot_v4.4.1-stable_linux.x86_64 --headless --path . --fixed-fps 60 --script res://tests/dealership_system_test.gd
-      - name: Verify drive-in Laurel garage, parked-only selection and physical bay collision
+      - name: Verify drive-in authored garage, parked-only selection and physical bay collision
         run: timeout --signal=SIGINT --kill-after=5s 115s ./Godot_v4.4.1-stable_linux.x86_64 --headless --path . --fixed-fps 60 --script res://tests/drive_in_garage_test.gd
       - name: Verify 148 playable vehicles, selected dimensions, wheel rig and garage grid
         run: timeout --signal=SIGINT --kill-after=5s 110s ./Godot_v4.4.1-stable_linux.x86_64 --headless --path . --fixed-fps 60 --script res://tests/player_vehicle_roster_test.gd
@@ -1420,7 +1419,7 @@ jobs:
           ./Godot_v4.4.1-stable_linux.x86_64 --headless --path . --fixed-fps 60 --script res://tests/world_render_contract_test.gd 2>&1 | tee /tmp/world-render-contract.log
           grep -q 'WORLD RENDER CONTRACT: PASS' /tmp/world-render-contract.log
           ! grep -E 'SCRIPT ERROR:|^ERROR:|^FAIL ' /tmp/world-render-contract.log
-      - name: Verify preserved Atlas Coast map and intersections
+      - name: Verify preserved authored world map and intersections
         run: ./Godot_v4.4.1-stable_linux.x86_64 --headless --path . --script res://tests/world_archive_smoke.gd
       - name: Verify remappable keyboard, mouse and controller bindings (4.4.1)
         run: |
@@ -1440,7 +1439,7 @@ jobs:
         run: timeout --signal=SIGINT --kill-after=5s 110s ./Godot_v4.4.1-stable_linux.x86_64 --headless --path . --fixed-fps 60 --script res://tests/live_vehicle_dashboard_test.gd
       - name: Verify MPH speedometer and all imperial display conversions
         run: ./Godot_v4.4.1-stable_linux.x86_64 --headless --path . --fixed-fps 60 --script res://tests/imperial_display_test.gd
-      - name: Verify streamed Morrow Coast geometry, atlas and collision clearance
+      - name: Verify active streamed world geometry and collision clearance
         run: ./Godot_v4.4.1-stable_linux.x86_64 --headless --path . --fixed-fps 60 --script res://tests/open_world_test.gd
       - name: Drive the real vehicle from the starting garage to the coast
         run: ./Godot_v4.4.1-stable_linux.x86_64 --headless --path . --fixed-fps 60 --script res://tests/open_world_drive.gd

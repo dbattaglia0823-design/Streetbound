@@ -55,7 +55,7 @@ pinned Godot **4.6.3**, imports the project, runs the existing title,
 startup and input tests, exports the app, checks its arm64 and x86_64 binary
 slices and code signature, performs a headless launch of the exported bundle,
 then publishes a ZIP artifact. The file include filter explicitly packs
-`*.json` and `*.txt` because Morrow Coast, the vehicle catalog and other
+`*.json` and `*.txt` because published world archives, the vehicle catalog and other
 game data are read with `FileAccess` rather than Godot's `load()`.
 
 The headless tests and automated launch do **not** prove frame pacing,

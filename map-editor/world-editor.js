@@ -1,7 +1,7 @@
 import {JUMP_FIELDS} from './world-road-jump.js';
 import {LAYER_HEIGHT_M,roadElevation,roadsOnLayer} from './world-road-elevation.js';
 import {
-  createWorld,demoWorld,parseWorld,serializeWorld,normalizeWorld,getEntity,
+  createWorld,parseWorld,serializeWorld,normalizeWorld,getEntity,
   createEntity,addSpriteAsset,updateEntity,removeEntity,reorderEntity,moveControlPoint,insertControlPoint,
   deleteControlPoint,scatterVegetation,displayedRoadClass
 } from './world-model.js';
@@ -18,10 +18,9 @@ import {liveRoadAutomation,liveRoadClearances,drawLiveAutomation} from './world-
 import {smartRoadSnap,largeDragDistance} from './world-safe-edit.js';
 import {joinRoadEndpoints,splitRoadAt,pointElevationLayers,applyPointElevations,convertRoadToTunnel,roadStructure,setRoadStructure} from './world-road-topology.js';
 import {createMapAuditUI} from './world-audit-ui.js';
-import {loadMorrowCoast,isMorrowEdit,expandMorrowWorld,morrowEditText,MORROW_EDIT_NAME,
-  MORROW_MAX_WIDTH,MORROW_MAX_HEIGHT} from './morrow-coast-bridge.js';
+import {loadPublishedMap,expandPublishedWorld,MAP_MAX_WIDTH,MAP_MAX_HEIGHT} from './published-map.js';
 import {buildRuntimePreview,browseRuntimeAssets,pickRuntimeProp,REPLACEABLE_KINDS,BASE_SIZE,
-  GAME_ART,GAME_ART_KINDS} from './morrow-runtime-preview.js';
+  GAME_ART,GAME_ART_KINDS} from './runtime-preview.js';
 import {lanePatterns,drawLanePreview} from './traffic-patterns.js';
 import {applyEnvironmentPreset} from './world-environment-presets.js';
 import {encodeSession,decodeSession,shouldRestoreSession} from './world-session.js';
@@ -38,9 +37,10 @@ const $=id=>document.getElementById(id);
 const viewport=$('viewport'),canvas=$('world-canvas'),ctx=canvas.getContext('2d');
 const mini=$('minimap'),miniCtx=mini.getContext('2d');
 const AUTO='streetbound.map-editor.autosave.v2',SAVE='streetbound.map-editor.manual.v2';
-let doc=demoWorld(),tool='select',selection=null,draft=null,gesture=null,hover=null,pointInsertMode=null;
+let doc={...createWorld(),customMap:true},tool='select',selection=null,draft=null,gesture=null,hover=null,pointInsertMode=null;
 let zoom=.25,offsetX=0,offsetY=0,panSpace=false,dirty=false,frame=0,autosaveTimer=0;
 let liveSession=null,loadedWorldSha='',runtimePreview=null,adoptGameProp=false;
+const isPublishedEdit=()=>/^[a-f0-9]{64}$/.test(loadedWorldSha);
 let undoStack=[],redoStack=[];
 let busyDepth=0;
 let sessionReady=false;
@@ -54,7 +54,7 @@ function setBusy(active){
 }
 function flushAutosave(){
   // Live-map edits stay in memory until explicit Save to Game.
-  if(!sessionReady||isMorrowEdit(doc)&&liveSession)return; // Do not overwrite a draft while startup is still fetching its preview.
+  if(!sessionReady)return; // Do not overwrite a draft while startup is still fetching its preview.
   clearTimeout(autosaveTimer);
   try{localStorage.setItem(AUTO,encodeSession(doc,{dirty,worldSha:loadedWorldSha,
     view:{zoom,x:(viewport.clientWidth/2-offsetX)/zoom,y:(viewport.clientHeight/2-offsetY)/zoom}}));}
@@ -352,8 +352,8 @@ function renderContextPanel(){
     put(field('entities-filter')||$('entities-filter').closest('.filter-row'));
     put($('entity-list'));
   }else if(view==='world'){
-    put($('morrow-expand-panel'));
-    if(!isMorrowEdit(doc))explain('Open Game Map to edit and expand the playable world.');
+    put($('game-expand-panel'));
+    if(!isPublishedEdit())explain('Open Game Map to edit and expand the playable world.');
   }else if(view==='select'){
     explain('Click a road, building, region or marker to edit it.');
   }else if(view==='pan'){
@@ -363,20 +363,20 @@ function renderContextPanel(){
 
 function refreshHeader(){
   $('world-title').value=doc.name;
-  $('save-morrow').hidden=!isMorrowEdit(doc);
-  $('morrow-expand-panel').hidden=!isMorrowEdit(doc);
-  if(isMorrowEdit(doc)){
+  $('save-game-map').hidden=!isPublishedEdit();
+  $('game-expand-panel').hidden=!isPublishedEdit();
+  if(isPublishedEdit()){
     const w=$('expand-world-width'),h=$('expand-world-height');
     w.value=doc.world.width;h.value=doc.world.height;
     w.min=doc.world.width;h.min=doc.world.height;
-    w.max=MORROW_MAX_WIDTH;h.max=MORROW_MAX_HEIGHT;
-    $('expand-morrow').disabled=
-      doc.world.width===MORROW_MAX_WIDTH&&doc.world.height===MORROW_MAX_HEIGHT;
+    w.max=MAP_MAX_WIDTH;h.max=MAP_MAX_HEIGHT;
+    $('expand-game-map').disabled=
+      doc.world.width===MAP_MAX_WIDTH&&doc.world.height===MAP_MAX_HEIGHT;
   }
   // Avoid showing two identical "Save to Game" actions in project mode.
-  // The normal Save action already delegates to save-morrow when connected.
-  $('save-morrow').hidden=true;
-  $('save-world').textContent=isMorrowEdit(doc)&&liveSession?'Save to Game':'Save';
+  // The normal Save action already delegates to save-game-map when connected.
+  $('save-game-map').hidden=true;
+  $('save-world').textContent=isPublishedEdit()&&liveSession?'Save to Game':'Save';
   $('adopt-game-prop').hidden=!runtimePreview;
   $('adopt-game-hint').hidden=!runtimePreview;
   $('game-asset-status').textContent=runtimePreview
@@ -404,8 +404,7 @@ function makeSnapshot(before,label){
   redoStack=[];dirty=true;
   auditUI.invalidate();
   clearTimeout(autosaveTimer);
-  if(!isMorrowEdit(doc)||!liveSession)
-    autosaveTimer=setTimeout(flushAutosave,650);
+  autosaveTimer=setTimeout(flushAutosave,650);
   refreshUI();if(label)status(label);
 }
 function change(edit,label){
@@ -429,8 +428,7 @@ function redo(){
 function afterHistory(message){
   if(selection&&!getEntity(doc,selection.id))selection=null;
   dirty=true;auditUI.invalidate();clearTimeout(autosaveTimer);
-  if(!isMorrowEdit(doc)||!liveSession)
-    autosaveTimer=setTimeout(flushAutosave,650);
+  autosaveTimer=setTimeout(flushAutosave,650);
   refreshUI();status(message);
 }
 function setTool(next){
@@ -1129,7 +1127,7 @@ function refreshUI(){refreshSpriteLists();refreshHeader();refreshInspector();ref
 function startWorld(world,message,{skipRecovery=false,preview=null,restoredDirty=false,worldSha='',view=null}={}){
   clearTimeout(autosaveTimer);
   if(gesture?.mode==='spray')clearInterval(gesture.timer);
-  if(dirty&&!skipRecovery&&!isMorrowEdit(doc))auditUI.stash(doc);
+  if(dirty&&!skipRecovery)auditUI.stash(doc);
   doc=normalizeWorld(world);selection=null;pointInsertMode=null;draft=null;gesture=null;
   sessionReady=true;
   runtimePreview=preview;loadedWorldSha=worldSha;adoptGameProp=false;
@@ -1949,37 +1947,6 @@ $('biome').addEventListener('change',()=>{
 });
 $('new-world').addEventListener('click',()=>$('new-dialog').showModal());
 $('cancel-new').addEventListener('click',()=>$('new-dialog').close());
-$('create-demo').addEventListener('click',()=>{
-  startWorld(demoWorld(),'Loaded the Coastal Ridge example world.');$('new-dialog').close();
-});
-function loadAtlasCoast(){
-  if(dirty&&!window.confirm('Replace unsaved edits with the coastal sample? Export JSON first.'))return;
-  startWorld(demoWorld(),'Coastal starter loaded. Edits remain local until you export JSON.');
-  if($('new-dialog').open)$('new-dialog').close();
-}
-$('load-atlas').addEventListener('click',loadAtlasCoast);
-$('load-drift').addEventListener('click',async()=>{
-  if(!readyToSave())return;
-  if(dirty&&!window.confirm('Replace unsaved edits with Drift Grounds? Export JSON first.'))return;
-  try{
-    const response=await fetch('./maps/drift-grounds.world.json',{cache:'no-store'});
-    if(!response.ok)throw new Error('Drift Grounds starter file is missing.');
-    const starter=parseWorld(await response.text());
-    if(starter.customMap!==true)throw new Error('Bundled drift preset is not a saved custom world.');
-    startWorld(starter,'Drift Grounds loaded: linked skidpad, S transitions and tandem course. Export JSON for native Test Drive.');
-  }catch(error){errorMessage(error);}
-});
-$('load-compact').addEventListener('click',async()=>{
-  if(!readyToSave())return;
-  if(dirty&&!window.confirm('Replace unsaved edits with Compact Boroughs? Export JSON first.'))return;
-  try{
-    const response=await fetch('./maps/compact-boroughs.world.json',{cache:'no-store'});
-    if(!response.ok)throw new Error('Compact Boroughs starter file is missing.');
-    const starter=parseWorld(await response.text());
-    if(starter.customMap!==true)throw new Error('Bundled preset is not a saved custom world.');
-    startWorld(starter,'Compact Boroughs loaded: Old Town, Market District and Dockside. Export JSON for native editor Test Drive.');
-  }catch(error){errorMessage(error);}
-});
 $('adopt-game-prop').addEventListener('click',()=>{
   if(!runtimePreview)return status('Open Game Map first.');
   setTool('select');
@@ -2006,93 +1973,60 @@ async function detectProjectMode(){
 }
 async function openGameMap({skipConfirm=false,fromApply=false}={}){
   if(busyDepth&&!fromApply)return false;
-  const button=$('load-morrow');
-  if(!skipConfirm&&dirty&&!window.confirm(
-    'Reload current playable Morrow Coast? Keep unsaved edits with Export JSON first.'))return;
-  button.disabled=true;
-  setBusy(true);
-  status('Loading actual Morrow Coast, current game scenery and installed artwork...');
+  const button=$('load-game-map');
+  if(!skipConfirm&&dirty&&!window.confirm('Reload the current playable map? Export unsaved edits first.'))return false;
+  button.disabled=true;setBusy(true);status('Loading the published game map and authored source...');
   try{
     const session=await detectProjectMode();
-    const {doc:world,stats,raw}=await loadMorrowCoast();
-    // Hidden adopted props are intentionally absent from the baked world;
-    // preserve their authoring records from the last applied source overlay.
-    if(session?.overlayExists){
-      try{
-        const response=await fetch('/api/morrow-edits',{cache:'no-store'});
-        if(response.ok){
-          const overlay=normalizeWorld(await response.json());
-          if(overlay.name===world.name){
-            const seen=new Set(world.props.map(p=>p.id));
-            for(const item of overlay.props)
-              if(item.replaces?.kind&&item.hidden&&!seen.has(item.id))
-                world.props.push(item);
-          }
-        }
-      }catch{/* Baked scene still loads if editable overlay is unavailable. */}
-    }
-    // Build the native asset browser BEFORE the world UI renders. Previously
-    // the editor briefly displayed 0 scenery and could stay zoomed out so far
-    // that thousands of 7-metre trees were effectively invisible.
-    if(!Array.isArray(raw.props)||!raw.props.length)
-      throw new Error('Playable Morrow Coast contains no baked scenery assets. Rebuild Morrow Coast from the source map before editing.');
-    const preview=buildRuntimePreview(raw);
-    liveSession=session;
-    startWorld(world,'Loaded current playable Morrow Coast: '+stats.roads+' roads, '+
-      stats.regions+' regions, '+stats.landmarkMarkers+' landmarks and '+
-      stats.proceduralProps.toLocaleString()+' existing baked scenery objects.',
-      {preview});
-    liveSession=session;
-    loadedWorldSha=session?.worldSha||'';
-    $('show-traffic').checked=true;
-    $('show-scenery').checked=true;
-    // Start at the actual driving neighborhood where houses and foliage are
-    // recognizable; Fit remains available for the whole-coast overview.
+    const {doc:world,raw,manifest,worldSha}=await loadPublishedMap();
+    const preview=buildRuntimePreview(raw,world);
+    // A stale status cannot authorize a write to a different selected world.
+    liveSession=session?.worldSha===worldSha?session:null;
+    startWorld(world,'Loaded '+manifest.name+': '+world.roads.length+' roads and '+preview.propsCount+' baked scenery objects.',
+      {preview,worldSha});
+    $('show-traffic').checked=true;$('show-scenery').checked=true;
     setZoom(Math.max(zoom,0.65));
-    const spawn=world.markers.find(item=>item.type==='player_spawn');
-    if(spawn)focusPoint(spawn);
+    const spawn=world.markers.find(item=>item.type==='player_spawn');if(spawn)focusPoint(spawn);
     refreshUI();
-    status(stats.proceduralProps.toLocaleString()+' existing game assets loaded. '+
-      (session?'Project connected: Apply to Game saves edits.':
-        'Start Map Editor.cmd for direct project saves.')+
-      ' Use Fit for the full map.');
+    status(liveSession?'Project connected: Save to Game publishes the selected map.':
+      'Published map loaded read-only. Use Export JSON for local edits.');
     return true;
   }catch(e){errorMessage(e);return false;}
   finally{button.disabled=false;setBusy(false);}
 }
-$('load-morrow').addEventListener('click',()=>openGameMap());
-$('expand-morrow').addEventListener('click',()=>{
-  if(!isMorrowEdit(doc))return status('Open Game Map first.');
+$('load-game-map').addEventListener('click',()=>openGameMap());
+$('expand-game-map').addEventListener('click',()=>{
+  if(!isPublishedEdit())return status('Open Game Map first.');
   const width=Number($('expand-world-width').value);
   const height=Number($('expand-world-height').value);
   const old=doc;
   if(width===old.world.width&&height===old.world.height)
     return status('Increase width or height to add space.');
-  if(change(d=>expandMorrowWorld(d,{width,height}),
+  if(change(d=>expandPublishedWorld(d,{width,height}),
       'Expanded the map boundary. All original roads, terrain, landmarks and objects retain their exact coordinates.')){
-    $('morrow-expand-status').textContent=
+    $('game-expand-status').textContent=
       'Current map '+width+' × '+height+' m · +'+(width-old.world.width)+
       ' m east, +'+(height-old.world.height)+
       ' m south. Click Apply to Game to rebuild the playable world.';
     fit();
   }
 });
-$('save-morrow').addEventListener('click',async()=>{
-  const button=$('save-morrow');
+$('save-game-map').addEventListener('click',async()=>{
+  const button=$('save-game-map');
   if(!readyToSave())return;
-  if(!isMorrowEdit(doc))return status('Open Game Map first.');
+  if(!isPublishedEdit())return status('Open Game Map first.');
   if(liveSession&&!dirty)return status('No unsaved map changes.');
   button.disabled=true;
   setBusy(true);
   try{
-    const content=morrowEditText(doc);
+    const content=serializeWorld(doc);
     if(liveSession&&loadedWorldSha){
       // Only the explicitly started loopback project server exposes this API.
       // It backs up the current world, validates inputs, invokes the real
       // Python baker and rolls back on failure. Nothing is silently written
       // while editing; this click is the user's apply action.
       status('Saving changes to game and rebuilding the playable map...');
-      const response=await fetch('/api/apply-morrow',{
+      const response=await fetch('/api/apply-published',{
         method:'POST',headers:{'Content-Type':'application/json',
           'X-Streetbound-Editor-Token':liveSession.token},
         body:JSON.stringify({world:doc,worldSha:loadedWorldSha})
@@ -2110,29 +2044,27 @@ $('save-morrow').addEventListener('click',async()=>{
       }
       if(!await openGameMap({skipConfirm:true,fromApply:true}))
         throw new Error('Map applied, but preview reload failed. Your saved edits are retained; use Open Game Map to retry.');
-      status('Saved to worlds/morrow-coast.world.json. '+
+      status('Published the edited game map. '+
         'Rebuilt '+(result.stats?.roads||0)+' roads and '+
         (result.stats?.props||0).toLocaleString()+' scenery items. Restart the game to load changes.');
     }else if(typeof window.showSaveFilePicker==='function'){
-      const handle=await window.showSaveFilePicker({suggestedName:MORROW_EDIT_NAME,
-        types:[{description:'Morrow Coast source overlay',accept:{'application/json':['.json']}}]});
+      const handle=await window.showSaveFilePicker({suggestedName:worldSlug(doc.name)+'.world.json',
+        types:[{description:'Editable map source',accept:{'application/json':['.json']}}]});
       const writer=await handle.createWritable();await writer.write(content);await writer.close();
-      status('Saved source overlay. To update the game, put it in map-editor/maps/ '+
-        'and run tools/Rebuild Morrow Coast.cmd, or start the live project server.');
+      status('Saved editable source. Use the native Map Builder or local project server to publish.');
     }else{
-      download(content,MORROW_EDIT_NAME,'application/json');
-      status('Exported edit overlay. Start the local Map Editor to apply directly to the game.');
+      download(content,worldSlug(doc.name)+'.world.json','application/json');
+      status('Exported editable source. Start the local Map Editor to publish directly.');
     }
   }catch(e){if(e?.name!=='AbortError')errorMessage(e);}
   finally{button.disabled=false;setBusy(false);}
 });
 
-$('create-atlas').addEventListener('click',loadAtlasCoast);
 $('confirm-new').addEventListener('click',()=>{
   try{
     const next=createWorld({name:$('new-name').value,width:Number($('new-width').value),
       height:Number($('new-height').value),base:$('new-base').value});
-    startWorld(next,'Created a blank continuous world.');$('new-dialog').close();
+    startWorld({...next,customMap:true},'Created a blank continuous world.');$('new-dialog').close();
   }catch(e){errorMessage(e);}
 });
 function download(content,filename,mime){
@@ -2143,12 +2075,10 @@ function download(content,filename,mime){
 }
 $('save-world').addEventListener('click',()=>{
   if(!readyToSave())return;
-  if(isMorrowEdit(doc)&&liveSession&&!loadedWorldSha)
-    return status('This recovered draft has no game revision. Export JSON before reopening the current game map.');
   // When editing the playable map, Save means write the actual game world,
   // not an unrelated localStorage copy that Godot never reads.
-  if(isMorrowEdit(doc)&&liveSession&&loadedWorldSha){
-    $('save-morrow').click();
+  if(isPublishedEdit()&&liveSession&&loadedWorldSha){
+    $('save-game-map').click();
     return;
   }
   try{
@@ -2286,27 +2216,23 @@ requestAnimationFrame(async()=>{
   fit();
   const session=await detectProjectMode();
   if(session)try{await refreshProjectAssets();}catch(e){errorMessage(e);}
-  if(shouldRestoreSession(recoveredSession,Boolean(session)) &&
-      !(session&&isMorrowEdit(recoveredSession.doc))){
+  if(shouldRestoreSession(recoveredSession,Boolean(session))){
     liveSession=session;
     let preview=null;
-    if(session&&isMorrowEdit(recoveredSession.doc)){
-      try{const {raw}=await loadMorrowCoast();preview=buildRuntimePreview(raw);}
-      catch{/* Keep the draft even when the source map cannot be fetched. */}
+    const stale=recoveredSession.worldSha&&session&&recoveredSession.worldSha!==session.worldSha;
+    if(recoveredSession.worldSha&&!stale){
+      try{const current=await loadPublishedMap();
+        if(current.worldSha===recoveredSession.worldSha)preview=buildRuntimePreview(current.raw,current.doc);
+      }catch{/* Keep the draft even when the published map cannot be verified. */}
     }
-    const stale=session&&isMorrowEdit(recoveredSession.doc)&&recoveredSession.worldSha!==session.worldSha;
+    if(!preview||stale)liveSession=null;
     startWorld(recoveredSession.doc,'Restored your last editing session. '+
-      (stale?'The game map has changed. Export this draft before reopening the current game map.':
+      (stale?'The game map changed. Export this draft before reopening the current map.':
         recoveredSession.dirty?'Unsaved edits recovered.':'Your browser save is ready.'),
       {preview,restoredDirty:recoveredSession.dirty,worldSha:recoveredSession.worldSha,view:recoveredSession.view});
     return;
   }
-  if(session){
-    // Local project mode always opens the live game, not an outdated demo
-    // cached in the browser from a previous editing session.
-    liveSession=session;
-    await openGameMap({skipConfirm:true,fromApply:true});
-  }else status('Map Builder ready. Open Game Map for the current Morrow Coast; '+
-    'launch Start Map Editor.cmd for one-click project saves.');
+  if(!await openGameMap({skipConfirm:true,fromApply:true}))
+    status('Map Builder ready. Open Game Map to load the selected published world.');
   }finally{sessionReady=true;setBusy(false);}
 });

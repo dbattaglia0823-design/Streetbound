@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {pickEditableScenery,pointInVisibleImageFootprint} from '../world-selection.js';
 import {projectVisibleImageBounds} from '../world-renderer.js';
-import {buildRuntimePreview,pickRuntimeProp} from '../morrow-runtime-preview.js';
+import {buildRuntimePreview,pickRuntimeProp} from '../runtime-preview.js';
 import {createWorld} from '../world-model.js';
 
 const connected=(id,x)=>({

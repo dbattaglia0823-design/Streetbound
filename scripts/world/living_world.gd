@@ -31,7 +31,7 @@ var event_sign: Node2D
 func _ready() -> void:
 	name="LivingWorld"
 	process_mode=Node.PROCESS_MODE_ALWAYS
-	var identity:=str(world.data.get("editor_world_id",world.data.get("name","morrow-coast")))
+	var identity:=str(world.data.get("editor_world_id",preload("res://scripts/world/world_publication.gd").current().id))
 	save_path="user://living-world-"+identity.sha256_text().left(24)+".cfg"
 	seed_value=int(world.data.get("seed",1847))+int(identity.hash())
 	original_rain=float(world.get("rain_intensity"))

@@ -11,7 +11,7 @@ func check(ok: bool,label: String) -> void:
 
 func _initialize() -> void:
 	check(Rules.darkness(Color.WHITE)==0.0 and Rules.darkness(Color(.48,.54,.72))>.9,"day-night response")
-	check(Rules.classify("Foundry industrial")=="industrial" and Rules.classify("Coastal beach")=="coastal","district classification")
+	check(Rules.classify("Freight industrial")=="industrial" and Rules.classify("Coastal beach")=="coastal","district classification")
 	check(Rules.style_at({"gameplay_zones":[{"x":0,"y":0,"w":100,"h":100,"name":"Downtown"}]},Vector2(50,50))=="downtown","authored district precedence")
 	check(Rules.owns(Vector2.ZERO,Vector2(100,100)) and not Rules.owns(Vector2(100,50),Vector2(100,100)),"exclusive chunk ownership")
 	var regions:=Rules.region_profiles({"terrain":[{"editor_name":"Industrial block","points":[[0,0],[100,0],[100,100],[0,100]]}]})

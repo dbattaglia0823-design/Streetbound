@@ -6,13 +6,9 @@ it does not replace editor, bake, network, macOS, or device checks.
 
 ## Run
 
-The Ashford race, traffic and progression cases need the bundled Morrow Coast map.
-When your selected world is a published custom map, run the suite in a disposable
-clone as CI does. These commands select the fixture only in that new checkout.
-
-```sh
-git clone --local . ../streetbound-qa && cd ../streetbound-qa && cp tests/fixtures/morrow-default.json worlds/active-world.json
-```
+The integration checks use the current authored map and isolated feature
+fixtures. Do not substitute an obsolete campaign map or modify PLAY merely
+to run a test. Run from a disposable checkout when possible.
 
 ```powershell
 python tools/gameplay_qa.py --godot C:/Godot/godot.exe --ai full
@@ -63,35 +59,12 @@ The existing 4.6.3 gameplay CI job runs the suite with the three-case AI smoke
 matrix and uploads evidence for 30 days, including on failure. Existing tests,
 aggregate gate identities, the 4.4.1 shards and full AI workflow remain intact.
 
-## Verified on 2026-12-05
+## Historical regression notes
 
-PR #284 head `de0abfc5e8e554cade31398f11c9601aad148fae` had successful
-regression run `47450787379` and macOS run `47450787327` before local integration.
-Although the API reported it unmergeable, Git integrated it cleanly with main
-`6ded320c`; the intervening main change only documented direct-main authority.
-
-Local Godot was `4.6.3.stable.official.7d41c59c4`, Windows, 120 Hz. Commands:
-
-```powershell
-python tools/gameplay_qa.py --godot C:/Godot/godot.exe --ai full --output .runtime/qa/baseline
-python tools/gameplay_qa.py --godot C:/Godot/godot.exe --ai full --output .runtime/qa/candidate
-python tools/gameplay_qa.py --godot C:/Godot/godot.exe --ai off --output .runtime/qa/final-checks
-python tests/compare_ai_benchmarks.py .runtime/qa/baseline/ai/ai_driving_benchmark.json .runtime/qa/candidate/ai/ai_driving_benchmark.json
-```
-
-Both full runs completed 10/10 cases. All nine clean routes had zero collisions;
-the blocked case completed in 113.108 simulated seconds with two contacts,
-one stall and one recovery. Every exported per-case metric except wall time
-was identical before/after. The McLaren street case had 0.017 seconds off-road.
-The baseline first Common upgrade arrived after 6/7/10 drag wins at the three
-explicit duration inputs. Payouts, progression curves, saves and vehicle
-handling were not retuned.
-
-Raw measured evidence is retained in [before](qa-baselines/2026-12-05-ai-before.json),
-[after](qa-baselines/2026-12-05-ai-after.json), and
-[economy](qa-baselines/2026-12-05-economy.json). The current inventory contains
-148 `*_test.gd` files; the runner executes ten focused GDScript checks plus
-import and the selected benchmark/report validation, not all 148 tests.
+Benchmarks from previous map layouts are not comparable to the current
+publication. Re-run the existing QA and benchmark tools with the active
+map's exact archive identity. Payout/vehicle metrics must be interpreted
+with their matching inputs and map version.
 
 Two failure reproductions justified targeted fixes: empty replacement routes
 left `(0.8, 0, 0.5, 0)` active commands; failed settlements inserted absent car

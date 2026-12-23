@@ -7,7 +7,8 @@ import unittest
 
 ROOT=Path(__file__).resolve().parents[1]
 sys.path.insert(0,str(ROOT/"tools"))
-from publish_custom_world import publish, restore, DEFAULT
+from publish_custom_world import publish, restore, DEFAULT, activate_catalog, validated_manifest
+from publication_fixture import seeded_project,snapshot
 from custom_test_world_bake_test import source
 
 
@@ -16,8 +17,8 @@ class ProductionWorldPublisher(unittest.TestCase):
         self.temp=tempfile.TemporaryDirectory()
         self.addCleanup(self.temp.cleanup)
         self.root=Path(self.temp.name)/"game"
-        (self.root/"worlds").mkdir(parents=True)
-        (self.root/"worlds"/"morrow-coast.world.json").write_text('{"untouched":true}',encoding="utf-8")
+        seeded_project(self.root,active=False)
+        self.baseline=snapshot(self.root)
         self.source=Path(self.temp.name)/"user"/"my-city.world.json"
         self.source.parent.mkdir(parents=True)
         self.backups=Path(self.temp.name)/"saved-backups"
@@ -55,8 +56,7 @@ class ProductionWorldPublisher(unittest.TestCase):
         self.assertEqual(data["editor_game_markers"][0]["type"],"player_spawn")
         source_copy=self.root/manifest["source"].removeprefix("res://")
         self.assertEqual(source_copy.read_bytes(),self.source.read_bytes())
-        self.assertEqual(json.loads((self.root/"worlds"/"morrow-coast.world.json").read_text()),
-                         {"untouched":True})
+        for path,data in self.baseline.items():self.assertEqual((self.root/path).read_bytes(),data)
         self.assertEqual(len(list(self.backups.glob("active-world-*.json"))),1)
 
     def test_publish_immutable_versions_backup_restore_and_republish(self):
@@ -74,6 +74,7 @@ class ProductionWorldPublisher(unittest.TestCase):
         self.assertTrue(old_archive.exists())
         self.assertEqual(old_archive.read_bytes(),old_bytes)
         self.assertEqual(self.active()["name"],"My City Updated")
+        seeded_project(self.root,active=False,art=True)
         self.assertEqual(restore(self.root,self.backups)["result"],"restored")
         self.assertEqual(self.active(),DEFAULT)
         self.assertTrue(old_archive.exists())
@@ -110,7 +111,7 @@ class ProductionWorldPublisher(unittest.TestCase):
         self._write()
         with self.assertRaisesRegex(ValueError,"drivable road"):
             publish(self.source,self.root,self.backups)
-        self.assertFalse((self.root/"worlds"/"published").exists())
+        self.assertEqual(snapshot(self.root),self.baseline)
 
     def test_invalid_event_dependency_and_artwork_rejected_before_activation(self):
         self.doc["races"][0]["prerequisite_races"]=["race-does-not-exist"]
@@ -136,6 +137,43 @@ class ProductionWorldPublisher(unittest.TestCase):
         archive.write_text('{"tampered":true}',encoding="utf-8")
         with self.assertRaisesRegex(ValueError,"conflicting bytes"):
             publish(self.source,self.root,self.backups)
+
+    def test_catalog_unknown_identity_and_tampered_fallback_rejected(self):
+        with self.assertRaisesRegex(ValueError,"Unknown catalog map"):
+            activate_catalog(self.root,self.backups,"not-registered.world.json")
+        source=self.root/DEFAULT["source"].removeprefix("res://")
+        source.write_bytes(source.read_bytes()+b" ")
+        with self.assertRaisesRegex(ValueError,"checksum"):
+            publish(self.source,self.root,self.backups)
+        self.assertFalse((self.root/"worlds/active-world.json").exists())
+
+
+    def test_stale_publication_refused_before_new_immutable_files_are_written(self):
+        from publish_custom_world import prepare,publish_prepared,active_manifest
+        import hashlib
+        publish(self.source,self.root,self.backups)
+        active,archive,_=active_manifest(self.root)
+        expected=hashlib.sha256(archive.read_bytes()).hexdigest()
+        self.doc["name"]="Revision from browser";self._write()
+        staged=prepare(self.source,self.root)
+        self.doc["name"]="Independent newer revision";self._write()
+        publish(self.source,self.root,self.backups)
+        files={p.name:p.read_bytes() for p in (self.root/"worlds"/"published").iterdir()}
+        with self.assertRaisesRegex(ValueError,"changed during compilation"):
+            publish_prepared(staged,self.root,self.backups,expected_sha=expected)
+        self.assertEqual(files,{p.name:p.read_bytes() for p in (self.root/"worlds"/"published").iterdir()})
+        self.assertEqual(self.active()["name"],"Independent newer revision")
+
+    def test_concurrent_pointer_writer_fails_closed(self):
+        from publish_custom_world import _publication_lock,restore
+        publish(self.source,self.root,self.backups)
+        original=self.active()
+        seeded_project(self.root,active=False,art=True)
+        with _publication_lock(self.root):
+            with self.assertRaisesRegex(ValueError,"Another map publication"):
+                restore(self.root,self.backups)
+        self.assertEqual(self.active(),original)
+        self.assertEqual(restore(self.root,self.backups)["result"],"restored")
 
 
 if __name__=="__main__":

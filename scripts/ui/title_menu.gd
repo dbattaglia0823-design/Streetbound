@@ -581,7 +581,7 @@ static func _read_archive(path: String) -> Dictionary:
 	hasher.update(bytes)
 	var parsed: Variant=JSON.parse_string(bytes.get_string_from_utf8())
 	var geometry: Dictionary={}
-	if parsed is Dictionary and (path==WorldPublication.MORROW or bool(parsed.get("editor_published_world",false))):
+	if parsed is Dictionary and (path==WorldPublication.DEFAULT_ARCHIVE or bool(parsed.get("editor_published_world",false))):
 		geometry=ArchivePreparation.prepare(parsed)
 	return {"path":path,"sha":hasher.finish().hex_encode(),"data":parsed,"geometry":geometry}
 

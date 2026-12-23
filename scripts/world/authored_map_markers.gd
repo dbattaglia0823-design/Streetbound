@@ -1,5 +1,4 @@
 extends Node2D
-const RegionalServices=preload("res://scripts/world/morrow_regional_services.gd")
 const ObjectiveLayer=preload("res://scripts/world/objective_road_layer.gd")
 ## In-world triggers for saved World Builder markers. Uses the actual car,
 ## garage selector, race coordinator, dealerships, and streamed road network.
@@ -42,8 +41,7 @@ var _gate_clock:=0.0
 var _crossed:Dictionary={}
 var _online:Node
 
-var world_id: String="morrow-coast"
-var enable_stock_robberies := false
+var world_id: String=""
 
 func _ready() -> void:
 	name="AuthoredMapMarkers"
@@ -51,26 +49,8 @@ func _ready() -> void:
 	# The location and fast-travel panels pause driving. Keep this
 	# controller listening for Esc so the panels can be dismissed.
 	process_mode=Node.PROCESS_MODE_ALWAYS
-	world_id=str(world.data.get("editor_world_id","morrow-coast"))
+	world_id=str(world.data.get("editor_world_id",preload("res://scripts/world/world_publication.gd").current().id))
 	var entries: Array = world.data.get("editor_markers",[]).duplicate()
-	if world_id=="morrow-coast":entries.append_array(RegionalServices.markers(world,entries))
-	if enable_stock_robberies and world_id == "morrow-coast":
-		var board: Array[Dictionary] = ContractRules.morrow_robbery_board()
-		var ids: Dictionary = {}
-		var accessible := true
-		for entry in entries:
-			if entry is Dictionary:
-				var raw: Dictionary = entry.get("marker",entry)
-				ids[str(raw.get("id",""))] = true
-		for point in board:
-			var road: Dictionary = world.call("nearest_road_at",Vector2(float(point.x),float(point.y))*PPM,28.0)
-			if ids.has(str(point.id)) or road.is_empty() or float(road.get("distance_to_center_m",INF)) > 22.0:
-				accessible = false
-				break
-		if accessible and Rules.valid_links(board,[],[]):
-			entries.append_array(board)
-		else:
-			push_warning("Stock robbery board unavailable: road or marker validation failed")
 	for entry in entries:
 		if not entry is Dictionary:continue
 		var raw: Dictionary=entry.get("marker",entry)

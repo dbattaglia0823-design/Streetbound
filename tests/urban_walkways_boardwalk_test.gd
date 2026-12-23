@@ -89,45 +89,29 @@ func run() -> void:
 	root.add_child(main)
 	await physics_frame
 	var world: MorrowCoast = main.ground
-	check("boardwalk_traced_from_coastline", world.boardwalk_path.size() >= 12,
-		world.boardwalk_path.size())
-	if world.boardwalk_path.size() >= 12:
-		var boardwalk := world.boardwalk_path
-		var ocean: Array = []
-		for item in world.data.terrain:
-			if item.kind == "ocean":
-				ocean=item.points
-				break
-		var matching := true
-		var samples := 0
-		for raw in ocean.slice(0, maxi(0,ocean.size()-2)):
-			var position := raw_vec(raw)
-			if position.y < 2100 or position.y > 3700:
-				continue
-			if samples >= boardwalk.size() or boardwalk[samples].distance_to(position + Vector2(-35,0)) > 0.01:
-				matching = false
-				break
-			samples += 1
-		check("boardwalk_follows_real_shoreline", matching and samples == boardwalk.size(), samples)
-		var shore_sample: Vector2 = boardwalk[int(boardwalk.size()/2)]
-		world.stream_at(shore_sample * 20.0)
-		while not world.pending.is_empty():
-			world._build_chunk(world.pending.pop_front())
-		var cell := Vector2i((shore_sample/world.chunk_m).floor())
-		check("boardwalk_chunk_streamed",world.chunks.has(cell), cell)
-		if world.chunks.has(cell):
-			var chunk: Node = world.chunks[cell]
-			var deck: Node2D = chunk.get_node_or_null("BeachBoardwalk")
-			check("boardwalk_draws_in_chunk", deck != null)
-			if deck != null:
-				check("boardwalk_below_asphalt", deck.z_index == 1)
-			var vicinity := Rect2(Vector2(cell)*world.chunk_m - Vector2.ONE*8.0,
-				Vector2.ONE*(world.chunk_m+16.0))
-			var region := PackedVector2Array([vicinity.position,
-				Vector2(vicinity.end.x,vicinity.position.y),
-				vicinity.end,Vector2(vicinity.position.x,vicinity.end.y)])
-			var cut := Geometry2D.intersect_polyline_with_polygon(boardwalk,region)
-			check("boardwalk_geometry_survives_chunk_clipping",not cut.is_empty(),cut.size())
+	check("active_map_has_no_legacy_coastline_boardwalk",world.boardwalk_path.is_empty())
+	# Explicit generic test walkway; retain shared chunk clipping and
+	# paint-order checks without recreating a retired coastline.
+	var boardwalk:=PackedVector2Array([Vector2(900,1000),Vector2(960,1000),Vector2(1020,1015),Vector2(1080,1015)])
+	world.boardwalk_path=boardwalk
+	for chunk in world.chunks.values():chunk.free()
+	world.chunks.clear();world.pending.clear();world.current_cell=Vector2i(-999,-999)
+	for point in boardwalk:
+		world._boardwalk_cells[Vector2i((point/world.chunk_m).floor())]=true
+	var shore_sample: Vector2=boardwalk[boardwalk.size()/2]
+	var cell:=Vector2i((shore_sample/world.chunk_m).floor())
+	var key: String="%d,%d"%[cell.x,cell.y]
+	if not world.data.chunks.has(key):world.data.chunks[key]={"segments":[],"terrain":[],"props":[],"junctions":[],"walls":[],"relief":[],"rails":[]}
+	world.stream_at(shore_sample*20)
+	while not world.pending.is_empty():world._build_chunk(world.pending.pop_front())
+	check("explicit_boardwalk_chunk_streamed",world.chunks.has(cell))
+	if world.chunks.has(cell):
+		var chunk: Node=world.chunks[cell]
+		var deck: Node2D=chunk.get_node_or_null("BeachBoardwalk")
+		check("boardwalk_draws_below_asphalt",deck!=null and deck.z_index==1)
+		var vicinity:=Rect2(Vector2(cell)*world.chunk_m-Vector2.ONE*8.0,Vector2.ONE*(world.chunk_m+16.0))
+		var region:=PackedVector2Array([vicinity.position,Vector2(vicinity.end.x,vicinity.position.y),vicinity.end,Vector2(vicinity.position.x,vicinity.end.y)])
+		check("boardwalk_geometry_survives_chunk_clipping",not Geometry2D.intersect_polyline_with_polygon(boardwalk,region).is_empty())
 
 	# Road surface kerbs and paint share the same clipped station spans.
 	# If a junction gap exists, drawing a full-path curb would close its
@@ -151,7 +135,7 @@ func run() -> void:
 				has_urban=true
 		if has_urban and j.curbs.size() > 0:
 			junction_count += 1
-	check("rounded_urban_intersection_corners_available",junction_count >= 5,junction_count)
+	check("compact_urban_intersection_corners_available",junction_count >= 5,junction_count)
 	check("urban_road_network_present",urban_roads >= 5,urban_roads)
 
 	# Sample adjacent walkway surfaces on both sides of unobstructed urban

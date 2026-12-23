@@ -6,6 +6,7 @@ signal completed(ok: bool, message: String, new_sha: String)
 const PORT := 8765
 const BASE := "http://127.0.0.1:%d" % PORT
 const BUILDER := "res://tools/map_editor_server.py"
+const Publication=preload("res://scripts/world/world_publication.gd")
 var http: HTTPRequest
 var phase := ""
 var token := ""
@@ -117,13 +118,14 @@ func apply_source(draft: Dictionary, source_hash: String,
 		last_error = "Map service is busy."
 		return false
 	if source_hash.is_empty() or draft.get("format")!="gdt.racing-world" or \
-			draft.get("name")!="Morrow Coast":
+			not bool(draft.get("customMap",false)):
 		last_error = "Cannot apply an invalid source snapshot."
 		return false
-	if not FileAccess.file_exists("res://worlds/morrow-coast.world.json"):
-		last_error = "The checked-in Morrow Coast world is missing."
+	var archive:=str(Publication.current().archive)
+	if not FileAccess.file_exists(archive):
+		last_error = "The active published world is missing."
 		return false
-	var current_sha := FileAccess.get_sha256("res://worlds/morrow-coast.world.json")
+	var current_sha := FileAccess.get_sha256(archive)
 	local_baked_sha = loaded_world_sha if not loaded_world_sha.is_empty() else current_sha
 	if local_baked_sha.length()!=64 or current_sha != local_baked_sha:
 		last_error = "The game map changed on disk since the editor opened. Reload before applying."
@@ -187,8 +189,8 @@ func _received(result: int, response_code: int, _headers: PackedStringArray,
 		"status":
 			if not bool(parsed.get("live",false)) or \
 					str(parsed.get("worldSha","")) != local_baked_sha or \
-					not bool(parsed.get("overlayExists",false)):
-				_fail("Map changed on disk or source overlay is missing; restart Godot and reload the source.")
+					not bool(parsed.get("sourceExists",false)):
+				_fail("Map changed on disk or published source is missing; restart Godot and reload the source.")
 				return
 			token = str(parsed.get("token",""))
 			baked_revision = str(parsed.get("worldSha",""))
@@ -196,7 +198,7 @@ func _received(result: int, response_code: int, _headers: PackedStringArray,
 				_fail("Map backend did not authorize the native editor.")
 				return
 			phase = "source"
-			_request(HTTPClient.METHOD_GET,"/api/morrow-edits")
+			_request(HTTPClient.METHOD_GET,"/api/active-source")
 		"source":
 			# Abort if browser / another game instance updated the map source
 			# since the native editor loaded it.
@@ -217,7 +219,7 @@ func _received(result: int, response_code: int, _headers: PackedStringArray,
 				"Origin: "+BASE,
 				"X-Streetbound-Editor-Token: "+token
 			])
-			_request(HTTPClient.METHOD_POST,"/api/apply-morrow",headers,payload)
+			_request(HTTPClient.METHOD_POST,"/api/apply-published",headers,payload)
 		"apply":
 			if not bool(parsed.get("ok",false)) or str(parsed.get("worldSha","")).length()!=64:
 				_fail("Rebuild returned no valid playable world.")

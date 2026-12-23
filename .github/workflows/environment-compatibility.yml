@@ -112,7 +112,7 @@ jobs:
         if: ${{ !cancelled() }}
         run: |
           set -eo pipefail
-          cp tests/fixtures/morrow-default.json worlds/active-world.json
+          python3 -B -c "import sys;sys.path.insert(0,'tests');from published_map_fixture import active_paths;active_paths()"
           failed=()
           for suite in mountain_barriers traffic_right_hand_merge building_selection_footprint \
               driving_final_calibration axle_grip_allocation roster_weight_transfer_calibration \

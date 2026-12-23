@@ -1,6 +1,6 @@
 extends CanvasLayer
 @onready var online_session: Node = get_node_or_null("/root/OnlineSession")
-## Drive-in garage selection. In Morrow Coast the player must park inside
+## Drive-in garage selection. In the game world the player must park inside
 ## Laurel Motor House; proving ground keeps unrestricted testing access.
 # Explicit script dependency: class_name lookups are not reliable before Godot imports.
 const OwnershipModel = preload("res://scripts/vehicle/vehicle_ownership.gd")
@@ -262,7 +262,7 @@ func _can_open_garage() -> bool:
 	if is_instance_valid(marker_source):
 		var marker: Dictionary=marker_source.call("nearby_garage_for",player)
 		if not marker.is_empty():return bool(marker_source.call("_enabled",marker)) and not bool(marker_source.call("_is_busy")) and InteractionSpeed.allowed(player.linear_velocity.length())
-	# The developer proving ground has no Morrow Coast building.
+	# The developer proving ground has no garage building.
 	return (remote_garage_allowed and not is_instance_valid(marker_source)) or (allow_unrestricted_selection if not is_instance_valid(garage) else garage.can_switch())
 
 

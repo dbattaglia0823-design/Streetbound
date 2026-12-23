@@ -170,7 +170,7 @@ function savedArmMasks(j){
     const mouth={x:a.p[0],y:a.p[1]},d=unit({x:0,y:0},{x:a.direction[0],y:a.direction[1]});
     if(!d)return [];
     const n=normal(d),span=Math.max(0,dot(sub(mouth,j.at),d)),origin=add(mouth,d,-span),half=a.width/2+.35;
-    return [{roads:['road-'+a.road],polygon:[add(mouth,n,-half),add(mouth,n,half),add(origin,n,half),add(origin,n,-half)]}];
+    return [{roads:[a.roadId||'road-'+a.road],polygon:[add(mouth,n,-half),add(mouth,n,half),add(origin,n,half),add(origin,n,-half)]}];
   });
 }
 export function savedJunctionShape(j,ribbons=[]){

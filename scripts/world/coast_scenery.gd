@@ -321,17 +321,17 @@ func _shrub_bed(size: Vector2, seed_value: int, circular: bool) -> void:
 ## receive recognizable roof silhouettes and business-specific palettes.
 static func destination_motif(title: String) -> String:
 	var name := title.to_lower()
-	if name.contains("laurel motor"): return "motorhouse"
+	if name.contains("motor house"): return "motorhouse"
 	if name.contains("performance"): return "tuning"
 	if name.contains("auto gallery"): return "showroom"
-	if name.contains("fuel") or name.contains("harvest rest"): return "fuel"
-	if name.contains("pinecrest"): return "lodge"
+	if name.contains("fuel") or name.contains("fuel"): return "fuel"
+	if name.contains("lodge"): return "lodge"
 	if name.contains("marina"): return "marina"
 	if name.contains("overlook") or name.contains("lookout"): return "scenic"
 	if name.contains("raceworks") or name.contains("drag staging"): return "racing"
 	if name.contains("quarry"): return "industrial"
 	if name.contains("village") or name.contains("farm"): return "village"
-	if name.contains("saltair"): return "coastal"
+	if name.contains("coastal"): return "coastal"
 	return "service"
 
 func _destination_roof_details(size: Vector2, title: String) -> void:

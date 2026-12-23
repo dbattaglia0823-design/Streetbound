@@ -60,7 +60,7 @@ func _run() -> void:
 			moved_dots.size()==1 and moved_dots[0].distance_to(roaming_dots[0])>1.0)
 		# Race rivals must only appear during their own countdown/race, not
 		# while a previous race is idle or showing results.
-		var race: Node2D=scene.drag_race
+		var race: Node2D=scene.extra_races[0]
 		var rival:=Node2D.new()
 		rival.name="RaceEnemyMapFixture"
 		rival.add_to_group("race_opponent")

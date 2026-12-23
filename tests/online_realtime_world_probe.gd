@@ -1,5 +1,5 @@
 extends SceneTree
-## Two independent Godot processes run the full Morrow Coast gameplay world.
+## Two independent Godot processes run the full Testing Map gameplay world.
 ## Verifies that the host's new sequenced RPC actually arrives at the guest.
 const Police = preload("res://scripts/world/police_pursuit.gd")
 const PORT := 28283

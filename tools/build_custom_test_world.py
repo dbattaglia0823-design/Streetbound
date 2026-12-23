@@ -1,6 +1,6 @@
 """Bake a saved custom World Builder map into the production streamed-world format.
 
-This never touches the shipped Morrow Coast files. The temporary archive is
+This never touches the immutable active game world files. The temporary archive is
 written only under the caller-supplied user-data directory. Junction geometry,
 turn restrictions, road marks and lane routing use the SAME junction baker as
 the normal game. No in-game approximation of intersections.
@@ -10,6 +10,7 @@ import hashlib
 from collections import defaultdict
 import json
 import math
+import re
 from pathlib import Path
 import sys
 
@@ -22,7 +23,7 @@ from elevation_map_audit import audit_elevated_objectives
 from mountain_barriers import validate_open_cuts
 from authored_races import authored_races
 from authored_markers import validate_markers
-from morrow_editor_import import _authoring_props, _polygon_points, CLASS_TO_KIND, PALETTES, set_road_draw_order, set_junction_style
+from authored_map_import import _authoring_props, _polygon_points, CLASS_TO_KIND, PALETTES, set_road_draw_order, set_junction_style
 from road_shape_geometry import circle_path
 
 CHUNK = 192
@@ -220,9 +221,18 @@ def make_archive(doc):
     rain = doc.get("rain_intensity", 0.0)
     if type(rain) not in (int,float) or not math.isfinite(rain) or not 0.0 <= rain <= 1.0:
         raise ValueError("Rain intensity must be between 0 and 1")
-    source_roads = doc.get("roads", [])
-    if not isinstance(source_roads, list) or len(source_roads) > 360:
-        raise ValueError("Invalid custom road list")
+    def validate_ids(rows, prefix, maximum):
+        if not isinstance(rows,list) or len(rows)>maximum:
+            raise ValueError("Invalid custom "+prefix+" list")
+        used=set()
+        for row in rows:
+            identity=row.get("id") if isinstance(row,dict) else None
+            if not isinstance(identity,str) or not re.fullmatch(prefix+r"-[A-Za-z0-9_-]{1,75}",identity) or identity in used:
+                raise ValueError("Invalid or duplicate "+prefix+" source ID")
+            used.add(identity)
+        return rows
+    source_roads=validate_ids(doc.get("roads",[]),"road",360)
+    source_regions=validate_ids(doc.get("regions",[]),"region",220)
     nodes, roads, segments = {}, [], []
     grid = defaultdict(list)
     endpoint_index = defaultdict(list)
@@ -295,7 +305,7 @@ def make_archive(doc):
     base=str(world.get("base","grass"))
     terrain.append(dict(kind=base,color=PALETTES.get(base,"a3b789"),editor_base_terrain=True,
                         points=[[0,0],[width,0],[width,height],[0,height]]))
-    for raw in doc.get("regions",[]):
+    for raw in source_regions:
         kind=str(raw.get("biome","grass"))
         source_points=raw.get("points",[])
         if not isinstance(source_points,list) or len(source_points)<3:

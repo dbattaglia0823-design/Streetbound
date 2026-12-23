@@ -14,11 +14,11 @@ func check(label: String, passed: bool, detail: Variant = "") -> void:
 	if not passed: failures.append(label)
 
 func run() -> void:
-	var source: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://worlds/morrow-coast.world.json"))
+	var source: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://worlds/published/world-8cc1cb9d88a1457b9b53.world.json"))
 	check("archive_coordinates_and_assignments_compatible",Health.audit(source).compatible)
 	var broken := source.duplicate(true)
-	broken.chunks["12,15"].segments.clear()
-	broken.chunks["12,15"].props.clear()
+	broken.chunks["1,2"].segments.clear()
+	broken.chunks["1,2"].props.clear()
 	var missing := Health.audit(broken)
 	check("populated_source_with_missing_assignments_is_rejected",not missing.compatible and missing.status=="CHUNK ASSIGNMENT ERROR")
 	broken=source.duplicate(false)
@@ -46,13 +46,20 @@ func run() -> void:
 	incomplete.data=world.data
 	var rejected := Node2D.new()
 	rejected.set_script(Chunk)
-	rejected.setup(incomplete,Vector2i(12,15),world.data.chunks["12,15"])
+	rejected.setup(incomplete,Vector2i(1,2),world.data.chunks["1,2"])
 	check("incomplete_chunk_build_is_explicitly_rejected",not rejected.setup_complete and rejected.setup_error=="Road stations not initialized")
 	rejected.free()
 	incomplete.free()
 	camera.set_physics_process(false)
 	camera.zoom=Vector2.ONE*.62
-	var districts := {"spawn":world.spawn_position()/20,"downtown":Vector2(3070,2790),"coast":Vector2(4790,2670),"village":Vector2(1400,2920),"mountain":Vector2(1600,710),"circuit":Vector2(3490,3770)}
+	# Six separated real road points, sampled from the active authored
+	# network rather than retired district coordinates.
+	var districts: Dictionary={}
+	for id in [0,1,2,10,11,15]:
+		var line: Array=world.data.roads[id].points
+		var raw: Array=line[line.size()/2]
+		districts["road_%d"%id]=Vector2(raw[0],raw[1])
+
 	var gpu := DisplayServer.get_name()!="headless"
 	if gpu: DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path("res://.runtime"))
 	for name in districts:
@@ -103,6 +110,9 @@ func run() -> void:
 					var color := shot.get_pixelv(Vector2i(pixel))
 					if color.b>color.r+.025 and color.r<.55: asphalt+=1
 			check(name+"_asphalt_visible_in_actual_framebuffer",asphalt>0,asphalt)
+	var first_point: Vector2=districts.values()[0]
+	world.stream_at(first_point*20)
+	for frame in 26:await process_frame
 	# Distinguish populated chunk data from missing data on an actual renderer.
 	var active_cell := Vector2i((game.vehicle.position/20/world.chunk_m).floor())
 	for node in world.chunks[active_cell].get_children():

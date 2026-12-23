@@ -11,7 +11,7 @@ import {roadwayClearance,placementFootprint,nearestRoadPlacement} from './world-
 import {buildRoadJunctions} from './world-junctions.js';
 import {normalizeRoadElevation,junctionLayer,previewHeightAt} from './world-road-elevation.js';
 import {findEndpointGaps} from './world-safe-edit.js';
-import {nativeAdoptedRadius} from './morrow-runtime-preview.js';
+import {nativeAdoptedRadius} from './runtime-preview.js';
 
 const ENDPOINT_EPS=1.25,CELL=96;
 const inWorld=(doc,p)=>p.x>=0&&p.y>=0&&p.x<=doc.world.width&&p.y<=doc.world.height;
@@ -238,7 +238,7 @@ export function auditWorld(doc,{maxIssues=180}={}){
       'Place a player spawn before using this world for gameplay.');
   if(!doc.roads.length)
     add('info','empty_road_network',null,{x:doc.world.width/2,y:doc.world.height/2},
-      'This map has no roads yet.','Draw your first road or start with the coastal sample.');
+      'This map has no roads yet.','Draw your first road or open the current game map.');
 
   const rank={error:0,warning:1,info:2};
   issues.sort((a,b)=>rank[a.severity]-rank[b.severity]||a.code.localeCompare(b.code)||a.id.localeCompare(b.id));

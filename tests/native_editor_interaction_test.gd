@@ -63,19 +63,13 @@ func run() -> void:
 	editor._input(cancel)
 	check("escape_cancels_drag_without_changing_source",editor.pending_drag.is_empty() and not session.dirty)
 	var migration:=Session.new()
-	migration.load_source()
-	var custom_id:=migration.add_road(Vector2(2500,3200),Vector2(2600,3200))
+	check("active_source_loads_for_revision_validation",migration.load_source())
+	var original: Dictionary=migration.doc.duplicate(true)
+	var custom_id:=migration.add_road(Vector2(550,1040),Vector2(650,1040))
 	var remote:=migration.doc.duplicate(true)
+	check("immutable_source_revision_rejects_changed_remote",not custom_id.is_empty() and migration.matches_remote(original) and not migration.matches_remote(remote))
 	migration.accepted_remote(remote)
-	var raw: Dictionary=scene.ground.data.duplicate(true)
-	var basis:=int(remote.get("morrowSourceRoadCount",120))
-	var extra: Dictionary=raw.roads[0].duplicate(true)
-	extra.name="New baked default"
-	raw.roads.resize(basis)
-	raw.roads.append(extra)
-	raw.editor_source_road_count=basis+1
-	check("reload_reconciles_new_default_roads_without_wrong_ids",migration.reconcile_runtime(raw) and migration.road_at_id("road-%d"%basis).name=="New baked default" and not migration.road_at_id("road-%d"%(int(custom_id.trim_prefix("road-"))+1)).is_empty())
-	check("layout_reconciliation_keeps_disk_revision_and_clean_undo_baseline",migration.matches_remote(remote) and not migration.dirty)
+	check("accepted_revision_keeps_stable_authored_ids_and_clean_undo_baseline",migration.matches_remote(remote) and not migration.dirty and not migration.road_at_id(custom_id).is_empty())
 	editor._choose_tool("draw_road")
 	var count: int=session.doc.roads.size()
 	var start:=Vector2(road.points[-1].x,road.points[-1].y)
@@ -96,11 +90,12 @@ func run() -> void:
 	check("road_preset_conversion_is_one_undo_step",session.road_at_id(str(added.id)).surface==added.surface and session.road_at_id(str(added.id)).roadClass==added.roadClass)
 	editor.road_lanes.value=4
 	refreshed=await wait_for_traffic(editor)
-	var lanes_on_new_road:=0
+	var lanes_on_new_road: Dictionary={}
 	if refreshed:
 		for edge in editor.gizmos.network.edges:
-			if int(edge.road)==int(str(added.id).trim_prefix("road-")) and not bool(edge.connector):lanes_on_new_road+=1
-	check("new_road_traffic_tracks_live_lane_count",refreshed and lanes_on_new_road==4,lanes_on_new_road)
+			if int(edge.road)==int(str(added.id).trim_prefix("road-")) and not bool(edge.connector):
+				lanes_on_new_road["%d,%d"%[int(edge.direction),int(edge.lane)]]=true
+	check("new_road_traffic_tracks_live_lane_count",refreshed and lanes_on_new_road.size()==4,lanes_on_new_road)
 	editor.road_lanes.value=2
 	check("new_roads_can_be_deleted_and_undone",session.delete_entity(str(added.id)) and session.doc.roads.size()==count and session.undo())
 	editor._choose_tool("draw_terrain")
@@ -192,7 +187,7 @@ func run() -> void:
 		if kind=="traffic_spawn":traffic_kind_index=index
 	check("generic_marker_menu_excludes_race_gates",not has_loose_race_gate and traffic_kind_index>=0)
 	if traffic_kind_index>=0:editor.marker_kind.select(traffic_kind_index)
-	editor._source_click(Vector2(3500,3500)*20)
+	editor._source_click(Vector2(1050,1050)*20)
 	check("marker_tool_respects_marker_type",session.doc.markers[-1].type=="traffic_spawn")
 	editor.marker_editor.dialog.hide()
 	var marker_count: int=session.doc.markers.size()
@@ -226,7 +221,7 @@ func run() -> void:
 		var hit: Dictionary=editor._pick_race_handle(middle)
 		check("unselected_checkpoint_resolves_owning_race",hit.get("id","")==linked.id and int(hit.get("index",-1))==1)
 	else:check("unselected_checkpoint_resolves_owning_race",false)
-	editor._choose_tool("draw_road");editor._source_click(Vector2(2700,3200)*20)
+	editor._choose_tool("draw_road");editor._source_click(Vector2(1000,1050)*20)
 	editor._apply_draft()
 	check("unfinished_shape_cannot_be_silently_saved",editor.bridge.phase=="" and editor.authoring_notice.text.contains("Finish or cancel"))
 	editor._test_drive()
@@ -279,7 +274,7 @@ func run() -> void:
 	output.store_string(JSON.stringify(typed))
 	check("native_editor_bake_fixture_written",output.get_error()==OK)
 	output.close()
-	editor._choose_tool("draw_road");editor._source_click(Vector2(2700,3200)*20)
+	editor._choose_tool("draw_road");editor._source_click(Vector2(1000,1050)*20)
 	editor._discard_draft()
 	check("discard_clears_shapes_recovery_and_preview_masks",editor.draft_points.is_empty() and not FileAccess.file_exists(editor.recovery_path) and Roads.editor_hidden.is_empty())
 	scene.queue_free();await process_frame

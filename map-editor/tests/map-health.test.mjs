@@ -1,7 +1,8 @@
+import {authored} from './active-fixture.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
-import {createWorld,createEntity,normalizeWorld,serializeWorld,demoWorld} from '../world-model.js';
+import {createWorld,createEntity,normalizeWorld,serializeWorld} from '../world-model.js';
 import {auditWorld,selfCrossing} from '../world-audit.js';
 import {findEndpointGaps,snapSafeEndpoints,smartRoadSnap,
   cleanDuplicateRoadPoints,largeDragDistance} from '../world-safe-edit.js';
@@ -123,8 +124,8 @@ test('large drag guard measures actual movement and is zero for nonroads',()=>{
   assert.equal(largeDragDistance(a,b,'missing'),0);
 });
 
-test('real demo map audits deterministically without altering original JSON',()=>{
-  const doc=demoWorld();
+test('real selected game map audits deterministically without altering original JSON',()=>{
+  const doc=authored();
   const before=serializeWorld(doc);
   const a=auditWorld(doc),b=auditWorld(doc);
   assert.deepEqual(a,b);

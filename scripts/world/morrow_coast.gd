@@ -27,6 +27,8 @@ var data: Dictionary
 # Override is set before add_child(): either an isolated Test Drive in
 # user:// or the checked-in published custom world in res://.
 var archive_override_path: String=""
+var loaded_archive_path: String=""
+var loaded_archive_sha: String=""
 const AuthoredHeight=preload("res://scripts/world/authored_height_field.gd")
 var authored_height_texture: ImageTexture
 var exterior_terrain: Node2D
@@ -131,9 +133,9 @@ var _prefetch_budget_ms:=20.0
 
 func _ready() -> void:
 	var startup_started:=Time.get_ticks_usec()
-	var path: String=WorldPublication.MORROW
+	var path: String=str(WorldPublication.current().archive)
 	var testing: bool=false
-	var published: bool=false
+	var published: bool=true
 	if not archive_override_path.is_empty():
 		testing=(OS.has_feature("debug") or OS.has_feature("editor")) and \
 			archive_override_path.begins_with("user://streetbound-maps/")
@@ -142,6 +144,8 @@ func _ready() -> void:
 			push_error("Refused a world archive outside the production and Test Drive allowlists")
 			return
 		path=archive_override_path
+	loaded_archive_path=path
+	loaded_archive_sha=FileAccess.get_sha256(path)
 	var parse_started:=Time.get_ticks_usec()
 	var parsed: Variant=null
 	var prepared_geometry: Dictionary={}
@@ -167,14 +171,18 @@ func _initialize_archive(parsed: Variant, testing: bool, published: bool, prepar
 	if published and not bool(data.get("editor_published_world",false)):
 		# A broken production package must not blank the game or borrow a
 		# corrupt custom archive. Fall back to the intact original map.
-		push_warning("Published map lacks its production marker; restoring Morrow Coast for this session")
-		data=JSON.parse_string(FileAccess.get_file_as_string(WorldPublication.MORROW))
-		published=false
+		push_warning("Published map lacks its production marker; restoring Testing Map for this session")
+		loaded_archive_path=WorldPublication.DEFAULT_ARCHIVE
+		loaded_archive_sha=FileAccess.get_sha256(loaded_archive_path)
+		data=JSON.parse_string(FileAccess.get_file_as_string(loaded_archive_path))
+		published=true
 		prepared_geometry={}
 	archive_audit=prepared_geometry.get("audit",{}) if not prepared_geometry.is_empty() else RenderHealth.audit(data)
 	if not archive_audit.compatible and published:
-		push_warning("Published world failed validation; falling back to Morrow Coast: %s"%str(archive_audit.errors))
-		data=JSON.parse_string(FileAccess.get_file_as_string(WorldPublication.MORROW))
+		push_warning("Published world failed validation; falling back to Testing Map: %s"%str(archive_audit.errors))
+		loaded_archive_path=WorldPublication.DEFAULT_ARCHIVE
+		loaded_archive_sha=FileAccess.get_sha256(loaded_archive_path)
+		data=JSON.parse_string(FileAccess.get_file_as_string(loaded_archive_path))
 		prepared_geometry={}
 		archive_audit=RenderHealth.audit(data)
 	if not archive_audit.compatible:
@@ -199,18 +207,14 @@ func _initialize_archive(parsed: Variant, testing: bool, published: bool, prepar
 			break
 	chunk_m = float(data.chunk_size)
 	_rebuild_jump_index()
-	# Derive a continuous promenade from the original smoothed coastline.
-	# Beach polygons extend 65m inland; the deck sits 35m inland, never
-	# over open water. No rebake of the multi-megabyte world data required.
-	for terrain in data.terrain:
-		if terrain.kind != "ocean":
-			continue
-		var shore: Array = terrain.points
-		for i in range(maxi(0, shore.size() - 2)):
-			var p := Vector2(float(shore[i][0]), float(shore[i][1]))
-			if p.y >= 2100.0 and p.y <= 3700.0:
-				boardwalk_path.append(p + Vector2(-35.0, 0.0))
-		break
+	# Boardwalks are map-owned geometry, never inferred from a particular
+	# retired coastline or absolute world coordinate. Keep the shared
+	# streamed drawing and surface helpers for an explicitly supplied path.
+	boardwalk_path.clear()
+	for raw in data.get("boardwalk_path",[]):
+		if not raw is Array or raw.size()!=2:continue
+		var point:=Vector2(float(raw[0]),float(raw[1]))
+		if point.is_finite():boardwalk_path.append(point)
 	# The boardwalk is long, but touches only a handful of 192-metre cells.
 	# Index its segment AABBs once instead of intersecting the full
 	# shoreline against every inland chunk when driving through the city.
@@ -323,7 +327,9 @@ func _initialize_archive(parsed: Variant, testing: bool, published: bool, prepar
 				_junction_grid[key].append(i)
 	authored_height_texture=AuthoredHeight.texture(data.get("terrainHeight",{}))
 	# Optional art metadata runs only after the core spatial indices are ready.
-	DowntownPilot.apply(data.props)
+	var pilot_center: Variant=data.get("downtown_pilot_center",[])
+	if pilot_center is Array and pilot_center.size()==2:
+		DowntownPilot.apply(data.props,Vector2(float(pilot_center[0]),float(pilot_center[1])))
 	rain_intensity = clampf(float(data.get("rain_intensity",0.0)),0.0,1.0)
 	tire_marks = TireMarks.new()
 	# Above asphalt and lane paint, below roadside props and player cars.
@@ -589,7 +595,7 @@ func _build_chunk(index: Vector2i) -> void:
 	instance.setup(self,index,data.chunks[key])
 	if not instance.setup_complete:
 		failed_chunks[index]=instance.setup_error
-		push_error("Morrow Coast chunk %s failed: %s"%[key,instance.setup_error])
+		push_error("World chunk %s failed: %s"%[key,instance.setup_error])
 		instance.free()
 		return
 	add_child(instance)
@@ -1224,7 +1230,7 @@ func curb_height_at(position_px: Vector2) -> float:
 func location_at(position_px: Vector2) -> Dictionary:
 	var p := position_px/PPM
 	var best := INF
-	var result := {"name":str(data.get("name","MORROW COAST")).to_upper(),
+	var result := {"name":str(data.get("name","STREETBOUND")).to_upper(),
 		"subtitle":"Custom Test Drive" if bool(data.get("editor_custom_test_drive",false)) else "Published Game World" if bool(data.get("editor_published_world",false)) else "The long way home"}
 	for district in data.districts:
 		var score := p.distance_to(Vector2(float(district.p[0]),float(district.p[1])))/float(district.radius)

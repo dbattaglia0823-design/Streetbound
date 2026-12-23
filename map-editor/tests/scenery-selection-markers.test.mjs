@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
 import {createWorld,createEntity,updateEntity,normalizeWorld,serializeWorld} from '../world-model.js';
 import {pickEditableScenery,pointInRotatedFootprint} from '../world-selection.js';
-import {buildRuntimePreview,pickRuntimeProp} from '../morrow-runtime-preview.js';
+import {buildRuntimePreview,pickRuntimeProp} from '../runtime-preview.js';
 import {repairRoadsideObjects,placeSiteMarker} from '../world-road-placement.js';
 import {auditWorld} from '../world-audit.js';
 

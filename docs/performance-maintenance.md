@@ -22,18 +22,16 @@ Godot 4.6.3 on Windows, RTX 4080, 120 Hz physics, default quality, uncapped rend
 
 | World and workload | FPS | p95 frame time (ms) | 1% low FPS | Mean draw calls |
 | --- | ---: | ---: | ---: | ---: |
-| Morrow Coast, stationary | 74 → 186 | 16.61 → 6.25 | 40 → 54 | 4,430 → 928 |
-| Morrow Coast, wet throttle | 63 → 146 | 19.29 → 7.99 | 28 → 46 | 3,569 → 611 |
 | Testing Map, stationary | 255 → 368 | 7.67 → 3.23 | 93 → 99 | 765 → 393 |
 | Testing Map, wet throttle | 123 → 191 | 12.68 → 6.56 | 44 → 46 | 1,547 → 703 |
 
-Wet runs ended about 210 m from spawn with 16 traffic cars on Morrow Coast and 142 m with four on the Testing Map. The Testing Map throttle path reaches a guardrail. This is a repeatable short workload with a collision. It cannot establish sustained racing, low-end hardware or online performance. Morrow's wet p95 still exceeds the 6.94 ms target.
+The Testing Map wet run ended about 142 m from spawn with four traffic cars. The Testing Map throttle path reaches a guardrail. This is a repeatable short workload with a collision. It cannot establish sustained racing, low-end hardware or online performance.
 
-The Windows checkout had CRLF conversions in both hashed files for published revision `8cc1cb9d88a1457b9b53`, triggering the Morrow fallback. Testing Map runs used exact Git bytes in isolated copies. Keep archive verification enabled and check the reported world before interpreting a result.
+The Windows checkout had CRLF conversions in both hashed files for published revision `8cc1cb9d88a1457b9b53`, triggering publication checksum fallback. Testing Map runs used exact Git bytes in isolated copies. Keep archive verification enabled and check the reported world before interpreting a result.
 
 ## Existing budgets and safeguards
 
-- Morrow Coast streams at most one new gameplay chunk per render frame
+- The streamed world streams at most one new gameplay chunk per render frame
   (`scripts/world/morrow_coast.gd`); map mirrors stream a few per frame.
   Do not turn these into synchronous neighborhood-wide builds.
 - The driving minimap has its own 244x244 SubViewport. It stops GPU

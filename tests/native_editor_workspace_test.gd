@@ -60,8 +60,8 @@ func check_facade() -> void:
 
 func run() -> void:
 	check_facade()
-	var world_hash:=FileAccess.get_sha256("res://worlds/morrow-coast.world.json")
-	var source_hash:=FileAccess.get_sha256("res://map-editor/maps/morrow-coast.edits.world.json")
+	var world_hash:=FileAccess.get_sha256("res://worlds/published/world-8cc1cb9d88a1457b9b53.world.json")
+	var source_hash:=FileAccess.get_sha256("res://worlds/published/source-8cc1cb9d88a1457b9b53.world.json")
 	OS.set_environment("STREETBOUND_EDITOR_RECOVERY_PATH","res://.runtime/editor-workspace-recovery.json")
 	var scene: Node=load("res://scenes/world_editor.tscn").instantiate();root.add_child(scene)
 	for i in 6:await process_frame
@@ -275,12 +275,20 @@ func run() -> void:
 	var extent:=Vector2(scene.ground.data.size[0],scene.ground.data.size[1])*20.0
 	var a: Vector2=root.canvas_transform*Vector2.ZERO;var b: Vector2=root.canvas_transform*extent
 	check("fit_contains_entire_map_in_unobscured_canvas",e.canvas_rect.has_point(a) and e.canvas_rect.has_point(b),[a,b,e.canvas_rect])
-	check("map_remains_rendered_beyond_old_tile_limit",e.render_tiles.total_visible>64 and e.overview_sprite.visible and not e.render_tiles.visible)
+	check("fit_map_retains_real_overview",e.overview_sprite.visible)
+	# Stress the same LOD threshold independently of the smaller current
+	# map, using only a temporary synthetic extent and no extra map data.
+	var original_extent: Array=scene.ground.data.size
+	scene.ground.data.size=[6400,4800]
+	var detailed: bool=e.render_tiles.configure(Vector2(3200,2400)*20,Vector2(1440,900),.005)
+	check("oversized_extent_rejects_unbounded_detail_tiles",not detailed and e.render_tiles.total_visible>64 and not e.render_tiles.visible)
+	scene.ground.data.size=original_extent
+	e._fit_map()
 	await gpu_overview(e)
 	var renders: int=overview.refresh_count
 	for i in 4:e._update_view(true)
 	check("unchanged_overview_is_cached",overview.refresh_count==renders)
-	e._set_zoom(.15,e.canvas_rect.get_center())
+	e._set_zoom(.25,e.canvas_rect.get_center())
 	check("overview_covers_detail_build_transition",e.render_tiles.ready_to_show or e.overview_sprite.visible)
 	for i in 60:
 		await process_frame
@@ -301,8 +309,11 @@ func run() -> void:
 	for i in 4:e._update_view(true)
 	check("overview_stays_cached_after_detail_transition",overview.refresh_count==cached_renders)
 	check("warm_detail_tiles_are_bounded_and_hidden",e.render_tiles.warm_tiles.size()<=e.render_tiles.MAX_WARM_TILES and e.render_tiles.warm_tiles.values().all(func(tile):return not tile.visible and tile.collider_body==null))
+	# The current smaller map fits under MAX_TILES even at overview, so
+	# explicitly exercise the warm-cache retirement transition.
+	e.render_tiles._suspend_tiles()
 	var old_hits: int=e.render_tiles.cache_hits
-	e._set_zoom(.15,e.canvas_rect.get_center())
+	e._set_zoom(.25,e.canvas_rect.get_center())
 	for i in 70:
 		await process_frame
 		if e.render_tiles.ready_to_show:break
@@ -318,7 +329,7 @@ func run() -> void:
 	var scenery_nodes: Array=overview.full_world.get_children().filter(func(node: Node)->bool:return node.get_script()==preload("res://scripts/world/coast_scenery.gd"))
 	check("scenery_layer_applies_to_full_map_and_detail",not scenery_nodes.is_empty() and scenery_nodes.all(func(node: Node)->bool:return not node.visible) and not scene.ground.dealerships.visible)
 	e._set_layer(true,"scenery");e._set_layer(false,"roads")
-	check("hidden_roads_cannot_be_picked",e._pick_source_road(Vector2(3000,2800)*20).is_empty())
+	check("hidden_roads_cannot_be_picked",e._pick_source_road(Vector2(e.authoring.doc.roads[0].points[0].x,e.authoring.doc.roads[0].points[0].y)*20).is_empty())
 	e._set_layer(true,"roads");e._set_layer(true,"grid")
 	check("grid_layer_is_available",e.gizmos.layer_flags.grid)
 	e.source_id="road-0";e.source_anchor=1;e._refresh_authoring()
@@ -335,7 +346,7 @@ func run() -> void:
 	e.inspector_name.text="Workspace regression road";e._commit_inspector()
 	check("name_property_commits_to_source_draft",e.authoring.road_at_id("road-0").name=="Workspace regression road")
 	e._undo();e._discard_draft()
-	e.entity_search.text="Foundry";e._refresh_entity_list(true)
+	e.entity_search.text="Main Garage";e._refresh_entity_list(true)
 	check("object_search_filters_authored_entities",e.entity_list.item_count>0 and e.entity_list.item_count<e.authoring.doc.roads.size())
 	e._select_entity(0)
 	check("object_list_selects_and_centers_the_map",not e.source_id.is_empty() and e.editor_camera.position.distance_to(e._record_position(e._selected_record())*20)<.01)
@@ -378,7 +389,7 @@ func run() -> void:
 	e.open_editor()
 	check("reopening_editor_preserves_layer_selection",not game.ground.dealerships.visible and not e.overview_renderer.layer_flags.scenery)
 	e.close_editor()
-	check("real_map_and_source_files_are_unchanged",FileAccess.get_sha256("res://worlds/morrow-coast.world.json")==world_hash and FileAccess.get_sha256("res://map-editor/maps/morrow-coast.edits.world.json")==source_hash)
+	check("real_map_and_source_files_are_unchanged",FileAccess.get_sha256("res://worlds/published/world-8cc1cb9d88a1457b9b53.world.json")==world_hash and FileAccess.get_sha256("res://worlds/published/source-8cc1cb9d88a1457b9b53.world.json")==source_hash)
 	game.queue_free();await process_frame;await process_frame
 	print("NATIVE EDITOR WORKSPACE: ","PASS" if failures.is_empty() else "FAIL "+str(failures))
 	quit(0 if failures.is_empty() else 1)

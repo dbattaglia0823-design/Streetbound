@@ -214,7 +214,7 @@ func run() -> void:
 	check("each_car_retains_its_independent_upgrade_slots",
 		economy.installed_templates(Ownership.STARTER_ID).is_empty() and \
 		economy.installed_templates(second_car).size() == 1)
-	# Exercise actual UI and character config while parked at Laurel.
+	# Exercise actual UI and character config while parked at an authored garage.
 	var game: Node = load("res://scenes/main.tscn").instantiate()
 	root.add_child(game)
 	await physics_frame
@@ -228,12 +228,12 @@ func run() -> void:
 	quick.economy = economy
 	quick.vehicle = car
 	economy.changed.connect(quick.refresh)
-	var garage_prop: Dictionary = game.ground.player_garage_prop
-	var parking: Rect2 = GarageGeometry.parking_rect(
-		Vector2(float(garage_prop.size[0]),float(garage_prop.size[1])))
-	var p := parking.get_center().rotated(float(garage_prop.angle))
-	car.global_position = (Vector2(float(garage_prop.p[0]),
-		float(garage_prop.p[1]))+p)*PPM
+	var garage_marker: Dictionary={}
+	for marker in game.authored_map_markers.markers:
+		if str(marker.type)=="garage":garage_marker=marker;break
+	check("active_map_has_authored_garage_access",not garage_marker.is_empty())
+	if garage_marker.is_empty():quit(1);return
+	car.global_position=Vector2(float(garage_marker.x),float(garage_marker.y))*PPM
 	car.linear_velocity = Vector2.ZERO
 	car.velocity = Vector2.ZERO
 	garage.open_menu()

@@ -208,88 +208,63 @@ func _run() -> void:
 	rival.remove_from_group("race_participant")
 	rival.queue_free()
 	steering_driver.stop()
-	# Integrate with the real Morrow world, not just a synthetic planner.
-	var main: Node = load("res://scenes/main.tscn").instantiate()
+	# Actual authored race integration: same real traffic, vehicle
+	# collision masks and predictive passing planner. The retired fixed
+	# street race and its geography no longer register on active worlds.
+	var main: Node=load("res://scenes/main.tscn").instantiate()
 	root.add_child(main)
 	await physics_frame
-	var street: Node = main.street_race
-	var civilian: Node = main.ground.get_node("AmbientTraffic")
-	var player: VehicleController2D = main.vehicle
+	var race: Node=main.extra_races[0] if not main.extra_races.is_empty() else null
+	var civilian: Node=main.ground.get_node("AmbientTraffic")
+	var player: VehicleController2D=main.vehicle
+	check("real_authored_race_available",race!=null and race.available)
+	if race==null:quit(1);return
 	player.set_physics_process(false)
-	street.set_physics_process(false)
-	var police: Node = main.police_pursuit
-	police.set_physics_process(false)
+	race.set_physics_process(false)
 	main.vehicle_ownership.persist_enabled=false
 	main.vehicle_damage_service.persist_enabled=false
 	main.vehicle_damage_service.set_physics_process(false)
 	main.vehicle_damage_service.repair_full()
 	main.vehicle_damage_service.fuel.refill()
 	main.vehicle_damage_service._apply_drive_condition()
-	civilian.enabled = false
+	race.definition=race.definition.duplicate(true)
+	race.definition.opponent_pool=[]
+	civilian.enabled=true
 	civilian.clear_traffic()
-	player.global_position = street.start_m * 20.0
-	player.rotation = street.heading.angle() + PI / 2.0
-	player.linear_velocity = Vector2.ZERO
-	player.velocity = Vector2.ZERO
-	check("street_race_staging_still_works",street.can_stage())
-	check("street_race_spawns_real_AI_and_activates_ambient_cars",
-		street.start_race() and civilian.enabled and
-		civilian.street_race_active and street.opponent != null and
-		street.opponent_driver != null)
-	check("traffic_never_replaced_by_noncollidable_ghosts",
-		street.opponent.collision_mask == 3 and
-		street.opponent.collision_layer == 1)
-	check("rival_is_equipped_with_same_car_as_player",
-		street.opponent.config != player.config and
-		is_equal_approx(street.opponent.config.mass_kg,player.config.mass_kg) and
-		is_equal_approx(street.opponent.config.engine_torque_nm,player.config.engine_torque_nm))
-	check("rival_has_predictive_traffic_planner",
-		street.opponent_driver.get("traffic_planner") != null and
-		street.opponent_driver.get("navigation") == street.navigation)
-	var spawn_ok := false
+	player.global_position=race.start_m*20.0
+	player.rotation=race.heading.angle()+PI/2.0
+	player.linear_velocity=Vector2.ZERO
+	player.velocity=Vector2.ZERO
+	check("authored_race_staging_still_works",race.can_stage())
+	check("authored_race_spawns_real_AI_and_keeps_ambient_traffic",race.start_race() and civilian.enabled and race.rivals.size()>0 and race.rival_drivers.size()>0)
+	if race.rivals.is_empty():quit(1);return
+	var opponent: VehicleController2D=race.rivals[0]
+	var driver: Node=race.rival_drivers[0]
+	opponent.set_physics_process(false)
+	driver.set_physics_process(false)
+	check("traffic_never_replaced_by_noncollidable_ghosts",opponent.collision_mask==3 and opponent.collision_layer==1)
+	check("rival_is_equipped_with_same_car_as_player",opponent.config!=player.config and is_equal_approx(opponent.config.mass_kg,player.config.mass_kg) and is_equal_approx(opponent.config.engine_torque_nm,player.config.engine_torque_nm))
+	check("rival_has_predictive_traffic_planner",driver.get("traffic_planner")!=null and driver.get("navigation")==race.navigation)
+	# Spawn civilian traffic near the real city network rather than a track
+	# with traffic intentionally disabled.
+	var previous_position: Vector2=player.global_position
+	player.global_position=Vector2(300,580)*20
+	main.ground.stream_at(player.global_position)
+	var spawn_ok:=false
 	for i in 10:
-		if civilian._spawn_one():
-			spawn_ok = true
-	check("civilian_traffic_remains_real_while_street_race_active",
-		spawn_ok and civilian.agents.size() > 0 and
-		(civilian.agents[0].node as Node).is_in_group("traffic_vehicle"))
-	street._physics_process(3.2)
-	check("AI_competes_after_countdown_not_during_staging",
-		street.state == "running" and
-		bool(street.opponent_driver.get("active")))
-	street._abort("TEST RACE END")
-	check("race_stop_restores_original_traffic_toggle",
-		not civilian.street_race_active and not civilian.enabled)
-	check("race_stop_disables_AI_and_frees_player_group",
-		not bool(street.opponent_driver.get("active")) and
-		not player.is_in_group("race_participant"))
-	# An AI race opponent can also become physically immobilized. Preserve
-	# actual DNF timing and never delete that opponent while a human sees it.
-	street._clear_opponent()
-	street.state = "idle"
-	player.global_position = street.start_m * PPM
-	player.rotation = street.heading.angle() + PI / 2.0
-	player.linear_velocity = Vector2.ZERO
-	player.velocity = Vector2.ZERO
-	# Aborting a criminal race does not erase heat. Keep the lock enforced
-	# and simulate a confirmed escape before testing an independent race.
-	check("active_pursuit_blocks_new_street_race",police.wanted_level>0 and not street.can_stage())
-	police._escape()
-	civilian.clear_traffic()
-	check("new_race_can_start_after_completed_cleanup",street.start_race())
-	street._physics_process(3.2)
-	if is_instance_valid(street.opponent):
-		street.opponent.set_physics_process(false)
-		street.opponent.global_position = player.global_position + Vector2.RIGHT * PPM * 280.0
-		street._update_opponent(0.016)
-		street._update_opponent(19.0)
-		check("unseen_stuck_street_rival_is_released_as_DNF",
-			street.opponent_dnf and street.opponent == null and
-			street.opponent_driver == null)
-	else:
-		check("unseen_stuck_street_rival_is_released_as_DNF",false)
-	street._abort("RIVAL STUCK TEST COMPLETE")
-	if police.wanted_level>0:police._escape()
+		if civilian._spawn_one():spawn_ok=true
+	check("civilian_traffic_remains_real_with_authored_rivals",spawn_ok and civilian.agents.size()>0 and (civilian.agents[0].node as Node).is_in_group("traffic_vehicle"))
+	player.global_position=previous_position
+	race._physics_process(3.2)
+	check("AI_competes_after_countdown_not_during_staging",race.state=="running" and bool(driver.get("active")))
+	check("quitting_authored_race_releases_rival_and_player_group",race.quit_race() and not bool(driver.get("active")) and not player.is_in_group("race_participant") and race.rivals.is_empty())
+	check("quitting_authored_race_keeps_user_traffic_setting",civilian.enabled)
+	player.global_position=race.start_m*20
+	player.rotation=race.heading.angle()+PI/2.0
+	player.linear_velocity=Vector2.ZERO
+	player.velocity=Vector2.ZERO
+	check("new_authored_race_can_start_after_cleanup",race.start_race())
+	race.quit_race()
 	print("RACING TRAFFIC OVERTAKING: ",
 		"PASS" if failures.is_empty() else "FAIL " + str(failures))
 	quit(0 if failures.is_empty() else 1)

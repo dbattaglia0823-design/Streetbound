@@ -4,7 +4,7 @@ import {readFile} from 'node:fs/promises';
 import {createWorld,createEntity,normalizeWorld,serializeWorld} from '../world-model.js';
 import {applyEnvironmentPreset,ENVIRONMENT_PRESETS} from '../world-environment-presets.js';
 import {auditWorld} from '../world-audit.js';
-import {convertMorrowWorld} from '../morrow-coast-bridge.js';
+import {convertStreamedWorld} from '../streamed-world-bridge.js';
 
 const point=(x,y)=>({x,y});
 function roadsOnly(){
@@ -112,7 +112,7 @@ test('map health flags obviously wrong building size and isolated driving access
   const report=auditWorld(doc);
   assert.ok(report.issues.some(i=>i.code==='building_scale_outlier'));
 });
-test('Morrow preview roundtrips authored scenery without importing generated props',()=>{
+test('Streamed preview roundtrips authored scenery without importing generated props',()=>{
   const raw={format:'streetbound.streamed-world',version:1,
     size:[6400,4800],spawn:{position:[500,500],rotation:0},
     roads:[{name:'Main',kind:'local',surface:'ASPHALT',width:12,lanes:2,
@@ -120,7 +120,7 @@ test('Morrow preview roundtrips authored scenery without importing generated pro
     props:[{kind:'lot',p:[750,640],angle:0,size:[38,28],authoring_id:'prop-48',
       editor_type:'parking',editor_name:'Service lot',editor_scale:1},
       {kind:'tree',p:[220,300],size:[7,7]}]};
-  const {doc}=convertMorrowWorld(raw);
+  const {doc}=convertStreamedWorld(raw);
   assert.equal(doc.props.length,1);
   assert.equal(doc.props[0].type,'parking');
   assert.equal(doc.props[0].id,'prop-48');

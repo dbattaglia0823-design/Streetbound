@@ -31,13 +31,30 @@ func run() -> void:
 	var car: VehicleController2D = main.vehicle
 	car.set_physics_process(false)
 	var world: MorrowCoast = main.ground
-	var garage: Node2D = main.player_garage
-	var selector: CanvasLayer = main.get_node("VehicleSelector")
-	check("existing_laurel_garage_is_found",
-		garage != null and bool(garage.available) and not world.player_garage_prop.is_empty())
-	if garage == null or world.player_garage_prop.is_empty():
-		quit(1)
-		return
+	# Current player garages are authored marker services. Add a standalone
+	# drive-in fixture on a vacant cell to retain the shared physical
+	# bay/three-wall geometry and stationary-car collision regression.
+	world.set_process(false)
+	for chunk in world.chunks.values():chunk.free()
+	world.chunks.clear();world.pending.clear();world.current_cell=Vector2i(-999,-999)
+	world.data=world.data.duplicate(true)
+	var fixture: Dictionary={"kind":"garage","drive_in":true,"p":[1100.0,1100.0],"size":[40.0,30.0],"angle":0.0,"radius":25.0,"seed":22091,"color":"657984","solid":true,"poi":"Physical Garage Fixture"}
+	var prop_index: int=world.data.props.size()
+	world.data.props.append(fixture)
+	var cell:=Vector2i((Geometry.position_of(fixture)/world.chunk_m).floor())
+	var key: String="%d,%d"%[cell.x,cell.y]
+	if not world.data.chunks.has(key):
+		world.data.chunks[key]={"segments":[],"props":[],"walls":[],"terrain":[],"junctions":[],"relief":[],"rails":[],"bridges":[]}
+	world.data.chunks[key].props.append(prop_index)
+	world.player_garage_prop=fixture
+	world.data.pois.append({"name":"Physical Garage Fixture","category":"GARAGE","position":fixture.p})
+	world.stream_at(Geometry.position_of(fixture)*PPM)
+	while not world.pending.is_empty():world._build_chunk(world.pending.pop_front())
+	var garage: Node2D=preload("res://scripts/world/player_garage.gd").new()
+	garage.world=world;garage.player=car;world.add_child(garage)
+	var selector: CanvasLayer=main.get_node("VehicleSelector")
+	selector.marker_source=null;selector.remote_garage_allowed=false;selector.garage=garage
+	check("explicit_physical_garage_fixture_found",garage.available and Geometry.is_player_garage(fixture))
 	var prop: Dictionary = world.player_garage_prop
 	var size: Vector2 = Geometry.size_of(prop)
 	var bay: Rect2 = Geometry.bay_rect(size)
@@ -45,9 +62,7 @@ func run() -> void:
 	check("doorway_is_wide_enough_for_cars",
 		bay.size.y >= 12.0 and parking.size.y >= 9.0, bay)
 	check("roof_keeps_three_wall_sections", Geometry.wall_rects(size).size() == 3)
-	check("map_marks_laurel_as_start_garage",
-		str(world.data.pois[0].name) == Geometry.POI_NAME and \
-		str(world.data.pois[0].category).contains("GARAGE"))
+	check("map_marks_explicit_garage_fixture",world.data.pois.any(func(p):return str(p.name)=="Physical Garage Fixture" and str(p.category)=="GARAGE"))
 	check("garage_has_paved_interior",
 		str(world.surface_at(local_to_world(prop, parking.get_center())).name) == "ASPHALT")
 	check("garage_is_not_open_from_start",
@@ -192,5 +207,5 @@ func run() -> void:
 			file.store_string(previous_save)
 	else:
 		DirAccess.remove_absolute(ProjectSettings.globalize_path(save_path))
-	print("LAUREL DRIVE-IN GARAGE: ", "PASS" if failures.is_empty() else "FAIL")
+	print("DRIVE-IN GARAGE: ", "PASS" if failures.is_empty() else "FAIL")
 	quit(0 if failures.is_empty() else 1)

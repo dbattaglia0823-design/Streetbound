@@ -37,7 +37,7 @@ func _run() -> void:
 		quit(1)
 		return
 	var session := EditSession.new()
-	check(session.load_source(),"Native editor loads the existing Morrow source")
+	check(session.load_source(),"Native editor loads the existing active source")
 	var original: Dictionary = session.road_at_id("road-0").duplicate(true)
 	if not original.is_empty():
 		var settings := {"elevation":{"start_layer":1,"end_layer":1}}
@@ -66,7 +66,7 @@ func _run() -> void:
 	world.fixture = fixture
 	world.editor_render_only = true
 	root.add_child(world)
-	check(world.initialization_complete and world.has_road_elevation,"Fixture loads through Morrow Coast")
+	check(world.initialization_complete and world.has_road_elevation,"Fixture loads through Testing Map")
 	if not world.initialization_complete:
 		quit(1)
 		return

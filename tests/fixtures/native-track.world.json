@@ -1,0 +1,229 @@
+{
+  "format": "gdt.racing-world",
+  "version": 2,
+  "customMap": true,
+  "name": "Track library fixture",
+  "world": {
+    "width": 820,
+    "height": 700,
+    "base": "grass",
+    "seed": 1234
+  },
+  "roads": [
+    {
+      "id": "road-0",
+      "name": "Test section 1",
+      "roadClass": "track",
+      "surface": "asphalt",
+      "width": 12,
+      "lanes": 2,
+      "shoulder": 2,
+      "smooth": false,
+      "markings": true,
+      "points": [
+        {
+          "x": 200,
+          "y": 180
+        },
+        {
+          "x": 600,
+          "y": 180
+        }
+      ]
+    },
+    {
+      "id": "road-1",
+      "name": "Test section 2",
+      "roadClass": "track",
+      "surface": "asphalt",
+      "width": 12,
+      "lanes": 2,
+      "shoulder": 2,
+      "smooth": false,
+      "markings": true,
+      "points": [
+        {
+          "x": 600,
+          "y": 180
+        },
+        {
+          "x": 600,
+          "y": 520
+        }
+      ]
+    },
+    {
+      "id": "road-2",
+      "name": "Test section 3",
+      "roadClass": "track",
+      "surface": "asphalt",
+      "width": 12,
+      "lanes": 2,
+      "shoulder": 2,
+      "smooth": false,
+      "markings": true,
+      "points": [
+        {
+          "x": 600,
+          "y": 520
+        },
+        {
+          "x": 200,
+          "y": 520
+        }
+      ]
+    },
+    {
+      "id": "road-3",
+      "name": "Test section 4",
+      "roadClass": "track",
+      "surface": "asphalt",
+      "width": 12,
+      "lanes": 2,
+      "shoulder": 2,
+      "smooth": false,
+      "markings": true,
+      "points": [
+        {
+          "x": 200,
+          "y": 520
+        },
+        {
+          "x": 200,
+          "y": 180
+        }
+      ]
+    }
+  ],
+  "regions": [
+    {
+      "id": "region-0",
+      "name": "Skid pad",
+      "biome": "city",
+      "points": [
+        {
+          "x": 300,
+          "y": 275
+        },
+        {
+          "x": 500,
+          "y": 275
+        },
+        {
+          "x": 500,
+          "y": 425
+        },
+        {
+          "x": 300,
+          "y": 425
+        }
+      ],
+      "elevation": 0
+    }
+  ],
+  "props": [
+    {
+      "id": "prop-0",
+      "name": "Fixture rail",
+      "type": "guardrail",
+      "x": 380,
+      "y": 165,
+      "rotation": 0,
+      "scale": 1,
+      "guardrailWidth": 0.65,
+      "guardrailPoints": [
+        [
+          -180,
+          0
+        ],
+        [
+          180,
+          0
+        ]
+      ]
+    }
+  ],
+  "markers": [
+    {
+      "id": "marker-0",
+      "name": "Fixture Spawn",
+      "type": "player_spawn",
+      "x": 240,
+      "y": 180,
+      "rotation": 90,
+      "properties": {}
+    }
+  ],
+  "assets": [],
+  "races": [
+    {
+      "category": "circuit",
+      "checkpoint_radius": 16.0,
+      "difficulty": "amateur",
+      "enemy_starts": [
+        {
+          "x": 210,
+          "y": 185,
+          "rotation": 90
+        }
+      ],
+      "entry_fee": 0.0,
+      "escape_time_limit": 90.0,
+      "first_win_reward_car_xp": 300.0,
+      "first_win_reward_cash": 5000.0,
+      "first_win_reward_player_xp": 300.0,
+      "formation": "side_by_side",
+      "id": "race-library-test",
+      "laps": 2,
+      "mode": "circuit",
+      "multiplayer_reward_car_xp": 700.0,
+      "multiplayer_reward_cash": 2250.0,
+      "multiplayer_reward_custom": false,
+      "multiplayer_reward_part_chance": 100.0,
+      "multiplayer_reward_player_xp": 975.0,
+      "name": "Closed fixture loop",
+      "opponent_pool": [],
+      "player_start": {
+        "x": 200,
+        "y": 180,
+        "rotation": 90
+      },
+      "points": [
+        {
+          "x": 200,
+          "y": 180
+        },
+        {
+          "x": 600,
+          "y": 180
+        },
+        {
+          "x": 600,
+          "y": 520
+        },
+        {
+          "x": 200,
+          "y": 520
+        },
+        {
+          "x": 200,
+          "y": 180
+        }
+      ],
+      "prerequisite_races": [],
+      "race_heat": 0.0,
+      "race_kind": "circuit",
+      "repeatable": false,
+      "required_car_level": 1.0,
+      "required_player_level": 1.0,
+      "required_underground_rep": 0.0,
+      "required_vehicle_ids": [],
+      "reward_car_xp": 300.0,
+      "reward_cash": 5000.0,
+      "reward_player_xp": 300.0,
+      "start_radius": 16.0,
+      "time_limit": 0.0,
+      "underground_rep_reward": 0.0
+    }
+  ]
+}
