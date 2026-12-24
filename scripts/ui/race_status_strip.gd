@@ -74,6 +74,7 @@ func _ready() -> void:
 	start_panel.set_script(StartCard)
 	add_child(start_panel)
 	start_panel.connect("hide_requested", Callable(self, "dismiss"))
+	start_panel.minimum_size_changed.connect(func():_layout.call_deferred())
 	get_viewport().size_changed.connect(_layout)
 	_layout()
 	_refresh_visibility()

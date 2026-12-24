@@ -47,6 +47,9 @@ var requirements_label: Label
 var status_label: Label
 var feedback_label: Label
 var accept_button: Button
+var dynamic_bonus_button: Button
+var dynamic_notice_label: Label
+var _displayed_dynamic_id:=""
 var risk_selector: OptionButton
 var selected_risk := "standard"
 var crew_toggle: CheckButton
@@ -227,6 +230,14 @@ func _build_frame() -> void:
 		Vector2(424, 636), Vector2(666, 30), true)
 	accept_button = _button(frame, "ACCEPT CONTRACT", Vector2(28, 640),
 		Vector2(374, 40), _accept_selected)
+	dynamic_bonus_button=_button(frame,"JOIN BONUS EVENT",Vector2(215,640),Vector2(187,40),_accept_selected.bind(true))
+	dynamic_bonus_button.name="AcceptDynamicContract"
+	RacingStyle.button(dynamic_bonus_button,true,13)
+	dynamic_bonus_button.hide()
+	dynamic_notice_label=_text(frame,"",12,Color("#ffad54"),Vector2(424,633),Vector2(666,50),true)
+	dynamic_notice_label.name="DynamicContractNotice"
+	dynamic_notice_label.mouse_filter=Control.MOUSE_FILTER_IGNORE
+	dynamic_notice_label.hide()
 
 func _resize() -> void:
 	if not is_instance_valid(frame):
@@ -296,8 +307,12 @@ func open_contact(contact: Dictionary) -> bool:
 	return true
 
 func _job_row_text(offer: Dictionary) -> String:
-	return "%s\n%s  /  %s  /  %s" % [str(offer.get("title","Untitled")).to_upper(),
+	var title:=str(offer.get("title","Untitled")).to_upper()
+	if is_instance_valid(contracts) and contracts.has_method("dynamic_offer") and not (contracts.call("dynamic_offer",active_contact,offer) as Dictionary).is_empty():
+		title="! LIVE • "+title
+	return "%s\n%s  /  %s  /  %s" % [title,
 		str(offer.get("kind","courier")).to_upper(),str(offer.get("difficulty","rookie")).to_upper(),_offer_state(offer)]
+
 
 func _process(_dt: float) -> void:
 	if not is_open or not is_instance_valid(contracts) or not contracts.has_method("robbery_availability"):
@@ -313,6 +328,7 @@ func _process(_dt: float) -> void:
 		var previous_feedback := feedback_label.text
 		_select_job(selected_index)
 		feedback_label.text = previous_feedback
+		dynamic_notice_label.visible=not _displayed_dynamic_id.is_empty() and previous_feedback.is_empty()
 
 func _rebuild_jobs() -> void:
 	for child in job_list.get_children():
@@ -355,6 +371,10 @@ func _select_job(index: int) -> void:
 	selected_index = index
 	risk_selector.visible = false
 	crew_toggle.visible = false
+	_displayed_dynamic_id=""
+	dynamic_bonus_button.hide()
+	dynamic_notice_label.hide()
+	accept_button.size.x=374
 	risk_selector.select(Rules.ROBBERY_RISKS.find(selected_risk))
 	for i in job_buttons.size():
 		_style_button(job_buttons[i], i == selected_index)
@@ -443,8 +463,22 @@ func _select_job(index: int) -> void:
 	accept_button.disabled = not ViewData.can_accept(count, repeatable, lock)
 	accept_button.text = "ACCEPT CONTRACT" if not accept_button.disabled else 		("COMPLETED" if count > 0 and not repeatable else "CONTRACT LOCKED")
 	feedback_label.text = ""
+	if not accept_button.disabled and is_instance_valid(contracts) and contracts.has_method("dynamic_offer") and contracts.has_method("dynamic_offer_notice"):
+		var live:Dictionary=contracts.call("dynamic_offer",active_contact,offer)
+		var notice:=str(contracts.call("dynamic_offer_notice",active_contact,offer))
+		_displayed_dynamic_id=str(live.get("id",""))
+		if not _displayed_dynamic_id.is_empty() and not notice.is_empty():
+			accept_button.size.x=178
+			accept_button.text="STANDARD"
+			payout_label.text+="  BASE"
+			dynamic_bonus_button.show()
+			dynamic_bonus_button.disabled=false
+			dynamic_bonus_button.tooltip_text=notice
+			dynamic_notice_label.text=notice+" • Standard contract remains available."
+			dynamic_notice_label.show()
+		else:_displayed_dynamic_id=""
 
-func _accept_selected() -> void:
+func _accept_selected(bonus:bool=false) -> void:
 	if not is_open or selected_index < 0 or selected_index >= offers.size():
 		return
 	var offer: Dictionary = offers[selected_index]
@@ -456,7 +490,13 @@ func _accept_selected() -> void:
 		_select_job(selected_index)
 		return
 	var response: Dictionary
-	if Rules.robbery_profile(offer).is_empty():
+	if bonus:
+		# Capture the last displayed offer token. Never silently fall back
+		# to a normal contract if the bonus expires before the host accepts.
+		if _displayed_dynamic_id.is_empty():return
+		var with_crew:=use_hired_crew and economy.has_method("crew_for_offer") and not (economy.call("crew_for_offer",offer) as Array).is_empty()
+		response=contracts.call("try_start_offer",active_contact,offer,selected_risk,with_crew,_displayed_dynamic_id)
+	elif Rules.robbery_profile(offer).is_empty():
 		response = contracts.call("try_start_offer", active_contact, offer)
 	else:
 		if use_hired_crew and economy.has_method("crew_for_offer") and not (economy.call("crew_for_offer",offer) as Array).is_empty():
@@ -471,6 +511,7 @@ func _accept_selected() -> void:
 		_rebuild_jobs()
 		_select_job(selected_index)
 		feedback_label.text = str(response.get("message", "Unable to start contract."))
+		dynamic_notice_label.hide()
 
 func close_screen() -> void:
 	if not is_open:

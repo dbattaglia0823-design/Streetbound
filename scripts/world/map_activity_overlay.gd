@@ -1,6 +1,8 @@
 extends Node2D
 ## Live race starts and user waypoint route, above the cached map artwork.
 const GPS_COLOR=Color("ffc866")
+const DynamicView=preload("res://scripts/ui/dynamic_event_view.gd")
+var dynamic_event:Dictionary={}
 var map_view: Control
 var waypoints: Node
 var races: Array[Node2D]=[]
@@ -42,12 +44,15 @@ func atlas_entry_at(local_point: Vector2) -> Dictionary:
 	var best: Dictionary={}
 	var distance:=18.0
 	for entry in atlas_entries:
+		if entry.has("dynamic_event_id") and mapped(entry.point).distance_to(local_point)<18.0:
+			return entry
 		var gap:=mapped(entry.point).distance_to(local_point)
 		if gap<distance:distance=gap;best=entry
 	return best
 
 func _draw_atlas(clip: Rect2,density: float) -> void:
 	for entry in atlas_entries:
+		if entry.has("dynamic_event_id"):continue
 		var point:=mapped(entry.point)
 		if not clip.has_point(point):continue
 		var color: Color={"Races":Color("#4edee4"),"Contracts":Color("#dbaa59"),"Garages":Color("#79c4a2"),"Services":Color("#b29ce6"),"Travel":Color("#8eb7ee"),"Places":Color("#c9d7b4")}.get(entry.category,Color.WHITE)
@@ -58,9 +63,32 @@ func _draw_atlas(clip: Rect2,density: float) -> void:
 		draw_circle(point,9.0*density,color)
 		draw_string(ThemeDB.fallback_font,point+Vector2(-4,4)*density,code,HORIZONTAL_ALIGNMENT_LEFT,-1,roundi(12*density),Color("#172528"))
 		# Keep overview uncluttered; labels become visible on zoom.
-		if map_view.pixels_per_m>map_view.fit_scale*2.5:
+		if map_view.pixels_per_m>map_view.fit_scale*2.5 and (dynamic_event.is_empty() or point.distance_to(mapped(dynamic_event.position_m))>18.0*density or not _dynamic_atlas_visible()):
 			draw_string_outline(ThemeDB.fallback_font,point+Vector2(12,3)*density,str(entry.title),HORIZONTAL_ALIGNMENT_LEFT,-1,roundi(11*density),3,Color("#172528"))
 			draw_string(ThemeDB.fallback_font,point+Vector2(12,3)*density,str(entry.title),HORIZONTAL_ALIGNMENT_LEFT,-1,roundi(11*density),color)
+
+func _dynamic_atlas_visible()->bool:
+	for entry in atlas_entries:
+		if entry.has("dynamic_event_id") and str(entry.dynamic_event_id)==str(dynamic_event.get("id","")):return true
+	return false
+
+func _draw_dynamic(clip:Rect2,density:float)->void:
+	if dynamic_event.is_empty():return
+	var at:=mapped(dynamic_event.position_m)
+	if not clip.has_point(at):return
+	var radius:float=(8.0 if map_view.miniature else 13.0)*density
+	var tint:=DynamicView.BONUS_COLOR if dynamic_event.state=="available" else Color("#d3a66c")
+	var diamond:=PackedVector2Array([at+Vector2(0,-radius),at+Vector2(radius,0),at+Vector2(0,radius),at+Vector2(-radius,0)])
+	draw_colored_polygon(diamond,tint)
+	var outline:=diamond.duplicate()
+	outline.append(diamond[0])
+	draw_polyline(outline,Color("#16191f"),2.0*density,true)
+	draw_string(ThemeDB.fallback_font,at+Vector2(-2,4)*density,"!",HORIZONTAL_ALIGNMENT_LEFT,-1,roundi(12*density),Color("#16191f"))
+	if not map_view.miniature and map_view.pixels_per_m>map_view.fit_scale*2.0:
+		var label:="LIVE • "+DynamicView.status(dynamic_event)
+		var font_size:=roundi(13*density)
+		draw_string_outline(ThemeDB.fallback_font,at+Vector2(16,17)*density,label,HORIZONTAL_ALIGNMENT_LEFT,-1,font_size,3,Color("#16191f"))
+		draw_string(ThemeDB.fallback_font,at+Vector2(16,17)*density,label,HORIZONTAL_ALIGNMENT_LEFT,-1,font_size,tint)
 
 func _draw() -> void:
 	if not is_instance_valid(waypoints):return
@@ -128,3 +156,6 @@ func _draw() -> void:
 		if clip.has_point(p):
 			draw_circle(p,10*density,Color("443522"));draw_circle(p,7*density,GPS_COLOR)
 			draw_arc(p,12*density,0,TAU,32,GPS_COLOR,2*density,true)
+	# The live diamond must stay legible above the ordinary GPS pin when
+	# pointing to exactly the same event entrance.
+	if not atlas_mode or _dynamic_atlas_visible():_draw_dynamic(clip,density)

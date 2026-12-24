@@ -10,6 +10,17 @@ const ContractRules=preload("res://scripts/world/driving_contract_rules.gd")
 const ObjectiveLayer=preload("res://scripts/world/objective_road_layer.gd")
 const EnemyMarkers=preload("res://scripts/world/map_enemy_overlay.gd")
 const RacingStyle=preload("res://scripts/ui/racing_menu_style.gd")
+const DynamicView=preload("res://scripts/ui/dynamic_event_view.gd")
+var dynamic_event:Dictionary={}
+var _dynamic_clock:=0.0
+var _dynamic_notice:PanelContainer
+var _dynamic_title:Label
+var _dynamic_bonus:Label
+var _dynamic_atlas_button:Button
+var _dynamic_selected_id:=""
+var _dynamic_hover_id:=""
+var _dynamic_waypoint_id:=""
+var _dynamic_waypoint_title:=""
 const CircularMask=preload("res://assets/ui/minimap_circle_mask.gdshader")
 const MINIMAP_LOGICAL_SIZE:=Vector2i(244,244)
 const MINIMAP_MIN_DENSITY:=2
@@ -247,7 +258,7 @@ func _ready() -> void:
 	sidebar.add_child(atlas_search)
 	atlas_search.text_changed.connect(func(_value: String):_filter_atlas())
 	atlas_category=OptionButton.new()
-	for category in ["All","Races","Contracts","Garages","Services","Travel","Places","Dealerships","Championships","In rotation"]:atlas_category.add_item(category)
+	for category in ["All","Races","Contracts","Garages","Services","Travel","Places","Dealerships","Championships","In rotation","Limited-time"]:atlas_category.add_item(category)
 	sidebar.add_child(atlas_category)
 	atlas_category.item_selected.connect(func(_index: int):_filter_atlas())
 	atlas_state=OptionButton.new()
@@ -299,7 +310,109 @@ func _ready() -> void:
 	set_minimap_shape(minimap_shape)
 	_update_scale()
 	_update_waypoint_label()
+	_build_dynamic_notice()
+	_poll_dynamic_event()
 	_refresh_atlas()
+
+func _build_dynamic_notice()->void:
+	if not is_instance_valid(driving_hud) or not is_instance_valid(driving_hud.get("status_host")):return
+	_dynamic_notice=PanelContainer.new()
+	_dynamic_notice.name="LimitedTimeEventNotice"
+	_dynamic_notice.mouse_filter=Control.MOUSE_FILTER_IGNORE
+	_dynamic_notice.size_flags_horizontal=Control.SIZE_SHRINK_BEGIN
+	_dynamic_notice.custom_minimum_size.x=300
+	var skin:=RacingStyle.surface(Color("#15191fe8"),DynamicView.BONUS_COLOR,4)
+	skin.border_width_left=3
+	skin.set_content_margin_all(7)
+	_dynamic_notice.add_theme_stylebox_override("panel",skin)
+	var body:=VBoxContainer.new()
+	body.mouse_filter=Control.MOUSE_FILTER_IGNORE
+	body.add_theme_constant_override("separation",2)
+	_dynamic_notice.add_child(body)
+	_dynamic_title=text(body,"",14,DynamicView.BONUS_COLOR)
+	_dynamic_title.mouse_filter=Control.MOUSE_FILTER_IGNORE
+	_dynamic_title.clip_text=true
+	_dynamic_title.text_overrun_behavior=TextServer.OVERRUN_TRIM_ELLIPSIS
+	_dynamic_bonus=text(body,"",13,RacingStyle.TEXT)
+	_dynamic_bonus.mouse_filter=Control.MOUSE_FILTER_IGNORE
+	_dynamic_bonus.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
+	_dynamic_bonus.custom_minimum_size.x=282
+	driving_hud.status_host.add_child(_dynamic_notice)
+	driving_hud.status_host.move_child(_dynamic_notice,mini(1,driving_hud.status_host.get_child_count()-1))
+	_dynamic_notice.hide()
+
+func _current_dynamic_snapshot()->Dictionary:
+	var world_id:=str(world.data.get("editor_world_id",""))
+	if world_id!=DynamicView.WORLD_ID:return {}
+	var director:=get_tree().get_first_node_in_group("dynamic_events")
+	if not is_instance_valid(director) or not director.has_method("snapshot"):return {}
+	return DynamicView.normalized(director.call("snapshot"),world_id,Vector2(world.data.size[0],world.data.size[1]))
+
+func _dynamic_signature(row:Dictionary)->Array:
+	return [row.get("id",""),row.get("state",""),row.get("name",""),row.get("position_m"),row.get("layer"),row.get("heat"),row.get("kind","")]
+
+func _poll_dynamic_event()->void:
+	var previous:=dynamic_event
+	dynamic_event=_current_dynamic_snapshot()
+	var changed:=_dynamic_signature(previous)!=_dynamic_signature(dynamic_event)
+	if changed and str(previous.get("id",""))!=str(dynamic_event.get("id","")):
+		# A bonus GPS pin expires only if it is still the selected live pin;
+		# unrelated personal waypoints and ordinary markers stay intact.
+		if not _dynamic_waypoint_id.is_empty() and waypoints.active and waypoints.destination_name==_dynamic_waypoint_title and waypoints.destination_m==previous.get("position_m"):
+			waypoints.clear_destination()
+		_dynamic_waypoint_id=""
+		_dynamic_waypoint_title=""
+		_dynamic_selected_id=""
+		_dynamic_hover_id=""
+		if is_instance_valid(atlas_detail) and atlas_detail.text.begins_with("LIMITED-TIME"):
+			atlas_detail.text="Bonus event expired. Ordinary events remain available."
+	for view in [mini_view,full_view]:
+		if is_instance_valid(view) and is_instance_valid(view.activity_overlay):
+			view.activity_overlay.dynamic_event=dynamic_event
+			if changed:view.activity_overlay.queue_redraw()
+	if changed and full.visible:_refresh_atlas()
+	_update_dynamic_notice()
+	_update_dynamic_atlas_text()
+
+func _update_dynamic_notice()->void:
+	if not is_instance_valid(_dynamic_notice):return
+	var navigation:=get_node_or_null("/root/MenuNavigation")
+	var blocked:=get_tree().paused or large or (is_instance_valid(navigation) and bool(navigation.blocks_driving()))
+	_dynamic_notice.visible=not dynamic_event.is_empty() and not blocked
+	if dynamic_event.is_empty():return
+	_dynamic_title.text="LIVE • %s • HEAT %d"%[DynamicView.status(dynamic_event),dynamic_event.heat]
+	_dynamic_bonus.text="%s: %s
++50%% cash / driver XP / car XP / rep
+Better parts • Open map to track"%[DynamicView.kind_text(dynamic_event),str(dynamic_event.name)]
+
+func _dynamic_atlas_row()->Dictionary:
+	if dynamic_event.is_empty():return {}
+	var row:=_atlas_row(DynamicView.title(dynamic_event),"Races" if dynamic_event.kind=="race" else "Contracts","available" if dynamic_event.state=="available" else "locked",dynamic_event.position_m,dynamic_event.layer,DynamicView.detail(dynamic_event))
+	row.dynamic_event_id=dynamic_event.id
+	return row
+
+func _update_dynamic_atlas_text()->void:
+	if dynamic_event.is_empty():return
+	if is_instance_valid(_dynamic_atlas_button):
+		_dynamic_atlas_button.text="[!] "+DynamicView.status(dynamic_event)+" • "+str(dynamic_event.name)
+		_dynamic_atlas_button.tooltip_text=DynamicView.detail(dynamic_event)
+	if _dynamic_selected_id==dynamic_event.id or _dynamic_hover_id==dynamic_event.id:
+		atlas_detail.text="LIMITED-TIME • "+DynamicView.detail(dynamic_event)
+
+func _select_dynamic_entry(entry:Dictionary)->void:
+	# Fresh authoritative snapshot at click, even between 2Hz UI updates.
+	var live:=_current_dynamic_snapshot()
+	if live.is_empty() or live.id!=entry.get("dynamic_event_id",""):
+		_poll_dynamic_event()
+		return
+	_dynamic_selected_id=live.id
+	_dynamic_waypoint_id=live.id
+	_dynamic_waypoint_title=DynamicView.title(live)
+	waypoints.set_destination(live.position_m,_dynamic_waypoint_title,live.layer)
+	full_view.focus_on(live.position_m,full_view.fit_scale*5)
+	atlas_detail.text="LIMITED-TIME • "+DynamicView.detail(live)
+	waypoint_label.tooltip_text=DynamicView.detail(live)
+	_hide_garage_popup()
 
 func _select_race(race: Node2D) -> void:
 	waypoints.set_destination(race.get("start_m"),str(race.get("race_title")))
@@ -311,12 +424,18 @@ func _map_destination(point_m: Vector2, local_point: Vector2) -> void:
 		if entry.is_empty():entry=full_view.activity_overlay.atlas_entry_at(local_point)
 		if not entry.is_empty():
 			if not str(entry.get("marker_id","")).is_empty() and str(entry.category)=="Garages":
+				_dynamic_selected_id=""
+				_dynamic_hover_id=""
+				_dynamic_waypoint_id=""
 				# Map icon click pins the card without changing pan or zoom.
 				waypoints.set_destination(entry.point,str(entry.title),int(entry.layer))
 				atlas_detail.text=str(entry.state).capitalize()+" · "+str(entry.detail)
 				_show_garage_popup(entry,true,true)
 			else:_select_atlas_entry(entry)
 		else:
+			_dynamic_selected_id=""
+			_dynamic_hover_id=""
+			_dynamic_waypoint_id=""
 			_hide_garage_popup()
 			waypoints.set_destination(point_m)
 		return
@@ -411,6 +530,8 @@ func _refresh_atlas() -> void:
 			if row.category==category and (row.point as Vector2).distance_to(point)<60.0:duplicate=true;break
 		if not duplicate:atlas_rows.append(_atlas_row(str(poi.name),category,"available",point,0,str(poi.category)))
 	atlas_rows.sort_custom(func(a: Dictionary,b: Dictionary)->bool:return str(a.title).naturalnocasecmp_to(str(b.title))<0)
+	var live_row:=_dynamic_atlas_row()
+	if not live_row.is_empty():atlas_rows.push_front(live_row)
 	var rotation:Array=atlas_rows.filter(func(row):return row.get("rotation",false) and row.state!="locked")
 	if not rotation.is_empty() and is_instance_valid(economy):
 		var turn:=int(economy.workshop.races)+int(economy.workshop.jobs)
@@ -459,8 +580,11 @@ func _filter_atlas() -> void:
 	var query:=atlas_search.text.strip_edges().to_lower()
 	var status: String=["","available","locked","completed"][atlas_state.selected]
 	var filtered: Array[Dictionary]=[]
+	_dynamic_atlas_button=null
 	for row in atlas_rows:
-		if category=="Dealerships":
+		if category=="Limited-time":
+			if not row.has("dynamic_event_id"):continue
+		elif category=="Dealerships":
 			if row.category!="Services" or "dealer" not in str(row.detail).to_lower():continue
 		elif category=="Championships":
 			if not row.get("series",false):continue
@@ -473,7 +597,7 @@ func _filter_atlas() -> void:
 		if not status.is_empty() and row.state!=status:continue
 		if not query.is_empty() and query not in (str(row.title)+" "+str(row.detail)).to_lower():continue
 		filtered.append(row)
-		var label: String={"Races":"R","Contracts":"C","Garages":"G","Services":"S","Travel":"T","Places":"P"}[row.category]
+		var label: String="!" if row.has("dynamic_event_id") else {"Races":"R","Contracts":"C","Garages":"G","Services":"S","Travel":"T","Places":"P"}[row.category]
 		var entry:=button(atlas_destinations,"[%s] %s"%[label,str(row.title)],_select_atlas_entry.bind(row))
 		entry.custom_minimum_size=Vector2(216,31)
 		entry.alignment=HORIZONTAL_ALIGNMENT_LEFT
@@ -481,6 +605,10 @@ func _filter_atlas() -> void:
 		entry.add_theme_font_size_override("font_size",12)
 		entry.add_theme_color_override("font_color",Color("#e0b875") if row.state=="locked" else Color("#9bd49d") if row.state=="completed" else Color("#e6e6cb"))
 		entry.tooltip_text=str(row.state).capitalize()+" | "+str(row.detail)
+		if row.has("dynamic_event_id"):
+			_dynamic_atlas_button=entry
+			entry.add_theme_color_override("font_color",DynamicView.BONUS_COLOR)
+	_update_dynamic_atlas_text()
 	full_view.activity_overlay.atlas_mode=true
 	full_view.activity_overlay.atlas_entries=filtered
 	full_view.activity_overlay.queue_redraw()
@@ -488,6 +616,12 @@ func _filter_atlas() -> void:
 		_hide_garage_popup()
 
 func _select_atlas_entry(entry: Dictionary) -> void:
+	if entry.has("dynamic_event_id"):
+		_select_dynamic_entry(entry)
+		return
+	_dynamic_selected_id=""
+	_dynamic_hover_id=""
+	_dynamic_waypoint_id=""
 	waypoints.set_destination(entry.point,str(entry.title),int(entry.layer))
 	full_view.focus_on(entry.point,full_view.fit_scale*5)
 	waypoint_label.tooltip_text=str(entry.detail)
@@ -562,6 +696,9 @@ func _atlas_map_input(event:InputEvent) -> void:
 			_hide_garage_popup()
 			return
 		var entry:=_garage_entry_at((event as InputEventMouseMotion).position)
+		var live_entry:Dictionary=full_view.activity_overlay.atlas_entry_at(event.position)
+		_dynamic_hover_id=str(live_entry.get("dynamic_event_id","")) if entry.is_empty() else ""
+		if not _dynamic_hover_id.is_empty():_update_dynamic_atlas_text()
 		if not entry.is_empty():
 			if not _garage_popup_pinned or str(entry.marker_id)!=garage_popup_identity:_show_garage_popup(entry,false,false)
 		elif garage_popup.visible and not Rect2(garage_popup.position,garage_popup.size).grow(4).has_point(event.position):
@@ -733,6 +870,12 @@ var _mini_last_limit:=-1
 func _process(_dt: float) -> void:
 	mini.visible=not large and not get_tree().paused
 	full.visible=large and not get_tree().paused
+	_dynamic_clock+=_dt
+	if _dynamic_clock>=.5:
+		_dynamic_clock=0.0
+		_poll_dynamic_event()
+	elif is_instance_valid(_dynamic_notice) and (large or get_tree().paused):
+		_dynamic_notice.hide()
 	if is_instance_valid(marker_source) and marker_source!=_connected_marker_source:
 		_connected_marker_source=marker_source
 		marker_source.owned_travel_completed.connect(_atlas_travel_completed)

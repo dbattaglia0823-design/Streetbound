@@ -19,6 +19,9 @@ var description_label: Label
 var hint_label: Label
 var route_preview: Control
 var close_button: Button
+var dynamic_notice:Label
+var standard_start_button:Button
+var _displayed_dynamic_id:=""
 
 func _ready() -> void:
 	name = "RaceStartSidePanel"
@@ -87,6 +90,11 @@ func _ready() -> void:
 	description_label.max_lines_visible = 2
 	description_label.custom_minimum_size.y = 36
 	description_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	dynamic_notice=_label(body,"",12,Color("#ffad54"))
+	dynamic_notice.name="DynamicRaceNotice"
+	dynamic_notice.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
+	dynamic_notice.max_lines_visible=3
+	dynamic_notice.hide()
 	start_button = Button.new()
 	start_button.name = "StartRaceButton"
 	start_button.text = "START RACE   [F / R3]"
@@ -95,6 +103,14 @@ func _ready() -> void:
 
 	start_button.pressed.connect(_on_start)
 	body.add_child(start_button)
+	standard_start_button=Button.new()
+	standard_start_button.name="StandardRaceStart"
+	standard_start_button.text="START STANDARD RACE"
+	standard_start_button.custom_minimum_size.y=32
+	RacingStyle.button(standard_start_button,false,13)
+	standard_start_button.pressed.connect(_on_start.bind(true))
+	body.add_child(standard_start_button)
+	standard_start_button.hide()
 	hint_label = _label(body, "F / R3 START   •   H HIDE", 10, Color("#9fb3c1"))
 	hint_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	hint_label.custom_minimum_size.y = 19
@@ -105,6 +121,7 @@ func _ready() -> void:
 func _load_visible_course() -> void:
 	if is_visible_in_tree() and is_instance_valid(host) and not _map_loaded:
 		_refresh_course(true)
+	if is_instance_valid(start_button):update_eligibility()
 
 func _style(background: Color, outline: Color) -> StyleBoxFlat:
 	var style := StyleBoxFlat.new()
@@ -192,11 +209,32 @@ func update_eligibility() -> void:
 	if can_start:
 		can_start = bool(host.call("can_stage"))
 	start_button.disabled = not can_start
+	_displayed_dynamic_id=""
+	dynamic_notice.hide()
+	standard_start_button.hide()
+	start_button.text="START LAP   [F / R3]" if bool(data.get("lap",false)) else "START RACE   [F / R3]"
+	if is_instance_valid(host) and host.has_method("dynamic_race_offer") and host.has_method("dynamic_race_notice") and host.has_method("set_dynamic_race_displayed"):
+		var row:Dictionary=host.call("dynamic_race_offer") if can_start and is_visible_in_tree() else {}
+		_displayed_dynamic_id=str(row.get("id",""))
+		host.call("set_dynamic_race_displayed",_displayed_dynamic_id)
+		if not _displayed_dynamic_id.is_empty():
+			dynamic_notice.text=str(host.call("dynamic_race_notice"))
+			dynamic_notice.show()
+			start_button.text="START LIVE EVENT  [F / R3]"
+			standard_start_button.show()
+			standard_start_button.disabled=false
+		elif host.has_method("dynamic_start_feedback"):
+			var feedback:=str(host.call("dynamic_start_feedback"))
+			if not feedback.is_empty() and is_visible_in_tree():
+				dynamic_notice.text=feedback
+				dynamic_notice.show()
 	hint_label.text = "F / R3 START   •   H HIDE" if can_start else "START ZONE  •  FACE ROUTE  •  15 MPH MAX"
 
-func _on_start() -> void:
+func _on_start(standard:bool=false) -> void:
 	if not is_instance_valid(host) or get_tree().paused:
 		return
 	if host.has_method("can_stage") and host.has_method("start_race"):
 		if bool(host.call("can_stage")):
-			host.call("start_race")
+			if host.has_method("set_dynamic_race_displayed"):
+				host.call("start_race","" if standard else _displayed_dynamic_id)
+			else:host.call("start_race")

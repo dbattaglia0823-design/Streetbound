@@ -215,6 +215,15 @@ jobs:
           grep -q 'COMPACT CAREER HUD: PASS' /tmp/career-hud.log
           ! grep -E 'SCRIPT ERROR:|ERROR: Failed to load script|Parse Error:|^FAIL ' /tmp/career-hud.log
           python3 tests/run_compact_career_hud_online.py "$engine"
+      - name: Verify limited-time event map, notice and explicit entry UI (4.6.3)
+        if: ${{ !cancelled() && steps.cold_import.outcome == 'success' }}
+        run: |
+          set -o pipefail
+          qa="$(mktemp -d)"
+          export XDG_DATA_HOME="$qa" STREETBOUND_QA_PROFILE="$qa"
+          timeout --signal=SIGINT --kill-after=5s 95s ./Godot_v4.6.3-stable_linux.x86_64 --headless --audio-driver Dummy --path . --script res://tests/dynamic_event_ui_test.gd 2>&1 | tee /tmp/dynamic-event-ui.log
+          grep -q 'DYNAMIC EVENT UI: PASS' /tmp/dynamic-event-ui.log
+          ! grep -E 'SCRIPT ERROR:|ERROR: Failed to load script|Parse Error:|^FAIL ' /tmp/dynamic-event-ui.log
       - name: Verify realistic wanted response, off-screen police spawns and last-seen searches (4.6.3)
         if: ${{ !cancelled() && steps.cold_import.outcome == 'success' }}
         run: |
