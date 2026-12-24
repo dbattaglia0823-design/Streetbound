@@ -26,15 +26,26 @@ func run() -> void:
 	check("all reviewed replacements explicit opt-in",art_valid)
 	var traffic_valid:=true
 	var traffic_shapes: Array=[]
+	var commercial:= {6:"res://assets/traffic-original/van.svg",8:"res://assets/traffic-original/pickup.svg",9:"res://assets/traffic-original/box_truck.svg"}
+	var transparent:=true
+	var original_commercial_aspects:={6:Vector2(256,512),8:Vector2(240,508),9:Vector2(228,504)}
 	for index in Traffic.model_count():
 		var original: String=Traffic.MODEL_PATHS[index]
 		var expected:=original
 		var key: String=Skyline.FLEET.get(original.trim_prefix("res://assets/"),"")
 		if preview and not key.is_empty():expected="res://assets/Skyline/"+key+".webp"
+		elif commercial.has(index):expected=commercial[index]
 		var art:=Traffic.appearance_for(index)
 		traffic_valid=traffic_valid and not art.is_empty() and art.texture.resource_path==expected
 		traffic_shapes.append([index,Traffic.civilian_display_size_px(index),art.source_aspect])
+		if commercial.has(index) and not preview:
+			var pixels:Image=art.texture.get_image()
+			transparent=transparent and pixels.get_pixel(0,0).a==0.0 and pixels.get_pixel(pixels.get_width()-1,pixels.get_height()-1).a==0.0 and art.source_aspect==original_commercial_aspects[index] and art.region.size==Vector2i(original_commercial_aspects[index])
+			var box:=pixels.get_used_rect()
+			transparent=transparent and box.size.x>=pixels.get_width()-5 and box.size.y>=pixels.get_height()-5
+			transparent=transparent and preload("res://scripts/world/coast_scenery.gd").parked_art_for(index).texture==art.texture
 	check("all ten real traffic models have their intended art",traffic_valid)
+	check("transparent commercial art shares original moving and parked footprint",transparent)
 	print("TRAFFIC FOOTPRINTS ",JSON.stringify(traffic_shapes))
 	var roster_valid:=true
 	for model in Catalog.all():

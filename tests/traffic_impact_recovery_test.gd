@@ -60,6 +60,8 @@ func run() -> void:
 			var expected_texture:String=expected_paths[i]
 			if preload("res://scripts/visual/skyline_assets.gd").active(key):
 				expected_texture="res://assets/Skyline/"+key+".webp"
+			elif i in [6,8,9]:
+				expected_texture={6:"res://assets/traffic-original/van.svg",8:"res://assets/traffic-original/pickup.svg",9:"res://assets/traffic-original/box_truck.svg"}[i]
 			check("model_%02d_uses_current_texture" % i,
 				sprite.texture.resource_path == expected_texture, sprite.texture.resource_path)
 			var image: Image = sprite.texture.get_image()

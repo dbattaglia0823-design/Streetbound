@@ -1,6 +1,7 @@
 extends CharacterBody2D
-## Collidable, recoverable traffic vehicles. The ten authored top-down PNGs
-## are cropped by their alpha bounds and scaled to a physical car-sized body.
+## Collidable, recoverable traffic vehicles. The ten original top-down PNG
+## alpha crops define physical footprints; three commercial slots display
+## original clean vector art by default, preserving the same sizing.
 ## Player impacts can displace cars; TrafficFlow then returns them to a legal
 ## directional road lane rather than teleporting them to a fixed waypoint.
 const PPM := 20.0
@@ -25,6 +26,14 @@ const MODEL_PATHS := [
 	"res://assets/Vehicles/Traffic Vehicles/Pickup Truck.png",
 	"res://assets/Vehicles/Traffic Vehicles/Box Truck.png"
 ]
+## Original commercial illustrations keep legacy slot/source geometry,
+## while replacing only the displayed material. The explicit Skyline preview
+## still wins when requested; unavailable artwork safely falls back to PNG.
+const COMMERCIAL_ART := {
+	6:"res://assets/traffic-original/van.svg",
+	8:"res://assets/traffic-original/pickup.svg",
+	9:"res://assets/traffic-original/box_truck.svg"
+}
 static var crop_cache: Dictionary = {}
 ## Shared once-per-model textures and alpha-trimmed rectangles. Used by both
 ## moving traffic and static parked cars; each chunk does not rescan PNG data.
@@ -158,6 +167,14 @@ static func appearance_for(index: int) -> Dictionary:
 	if override_texture!=null:
 		art.texture=override_texture
 		art.region=Rect2i(Vector2i.ZERO,Vector2i(override_texture.get_size()))
+	elif COMMERCIAL_ART.has(slot):
+		var replacement_path: String=COMMERCIAL_ART[slot]
+		var replacement:=load(replacement_path) as Texture2D if ResourceLoader.exists(replacement_path,"Texture2D") else null
+		# The authored vector canvas is the exact original imported crop
+		# aspect, so neither collider nor centered draw footprint changes.
+		if replacement!=null and is_zero_approx(degrees) and Vector2(rect.size).is_equal_approx(replacement.get_size()):
+			art.texture=replacement
+			art.region=Rect2i(Vector2i.ZERO,Vector2i(replacement.get_size()))
 	art_cache[slot] = art
 	return art
 
