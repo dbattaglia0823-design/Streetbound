@@ -146,6 +146,20 @@ jobs:
           ! grep -E 'SCRIPT ERROR:|Parse Error:|^FAIL ' /tmp/haven-minimap-grade.log
           timeout 220s python3 -B tests/run_dynamic_online_smoke.py "$engine" race
           timeout 220s python3 -B tests/run_dynamic_online_smoke.py "$engine" robbery
+      - name: Verify Crown Harbor native editable catalog, physical routes and real gameplay geometry
+        if: ${{ !cancelled() && steps.cold_import.outcome == 'success' }}
+        run: |
+          set -eo pipefail
+          engine=./Godot_v4.6.3-stable_linux.x86_64
+          for entry in "map_test|NATIVE MAP" "drive_test|PHYSICAL DRIVE" "catalog_editor_test|CATALOG EDITOR"; do
+            kind="${entry%%|*}"
+            marker="${entry#*|}"
+            qa="$(mktemp -d)"
+            export XDG_DATA_HOME="$qa" STREETBOUND_QA_PROFILE="$qa"
+            timeout --signal=SIGINT --kill-after=5s 300s "$engine" --headless --audio-driver Dummy --path . --fixed-fps 120 --script "res://tests/crown_harbor_${kind}.gd" 2>&1 | tee "/tmp/crown-${kind}.log"
+            grep -q "CROWN HARBOR ${marker}: PASS" "/tmp/crown-${kind}.log"
+            ! grep -E 'SCRIPT ERROR:|Parse Error:|^FAIL ' "/tmp/crown-${kind}.log"
+          done
       - name: Verify Crown Harbor opted-in dynamic activity and cross-map claim isolation
         if: ${{ !cancelled() && steps.cold_import.outcome == 'success' }}
         run: |
