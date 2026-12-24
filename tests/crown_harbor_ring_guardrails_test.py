@@ -14,7 +14,7 @@ def abs_points(p):return [(round(p['x']+x,3),round(p['y']+y,3)) for x,y in p['gu
 class WaterfrontRail(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        doc=json.loads((ROOT/'map-editor/maps/crown-harbor.world.json').read_bytes());cls.base=dict(doc,props=[p for p in doc['props'] if not p['id'].startswith(ID_PREFIX)])
+        cls.base=json.loads((ROOT/'worlds/published/source-abb4f54d0225dae55be7.world.json').read_bytes())
         cls.world=add_ring_guardrails(deepcopy(cls.base));cls.rails=[p for p in cls.world['props'] if p['id'].startswith(ID_PREFIX)]
         cls.specs=list(rail_specs(cls.base));cls.chain,cls.stations,cls.bounds=chain_for(cls.base)
     def test_prior_world_identity_and_determinism(self):
