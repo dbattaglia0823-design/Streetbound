@@ -9,6 +9,7 @@ const launcher=source('scripts/dev/custom_map_test_drive.gd');
 const game=source('scripts/main.gd');
 const world=source('scripts/world/morrow_coast.gd');
 const builder=source('tools/build_custom_test_world.py');
+const resolver=source('scripts/dev/map_python.gd');
 
 test('custom Test Drive saves only the selected map before starting the launcher',()=>{
   assert.match(editor,/if map_switcher\.custom:[\s\S]*?map_switcher\.save_current\(self\)/);
@@ -18,7 +19,11 @@ test('custom Test Drive saves only the selected map before starting the launcher
 test('custom playtesting validates and compiles the saved map into normal game geometry',()=>{
   assert.match(launcher,/Library\.load_map\(file\)/);
   assert.match(launcher,/Session\.new\(\)\._valid_source\(source\)/);
-  assert.match(launcher,/OS\.execute\(python,args,output,true\)/);
+  assert.match(launcher,/const Python=preload\("res:\/\/scripts\/dev\/map_python\.gd"\)/);
+  assert.match(launcher,/Python\.run\(args\)/);
+  assert.match(resolver,/func resolve\(\)->Dictionary:/);
+  assert.match(resolver,/func _works\(candidate:Dictionary\)->bool:/);
+  assert.match(resolver,/OS\.execute\(str\(selected\.program\),arguments_python\(selected,args\),output,true\)/);
   assert.match(launcher,/streetbound_test_drive_archive/);
   assert.match(launcher,/change_scene_to_file","res:\/\/scenes\/main\.tscn"/);
   assert.match(builder,/from junction_bake import build_junctions/);
