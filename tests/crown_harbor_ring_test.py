@@ -40,6 +40,16 @@ class CrownRing(unittest.TestCase):
             rid=n+10+i;neighbors={b if a==rid else a for a,b in links if rid in (a,b)}
             self.assertEqual(r['lanes'],2);self.assertTrue(any(n<=k<n+10 for k in neighbors));self.assertTrue(any(k<n for k in neighbors))
         self.assertLess(self.audit['peak_cell_assignments']['segments'],250)
+    def test_sweeping_access_approaches_not_square_highway_exits(self):
+        for label,pts in FEEDERS:
+            if label=='Summit access':continue # deliberately slow lay-by T
+            x,y=pts[0];a,b=pts[1];dx,dy=abs(a-x),abs(b-y)
+            # Mainline is N/S on both sides, E/W at the quay.
+            angle=math.degrees(math.atan2(dx,dy) if x in (45,4145) else math.atan2(dy,dx))
+            self.assertLess(angle,32,label);self.assertGreater(len(pts),3)
+            for a,b,c in zip(pts,pts[1:],pts[2:]):
+                dot=((b[0]-a[0])*(c[0]-b[0])+(b[1]-a[1])*(c[1]-b[1]))/(math.dist(a,b)*math.dist(b,c))
+                self.assertLess(math.degrees(math.acos(max(-1,min(1,dot)))),40,label)
     def test_full_grade_zero_and_ramp_clearance_does_not_consume_scenery(self):
         grid=defaultdict(list)
         for prop in self.base['props']:
