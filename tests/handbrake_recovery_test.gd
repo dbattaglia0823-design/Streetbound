@@ -12,6 +12,7 @@ func run() -> void:
 	car.set_physics_process(false)
 	await physics_frame
 	await make_slide()
+	check("moving_handbrake_arms_explicit_recovery",car._rwd_handbrake_recovering,car._rwd_handbrake_recovering)
 	var entry_velocity := car.linear_velocity
 	var entry_slip := absf(car.slip_angle)
 	await drive(1.0 / 120, Vector4(1, 0, 0, 0))
@@ -70,7 +71,13 @@ func run() -> void:
 		recovery.append(elapsed)
 		print("Recovery pedal %.1f: %.3f s | peak wheelspin %.3f | slip %.2f deg" % [pedal, elapsed, peak, rad_to_deg(car.slip_angle)])
 		check("eventual_tire_recovery_" + str(pedal), car.handbrake_grip_loss == 0.0 and car.wheel_spin == 0.0 and elapsed < 1.6, elapsed)
+		check("explicit_recovery_clears_after_contact_"+str(pedal),not car._rwd_handbrake_recovering,car._rwd_handbrake_recovering)
 	check("lifting_restores_contact_sooner", recovery[0] < recovery[1] * 0.9, recovery)
+	# No reset/teleport between an actual recovering slide and the next
+	# ordinary full-input corner: wheelspin alone must never re-arm the latch.
+	await drive(3.0,Vector4(.2,0,0,0))
+	await drive(2.0,Vector4(1,0,1,0))
+	check("full_input_after_actual_recovery_does_not_rearm",not car._rwd_handbrake_recovering and car.linear_velocity.is_finite(),car._rwd_handbrake_recovering)
 	# Same right-angle corner, engine, entry speed and steering policy. Time the
 	# exit only when the car is actually traveling along it, rather than sideways.
 	var exit_times: Array[float] = []
@@ -98,9 +105,23 @@ func run() -> void:
 	await drive(0.5, Vector4(0, 0, 0, 1))
 	await drive(0.1, Vector4(0, 0, 0, 0))
 	check("parked_handbrake_does_not_create_slide", car.handbrake_grip_loss == 0.0 and car.wheel_spin == 0.0, [car.handbrake_grip_loss, car.wheel_spin])
+	check("parked_handbrake_does_not_arm_recovery",not car._rwd_handbrake_recovering,car._rwd_handbrake_recovering)
+	await make_slide()
+	check("explicit_recovery_before_reset",car._rwd_handbrake_recovering,car._rwd_handbrake_recovering)
 	car.handbrake_grip_loss = 0.8
 	car.wheel_spin = 0.6
 	car.reset_vehicle()
 	check("reset_clears_tire_state", car.handbrake_grip_loss == 0.0 and car.wheel_spin == 0.0 and car.arcade_assist_fraction == 0.0, car.wheel_spin)
+	check("reset_clears_explicit_recovery",not car._rwd_handbrake_recovering,car._rwd_handbrake_recovering)
+	await make_slide()
+	car.on_upgrade_config_changed()
+	check("config_change_clears_explicit_recovery",not car._rwd_handbrake_recovering,car._rwd_handbrake_recovering)
+	await make_slide()
+	car.set_garage_ghost(true)
+	check("garage_parking_clears_explicit_recovery",not car._rwd_handbrake_recovering,car._rwd_handbrake_recovering)
+	car.set_garage_ghost(false)
+	fresh(16)
+	await drive(2.0,Vector4(1,0,1,0))
+	check("ordinary_full_input_does_not_arm_recovery",not car._rwd_handbrake_recovering,car._rwd_handbrake_recovering)
 	print("HANDBRAKE RECOVERY TESTS: ", "PASS" if failures.is_empty() else "FAIL")
 	quit(0 if failures.is_empty() else 1)

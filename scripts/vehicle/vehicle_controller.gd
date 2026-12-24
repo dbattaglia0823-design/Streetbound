@@ -50,6 +50,7 @@ var brake := 0.0
 var handbrake := 0.0
 var handbrake_grip_loss := 0.0 # Persistent rear tire slip after a moving wheel lock
 var _previous_handbrake := 0.0 # Rising edge causes a physical moving handbrake rotation pulse
+var _rwd_handbrake_recovering := false # Explicit moving rear lock until driven tire contact recovers
 enum DriftPhase { GRIP, ENTRY, SUSTAIN, TRANSITION, RECOVERY }
 const DRIFT_TAP_MAX_SECONDS := .48
 var arcade_drift_phase: DriftPhase = DriftPhase.GRIP
@@ -103,6 +104,7 @@ var _garage_tag: Label
 var _garage_fade: Tween
 
 func _garage_stop() -> void:
+	_rwd_handbrake_recovering=false
 	command=Vector4.ZERO
 	linear_velocity=Vector2.ZERO
 	velocity=Vector2.ZERO
@@ -258,6 +260,7 @@ func reset_vehicle(for_model_change: bool=false) -> void:
 	handbrake = 0.0
 	handbrake_grip_loss = 0.0
 	_previous_handbrake = 0.0
+	_rwd_handbrake_recovering = false
 	_clear_arcade_drift()
 	_clear_awd_power_slide()
 	_pavement_reentry_seconds=0.0
@@ -293,6 +296,7 @@ func reset_vehicle(for_model_change: bool=false) -> void:
 	vehicle_reset.emit()
 
 func on_upgrade_config_changed(_previous_capacity: float = 0.0) -> void:
+	_rwd_handbrake_recovering=false
 	# Parts can be installed mid-drive. Do not reset the vehicle or top up
 	# nitrous on repeated unequip/re-equip attempts during one drive.
 	var capacity := maxf(0.0,config.nitrous_capacity_seconds)
@@ -747,6 +751,7 @@ func _clear_jump() -> void:
 
 
 func _launch_jump(spec: Dictionary, last_ground: Vector2) -> void:
+	_rwd_handbrake_recovering=false
 	_jump = spec
 	_jump_seconds = 0.0
 	_jump_origin = global_position
@@ -846,6 +851,7 @@ func step_vehicle(dt: float, controls: Vector4) -> void:
 		if garage_exit_pending and not garage_exit_host_controlled:set_garage_ghost(false)
 		return
 	if is_airborne():
+		_rwd_handbrake_recovering=false
 		_clear_arcade_drift()
 		_clear_awd_power_slide()
 		_pavement_reentry_seconds=0.0
@@ -949,11 +955,19 @@ func step_vehicle(dt: float, controls: Vector4) -> void:
 	recovery_rate*=1.0+.30*drift_exit_contact*contact_alignment
 	handbrake_grip_loss = maxf(handbrake * smoothstep(1.0, 5.0, speed), move_toward(handbrake_grip_loss, 0.0, recovery_rate * dt))
 	var rear_sliding := maxf(handbrake, handbrake_grip_loss)
+	# A deliberate rear lock can leave wheelspin after the raw grip-loss
+	# envelope expires. Preserve the legacy exit until the driven tires settle.
+	if config.drivetrain!=VehicleConfig.Drivetrain.RWD:
+		_rwd_handbrake_recovering=false
+	elif handbrake>.05 and handbrake_grip_loss>.04:
+		_rwd_handbrake_recovering=true
+	elif handbrake_grip_loss==0.0 and wheel_spin==0.0:
+		_rwd_handbrake_recovering=false
 	_update_arcade_drift(dt,speed,steer_input,drive_input,stopping_input,handbrake_edge)
 	_update_awd_power_slide(dt,speed,steer_input,drive_input,stopping_input)
 	var rwd_support:=0.0
 	if config.drivetrain==VehicleConfig.Drivetrain.RWD and surface in ["ASPHALT","CONCRETE"] and not reversing and longitudinal_speed>0.0 and stopping_input<.10:
-		rwd_support=rwd_corner_support(speed,steer_input,drive_input,rear_sliding,arcade_drift_phase!=DriftPhase.GRIP,slip_angle,config.arcade_steering_assist*surface_grip,config.tire_tread_style=="drift" or rear_sliding>.04)
+		rwd_support=rwd_corner_support(speed,steer_input,drive_input,rear_sliding,arcade_drift_phase!=DriftPhase.GRIP,slip_angle,config.arcade_steering_assist*surface_grip,config.tire_tread_style=="drift" or rear_sliding>.04 or _rwd_handbrake_recovering)
 	# Steering aids only help settled tires. Releasing Space must not instantly
 	# redirect momentum while the rear is still sliding or spinning under power.
 	var settled_tires := (1.0 - smoothstep(deg_to_rad(6.0), deg_to_rad(18.0), absf(slip_angle)))*(1.0-awd_power_slide)
@@ -1085,6 +1099,8 @@ func step_vehicle(dt: float, controls: Vector4) -> void:
 	wheel_spin = lerpf(wheel_spin,spin_target,1.0 - exp(-spin_rate * dt))
 	if wheel_spin < 0.001 and spin_target == 0.0:
 		wheel_spin = 0.0
+	if handbrake_grip_loss==0.0 and wheel_spin==0.0:
+		_rwd_handbrake_recovering=false
 	engine_force = minf(requested_force,traction_capacity) * \
 		(1.0 - wheel_spin * rear_drive_share * 0.12)
 	if transmission.shift_timer > 0.0 or transmission.rpm >= config.redline_rpm * 0.995:
