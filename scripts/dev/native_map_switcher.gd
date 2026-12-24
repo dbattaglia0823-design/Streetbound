@@ -8,6 +8,9 @@ const Python=preload("res://scripts/dev/map_python.gd")
 const RELEASE="res://tools/world_release.py"
 const PUBLISHER="res://tools/publish_custom_world.py"
 var selector: OptionButton
+var fresh_copy_button: Button
+var fresh_copy_dialog: ConfirmationDialog
+var fresh_copy_choices: OptionButton
 var dialog: ConfirmationDialog
 var map_name: LineEdit
 var width: SpinBox
@@ -52,6 +55,9 @@ func build(e,parent: Node) -> void:
 	selector=OptionButton.new();selector.custom_minimum_size=Vector2(150,28);selector.fit_to_longest_item=false;row.add_child(selector)
 	selector.item_selected.connect(func(index):select(e,index))
 	e._btn("New map",row,func():show_create(e)).custom_minimum_size.y=26
+	fresh_copy_button=e._btn("Fresh copy…",row,func():show_fresh_copy(e))
+	fresh_copy_button.custom_minimum_size.y=26
+	fresh_copy_button.tooltip_text="Import a fresh bundled copy without changing existing drafts or PLAY."
 	reload_list()
 	dialog=ConfirmationDialog.new();dialog.title="Create a new map";dialog.ok_button_text="Create map";dialog.min_size=Vector2i(390,280);dialog.process_mode=Node.PROCESS_MODE_ALWAYS;e.add_child(dialog)
 	var fields:=VBoxContainer.new();dialog.add_child(fields)
@@ -359,9 +365,13 @@ func reload_list() -> void:
 		selector.add_item(map.name);selector.set_item_metadata(selector.item_count-1,map.file)
 	for i in selector.item_count:
 		if str(selector.get_item_metadata(i))==current_file:selector.select(i)
-func ready_to_switch(e) -> bool:
+func ready_to_switch(e,preserve_clean: bool=false) -> bool:
 	if e._editing_locked() or not e.draft_points.is_empty() or not e.pending_drag.is_empty():e._notice("Finish or cancel the current edit before switching maps.");return false
-	if custom:return save_current(e)
+	if custom:
+		if preserve_clean and not e.authoring.dirty and FileAccess.file_exists(Library.folder().path_join(current_file)):
+			if _publisher_thread!=null:e._notice("Wait for the current map rebuild to finish.");return false
+			return true
+		return save_current(e)
 	if e.source_ready and e.authoring.dirty:e._notice("Save or discard active map edits before switching maps.");return false
 	return true
 func open_catalog(e,identity: String) -> bool:
@@ -371,6 +381,66 @@ func open_catalog(e,identity: String) -> bool:
 		return true
 	e._notice("Bundled map publication is missing or damaged.")
 	return false
+
+
+## Always import into a new local identity; the ordinary bundled selection
+## still reopens its existing personal draft. This never calls publication.
+func show_fresh_copy(e) -> void:
+	if is_instance_valid(fresh_copy_dialog):
+		fresh_copy_dialog.popup_centered()
+		return
+	fresh_copy_dialog=ConfirmationDialog.new()
+	fresh_copy_dialog.title="Import fresh bundled copy"
+	fresh_copy_dialog.ok_button_text="Import copy"
+	fresh_copy_dialog.dialog_text="Creates a new editable map from the latest bundled source. Existing drafts and PLAY are unchanged."
+	fresh_copy_dialog.min_size=Vector2i(420,170)
+	fresh_copy_dialog.process_mode=Node.PROCESS_MODE_ALWAYS
+	fresh_copy_choices=OptionButton.new()
+	for map in WorldPublication.catalog():
+		fresh_copy_choices.add_item(str(map.name))
+		fresh_copy_choices.set_item_metadata(fresh_copy_choices.item_count-1,str(map.id))
+	fresh_copy_dialog.add_child(fresh_copy_choices)
+	e.add_child(fresh_copy_dialog)
+	fresh_copy_dialog.get_ok_button().disabled=fresh_copy_choices.item_count==0
+	fresh_copy_dialog.confirmed.connect(func():
+		if fresh_copy_choices.selected>=0:
+			import_fresh_copy(e,str(fresh_copy_choices.get_item_metadata(fresh_copy_choices.selected)))
+		fresh_copy_dialog.queue_free())
+	fresh_copy_dialog.canceled.connect(fresh_copy_dialog.queue_free)
+	fresh_copy_dialog.popup_centered()
+
+func import_fresh_copy(e,identity: String) -> bool:
+	var selected: Dictionary={}
+	for map in WorldPublication.catalog():
+		if str(map.id)==identity:selected=map;break
+	if selected.is_empty():
+		e._notice("Bundled map publication is missing or damaged.")
+		return false
+	var source: Variant=JSON.parse_string(FileAccess.get_file_as_string(str(selected.source)))
+	var probe:=Session.new()
+	if not source is Dictionary or not probe._valid_source(source):
+		e._notice("Bundled map source could not be validated.")
+		return false
+	if not ready_to_switch(e,true):return false
+	# Cryptographically random identity plus an explicit collision check;
+	# never reuse even an orphaned recovery journal or temporary file.
+	var token:=Crypto.new().generate_random_bytes(16).hex_encode()
+	var stem:=identity.trim_suffix(".world.json").left(45)
+	var file:=stem+"-copy-"+token+".world.json"
+	var path:=Library.folder().path_join(file)
+	if FileAccess.file_exists(path) or FileAccess.file_exists(path+".tmp") or FileAccess.file_exists(path+".draft.json") or FileAccess.file_exists(path+".draft.json.tmp"):
+		e._notice("New copy identity already exists; try again.")
+		return false
+	var doc:Dictionary=source.duplicate(true)
+	var suffix: String=" (fresh copy "+token.left(8)+")"
+	doc.name=str(selected.name).left(60-suffix.length())+suffix
+	if Library.save(doc,file).is_empty():
+		e._notice("Unable to create the new bundled copy; current map kept.")
+		return false
+	activate(e,doc,file,false)
+	reload_list()
+	e._notice("Imported "+str(doc.name)+". Existing drafts and PLAY are unchanged.")
+	return true
 
 
 ## An immutable bundled starter is copied only once to the local map library.

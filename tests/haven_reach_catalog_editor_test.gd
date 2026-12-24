@@ -3,6 +3,7 @@ extends SceneTree
 ## The candidate remains an unactivated copied custom draft in QA user://.
 const Publication=preload("res://scripts/world/world_publication.gd")
 const NativeEditor=preload("res://scripts/dev/native_world_editor.gd")
+const Library=preload("res://scripts/dev/native_map_library.gd")
 const Session=preload("res://scripts/dev/native_map_edit_session.gd")
 var failures:=0
 func _initialize()->void:call_deferred("_run")
@@ -35,6 +36,9 @@ func _run()->void:
 	check("editor_passes_real_active_world_guard",editor.open_editor())
 	if not editor.active:quit(1);return
 	check("normal_editor_source_loaded",bool(editor.source_ready))
+	editor.authoring.dirty=true
+	check("dirty_active_edit_blocks_fresh_import",not editor.map_switcher.import_fresh_copy(editor,"haven-reach.world.json") and not editor.map_switcher.custom and editor.authoring.dirty)
+	editor.authoring.dirty=false
 	var selector:OptionButton=editor.map_switcher.selector
 	var catalog_index: int=-1
 	for i in selector.item_count:
@@ -91,6 +95,38 @@ func _run()->void:
 			if road.has("elevation"):grades+=1
 		check("draft_elevation_profiles_preserved",grades==6,grades)
 		check("native_preview_has_underground_junctions",editor.gizmos.preview_junctions.any(func(j:Dictionary)->bool:return int(j.get("road_layer",0))==-1))
+	# The old local draft deliberately differs from the latest bundled source.
+	var old_file: String=editor.map_switcher.current_file
+	editor.authoring.doc.name="Haven Reach — personal edits"
+	editor.authoring.dirty=true
+	check("save_personal_haven_revision",editor.map_switcher.save_current(editor))
+	var old_path:=Library.folder().path_join(old_file)
+	var old_sha:=FileAccess.get_sha256(old_path)
+	var bundled:Dictionary={}
+	for row in Publication.catalog():
+		if str(row.id)=="haven-reach.world.json":bundled=JSON.parse_string(FileAccess.get_file_as_string(str(row.source)))
+	check("fresh_copy_button_exists",is_instance_valid(editor.map_switcher.fresh_copy_button))
+	editor.map_switcher.fresh_copy_button.pressed.emit()
+	check("fresh_copy_dialog_visible",editor.map_switcher.fresh_copy_dialog.visible)
+	var choices:OptionButton=editor.map_switcher.fresh_copy_choices
+	for i in choices.item_count:
+		if str(choices.get_item_metadata(i))=="haven-reach.world.json":choices.select(i);break
+	editor.map_switcher.fresh_copy_dialog.confirmed.emit()
+	var fresh_file:String=editor.map_switcher.current_file
+	var fresh_doc:=Library.load_map(fresh_file)
+	check("fresh_copy_has_independent_identity",fresh_file!=old_file and fresh_file.begins_with("haven-reach-copy-") and str(fresh_doc.name).contains("fresh copy"))
+	var expected:Dictionary=bundled.duplicate(true)
+	expected.name=fresh_doc.get("name","")
+	check("fresh_copy_preserves_all_bundled_source_content",fresh_doc==expected and editor.authoring.doc==expected)
+	check("old_draft_bytes_are_unchanged",FileAccess.get_sha256(old_path)==old_sha)
+	editor.authoring.doc.name="Haven Fresh edit"
+	editor.authoring.dirty=true
+	check("fresh_copy_can_save_independently",editor.map_switcher.save_current(editor,true) and Library.load_map(fresh_file).name=="Haven Fresh edit" and FileAccess.get_sha256(old_path)==old_sha)
+	check("both_copies_in_library",Library.list_maps().size()==2)
+	editor.authoring.doc.name="Haven Fresh unsaved"
+	editor.authoring.dirty=true
+	check("second_import_saves_dirty_custom_to_its_own_file",editor.map_switcher.import_fresh_copy(editor,"haven-reach.world.json") and Library.load_map(fresh_file).name=="Haven Fresh unsaved")
+	check("repeated_import_is_unique_and_preserves_original",editor.map_switcher.current_file!=fresh_file and editor.map_switcher.current_file!=old_file and Library.list_maps().size()==3 and FileAccess.get_sha256(old_path)==old_sha)
 	check("testing_pointer_still_identical",FileAccess.get_sha256(Publication.MANIFEST)==pointer_sha and str(Publication.current().id)==str(active.id))
 	editor.close_editor()
 	print("HAVEN REACH CATALOG EDITOR: %s"%["PASS" if failures==0 else "FAIL (%d)"%failures])
