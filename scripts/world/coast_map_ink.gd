@@ -37,6 +37,13 @@ var _sheet: Sprite2D
 var _field: ColorRect
 var _painted_chunks := -1
 var _sample_time := 0.0
+var _last_ground_sample:=PackedFloat32Array()
+var surface_refreshes:=0
+const GroundFinish=preload("res://scripts/visual/motor_finish.gd")
+const GroundRoad=preload("res://scripts/world/road_surface.tres")
+# Less than one normalized 8-bit color step. Compare to the last painted
+# state (never the previous sample) so slow changes accumulate and repaint.
+const GROUND_INPUT_EPSILON:=.0025
 
 func _ready() -> void:
 	texture_filter=CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
@@ -81,24 +88,50 @@ func _resize_surface() -> void:
 	if parent_view != null and parent_view.size_2d_override.x > 0:
 		density = maxi(1, roundi(float(parent_view.size.x) / parent_view.size_2d_override.x))
 	var padded := Vector2i(viewport_size.ceil()) + Vector2i.ONE * int(Mirror.CACHE_PADDING_PX * 2)
-	_surface.size_2d_override = padded
-	_surface.size_2d_override_stretch = true
-	_surface.size = padded * density
-	_sheet.scale = Vector2.ONE / density
-	_field.size = Vector2(padded)
+	if _surface.size_2d_override!=padded or _surface.size!=padded*density:
+		_surface.size_2d_override = padded
+		_surface.size_2d_override_stretch = true
+		_surface.size = padded * density
+		_sheet.scale = Vector2.ONE / density
+		_field.size = Vector2(padded)
 	_surface.render_target_update_mode = SubViewport.UPDATE_ONCE
 	_painted_chunks = -1
+
+static func ground_requires_repaint(previous:PackedFloat32Array,current:PackedFloat32Array,animated:bool)->bool:
+	if animated or previous.size()!=current.size():return true
+	for i in current.size():
+		if absf(current[i]-previous[i])>GROUND_INPUT_EPSILON:return true
+	return false
+
+func _ground_sample()->PackedFloat32Array:
+	# Do not synchronously query global GPU shader state; the shared finish
+	# controller already holds the source values. These are the real shader
+	# inputs (sky, reflections, quality and wet road material).
+	return PackedFloat32Array([GroundFinish.sun.x,GroundFinish.sun.y,
+		GroundFinish.night,GroundFinish.moisture if GroundFinish.reflections else 0.0,
+		float(GroundRoad.get_shader_parameter("surface_wetness")),
+		float(GroundRoad.get_shader_parameter("rainfall")),
+		1.0 if GroundFinish.grading else 0.0,GroundFinish.world_detail])
 
 func _process(dt:float)->void:
 	if not mirror_enabled or not is_visible_in_tree():return
 	_sample_time+=dt
-	# A cell may arrive after the parent viewport was last refreshed.
-	# Repaint while streaming and sample changing weather on the ground.
-	if _painted_chunks==mirror.built_count and _sample_time<.5:return
+	# Repaint immediately on real geometry changes, and still sample changing
+	# weather every half second. An inland dry static map needs no redundant
+	# full-resolution nested viewport render when the shader inputs didn't
+	# change perceptibly. Water and wet rain keep their original animation
+	# sampling, and the cursor/traffic/routes remain on the live parent map.
+	var geometry_changed:bool=_painted_chunks!=mirror.built_count
+	if not geometry_changed and _sample_time<.5:return
 	if get_viewport() is SubViewport and get_viewport().render_target_update_mode==SubViewport.UPDATE_DISABLED:return
+	var current:=_ground_sample()
+	var animated:bool=mirror.contains_animated_water or (current[4]>.005 and current[5]>0.0)
+	_sample_time=0.0
+	if not geometry_changed and not ground_requires_repaint(_last_ground_sample,current,animated):return
 	_surface.render_target_update_mode=SubViewport.UPDATE_ONCE
 	_painted_chunks=mirror.built_count
-	_sample_time=0.0
+	_last_ground_sample=current
+	surface_refreshes+=1
 
 func point(p: Vector2) -> Vector2:
 	return (p-center)*ppm+viewport_size*.5

@@ -3,6 +3,7 @@ extends SceneTree
 ## saved image or approximate second building/road representation.
 const Mirror = preload("res://scripts/world/coast_map_world_mirror.gd")
 const Chunk = preload("res://scripts/world/coast_chunk.gd")
+const Ink=preload("res://scripts/world/coast_map_ink.gd")
 var failures: Array[String] = []
 
 
@@ -17,6 +18,22 @@ func check(name: String, good: bool, info: Variant = "") -> void:
 
 
 func run() -> void:
+	var static_ground:=PackedFloat32Array([.65,.76,0,0,0,0,1,1])
+	var slight_shift:=static_ground.duplicate()
+	slight_shift[0]+=.0001
+	var changed_ground:=static_ground.duplicate()
+	changed_ground[3]=.15
+	var quality_change:=static_ground.duplicate()
+	quality_change[7]=.5
+	check("dry_static_map_avoids_duplicate_full_resolution_render",
+		not Ink.ground_requires_repaint(static_ground,static_ground,false) and
+		not Ink.ground_requires_repaint(static_ground,slight_shift,false))
+	check("minimap_weather_quality_and_accumulated_changes_refresh",
+		Ink.ground_requires_repaint(static_ground,changed_ground,false) and
+		Ink.ground_requires_repaint(static_ground,quality_change,false) and
+		Ink.ground_requires_repaint(PackedFloat32Array(),static_ground,false))
+	check("animated_water_and_wet_rain_keep_periodic_map_refresh",
+		Ink.ground_requires_repaint(static_ground,static_ground,true))
 	var scene: Node = load("res://scenes/main.tscn").instantiate()
 	root.add_child(scene)
 	scene.vehicle.set_physics_process(false)

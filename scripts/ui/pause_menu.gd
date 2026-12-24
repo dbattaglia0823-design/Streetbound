@@ -679,7 +679,8 @@ func _apply_graphics_settings() -> void:
 	var changed:=Finish.vegetation!=bool(settings_store.get_setting("vegetation"))
 	Finish.vegetation=bool(settings_store.get_setting("vegetation"))
 	RenderingServer.global_shader_parameter_set("motor_finish",1.0 if Finish.grading else 0.0)
-	RenderingServer.global_shader_parameter_set("world_detail",clampf(float(settings_store.get_setting("world_detail"))/100.0,0.0,1.0))
+	Finish.world_detail=clampf(float(settings_store.get_setting("world_detail"))/100.0,0.0,1.0)
+	RenderingServer.global_shader_parameter_set("world_detail",Finish.world_detail)
 	Engine.max_fps=clampi(int(settings_store.get_setting("fps_limit")),0,240)
 	if DisplayServer.get_name()!="headless" and not OS.has_feature("web"):
 		DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_ENABLED if bool(settings_store.get_setting("vsync")) else DisplayServer.VSYNC_DISABLED)

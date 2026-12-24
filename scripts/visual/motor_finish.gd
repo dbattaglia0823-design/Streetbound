@@ -5,6 +5,7 @@ static var particles:=1.0
 static var reflections:=true
 static var vegetation:=true
 static var grading:=true
+static var world_detail:=1.0
 static var camera_fx:=true
 static var night:=0.0
 static var moisture:=0.0

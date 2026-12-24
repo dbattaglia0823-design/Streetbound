@@ -18,6 +18,7 @@ var pending: Array[Vector2i] = []
 var available := false
 var built_count := 0
 var miniature_detail := false
+var contains_animated_water:=false
 
 
 func _ready() -> void:
@@ -60,6 +61,7 @@ func configure(center_m: Vector2, ppm: float, dimensions: Vector2,
 	var needed := region_cells(center_m, ppm, dimensions,
 		world.chunk_m, extent_m)
 	available = needed.size() > 0 and needed.size() <= MAX_CACHED_CELLS
+	contains_animated_water=false
 	visible = available
 	if not available:
 		_clear()
@@ -69,6 +71,12 @@ func configure(center_m: Vector2, ppm: float, dimensions: Vector2,
 	var desired: Dictionary = {}
 	for index in needed:
 		desired[index] = true
+		if not contains_animated_water:
+			var cell:Dictionary=world.data.chunks.get("%d,%d"%[index.x,index.y],{})
+			for terrain in cell.get("terrain",[]):
+				if str(terrain.get("kind","")) in ["ocean","water","lake","foam","riverbank"]:
+					contains_animated_water=true
+					break
 	requested = desired
 	for index in chunks.keys():
 		if not requested.has(index):
