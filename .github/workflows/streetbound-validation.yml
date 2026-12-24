@@ -161,7 +161,7 @@ jobs:
         run: |
           set -eo pipefail
           engine=./Godot_v4.6.3-stable_linux.x86_64
-          for entry in "map_test|NATIVE MAP" "drive_test|PHYSICAL DRIVE" "catalog_editor_test|CATALOG EDITOR" "ring_test|RING" "city_drive_test|CITY AND PARKING" "guardrail_test|GUARDRAILS" "circuit_test|CIRCUITS"; do
+          for entry in "map_test|NATIVE MAP" "drive_test|PHYSICAL DRIVE" "catalog_editor_test|CATALOG EDITOR" "ring_test|RING" "city_drive_test|CITY AND PARKING" "guardrail_test|GUARDRAILS" "circuit_test|CIRCUITS" "suzuka_native_test|NATIVE MAP"; do
             kind="${entry%%|*}"
             marker="${entry#*|}"
             qa="$(mktemp -d)"
