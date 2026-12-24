@@ -19,6 +19,7 @@ var available := false
 var built_count := 0
 var miniature_detail := false
 var contains_animated_water:=false
+var _padded_render_area:=Rect2()
 var grade_revision:=0
 var _viewed_grade:=Vector2i(999,999)
 
@@ -94,6 +95,7 @@ func configure(center_m: Vector2, ppm: float, dimensions: Vector2,
 	var desired: Dictionary = {}
 	var half_m:=(dimensions*.5+Vector2.ONE*CACHE_PADDING_PX)/ppm
 	var padded_area:=Rect2(center_m-half_m,half_m*2.0)
+	_padded_render_area=padded_area
 	for index in needed:
 		desired[index] = true
 		if not contains_animated_water:
@@ -107,6 +109,7 @@ func configure(center_m: Vector2, ppm: float, dimensions: Vector2,
 		if not requested.has(index):
 			chunks[index].queue_free()
 			chunks.erase(index)
+	for chunk in chunks.values():_apply_scenery_cull(chunk)
 	pending.clear()
 	for index in needed:
 		if not chunks.has(index):
@@ -114,6 +117,13 @@ func configure(center_m: Vector2, ppm: float, dimensions: Vector2,
 	_sync_dealerships(center_m, ppm, dimensions)
 	return true
 
+
+func _apply_scenery_cull(node:Node)->void:
+	if not miniature_detail or not _padded_render_area.has_area():return
+	if node.has_method("set_map_render_cull"):
+		var local:=Rect2((_padded_render_area.position-Vector2(node.get("origin_m")))*WORLD_PPM,_padded_render_area.size*WORLD_PPM)
+		node.call("set_map_render_cull",local,true)
+	for child in node.get_children():_apply_scenery_cull(child)
 
 func _clear() -> void:
 	pending.clear()
@@ -187,5 +197,6 @@ func _process(_delta: float) -> void:
 			chunk.free()
 			continue
 		chunks[index] = chunk
+		_apply_scenery_cull(chunk)
 		add_child(chunk)
 		built_count += 1

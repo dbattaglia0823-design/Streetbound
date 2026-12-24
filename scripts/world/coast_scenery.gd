@@ -38,6 +38,13 @@ var origin_m := Vector2.ZERO
 var editor_cull_region:=Rect2()
 var editor_cull_enabled:=false
 var editor_draw_prop_count:=0
+# The padded native minimap has its own conservative render-only bounds.
+# Never mutate its source prop inventory or the editor/live-world filter.
+var map_render_cull_region:=Rect2()
+var map_render_cull_enabled:=false
+func set_map_render_cull(view:Rect2,enabled:bool)->void:
+	if map_render_cull_enabled==enabled and (not enabled or map_render_cull_region==view):return
+	map_render_cull_enabled=enabled;map_render_cull_region=view;queue_redraw()
 func set_editor_cull(view:Rect2,enabled:bool)->void:
 	if editor_cull_enabled==enabled and (not enabled or editor_cull_region==view):return
 	editor_cull_enabled=enabled;editor_cull_region=view;queue_redraw()
@@ -88,10 +95,11 @@ func _draw() -> void:
 	# each branch's dark border AFTER its neighbor's pale paving would leave
 	# an artificial stripe across T and X junctions.
 	var visible_props:=prop_list
-	if editor_cull_enabled:
+	if editor_cull_enabled or map_render_cull_enabled:
 		visible_props=[]
+		var cull_region:=editor_cull_region if editor_cull_enabled else map_render_cull_region
 		for prop in prop_list:
-			if editor_prop_may_render_in(prop,editor_cull_region,origin_m):visible_props.append(prop)
+			if editor_prop_may_render_in(prop,cull_region,origin_m):visible_props.append(prop)
 	editor_draw_prop_count=visible_props.size()
 	var walks: Array[Dictionary]=[]
 	for prop in visible_props:
@@ -99,8 +107,13 @@ func _draw() -> void:
 		if str(prop.get("kind",""))=="sidewalk":
 			walks.append(prop)
 	for layer_index in 4:
+		# Same opaque material per layer and same world-position shader.
+		# Combine only non-AA round caps in the miniature draw canvas; keep
+		# the original continuous polyline and slab seam geometry unchanged.
+		var batch_caps:=map_render_cull_enabled and layer_index<3
 		for prop in walks:
-			_draw_sidewalk_layer(prop,layer_index)
+			_draw_sidewalk_layer(prop,layer_index,not batch_caps)
+		if batch_caps:_draw_map_sidewalk_caps(walks,layer_index)
 	for prop in visible_props:
 		if filter_default_draw_order and (int(prop.get("editor_draw_order",0))!=0 or str(prop.kind) in ["lot","forecourt"] or (str(prop.kind)=="guardrail" and Rails.artwork_layer(prop)>0)):continue
 		if str(prop.get("kind",""))=="guardrail":
@@ -148,7 +161,7 @@ func _draw_guardrail(prop: Dictionary) -> void:
 
 
 
-func _draw_sidewalk_layer(prop: Dictionary, layer_index: int) -> void:
+func _draw_sidewalk_layer(prop: Dictionary, layer_index: int,draw_caps:bool=true) -> void:
 	if not suppressed_preview_id.is_empty() and str(prop.get("editor_source_id",""))==suppressed_preview_id:
 		return
 	if not ignore_editor_mask and editor_hidden.has(editor_key(prop)):
@@ -165,8 +178,8 @@ func _draw_sidewalk_layer(prop: Dictionary, layer_index: int) -> void:
 		var thickness: float=width+[6.0,2.0,-4.0][layer_index]
 		var ink: Color=[Color("#717873"),Color("#c1bfb5"),Color("#aeb0a6")][layer_index]
 		draw_polyline(path,ink,thickness,true)
-		for p in path:
-			draw_circle(p,thickness*.5,ink)
+		if draw_caps:
+			for p in path:draw_circle(p,thickness*.5,ink)
 	else:
 		var joints := PackedVector2Array()
 		for i in range(1,path.size()):
@@ -177,6 +190,34 @@ func _draw_sidewalk_layer(prop: Dictionary, layer_index: int) -> void:
 				joints.append(p-n*(width*.5-3))
 				joints.append(p+n*(width*.5-3))
 		if not joints.is_empty():DetailBatch.draw(self,joints,PackedColorArray([Color("#858d85")]),1.2)
+
+## A true circular filled cap (no edge feather) with the original path's
+## full affine transform. Adjacent capped paths remain in the same material
+## pass, including at authored T/X intersections.
+const MAP_CAP_SEGMENTS:=64
+func _draw_map_sidewalk_caps(walks:Array[Dictionary],layer_index:int)->void:
+	var points:=PackedVector2Array();var triangles:=PackedInt32Array()
+	for prop in walks:
+		if not suppressed_preview_id.is_empty() and str(prop.get("editor_source_id",""))==suppressed_preview_id:continue
+		if not ignore_editor_mask and editor_hidden.has(editor_key(prop)):continue
+		var raw:Array=prop.get("sidewalk_points",[])
+		if raw.size()<2:continue
+		var center:=point(prop.p);var angle:=float(prop.angle);var scale_axes:Array=prop.get("sidewalk_scale",[1,1]);var axes:=Vector2(float(scale_axes[0]),float(scale_axes[1]))
+		var radius:float=(float(prop.get("sidewalk_width",3))*PPM*1.12+[6.0,2.0,-4.0][layer_index])*.5
+		if radius<=0.0:continue
+		for endpoint in raw:
+			var local:=Vector2(float(endpoint[0]),float(endpoint[1]))*PPM
+			var at:=center+(local*axes).rotated(angle);var start:=points.size();points.append(at)
+			for segment in MAP_CAP_SEGMENTS:
+				var offset:=Vector2.from_angle(TAU*float(segment)/float(MAP_CAP_SEGMENTS))*radius
+				points.append(at+(offset*axes).rotated(angle))
+			for segment in MAP_CAP_SEGMENTS:
+				triangles.append_array(PackedInt32Array([start,start+1+segment,start+1+(segment+1)%MAP_CAP_SEGMENTS]))
+	if triangles.is_empty():return
+	draw_set_transform(Vector2.ZERO)
+	var ink:Color=[Color("#717873"),Color("#c1bfb5"),Color("#aeb0a6")][layer_index]
+	var colors:=PackedColorArray();colors.resize(points.size());colors.fill(ink)
+	RenderingServer.canvas_item_add_triangle_array(get_canvas_item(),triangles,points,colors)
 
 func _rounded(rect: Rect2, color: Color, radius := 12.0) -> void:
 	var style := StyleBoxFlat.new()

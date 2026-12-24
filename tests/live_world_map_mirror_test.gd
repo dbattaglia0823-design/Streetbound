@@ -4,6 +4,7 @@ extends SceneTree
 const Mirror = preload("res://scripts/world/coast_map_world_mirror.gd")
 const Chunk = preload("res://scripts/world/coast_chunk.gd")
 const Ink=preload("res://scripts/world/coast_map_ink.gd")
+const Scenery=preload("res://scripts/world/coast_scenery.gd")
 var failures: Array[String] = []
 
 
@@ -15,6 +16,13 @@ func check(name: String, good: bool, info: Variant = "") -> void:
 	print("%s %s: %s" % ["PASS" if good else "FAIL", name, info])
 	if not good:
 		failures.append(name)
+
+
+func native_scenery_nodes(node:Node)->Array[Node]:
+	var result:Array[Node]=[]
+	if node.get_script()==Scenery:result.append(node)
+	for child in node.get_children():result.append_array(native_scenery_nodes(child))
+	return result
 
 
 func run() -> void:
@@ -147,6 +155,22 @@ func run() -> void:
 			chunk.content.get("props", []).size()
 	check("map_chunks_do_not_allocate_collision_bodies", render_only)
 	check("native_map_road_and_building_sources", same_sources)
+	var cull_nodes:=0;var bounds_exact:=true;var scenery_full_sources:=0
+	var padded:Rect2=live_mirror._padded_render_area
+	for chunk in live_mirror.chunks.values():
+		for art in native_scenery_nodes(chunk):
+			cull_nodes+=1
+			bounds_exact=bounds_exact and art.map_render_cull_enabled and not art.editor_cull_enabled and art.map_render_cull_region==Rect2((padded.position-Vector2(art.origin_m))*Mirror.WORLD_PPM,padded.size*Mirror.WORLD_PPM)
+			scenery_full_sources+=art.prop_list.size()
+	check("miniature_culling_uses_exact_padded_projection_and_full_source",cull_nodes>0 and scenery_full_sources>0 and bounds_exact,[cull_nodes,scenery_full_sources,padded])
+	var before_cull_sources:=scenery_full_sources
+	mini.focus_on(mini.player_m+Vector2(2.0,0),mini.pixels_per_m)
+	var moved_exact:=true
+	for chunk in live_mirror.chunks.values():
+		for art in native_scenery_nodes(chunk):
+			moved_exact=moved_exact and art.map_render_cull_region==Rect2((live_mirror._padded_render_area.position-Vector2(art.origin_m))*Mirror.WORLD_PPM,live_mirror._padded_render_area.size*Mirror.WORLD_PPM)
+	check("projection_change_updates_retained_native_cull_bounds",moved_exact and before_cull_sources>0)
+
 	# Full atlas opens on a broad low-cost overview, but zoomed-in images
 	# switch to the same native renderer and update from the same world.
 	check("full_region_overview_remains_bounded",
@@ -165,6 +189,11 @@ func run() -> void:
 				downtown_count += 1
 		if chunk.collider_body != null:
 			physical_collision_count += 1
+	var atlas_no_cull:=true
+	for chunk in atlas.ink.mirror.chunks.values():
+		for art in native_scenery_nodes(chunk):atlas_no_cull=atlas_no_cull and not art.map_render_cull_enabled
+	check("full_atlas_keeps_live_authoritative_art_without_miniature_cull",atlas_no_cull)
+
 	check("authored_city_assets_appear_in_rebuilt_atlas",
 		downtown_count > 0, downtown_count)
 	check("atlas_does_not_duplicate_world_physics",

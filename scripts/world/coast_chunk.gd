@@ -296,7 +296,7 @@ func setup(owner_world: Node2D, index: Vector2i, data: Dictionary) -> void:
 			roads.origin_m=origin_m
 			roads.road_batches.assign(batches_by_layer.get(layer,[]) if stage==3 else default_batches)
 			roads.junction_list.assign(default_junctions)
-			roads.partition_static=not map_render_only
+			roads.partition_static=not map_render_only or miniature_detail
 			roads.render_stage=stage
 			roads.miniature_detail=miniature_detail
 			roads.extent_px = (Vector2.ONE*world.chunk_m if render_extent_m == Vector2.ZERO else render_extent_m)*PPM
