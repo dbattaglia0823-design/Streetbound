@@ -10,6 +10,20 @@ static func v(raw: Array) -> Vector2:
 	return Vector2(float(raw[0]), float(raw[1]))
 
 
+## A surface parking lot cannot connect to a rail bed or to a ramp/deck
+## above/below it. Accept both source editor and baked road dictionaries;
+## all-zero profiles are preserved as surface roads in source authoring.
+static func road_can_connect(road: Dictionary) -> bool:
+	if str(road.get("kind",road.get("roadClass","")))=="railway" or bool(road.get("rail_hidden",false)):
+		return false
+	var elevation: Dictionary=road.get("elevation",{})
+	if int(elevation.get("start_layer",0))!=0 or int(elevation.get("end_layer",0))!=0:
+		return false
+	for layer in elevation.get("point_layers",[]):
+		if int(layer)!=0:return false
+	return true
+
+
 static func _road_local(prop: Dictionary, road_position_px: Vector2) -> Vector2:
 	return (road_position_px / PPM - v(prop.p)).rotated(-float(prop.angle))
 

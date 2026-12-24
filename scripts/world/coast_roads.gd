@@ -448,12 +448,10 @@ static func approach_crosswalk(center: Vector2, direction: Vector2,
 ## centerline, and opposite sidewalk are unaffected.
 func _dealer_curb_gaps(road: Dictionary, side: float) -> Array:
 	var gaps: Array = []
-	if not is_instance_valid(world.dealerships):
-		return gaps
 	var road_id: int = int(road.get("id", -1))
 	if road_id < 0:
 		return gaps
-	for site in world.dealerships.sites:
+	for site in world.dealerships.sites if is_instance_valid(world.dealerships) else []:
 		if int(site.get("road_id", -1)) != road_id or \
 				float(site.get("road_side", 0.0)) != side:
 			continue

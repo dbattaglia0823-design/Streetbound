@@ -115,6 +115,28 @@ func run() -> void:
 	check("lot_entry_honors_rotated_footprint",
 		int(ParkingAccess.access_for(rotated,
 			Vector2(100,65) * PPM).get("side",-1)) == 0)
+	# A closer underground road or rail must never route a surface parking
+	# mouth through a deck. A flat authored elevation profile is valid.
+	check("parking_access_rejects_non_surface_roads",
+		ParkingAccess.road_can_connect({"roadClass":"city","elevation":{"start_layer":0,"end_layer":0,"point_layers":[0,0]}}) and
+		not ParkingAccess.road_can_connect({"kind":"local","elevation":{"start_layer":-1,"end_layer":-1}}) and
+		not ParkingAccess.road_can_connect({"kind":"local","elevation":{"start_layer":0,"end_layer":0,"point_layers":[0,1,0]}}) and
+		not ParkingAccess.road_can_connect({"roadClass":"railway"}))
+	var fixture:=MorrowCoast.new()
+	fixture.data={"surface_cell":64,"roads":[
+		{"name":"Tunnel","kind":"local","surface":"ASPHALT","width":12,"elevation":{"start_layer":-1,"end_layer":-1}},
+		{"name":"Surface street","kind":"local","surface":"ASPHALT","width":12}],
+		"segments":[{"road":0,"a":[50,120],"b":[150,120]},{"road":1,"a":[50,138],"b":[150,138]}],
+		"surface_index":{"1,1":[0],"1,2":[1]}}
+	var resolved: Dictionary=preload("res://scripts/world/map_geometry.gd").nearest_road(fixture,Vector2(100,100)*PPM,90.0,
+		func(candidate: Dictionary,closest_m: Vector2)->bool:
+			return ParkingAccess.road_can_connect(candidate) and not ParkingAccess.access_for(template,closest_m*PPM).is_empty())
+	check("parking_resolver_skips_nearer_tunnel",int(resolved.get("road_id",-1))==1,resolved)
+	fixture.parking_road_openings={1:[{"road_side":1.0,"station_m":15.0,"half_width_m":5.0}]}
+	var no_dealer_painter:=Node2D.new()
+	no_dealer_painter.set_script(Roads);no_dealer_painter.world=fixture
+	check("parking_curb_cut_without_dealer",no_dealer_painter._dealer_curb_gaps({"id":1},1.0)==[[10.0,20.0]] and no_dealer_painter._dealer_curb_gaps({"id":1},-1.0).is_empty())
+	no_dealer_painter.free();fixture.free()
 	var access_count := 0
 	var mismatched_access: Array[String] = []
 	for prop in world.data.props:

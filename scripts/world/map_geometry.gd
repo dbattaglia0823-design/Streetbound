@@ -105,7 +105,7 @@ static func chunk_features(chunk: Node2D, world: Node2D) -> Array[Dictionary]:
 
 
 static func nearest_road(world: Node2D, position_px: Vector2,
-		search_radius_m := 12.0) -> Dictionary:
+		search_radius_m := 12.0, accept: Callable=Callable()) -> Dictionary:
 	# Uses the SAME 64m spatial index as actual surface physics.
 	var p := position_px / PPM
 	var radius := clampf(search_radius_m, 0.0, 256.0)
@@ -135,6 +135,7 @@ static func nearest_road(world: Node2D, position_px: Vector2,
 					continue
 				var road: Dictionary = world.data.roads[int(segment.road)]
 				if str(road.kind)=="railway":continue
+				if accept.is_valid() and not bool(accept.call(road,closest)):continue
 				best_sq = distance_sq
 				best = {"found": true, "road_id": int(segment.road),
 					"segment_index": index,

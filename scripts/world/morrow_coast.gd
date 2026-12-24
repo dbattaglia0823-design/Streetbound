@@ -263,7 +263,13 @@ func _initialize_archive(parsed: Variant, testing: bool, published: bool, prepar
 		# Resolve the nearest real road once at world load: a source-authored
 		# parking lot may face any of four sides, not always -X.
 		if str(prop.kind) == "lot":
-			var road: Dictionary = nearest_road_at(p * PPM, maxf(90.0,Vector2(float(prop.size[0]),float(prop.size[1])).length()*.5+30.0))
+			# Prefer the nearest physically connectable surface road, not a
+			# tunnel underneath the lot or a closer centerline with no valid
+			# entrance. This is resolved once at load, not per surface query.
+			var road: Dictionary = MapGeometry.nearest_road(self,p * PPM,
+				maxf(90.0,Vector2(float(prop.size[0]),float(prop.size[1])).length()*.5+30.0),
+				func(candidate: Dictionary,closest_m: Vector2)->bool:
+					return ParkingAccess.road_can_connect(candidate) and not ParkingAccess.access_for(prop,closest_m*PPM).is_empty())
 			if not road.is_empty():
 				var access: Dictionary = ParkingAccess.access_for(
 					prop, road.closest_point_px)
