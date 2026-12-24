@@ -1,2 +1,10 @@
 # Auto detect text files and perform LF normalization
 * text=auto
+
+# Published maps are content-addressed: Git must not transform any bytes
+# on add or checkout, including with core.autocrlf=true on Windows.
+worlds/published/*.world.json -text
+# Editable source may be published byte-for-byte. Preserve the saved bytes.
+map-editor/maps/*.world.json -text
+# Stable manifest/catalog bytes across platforms.
+worlds/*.json text eol=lf
