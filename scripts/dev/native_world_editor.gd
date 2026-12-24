@@ -260,6 +260,10 @@ var terrain_expand_button: Button
 var entity_search: LineEdit
 var entity_list: ItemList
 var _entity_revision:=-1
+var _entity_rows:PackedStringArray=[]
+var _entity_row_ids:PackedStringArray=[]
+var _entity_indices:Dictionary={}
+var entity_list_rebuild_count:=0
 var event_tabs: TabContainer
 var event_lists: Dictionary={}
 var event_search: LineEdit
@@ -3906,21 +3910,28 @@ func _event_place_at(world_px: Vector2) -> void:
 
 func _refresh_entity_list(force: bool=false) -> void:
 	if not source_ready or not is_instance_valid(entity_list):return
-	if not force and _entity_revision==authoring.edit_revision:
-		entity_list.deselect_all()
-		for i in entity_list.item_count:
-			if str(entity_list.get_item_metadata(i))==source_id:entity_list.select(i);break
-		return
-	_entity_revision=authoring.edit_revision;entity_list.clear()
-	var keyword:=entity_search.text.to_lower()
-	for category in ["roads","regions","props","markers","races"]:
-		for item in authoring.doc.get(category,[]):
-			if bool(item.get("hidden",false)) or not _workspace_selectable(str(item.id)):continue
-			if road_selection_layer!=99 and (category!="roads" or not MultiSelect.road_matches_layer(item,road_selection_layer)):continue
-			var text: String=str(item.get("name",item.id))+"  ·  "+str(item.id)
-			if not keyword.is_empty() and keyword not in text.to_lower():continue
-			entity_list.add_item(text);entity_list.set_item_metadata(entity_list.item_count-1,str(item.id))
-			if str(item.id)==source_id:entity_list.select(entity_list.item_count-1)
+	if force or _entity_revision!=authoring.edit_revision:
+		_entity_revision=authoring.edit_revision
+		var keyword:=entity_search.text.to_lower()
+		var labels:=PackedStringArray()
+		var ids:=PackedStringArray()
+		for category in ["roads","regions","props","markers","races"]:
+			for item in authoring.doc.get(category,[]):
+				if bool(item.get("hidden",false)) or not _workspace_selectable(str(item.id)):continue
+				if road_selection_layer!=99 and (category!="roads" or not MultiSelect.road_matches_layer(item,road_selection_layer)):continue
+				var text: String=str(item.get("name",item.id))+"  ·  "+str(item.id)
+				if not keyword.is_empty() and keyword not in text.to_lower():continue
+				labels.append(text);ids.append(str(item.id))
+		# Moving or rotating a source entity does not change its presentation.
+		# Rebuild only if visible IDs, labels or their exact order changed.
+		if labels!=_entity_rows or ids!=_entity_row_ids or entity_list.item_count!=ids.size():
+			_entity_rows=labels;_entity_row_ids=ids
+			_entity_indices.clear();entity_list.clear();entity_list_rebuild_count+=1
+			for i in ids.size():
+				entity_list.add_item(labels[i]);entity_list.set_item_metadata(i,ids[i])
+				_entity_indices[ids[i]]=i
+	entity_list.deselect_all()
+	if _entity_indices.has(source_id):entity_list.select(int(_entity_indices[source_id]))
 
 func _select_entity(index: int) -> void:
 	_choose_tool("move_prop");source_id=str(entity_list.get_item_metadata(index));source_anchor=-1

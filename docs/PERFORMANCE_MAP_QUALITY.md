@@ -164,3 +164,23 @@ Close scenery recapture fell from 245.74 to 36.33 ms (42 ms during drag). The ac
 Actual native viewport-edge capture and interaction regression passed (north GP kerbs, city, causeway guardrails, first-frame pan, edge building selection/drag/undo). Twelve of sixteen compared captures were pixel exact; full fit was 99.588% exact, with minor animated water variation. The four cyan elevated causeway lane diagnostics newly visible at the (3730, 1950) close camera are an intentional correctness improvement: each actual road 113 edge is at height 6 m throughout, crosses the viewport but has its first, middle and last sample outside the old 75 m visibility guard. The existing diagnostic layer filter and draw order are unchanged. Real pavement and rails remain intact.
 
 The native road/scenery bounds, incremental editing, asset outlines, dirty minimap, multi-selection, marquee input and Crown catalog regressions pass; browser editor tests pass 242/242. Published map/source and normal-play pointer are unchanged.
+
+### Follow-up: edit transaction stalls on dense maps
+
+The native editor still performs full source validation, retains independent bounded undo/redo snapshots, and synchronously writes the recovery journal. It now reuses canonical JSON fingerprints only when the SHA-256 of the exact serialized input matches (16-entry bounded cache), retains unchanged entity-list rows by exact ID/label/order comparison, and performs batch parking review using one conservative source-solid spatial index. The index preserves the exhaustive candidate radius, source order and exact throat, stall and fitted-blocker calculations; large objects fall back to always-considered candidates.
+
+Actual Godot 4.6.3 display on the same M5 at 2048 × 1113, Crown Harbor V3, versus main 8d55b11f. Three repeated real mouse building moves and their undo/redo, rotation, actual road and region anchor release handlers, durable recovery, save and reopen:
+
+| Operation | Before | After |
+|---|---:|---:|
+| Prop release (median of 3) | 310.3 ms | 195.3 ms |
+| Prop undo (median) | 147.7 ms | 88.4 ms |
+| Prop redo (median) | 179.4 ms | 119.3 ms |
+| Rotation | 298.3 ms | 238.2 ms |
+| Road anchor release | 2082.3 ms | 475.0 ms |
+| Region vertex release | 281.0 ms | 231.0 ms |
+| Explicit save | 329.3 ms | 294.2 ms |
+
+First uncached prop release remains 261 ms. Road undo's previous gizmo stage alone took 1723 ms; the complete optimized undo took 255 ms. Mixed transaction workload frame p50 6.15→6.16 ms, p95 110.26→109.61 ms, p99 384.57→349.41 ms and 1% low 0.77→2.22 FPS (this deliberately includes synchronous authoring operations and file saves, not ordinary motion FPS). These gains reduce large stalls without unsafely deferring durable writes or changing collision/roads/map data; additional transaction and road-preview latency remains.
+
+To reproduce, run `res://tests/crown_harbor_editor_transaction_probe.gd` with Godot on an actual display at 2048 × 1113 and a fresh isolated HOME/STREETBOUND_QA_PROFILE plus STREETBOUND_CAPTURE_OUTPUT for each run. Its private map copy must not be the player's working map. The probe checks committed document changes, exact undo/redo, recovery bytes, save/reopen and the untouched active publication pointer.

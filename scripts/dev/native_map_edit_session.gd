@@ -44,6 +44,11 @@ var doc: Dictionary = {}
 var initial: Dictionary = {}
 var baseline_hash := ""
 var draft_baseline_hash := ""
+# The cache keys are hashes of the exact serialized bytes, not edit revisions
+# or mutable dictionaries. Recovery, external doc changes and history still
+# get the same normalized fingerprint; only redundant normalization is skipped.
+const FINGERPRINT_CACHE_LIMIT:=16
+var _fingerprint_cache:Dictionary={}
 var history: Array[Dictionary] = []
 var future: Array[Dictionary] = []
 var last_error := ""
@@ -82,7 +87,13 @@ func _fingerprint(value: Dictionary) -> String:
 	return _fingerprint_json(JSON.stringify(value))
 
 func _fingerprint_json(encoded:String)->String:
-	return JSON.stringify(JSON.parse_string(encoded)).sha256_text()
+	var raw_key:=encoded.sha256_text()
+	if _fingerprint_cache.has(raw_key):return str(_fingerprint_cache[raw_key])
+	var normalized:=JSON.stringify(JSON.parse_string(encoded)).sha256_text()
+	if _fingerprint_cache.size()>=FINGERPRINT_CACHE_LIMIT:
+		_fingerprint_cache.erase(_fingerprint_cache.keys()[0])
+	_fingerprint_cache[raw_key]=normalized
+	return normalized
 
 func matches_remote(remote: Dictionary) -> bool:
 	return _valid_source(remote) and _fingerprint(remote) == baseline_hash

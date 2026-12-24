@@ -54,8 +54,18 @@ func run()->void:
 	var id:=str(first.id);var neighbor_id:=str(second.id)
 	var origin:=at(first)*20.0;var before_rev:int=e.authoring.edit_revision;var before_history:int=e.authoring.history.size()
 	var before_fp:String=e.authoring._fingerprint(e.authoring.doc)
+	var rows_before:int=e.entity_list_rebuild_count
 	var normalized:=JSON.stringify(JSON.parse_string(JSON.stringify(e.authoring.doc))).sha256_text()
 	check("normalized_fingerprint_stays_exact",before_fp==normalized)
+	# Exact serialized bytes must be the cache identity, even when a caller
+	# changes the same Dictionary object or different numeric token types.
+	var scratch:=Session.new()
+	var sample:Dictionary={"value":1,"list":[2,3.0]}
+	for i in 20:
+		sample.value=i
+		var expected:=JSON.stringify(JSON.parse_string(JSON.stringify(sample))).sha256_text()
+		check("fingerprint_exact_mutation_%d"%i,scratch._fingerprint(sample)==expected)
+	check("fingerprint_cache_bounded_and_eviction_safe",scratch._fingerprint_cache.size()<=scratch.FINGERPRINT_CACHE_LIMIT and scratch._fingerprint({"value":1,"list":[2,3.0]})==JSON.stringify(JSON.parse_string(JSON.stringify({"value":1,"list":[2,3.0]}))).sha256_text())
 	check("same_composed_values_are_noop",e.authoring.edit_entity(id,{"rotation":first.rotation},at(first)) and e.authoring.edit_revision==before_rev and e.authoring.history.size()==before_history and e.authoring._fingerprint(e.authoring.doc)==before_fp)
 	var original_shape:CollisionShape2D=one_shape(g,id)
 	var independent_shape:CollisionShape2D=one_shape(g,neighbor_id)
@@ -83,6 +93,7 @@ func run()->void:
 	check("cancel_restores_same_original_shape_and_art",e.pending_drag.is_empty() and g.drag_scenery.prop_list.is_empty() and g.preview_scenery.suppressed_preview_id.is_empty() and one_shape(g,id).get_instance_id()==shape_identity and original_shape.position.distance_to(original_center)<.01 and e.authoring.prop_at_id(id)==first and e.authoring.history.size()==before_history and e.authoring.edit_revision==before_rev)
 	var new_at:=at(first)+Vector2(6,4)
 	check("actual_composed_move_rotate_commits",e.authoring.edit_entity(id,{"rotation":rotated},new_at));e._refresh_authoring()
+	check("pose_edit_retains_entity_presentation_rows",e.entity_list_rebuild_count==rows_before and str(e.entity_list.get_item_metadata(e._entity_indices[id]))==id)
 	var moved:Dictionary=e.authoring.prop_at_id(id)
 	var new_shape:CollisionShape2D=one_shape(g,id)
 	check("single_actual_commit_revision_history_dirty",e.authoring.edit_revision==before_rev+1 and e.authoring.history.size()==before_history+1 and e.authoring.dirty and at(moved)==new_at and float(moved.rotation)==rotated)
@@ -96,6 +107,12 @@ func run()->void:
 	e._redo()
 	check("redo_restores_exact_record_recovery_and_neighbor_shape",e.authoring.prop_at_id(id)==moved and e.authoring.dirty and FileAccess.file_exists(journal) and one_shape(g,neighbor_id).get_instance_id()==neighbor_identity)
 	e._undo()
+	var renamed:=str(first.get("name",id))+" QA"
+	check("rename_edit_changes_entity_presentation",e.authoring.edit_entity(id,{"name":renamed},at(first)))
+	e._refresh_authoring()
+	check("rename_updates_existing_identity_and_list_label",e.entity_list_rebuild_count>rows_before and e.entity_list.get_item_text(e._entity_indices[id]).begins_with(renamed))
+	e._undo()
+	check("rename_undo_recovers_exact_label",e.authoring.prop_at_id(id)==first and not e.entity_list.get_item_text(e._entity_indices[id]).begins_with(renamed))
 	var saved_revision:int=e.authoring.edit_revision;var saved_history:int=e.authoring.history.size()
 	check("invalid_out_of_bounds_composed_edit_still_rejected",not e.authoring.edit_entity(id,{"rotation":rotated},Vector2(-10000,-10000)) and e.authoring.edit_revision==saved_revision and e.authoring.history.size()==saved_history and e.authoring.prop_at_id(id)==first)
 	var bounded:Array[Dictionary]=Parking.road_paths(e.authoring.doc.roads)
@@ -103,11 +120,12 @@ func run()->void:
 	for road in bounded:
 		var record:Dictionary=road.duplicate();record.erase("bounds");exhaustive.append(record)
 	var total:=0;var exact:=0
+	var solids:=Parking.solid_index(e.authoring.doc.props)
 	for prop in e.authoring.doc.props:
 		if str(prop.type)!="parking":continue
 		total+=1
 		var lot:=Parking.lot_instance(prop)
-		if Parking.review(lot,bounded)==Parking.review(lot,exhaustive):exact+=1
+		if Parking.review(lot,bounded,e.authoring.doc.props,solids)==Parking.review(lot,exhaustive,e.authoring.doc.props):exact+=1
 	check("parking_spatial_broadphase_exact_all_authored_lots",total>=61 and exact==total,[exact,total])
 	check("testing_publication_never_modified",FileAccess.get_sha256(Pub.MANIFEST)==published_sha)
 	print("NATIVE EDITOR INCREMENTAL EDIT: ","PASS" if failures==0 else "FAIL")

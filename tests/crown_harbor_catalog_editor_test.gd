@@ -3,6 +3,7 @@ extends SceneTree
 const Publication=preload("res://scripts/world/world_publication.gd")
 const Library=preload("res://scripts/dev/native_map_library.gd")
 const Session=preload("res://scripts/dev/native_map_edit_session.gd")
+const Parking=preload("res://scripts/dev/native_parking_review.gd")
 const MapId="crown-harbor.world.json"
 var failures:=0
 func _initialize()->void:call_deferred("run")
@@ -64,6 +65,41 @@ func run()->void:
 	if editor.traffic_preview.is_current():
 		var graph:RefCounted=editor.gizmos.network
 		check("live_draft_lane_graph_tracks_all_native_source_roads",graph.source_road_count==source.roads.size() and graph.edges.size()>source.roads.size()*2,[graph.source_road_count,graph.edges.size(),graph.connector_count])
+	# Exercise actual source parking and render instances before and after a real
+	# road point edit. Reference is the unchanged exhaustive scan and full
+	# narrow-phase throat and stall layout, not merely candidate counts.
+	var old_doc:Dictionary=editor.authoring.doc.duplicate(true)
+	for pass_no in 2:
+		if pass_no==1:
+			var road:Dictionary=editor.authoring.doc.roads[0]
+			var pt:=Vector2(road.points[1].x,road.points[1].y)
+			check("actual_road_anchor_commit",editor.authoring.move_road_point(str(road.id),1,pt+Vector2(4,4),0.0))
+			editor._refresh_authoring()
+		var paths:=Parking.road_paths(editor.authoring.doc.roads)
+		var solids:=Parking.solid_index(editor.authoring.doc.props)
+		var exact:=0;var total:=0
+		for prop in editor.authoring.doc.props:
+			if str(prop.type)!="parking":continue
+			total+=1
+			var lot:=Parking.lot_instance(prop)
+			var expected_review:=Parking.review(lot,paths,editor.authoring.doc.props)
+			var actual_review:=Parking.review(lot,paths,editor.authoring.doc.props,solids)
+			var rendered:Dictionary=editor.gizmos.preview_scenery.prop_list[editor.gizmos.preview_indices[str(prop.id)]]
+			if expected_review==actual_review and rendered.get("road_access",{})==expected_review.get("access",{}) and rendered.get("stall_blockers",[])==(expected_review.stall_blockers if expected_review.has("stall_blockers") else Parking.source_solids(lot,editor.authoring.doc.props)):exact+=1
+		check("all_crown_parking_exact_exhaustive_and_rendered_pass_%d"%pass_no,total>=120 and exact==total,[exact,total])
+	editor._undo()
+	check("road_undo_exact_source_and_clean",editor.authoring.doc==old_doc and not editor.authoring.dirty)
+	# A rotated object spanning a cell edge, long wide obstacle, off-layer
+	# guardrail and explicit nonsolid placement exercise conservative bounds.
+	var blockers:Array=[
+		{"type":"building","x":63.99,"y":128.0,"rotation":48.0,"assetSize":[25.0,40.0],"scale":1.0},
+		{"type":"warehouse","x":256.0,"y":128.0,"rotation":33.0,"assetSize":[2000.0,300.0],"scale":1.0},
+		{"type":"guardrail","x":64.1,"y":128.0,"rotation":0.0,"assetSize":[80.0,1.0],"guardrailLayers":[1]},
+		{"type":"building","x":64.0,"y":128.0,"rotation":30.0,"assetSize":[12.0,12.0],"collisionEnabled":false},
+		{"type":"barrier","x":128.1,"y":64.0,"rotation":45.0,"assetSize":[75.0,4.0]}]
+	var test_lot:Dictionary={"p":[64.0,128.0],"size":[30.0,30.0],"angle":.4}
+	var expected_solids:=Parking.source_solids(test_lot,blockers)
+	check("parking_index_cell_edges_wide_rotated_exact",expected_solids.size()>=2 and expected_solids==Parking.source_solids(test_lot,blockers,Parking.solid_index(blockers)))
 	var capture_dir:=OS.get_environment("STREETBOUND_CAPTURE_OUTPUT")
 	if not capture_dir.is_empty() and DisplayServer.get_name()!="headless":
 		editor._fit_map()

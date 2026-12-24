@@ -469,6 +469,7 @@ func _refresh_preview_scenery() -> void:
 	preview_indices.clear();scenery_rebuild_count+=1
 	var parking_roads: Array[Dictionary]=[]
 	var parking_roads_ready:=false
+	var parking_solids:Dictionary={}
 	for prop in draft_doc.get("props",[]):
 		if bool(prop.get("hidden",false)) or (not _prop_modified(prop) and str(prop.id)!=str(drag_preview.get("id",""))):
 			continue
@@ -528,11 +529,12 @@ func _refresh_preview_scenery() -> void:
 			if prop.has("parkingOutline"):instance["parking_outline"]=prop.parkingOutline
 			if not parking_roads_ready:
 				parking_roads=ParkingReview.road_paths(draft_doc.get("roads",[]))
+				parking_solids=ParkingReview.solid_index(draft_doc.get("props",[]))
 				parking_roads_ready=true
-			var access_review:=ParkingReview.review(instance,parking_roads,draft_doc.get("props",[]))
+			var access_review:=ParkingReview.review(instance,parking_roads,draft_doc.get("props",[]),parking_solids)
 			instance.erase("road_access")
 			if access_review.has("access"):instance["road_access"]=access_review.access
-			instance["stall_blockers"]=access_review.get("stall_blockers",ParkingReview.source_solids(instance,draft_doc.get("props",[])))
+			instance["stall_blockers"]=access_review.stall_blockers if access_review.has("stall_blockers") else ParkingReview.source_solids(instance,draft_doc.get("props",[]),parking_solids)
 		instance["editor_draw_order"]=int(prop.get("drawOrder",0))
 		instance["editor_source_id"]=str(prop.id)
 		next_records[id]=prop.duplicate(true);next_instances[id]=instance
@@ -573,14 +575,17 @@ func _refresh_parking_roads() -> void:
 	if is_instance_valid(scenery_cache):scenery_cache.invalidate()
 	if not is_instance_valid(preview_scenery):return
 	var paths: Array[Dictionary]=[]
+	var indexed:Dictionary={}
 	var initialized:=false
 	for instance in preview_scenery.prop_list:
 		if str(instance.get("kind",""))!="lot":continue
-		if not initialized:paths=ParkingReview.road_paths(draft_doc.get("roads",[]));initialized=true
+		if not initialized:
+			paths=ParkingReview.road_paths(draft_doc.get("roads",[]))
+			indexed=ParkingReview.solid_index(draft_doc.get("props",[]));initialized=true
 		instance.erase("road_access")
-		var review:=ParkingReview.review(instance,paths,draft_doc.get("props",[]))
+		var review:=ParkingReview.review(instance,paths,draft_doc.get("props",[]),indexed)
 		if review.has("access"):instance.road_access=review.access
-		instance["stall_blockers"]=review.get("stall_blockers",ParkingReview.source_solids(instance,draft_doc.get("props",[])))
+		instance["stall_blockers"]=review.stall_blockers if review.has("stall_blockers") else ParkingReview.source_solids(instance,draft_doc.get("props",[]),indexed)
 	if initialized:
 		preview_scenery.queue_redraw()
 		for art in preview_order_batches:art.queue_redraw()

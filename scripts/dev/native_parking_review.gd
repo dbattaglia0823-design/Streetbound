@@ -21,7 +21,57 @@ static func lot_instance(prop: Dictionary) -> Dictionary:
 
 ## Source-local conservative visual footprints. Runtime independently uses
 ## exact baked chunk indices. Explicit noncollidable decor does not block.
-static func source_solids(lot:Dictionary,props:Array)->Array:
+const SOLID_CELL_M:=64.0
+
+static func _solid_record(prop:Dictionary)->Dictionary:
+	if bool(prop.get("hidden",false)) or prop.get("collisionEnabled",true)==false:return {}
+	if str(prop.get("type",""))=="guardrail" and 0 not in prop.get("guardrailLayers",[0]):return {}
+	var solid:=str(prop.get("type","")) in ["house","building","warehouse","garage","gas_station","barrier","decorative_vehicle","parked_car","rock","boulder","island","guardrail"] or str(prop.get("assetCollision",""))=="solid" or bool(prop.get("collisionEnabled",false))
+	if not solid:return {}
+	var pos:=Vector2(float(prop.x),float(prop.y))
+	var size:=Session.prop_base_size_m(prop)*float(prop.get("scale",1))*Vector2(float(prop.get("scaleX",1)),float(prop.get("scaleY",1)))
+	return {"prop":prop,"pos":pos,"size":size,"radius":size.length()*.5}
+
+static func _solid_cell(p:Vector2)->Vector2i:
+	return Vector2i(floori(p.x/SOLID_CELL_M),floori(p.y/SOLID_CELL_M))
+
+## One source index for a batch of parking reviews. Index the same bounding
+## circles as the previous exhaustive scan; preserve source order and the
+## exact narrow phase, including art fitting. Very large shapes stay in a
+## separate always-considered list rather than indexing excessive cells.
+static func solid_index(props:Array)->Dictionary:
+	var records:Array[Dictionary]=[]
+	var cells:Dictionary={}
+	var wide:Array[int]=[]
+	for prop in props:
+		var entry:=_solid_record(prop)
+		if entry.is_empty():continue
+		var i:=records.size();records.append(entry)
+		var lo:=_solid_cell(Vector2(entry.pos)-Vector2.ONE*(float(entry.radius)+.02))
+		var hi:=_solid_cell(Vector2(entry.pos)+Vector2.ONE*(float(entry.radius)+.02))
+		if (hi.x-lo.x+1)*(hi.y-lo.y+1)>64:wide.append(i);continue
+		for x in range(lo.x,hi.x+1):
+			for y in range(lo.y,hi.y+1):
+				var key:=Vector2i(x,y)
+				if not cells.has(key):cells[key]=[]
+				cells[key].append(i)
+	return {"records":records,"cells":cells,"wide":wide}
+
+static func _solid_candidates(index:Dictionary,center:Vector2,radius:float)->Array:
+	var lo:=_solid_cell(center-Vector2.ONE*(radius+.02))
+	var hi:=_solid_cell(center+Vector2.ONE*(radius+.02))
+	if (hi.x-lo.x+1)*(hi.y-lo.y+1)>256:return index.records
+	var seen:Dictionary={}
+	for i in index.wide:seen[i]=true
+	for x in range(lo.x,hi.x+1):
+		for y in range(lo.y,hi.y+1):
+			for i in index.cells.get(Vector2i(x,y),[]):seen[i]=true
+	var ids:=seen.keys();ids.sort()
+	var result:Array=[]
+	for i in ids:result.append(index.records[i])
+	return result
+
+static func _source_solids_exhaustive(lot:Dictionary,props:Array)->Array:
 	var result:Array=[]
 	var center:=Access.v(lot.p)
 	var radius:=Access.v(lot.size).length()*.5+Access.MAX_CONNECTION_M+10.0
@@ -33,6 +83,24 @@ static func source_solids(lot:Dictionary,props:Array)->Array:
 		var pos:=Vector2(float(prop.x),float(prop.y))
 		var size:=Session.prop_base_size_m(prop)*float(prop.get("scale",1))*Vector2(float(prop.get("scaleX",1)),float(prop.get("scaleY",1)))
 		if center.distance_to(pos)>radius+size.length()*.5:continue
+		var angle:=deg_to_rad(float(prop.get("rotation",0)))
+		if prop.has("assetPath"):
+			var source:Dictionary={"kind":str(prop.get("type","")),"asset_path":str(prop.assetPath),"asset_region":prop.get("assetRegion",[])}
+			result.append(Access.building_blocker(lot,source,pos,size,angle))
+		else:result.append(Access.blocker_box(lot,pos,size+Vector2.ONE*.3,angle))
+	return result
+
+static func source_solids(lot:Dictionary,props:Array,index:Dictionary={})->Array:
+	var result:Array=[]
+	var center:=Access.v(lot.p)
+	var radius:=Access.v(lot.size).length()*.5+Access.MAX_CONNECTION_M+10.0
+	if index.is_empty():return _source_solids_exhaustive(lot,props)
+	var records:=_solid_candidates(index,center,radius)
+	for entry in records:
+		var pos:Vector2=entry.pos
+		if center.distance_to(pos)>radius+float(entry.radius):continue
+		var prop:Dictionary=entry.prop
+		var size:Vector2=entry.size
 		var angle:=deg_to_rad(float(prop.get("rotation",0)))
 		if prop.has("assetPath"):
 			var source:Dictionary={"kind":str(prop.get("type","")),"asset_path":str(prop.assetPath),"asset_region":prop.get("assetRegion",[])}
@@ -56,7 +124,7 @@ static func source_road_blockers(lot:Dictionary,roads:Array[Dictionary])->Array:
 			result.append(Access.blocker_box(lot,(a+b)*.5,Vector2(delta.length()+.3,width),delta.angle()))
 	return result
 
-static func review(lot: Dictionary, roads: Array[Dictionary],props:Array=[]) -> Dictionary:
+static func review(lot: Dictionary, roads: Array[Dictionary],props:Array=[],solid_candidates:Dictionary={}) -> Dictionary:
 	var center:=Access.v(lot.p)
 	var radius:=minf(256.0,Access.v(lot.size).length()*.5+Access.MAX_CONNECTION_M)
 	var candidates: Array[Dictionary]=[]
@@ -92,7 +160,7 @@ static func review(lot: Dictionary, roads: Array[Dictionary],props:Array=[]) -> 
 	if overlap:cautions.append("road centerline crosses the lot")
 	var instance:=lot.duplicate(true)
 	instance.road_access=access
-	var blockers:=source_solids(lot,props)
+	var blockers:=source_solids(lot,props,solid_candidates)
 	var throat:=Access.polygon(instance)
 	for obstacle in blockers:
 		if not Geometry2D.intersect_polygons(throat,obstacle).is_empty():
