@@ -507,7 +507,7 @@ function drawBuilding(ctx,kind,prop={}){
   }
 }
 const parkingCache=new WeakMap();
-function authoredParking(prop,doc){
+export function authoredParking(prop,doc){
   const [bw,bh]=prop.assetSize??BASE_SIZE.parking,scale=prop.scale??1,
     size=[bw*scale*(prop.scaleX??1),bh*scale*(prop.scaleY??1)],angle=(prop.rotation??0)*Math.PI/180;
   const layout={kind:'lot',p:[prop.x,prop.y],size,angle,parking_outline:prop.parkingOutline,
