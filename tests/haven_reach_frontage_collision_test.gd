@@ -4,6 +4,7 @@ extends SceneTree
 const Pub=preload("res://scripts/world/world_publication.gd")
 const Grid=preload("res://scripts/world/race_start_grid.gd")
 const Geometry=preload("res://scripts/world/map_geometry.gd")
+const Walkways=preload("res://scripts/world/urban_walkways.gd")
 const BASELINE="res://worlds/published/world-14ec96f2e72cd710052c.world.json"
 const BASELINE_SHA="14ec96f2e72cd710052c2ec402ffa63561a3f622fdfe35c9ac0c21ec680738a0"
 var failures:=0
@@ -25,6 +26,43 @@ func poly_area(points:PackedVector2Array)->float:
 	var area:=0.0
 	for i in points.size():area+=(points[i]-points[0]).cross(points[(i+1)%points.size()]-points[0])
 	return absf(area)*.5
+func walk_points(prop:Dictionary)->PackedVector2Array:
+	var points:=PackedVector2Array()
+	var c:=Vector2(prop.p[0],prop.p[1]);var raw_axes:Array=prop.get("sidewalk_scale",[1,1]);var axes:=Vector2(raw_axes[0],raw_axes[1])
+	for raw in prop.get("sidewalk_points",[]):points.append(c+(Vector2(raw[0],raw[1])*axes).rotated(float(prop.angle)))
+	return points
+func shared_strip_margin(prop:Dictionary,point:Vector2)->float:
+	var axes:Array=prop.get("sidewalk_scale",[1,1])
+	# Shared strips are original metre-width unscaled sidewalk geometry.
+	if not is_equal_approx(float(axes[0]),1.0) or not is_equal_approx(float(axes[1]),1.0):return -INF
+	var pts:=walk_points(prop);var radius:=float(prop.get("sidewalk_width",0))*Walkways.PATH_WIDTH_SCALE*.5
+	var gap:=INF
+	for i in range(1,pts.size()):gap=minf(gap,Geometry2D.get_closest_point_to_segment(point,pts[i-1],pts[i]).distance_to(point))
+	return radius-gap
+func shared_strip_contains(prop:Dictionary,point:Vector2)->bool:
+	return shared_strip_margin(prop,point)>=.015
+func direct_door_path(world:Node,building:Dictionary)->PackedVector2Array:
+	var outward:=Vector2.DOWN.rotated(float(building.angle))
+	var door:=Vector2(building.p[0],building.p[1])+outward*float(building.size[1])*.5
+	var road:Dictionary=Geometry.nearest_road(world,door*20.0,45.0,
+		func(r:Dictionary,closest:Vector2)->bool:
+			return str(r.kind) in ["local","arterial"] and not r.has("elevation") and str(r.surface)=="ASPHALT" and Walkways.width_px(r)>0 and outward.dot((closest-door).normalized())>.97)
+	if road.is_empty():return PackedVector2Array()
+	var real_road:Dictionary=world.data.roads[int(road.road_id)]
+	var width:=Walkways.width_px(real_road)/20.0
+	var centerline:Vector2=Vector2(road.closest_point_px)/20.0
+	# Connect the authored +Y door to the center of the actual public
+	# sidewalk. No arbitrary off-road endpoint or inferred property ID.
+	var sidewalk:=centerline-outward*(float(real_road.width)*.5+width*.5)
+	if door.distance_to(sidewalk)>.8*width+3.0 or door.distance_to(sidewalk)<.1:return PackedVector2Array()
+	return PackedVector2Array([door,sidewalk])
+func visible_walk_in_cell(world:Node,cell:Vector2i,id:String)->bool:
+	var chunk:Node=world.chunks.get(cell)
+	if not is_instance_valid(chunk) or not chunk.stream_active:return false
+	var clip:Node=chunk.get_node_or_null("SidewalkClip")
+	if not is_instance_valid(clip) or clip.get_child_count()==0:return false
+	var scenery:Node=clip.get_child(0)
+	return scenery.is_visible_in_tree() and scenery.prop_list.any(func(p):return str(p.authoring_id)==id)
 func run()->void:
 	var profile:=OS.get_environment("STREETBOUND_QA_PROFILE").simplify_path().to_lower()
 	if profile.is_empty() or not OS.get_user_data_dir().simplify_path().to_lower().begins_with(profile+"/"):
@@ -117,18 +155,66 @@ func run()->void:
 	for cell in bycell:props_added+=bycell[cell].size()
 	check("all_relocated_or_added_buildings_have_real_fitted_native_colliders",actual==props_added and moved_count>=343 and props_added==moved_count+added_count,[actual,moved_count,added_count,min_ratio,max_ratio,bycell.size()])
 	check("relocated_native_solid_shapes_do_not_overlap_actual_paved_road_strips",road_overlap.is_empty() and lane_points_checked>0,[lane_points_checked,road_overlap])
-	var paths:Dictionary={};var walk_cells:Dictionary={}
+	var paths:Dictionary={};var walk_cells:Dictionary={};var shared:Array[Dictionary]=[]
 	for prop in world.data.props:
 		if str(prop.kind)!="sidewalk":continue
 		var id:=str(prop.get("authoring_id",""))
+		if id.begins_with("prop-city-walk-shared-row-"):
+			shared.append(prop);continue
 		var building_id:=""
 		if id.begins_with("prop-city-walk-"):building_id=id.trim_prefix("prop-city-walk-")
 		elif id.begins_with("prop-front-walk-"):building_id=id.trim_prefix("prop-front-walk-")
 		if not moved_ids.has("authored:"+building_id):continue
-		paths[building_id]=prop
-		var midpoint:=Vector2(prop.p[0],prop.p[1]);var cell:=Vector2i((midpoint/float(world.chunk_m)).floor())
+		var pts:=walk_points(prop)
+		if pts.size()<2:continue
+		paths[building_id]={"prop":prop,"a":pts[0],"b":pts[-1],"shared":false}
+	var shared_members:=0;var used_shared:Dictionary={};var missing_doors:Array=[];var min_endpoint_margin:=INF;var min_near_door_margin:=INF
+	for key in moved_ids:
+		var id:String=str(key).trim_prefix("authored:")
+		if paths.has(id):continue
+		# Only newly introduced original attached-row units may share a strip;
+		# established individual frontage paths must remain mapped exactly.
+		if not id.begins_with("prop-city-infill-row-"):
+			missing_doors.append(id);continue
+		var direct:=direct_door_path(world,current_buildings[id])
+		if direct.size()!=2:
+			missing_doors.append(id);continue
+		var a:Vector2=direct[0];var b:Vector2=direct[1];var tangent:Vector2=(b-a).normalized().orthogonal()
+		var selected:Dictionary={}
+		var selected_endpoint_margin:=INF;var selected_near_margin:=INF
+		for strip in shared:
+			if bool(strip.solid) or float(strip.get("sidewalk_width",0))<1.5:continue
+			var covered:=true
+			# Centerline is continuous all the way to the door and public walk;
+			# rounded caps need real width immediately inside, not a square
+			# shoulder extending laterally past the facade at the exact tip.
+			var direction:Vector2=(b-a).normalized()
+			var endpoint_margin:=minf(shared_strip_margin(strip,a),shared_strip_margin(strip,b))
+			var near_margin:=INF
+			for t in [0.0,.125,.25,.375,.5,.625,.75,.875,1.0]:
+				covered=covered and shared_strip_contains(strip,a.lerp(b,float(t)))
+			for t in [.25,.5,.75]:
+				for side in [-.42,.42]:
+					covered=covered and shared_strip_contains(strip,a.lerp(b,float(t))+tangent*float(side))
+			for near in [a+direction*.1,b-direction*.1]:
+				for side in [-.3,.3]:
+					var margin:=shared_strip_margin(strip,Vector2(near)+tangent*float(side))
+					near_margin=minf(near_margin,margin)
+					covered=covered and margin>=.015
+			if covered:
+				selected=strip;selected_endpoint_margin=endpoint_margin;selected_near_margin=near_margin;break
+		if selected.is_empty():
+			missing_doors.append(id);continue
+		paths[id]={"prop":selected,"a":a,"b":b,"shared":true}
+		shared_members+=1;used_shared[str(selected.authoring_id)]=true
+		min_endpoint_margin=minf(min_endpoint_margin,selected_endpoint_margin);min_near_door_margin=minf(min_near_door_margin,selected_near_margin)
+	check("all_shared_frontage_paths_are_used_by_actual_door_connections",missing_doors.is_empty() and used_shared.size()==shared.size(),
+		{"shared_strips":shared.size(),"used":used_shared.size(),"members":shared_members,"minimum_endpoint_margin_m":min_endpoint_margin if shared_members>0 else null,"minimum_near_door_width_margin_m":min_near_door_margin if shared_members>0 else null,"missing_doors":missing_doors})
+	for id in paths:
+		var data:Dictionary=paths[id]
+		var midpoint:Vector2=(Vector2(data.a)+Vector2(data.b))*.5;var cell:=Vector2i((midpoint/float(world.chunk_m)).floor())
 		if not walk_cells.has(cell):walk_cells[cell]=[]
-		walk_cells[cell].append(prop)
+		walk_cells[cell].append({"building_id":id,"data":data})
 	var live_walks:=0;var invalid_paths:Array=[];var walk_obstacles:Array=[];var walk_samples:=0
 	for cell in walk_cells:
 		var center:Vector2=(Vector2(cell)+Vector2(.5,.5))*float(world.chunk_m)*20
@@ -137,20 +223,18 @@ func run()->void:
 		await frames(5)
 		var chunk:Node=world.chunks.get(cell)
 		if not is_instance_valid(chunk) or not chunk.stream_active:check("walk_chunk_active_"+str(cell),false);continue
-		var clip:Node=chunk.get_node_or_null("SidewalkClip")
-		if not is_instance_valid(clip) or clip.get_child_count()==0:check("walk_render_node_"+str(cell),false);continue
-		var scenery:Node=clip.get_child(0)
-		var render_ids:Dictionary={}
-		for prop in scenery.prop_list:render_ids[str(prop.authoring_id)]=true
-		for prop in walk_cells[cell]:
-			var pts:Array=prop.get("sidewalk_points",[])
-			var valid:bool=not bool(prop.solid) and pts.size()>=2 and float(prop.get("sidewalk_width",0))>=1.5 and scenery.is_visible_in_tree() and render_ids.has(str(prop.authoring_id))
+		for case in walk_cells[cell]:
+			var data:Dictionary=case.data;var prop:Dictionary=data.prop;var id:=str(prop.authoring_id)
+			var aa:Vector2=data.a;var bb:Vector2=data.b
+			var valid:bool=not bool(prop.solid) and aa.distance_to(bb)>.1 and float(prop.get("sidewalk_width",0))>=1.5
+			# A long shared strip may straddle a streamed-cell boundary. Every
+			# cell containing the direct door connection must actually render
+			# that same native path rather than merely contain a baked index.
+			for p in [aa.lerp(bb,.05),aa.lerp(bb,.5),aa.lerp(bb,.95)]:
+				var at:=Vector2i((Vector2(p)/float(world.chunk_m)).floor())
+				if not world.chunks.has(at):world._build_chunk(at);await frames(2)
+				valid=valid and visible_walk_in_cell(world,at,id)
 			if valid:
-				var a:=Vector2(pts[0][0],pts[0][1]);var b:=Vector2(pts[-1][0],pts[-1][1])
-				valid=a.distance_to(b)>.1
-				var c:=Vector2(prop.p[0],prop.p[1])
-				var axes:=Vector2(prop.get("sidewalk_scale",[1,1])[0],prop.get("sidewalk_scale",[1,1])[1])
-				var aa:=c+(a*axes).rotated(float(prop.angle));var bb:=c+(b*axes).rotated(float(prop.angle))
 				var tangent:Vector2=(bb-aa).normalized().orthogonal()
 				for t in [.25,.5,.75]:
 					for side in [-.42,0.0,.42]:
@@ -160,10 +244,11 @@ func run()->void:
 							if hit.collider is StaticBody2D:
 								var body:StaticBody2D=hit.collider
 								var node:Object=body.shape_owner_get_owner(body.shape_find_owner(int(hit.shape)))
-								walk_obstacles.append([prop.authoring_id,str(node.get_meta("editor_prop_key","")) if is_instance_valid(node) else "unidentified",query.position/20.0])
-			if valid:live_walks+=1
-			else:invalid_paths.append(str(prop.authoring_id))
-	check("every_relocated_building_has_native_visible_nonsolid_pedestrian_link",live_walks==moved_count+added_count and paths.size()==live_walks,[live_walks,paths.size(),invalid_paths])
+								walk_obstacles.append([case.building_id,id,str(node.get_meta("editor_prop_key","")) if is_instance_valid(node) else "unidentified",query.position/20.0])
+				live_walks+=1
+			else:invalid_paths.append([case.building_id,id])
+	check("every_relocated_building_has_native_visible_nonsolid_pedestrian_link",live_walks==moved_count+added_count and paths.size()==live_walks,
+		{"door_connections":live_walks,"expected":moved_count+added_count,"shared_members":shared_members,"invalid":invalid_paths})
 	check("actual_pedestrian_link_interiors_free_of_solid_obstacles",walk_samples==live_walks*9 and walk_obstacles.is_empty(),[walk_samples,walk_obstacles.slice(0,20),walk_obstacles.size()])
 	var markers:Node=game.authored_map_markers;var travel_count:=0
 	var contact_points:Dictionary={}

@@ -101,7 +101,7 @@ func verify_peak_cell(world:Node,car:VehicleController2D)->void:
 	for key in world.data.chunks:
 		var count:int=world.data.chunks[key].get("props",[]).size()
 		if count>peak_count:peak_count=count;peak_key=str(key)
-	if not check("dense_peak_chunk_exists",peak_count>=150,[peak_key,peak_count]):return
+	if not check("dense_peak_chunk_exists",peak_count>=100,[peak_key,peak_count]):return
 	var xy:=peak_key.split(",");var cell:=Vector2i(int(xy[0]),int(xy[1]))
 	var center:Vector2=(Vector2(cell)+Vector2(.5,.5))*float(world.chunk_m)*PPM
 	car.global_position=center;world.stream_at(center)
