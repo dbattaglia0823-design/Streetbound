@@ -32,6 +32,6 @@ func _run()->void:
 func _finished(ok:bool,message:String,new_sha:String)->void:
 	var next:=Publication.current()
 	var unchanged:=FileAccess.get_sha256(old.archive)==old_archive_sha and FileAccess.get_sha256(old.source)==old_source_sha
-	var passed:=ok and next.id==old.id and next.name==expected_name and new_sha.length()==64 and new_sha==FileAccess.get_sha256(next.archive) and new_sha!=old_archive_sha and unchanged
+	var passed:bool=ok and next.id==old.id and next.name==expected_name and new_sha.length()==64 and new_sha==FileAccess.get_sha256(next.archive) and new_sha!=old_archive_sha and unchanged
 	print("NATIVE MAP SAVE SMOKE: ","PASS" if passed else "FAIL "+message)
 	quit(0 if passed else 1)
