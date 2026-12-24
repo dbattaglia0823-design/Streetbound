@@ -87,6 +87,8 @@ func _run()->void:
 	await frames(35)
 	var hud:Node=get_first_node_in_group("streetbound_world_map_hud")
 	var markers:Node=main.authored_map_markers
+	# The redundant driving HUD shortcut is gone entirely, not just hidden.
+	check("no_top_left_owned_garage_travel_control",markers.find_child("OwnedGarageTravel",true,false)==null)
 	var car:VehicleController2D=main.vehicle
 	var wallet=main.vehicle_ownership
 	wallet.developer_mode=false

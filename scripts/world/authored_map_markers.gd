@@ -16,7 +16,6 @@ const PPM:=20.0
 const RacingStyle=preload("res://scripts/ui/racing_menu_style.gd")
 const TRAVEL_COOLDOWN_MS:=10000
 const TRAVEL_MAX_SPEED:=1.0
-var travel_button:Button
 var travel_scroll:ScrollContainer
 var _owned_travel_open:=false
 var _travel_pending:=false
@@ -87,14 +86,6 @@ func _ready() -> void:
 	prompt.visible=false
 	prompt.pressed.connect(activate)
 	canvas.add_child(prompt)
-	travel_button=Button.new()
-	travel_button.name="OwnedGarageTravel"
-	travel_button.text="GARAGE TRAVEL"
-	travel_button.position=Vector2(16,24)
-	travel_button.custom_minimum_size=Vector2(225,42)
-	RacingStyle.button(travel_button,false,15)
-	travel_button.pressed.connect(open_owned_travel)
-	canvas.add_child(travel_button)
 	panel=PanelContainer.new()
 	panel.name="FastTravelMenu"
 	panel.set_anchors_preset(Control.PRESET_CENTER)
@@ -249,14 +240,6 @@ func _process(dt: float) -> void:
 	if is_instance_valid(selector):
 		var garage:=nearby_garage_for(player)
 		selector.remote_garage_allowed=not garage.is_empty() and _enabled(garage) and not _is_busy() and InteractionSpeed.allowed(player.linear_velocity.length())
-	var split:Node=get_parent().get("local_split_screen")
-	var menu_busy:bool=get_node("/root/MenuNavigation").blocks_driving()
-	var controls:=get_node_or_null("/root/Controls")
-	var binding:String=str(controls.call("binding_text","reset","keyboard")) if is_instance_valid(controls) else "R"
-	travel_button.text="GARAGE TRAVEL  [ "+binding+" ]"
-	travel_button.visible=not _dialog_open and not get_tree().paused and not menu_busy and not (is_instance_valid(split) and bool(split.get("active")))
-	travel_button.disabled=not travel_available(player) or Time.get_ticks_msec()-_travel_last_at<TRAVEL_COOLDOWN_MS
-	travel_button.tooltip_text="Stop outside active events or pursuit to travel to an owned garage."
 	if _travel_pending:
 		if not is_instance_valid(_online) or not _online.active or _online.reconnecting:
 			var expired:=_travel_pending_identity
@@ -581,7 +564,6 @@ Online guests can travel only to verified free garages."
 	var height:=travel_scroll.custom_minimum_size.y+160.0+(24.0 if guest else 0.0)
 	panel.offset_left=-240;panel.offset_right=240
 	panel.offset_top=-height*.5;panel.offset_bottom=height*.5
-	travel_button.hide()
 	_owned_travel_open=true
 	_dialog_open=true
 	_garage_dialog_online=is_instance_valid(_online) and bool(_online.active)
