@@ -59,6 +59,9 @@ func _check_stall_layout() -> void:
 	var compact_size:Vector2=vehicle_catalog.display_size_px(vehicle_catalog.find_by_id("ford-fiesta"))/20.0
 	var small_drive:Array[Dictionary]=access.stall_layout(driveway)
 	check("private_single_aisle_keeps_two_compact_bays",small_drive.size()>=2 and small_drive.all(func(bay):return bay.corners[0].distance_to(bay.corners[1])>=compact_size.y and bay.corners[1].distance_to(bay.corners[2])>=compact_size.x),compact_size)
+	var compact_pair:Dictionary={"size":[21,18],"stall_direction":"horizontal","stall_width":3.2,"road_access":{"side":2,"entry":[0,-9],"road":[0,-20],"outward":[0,-1]}}
+	var paired:Array[Dictionary]=access.stall_layout(compact_pair)
+	check("compact_pair_retains_both_banks_and_direct_aisle",paired.size()==10 and paired.all(func(bay):return is_equal_approx(bay.corners[0].distance_to(bay.corners[1]),5.5)),paired.size())
 	var narrow:Dictionary={"size":[56.58,12.94],"stall_direction":"vertical","road_access":{"side":2,"entry":[0,-6.47],"road":[0,-16],"outward":[0,-1]}}
 	var small:Array[Dictionary]=access.stall_layout(narrow)
 	check("narrow_single_bank_starts_at_far_curb_and_keeps_turn_aisle",small.size()>=4 and small.all(func(bay):return is_equal_approx(float(bay.head.y),5.97)))

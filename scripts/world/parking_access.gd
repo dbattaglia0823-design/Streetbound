@@ -4,6 +4,8 @@ extends RefCounted
 ## determines only the visible curb break and its drivable asphalt connector.
 const PPM := 20.0
 const MAX_CONNECTION_M := 26.0
+const Footprint=preload("res://scripts/dev/building_selection_footprint.gd")
+const Art=preload("res://scripts/world/coast_art.gd")
 
 
 static func v(raw: Array) -> Vector2:
@@ -178,7 +180,11 @@ static func stall_layout(prop: Dictionary) -> Array[Dictionary]:
 	var columns:=clampi(floori((length-2.0*margin)/width),0,120)
 	var inset:=.5 if breadth<13.5 else 1.0
 	var usable:=breadth-2.0*inset
-	var depth:=LARGE_STALL_DEPTH_M if width>=3.2-.001 and usable>=LARGE_STALL_DEPTH_M+AISLE_WIDTH_M else STALL_DEPTH_M
+	# A truck-length row is useful only if it doesn't consume an otherwise
+	# viable compact row pair. Shorter parcels can retain their compact bays.
+	var standard_pairs:=floori(usable/(2.0*STALL_DEPTH_M+AISLE_WIDTH_M))
+	var large_pairs:=floori(usable/(2.0*LARGE_STALL_DEPTH_M+AISLE_WIDTH_M))
+	var depth:=LARGE_STALL_DEPTH_M if width>=3.2-.001 and usable>=LARGE_STALL_DEPTH_M+AISLE_WIDTH_M and large_pairs>=standard_pairs else STALL_DEPTH_M
 	var module:=2.0*depth+AISLE_WIDTH_M
 	var pairs:=clampi(floori(usable/module),0,30)
 	var single:=pairs==0 and usable>=depth+AISLE_WIDTH_M
@@ -211,8 +217,8 @@ static func stall_layout(prop: Dictionary) -> Array[Dictionary]:
 			var x: float=-float(columns)*width*.5+float(column)*width
 			# Reserve the actual transverse ingress column across all banks.
 			if reserve_cross and absf(x+width*.5-entry_station)<(width_m(prop)+width)*.5:continue
-			if not single and not reserve_cross and entry_along<-.5 and x< -length*.5+6.0:continue
-			if not single and not reserve_cross and entry_along>.5 and x+width>length*.5-6.0:continue
+			if pairs>1 and not reserve_cross and entry_along<-.5 and x< -length*.5+6.0:continue
+			if pairs>1 and not reserve_cross and entry_along>.5 and x+width>length*.5-6.0:continue
 			var a:=along*x+across*open_y
 			var b:=along*x+across*head_y
 			var c:=along*(x+width)+across*head_y
@@ -237,6 +243,18 @@ static func blocker_box(lot: Dictionary, center: Vector2, size:Vector2,angle:flo
 		out.append((center+Vector2(p).rotated(angle)-v(lot.p)).rotated(-float(lot.angle)))
 	return out
 
+## Only fit a building when its nominal rectangle could obscure the lot.
+## The exact opaque roof rectangle is also the live building collider; a
+## transparent sprite border must not erase an otherwise drivable bay.
+static func building_blocker(lot:Dictionary,obstacle:Dictionary,center:Vector2,size:Vector2,angle:float)->PackedVector2Array:
+	var nominal:=blocker_box(lot,center,size+Vector2.ONE*.3,angle)
+	var lot_box:=blocker_box(lot,v(lot.p),v(lot.size),float(lot.angle))
+	if not Footprint.is_building_kind(str(obstacle.get("kind",""))) or obstacle.has("downtown_pilot_style") or Geometry2D.intersect_polygons(nominal,lot_box).is_empty():return nominal
+	var texture:Texture2D=Art.project_sprite(str(obstacle.asset_path),obstacle.get("asset_region",[])) if obstacle.has("asset_path") else Art.sprite_for_prop(obstacle)
+	if texture==null:return nominal
+	var fitted:=Footprint.selection_rect(texture,size*PPM)
+	return blocker_box(lot,center+(fitted.get_center()/PPM).rotated(angle),fitted.size/PPM+Vector2.ONE*.3,angle)
+
 static func archive_blockers(lot:Dictionary,data:Dictionary)->Array:
 	var result:Array=[]
 	var center:=v(lot.p)
@@ -260,7 +278,7 @@ static func archive_blockers(lot:Dictionary,data:Dictionary)->Array:
 		if str(obstacle.kind) in ["tree","pine","palm","island"]:
 			extent=Vector2.ONE*float(obstacle.get("radius",0.0))*2.0
 		if center.distance_to(at)>radius+extent.length()*.5:continue
-		result.append(blocker_box(lot,at,extent+Vector2.ONE*.3,float(obstacle.angle)))
+		result.append(building_blocker(lot,obstacle,at,extent,float(obstacle.angle)))
 	for index in segments:
 		var segment:Dictionary=data.segments[index]
 		var road:Dictionary=data.roads[int(segment.road)]

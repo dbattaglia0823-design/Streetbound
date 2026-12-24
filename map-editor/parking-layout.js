@@ -34,7 +34,7 @@ export function parkingLayout(prop){
   const along=[axis[1],-axis[0]],length=Math.abs(along[0])*w+Math.abs(along[1])*h,breadth=Math.abs(axis[0])*w+Math.abs(axis[1])*h;
   const width=Math.min(5.2,Math.max(2.6,prop.stall_width??3)),margin=length>=12+width*2?6:1;
   const cols=Math.min(120,Math.max(0,Math.floor((length-2*margin)/width)));
-  const inset=breadth<13.5?.5:1,usable=breadth-2*inset,depth=width>=3.199&&usable>=13.4?7.4:5.5,module=2*depth+6,pairs=Math.min(30,Math.max(0,Math.floor(usable/module)));
+  const inset=breadth<13.5?.5:1,usable=breadth-2*inset,depth=width>=3.199&&usable>=13.4&&Math.floor(usable/20.8)>=Math.floor(usable/17)?7.4:5.5,module=2*depth+6,pairs=Math.min(30,Math.max(0,Math.floor(usable/module)));
   const single=pairs===0&&usable>=depth+6;
   if(!cols||(!pairs&&!single))return [];
   const first=-breadth/2+inset,last=breadth/2-inset,gap=Math.max(0,usable-pairs*module)/Math.max(1,pairs-1);
@@ -48,8 +48,8 @@ export function parkingLayout(prop){
     for(let column=0;column<cols;column++){
       const x=-cols*width/2+column*width;
       if(reserve&&Math.abs(x+width/2-station)<(throat+width)/2)continue;
-      if(!single&&!reserve&&entryAlong<-.5&&x< -length/2+6)continue;
-      if(!single&&!reserve&&entryAlong>.5&&x+width>length/2-6)continue;
+      if(pairs>1&&!reserve&&entryAlong<-.5&&x< -length/2+6)continue;
+      if(pairs>1&&!reserve&&entryAlong>.5&&x+width>length/2-6)continue;
       const a=at(along,axis,x,open),b=at(along,axis,x,head),c=at(along,axis,x+width,head),d=at(along,axis,x+width,open);
       const corners=[a,b,c,d],aisleCorners=[a,d,at(along,axis,x+width,aisle),at(along,axis,x,aisle)];
       if(!contained(corners,outline)||!contained(aisleCorners,outline)||blockers.some(p=>overlap(p,corners)||overlap(p,aisleCorners)))continue;

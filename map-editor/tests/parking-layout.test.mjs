@@ -24,3 +24,9 @@ test('solid footprint and maneuvering aisle obstacles each exclude exactly the u
     assert.ok(!after.some(a=>a.row===b.row&&a.column===b.column));
   }
 });
+
+test('short commercial parcel retains its two compact banks with a straight entry aisle',()=>{
+  const bays=parkingLayout({size:[21,18],stall_direction:'horizontal',stall_width:3.2,road_access:{side:2,entry:[0,-9],road:[0,-20],outward:[0,-1]}});
+  assert.equal(bays.length,10);
+  assert.ok(bays.every(b=>Math.abs(Math.hypot(b.corners[0][0]-b.corners[1][0],b.corners[0][1]-b.corners[1][1])-5.5)<1e-8));
+});

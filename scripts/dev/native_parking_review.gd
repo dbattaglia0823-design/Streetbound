@@ -32,7 +32,11 @@ static func source_solids(lot:Dictionary,props:Array)->Array:
 		var pos:=Vector2(float(prop.x),float(prop.y))
 		var size:=Session.prop_base_size_m(prop)*float(prop.get("scale",1))*Vector2(float(prop.get("scaleX",1)),float(prop.get("scaleY",1)))
 		if center.distance_to(pos)>radius+size.length()*.5:continue
-		result.append(Access.blocker_box(lot,pos,size+Vector2.ONE*.3,deg_to_rad(float(prop.get("rotation",0)))))
+		var angle:=deg_to_rad(float(prop.get("rotation",0)))
+		if prop.has("assetPath"):
+			var source:Dictionary={"kind":str(prop.get("type","")),"asset_path":str(prop.assetPath),"asset_region":prop.get("assetRegion",[])}
+			result.append(Access.building_blocker(lot,source,pos,size,angle))
+		else:result.append(Access.blocker_box(lot,pos,size+Vector2.ONE*.3,angle))
 	return result
 
 static func source_road_blockers(lot:Dictionary,roads:Array[Dictionary])->Array:
