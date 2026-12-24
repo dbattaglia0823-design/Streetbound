@@ -23,6 +23,7 @@ var request_deadline_ms := 0
 var backend_ready_deadline_ms := 0
 var backend_retry_ms := 0
 const BACKEND_STARTUP_MS:=30000
+const STATUS_PROBE_MS:=1500
 
 func _process(_delta: float) -> void:
 	# Real monotonic startup polling: engine simulation timers can advance
@@ -36,9 +37,17 @@ func _process(_delta: float) -> void:
 			_request(HTTPClient.METHOD_GET,"/api/editor-status")
 		return
 	if phase != "" and request_deadline_ms>0 and now>=request_deadline_ms:
-		http.cancel_request()
 		var stage:=phase
-		if stage=="apply":
+		var transport:=http.get_http_client_status()
+		var connected:=transport in [HTTPClient.STATUS_CONNECTED,HTTPClient.STATUS_REQUESTING,HTTPClient.STATUS_BODY]
+		http.cancel_request()
+		request_deadline_ms=0
+		if stage=="status":
+			# Some Windows localhost connections to an unused port do not
+			# deliver a transport callback before the wall-clock watchdog.
+			# Treat the short status probe exactly like an unreachable port.
+			_status_unavailable(connected)
+		elif stage=="apply":
 			_fail("Map rebuild did not respond within 5 minutes. The result is unconfirmed; reload the active map before retrying. Your draft is retained.")
 		else:
 			_fail("Local map backend timed out while checking "+stage+". Your draft is retained.")
@@ -52,6 +61,7 @@ func _ready() -> void:
 	# Avoid simulation-time timeouts while the editor is paused or Godot
 	# runs headless. Our monotonic wall-clock watchdog below bounds hangs.
 	http.timeout = 0.0
+	http.use_threads = true
 	add_child(http)
 	http.request_completed.connect(_received)
 
@@ -72,10 +82,16 @@ func _fail(message: String) -> void:
 func _request(method: HTTPClient.Method, route: String,
 		headers: PackedStringArray = PackedStringArray(), payload: String = "") -> bool:
 	request_started_ms = Time.get_ticks_msec()
-	request_deadline_ms = request_started_ms + \
-		(300000 if method == HTTPClient.METHOD_POST else 30000)
+	var timeout_ms:=300000 if method==HTTPClient.METHOD_POST else (STATUS_PROBE_MS if phase=="status" else 30000)
+	request_deadline_ms=request_started_ms+timeout_ms
+	if phase=="status" and backend_ready_deadline_ms>0:
+		request_deadline_ms=mini(request_deadline_ms,backend_ready_deadline_ms)
 	var error := http.request(BASE+route,headers,method,payload)
 	if error != OK:
+		if phase=="status" and error!=ERR_BUSY:
+			request_deadline_ms=0
+			_status_unavailable(false)
+			return phase!=""
 		_fail("Local map service request failed: %s" % error_string(error))
 		return false
 	return true
@@ -177,10 +193,45 @@ func start_backend() -> bool:
 	return true
 
 
+## Common transport-error and no-callback startup transition. One launch per
+## save attempt. A connected but unresponsive existing listener is never killed
+## or replaced; its owner can stop/restart it explicitly.
+func _status_unavailable(connected:bool)->void:
+	var now:=Time.get_ticks_msec()
+	if backend_ready_deadline_ms==0:
+		if connected:
+			_fail("An existing local service accepted the connection but did not respond. Close or restart that map backend before saving; draft retained.")
+			return
+		if not start_backend():
+			_fail(last_error)
+			return
+		now=Time.get_ticks_msec()
+		backend_ready_deadline_ms=now+BACKEND_STARTUP_MS
+	if now>=backend_ready_deadline_ms:
+		_fail("Local Python map backend did not become ready. Run Start Native Map Backend.cmd to see its startup error; draft retained.")
+		return
+	if started_pid>0 and not OS.is_process_running(started_pid):
+		_fail("Python map backend exited during startup. Run Start Native Map Backend.cmd to see its error; draft retained.")
+		return
+	retry_count+=1
+	phase="starting_backend"
+	request_deadline_ms=0
+	backend_retry_ms=now+350
+
+static func _project_key(path:String)->String:
+	var normalized:=path.replace("\\","/").simplify_path().trim_suffix("/")
+	return normalized.to_lower() if OS.get_name()=="Windows" else normalized
+
+func _status_matches_project(parsed:Dictionary)->bool:
+	var expected:=_project_key(ProjectSettings.globalize_path("res://"))
+	var canonical:=_project_key(str(parsed.get("projectRoot","")))
+	var lexical:=_project_key(str(parsed.get("projectLaunchRoot","")))
+	return not expected.is_empty() and (canonical==expected or lexical==expected)
+
 func _received(result: int, response_code: int, _headers: PackedStringArray,
 		body: PackedByteArray) -> void:
 	var stage := phase
-	if stage.is_empty():
+	if stage.is_empty() or stage=="starting_backend":
 		return
 	var content := body.get_string_from_utf8()
 	# An HTTP 409 may still carry a useful validation/rollback error even
@@ -188,23 +239,9 @@ func _received(result: int, response_code: int, _headers: PackedStringArray,
 	# before treating the service as unreachable.
 	if result != HTTPRequest.RESULT_SUCCESS and response_code < 400:
 		if stage=="status":
-			var now:=Time.get_ticks_msec()
-			if backend_ready_deadline_ms==0:
-				if not start_backend():
-					_fail(last_error)
-					return
-				backend_ready_deadline_ms=now+BACKEND_STARTUP_MS
-			if now<backend_ready_deadline_ms:
-				# Do not repeatedly launch a process that already failed to
-				# bind its port or import the backend.
-				if started_pid>0 and not OS.is_process_running(started_pid):
-					_fail("Python map backend exited during startup. Run Start Native Map Backend.cmd to see its error; draft retained.")
-					return
-				retry_count+=1
-				phase="starting_backend"
-				request_deadline_ms=0
-				backend_retry_ms=now+350
-				return
+			var transport:=http.get_http_client_status()
+			_status_unavailable(transport in [HTTPClient.STATUS_CONNECTED,HTTPClient.STATUS_REQUESTING,HTTPClient.STATUS_BODY])
+			return
 
 		_fail("Local map backend is unavailable (transport %d, HTTP %d)." % [
 			result,response_code])
@@ -220,8 +257,12 @@ func _received(result: int, response_code: int, _headers: PackedStringArray,
 		"status":
 			backend_ready_deadline_ms=0
 			backend_retry_ms=0
+			if not _status_matches_project(parsed):
+				_fail("Local map backend belongs to another project or is outdated. Close it and restart Start Native Map Backend.cmd in this project; draft retained.")
+				return
 			if not bool(parsed.get("live",false)) or \
 					str(parsed.get("worldSha","")) != local_baked_sha or \
+					str(parsed.get("worldId","")) != str(Publication.current().id) or \
 					not bool(parsed.get("sourceExists",false)):
 				_fail("Map changed on disk or published source is missing; restart Godot and reload the source.")
 				return

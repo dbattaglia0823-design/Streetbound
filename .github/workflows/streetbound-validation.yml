@@ -773,6 +773,9 @@ jobs:
           grep -q 'NATIVE MAP PYTHON: PASS' /tmp/native-map-python.log
           ! grep -E 'SCRIPT ERROR:|Parse Error:|^FAIL ' /tmp/native-map-python.log
           python3 -B tests/map_save_deadline_test.py
+          timeout --signal=SIGINT --kill-after=5s 30s ./Godot_v4.6.3-stable_linux.x86_64 --headless --path . --script res://tests/native_map_backend_startup_test.gd 2>&1 | tee /tmp/native-map-backend-startup.log
+          grep -q 'NATIVE MAP BACKEND STARTUP: PASS' /tmp/native-map-backend-startup.log
+          ! grep -E 'SCRIPT ERROR:|Parse Error:|^FAIL ' /tmp/native-map-backend-startup.log
       - name: Verify independent map library and full-map terrain/water authoring
         if: ${{ !cancelled() && steps.cold_import.outcome == 'success' }}
         run: |

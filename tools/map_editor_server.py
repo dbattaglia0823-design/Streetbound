@@ -134,7 +134,9 @@ def make_handler(token: str = TOKEN):
                     return self._json(409,{"error":str(exc)})
                 if route=="/api/active-source":return self._send(200,source.read_bytes())
                 return self._json(200,{"live":True,"token":token,"worldSha":digest(archive),
-                                       "sourceExists":True,"source":active["source"],"worldId":active["id"]})
+                                       "sourceExists":True,"source":active["source"],"worldId":active["id"],
+                                       "projectRoot":str(ROOT.resolve()),
+                                       "projectLaunchRoot":str(Path(__file__).absolute().parents[1])})
             target = allowed_file(route)
             if target is None or not target.exists():
                 return self._json(404, {"error": "Not found"})
