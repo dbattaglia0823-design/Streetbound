@@ -1,10 +1,28 @@
 extends SceneTree
 const Library=preload("res://scripts/dev/native_map_library.gd")
+const Publication=preload("res://scripts/world/world_publication.gd")
 var failures: Array[String]=[]
 func _initialize() -> void:call_deferred("run")
 func check(label: String,ok: bool) -> void:
 	print("%s %s"%["PASS" if ok else "FAIL",label])
 	if not ok:failures.append(label)
+func selector_has_exact_maps(switcher, custom_files: Array[String]) -> bool:
+	# One loaded world, every other immutable bundled world, and exactly the
+	# isolated author's saved maps. The publication catalog can grow without
+	# silently dropping entries or letting duplicate/stale rows pass.
+	var expected: Array[String]=[""]
+	for map in Publication.catalog():
+		if str(map.id)!=str(switcher.loaded_identity):
+			expected.append("catalog:"+str(map.id))
+	expected.append_array(custom_files)
+	var actual: Array[String]=[]
+	for i in switcher.selector.item_count:
+		actual.append(str(switcher.selector.get_item_metadata(i)))
+	expected.sort()
+	actual.sort()
+	if actual!=expected:
+		print("Expected map metadata ",expected,"; actual ",actual)
+	return actual==expected
 func run() -> void:
 	var folder="res://.runtime/map-library-test-%d"%Time.get_ticks_usec()
 	OS.set_environment("STREETBOUND_MAP_LIBRARY",folder)
@@ -62,7 +80,8 @@ func run() -> void:
 		is_equal_approx(float(Library.load_map(switcher.current_file).get("rain_intensity",0.0)),0.65))
 	check("saved_map_can_be_overwritten_atomically",switcher.save_current(e) and Library.load_map(first).regions.size()==2)
 	switcher.map_name.text="Desert loop";switcher.width.value=800;switcher.height.value=800;switcher.create_map(e)
-	check("multiple_maps_appear_in_dropdown",switcher.selector.item_count==3 and Library.list_maps().size()==2)
+	var second: String=switcher.current_file
+	check("multiple_maps_appear_in_dropdown",first!=second and selector_has_exact_maps(switcher,[first,second]) and Library.list_maps().size()==2)
 	check("draft_journals_do_not_appear_as_saved_maps",Library.list_maps().all(func(p):return not p.file.contains(".draft")))
 	for i in switcher.selector.item_count:
 		if str(switcher.selector.get_item_metadata(i))==first:switcher.select(e,i);break
@@ -114,7 +133,7 @@ func run() -> void:
 	switcher._change_weather(e,3)
 	switcher._show_delete(e)
 	switcher._delete_current(e);switcher.delete_dialog.hide()
-	check("delete_returns_to_active_world_and_refreshes_list",not switcher.custom and switcher.selector.item_count==2 and Library.list_maps().size()==1 and Library.load_map(first).is_empty())
+	check("delete_returns_to_active_world_and_refreshes_list",not switcher.custom and selector_has_exact_maps(switcher,[second]) and Library.list_maps().size()==1 and Library.load_map(first).is_empty() and not Library.load_map(second).is_empty())
 	var trash:=DirAccess.open(Library.folder().path_join("deleted-maps"))
 	var recovered: Dictionary={}
 	if trash!=null:
