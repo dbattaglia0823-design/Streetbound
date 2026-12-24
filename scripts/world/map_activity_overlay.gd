@@ -11,6 +11,24 @@ var atlas_mode:=false
 var atlas_entries: Array[Dictionary]=[]
 var on_map:=true
 var _clock:=0.0
+var _draw_center:=Vector2.INF
+var _draw_ppm:=-1.0
+
+# Marker and route draw lists update at their original cadence. Between
+# redraws simply translate cached geometry, exactly like the road artwork.
+func sync_projection()->void:
+	if not on_map or not is_instance_valid(map_view):return
+	var c:Vector2=map_view.center_m
+	var ppm:float=map_view.pixels_per_m
+	if not _draw_center.is_finite() or _draw_ppm!=ppm or (c-_draw_center).length()*ppm>16.0:
+		_draw_center=c
+		_draw_ppm=ppm
+		queue_redraw()
+	var translated:=(_draw_center-c)*ppm
+	if position!=translated:position=translated
+
+func _draw_point(p:Vector2)->Vector2:
+	return (p-_draw_center)*_draw_ppm+map_view.custom_minimum_size*.5
 
 func _process(dt: float) -> void:
 	_clock-=dt
@@ -53,7 +71,7 @@ func atlas_entry_at(local_point: Vector2) -> Dictionary:
 func _draw_atlas(clip: Rect2,density: float) -> void:
 	for entry in atlas_entries:
 		if entry.has("dynamic_event_id"):continue
-		var point:=mapped(entry.point)
+		var point:=_draw_point(entry.point)
 		if not clip.has_point(point):continue
 		var color: Color={"Races":Color("#4edee4"),"Contracts":Color("#dbaa59"),"Garages":Color("#79c4a2"),"Services":Color("#b29ce6"),"Travel":Color("#8eb7ee"),"Places":Color("#c9d7b4")}.get(entry.category,Color.WHITE)
 		if entry.state=="locked":color=Color("#9b9185")
@@ -63,7 +81,7 @@ func _draw_atlas(clip: Rect2,density: float) -> void:
 		draw_circle(point,9.0*density,color)
 		draw_string(ThemeDB.fallback_font,point+Vector2(-4,4)*density,code,HORIZONTAL_ALIGNMENT_LEFT,-1,roundi(12*density),Color("#172528"))
 		# Keep overview uncluttered; labels become visible on zoom.
-		if map_view.pixels_per_m>map_view.fit_scale*2.5 and (dynamic_event.is_empty() or point.distance_to(mapped(dynamic_event.position_m))>18.0*density or not _dynamic_atlas_visible()):
+		if map_view.pixels_per_m>map_view.fit_scale*2.5 and (dynamic_event.is_empty() or point.distance_to(_draw_point(dynamic_event.position_m))>18.0*density or not _dynamic_atlas_visible()):
 			draw_string_outline(ThemeDB.fallback_font,point+Vector2(12,3)*density,str(entry.title),HORIZONTAL_ALIGNMENT_LEFT,-1,roundi(11*density),3,Color("#172528"))
 			draw_string(ThemeDB.fallback_font,point+Vector2(12,3)*density,str(entry.title),HORIZONTAL_ALIGNMENT_LEFT,-1,roundi(11*density),color)
 
@@ -74,7 +92,7 @@ func _dynamic_atlas_visible()->bool:
 
 func _draw_dynamic(clip:Rect2,density:float)->void:
 	if dynamic_event.is_empty():return
-	var at:=mapped(dynamic_event.position_m)
+	var at:=_draw_point(dynamic_event.position_m)
 	if not clip.has_point(at):return
 	var radius:float=(8.0 if map_view.miniature else 13.0)*density
 	var tint:=DynamicView.BONUS_COLOR if dynamic_event.state=="available" else Color("#d3a66c")
@@ -104,19 +122,20 @@ func _draw() -> void:
 			station=next
 		return
 	if not is_instance_valid(map_view):return
+	if not _draw_center.is_finite():sync_projection()
 	# Only the high-DPI pause map opts into larger screen-space glyphs.
 	var density: float = maxf(1.0, float(map_view.get_meta("pause_render_density", 1.0)))
-	var clip:=Rect2(Vector2.ZERO,map_view.custom_minimum_size).grow(20)
+	var clip:=Rect2(Vector2.ZERO,map_view.custom_minimum_size).grow(40)
 	if waypoints.active and nav!=null and not waypoints.suspended:
 		var points: PackedVector2Array=nav.points_m
 		for i in range(1,points.size()):
-			var a:=mapped(points[i-1]);var b:=mapped(points[i])
+			var a:=_draw_point(points[i-1]);var b:=_draw_point(points[i])
 			if not clip.has_point(a) and not clip.has_point(b) and not Rect2(a,b-a).abs().intersects(clip):continue
 			draw_line(a,b,Color("443522"),5.5*density,true);draw_line(a,b,GPS_COLOR,3*density,true)
 	if atlas_mode:_draw_atlas(clip,density)
 	else:
 		for marker in contacts:
-			var contact_point:=mapped(Vector2(float(marker.x),float(marker.y)))
+			var contact_point:=_draw_point(Vector2(float(marker.x),float(marker.y)))
 			if not clip.has_point(contact_point):
 				continue
 			var glyph_size: float=(5.5 if map_view.miniature else 9.0)*density
@@ -132,7 +151,7 @@ func _draw() -> void:
 					font_size,Color("f6d49b"))
 		for race in races:
 			if not is_instance_valid(race) or not bool(race.get("available")):continue
-			var p:=mapped(race.get("start_m"))
+			var p:=_draw_point(race.get("start_m"))
 			if not clip.has_point(p):continue
 			var radius: float=(6.0 if map_view.miniature else 10.0)*density
 			draw_circle(p,radius+2*density,Color("103c43"));draw_circle(p,radius,Color("4edee4"))
@@ -152,7 +171,7 @@ func _draw() -> void:
 				draw_string(font,at,title,HORIZONTAL_ALIGNMENT_LEFT,-1,
 					font_size,Color("eaffed"))
 	if waypoints.active:
-		var p:=mapped(waypoints.destination_m)
+		var p:=_draw_point(waypoints.destination_m)
 		if clip.has_point(p):
 			draw_circle(p,10*density,Color("443522"));draw_circle(p,7*density,GPS_COLOR)
 			draw_arc(p,12*density,0,TAU,32,GPS_COLOR,2*density,true)

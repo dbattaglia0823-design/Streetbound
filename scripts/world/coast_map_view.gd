@@ -49,6 +49,9 @@ func set_minimap_shape(shape: String) -> void:
 
 
 func _ready() -> void:
+	# UI positions are calculated in rendered frame time; inheriting world
+	# physics interpolation makes the static art and markers drift apart.
+	physics_interpolation_mode=Node.PHYSICS_INTERPOLATION_MODE_OFF
 	clip_contents=true
 	mouse_filter=Control.MOUSE_FILTER_STOP
 	ink=Node2D.new()
@@ -154,12 +157,19 @@ func _notification(what: int) -> void:
 	if what==NOTIFICATION_WM_WINDOW_FOCUS_OUT:dragging=false
 
 func _process(_dt: float) -> void:
+	update_view_pose()
+
+func update_view_pose() -> void:
 	if miniature or follow_car: center_m=player_m
 	_update_translation()
 	if cursor!=null:
 		cursor.position=(player_m-center_m)*pixels_per_m+custom_minimum_size*.5
 		cursor.rotation=player_heading
 		cursor.visible=Rect2(Vector2.ZERO,custom_minimum_size).grow(8).has_point(cursor.position)
+	# All map layers translate against one logical center, including the
+	# slower-changing route/marker draw lists.
+	if is_instance_valid(activity_overlay):activity_overlay.call("sync_projection")
+	if is_instance_valid(race_overlay):race_overlay.call("sync_projection")
 
 func _update_translation() -> void:
 	if ink==null: return

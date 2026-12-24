@@ -81,6 +81,39 @@ func run() -> void:
 	for i in 3: await process_frame
 	check("minimap_tracks_car_at_local_scale",mini.center_m.distance_to(main.vehicle.position/20)<.01 and is_equal_approx(mini.pixels_per_m,mini.custom_minimum_size.x/460.0))
 	check("minimap_cursor_stays_centered",mini.cursor.position.distance_to(mini.custom_minimum_size*.5)<.01)
+	# Moving the view must translate the already drawn route/contact markers
+	# even when their inexpensive periodic redraw hasn't run yet.
+	var anchor:=Vector2(530,550)
+	var old_marker_center:Vector2=mini.activity_overlay._draw_center
+	main.vehicle.position+=Vector2(4.0,-3.0)*20.0
+	main.vehicle.reset_physics_interpolation()
+	hud._process(0.0)
+	mini.update_view_pose()
+	var wanted:Vector2=(anchor-mini.center_m)*mini.pixels_per_m+mini.custom_minimum_size*.5
+	check("cached_activity_translation_matches_current_car",
+		mini.activity_overlay._draw_center==old_marker_center and
+		(mini.activity_overlay.position+mini.activity_overlay._draw_point(anchor)).distance_to(wanted)<.01)
+	check("cached_race_route_translation_matches_current_car",
+		(mini.race_overlay.position+mini.race_overlay._on_map(anchor)).distance_to(wanted)<.01)
+	check("process_time_map_transforms_opt_out_of_world_interpolation",
+		mini.physics_interpolation_mode==Node.PHYSICS_INTERPOLATION_MODE_OFF and
+		mini.ink.physics_interpolation_mode==Node.PHYSICS_INTERPOLATION_MODE_OFF)
+	# The grade revision is independent of chunk eviction and origin.
+	var mirror:Node2D=mini.ink.mirror
+	mirror.sync_grade_visibility()
+	var revision:int=mirror.grade_revision
+	var original_layer:int=main.ground.viewed_road_layer
+	var original_overhead:int=main.ground.overhead_road_layer
+	main.ground.viewed_road_layer=-1
+	main.ground.overhead_road_layer=0
+	mirror.sync_grade_visibility()
+	check("cached_map_grade_changes_without_rebuilding_geometry",mirror.grade_revision==revision+1)
+	mirror.sync_grade_visibility()
+	check("same_grade_does_not_repaint_again",mirror.grade_revision==revision+1)
+	main.ground.viewed_road_layer=original_layer
+	main.ground.overhead_road_layer=original_overhead
+	mirror.sync_grade_visibility()
+
 	check("local_street_lookup",not hud.model.nearest_road(Vector2(500,580)).is_empty())
 	print("MAP DETAIL TESTS: ","PASS" if failures.is_empty() else "FAIL")
 	quit(0 if failures.is_empty() else 1)

@@ -19,6 +19,17 @@ var available := false
 var built_count := 0
 var miniature_detail := false
 var contains_animated_water:=false
+var grade_revision:=0
+var _viewed_grade:=Vector2i(999,999)
+
+func sync_grade_visibility()->void:
+	if not is_instance_valid(world):return
+	var grade:=Vector2i(world.viewed_road_layer,world.overhead_road_layer)
+	if grade==_viewed_grade:return
+	_viewed_grade=grade
+	for chunk in chunks.values():
+		if is_instance_valid(chunk):chunk.update_grade_visibility(grade.x,grade.y)
+	grade_revision+=1
 
 
 func _ready() -> void:
@@ -154,6 +165,7 @@ func _sync_dealerships(center_m: Vector2, ppm: float,
 func _process(_delta: float) -> void:
 	if not available or not is_instance_valid(world):
 		return
+	sync_grade_visibility()
 	# Amortize initial image build over frames; a large region must never
 	# synchronously allocate hundreds of copies of the physical world.
 	for iteration in mini(BUILD_PER_FRAME, pending.size()):

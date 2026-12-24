@@ -212,6 +212,10 @@ func _ready() -> void:
 	mini_render.render_target_update_mode=SubViewport.UPDATE_ALWAYS
 	mini_frame.add_child(mini_render)
 	mini_view=map_view(mini_render,Vector2(244,244),true)
+	# One owner samples the local car and prepares the map pose before the
+	# SubViewport update request. The independent atlas and pause map keep
+	# their normal processing.
+	mini_view.set_process(false)
 	mini_view.atlas_requested.connect(func()->void:large=true)
 	mini_image=TextureRect.new()
 	mini_image.name="ClippedMinimap"
@@ -917,4 +921,6 @@ func _process(_dt: float) -> void:
 		view.player_heading=vehicle.rotation
 		if is_instance_valid(view.race_overlay):
 			view.race_overlay.call("set_guidance", current_course, vehicle, current_course != null)
+	if mini.visible:
+		mini_view.call("update_view_pose")
 

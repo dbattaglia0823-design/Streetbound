@@ -135,6 +135,11 @@ jobs:
             grep -q 'TEST DRIVE CONTRACT UI: PASS' "/tmp/contract-ui-$mode.log"
             ! grep -E 'SCRIPT ERROR:|Parse Error:|^FAIL ' "/tmp/contract-ui-$mode.log"
           done
+          qa="$(mktemp -d)"
+          export XDG_DATA_HOME="$qa" STREETBOUND_QA_PROFILE="$qa"
+          timeout --signal=SIGINT --kill-after=5s 100s "$engine" --headless --audio-driver Dummy --path . --fixed-fps 60 --script res://tests/haven_minimap_grade_test.gd 2>&1 | tee /tmp/haven-minimap-grade.log
+          grep -q 'HAVEN MINIMAP GRADE: PASS' /tmp/haven-minimap-grade.log
+          ! grep -E 'SCRIPT ERROR:|Parse Error:|^FAIL ' /tmp/haven-minimap-grade.log
           timeout 220s python3 -B tests/run_dynamic_online_smoke.py "$engine" race
           timeout 220s python3 -B tests/run_dynamic_online_smoke.py "$engine" robbery
       - name: Verify original production artwork and explicit review routing

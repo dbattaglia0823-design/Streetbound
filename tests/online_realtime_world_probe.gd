@@ -89,6 +89,8 @@ func _run() -> void:
 	check("real_world_replication_node_exists", initialized)
 	if initialized:
 		var world: Node = current_scene.get("online_world")
+		var map_hud:Node=get_first_node_in_group("streetbound_world_map_hud")
+		check("online_minimap_tracks_this_clients_local_vehicle",is_instance_valid(map_hud) and map_hud.vehicle==world.local_vehicle and world.local_vehicle==current_scene.get("vehicle"))
 		if role == "host":
 			var peer_ready: bool = await _poll_until(func() -> bool:
 				return session.world_ready_peers.size() == 1)
@@ -149,6 +151,9 @@ func _run() -> void:
 					world.targets.has(session.own_id()) and \
 					world.peer_cars.has(1))
 			check("guest_receives_ordered_authoritative_car_snapshots", received)
+			if received and is_instance_valid(map_hud):
+				map_hud._process(0.0)
+				check("guest_minimap_uses_local_corrected_pose_not_remote_host",map_hud.mini_view.center_m.distance_to(world.local_vehicle.global_position/20.0)<.01 and map_hud.mini_view.cursor.position.distance_to(map_hud.mini_view.custom_minimum_size*.5)<.01)
 			if received:
 				var previous: int = int(world._last_received_sequence)
 				await create_timer(0.8).timeout

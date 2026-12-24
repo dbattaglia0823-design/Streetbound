@@ -12,6 +12,19 @@ var map_view: Control
 var on_map := false
 var enabled := false
 var _clock := 0.0
+var _draw_center:=Vector2.INF
+var _draw_ppm:=-1.0
+
+func sync_projection()->void:
+	if not on_map or not is_instance_valid(map_view):return
+	var c:Vector2=map_view.get("center_m")
+	var ppm:float=map_view.get("pixels_per_m")
+	if not _draw_center.is_finite() or _draw_ppm!=ppm or (c-_draw_center).length()*ppm>16.0:
+		_draw_center=c
+		_draw_ppm=ppm
+		if enabled:queue_redraw()
+	var translated:=(_draw_center-c)*ppm
+	if position!=translated:position=translated
 
 
 func _ready() -> void:
@@ -43,7 +56,7 @@ func _process(dt: float) -> void:
 
 
 func _on_map(point_m: Vector2) -> Vector2:
-	return (point_m - map_view.get("center_m")) * float(map_view.get("pixels_per_m")) + map_view.custom_minimum_size * 0.5
+	return (point_m - _draw_center) * _draw_ppm + map_view.custom_minimum_size * 0.5
 
 
 func _draw() -> void:
@@ -57,9 +70,10 @@ func _draw() -> void:
 	if on_map:
 		if not is_instance_valid(map_view):
 			return
+		if not _draw_center.is_finite():sync_projection()
 		var size: Vector2 = map_view.custom_minimum_size
 		var density: float = maxf(1.0, float(map_view.get_meta("pause_render_density", 1.0)))
-		var clip := Rect2(Vector2.ZERO, size).grow(12.0 * density)
+		var clip := Rect2(Vector2.ZERO, size).grow(12.0 * density+20.0)
 		var player_station: float = navigation.call("station_at", player.global_position / PPM)
 		# Batch continuous visible runs instead of two draw commands per
 		# one-metre sample. Keep all original visual knots and progress colors.

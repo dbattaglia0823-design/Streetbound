@@ -36,6 +36,13 @@ var _surface: SubViewport
 var _sheet: Sprite2D
 var _field: ColorRect
 var _painted_chunks := -1
+# A raster is identified by its *projection*, not just its chunk contents.
+# Two origins using the same resident cells produce different pixels.
+var _painted_center := Vector2.INF
+var _painted_ppm := -1.0
+var _painted_dimensions := Vector2.ZERO
+var _painted_surface_size := Vector2i.ZERO
+var _painted_grade := -1
 var _sample_time := 0.0
 var _last_ground_sample:=PackedFloat32Array()
 var surface_refreshes:=0
@@ -46,11 +53,13 @@ const GroundRoad=preload("res://scripts/world/road_surface.tres")
 const GROUND_INPUT_EPSILON:=.0025
 
 func _ready() -> void:
+	physics_interpolation_mode=Node.PHYSICS_INTERPOLATION_MODE_OFF
 	texture_filter=CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 	mirror=Node2D.new()
 	mirror.set_script(Mirror)
 	mirror.world=world
 	mirror.miniature_detail=miniature
+	mirror.physics_interpolation_mode=Node.PHYSICS_INTERPOLATION_MODE_OFF
 	if not miniature or DisplayServer.get_name()=="headless":
 		add_child(mirror)
 		set_process(false)
@@ -94,8 +103,8 @@ func _resize_surface() -> void:
 		_surface.size = padded * density
 		_sheet.scale = Vector2.ONE / density
 		_field.size = Vector2(padded)
-	_surface.render_target_update_mode = SubViewport.UPDATE_ONCE
-	_painted_chunks = -1
+		_surface.render_target_update_mode = SubViewport.UPDATE_ONCE
+		_painted_chunks = -1
 
 static func ground_requires_repaint(previous:PackedFloat32Array,current:PackedFloat32Array,animated:bool)->bool:
 	if animated or previous.size()!=current.size():return true
@@ -116,12 +125,14 @@ func _ground_sample()->PackedFloat32Array:
 func _process(dt:float)->void:
 	if not mirror_enabled or not is_visible_in_tree():return
 	_sample_time+=dt
+	mirror.sync_grade_visibility()
 	# Repaint immediately on real geometry changes, and still sample changing
 	# weather every half second. An inland dry static map needs no redundant
 	# full-resolution nested viewport render when the shader inputs didn't
 	# change perceptibly. Water and wet rain keep their original animation
 	# sampling, and the cursor/traffic/routes remain on the live parent map.
-	var geometry_changed:bool=_painted_chunks!=mirror.built_count
+	var projection_changed:bool=_painted_center!=center or _painted_ppm!=ppm or _painted_dimensions!=viewport_size or _painted_surface_size!=_surface.size
+	var geometry_changed:bool=_painted_chunks!=mirror.built_count or projection_changed or _painted_grade!=mirror.grade_revision
 	if not geometry_changed and _sample_time<.5:return
 	if get_viewport() is SubViewport and get_viewport().render_target_update_mode==SubViewport.UPDATE_DISABLED:return
 	var current:=_ground_sample()
@@ -130,6 +141,11 @@ func _process(dt:float)->void:
 	if not geometry_changed and not ground_requires_repaint(_last_ground_sample,current,animated):return
 	_surface.render_target_update_mode=SubViewport.UPDATE_ONCE
 	_painted_chunks=mirror.built_count
+	_painted_center=center
+	_painted_ppm=ppm
+	_painted_dimensions=viewport_size
+	_painted_surface_size=_surface.size
+	_painted_grade=mirror.grade_revision
 	_last_ground_sample=current
 	surface_refreshes+=1
 
@@ -154,6 +170,12 @@ func configure(next_center: Vector2, scale_value: float, dimensions: Vector2) ->
 	if _surface!=null:
 		_sheet.visible=mirror_enabled
 		_resize_surface()
+		# The nested viewport texture is a render dependency of the parent
+		# map texture. Explicitly request its repaint when the new origin is
+		# adopted, even if there are no new chunks or weather changes. Never
+		# display the previous terrain raster under a newly centered cursor.
+		if mirror_enabled and get_viewport().render_target_update_mode != SubViewport.UPDATE_DISABLED:
+			_surface.render_target_update_mode=SubViewport.UPDATE_ONCE
 	queue_redraw()
 
 func label(value: String, at: Vector2, size: int, color: Color, angle := 0.0) -> bool:
