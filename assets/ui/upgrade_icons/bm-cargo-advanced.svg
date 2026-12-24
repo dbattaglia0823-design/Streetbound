@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256" viewBox="0 0 128 128">
+<defs>
+  <linearGradient id="steel" x1="0%" y1="0%" x2="85%" y2="100%"><stop stop-color="#f9fcff"/><stop offset=".25" stop-color="#c8dae3"/><stop offset=".55" stop-color="#77939f"/><stop offset=".72" stop-color="#a7c2cb"/><stop offset="1" stop-color="#38515f"/></linearGradient>
+  <linearGradient id="metal" x1="0%" y1="0%" x2="90%" y2="100%"><stop stop-color="#c6dce5"/><stop offset=".4" stop-color="#809ba9"/><stop offset="1" stop-color="#334d5a"/></linearGradient>
+  <linearGradient id="deep"><stop stop-color="#556b78"/><stop offset="1" stop-color="#23333e"/></linearGradient>
+  <linearGradient id="rubber" x1="0" x2="1" y1="0" y2="1"><stop stop-color="#687781"/><stop offset=".37" stop-color="#3d4b53"/><stop offset="1" stop-color="#1e2930"/></linearGradient>
+  <linearGradient id="accent" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#f1f6f5"/><stop offset=".25" stop-color="#658fa8"/><stop offset="1" stop-color="#30404b"/></linearGradient>
+  <radialGradient id="hole"><stop stop-color="#101a22"/><stop offset="1" stop-color="#405563"/></radialGradient>
+</defs>
+<ellipse cx="65" cy="114" rx="49" ry="6" fill="#060b10" opacity=".48"/>
+<path d="M21 43l10 -12h85l-10 12z" fill="url(#steel)" stroke="#15202a" stroke-width="2.4" stroke-linejoin="round" stroke-linecap="round" /><path d="M106 43l10 -12v58l-10 12z" fill="url(#deep)" stroke="#15202a" stroke-width="2.4" stroke-linejoin="round" stroke-linecap="round" /><rect x="21" y="43" width="85" height="58" rx="2" fill="url(#metal)" stroke="#15202a" stroke-width="2.2"/><rect x="29" y="50" width="69" height="45" rx="4" fill="url(#deep)" stroke="#15202a" stroke-width="2.2"/><rect x="32" y="53" width="63" height="16" rx="2" fill="url(#accent)" stroke="#15202a" stroke-width="2.2"/><rect x="32" y="74" width="63" height="17" rx="2" fill="url(#steel)" stroke="#15202a" stroke-width="2.2"/><rect x="54" y="58" width="17" height="5" rx="1" fill="#26333e" stroke="#15202a" stroke-width="2.2"/><rect x="54" y="80" width="17" height="5" rx="1" fill="#26333e" stroke="#15202a" stroke-width="2.2"/><path d="M23 43h81m-75 55h65" fill="none" stroke="#e8f3f7" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round" /><path d="M43 32v-9h39v9" fill="none" stroke="url(#steel)" stroke-width="5" stroke-linejoin="round" stroke-linecap="round" />
+</svg>

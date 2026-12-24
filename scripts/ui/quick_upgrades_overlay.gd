@@ -206,17 +206,51 @@ func _make_button(parent: Node, title: String, at: Vector2,
 	return button
 
 
-# Authored vector part silhouettes: no font glyph or external artwork dependency.
+# Original family-specific vector illustrations. Category buttons show a
+# representative part; owned/catalog/receipt/inbox icons use exact family.
+const CATEGORY_ART={
+	"engine":"engine-street","turbo":"turbo-balanced","supercharger":"supercharger-roots",
+	"transmission":"transmission-street","tires":"tires-allround","suspension":"suspension-balanced",
+	"nitrous":"nitrous-balanced","chassis":"bm-chassis-reinforced","bumpers":"bm-bumper-reinforced",
+	"protection":"bm-engine-shield","cargo":"bm-cargo-light"}
+const ART_DIRECTORY="res://assets/ui/upgrade_icons/"
+
 func _part_icon(slot: String) -> Texture2D:
 	if _icon_cache.has(slot):
 		return _icon_cache[slot] as Texture2D
-	# Preserve concept art and inline SVG fallbacks.
-	var art_path := preload("res://scripts/visual/skyline_assets.gd").path(slot)
-	if ResourceLoader.exists(art_path,"Texture2D"):
-		var art := load(art_path) as Texture2D
-		if art != null:
-			_icon_cache[slot] = art
-			return art
+	# Preserve the explicitly requested isolated Skyline category review.
+	# Production and individual family icons use original bespoke vectors.
+	var skyline=preload("res://scripts/visual/skyline_assets.gd")
+	if CATEGORY_ART.has(slot) and skyline.active(slot):
+		var review_path:=skyline.path(slot)
+		if ResourceLoader.exists(review_path,"Texture2D"):
+			var review:=load(review_path) as Texture2D
+			if review!=null:
+				_icon_cache[slot]=review
+				return review
+	var key:=str(CATEGORY_ART.get(slot,slot))
+	if not key.contains("/") and not key.contains("..") and not key.contains("\\"):
+		var art_path:=ART_DIRECTORY+key+".svg"
+		if ResourceLoader.exists(art_path,"Texture2D"):
+			var art:=load(art_path) as Texture2D
+			if art!=null:
+				_icon_cache[slot]=art
+				return art
+	# A future/missing family keeps its category silhouette rather than
+	# rendering a blank tile. Legacy original category art remains fallback.
+	if not CATEGORY_ART.has(slot):
+		var category:=slot.get_slice("-",0)
+		if slot.begins_with("bm-"):category="bumpers" if slot.begins_with("bm-bumper") else "protection" if slot.begins_with("bm-engine") else slot.get_slice("-",1)
+		if not CATEGORY_ART.has(category):category="engine"
+		var fallback:=_part_icon(category)
+		_icon_cache[slot]=fallback
+		return fallback
+	var legacy_path:=skyline.path(slot)
+	if ResourceLoader.exists(legacy_path,"Texture2D"):
+		var legacy:=load(legacy_path) as Texture2D
+		if legacy!=null:
+			_icon_cache[slot]=legacy
+			return legacy
 	var shapes: Dictionary = {
 		"engine": '<path d="M9 38l17-16 38 2 15 14-7 30-42 10L9 63z" fill="url(#dark)"/><path d="M23 22l13-10 35 8 6 14-40 6z" fill="url(#steel)"/><path d="M13 34l24 6-5 31-19-8z" fill="url(#metal)"/><path d="M38 41l37-8-6 28-35 10z" fill="url(#steel)"/><path d="M28 24l11-8 25 7-9 9z" fill="#29343c"/><path d="M41 18l-6 9m14-7l-6 9m14-7l-6 9" stroke="#a6bdc7" stroke-width="3"/><path d="M42 46l27-6m-29 13l27-6m-29 13l27-6" stroke="#465864" stroke-width="3"/><circle cx="23" cy="56" r="9" fill="url(#steel)"/><circle cx="23" cy="56" r="4" fill="#28333d"/><path d="M12 40l-5 2v14l6 2M71 27l8 1 4 10" fill="none" stroke="#bccbd1" stroke-width="4"/>',
 		"turbo": '<path d="M46 12q24 0 30 18l-2 15-14-4q2 22-18 31Q12 79 7 50 3 23 28 15z" fill="url(#steel)"/><path d="M60 16h19v20H62z" fill="url(#metal)"/><ellipse cx="80" cy="26" rx="5" ry="10" fill="#2a3842"/><circle cx="36" cy="44" r="25" fill="url(#dark)"/><circle cx="36" cy="44" r="20" fill="url(#steel)"/><g fill="#405360"><path d="M36 26q9 9 2 17l-2 1-4-15z" transform="rotate(0 36 44)"/><path d="M36 26q9 9 2 17l-2 1-4-15z" transform="rotate(40 36 44)"/><path d="M36 26q9 9 2 17l-2 1-4-15z" transform="rotate(80 36 44)"/><path d="M36 26q9 9 2 17l-2 1-4-15z" transform="rotate(120 36 44)"/><path d="M36 26q9 9 2 17l-2 1-4-15z" transform="rotate(160 36 44)"/><path d="M36 26q9 9 2 17l-2 1-4-15z" transform="rotate(200 36 44)"/><path d="M36 26q9 9 2 17l-2 1-4-15z" transform="rotate(240 36 44)"/><path d="M36 26q9 9 2 17l-2 1-4-15z" transform="rotate(280 36 44)"/><path d="M36 26q9 9 2 17l-2 1-4-15z" transform="rotate(320 36 44)"/></g><circle cx="36" cy="44" r="5" fill="url(#metal)"/><path d="M16 62q11 10 24 6" stroke="#e5edf2" fill="none" stroke-width="2"/>',
@@ -240,7 +274,17 @@ func _part_icon(slot: String) -> Texture2D:
 
 
 func _part_art_slot(template:Dictionary)->String:
-	return "supercharger" if str(template.get("slot",""))=="turbo" and Parts.induction_type(template)=="supercharger" else str(template.get("slot",selected_slot))
+	var id:=str(template.get("id",""))
+	var canonical:=Parts.get_part(id)
+	if not canonical.is_empty():
+		if Parts.is_black_market(canonical):return id
+		return id.trim_suffix("-"+str(canonical.rarity).to_lower())
+	var category:=str(template.get("slot",selected_slot))
+	return category if CATEGORY_ART.has(category) else "engine"
+
+func _part_finish(template:Dictionary)->Color:
+	var finishes:=[Color.WHITE,Color("#ffe4c4"),Color("#c8eaff"),Color("#edd2ff")]
+	return finishes[clampi(int(template.get("finish",0)),0,finishes.size()-1)]
 
 func _tile_icon(parent: Control, slot: String, at: Vector2, extent: float) -> void:
 	var art := TextureRect.new()
@@ -337,10 +381,8 @@ func _part_tile(button: Button, template: Dictionary, state: String, _detail: St
 	var rarity_label := _tile_label(button,rarity_text,12,tint,Rect2(7,29,196,18))
 	rarity_label.name="PartRarity"
 	_tile_icon(button,_part_art_slot(template),Vector2(5,49),76)
-	if template.has("finish"):
-		var finishes := [Color.WHITE,Color("#ffe4c4"),Color("#c8eaff"),Color("#edd2ff")]
-		var icon := button.get_node("PartIcon") as TextureRect
-		icon.modulate = finishes[int(template.finish)]
+	var icon := button.get_node("PartIcon") as TextureRect
+	icon.modulate=_part_finish(template)
 	var rows := Parts.summary(template).split("   /   ",false)
 	var row_height := minf(19.0,78.0/maxf(1.0,float(rows.size())))
 	for i in rows.size():
@@ -437,6 +479,8 @@ func _build_picker() -> void:
 		var slot := str(Parts.BLACK_MARKET_SLOTS[i])
 		var category := _make_button(picker,slot.to_upper(),Vector2(10,506+i*28),Vector2(136,26),_open_slot.bind(slot))
 		category.add_theme_font_size_override("font_size",11)
+		category.icon=_part_icon(slot)
+		category.add_theme_constant_override("icon_max_width",20)
 		inventory_categories[slot]=category
 		current_car_panel=Panel.new()
 	current_car_panel.name="CurrentFittedCar"
@@ -623,6 +667,7 @@ func _show_comparison(template: Dictionary) -> void:
 	comparison_rarity.add_theme_color_override("font_color",tint)
 	comparison_panel.add_theme_stylebox_override("panel",_panel_style(UPGRADE_PANEL,tint,1,7))
 	comparison_art.texture=_part_icon(_part_art_slot(template)) if not template.is_empty() else null
+	comparison_art.modulate=_part_finish(template)
 	comparison_role.text=str(template.get("role","Choose an owned part to compare it against your current vehicle."))
 	var online: bool=is_instance_valid(online_session) and bool(online_session.active)
 	inventory_equip.disabled=(online and not vehicle.garage_ghost) or comparison_item_uid.is_empty() or economy.can_install_part(car_id,comparison_item_uid)!="ready" or economy.equipped_uid(car_id,selected_slot)==comparison_item_uid or (selected_slot in Parts.BLACK_MARKET_SLOTS and not _market_service_allowed())
@@ -1222,6 +1267,7 @@ func _turn_page(delta:int)->void:
 		var part:=Parts.resolve_item(raw)
 		var index:=locker_items.add_item("%s    %s    Lv %d    %s"%[part.name,part.rarity,raw.get("earned_level",1),raw.uid],_part_icon(_part_art_slot(part)))
 		locker_items.set_item_custom_fg_color(index,Parts.rarity_color(part.rarity))
+		locker_items.set_item_icon_modulate(index,_part_finish(part))
 		locker_items.set_item_metadata(index,part)
 	locker_info.text="%d pending    /    %d spaces including reserve    /    Page %d of %d"%[box.count,2756-economy.upgrade_inventory.size()-economy.reserve.size(),inbox_page+1,maxi(1,box.pages.size())]
 	if box.count==0:locker_info.text="All rewards collected. New parts arrive here when storage fills."

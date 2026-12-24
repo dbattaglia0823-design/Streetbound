@@ -612,7 +612,8 @@ func _show_loot(items:Array,held:int,excess:int)->void:
 		line.mouse_filter=Control.MOUSE_FILTER_IGNORE
 		rows.add_child(line)
 		var art:=TextureRect.new()
-		art.texture=quick_upgrades._part_icon(item.slot)
+		art.texture=quick_upgrades._part_icon(quick_upgrades._part_art_slot(item))
+		art.modulate=quick_upgrades._part_finish(item)
 		art.expand_mode=TextureRect.EXPAND_IGNORE_SIZE
 		art.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 		art.custom_minimum_size=Vector2(48,44)

@@ -21,3 +21,9 @@ The full-size inventory picker now opens directly from the existing upgrade shor
 ## Shared CI follow-up
 
 Fleet art audit now checks the intentional 0.95 horizontal visual track inset against each authored UV while retaining the original axle spacing, silhouette and collision assertions. Circuit compatibility tests use the same exact-version predicate as admission. No gameplay parameters were changed. Runtime checks pending.
+
+### Family-specific native upgrade artwork
+
+The catalog and owned inventory now show 39 original, transparent SVG component illustrations: one for each of the 31 specialist families across five rarities, plus eight individual black-market components. The drawings use mechanically distinct form, e.g. a thick torque-oriented V block, taller high-RPM intake trumpets, different turbo housings and twin-rotor Roots blower, gearbox proportions, tire tread/width, coilover travel and reservoirs, bottle capacity, and physical protection/cargo assemblies. These are stylized game artwork, not engineering specifications. The existing rarity frame/text and deterministic rolled finish tint remain independent of family art. Cards, comparison, reward toast and overflow inbox share the canonical family resolver; categories use representative artwork, with explicitly opted-in Skyline category review still available. Missing future art falls back to its category. No template IDs, rarity, weights, prices, saves, equipment slots or mechanics changed.
+
+Run `python3 tools/generate_upgrade_icons.py` to regenerate the original SVG source and import with Godot. `tests/upgrade_icon_art_test.gd` validates all 163 catalog entries, exact 39 distinct imported textures, category/fallback, actual cards/preview/toast/inbox and optional GPU captures. The original raster art files are retained, not edited.

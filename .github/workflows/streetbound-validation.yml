@@ -1046,6 +1046,14 @@ jobs:
           timeout --signal=SIGINT --kill-after=5s 110s ./Godot_v4.6.3-stable_linux.x86_64 --headless --path . --fixed-fps 60 --script res://tests/quick_upgrades_overlay_test.gd 2>&1 | tee /tmp/godot463-quick-upgrades.log
           grep -q 'QUICK UPGRADES OVERLAY: PASS' /tmp/godot463-quick-upgrades.log
           ! grep -E 'SCRIPT ERROR:|ERROR: Failed to load script|Parse Error:|^FAIL ' /tmp/godot463-quick-upgrades.log
+      - name: Validate exact family-specific upgrade artwork in the native game
+        run: |
+          set -euo pipefail
+          qa="$(mktemp -d)"
+          XDG_DATA_HOME="$qa" STREETBOUND_QA_PROFILE="$qa" timeout --signal=SIGINT --kill-after=5s 110s ./Godot_v4.6.3-stable_linux.x86_64 --headless --path . --script res://tests/upgrade_icon_art_test.gd 2>&1 | tee /tmp/upgrade-icon-art.log
+          grep -q 'UPGRADE ICON ART: PASS' /tmp/upgrade-icon-art.log
+          ! grep -E 'SCRIPT ERROR:|ERROR: Failed to load script|Parse Error:|^FAIL ' /tmp/upgrade-icon-art.log
+
       - name: Validate compact dashboard, vertical meters, zero text overlap and telemetry on Godot 4.6.3
         if: ${{ !cancelled() && steps.cold_import.outcome == 'success' }}
         run: |
