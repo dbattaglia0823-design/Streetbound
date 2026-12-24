@@ -1,101 +1,94 @@
-extends CanvasLayer
-## Compact, always-current player + currently equipped vehicle progression.
-## The dealership and garage share this exact economy/XP data model.
-# Explicit script dependency: class_name lookups are not reliable before Godot imports.
-const OwnershipModel = preload("res://scripts/vehicle/vehicle_ownership.gd")
-const Progress = preload("res://scripts/vehicle/race_progression.gd")
-const Catalog = preload("res://scripts/vehicle/player_vehicle_catalog.gd")
-var economy: OwnershipModel
-# When supplied, render directly into the existing top-left driving HUD.
-var host: VBoxContainer
-var player_label: Label
-var car_label: Label
-var player_bar: ProgressBar
-var car_bar: ProgressBar
-var rarity_label: Label
+extends PanelContainer
+## Small, read-only local career summary. Ownership's changed signal drives
+## text; the only lightweight timed check hides it behind blocking menus.
+const OwnershipModel=preload("res://scripts/vehicle/vehicle_ownership.gd")
+const Style=preload("res://scripts/ui/racing_menu_style.gd")
+var economy:OwnershipModel
+var local_guest:=false
+var cash_label:Label
+var player_label:Label
+var car_label:Label
+var _menu_clock:=0.0
+var _navigation:Node
+var _last_values:Array=[]
+var refresh_count:=0
 
-
-func _ready() -> void:
-	name = "DriverCarProgressHUD"
-	layer = 4
-	var col: VBoxContainer
-	if is_instance_valid(host):
-		# A single shared panel replaces the old floating level box.
-		col = host
-	else:
-		# Standalone fallback for scenes that do not create a driving HUD.
-		var shell := PanelContainer.new()
-		shell.name = "ProgressionPanel"
-		shell.position = Vector2(766,24)
-		shell.custom_minimum_size = Vector2(325,108)
-		add_child(shell)
-		col = VBoxContainer.new()
-		col.add_theme_constant_override("separation",4)
-		shell.add_child(col)
-	player_label = _label(col,"DRIVER LV 1  /  0 XP TO NEXT",12)
-	player_bar = _bar(col, Color("86c5a1"))
-	car_label = _label(col,"CAR LV 1  /  0 XP TO NEXT",12)
-	car_bar = _bar(col, Color("dda66b"))
-	rarity_label = _label(col,"NEXT UPGRADE RARITY  /  COMMON LV 10",10)
-	rarity_label.add_theme_color_override("font_color",Color("c2d0c0"))
-	if is_instance_valid(economy):
+func _ready()->void:
+	name="DriverCarProgressHUD"
+	mouse_filter=Control.MOUSE_FILTER_IGNORE
+	size_flags_horizontal=Control.SIZE_SHRINK_BEGIN
+	process_mode=Node.PROCESS_MODE_ALWAYS
+	var skin:=Style.surface(Color("#101318de"),Color("#48515cb3"),4)
+	skin.content_margin_left=8
+	skin.content_margin_right=8
+	skin.content_margin_top=3
+	skin.content_margin_bottom=3
+	add_theme_stylebox_override("panel",skin)
+	var row:=HBoxContainer.new()
+	row.name="CareerValues"
+	row.mouse_filter=Control.MOUSE_FILTER_IGNORE
+	row.add_theme_constant_override("separation",8)
+	add_child(row)
+	if local_guest:
+		_label(row,"LOCAL GUEST • NO CAREER",11,Style.MUTED)
+	elif is_instance_valid(economy):
+		cash_label=_label(row,"",16,Style.POSITIVE)
+		cash_label.name="Cash"
+		_label(row,"|",11,Style.MUTED)
+		player_label=_label(row,"",14,Style.TEXT)
+		player_label.name="DriverLevel"
+		_label(row,"|",11,Style.MUTED)
+		car_label=_label(row,"",14,Style.TEXT)
+		car_label.name="CarLevel"
 		economy.changed.connect(refresh)
-	refresh()
-
-
-func _label(parent: VBoxContainer, value: String, size: int) -> Label:
-	var node := Label.new()
-	node.text = value
-	node.add_theme_font_size_override("font_size",size)
-	node.clip_text = true
-	node.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
-	parent.add_child(node)
-	return node
-
-
-func _bar(parent: VBoxContainer, tint: Color) -> ProgressBar:
-	var node := ProgressBar.new()
-	node.max_value = 100.0
-	node.show_percentage = false
-	node.custom_minimum_size.y = 6.0
-	var background := StyleBoxFlat.new()
-	background.bg_color = Color("1c3137")
-	background.set_corner_radius_all(3)
-	var fill := StyleBoxFlat.new()
-	fill.bg_color = tint
-	fill.set_corner_radius_all(3)
-	node.add_theme_stylebox_override("background", background)
-	node.add_theme_stylebox_override("fill", fill)
-	parent.add_child(node)
-	return node
-
-
-func refresh() -> void:
-	if not is_instance_valid(economy) or player_label == null:
-		return
-	var player_level := economy.player_level()
-	var car_level := economy.active_car_level()
-	var car_id := str(economy.active_id)
-	var entry := Catalog.find_by_id(car_id)
-	player_label.text = "DRIVER LV %d/100  /  %s" % [
-		player_level, "MAX LEVEL" if player_level >= 100 else \
-		"%d XP TO NEXT" % Progress.player_xp_remaining(economy.player_xp)]
-	car_label.text = "%s  /  CAR LV %d/50  /  %s" % [
-		str(entry.get("display_name","CAR")).to_upper(),car_level,
-		"MAX XP" if car_level >= 50 else
-		"%d XP TO NEXT" % Progress.car_xp_remaining(int(economy.car_xp.get(car_id,0)))]
-	player_bar.value = Progress.player_level_progress(economy.player_xp)*100.0
-	car_bar.value = Progress.car_level_progress(int(economy.car_xp.get(car_id,0)))*100.0
-	if car_level == 50:
-		rarity_label.text = "MAX CAR LEVEL  /  LEGENDARY PARTS UNLOCKED"
+		refresh()
 	else:
-		var tier := Progress.highest_upgrade_rarity(car_level)
-		var next_tier := "Common"
-		var next_level := 10
-		for rarity in ["Common","Uncommon","Rare","Epic","Legendary"]:
-			if car_level < int(Progress.RARITY_THRESHOLDS[rarity]):
-				next_tier = rarity
-				next_level = int(Progress.RARITY_THRESHOLDS[rarity])
-				break
-		rarity_label.text = "UPGRADES: %s  /  NEXT %s LV %d" % [
-			tier.to_upper(),next_tier.to_upper(),next_level]
+		hide()
+		set_process(false)
+		return
+	_navigation=get_node_or_null("/root/MenuNavigation")
+	_update_visibility()
+
+func _label(parent:HBoxContainer,value:String,font_size:int,tint:Color)->Label:
+	var label:=Label.new()
+	label.text=value
+	label.add_theme_font_size_override("font_size",font_size)
+	label.add_theme_color_override("font_color",tint)
+	label.mouse_filter=Control.MOUSE_FILTER_IGNORE
+	parent.add_child(label)
+	return label
+
+static func _cash_text(balance:int)->String:
+	# Exact ordinary balances. Extremely large balances stay readable without
+	# stretching the status column over the road. Full precision is retained
+	# in the garage wallet and underlying economy, never changed here.
+	if absi(balance)<1000000000:return OwnershipModel.dollars(balance)
+	var suffix:="B"
+	var divisor:=1000000000.0
+	if absi(balance)>=1000000000000000000:
+		suffix="Qi";divisor=1000000000000000000.0
+	elif absi(balance)>=1000000000000000:
+		suffix="Q";divisor=1000000000000000.0
+	elif absi(balance)>=1000000000000:
+		suffix="T";divisor=1000000000000.0
+	return "$%.2f%s"%[float(balance)/divisor,suffix]
+
+func refresh()->void:
+	if not is_instance_valid(economy) or not is_instance_valid(cash_label):return
+	var values:Array=[economy.balance,economy.player_level(),economy.active_car_level(),economy.active_id]
+	if values==_last_values:return
+	_last_values=values
+	cash_label.text=_cash_text(int(values[0]))
+	player_label.text="DRIVER LV %d"%int(values[1])
+	car_label.text="CAR LV %d"%int(values[2])
+	refresh_count+=1
+
+func _update_visibility()->void:
+	var blocked:=get_tree().paused or (is_instance_valid(_navigation) and bool(_navigation.call("blocks_driving")))
+	visible=not blocked
+
+func _process(delta:float)->void:
+	_menu_clock+=delta
+	if _menu_clock<.10:return
+	_menu_clock=0.0
+	_update_visibility()

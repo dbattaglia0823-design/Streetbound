@@ -1,6 +1,9 @@
 extends CanvasLayer
 const DashboardScript = preload("res://scripts/ui/vehicle_dashboard.gd")
 const Style=preload("res://scripts/ui/racing_menu_style.gd")
+const CareerHUD=preload("res://scripts/ui/driver_car_progress_hud.gd")
+var economy:VehicleOwnership
+var career_hud:PanelContainer
 var vehicle: VehicleController2D
 var race: Node2D
 var dashboard: Control
@@ -140,6 +143,10 @@ func _ready() -> void:
 	status_host.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	status_host.add_theme_constant_override("separation",8)
 	add_child(status_host)
+	if is_instance_valid(economy):
+		career_hud=CareerHUD.new()
+		career_hud.economy=economy
+		status_host.add_child(career_hud)
 	get_viewport().size_changed.connect(_layout_status)
 	_layout_status()
 	dashboard = Control.new()
@@ -171,8 +178,9 @@ func _layout_status() -> void:
 	status_host.scale = Vector2.ONE*factor
 
 func on_vehicle_selected(_entry: Dictionary) -> void:
-	# Dashboard reads the live selected configuration directly.
-	pass
+	# Dashboard reads the live configuration; the career summary reads the
+	# same local economy that committed the equipped vehicle.
+	if is_instance_valid(career_hud):career_hud.refresh()
 
 func _process(dt: float) -> void:
 	if is_instance_valid(dashboard):

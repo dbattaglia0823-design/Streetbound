@@ -5,6 +5,7 @@ const VehicleScene = preload("res://scenes/vehicle.tscn")
 const Catalog = preload("res://scripts/vehicle/player_vehicle_catalog.gd")
 const SplitCamera = preload("res://scripts/camera/local_split_camera.gd")
 const VehicleAwarenessScript = preload("res://scripts/ui/offscreen_vehicle_awareness.gd")
+const CareerHUD=preload("res://scripts/ui/driver_car_progress_hud.gd")
 const MOVEMENT := ["throttle","brake","left","right","handbrake","nitrous"]
 const COMMANDS := ["reset","shift_up","shift_down","transmission"]
 
@@ -256,6 +257,13 @@ func _build_views() -> void:
 		note.add_theme_color_override("font_color",Color("#bcd1cc"))
 		box.add_child(note)
 		player_hints.append(note)
+		# Only P1 owns this local career; P2's cloned car has no separate
+		# progression or wallet. Never imply a second account or balance.
+		if i==1 or is_instance_valid(inventory):
+			var career:=CareerHUD.new()
+			career.economy=inventory if i==0 else null
+			career.local_guest=i==1
+			box.add_child(career)
 	_refresh_stats()
 
 func _event_device(event: InputEvent) -> int:

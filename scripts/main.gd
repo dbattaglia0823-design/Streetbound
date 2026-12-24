@@ -233,6 +233,7 @@ func _ready() -> void:
 	hud.layer = 2
 	hud.set_script(HudScript)
 	hud.vehicle = vehicle
+	hud.economy = vehicle_ownership
 	hud.camera = camera
 	hud.race = drag_race
 	if not proving_ground:
