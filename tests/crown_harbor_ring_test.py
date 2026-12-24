@@ -14,7 +14,7 @@ from world_release import _check_payloads
 class CrownRing(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        cls.base=json.loads((ROOT/'map-editor/maps/crown-harbor.world.json').read_bytes())
+        cls.base=json.loads((ROOT/'worlds/published/source-a630942de573322b7b1c.world.json').read_bytes())
         cls.world=add_ring(deepcopy(cls.base));cls.old_count=len(cls.base['roads'])
         cls.new=cls.world['roads'][cls.old_count:]
         with tempfile.TemporaryDirectory() as scratch:
