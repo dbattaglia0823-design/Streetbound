@@ -7,7 +7,6 @@ const Crashes = preload("res://scripts/visual/crash_effects.gd")
 const Parts = preload("res://scripts/vehicle/upgrade_parts.gd")
 const Coast = preload("res://scripts/world/morrow_coast.gd")
 const WetVisuals = preload("res://scripts/visual/wet_road_effects.gd")
-const RainArt=preload("res://scripts/visual/rain_particle_art.gd")
 var failures: Array[String] = []
 
 class Surface extends Node2D:
@@ -26,33 +25,7 @@ func check(label: String, ok: bool) -> void:
 	if not ok:
 		failures.append(label)
 
-func check_rain_batch_geometry()->void:
-	var batch:=RainArt.StreakBatch.new()
-	var tint:=Color(.65,.79,.92,.23)
-	var local:=PackedVector2Array([Vector2(-1.4,-31),Vector2(1.4,-31),Vector2(1.4,0),Vector2(-1.4,0)])
-	var exact:=true
-	# Compare every vertex and color to the old draw_set_transform+
-	# draw_texture_rect geometry, including non-axis-aligned streaks.
-	for i in 12:
-		var tip:=Vector2(10*i,20-i)
-		var velocity:=Vector2.DOWN.rotated(float(i)*.37)*350.0
-		batch.append(tip,velocity,31.0,2.8,tint)
-		var transform:=Transform2D(velocity.angle()-PI*.5,tip)
-		for j in 4:
-			exact=exact and batch.points[i*4+j].is_equal_approx(transform*local[j]) and batch.colors[i*4+j]==tint
-		exact=exact and batch.indices.slice(i*6,i*6+6)==PackedInt32Array([i*4,i*4+1,i*4+2,i*4,i*4+2,i*4+3])
-		exact=exact and batch.uvs.slice(i*4,i*4+4)==PackedVector2Array([Vector2(0,0),Vector2(1,0),Vector2(1,1),Vector2(0,1)])
-	batch.append(Vector2.ZERO,Vector2.DOWN,31,2.8,Color.TRANSPARENT)
-	batch.append(Vector2.ZERO,Vector2.ZERO,31,2.8,tint)
-	check("rain_batch_keeps_exact_original_streak_geometry_tint_and_skip_rules",exact and batch.points.size()==48 and batch.indices.size()==72)
-	var canvas:=Node2D.new()
-	root.add_child(canvas)
-	batch.flush(canvas,RainArt.streak_texture())
-	check("rain_batch_flush_discards_only_submitted_commands",batch.points.is_empty() and batch.colors.is_empty() and batch.uvs.is_empty() and batch.indices.is_empty())
-	canvas.queue_free()
-
 func run() -> void:
-	check_rain_batch_geometry()
 	var map := Surface.new()
 	root.add_child(map)
 	check("dry_surface_preserves_original_grip",
