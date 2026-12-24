@@ -670,7 +670,10 @@ func _keep_activity_notice_clear()->void:
 	# race receipt. Do not suppress them; avoid overlap with the new card.
 	if not is_instance_valid(_notice_layer) or not is_instance_valid(race_results_hud) or not race_results_hud.panel.visible:return
 	for child in _notice_layer.get_children():
-		if child is Label:child.offset_top=maxf(108.0,race_results_hud.panel.position.y+race_results_hud.panel.get_combined_minimum_size().y+8.0)
+		if child is Label:
+			var top:=maxf(108.0,race_results_hud.panel.position.y+race_results_hud.panel.get_combined_minimum_size().y+8.0)
+			child.offset_top=top
+			child.offset_bottom=top+maxf(22.0,child.get_combined_minimum_size().y)
 
 func _career_notice(message:String) -> void:
 	if is_instance_valid(race_results_hud) and race_results_hud.capture_notice(message):return
