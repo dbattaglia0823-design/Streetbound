@@ -38,3 +38,15 @@ The commands modify the active pointer only on explicit success and never
 modify an existing immutable package. For multiplayer, share the same game
 build and exact active archive hash with every participant. Sources, prior
 publications and career saves are not erased during switching.
+
+### Windows checkout integrity
+
+Published source snapshots and baked map archives bind their exact raw bytes
+to SHA-256. Git must not convert their line endings, even when Windows Git is
+configured with `core.autocrlf=true`. The repository's `.gitattributes`
+protects these immutable files, editable source copies, and selectors.
+The map checkout regression simulates Windows checkout and verifies both
+bundled maps' exact file hashes. If a pre-fix checkout cannot list a bundled
+map, protect any local edits first, then restore only affected tracked map
+files from the matching Git revision with the new attributes in effect.
+Never overwrite a personal Map Builder draft or disable checksum validation.

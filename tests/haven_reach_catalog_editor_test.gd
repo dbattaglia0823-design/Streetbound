@@ -35,7 +35,17 @@ func _run()->void:
 	check("editor_passes_real_active_world_guard",editor.open_editor())
 	if not editor.active:quit(1);return
 	check("normal_editor_source_loaded",bool(editor.source_ready))
-	check("catalog_open_selection",editor.map_switcher.open_catalog(editor,"haven-reach.world.json"))
+	var selector:OptionButton=editor.map_switcher.selector
+	var catalog_index: int=-1
+	for i in selector.item_count:
+		if str(selector.get_item_metadata(i))=="catalog:haven-reach.world.json":
+			catalog_index=i
+			break
+	check("actual_map_selector_shows_haven_reach_bundled",catalog_index>=0 and selector.get_item_text(catalog_index)=="Haven Reach (bundled)")
+	if catalog_index<0:quit(1);return
+	selector.select(catalog_index)
+	selector.item_selected.emit(catalog_index)
+	check("catalog_open_selection",editor.map_switcher.custom)
 	check("candidate_copied_to_independent_custom_draft",editor.map_switcher.custom and str(editor.map_switcher.current_file)=="haven-reach.world.json" and str(editor.authoring.doc.name)=="Haven Reach")
 	if not editor.map_switcher.custom:quit(1);return
 	var infill_ids:Dictionary={}

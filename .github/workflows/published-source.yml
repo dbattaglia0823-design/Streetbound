@@ -10,6 +10,8 @@ on:
       - 'map-editor/world-model.js'
       - 'scripts/dev/native_map_switcher.gd'
       - 'tests/published_source_test.py'
+      - 'tests/map_checkout_eol_test.py'
+      - '.gitattributes'
       - 'tests/native_map_library_source_test.gd'
       - '.github/workflows/published-source.yml'
   push:
@@ -22,6 +24,8 @@ on:
       - 'map-editor/world-model.js'
       - 'scripts/dev/native_map_switcher.gd'
       - 'tests/published_source_test.py'
+      - 'tests/map_checkout_eol_test.py'
+      - '.gitattributes'
       - 'tests/native_map_library_source_test.gd'
       - '.github/workflows/published-source.yml'
   workflow_dispatch:
@@ -39,6 +43,8 @@ jobs:
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
+      - name: Verify byte-identical checkout with Windows autocrlf enabled
+        run: python3 -B tests/map_checkout_eol_test.py
       - name: Validate selected source, synthetic grid and safe spawn
         run: python3 -m unittest discover -s tests -p 'published_source_test.py' -v
       - name: Browser map format, roads and editable source roundtrip
