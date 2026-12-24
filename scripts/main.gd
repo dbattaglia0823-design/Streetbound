@@ -613,6 +613,7 @@ func _show_loot(items:Array,held:int,excess:int)->void:
 		rows.add_child(line)
 		var art:=TextureRect.new()
 		art.texture=quick_upgrades._part_icon(quick_upgrades._part_art_slot(item))
+		art.texture_filter=CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 		art.modulate=quick_upgrades._part_finish(item)
 		art.expand_mode=TextureRect.EXPAND_IGNORE_SIZE
 		art.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_CENTERED

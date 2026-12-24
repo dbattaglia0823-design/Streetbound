@@ -417,6 +417,7 @@ rank,id,name,category,brand,grade,score,dealership_id,state,source,active,bundle
 ,res://assets/ui/minimap_circle_mask.gdshader,minimap_circle_mask,2D & data,,,,,Excluded,,0,0,assets/ui/minimap_circle_mask.gdshader,Unsuitable,"Flat graphic, map field, material, reference or sound"
 ,res://assets/ui/title_neon_city.svg,title_neon_city,2D & data,,,,,Excluded,,0,0,assets/ui/title_neon_city.svg,Unsuitable,"Flat graphic, map field, material, reference or sound"
 ,res://assets/ui/title_rainy_intersection.svg,title_rainy_intersection,2D & data,,,,,Excluded,,0,0,assets/ui/title_rainy_intersection.svg,Unsuitable,"Flat graphic, map field, material, reference or sound"
+,res://assets/ui/upgrade_art/realistic_atlas.png,realistic_atlas,2D & data,,,,,Excluded,,0,0,assets/ui/upgrade_art/realistic_atlas.png,Unsuitable,"Flat graphic, map field, material, reference or sound"
 ,res://assets/ui/upgrade_icons/bm-bumper-heavy.svg,bm-bumper-heavy,2D & data,,,,,Excluded,,0,0,assets/ui/upgrade_icons/bm-bumper-heavy.svg,Unsuitable,"Flat graphic, map field, material, reference or sound"
 ,res://assets/ui/upgrade_icons/bm-bumper-reinforced.svg,bm-bumper-reinforced,2D & data,,,,,Excluded,,0,0,assets/ui/upgrade_icons/bm-bumper-reinforced.svg,Unsuitable,"Flat graphic, map field, material, reference or sound"
 ,res://assets/ui/upgrade_icons/bm-cargo-advanced.svg,bm-cargo-advanced,2D & data,,,,,Excluded,,0,0,assets/ui/upgrade_icons/bm-cargo-advanced.svg,Unsuitable,"Flat graphic, map field, material, reference or sound"

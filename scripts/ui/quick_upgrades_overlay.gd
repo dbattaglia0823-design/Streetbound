@@ -206,20 +206,30 @@ func _make_button(parent: Node, title: String, at: Vector2,
 	return button
 
 
-# Original family-specific vector illustrations. Category buttons show a
-# representative part; owned/catalog/receipt/inbox icons use exact family.
+# High-resolution original-style raster art, shared as one GPU atlas.
+# Canonical family keys still route all inventory/receipt/compare/inbox art;
+# mechanically similar variants reuse their category art, with distinct
+# Roots supercharger and high-RPM engine illustrations.
 const CATEGORY_ART={
-	"engine":"engine-street","turbo":"turbo-balanced","supercharger":"supercharger-roots",
-	"transmission":"transmission-street","tires":"tires-allround","suspension":"suspension-balanced",
-	"nitrous":"nitrous-balanced","chassis":"bm-chassis-reinforced","bumpers":"bm-bumper-reinforced",
-	"protection":"bm-engine-shield","cargo":"bm-cargo-light"}
-const ART_DIRECTORY="res://assets/ui/upgrade_icons/"
+	"engine":0,"turbo":1,"supercharger":2,"transmission":3,
+	"tires":4,"suspension":5,"nitrous":6,"chassis":7,
+	"bumpers":8,"protection":9,"cargo":10}
+const ART_ATLAS_PATH="res://assets/ui/upgrade_art/realistic_atlas.png"
+const ART_TILE_SIZE=362
+
+func _part_category(key: String) -> String:
+	if CATEGORY_ART.has(key):return key
+	if key.begins_with("bm-bumper"):return "bumpers"
+	if key.begins_with("bm-engine"):return "protection"
+	var category:=key.get_slice("-",1) if key.begins_with("bm-") else key.get_slice("-",0)
+	return category if CATEGORY_ART.has(category) else "engine"
 
 func _part_icon(slot: String) -> Texture2D:
 	if _icon_cache.has(slot):
 		return _icon_cache[slot] as Texture2D
-	# Preserve the explicitly requested isolated Skyline category review.
-	# Production and individual family icons use original bespoke vectors.
+	var category:=_part_category(slot)
+	# Preserve the explicit isolated Skyline review for representative
+	# category buttons. Production uses the new realistic raster sheet.
 	var skyline=preload("res://scripts/visual/skyline_assets.gd")
 	if CATEGORY_ART.has(slot) and skyline.active(slot):
 		var review_path:=skyline.path(slot)
@@ -228,24 +238,28 @@ func _part_icon(slot: String) -> Texture2D:
 			if review!=null:
 				_icon_cache[slot]=review
 				return review
-	var key:=str(CATEGORY_ART.get(slot,slot))
-	if not key.contains("/") and not key.contains("..") and not key.contains("\\"):
-		var art_path:=ART_DIRECTORY+key+".svg"
-		if ResourceLoader.exists(art_path,"Texture2D"):
-			var art:=load(art_path) as Texture2D
-			if art!=null:
-				_icon_cache[slot]=art
-				return art
-	# A future/missing family keeps its category silhouette rather than
-	# rendering a blank tile. Legacy original category art remains fallback.
-	if not CATEGORY_ART.has(slot):
-		var category:=slot.get_slice("-",0)
-		if slot.begins_with("bm-"):category="bumpers" if slot.begins_with("bm-bumper") else "protection" if slot.begins_with("bm-engine") else slot.get_slice("-",1)
-		if not CATEGORY_ART.has(category):category="engine"
+	var index: int=11 if slot=="engine-high-rpm" else int(CATEGORY_ART[category])
+	var cache_key: String="@realistic_%d"%index
+	if _icon_cache.has(cache_key):
+		_icon_cache[slot]=_icon_cache[cache_key]
+		return _icon_cache[slot] as Texture2D
+	if ResourceLoader.exists(ART_ATLAS_PATH,"Texture2D"):
+		var sheet:=load(ART_ATLAS_PATH) as Texture2D
+		if sheet!=null and sheet.get_size()==Vector2(ART_TILE_SIZE*4,ART_TILE_SIZE*3):
+			var art:=AtlasTexture.new()
+			art.atlas=sheet
+			art.region=Rect2((index%4)*ART_TILE_SIZE,floori(float(index)/4.0)*ART_TILE_SIZE,ART_TILE_SIZE,ART_TILE_SIZE)
+			art.filter_clip=true
+			_icon_cache[cache_key]=art
+			_icon_cache[slot]=art
+			return art
+	# Preserve the original category raster if the new asset is not
+	# available. Inline silhouettes remain the final legacy safety net.
+	if slot!=category:
 		var fallback:=_part_icon(category)
 		_icon_cache[slot]=fallback
 		return fallback
-	var legacy_path:=skyline.path(slot)
+	var legacy_path:=skyline.path(category)
 	if ResourceLoader.exists(legacy_path,"Texture2D"):
 		var legacy:=load(legacy_path) as Texture2D
 		if legacy!=null:
@@ -289,6 +303,7 @@ func _part_finish(template:Dictionary)->Color:
 func _tile_icon(parent: Control, slot: String, at: Vector2, extent: float) -> void:
 	var art := TextureRect.new()
 	art.name = "PartIcon"
+	art.texture_filter=CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 	art.texture = _part_icon(slot)
 	art.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	art.position = at
@@ -472,6 +487,7 @@ func _build_picker() -> void:
 		category.name="InventoryCategory_"+slot
 		category.add_theme_font_size_override("font_size",13)
 		category.icon=_part_icon(slot)
+		category.texture_filter=CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 		category.add_theme_constant_override("icon_max_width",26)
 		inventory_categories[slot]=category
 	_label(picker,"BLACK MARKET",11,SUBTLE,Vector2(10,482),Vector2(136,20))
@@ -480,6 +496,7 @@ func _build_picker() -> void:
 		var category := _make_button(picker,slot.to_upper(),Vector2(10,506+i*28),Vector2(136,26),_open_slot.bind(slot))
 		category.add_theme_font_size_override("font_size",11)
 		category.icon=_part_icon(slot)
+		category.texture_filter=CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 		category.add_theme_constant_override("icon_max_width",20)
 		inventory_categories[slot]=category
 		current_car_panel=Panel.new()
@@ -545,6 +562,7 @@ func _build_comparison_panel() -> void:
 	comparison_title=_label(comparison_panel,"SELECT A PART",20,INK,Vector2(12,6),Vector2(302,31))
 	comparison_rarity=_label(comparison_panel,"",13,SUBTLE,Vector2(12,38),Vector2(302,22))
 	comparison_art=TextureRect.new()
+	comparison_art.texture_filter=CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 	comparison_art.position=Vector2(12,62)
 	comparison_art.size=Vector2(96,96)
 	comparison_art.expand_mode=TextureRect.EXPAND_IGNORE_SIZE
@@ -1212,6 +1230,7 @@ func _build_locker()->void:
 	_label(locker,"PRESETS  /  REWARD INBOX",24,INK,Vector2(30,22),Vector2(570,42))
 	_make_button(locker,"BACK",Vector2(1010,22),Vector2(140,38),_close_locker)
 	locker_items=ItemList.new()
+	locker_items.texture_filter=CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 	locker_items.select_mode=ItemList.SELECT_MULTI
 	locker_items.position=Vector2(30,85)
 	locker_items.size=Vector2(630,390)

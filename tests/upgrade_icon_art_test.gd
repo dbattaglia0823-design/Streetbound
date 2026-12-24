@@ -45,24 +45,31 @@ func _run()->void:
 	for part in Parts.all().values()+Parts.BLACK_MARKET.values():
 		var key:String=quick._part_art_slot(part)
 		var texture:Texture2D=quick._part_icon(key)
-		canonical_ok=canonical_ok and texture!=null and texture.resource_path=="res://assets/ui/upgrade_icons/"+key+".svg"
+		var art_category: String=str(part.slot)
+		if key.begins_with("supercharger-"):art_category="supercharger"
+		var expected_indices: Dictionary={"engine":0,"turbo":1,"supercharger":2,"transmission":3,"tires":4,"suspension":5,"nitrous":6,"chassis":7,"bumpers":8,"protection":9,"cargo":10}
+		var index: int=11 if key=="engine-high-rpm" else int(expected_indices[art_category])
+		var atlas:=texture as AtlasTexture
+		var expected_region:=Rect2((index%4)*362,floori(float(index)/4.0)*362,362,362)
+		canonical_ok=canonical_ok and atlas!=null and atlas.atlas.resource_path=="res://assets/ui/upgrade_art/realistic_atlas.png" and atlas.region==expected_region and atlas.filter_clip
 		var raw:=Parts.make_item(str(part.id),"up-%d"%(count+1),"icon-art-fixture")
 		canonical_ok=canonical_ok and quick._part_art_slot(Parts.resolve_item(raw))==key
 		if not families.has(key):
-			var img:=texture.get_image()
-			var box:=img.get_used_rect()
-			pixels_ok=pixels_ok and not img.is_empty() and box.size.x>=100 and box.size.y>=100 and box.size.x<=256 and box.size.y<=256
-			var h:=HashingContext.new()
-			h.start(HashingContext.HASH_SHA256);h.update(img.get_data())
-			var digest:=h.finish().hex_encode()
-			pixels_ok=pixels_ok and not hashes.has(digest)
-			hashes[digest]=key
+			if not hashes.has(index):
+				var img:=atlas.get_image()
+				var box:=img.get_used_rect()
+				pixels_ok=pixels_ok and not img.is_empty() and img.get_size()==Vector2i(362,362) and box.size.x>=100 and box.size.y>=100 and img.get_pixel(0,0).a<.5
+				var h:=HashingContext.new()
+				h.start(HashingContext.HASH_SHA256);h.update(img.get_data())
+				var digest:=h.finish().hex_encode()
+				pixels_ok=pixels_ok and not hashes.values().has(digest)
+				hashes[index]=digest
 			families[key]={"texture":texture,"uid":raw.uid,"part":part}
 			wallet.upgrade_inventory.append(raw)
 		else:canonical_ok=canonical_ok and texture==families[key].texture
 		count+=1
 	check("all_163_templates_resolve_to_39_canonical_families",canonical_ok and count==163 and families.size()==39,[count,families.size()])
-	check("all_39_imported_vectors_have_distinct_nonempty_visible_pixels",pixels_ok and hashes.size()==39,hashes.size())
+	check("all_12_high_resolution_raster_tiles_have_distinct_nonempty_pixels",pixels_ok and hashes.size()==12,hashes.size())
 	for key in Parts.all_slots():
 		check("category_icon_"+key,quick._part_icon(key)!=null and quick.inventory_categories[key].icon==quick._part_icon(key))
 	check("missing_future_family_falls_back_to_category",quick._part_icon("engine-future-fixture")==quick._part_icon("engine"))
