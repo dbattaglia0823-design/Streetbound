@@ -121,3 +121,18 @@ test('paused explicit Blender asset keeps source properties but displays origina
   assert.match(projectArtwork(prop).src,/Breakwater\/Freight%20Container.webp/);
   setProjectAssets([]);
 });
+
+test('restored legacy artwork resolves saved placements but stays out of the new-art palette',()=>{
+  const oak={id:'project-'+'c'.repeat(24),path:'Map Building Assets/Nature/Oak.svg',
+    name:'Oak',type:'oak',width:128,height:128,collision:'solid',legacyArt:true};
+  const current={...oak,id:'project-'+'d'.repeat(24),path:'Map Building Assets/Nature/OakTree.png',legacyArt:false};
+  const placed={type:'oak',assetId:oak.id,assetPath:oak.path,assetSize:[7,6],assetCollision:'solid'};
+  for(const reviewedPreview of [false,true]){
+    setProjectAssets([oak,current],{reviewedPreview});
+    assert.deepEqual(projectAssets().map(a=>a.id),[current.id]);
+    assert.equal(projectArtwork(placed).path,oak.path);
+    assert.deepEqual(projectArtwork(placed).size,[7,6]);
+    assert.equal(projectArtwork(placed).collision,'solid');
+  }
+  setProjectAssets([]);
+});

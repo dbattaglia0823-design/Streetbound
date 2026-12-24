@@ -49,6 +49,32 @@ class CustomTestWorldBaker(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, 'no exact filename match'):
             make_archive(doc)
 
+    def test_restored_legacy_nature_dependencies_preserve_old_placements(self):
+        from project_asset_catalog import asset_id, catalog, LEGACY_MAP_ART
+        doc=source()
+        for i,(name,kind) in enumerate([("Oak","oak")]*11+[("Pine","pine"),("Palm","palm"),("Rock","rock")]):
+            path=f"Map Building Assets/Nature/{name}.svg"
+            doc["props"].append(dict(id=f"prop-legacy-{i}",name=name,type=kind,
+                x=100+i*20,y=600,rotation=33,scale=1.2,assetId=asset_id(path),
+                assetPath=path,assetSize=[7,6],assetCollision="solid"))
+        before=json.dumps(doc,sort_keys=True)
+        archive=make_archive(doc)
+        self.assertEqual(json.dumps(doc,sort_keys=True),before)
+        rows=archive["props"][1:]
+        self.assertEqual(len(rows),14)
+        for raw,baked in zip(doc["props"][1:],rows):
+            self.assertEqual(baked["asset_path"],raw["assetPath"])
+            self.assertEqual(baked["asset_id"],raw["assetId"])
+            self.assertEqual(baked["p"],[raw["x"],raw["y"]])
+            self.assertAlmostEqual(baked["size"][0],8.4)
+            self.assertAlmostEqual(baked["size"][1],7.2)
+            self.assertTrue(baked["solid"])
+        self.assertEqual({item["path"] for item in catalog() if item.get("legacyArt")}, LEGACY_MAP_ART)
+        doc["props"][-1]["assetPath"]="Map Building Assets/Nature/NoSuchStreetboundTree.svg"
+        doc["props"][-1]["assetId"]=asset_id(doc["props"][-1]["assetPath"])
+        with self.assertRaisesRegex(ValueError,"Missing project artwork"):
+            make_archive(doc)
+
     def test_moved_art_preserves_placement_and_canonical_path(self):
         from project_asset_catalog import asset_id, catalog
         item=next(a for a in catalog() if a['type']=='house')

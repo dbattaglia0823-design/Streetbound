@@ -468,7 +468,7 @@ func _walk_building_assets(folder: String) -> void:
 				if texture != null:
 					var relative := child.trim_prefix("res://assets/")
 					var meta := _read_asset_metadata(child.get_basename()+".asset.json")
-					_register_project_asset(relative,entry.get_basename(),texture,meta,[])
+					if not Art.legacy_map_art_path(relative):_register_project_asset(relative,entry.get_basename(),texture,meta,[])
 		entry = directory.get_next()
 	directory.list_dir_end()
 

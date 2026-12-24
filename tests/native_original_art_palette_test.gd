@@ -40,7 +40,9 @@ func run()->void:
 		thumbnail_ok=editor.selected_preview.texture==Art.project_sprite(str(prop.asset_path))
 		break
 	print("NATIVE ART PALETTE ",{"retained_registry":exists,"paused_hidden":hidden,"original_visible":visible_original,"original_selection_thumbnail":thumbnail_ok})
-	var okay:=exists and hidden and visible_original and thumbnail_ok
+	var legacy_hidden:bool=not editor.asset_entries.any(func(item:Dictionary)->bool:return Art.legacy_map_art_path(str(item.get("path",""))))
+	print("LEGACY RESTORED ART HIDDEN FROM NEW PALETTE ",legacy_hidden)
+	var okay:=exists and hidden and visible_original and thumbnail_ok and legacy_hidden
 	print("NATIVE ORIGINAL ART PALETTE: %s"%["PASS" if okay else "FAIL"])
 	game.queue_free()
 	await process_frame

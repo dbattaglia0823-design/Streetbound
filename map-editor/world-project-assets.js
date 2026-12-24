@@ -29,7 +29,7 @@ export function setProjectAssets(assets,{reviewedPreview=false}={}){
       registry.set(item.id,{...item,src,pausedArt:!reviewedPreview&&pausedPath(item.path),displayQuarterTurns:route?.[1]||0});
     }
 }
-export const projectAssets=()=>[...registry.values()].filter(item=>!item.pausedArt);
+export const projectAssets=()=>[...registry.values()].filter(item=>!item.pausedArt&&!item.legacyArt);
 export function projectArtwork(prop){
   if(!projectAssetId(prop.assetId)||!types.has(prop.type)||prop.assetRegion?.length)return null;
   const known=registry.get(prop.assetId);

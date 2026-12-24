@@ -2,6 +2,8 @@ extends SceneTree
 ## Check the shipped compact preset using the real native map-source validator.
 const Session=preload("res://scripts/dev/native_map_edit_session.gd")
 const Library=preload("res://scripts/dev/native_map_library.gd")
+const Switcher=preload("res://scripts/dev/native_map_switcher.gd")
+const Art=preload("res://scripts/world/coast_art.gd")
 const PRESET="res://worlds/published/source-8cc1cb9d88a1457b9b53.world.json"
 var failures: Array[String]=[]
 
@@ -36,6 +38,29 @@ func _run() -> void:
 	check("writable_native_source_preserves_road_and_scenery",reopened.get("roads",[]).size()==doc.roads.size() and reopened.get("props",[]).size()==doc.props.size() and str(reopened.get("name",""))=="Testing Map")
 	check("native_library_lists_copied_preset",Library.list_maps().any(
 		func(m):return str(m.get("file",""))=="native-active-library-copy.world.json"))
+	# Historical SVGs were removed when PNG artwork was introduced. Keep
+	# exact old references usable, including transform/collision fields.
+	var legacy:=Library.create("Legacy nature fixture",1200,1000,"grass")
+	var placed:Array=[]
+	for pair in [["Oak","oak"],["Pine","pine"],["Palm","palm"],["Rock","rock"]]:
+		var path: String="Map Building Assets/Nature/%s.svg"%pair[0]
+		var id: String="project-"+path.sha256_text().substr(0,24)
+		placed.append({"id":"prop-legacy-"+str(pair[0]),"name":str(pair[0]),"type":pair[1],"assetPath":path,"assetId":id,"assetSize":[7.0,6.0],"assetCollision":"solid","x":300.5+placed.size()*30,"y":401.5,"scale":1.2,"rotation":33.0})
+		check("legacy_original_art_resolves_"+str(pair[0]),Art.standalone_path(path)=="res://assets/"+path and Art.project_sprite(path)!=null and Art.legacy_map_art_path(path))
+	legacy.props=placed
+	var before:=JSON.stringify(legacy)
+	check("legacy_source_cleanup_is_lossless",Switcher.clean_stale_art(legacy).is_empty() and JSON.stringify(legacy)==before and session._valid_source(legacy))
+	var legacy_file:=Library.save(legacy,"native-legacy-nature.world.json")
+	var legacy_reopened:=Library.load_map(legacy_file)
+	var expected_payload:=JSON.stringify(legacy,"\t",true,true)
+	check("legacy_map_writable_roundtrip",not legacy_file.is_empty() and FileAccess.get_sha256(folder.path_join(legacy_file))==expected_payload.sha256_text() and legacy_reopened==JSON.parse_string(expected_payload) and session._valid_source(legacy_reopened))
+	var unknown:Dictionary=legacy.props[0].duplicate(true)
+	unknown.id="prop-unknown";unknown.assetPath="Map Building Assets/Nature/NoSuchStreetboundTree.svg";unknown.assetId="project-"+str(unknown.assetPath).sha256_text().substr(0,24)
+	legacy.props.append(unknown)
+	before=JSON.stringify(legacy)
+	var issues:=Switcher.clean_stale_art(legacy)
+	check("unknown_asset_flagged_and_preserved",issues.size()==1 and issues[0].contains(str(unknown.assetPath)) and JSON.stringify(legacy)==before)
+	if not legacy_file.is_empty():DirAccess.remove_absolute(ProjectSettings.globalize_path(folder.path_join(legacy_file)))
 	if not saved.is_empty():
 		DirAccess.remove_absolute(ProjectSettings.globalize_path(folder.path_join(saved)))
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(folder))

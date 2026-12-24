@@ -225,6 +225,11 @@ static func vehicle_thumbnail(relative: String) -> Texture2D:
  _vehicle_thumbnails[relative]=thumbnail
  return thumbnail
 
+# Exact historical assets retained for pre-raster map placements only.
+# Their original metadata and image bytes preserve old authored colliders.
+static func legacy_map_art_path(relative: String) -> bool:
+ return relative in ["Map Building Assets/Nature/Oak.svg","Map Building Assets/Nature/Pine.svg","Map Building Assets/Nature/Palm.svg","Map Building Assets/Nature/Rock.svg"]
+
 ## Map artwork must be a complete, individual file. Never load sheet regions.
 static func standalone_path(relative: String) -> String:
  if not (relative.begins_with("Buildings/") or relative.begins_with("Map Building Assets/") or relative.begins_with("Vehicles/")) or ".." in relative or "\\" in relative or ":" in relative:
@@ -348,7 +353,7 @@ static func sprite(kind: String, seed_value: int) -> Texture2D:
   var index: int = posmod(seed_value,available.size())
   return project_sprite(str(available[index]))
  # Generated props already used these fallbacks. Avoid walking the entire
- # asset tree for four retired SVG names. Authored asset paths resolve above.
+ # asset tree for four legacy SVG names. Authored asset paths resolve above.
  if kind in ["tree","pine","palm"]:return canopy_at(posmod(seed_value,TOOLKIT_TREES.size()))
  return null
 

@@ -18,6 +18,7 @@ EXTENSIONS = {'.png', '.webp', '.svg'}
 LEGACY = 'Buildings'
 LIBRARY = 'Map Building Assets'
 VEHICLES = 'Vehicles'
+LEGACY_MAP_ART = {f"Map Building Assets/Nature/{kind}.svg" for kind in ("Oak", "Pine", "Palm", "Rock")}
 ALLOWED_KINDS = {'house', 'building', 'warehouse', 'garage', 'gas_station',
                  'industrial_prop', 'road_prop', 'ground_decal',
                  'oak', 'pine', 'palm', 'bush', 'rock', 'boulder', 'decorative_vehicle'}
@@ -200,6 +201,8 @@ def catalog(root=ROOT, *, reviewed_preview=False):
                     continue
                 meta = _read_meta(path.with_suffix('.asset.json'))
                 item = _entry(relative, width, height, path.stat().st_mtime_ns, meta)
+                if relative in LEGACY_MAP_ART:
+                    item["legacyArt"] = True
                 paused = ("/Skyline/" in relative or "/Breakwater/" in relative
                           or relative.endswith("/Crown and Chip Casino.webp"))
                 if paused and not reviewed_preview:
