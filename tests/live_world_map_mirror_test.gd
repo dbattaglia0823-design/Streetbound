@@ -34,6 +34,11 @@ func run() -> void:
 		Ink.ground_requires_repaint(PackedFloat32Array(),static_ground,false))
 	check("animated_water_and_wet_rain_keep_periodic_map_refresh",
 		Ink.ground_requires_repaint(static_ground,static_ground,true))
+	var water:={"kind":"lake","points":[[2,2],[8,2],[8,8],[2,8]]}
+	check("off_canvas_water_does_not_force_full_minimap_refresh",
+		Mirror.animated_terrain_in_area(water,Rect2(0,0,3,3)) and
+		not Mirror.animated_terrain_in_area(water,Rect2(9,9,3,3)) and
+		not Mirror.animated_terrain_in_area({"kind":"grass","points":water.points},Rect2(0,0,3,3)))
 	var scene: Node = load("res://scenes/main.tscn").instantiate()
 	root.add_child(scene)
 	scene.vehicle.set_physics_process(false)

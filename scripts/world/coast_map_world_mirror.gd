@@ -49,6 +49,18 @@ static func region_cells(center_m: Vector2, ppm: float, size_px: Vector2,
 	return result
 
 
+## Water/foam outside the actual padded canvas cannot change its pixels.
+## Terrain entries are clipped world-metre polygons. A conservative AABB
+## intersection avoids freezing genuinely visible animation, even on a seam.
+static func animated_terrain_in_area(terrain:Dictionary,area:Rect2)->bool:
+	if not str(terrain.get("kind","")) in ["ocean","water","lake","foam","riverbank"]:return false
+	var points:Array=terrain.get("points",[])
+	if points.is_empty():return false
+	var bounds:=Rect2(Vector2(float(points[0][0]),float(points[0][1])),Vector2.ZERO)
+	for point in points:
+		bounds=bounds.expand(Vector2(float(point[0]),float(point[1])))
+	return area.intersects(bounds,true)
+
 ## Return false for wide overviews, which use the inexpensive cartographic
 ## layer from the same data. Detailed views use native game artwork/shaders.
 func configure(center_m: Vector2, ppm: float, dimensions: Vector2,
@@ -69,12 +81,14 @@ func configure(center_m: Vector2, ppm: float, dimensions: Vector2,
 	position = dimensions * .5 - center_m * ppm
 	scale = Vector2.ONE * (ppm / WORLD_PPM)
 	var desired: Dictionary = {}
+	var half_m:=(dimensions*.5+Vector2.ONE*CACHE_PADDING_PX)/ppm
+	var padded_area:=Rect2(center_m-half_m,half_m*2.0)
 	for index in needed:
 		desired[index] = true
 		if not contains_animated_water:
 			var cell:Dictionary=world.data.chunks.get("%d,%d"%[index.x,index.y],{})
 			for terrain in cell.get("terrain",[]):
-				if str(terrain.get("kind","")) in ["ocean","water","lake","foam","riverbank"]:
+				if animated_terrain_in_area(terrain,padded_area):
 					contains_animated_water=true
 					break
 	requested = desired
