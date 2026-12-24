@@ -27,6 +27,7 @@ static func source_solids(lot:Dictionary,props:Array)->Array:
 	var radius:=Access.v(lot.size).length()*.5+Access.MAX_CONNECTION_M+10.0
 	for prop in props:
 		if bool(prop.get("hidden",false)) or prop.get("collisionEnabled",true)==false:continue
+		if str(prop.get("type",""))=="guardrail" and 0 not in prop.get("guardrailLayers",[0]):continue
 		var solid:=str(prop.get("type","")) in ["house","building","warehouse","garage","gas_station","barrier","decorative_vehicle","parked_car","rock","boulder","island","guardrail"] or str(prop.get("assetCollision",""))=="solid" or bool(prop.get("collisionEnabled",false))
 		if not solid:continue
 		var pos:=Vector2(float(prop.x),float(prop.y))

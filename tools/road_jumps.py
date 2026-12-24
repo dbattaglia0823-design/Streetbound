@@ -133,6 +133,8 @@ def bake_into(data):
             if not prop.get("solid") and prop["kind"] not in ("guardrail","tree","oak","pine","palm"):
                 continue
             if prop["kind"] == "guardrail":
+                if 0 not in prop.get("guardrail_layers",[0]):
+                    continue
                 angle = prop.get("angle",0.0)
                 cosine,sine = math.cos(angle),math.sin(angle)
                 sx,sy = prop.get("guardrail_scale",[1.0,1.0])

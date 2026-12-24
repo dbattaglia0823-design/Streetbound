@@ -525,6 +525,7 @@ export function authoredParking(prop,doc){
   layout.stall_blockers=parkingRoadBlockers(doc,prop,box);
   const solidKinds=new Set(['house','building','warehouse','garage','gas_station','barrier','decorative_vehicle','parked_car','rock','boulder','island','guardrail']);
   for(const p of doc.props){
+    if(p.type==="guardrail"&&!(p.guardrailLayers??[0]).includes(0))continue;
     if(p===prop||p.hidden||p.collisionEnabled===false||(!solidKinds.has(p.type)&&p.assetCollision!=='solid'&&p.collisionEnabled!==true))continue;
     const artwork=projectArtwork(p),base=p.assetSize??artwork?.size??BASE_SIZE[p.type];
     if(!base)continue;
@@ -725,6 +726,7 @@ export function drawWorld(ctx,doc,options={}){
     const drawAuthored=prop=>{
 
       if(prop.hidden)return;
+      if(prop.type==="guardrail"&&prop.guardrailLayers&&options.roadLayer!==undefined&&options.roadLayer!=="all"&&!prop.guardrailLayers.includes(options.roadLayer))return;
       const boundSize=prop.type==='guardrail'&&prop.assetSize
         ?Math.max(...prop.assetSize)*prop.scale*Math.max(prop.scaleX??1,prop.scaleY??1)*.5+10:200;
       if(visible({minX:prop.x-boundSize,minY:prop.y-boundSize,maxX:prop.x+boundSize,maxY:prop.y+boundSize},bounds))

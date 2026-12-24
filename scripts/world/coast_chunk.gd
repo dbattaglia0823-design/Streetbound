@@ -132,6 +132,7 @@ var excavation_cap_body: StaticBody2D
 var rail_blocked_caps: Array[PackedVector2Array]=[]
 var rail_portal_body: StaticBody2D
 var rail_terminal_bodies: Array[StaticBody2D]=[]
+var graded_guardrail_bodies: Dictionary={}
 var excavation_mask: ImageTexture
 var excavation_bounds: Rect2
 var excavation_collision_bits := 0
@@ -413,14 +414,17 @@ func setup(owner_world: Node2D, index: Vector2i, data: Dictionary) -> void:
 		var paved_props: Array[Dictionary] = []
 		var above_road_props: Array[Dictionary] = []
 		var canopy_props: Array[Dictionary] = []
-		var rail_props: Array[Dictionary] = []
+		var rail_props: Dictionary = {}
 		var ordered_props: Dictionary = {}
 		var shadow_props: Array[Dictionary] = []
 		var clipped_parking: Dictionary={}
 		for prop in prop_list:
 			if str(prop.kind)=="sidewalk":continue
 			if str(prop.kind)=="guardrail":
-				rail_props.append(prop)
+				var layer:=Guardrails.artwork_layer(prop)
+				if layer<0:continue
+				if not rail_props.has(layer):rail_props[layer]=[]
+				rail_props[layer].append(prop)
 				continue
 			var is_pavement: bool = str(prop.kind) in ["lot", "forecourt"]
 			var order:=int(prop.get("editor_draw_order",0))
@@ -475,19 +479,19 @@ func setup(owner_world: Node2D, index: Vector2i, data: Dictionary) -> void:
 			pavement.prop_list.assign(clipped_parking[z])
 			pavement.origin_m=origin_m
 			clip.add_child(pavement)
-		if not rail_props.is_empty():
+		for layer in rail_props:
 			# Clip continuous authored paths to their tile. Neighboring chunks
 			# share the same artwork without drawing the entire long path twice.
 			var rail_clip:=Control.new()
-			rail_clip.name="GuardrailClip"
+			rail_clip.name="GuardrailClip" if int(layer)==0 else "GuardrailClipLayer_%d"%int(layer)
 			rail_clip.clip_contents=true
 			rail_clip.mouse_filter=Control.MOUSE_FILTER_IGNORE
-			rail_clip.z_index=6
+			rail_clip.z_index=6+16*int(layer)
 			rail_clip.size=(Vector2.ONE*world.chunk_m if render_extent_m==Vector2.ZERO else render_extent_m)*PPM
 			add_child(rail_clip)
 			var rail_art:=Node2D.new()
 			rail_art.set_script(Scenery)
-			rail_art.prop_list=rail_props
+			rail_art.prop_list.assign(rail_props[layer])
 			rail_art.origin_m=origin_m
 			rail_clip.add_child(rail_art)
 		if not shadow_props.is_empty():
@@ -643,6 +647,7 @@ func set_stream_active(active: bool) -> void:
 	if is_instance_valid(rail_portal_body):
 		rail_portal_body.collision_layer=(1|Elevation.collision_bits(1,-6.0)) if active else 0
 	for body in rail_terminal_bodies:body.collision_layer=int(body.get_meta("active_bits")) if active else 0
+	for body in graded_guardrail_bodies.values():body.collision_layer=int(body.get_meta("active_bits")) if active else 0
 
 
 func _setup_excavation() -> void:
@@ -814,7 +819,22 @@ func _build_collisions() -> void:
 			var rail_scale: Array=prop.get("guardrail_scale",[1.0,1.0])
 			var rail_width: float=float(prop.get("guardrail_width",.65))*maxf(
 				float(rail_scale[0]),float(rail_scale[1]))
-			var made: int=Guardrails.collision_shapes(body,path_m,
+			var bits:=Guardrails.collision_mask_for(prop)
+			if bits==0:
+				collision_shape_count-=1
+				continue
+			var rail_body:=body
+			if bits!=1:
+				if not graded_guardrail_bodies.has(bits):
+					var graded:=StaticBody2D.new()
+					graded.name="GuardrailLayers_%d"%bits
+					graded.collision_layer=bits
+					graded.collision_mask=Guardrails.collision_mask_for(prop,2)
+					graded.set_meta("active_bits",bits)
+					add_child(graded)
+					graded_guardrail_bodies[bits]=graded
+				rail_body=graded_guardrail_bodies[bits]
+			var made: int=Guardrails.collision_shapes(rail_body,path_m,
 				rail_width,origin_m,bounds,
 				str(prop.get("authoring_id","")))
 			collision_shape_count+=made-1

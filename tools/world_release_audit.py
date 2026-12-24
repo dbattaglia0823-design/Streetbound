@@ -47,6 +47,11 @@ def dependencies(archive, root):
         raise ValueError("Map artwork exceeds release package budget")
     return result
 
+def valid_guardrail_layers(layers):
+    return (isinstance(layers,list) and 1<=len(layers)<=2
+            and all(type(v) in (int,float) and math.isfinite(v) and int(v)==v and 0<=v<=2 for v in layers)
+            and (len(layers)==1 or layers[1]==layers[0]+1))
+
 def structural_audit(archive):
     """Check real baked index membership, not just source counts."""
     errors=[]
@@ -81,6 +86,8 @@ def structural_audit(archive):
     for field in ("segments","props"):
         for index,item in enumerate(archive[field]):
             if field=="props":
+                if "guardrail_layers" in item and (item.get("kind")!="guardrail" or not valid_guardrail_layers(item["guardrail_layers"])):
+                    errors.append(f"Prop {index} has invalid guardrail layers")
                 x,y=item["p"]
             else:
                 x=(item["a"][0]+item["b"][0])/2

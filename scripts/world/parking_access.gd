@@ -271,6 +271,7 @@ static func archive_blockers(lot:Dictionary,data:Dictionary)->Array:
 			for index in cell.get("segments",[]):segments[int(index)]=true
 	for index in props:
 		var obstacle:Dictionary=data.props[index]
+		if str(obstacle.kind)=="guardrail" and 0 not in obstacle.get("guardrail_layers",[0]):continue
 		if not bool(obstacle.get("editor_collision_enabled",obstacle.get("solid",false))) and str(obstacle.kind)!="guardrail":continue
 		if int(obstacle.get("editor_elevation",0))!=0:continue
 		var at:=v(obstacle.p)

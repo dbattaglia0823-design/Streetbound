@@ -1,5 +1,6 @@
 extends RefCounted
 ## Read-only archive-to-chunk contract. Never rebuilds or substitutes map data.
+const Rails=preload("res://scripts/world/guardrail_geometry.gd")
 
 static func audit(data: Dictionary) -> Dictionary:
 	var report := {"compatible":false,"status":"ARCHIVE DATA MISSING","errors":[],"expected":{}}
@@ -40,7 +41,10 @@ static func audit(data: Dictionary) -> Dictionary:
 		for index in data[field].size():
 			var item: Dictionary = data[field][index]
 			var p: Vector2
-			if field=="props": p=Vector2(float(item.p[0]),float(item.p[1]))
+			if field=="props":
+				if item.has("guardrail_layers") and (str(item.get("kind",""))!="guardrail" or not Rails.valid_layers(item.guardrail_layers)):
+					errors.append("Prop %d has invalid guardrail layers"%index)
+				p=Vector2(float(item.p[0]),float(item.p[1]))
 			else: p=(Vector2(float(item.a[0]),float(item.a[1]))+Vector2(float(item.b[0]),float(item.b[1])))*.5
 			var cell := Vector2i((p/size).floor())
 			var key := "%d,%d"%[cell.x,cell.y]

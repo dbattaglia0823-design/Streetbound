@@ -173,6 +173,7 @@ var mountain_preview: Node2D
 var bridge_overrides: Dictionary={}
 var bridge_redraw_roads: Dictionary={}
 var preview_body: StaticBody2D
+var graded_preview_bodies:Dictionary={}
 var preview_scenery: Node2D
 var preview_order_batches: Array[Node2D]=[]
 var preview_road_canvases: Dictionary={}
@@ -354,6 +355,7 @@ func set_preview_collision_enabled(enabled: bool) -> void:
 	preview_collisions_enabled = enabled
 	if is_instance_valid(preview_body):
 		preview_body.collision_layer = 1 if enabled else 0
+	for body in graded_preview_bodies.values():body.collision_layer=int(body.get_meta("active_bits")) if enabled else 0
 	if is_instance_valid(mountain_preview) and is_instance_valid(mountain_preview.body):mountain_preview.body.collision_layer=1 if enabled else 0
 
 
@@ -443,6 +445,7 @@ func _refresh_preview_scenery() -> void:
 		elif kind=="guardrail":
 			instance["guardrail_points"]=prop.guardrailPoints
 			instance["guardrail_width"]=prop.guardrailWidth
+			if prop.has("guardrailLayers"):instance["guardrail_layers"]=prop.guardrailLayers.duplicate()
 			instance["guardrail_scale"]=[float(prop.get("scale",1))*float(prop.get("scaleX",1)),float(prop.get("scale",1))*float(prop.get("scaleY",1))]
 		if kind=="lot":
 			instance["editor_clip_pavement"]=true
@@ -470,8 +473,9 @@ func _refresh_preview_scenery() -> void:
 	var ordered: Dictionary={}
 	for instance in rendered:
 		var order:=int(instance.get("editor_draw_order",0))
-		if order==0 and str(instance.kind) not in ["lot","forecourt"]:continue
-		var z:=Roads.surface_draw_z(order,1 if str(instance.kind) in ["lot","forecourt"] else 6)
+		var raised_rail:=str(instance.kind)=="guardrail" and Guardrails.artwork_layer(instance)>0
+		if order==0 and str(instance.kind) not in ["lot","forecourt"] and not raised_rail:continue
+		var z:=Guardrails.artwork_z(instance) if raised_rail else Roads.surface_draw_z(order,1 if str(instance.kind) in ["lot","forecourt"] else 6)
 		if not ordered.has(z):
 			var batch: Array[Dictionary]=[]
 			ordered[z]=batch
@@ -531,7 +535,7 @@ func _refresh_drag_canvases() -> void:
 	if not moving.is_empty():
 		drag_scenery.z_as_relative=false
 		var instance: Dictionary=moving[0]
-		drag_scenery.z_index=Roads.surface_draw_z(int(instance.get("editor_draw_order",0)),1 if str(instance.kind) in ["lot","forecourt"] else 6)
+		drag_scenery.z_index=Guardrails.artwork_z(instance) if str(instance.kind)=="guardrail" else Roads.surface_draw_z(int(instance.get("editor_draw_order",0)),1 if str(instance.kind) in ["lot","forecourt"] else 6)
 	drag_scenery.visible=bool(layer_flags.get("scenery",true)) and not drag_scenery.prop_list.is_empty()
 	drag_scenery.queue_redraw();drag_outline.queue_redraw()
 
@@ -680,13 +684,14 @@ func _rebuild_preview_collisions() -> void:
 		if prior==prop and _collision_shapes.has(id):
 			next_records[id]=prior;continue
 		_remove_collision_shapes(id)
-		var first:=preview_body.get_child_count()
-		_build_preview_prop_collision(prop)
+		var owner:=_preview_collision_owner(prop)
+		var first:=owner.get_child_count()
+		_build_preview_prop_collision(prop,owner)
 		var shapes:Array[CollisionShape2D]=[]
 		var center:=Vector2(float(prop.x),float(prop.y))*PPM
 		var angle:=deg_to_rad(float(prop.get("rotation",0.0)))
-		for index in range(first,preview_body.get_child_count()):
-			var shape:CollisionShape2D=preview_body.get_child(index)
+		for index in range(first,owner.get_child_count()):
+			var shape:CollisionShape2D=owner.get_child(index)
 			shape.set_meta("draft_local_offset",(shape.position-center).rotated(-angle))
 			shape.set_meta("draft_local_angle",shape.rotation-angle)
 			shapes.append(shape)
@@ -700,7 +705,7 @@ func _rebuild_preview_collisions() -> void:
 func _remove_collision_shapes(id:String)->void:
 	for shape in _collision_shapes.get(id,[]):
 		if is_instance_valid(shape):
-			preview_body.remove_child(shape);shape.queue_free()
+			shape.get_parent().remove_child(shape);shape.queue_free()
 	_collision_shapes.erase(id)
 
 func _apply_collision_pose(id:String,point:Vector2,angle:float)->void:
@@ -720,7 +725,23 @@ func _sync_collision_drag(preview:Dictionary)->void:
 	var angle:=deg_to_rad(float(preview.get("rotation",prop.get("rotation",0.0))))
 	_apply_collision_pose(id,Vector2(preview.get("to",Vector2(float(prop.x),float(prop.y))*PPM)),angle)
 
-func _build_preview_prop_collision(prop:Dictionary)->void:
+func _preview_collision_owner(prop:Dictionary)->StaticBody2D:
+	if str(prop.get("type",""))!="guardrail":return preview_body
+	var meta:Dictionary={"guardrail_layers":prop.get("guardrailLayers",[0])}
+	var bits:=Guardrails.collision_mask_for(meta)
+	if bits==1:return preview_body
+	if not graded_preview_bodies.has(bits):
+		var raised:=StaticBody2D.new()
+		raised.name="UnsavedGuardrailLayers_%d"%bits
+		raised.process_mode=Node.PROCESS_MODE_ALWAYS
+		raised.collision_layer=bits if preview_collisions_enabled else 0
+		raised.collision_mask=Guardrails.collision_mask_for(meta,2)
+		raised.set_meta("active_bits",bits)
+		add_child(raised)
+		graded_preview_bodies[bits]=raised
+	return graded_preview_bodies[bits]
+
+func _build_preview_prop_collision(prop:Dictionary,owner:StaticBody2D)->void:
 	var kind := str(prop.get("type",""))
 	if not bool(prop.get("collisionEnabled",true)):
 		return
@@ -729,7 +750,7 @@ func _build_preview_prop_collision(prop:Dictionary)->void:
 		for point_m in Sidewalks.world_points(prop):path.append(point_m)
 		var width:=float(prop.get("guardrailWidth",.65))*float(prop.get("scale",1))
 		width*=maxf(float(prop.get("scaleX",1)),float(prop.get("scaleY",1)))
-		Guardrails.collision_shapes(preview_body,path,width,Vector2.ZERO,Rect2(),str(prop.id))
+		Guardrails.collision_shapes(owner,path,width,Vector2.ZERO,Rect2(),str(prop.id))
 		return
 	var is_decoration := kind in ["oak","pine","palm","bush","streetlight",
 		"sign","parking","dock","planter","garden","field","forecourt",
@@ -1419,8 +1440,10 @@ func _draw_hitbox_view() -> void:
 	# Draft shapes are the actual editor collision objects, including rotated
 	# and alpha-fitted rectangles. Their collision layer can be zero in the
 	# standalone editor; that does not change the intended footprint.
-	if is_instance_valid(preview_body):
-		for child in preview_body.get_children():
+	var owners:Array=graded_preview_bodies.values()
+	if is_instance_valid(preview_body):owners.append(preview_body)
+	for owner in owners:
+		for child in owner.get_children():
 			if not child is CollisionShape2D or child.disabled:continue
 			var shape: Shape2D=child.shape
 			var at: Vector2=to_local(child.global_position)

@@ -45,3 +45,16 @@ test('Road-linked guardrail side intervals round-trip, reject invalid ranges',()
     assert.throws(()=>parseWorld(JSON.stringify(invalid)));
   }
 });
+
+test('Raised and adjacent-transition rail grades round-trip, legacy omission stays absent',()=>{
+  const world=createWorld({width:1000,height:800});
+  assert.equal(parseWorld(serializeWorld(createEntity(world,'props',rail))).props[0].guardrailLayers,undefined);
+  for(const layers of [[0],[1],[2],[0,1],[1,2]]){
+    const doc=createEntity(world,'props',{...rail,guardrailLayers:layers});
+    assert.deepEqual(parseWorld(serializeWorld(doc)).props[0].guardrailLayers,layers);
+  }
+  for(const layers of [[],[0,2],[2,1],[1,1],[-1],[3],[0,1,2],[true],['1'],[.5],null]){
+    assert.throws(()=>createEntity(world,'props',{...rail,guardrailLayers:layers}));
+  }
+  assert.throws(()=>createEntity(world,'props',{...rail,type:'building',guardrailLayers:[1]}));
+});

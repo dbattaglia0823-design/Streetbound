@@ -3,6 +3,7 @@ import math
 import re
 from pathlib import Path
 from project_asset_catalog import building_file, asset_id, resolve_asset
+from world_release_audit import valid_guardrail_layers
 ROOT = Path(__file__).resolve().parents[1]
 BASE_WIDTH, BASE_HEIGHT = 24000, 24000
 
@@ -226,6 +227,11 @@ def _authoring_props(doc, width=BASE_WIDTH, height=BASE_HEIGHT):
                 if not isinstance(p,list) or len(p)!=2 or any(type(v) not in (int,float) or not math.isfinite(v) or abs(v)>12000 for v in p):raise ValueError('Invalid sidewalk point')
             if any(math.dist(a,b)<.5 for a,b in zip(path,path[1:])):raise ValueError('Sidewalk points are too close')
             entry.update(sidewalk_points=path,sidewalk_width=walk_width,sidewalk_scale=[scale*v for v in axes],radius=0)
+        if "guardrailLayers" in raw:
+            layers=raw["guardrailLayers"]
+            if type_name!="guardrail" or not valid_guardrail_layers(layers):
+                raise ValueError("Guardrail layers must be one or two adjacent ground/raised levels (0–2)")
+            entry["guardrail_layers"]=[int(v) for v in layers]
         if type_name=='guardrail':
             path=raw.get('guardrailPoints',[])
             width_m=raw.get('guardrailWidth',0.65)

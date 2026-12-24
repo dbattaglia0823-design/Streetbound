@@ -4,6 +4,12 @@ extends SceneTree
 const Session=preload("res://scripts/dev/native_map_edit_session.gd")
 const PathTools=preload("res://scripts/dev/sidewalk_topology.gd")
 const Guardrail=preload("res://scripts/world/guardrail_geometry.gd")
+const Elevation=preload("res://scripts/world/road_elevation.gd")
+const Chunk=preload("res://scripts/world/coast_chunk.gd")
+const Health=preload("res://scripts/world/world_render_health.gd")
+class RailWorld extends MorrowCoast:
+	func _ready()->void:pass
+
 var failures: Array[String]=[]
 
 func _initialize() -> void:
@@ -33,6 +39,64 @@ func _corner_fixture() -> void:
 	check("wide_offset_sharp_corner_is_continuous_on_both_sides",sharp_runs.size()==2,sharp_runs.size())
 	for run in sharp_runs:
 		check("sharp_rail_reaches_both_road_ends",absf(run[0].x-100)<.01 and absf(run[-1].y-500)<.01)
+
+func _rail(id:String,center:Vector2,half:float,layers:Variant=null)->Dictionary:
+	var prop:Dictionary={"kind":"guardrail","p":[center.x,center.y],"size":[half*2+.65,.65],"angle":0.0,"seed":1,"radius":0,"color":"bdb9a7","solid":false,"authoring_id":id,"guardrail_points":[[-half,0],[half,0]],"guardrail_width":.65,"guardrail_scale":[1,1]}
+	if layers!=null:prop.guardrail_layers=layers
+	return prop
+
+func _hit_rail(at:Vector2,layer:int,id:String)->bool:
+	var query:=PhysicsRayQueryParameters2D.create((at-Vector2(0,1))*20.0,(at+Vector2(0,1))*20.0,Elevation.collision_bits(1,float(layer)*Elevation.HEIGHT_M))
+	var hit:=root.world_2d.direct_space_state.intersect_ray(query)
+	if hit.is_empty():return false
+	var shape:Node=hit.collider.shape_owner_get_owner(hit.collider.shape_find_owner(int(hit.shape)))
+	return str(shape.get_meta("draft_prop_id",""))==id
+
+func _graded_chunk_fixture()->void:
+	var fixture:=RailWorld.new()
+	fixture.chunk_m=192.0
+	var props:Array=[_rail("old-ground",Vector2(70,40),16),_rail("dual-ramp",Vector2(70,60),16,[0,1]),_rail("raised",Vector2(192,80),24,[1]),_rail("upper-two",Vector2(70,100),16,[2])]
+	var cells:Dictionary={"0,0":{"props":[0,1,2,3]},"1,0":{"props":[2]}}
+	fixture.data={"format":"streetbound.streamed-world","version":1,"units":"metres","pixels_per_metre":20,"size":[384,192],"chunk_size":192,"roads":[],"segments":[],"props":props,"chunks":cells,"spawn":[50,120],"junctions":[],"walls":[],"terrain":[],"surface_index":{},"editor_custom_test_drive":true}
+	check("native_health_accepts_valid_graded_archive",Health.audit(fixture.data).compatible)
+	var invalid:=fixture.data.duplicate(true)
+	invalid.props[2].guardrail_layers=[0,2]
+	check("native_health_rejects_invalid_graded_archive",not Health.audit(invalid).compatible)
+	invalid=fixture.data.duplicate(true)
+	invalid.props[2].kind="building"
+	check("native_health_rejects_nonrail_layer_metadata",not Health.audit(invalid).compatible)
+	root.add_child(fixture)
+	var chunks:Array=[]
+	for cell in [Vector2i(0,0),Vector2i(1,0)]:
+		var node:=Chunk.new()
+		node.setup(fixture,cell,cells["%d,%d"%[cell.x,cell.y]])
+		check("actual_chunk_built_"+str(cell),node.setup_complete,node.setup_error)
+		if not node.setup_complete:
+			node.free();fixture.queue_free();return
+		fixture.add_child(node)
+		chunks.append(node)
+	for i in 3:await physics_frame
+	var lower:Node=chunks[0]
+	var upper:Node=chunks[1]
+	check("ground_rail_keeps_old_body",lower.collider_body.collision_layer==1 and _hit_rail(Vector2(70,40),0,"old-ground") and not _hit_rail(Vector2(70,40),1,"old-ground"))
+	var mask:=Elevation.collision_bits(1,6.0)
+	var dual:=mask|1
+	var second:=Elevation.collision_bits(1,12.0)
+	check("raised_rail_actual_collider_is_independent",lower.graded_guardrail_bodies.has(mask) and upper.graded_guardrail_bodies.has(mask) and lower.graded_guardrail_bodies[mask].get_child_count()+upper.graded_guardrail_bodies[mask].get_child_count()==6 and _hit_rail(Vector2(180,80),1,"raised") and _hit_rail(Vector2(204,80),1,"raised") and not _hit_rail(Vector2(180,80),0,"raised") and not _hit_rail(Vector2(204,80),2,"raised"))
+	check("transition_rail_hits_exact_adjacent_grades",lower.graded_guardrail_bodies.has(dual) and _hit_rail(Vector2(70,60),0,"dual-ramp") and _hit_rail(Vector2(70,60),1,"dual-ramp") and not _hit_rail(Vector2(70,60),2,"dual-ramp"))
+	check("second_deck_rail_never_blocks_first_or_ground",lower.graded_guardrail_bodies.has(second) and _hit_rail(Vector2(70,100),2,"upper-two") and not _hit_rail(Vector2(70,100),0,"upper-two") and not _hit_rail(Vector2(70,100),1,"upper-two"))
+	var ground_art:=lower.get_node_or_null("GuardrailClip")
+	var raised_art:=lower.get_node_or_null("GuardrailClipLayer_1")
+	var second_art:=lower.get_node_or_null("GuardrailClipLayer_2")
+	check("raised_clipped_art_above_correct_deck",is_instance_valid(ground_art) and ground_art.z_index==6 and is_instance_valid(raised_art) and raised_art.z_index==22 and is_instance_valid(second_art) and second_art.z_index==38)
+	lower.set_stream_active(false)
+	for i in 3:await physics_frame
+	check("deactivated_chunk_has_no_graded_collider_but_neighbor_survives",not _hit_rail(Vector2(180,80),1,"raised") and not _hit_rail(Vector2(70,60),0,"dual-ramp") and _hit_rail(Vector2(204,80),1,"raised"))
+	lower.set_stream_active(true)
+	for i in 3:await physics_frame
+	check("reactivated_chunk_restores_exact_grade_masks",_hit_rail(Vector2(180,80),1,"raised") and _hit_rail(Vector2(70,60),0,"dual-ramp") and not _hit_rail(Vector2(180,80),0,"raised"))
+	fixture.queue_free()
+	for i in 2:await physics_frame
 
 func run() -> void:
 	_corner_fixture()
@@ -77,6 +141,11 @@ func run() -> void:
 	check("rejects_invalid_guardrail_width",
 		session.add_guardrail(points,3.0).is_empty() and
 		session.doc.props.size()==before_count)
+	var raised_id:=session.add_guardrail([Vector2(310,360),Vector2(340,360)],.65,[1])
+	check("native_add_preserves_explicit_raised_grade",not raised_id.is_empty() and session.prop_at_id(raised_id).guardrailLayers==[1])
+	var raised_copy:=session.duplicate_entity(raised_id)
+	check("native_duplicate_preserves_grade",not raised_copy.is_empty() and session.prop_at_id(raised_copy).guardrailLayers==[1])
+	check("native_rejects_nonadjacent_grade",session.add_guardrail(points,.65,[0,2]).is_empty())
 	var serialized: Variant=JSON.parse_string(JSON.stringify(session.doc))
 	check("saved_source_keeps_guardrail_geometry",
 		serialized is Dictionary and
@@ -121,5 +190,6 @@ func run() -> void:
 		not hit.is_empty() and hit.collider==owner_a,str(hit))
 	owner_a.queue_free()
 	owner_b.queue_free()
+	await _graded_chunk_fixture()
 	print("GUARDRAIL AUTHORING: ","PASS" if failures.is_empty() else "FAIL "+str(failures))
 	quit(0 if failures.is_empty() else 1)

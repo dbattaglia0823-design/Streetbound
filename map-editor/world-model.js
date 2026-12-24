@@ -158,6 +158,13 @@ function validEntity(item,type,w,h){
       if(!Array.isArray(item.sidewalkPoints)||item.sidewalkPoints.length<2||item.sidewalkPoints.length>100)throw new TypeError('Invalid sidewalk path');
       entity.sidewalkPoints=item.sidewalkPoints.map(p=>[real(p[0],-12000,12000,'sidewalk x'),real(p[1],-12000,12000,'sidewalk y')]);
     }
+    if(item.guardrailLayers!==undefined){
+      const layers=item.guardrailLayers;
+      if(entity.type!=='guardrail'||!Array.isArray(layers)||layers.length<1||layers.length>2||
+        layers.some((v,i)=>!Number.isInteger(v)||v<0||v>2||(i>0&&v!==layers[i-1]+1)))
+        throw new RangeError('Guardrail layers must be one or two adjacent ground/raised levels (0–2)');
+      entity.guardrailLayers=layers.slice();
+    }
     if(entity.type==='guardrail'){
       if(entity.assetId)throw new TypeError('Guardrails use continuous path geometry, not prop sprites');
       if(!Array.isArray(item.assetSize)||item.assetSize.length!==2)throw new TypeError('Missing guardrail bounds');

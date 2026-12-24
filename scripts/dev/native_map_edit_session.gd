@@ -19,6 +19,7 @@ const RaceGrid=preload("res://scripts/world/race_start_grid.gd")
 const RoadShapes=preload("res://scripts/dev/road_shape_geometry.gd")
 const Sidewalks=preload("res://scripts/dev/sidewalk_topology.gd")
 const AutoRails=preload("res://scripts/dev/road_auto_guardrails.gd")
+const GradedRails=preload("res://scripts/world/guardrail_geometry.gd")
 const DealershipConfig=preload("res://scripts/world/dealership_config.gd")
 const MAX_ROADS := 180
 const MAX_PROPS := 4000
@@ -208,6 +209,7 @@ func _valid_source(value: Dictionary) -> bool:
 		if prop.has("roadFacing") and not prop.roadFacing is bool:return false
 		if prop.has("buildingSnap") and not prop.buildingSnap is bool:return false
 		if prop.has("collisionEnabled") and not prop.collisionEnabled is bool:return false
+		if prop.has("guardrailLayers") and (str(prop.get("type",""))!="guardrail" or not GradedRails.valid_layers(prop.guardrailLayers)):return false
 		if prop.has("stallDirection") and (str(prop.get("type",""))!="parking" or prop.stallDirection not in ["auto","horizontal","vertical"]):return false
 		if prop.has("parkingOutline"):
 			if str(prop.get("type",""))!="parking" or not prop.parkingOutline is Array or prop.parkingOutline.size()<3 or prop.parkingOutline.size()>180:return false
@@ -1095,7 +1097,9 @@ func adopt_runtime_prop(runtime: Dictionary) -> String:
 
 ## Guardrails are independent, solid road-style polylines. They have no
 ## traffic network connection, junction merging or sidewalk auto-snap.
-func add_guardrail(points_m: Array[Vector2],width_m: float=.65) -> String:
+func add_guardrail(points_m: Array[Vector2],width_m: float=.65,layers:Variant=null) -> String:
+	if layers!=null and not GradedRails.valid_layers(layers):
+		last_error="Guardrail layers need one or two adjacent ground/raised levels (0–2).";return ""
 	if points_m.size()<2 or points_m.size()>100 or width_m<.35 or width_m>2.5:
 		last_error="Guardrails need 2–100 points and width 0.35–2.5 m.";return ""
 	var bounds:=Rect2(points_m[0],Vector2.ZERO)
@@ -1113,6 +1117,7 @@ func add_guardrail(points_m: Array[Vector2],width_m: float=.65) -> String:
 		"x":center.x,"y":center.y,"rotation":0,"scale":1,
 		"assetSize":[bounds.size.x+width_m,bounds.size.y+width_m],
 		"guardrailWidth":width_m,"guardrailPoints":points})
+	if layers!=null:next.props[-1]["guardrailLayers"]=layers.duplicate()
 	return id if _commit(next) else ""
 
 

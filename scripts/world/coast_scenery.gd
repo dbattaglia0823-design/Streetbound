@@ -5,6 +5,7 @@ const TrafficCar = preload("res://scripts/world/traffic_car.gd")
 const GarageGeometry = preload("res://scripts/world/garage_geometry.gd")
 const DowntownPilot = preload("res://scripts/world/downtown_block_pilot.gd")
 const ParkingAccess = preload("res://scripts/world/parking_access.gd")
+const Rails=preload("res://scripts/world/guardrail_geometry.gd")
 const PPM := 20.0
 ## Dev-only editor visibility mask; the source and baked files stay unchanged.
 static var editor_hidden: Dictionary = {}
@@ -43,14 +44,14 @@ func _draw() -> void:
 	# an artificial stripe across T and X junctions.
 	var walks: Array[Dictionary]=[]
 	for prop in prop_list:
-		if filter_default_draw_order and (int(prop.get("editor_draw_order",0))!=0 or str(prop.kind) in ["lot","forecourt"]):continue
+		if filter_default_draw_order and (int(prop.get("editor_draw_order",0))!=0 or str(prop.kind) in ["lot","forecourt"] or (str(prop.kind)=="guardrail" and Rails.artwork_layer(prop)>0)):continue
 		if str(prop.get("kind",""))=="sidewalk":
 			walks.append(prop)
 	for layer_index in 4:
 		for prop in walks:
 			_draw_sidewalk_layer(prop,layer_index)
 	for prop in prop_list:
-		if filter_default_draw_order and (int(prop.get("editor_draw_order",0))!=0 or str(prop.kind) in ["lot","forecourt"]):continue
+		if filter_default_draw_order and (int(prop.get("editor_draw_order",0))!=0 or str(prop.kind) in ["lot","forecourt"] or (str(prop.kind)=="guardrail" and Rails.artwork_layer(prop)>0)):continue
 		if str(prop.get("kind",""))=="guardrail":
 			_draw_guardrail(prop)
 		elif str(prop.get("kind",""))!="sidewalk":

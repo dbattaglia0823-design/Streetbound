@@ -13,6 +13,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "tools"))
 from authored_map_import import _authoring_props  # noqa: E402
 from road_auto_guardrails import props_for, set_auto_guardrails
+from world_release_audit import structural_audit
 
 SAMPLE = {
     "id": "prop-guardrail-fixture-1",
@@ -52,6 +53,23 @@ def main():
         "Guardrails use per-path hitboxes, not the huge prop bounding box"
     )
     assert len(bake(SAMPLE)) == 1
+    assert "guardrail_layers" not in rail
+    for layers in ([0],[1],[2],[0,1],[1,2]):
+        graded=bake(dict(SAMPLE,guardrailLayers=layers))[0]
+        assert graded["guardrail_layers"]==layers and graded["guardrail_points"]==rail["guardrail_points"]
+        assert graded["solid"] is False and graded["radius"]==0
+        archive={"chunks":{"1,1":{"props":[0]}},"chunk_size":192,"roads":[],"segments":[],"props":[graded]}
+        assert structural_audit(archive)["error_count"]==0
+        for bad in ([],[0,2],[1,1],[1,0],[-1],[3],[0,1,2],[True],["1"],[.5]):
+            expect_invalid(dict(SAMPLE,guardrailLayers=bad),bad)
+            invalid=copy.deepcopy(archive)
+            invalid["props"][0]["guardrail_layers"]=bad
+            assert structural_audit(invalid)["error_count"]>0
+        invalid=copy.deepcopy(archive)
+        invalid["props"][0]["kind"]="building"
+        assert structural_audit(invalid)["error_count"]>0
+    expect_invalid(dict(SAMPLE,type="building",guardrailLayers=[1]),"non-rail grade")
+
     scaled = copy.deepcopy(SAMPLE)
     scaled.update(scale=1.5, scaleX=0.8, scaleY=1.2, rotation=35)
     transformed = bake(scaled)[0]
