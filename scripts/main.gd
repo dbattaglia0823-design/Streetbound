@@ -295,6 +295,7 @@ func _ready() -> void:
 	if not proving_ground:
 		race_results_hud=RaceResultsScript.new();add_child(race_results_hud)
 		race_results_hud.card_shown.connect(_keep_activity_notice_clear)
+		get_viewport().size_changed.connect(_keep_activity_notice_clear,CONNECT_DEFERRED)
 	if is_instance_valid(vehicle_ownership) and not map_test_drive:
 		vehicle_ownership.career_notice.connect(_career_notice)
 		vehicle_ownership.parts_received.connect(_show_loot)
