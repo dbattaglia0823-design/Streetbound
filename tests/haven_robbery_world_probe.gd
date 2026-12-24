@@ -127,11 +127,25 @@ func _run()->void:
 				director.tier_picker.select(i)
 				found=true
 		if not check("actual_fixer_picker_lists_convenience",found):finish();return
+		if scenario=="host-pawn":
+			# Independent ordinary storefront rotation, not the dynamic event
+			# clock. Exercise the actual unavailable gate before valid setup.
+			var closed:=Rules.ROTATION_SLOT_SECONDS+1
+			var open:=2*Rules.ROTATION_SLOT_SECONDS+1
+			if not check("isolated_closed_pawn_rotation",not Rules.rotation_state(offer,closed).available and director.set_test_rotation_clock(closed)):finish();return
+			director._host_action()
+			if not check("closed_pawn_refused_without_lobby",director.state=="idle" and director.message=="NO AVAILABLE ROBBERY LOCATIONS"):finish();return
+			if not check("isolated_open_pawn_rotation",Rules.rotation_state(offer,open).available and director.set_test_rotation_clock(open)):finish();return
 		director._host_action()
 		if not check("host_opens_correct_lobby",director.state=="lobby" and director.tier==offer_key,director.message):finish();return
 		if not check("guest_explicitly_joined",await poll(func():return director.participants.has(peer)),director.message):finish();return
 		director._host_action()
 		if not check("host_reserves_connected_real_target",director.state=="pickup" and Rules.robbery_target_ids(offer).has(director.selected_target_id),director.message):finish();return
+		if scenario=="host-pawn":
+			var reserved:=Rules.with_robbery_target(offer,director.selected_target_id)
+			var actual_now:=int(Time.get_unix_time_from_system())
+			var deadline:=int(economy.robbery_cooldowns.get(Rules.location_key(director._world_id(),reserved),0))
+			if not check("ordinary_pawn_reservation_uses_real_wall_cooldown",deadline>=actual_now+Rules.location_cooldown(reserved)-3 and deadline<=actual_now+Rules.location_cooldown(reserved)+3):finish();return
 		print("TARGET ",director.selected_target_id)
 		var target:Dictionary=director.locations[director.selected_target_id]
 		if host_collect:
@@ -162,6 +176,7 @@ func _run()->void:
 				park(local,drop,Vector2(4,0));park(net.peer_cars[peer],drop,Vector2(-4,0))
 				await create_timer(.3).timeout
 				check("ordinary_delivery_no_cash_or_part_before_escape",director.state=="delivery" and economy.balance==before_cash and part_count(economy)==before_parts)
+				if not check("guest_witnesses_unpaid_delivery_before_escape",await poll(func():return FileAccess.file_exists(invite+".delivery-observed"))):finish();return
 				var heat:int=net.shared_police.wanted_level;net.shared_police.clean_escape.emit(heat)
 				var prior_settlement:int=economy.balance;net.shared_police._escape()
 				var normal_cash:=floori(float(floori(float(Rules.configured_reward("robbery",director._offer()).cash)/2.0))*fraction)
@@ -215,6 +230,7 @@ func _run()->void:
 				check("support_guest_sees_timeout_without_rewards",await poll(func():return director.state=="aborted") and economy.balance==before_cash and part_count(economy)==before_parts and not is_instance_valid(director.robbery_popup))
 			else:
 				if not check("support_guest_sees_ordinary_getaway_without_reward",await poll(func():return director.state=="delivery") and economy.balance==before_cash and part_count(economy)==before_parts):finish();return
+				mark(invite+".delivery-observed")
 				if not check("support_guest_sees_ordinary_settlement",await poll(func():return director.state=="results")):finish();return
 				var expected:=floori(float(floori(float(Rules.configured_reward("robbery",director._offer()).cash)/2.0))*director.loot_fraction)
 				check("support_guest_receives_exact_ordinary_cash_and_one_part",economy.balance-before_cash==expected and part_count(economy)==before_parts+1 and not is_instance_valid(director.robbery_popup))

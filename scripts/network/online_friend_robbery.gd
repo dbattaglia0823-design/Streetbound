@@ -45,6 +45,7 @@ var _authority_clock_ms:=0
 var _action_clock_ms:=0
 var _action_tokens:=0.0
 var _rate_rejections:=0
+var _qa_rotation_seconds: int = -1
 const MAX_ACTIONS:=1024
 # Deliberately accommodates normal fast input and a delayed reliable burst.
 # Malformed, duplicate, and unauthorized packets never advance a puzzle.
@@ -205,6 +206,14 @@ func _collection_limit(driver:int)->int:
 	# host's verified getaway vehicle, where delivery physically occurs.
 	return mini(_free_cargo(driver),_free_cargo(1))
 
+## Debug-only isolated test fixture clock. Cooldown and pursuit still use
+## real time; ordinary shipped multiplayer uses the current wall clock.
+func set_test_rotation_clock(seconds: int) -> bool:
+	var profile:=OS.get_environment("STREETBOUND_QA_PROFILE").simplify_path().to_lower()
+	if not OS.has_feature("debug") or profile.is_empty() or not OS.get_user_data_dir().simplify_path().to_lower().begins_with(profile+"/") or not session.hosting or busy() or seconds<0:return false
+	_qa_rotation_seconds=seconds
+	return true
+
 func _host_action() -> void:
 	if not session.hosting:
 		return
@@ -240,7 +249,7 @@ func _host_action() -> void:
 		return
 	var available:=false
 	for id in Rules.robbery_target_ids(offer):
-		if not _marker(id).is_empty() and bool(marker_source.call("_enabled",_marker(id))) and bool(economy.robbery_availability(_world_id(),Rules.with_robbery_target(offer,id)).available):
+		if not _marker(id).is_empty() and bool(marker_source.call("_enabled",_marker(id))) and bool(economy.robbery_availability(_world_id(),Rules.with_robbery_target(offer,id),-1,_qa_rotation_seconds).available):
 			available=true
 			break
 	if not available:
@@ -333,7 +342,7 @@ func _start() -> void:
 		var target:=_marker(id)
 		if target.is_empty() or not bool(marker_source.call("_enabled",target)):continue
 		var candidate:=Rules.with_robbery_target(offer,id)
-		if not bool(economy.robbery_availability(_world_id(),candidate).available):continue
+		if not bool(economy.robbery_availability(_world_id(),candidate,-1,_qa_rotation_seconds).available):continue
 		var a:=Vector2(float(target.x),float(target.y))
 		var b:=Vector2(float(dropoff.x),float(dropoff.y))
 		var target_layer:=ObjectiveLayer.marker_layer(target)
@@ -350,7 +359,7 @@ func _start() -> void:
 			_finish(false,"LIMITED EVENT EXPIRED OR CLAIMED")
 			return
 		dynamic_run_id=dynamic_offer_id
-	if economy.reserve_robbery_location(_world_id(),selected)!="ready":
+	if economy.reserve_robbery_location(_world_id(),selected,-1,_qa_rotation_seconds)!="ready":
 		message="LOCATION UNAVAILABLE"
 		if not dynamic_run_id.is_empty():_finish(false,message)
 		return
