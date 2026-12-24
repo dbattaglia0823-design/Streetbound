@@ -46,14 +46,34 @@ func run()->void:
 	var new_src:Dictionary=JSON.parse_string(FileAccess.get_file_as_string(Pub.current().source))
 	var raw_keys:=["bridges","walls","terrain","terrainHeight","editor_races","editor_markers","editor_game_markers","editor_dealerships","pois","spawn","size"]
 	if size_only:raw_keys.append_array(["roads","segments","junctions","road_crossings","road_connections"])
+	# The authorized pawn relocation changes exactly one asphalt approach
+	# and one existing event marker. Derive a complete expected copy of the
+	# immutable baseline, preserving every other terrain/event field and
+	# array order. Size-only historical runs still require exact originals.
+	var expected_raw:Dictionary=old_raw.duplicate(true)
+	var expected_src:Dictionary=old_src.duplicate(true)
+	if not size_only:
+		var outline:Array=[[900.0,1013.0],[910.8,1020.0],[929.6,1020.0],[933.6,1016.0],[933.6,1000.0],[929.6,996.0],[910.8,996.0],[900.0,1003.0]]
+		var src_region:Dictionary=expected_src.regions[63]
+		var baked_region:Dictionary=expected_raw.terrain[64]
+		var identities_ok:bool=src_region.id=="region-approach-robbery-pawn" and src_region.name=="Market Pawn Shop paved forecourt" and baked_region.editor_name==src_region.name and baked_region.kind=="asphalt"
+		src_region.points=outline.map(func(p):return {"x":p[0],"y":p[1]})
+		baked_region.points=outline
+		for marker in [expected_src.markers[27],expected_raw.editor_markers[27],expected_raw.editor_game_markers[27]]:
+			identities_ok=identities_ok and marker.id=="marker-robbery-pawn" and marker.name=="Market Pawn Shop" and marker.type=="robbery_target"
+			marker.x=921.6;marker.y=1008.0
+		var poi:Dictionary=expected_raw.pois[26]
+		identities_ok=identities_ok and poi.name=="Market Pawn Shop" and poi.category=="ROBBERY_TARGET"
+		poi.position=[921.6,1008.0]
+		check("only_authorized_market_pawn_terrain_marker_and_poi_relocation",identities_ok and new_src.regions[63]==src_region and new_src.markers[27]==expected_src.markers[27] and new_raw.terrain[64]==baked_region and new_raw.editor_markers[27]==expected_raw.editor_markers[27] and new_raw.editor_game_markers[27]==expected_raw.editor_game_markers[27] and new_raw.pois[26]==poi)
 	var raw_delta:Array=[]
 	for key in raw_keys:
-		if old_raw.get(key)!=new_raw.get(key):raw_delta.append(key)
-	check("baked_protected_terrain_and_event_geometry_unchanged",raw_delta.is_empty(),raw_delta)
+		if expected_raw.get(key)!=new_raw.get(key):raw_delta.append(key)
+	check("baked_protected_terrain_and_event_geometry_exact_except_authorized_pawn",raw_delta.is_empty(),raw_delta)
 	var src_delta:Array=[]
 	for key in ["world","regions","races","markers","dealerships","terrainHeight"]:
-		if old_src.get(key)!=new_src.get(key):src_delta.append(key)
-	check("authored_terrain_and_gameplay_entities_unchanged",src_delta.is_empty(),src_delta)
+		if expected_src.get(key)!=new_src.get(key):src_delta.append(key)
+	check("authored_terrain_and_gameplay_entities_exact_except_authorized_pawn",src_delta.is_empty(),src_delta)
 	if size_only:
 		check("size_only_all_authored_roads_unchanged",old_src.roads==new_src.roads)
 	else:

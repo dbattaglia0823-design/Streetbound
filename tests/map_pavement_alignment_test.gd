@@ -5,6 +5,7 @@ const Pavement = preload("res://scripts/world/dealership_pavement.gd")
 const Scenery = preload("res://scripts/world/coast_scenery.gd")
 const Roads = preload("res://scripts/world/coast_roads.gd")
 const ParkingAccess = preload("res://scripts/world/parking_access.gd")
+const Elevation = preload("res://scripts/world/road_elevation.gd")
 const PPM := 20.0
 var failed: Array[String] = []
 
@@ -170,6 +171,8 @@ func run() -> void:
 	var lower_lots:=0
 	var above_scenery:=0
 	var incorrect:=0
+	var canopy_count:=0
+	var canopy_defects: Array=[]
 	for chunk in world.chunks.values():
 		var renderers: Array=chunk.get_children()
 		for child in chunk.get_children():
@@ -187,9 +190,19 @@ func run() -> void:
 				var expected:=Roads.surface_draw_z(order,1 if lot else 6)
 				if kind=="sidewalk":expected=1
 				if kind=="guardrail":expected=6
+				var tree_art:bool=str(prop.get("asset_path","")).to_lower() in [
+					"map building assets/nature/oaktree.png","map building assets/nature/palmtree.png",
+					"map building assets/nature/oak.svg","map building assets/nature/pine.svg","map building assets/nature/palm.svg"]
+				var canopy:bool=order>=0 and (kind in ["tree","pine","palm"] or tree_art)
+				if canopy:
+					expected=Elevation.SURFACE_CANOPY_Z
+					canopy_count+=1
+				if canopy!=(child.name=="TreeCanopies") or (canopy and child.z_as_relative):
+					canopy_defects.append([Scenery.editor_key(prop),child.name,z,order])
 				if lot and order==0:lower_lots+=1
 				if not lot:above_scenery+=1
 				if z!=expected:incorrect+=1
 	check("parking_and_scenery_honor_default_and_explicit_draw_bands",incorrect==0 and lower_lots>0 and above_scenery>0,[lower_lots,above_scenery,incorrect])
+	check("tree_crowns_use_only_absolute_canopy_band_and_explicit_negative_layers_stay_normal",canopy_count>0 and canopy_defects.is_empty(),[canopy_count,canopy_defects])
 	print("MAP PAVEMENT ALIGNMENT: ", "PASS" if failed.is_empty() else "FAIL")
 	quit(0 if failed.is_empty() else 1)
