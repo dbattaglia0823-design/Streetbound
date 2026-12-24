@@ -34,6 +34,16 @@ func run()->void:
 	var profile:=OS.get_environment("STREETBOUND_QA_PROFILE").simplify_path().to_lower()
 	if profile.is_empty() or not OS.get_user_data_dir().simplify_path().to_lower().begins_with(profile+"/"):quit(1);return
 	overlay=root.get_node("LoadingOverlay") as Screen
+	check("frame_latch_waits_while_visible_and_not_drawn",Screen.frame_wait_status(true,false,true,100,200)==Screen.FrameWait.WAIT)
+	check("frame_latch_normal_render_proceeds_only_after_draw",Screen.frame_wait_status(true,true,true,100,200)==Screen.FrameWait.PROCEED)
+	check("frame_latch_minimize_mid_wait_proceeds_without_frame_signal",Screen.frame_wait_status(true,false,false,101,200)==Screen.FrameWait.PROCEED)
+	check("frame_latch_visible_stall_cancels_at_monotonic_deadline",Screen.frame_wait_status(true,false,true,200,200)==Screen.FrameWait.CANCEL)
+	check("frame_latch_replaced_operation_never_proceeds_even_if_drawn",Screen.frame_wait_status(false,true,false,250,200)==Screen.FrameWait.CANCEL)
+	var first:=overlay.begin("Frame latch fixture","Initial")
+	var replacement:=overlay.begin("Frame latch replacement","New operation")
+	check("replaced_live_token_cannot_present_or_hide_replacement",not await overlay.present(first) and overlay.busy() and overlay.generation==replacement)
+	if DisplayServer.get_name()=="headless":check("headless_current_token_does_not_wait_for_impossible_draw",await overlay.present(replacement))
+	overlay.finish(replacement)
 	var active_sha:=FileAccess.get_sha256(Pub.MANIFEST)
 	change_scene_to_file("res://scenes/title_menu.tscn")
 	if not check("real_title_ready",await poll(func():return current_scene!=null and current_scene.scene_file_path.ends_with("title_menu.tscn"))):finish();return

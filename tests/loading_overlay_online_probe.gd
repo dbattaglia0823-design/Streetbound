@@ -39,6 +39,13 @@ func run()->void:
 		var original:=game.vehicle as VehicleController2D
 		session._on_server_disconnected()
 		check("actual_reconnect_overlay_present",loading.busy() and loading.operation=="Reconnecting online" and loading.cancel_button.visible)
+		check("reconnect_uses_existing_modal_and_network_input_locks",bool(root.get_node("MenuNavigation").blocks_driving()) and original.external_input and not session.active)
+		# Raw action strengths represent keyboard or gamepad polling; the
+		# controller and disconnected transport must still send zero intent.
+		Input.action_press("throttle");Input.action_press("nitrous")
+		await physics_frame
+		check("held_driving_actions_cannot_move_during_reconnect",original.command==Vector4.ZERO and not original.nitrous_requested)
+		Input.action_release("throttle");Input.action_release("nitrous")
 		if check("reconnect_waits_for_first_new_host_state",await poll(func():return session.active and not session.reconnecting and not loading.busy() and not world._first_authoritative_state,40)):
 			check("reconnect_same_scene_and_car",current_scene==game and game.vehicle==original)
 		var done:=FileAccess.open(invite+".done",FileAccess.WRITE);done.store_string("done");done.close()

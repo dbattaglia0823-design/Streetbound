@@ -84,13 +84,36 @@ func finish(token:int=0)->void:
 		var prior:Variant=_prior_focus.get_ref()
 		if is_instance_valid(prior) and prior.is_inside_tree() and prior.is_visible_in_tree():prior.grab_focus()
 	_prior_focus=null
+## The wait decision is pure so the minimize edge and stale-token races
+## can be verified on a headless runner without inventing a rendered frame.
+enum FrameWait { WAIT, PROCEED, CANCEL }
+const PRESENT_FRAME_TIMEOUT_MS:=2000
+static func frame_wait_status(current:bool,drawn:bool,available:bool,now:int,deadline:int)->int:
+	if not current:return FrameWait.CANCEL
+	if drawn or not available:return FrameWait.PROCEED
+	if now>=deadline:return FrameWait.CANCEL
+	return FrameWait.WAIT
+func _display_available()->bool:
+	return DisplayServer.get_name()!="headless" and DisplayServer.window_get_mode()!=DisplayServer.WINDOW_MODE_MINIMIZED
 func present(token:int)->bool:
-	# On a rendered client, yield until the visible overlay has genuinely
-	# reached frame_post_draw. Headless/minimized clients can never await it.
+	# Observe an actual frame_post_draw, but don't await that signal forever:
+	# a visible window can minimize between the initial check and rendering.
 	if token!=generation or not busy():return false
-	if DisplayServer.get_name()!="headless" and DisplayServer.window_get_mode()!=DisplayServer.WINDOW_MODE_MINIMIZED:
+	if not _display_available():return true
+	var latch:Array[bool]=[false]
+	var mark_drawn:=func()->void:latch[0]=true
+	RenderingServer.frame_post_draw.connect(mark_drawn,CONNECT_ONE_SHOT)
+	var deadline:=Time.get_ticks_msec()+PRESENT_FRAME_TIMEOUT_MS
+	var state:=FrameWait.WAIT
+	while state==FrameWait.WAIT:
 		await get_tree().process_frame
-		await RenderingServer.frame_post_draw
+		state=frame_wait_status(token==generation and busy(),latch[0],_display_available(),Time.get_ticks_msec(),deadline)
+	if RenderingServer.frame_post_draw.is_connected(mark_drawn):RenderingServer.frame_post_draw.disconnect(mark_drawn)
+	if state==FrameWait.CANCEL:
+		# A cancelled/expired operation cannot hide a replacement overlay. If
+		# rendering stalled in a visible window, restore the original controls
+		# rather than execute the requested blocking action without a frame.
+		finish(token);return false
 	return token==generation and busy()
 func change_scene(path:String,kind:String,stage:String,packed:PackedScene=null,token:int=0,guard:Callable=Callable())->Error:
 	if token==0:token=begin(kind,stage)
