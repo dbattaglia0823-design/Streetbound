@@ -1,5 +1,5 @@
 extends "res://tests/crown_harbor_drive_test.gd"
-## Independent actual final city's new curved roads and commercial parcel.
+## Independent immutable V2 city's curved roads and commercial parcel.
 ## Drive controls only after each legitimate starting pose.
 const Precise=preload("res://tests/helpers/native_precise_route_driver.gd")
 const Prior="res://worlds/published/source-a630942de573322b7b1c.world.json"
@@ -129,6 +129,16 @@ func run()->void:
 		for path in [str(row.source),str(row.archive)]:original[path]=signature(path)
 		if str(row.id)==MapId:candidate=row
 	if not check("exact_crown_catalog_candidate",not candidate.is_empty()):finish();return
+	# V3 intentionally replaces several east roads. Preserve the earlier full V2
+	# real-driving regression against its immutable published package.
+	var descriptor:Dictionary=JSON.parse_string(FileAccess.get_file_as_string("res://worlds/crown-harbor.json"))
+	descriptor.archive="res://worlds/published/world-abb4f54d0225dae55be7.world.json"
+	descriptor.source="res://worlds/published/source-abb4f54d0225dae55be7.world.json"
+	descriptor.source_sha256="386c6d65cf6a3ce82f0733c44fddc1650135098becc225d38c37baa5004f8f0e"
+	if not check("immutable_v2_history_exact",FileAccess.get_sha256(descriptor.archive)=="abb4f54d0225dae55be784808ece974816804b491fbeaf42967fa724fcf59062" and FileAccess.get_sha256(descriptor.source)==descriptor.source_sha256):finish();return
+	original[descriptor.archive]=signature(descriptor.archive);original[descriptor.source]=signature(descriptor.source)
+	candidate=Publication.resolve_manifest(descriptor)
+	if not check("retained_v2_package_resolves",not candidate.is_empty()):finish();return
 	source=JSON.parse_string(FileAccess.get_file_as_string(candidate.source))
 	set_meta("streetbound_test_drive_archive",candidate.archive);set_meta("streetbound_test_drive_map",candidate.id)
 	game=load("res://scenes/main.tscn").instantiate();root.add_child(game);await frames(25)

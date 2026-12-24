@@ -1,5 +1,5 @@
-"""Current Crown V2.1: precise append-only water-edge protection and bake."""
-import hashlib,json,sys,unittest
+"""Retained immutable Crown V2.1: precise append-only water-edge protection and bake."""
+import hashlib,json,sys,tempfile,unittest
 from collections import Counter
 from pathlib import Path
 ROOT=Path(__file__).resolve().parents[1];sys.path.insert(0,str(ROOT/'tools'))
@@ -13,8 +13,8 @@ from compiler_archive_equivalence import assert_repeated_compile
 class GuardedRelease(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        cls.old=json.loads(BASE.read_bytes());cls.path=ROOT/'map-editor/maps/crown-harbor.world.json';cls.doc=json.loads(cls.path.read_bytes())
-        cls.manifest=json.loads((ROOT/'worlds/crown-harbor.json').read_bytes());cls.archive_path=ROOT/cls.manifest['archive'].removeprefix('res://');cls.archive=json.loads(cls.archive_path.read_bytes());cls.source_path=ROOT/cls.manifest['source'].removeprefix('res://')
+        cls.old=json.loads(BASE.read_bytes());cls.path=ROOT/'worlds/published/source-20dacf11747a0d0588e0.world.json';cls.doc=json.loads(cls.path.read_bytes())
+        cls.manifest={'archive':'res://worlds/published/world-20dacf11747a0d0588e0.world.json','format':'streetbound.active-world','id':'crown-harbor.world.json','mode':'published','name':'Crown Harbor','source':'res://worlds/published/source-20dacf11747a0d0588e0.world.json','source_sha256':'383ac0026f0ce15fa9e4fe4e8fb10a46dbc58e6a05b5efaec8380b2071b30c74','version':1};cls.archive_path=ROOT/cls.manifest['archive'].removeprefix('res://');cls.archive=json.loads(cls.archive_path.read_bytes());cls.source_path=ROOT/cls.manifest['source'].removeprefix('res://')
         cls.prior_path=ROOT/'worlds/published/world-abb4f54d0225dae55be7.world.json';cls.prior=json.loads(cls.prior_path.read_bytes())
     def test_immutable_release_and_reproducible_current(self):
         self.assertEqual(hashlib.sha256(BASE.read_bytes()).hexdigest(),BASE_SHA)
@@ -22,8 +22,12 @@ class GuardedRelease(unittest.TestCase):
         self.assertEqual(self.doc,build_guarded());self.assertEqual(self.path.read_bytes(),self.source_path.read_bytes())
         self.assertNotEqual(self.source_path,BASE);self.assertEqual(self.manifest['id'],'crown-harbor.world.json')
         _check_payloads(self.manifest,self.archive_path.read_bytes(),self.path.read_bytes())
-        a,b=prepare(self.path,ROOT),prepare(self.path,ROOT)
-        _check_payloads(a['manifest'],a['binary'],a['raw']);assert_repeated_compile(self,a,b,self.archive_path.read_bytes())
+        self.assertEqual(hashlib.sha256(self.archive_path.read_bytes()).hexdigest(),'20dacf11747a0d0588e0a199a1602cfa4be4eab688c62d897a4bfbc7b1e2c6eb')
+        with tempfile.TemporaryDirectory() as temp:
+            same_identity=Path(temp)/'crown-harbor.world.json'
+            same_identity.write_bytes(self.path.read_bytes())
+            a,b=prepare(same_identity,ROOT),prepare(same_identity,ROOT)
+            _check_payloads(a['manifest'],a['binary'],a['raw']);assert_repeated_compile(self,a,b,self.archive_path.read_bytes())
         self.assertEqual(json.loads((ROOT/'worlds/active-world.json').read_bytes())['name'],'Testing Map')
     def test_only_layered_native_guardrails_appended(self):
         self.assertEqual({k:v for k,v in self.doc.items() if k!='props'},{k:v for k,v in self.old.items() if k!='props'})
