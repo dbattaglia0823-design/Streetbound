@@ -14,10 +14,13 @@ func _run()->void:
 	if profile.is_empty() or not OS.get_user_data_dir().simplify_path().to_lower().begins_with(profile+"/") or DisplayServer.get_name()=="headless":printerr("FAIL real display and isolated profile required");quit(1);return
 	var args:=OS.get_cmdline_user_args();var haven:bool="--haven" in args;var ambient:bool="--ambient" in args
 	var descriptor:Dictionary=JSON.parse_string(FileAccess.get_file_as_string("res://worlds/"+("haven-reach" if haven else "crown-harbor")+".json"))
+	if "--prior-crown" in args and not haven:
+		descriptor.archive="res://worlds/published/world-a630942de573322b7b1c.world.json";descriptor.source="res://worlds/published/source-a630942de573322b7b1c.world.json";descriptor.source_sha256=FileAccess.get_sha256(descriptor.source)
 	var candidate:=Pub.resolve_manifest(descriptor)
 	if not bool(candidate.get("published",false)):quit(1);return
 	var fixture:Dictionary=JSON.parse_string(FileAccess.get_file_as_string("res://tests/fixtures/crown-harbor-physical.json"))
 	var scenes:Array=fixture.perf_haven if haven else fixture.perf_crown
+	if "--only-worst-harbor" in args and not haven:scenes=scenes.filter(func(row):return str(row.label)!="dense_downtown")
 	var original:=FileAccess.get_sha256(Pub.MANIFEST)
 	set_meta("streetbound_test_drive_archive",candidate.archive);set_meta("streetbound_test_drive_map",candidate.id)
 	seed(1847);Engine.max_fps=0;DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_DISABLED)
@@ -41,11 +44,13 @@ func _run()->void:
 	if not ambient:traffic.clear_traffic()
 	Catalog.select(car,Catalog.find_by_id("acura-integra"));car.external_input=true
 	var graph:=Network.new();graph.build(world.data,true,false,true);var planner:=Planner.new();planner.setup(graph,world.data)
-	var peak_props:=0;var peak_cell:="";var total_props:int=world.data.props.size()
+	var peak_props:=0;var peak_cell:="";var peak_segments:=0;var peak_segment_cell:="";var total_props:int=world.data.props.size()
 	for key in world.data.chunks:
 		var count:int=world.data.chunks[key].get("props",[]).size()
 		if count>peak_props:peak_props=count;peak_cell=str(key)
-	var summary:Dictionary={"map":candidate.id,"archive_sha256":FileAccess.get_sha256(candidate.archive),"adapter":RenderingServer.get_video_adapter_name(),"viewport":str(root.size),"cold_main_ready_ms":cold,"cold_first_draw_ms":first_draw,"source_props":total_props,"peak_source_chunk_props":peak_props,"peak_source_chunk":peak_cell,"ambient_enabled":ambient,"runs":[]}
+		var segment_count:int=world.data.chunks[key].get("segments",[]).size()
+		if segment_count>peak_segments:peak_segments=segment_count;peak_segment_cell=str(key)
+	var summary:Dictionary={"map":candidate.id,"archive_sha256":FileAccess.get_sha256(candidate.archive),"adapter":RenderingServer.get_video_adapter_name(),"viewport":str(root.size),"cold_main_ready_ms":cold,"cold_first_draw_ms":first_draw,"source_props":total_props,"peak_source_chunk_props":peak_props,"peak_source_chunk":peak_cell,"peak_source_chunk_segments":peak_segments,"peak_segment_cell":peak_segment_cell,"ambient_enabled":ambient,"runs":[]}
 	for scene in scenes:
 		var plan:Dictionary=planner.plan(v(scene.start),v(scene.end),(v(scene.end)-v(scene.start)).normalized())
 		if plan.is_empty() or float(plan.length_m)<145:printerr("FAIL benchmark route absent/too short ",scene);quit(1);return

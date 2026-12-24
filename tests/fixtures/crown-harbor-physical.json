@@ -242,6 +242,17 @@
         1470,
         2370
       ]
+    },
+    {
+      "label": "worst_road_segment_cell_12_7",
+      "start": [
+        2460,
+        1500
+      ],
+      "end": [
+        2460,
+        1320
+      ]
     }
   ],
   "perf_haven": [

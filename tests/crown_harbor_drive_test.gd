@@ -35,7 +35,7 @@ func full_path(ids:Array)->PackedVector2Array:
 func route_between(a:Vector2,b:Vector2,heading:Vector2=Vector2.ZERO,start_layer:int=0,end_layer:int=0)->PackedVector2Array:
 	var plan:Dictionary=planner.plan(a,b,heading,"","",start_layer,end_layer)
 	return plan.get("points_m",PackedVector2Array())
-func physical_route(label:String,route:PackedVector2Array,vehicle_id:String,allowed:Array,initialize:bool=true,speed:float=15.0,stop_at_stage:Callable=Callable())->Dictionary:
+func physical_route(label:String,route:PackedVector2Array,vehicle_id:String,allowed:Array,initialize:bool=true,speed:float=15.0,stop_at_stage:Callable=Callable(),driver_factory:Callable=Callable(),goal_tolerance_m:float=4.0)->Dictionary:
 	if not check("valid_real_path_"+label,route.size()>=2):return {}
 	if initialize:
 		if not check("actual_car_config_"+label,Catalog.select(car,Catalog.find_by_id(vehicle_id))):return {}
@@ -45,16 +45,18 @@ func physical_route(label:String,route:PackedVector2Array,vehicle_id:String,allo
 	for p in route:
 		if not line.is_empty():planned+=line[-1].distance_to(p*PPM)/PPM
 		line.append(p*PPM)
-	var controller:Node=Driver.new();controller.reaction_seconds=0.0;controller.throttle_limit=.52;controller.pace=.8;controller.cruise_speed_mps=speed
+	var controller:Node=driver_factory.call() if driver_factory.is_valid() else Driver.new();controller.reaction_seconds=0.0;controller.throttle_limit=.52;controller.pace=.8;controller.cruise_speed_mps=speed
 	game.add_child(controller);controller.setup(car,line);controller.launch()
 	var previous:=car.global_position;var prior_angle:=car.global_rotation;var previous_height:=car.elevation_m
 	var distance:=0.0;var min_height:=car.elevation_m;var max_height:=car.elevation_m;var max_delta:=0.0;var turn:=0.0
-	var surfaces:Dictionary={};var visited:Dictionary={};var outside:=0;var samples:=0;var before_crashes:=crashes;last_contact={};var complete:=false;var saw_open:=false;var saw_tunnel:=false;var covered_collision:=false;var cover_art:=false
+	var surfaces:Dictionary={};var visited:Dictionary={};var outside:=0;var outside_samples:Array=[];var samples:=0;var before_crashes:=crashes;last_contact={};var complete:=false;var saw_open:=false;var saw_tunnel:=false;var covered_collision:=false;var cover_art:=false
 	var prior_stage:=false
 	for tick in maxi(1800,ceili(planned/2.5*120.0)):
 		await physics_frame;samples+=1
 		var surface:=str(world.surface_at(car.global_position).name) if samples==1 and car.road_layer==0 else str(car.surface);surfaces[surface]=int(surfaces.get(surface,0))+1
-		if not allowed.has(surface):outside+=1
+		if not allowed.has(surface):
+			outside+=1
+			if outside_samples.size()<8 and (outside==1 or outside%40==1):outside_samples.append([car.global_position/PPM,surface,car.linear_velocity.length()])
 		var road_id:=car.road_contact_id()
 		if road_id>=0 and road_id<world.data.roads.size():
 			var road:Dictionary=world.data.roads[road_id];visited[str(road.name)]=true
@@ -70,11 +72,14 @@ func physical_route(label:String,route:PackedVector2Array,vehicle_id:String,allo
 							for node in chunk.tunnel_art:
 								if node.visible and node.z_index>world.underground_backdrop.z_index:layers[int(node.render_stage)]=true
 							cover_art=layers.has(0) and layers.has(1) and layers.has(2) and layers.has(3)
+		if road_id<0 and samples%120==1 and car.road_layer==0 and allowed.has(surface):
+			var road_sample:Dictionary=world.nearest_road_at(car.global_position,18.0)
+			if not road_sample.is_empty() and int(road_sample.get("road_id",-1))>=0:visited[str(world.data.roads[int(road_sample.road_id)].name)]=true
 		var height:=car.elevation_m;min_height=minf(min_height,height);max_height=maxf(max_height,height);max_delta=maxf(max_delta,absf(height-previous_height));previous_height=height
 		distance+=car.global_position.distance_to(previous)/PPM;previous=car.global_position;turn+=absf(rad_to_deg(wrapf(car.global_rotation-prior_angle,-PI,PI)));prior_angle=car.global_rotation
 		record_stream()
 		if stop_at_stage.is_valid() and bool(stop_at_stage.call()):complete=true;prior_stage=true;break
-		if distance>=planned*.84 and car.global_position.distance_to(line[-1])<PPM*4.0:complete=true;break
+		if distance>=planned*.84 and car.global_position.distance_to(line[-1])<PPM*goal_tolerance_m:complete=true;break
 		if crashes>before_crashes:break
 	controller.stop();controller.queue_free()
 	# Contract arrival needs a real stopped vehicle; use braking controls,
@@ -87,7 +92,7 @@ func physical_route(label:String,route:PackedVector2Array,vehicle_id:String,allo
 			await physics_frame
 		car.command=Vector4.ZERO
 	car.set_physics_process(false)
-	var result:Dictionary={"label":label,"vehicle":vehicle_id,"completed":complete,"planned_m":planned,"actual_m":distance,"end_m":car.global_position/PPM,"goal_m":route[-1],"endpoint_error_m":car.global_position.distance_to(line[-1])/PPM,"samples":samples,"outside_expected_surface":outside,"surfaces":surfaces,"contacts":crashes-before_crashes,"collision_detail":last_contact,"turn_deg":turn,"min_height":min_height,"max_height":max_height,"max_height_step":max_delta,"layer":car.road_layer,"covered_tunnel":saw_tunnel,"open_cut":saw_open,"covered_collision_layer":covered_collision,"covered_art":cover_art,"visited_roads":visited.keys()}
+	var result:Dictionary={"label":label,"vehicle":vehicle_id,"completed":complete,"planned_m":planned,"actual_m":distance,"end_m":car.global_position/PPM,"goal_m":route[-1],"endpoint_error_m":car.global_position.distance_to(line[-1])/PPM,"samples":samples,"outside_expected_surface":outside,"outside_samples":outside_samples,"surfaces":surfaces,"contacts":crashes-before_crashes,"collision_detail":last_contact,"turn_deg":turn,"min_height":min_height,"max_height":max_height,"max_height_step":max_delta,"layer":car.road_layer,"covered_tunnel":saw_tunnel,"open_cut":saw_open,"covered_collision_layer":covered_collision,"covered_art":cover_art,"visited_roads":visited.keys()}
 	traces.append(result)
 	# Some surface transitions may naturally cross city asphalt; require every
 	# observed surface to be in the explicitly authored allowed set, no curb
