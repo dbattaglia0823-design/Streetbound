@@ -15,6 +15,11 @@ func _measure_frames(game: Node,label: String,count: int,drive: bool=false) -> D
 	var begin:=Time.get_ticks_usec()
 	var last:=begin
 	var samples:=PackedFloat64Array()
+	var cpu:=PackedFloat64Array()
+	var physics:=PackedFloat64Array()
+	var nodes_peak:=0
+	var objects_peak:=0
+	var primitives_peak:=0
 	var origin: Vector2=game.vehicle.global_position
 	var draw_peak:=0
 	var draw_total:=0
@@ -27,12 +32,18 @@ func _measure_frames(game: Node,label: String,count: int,drive: bool=false) -> D
 		samples.append((tick-last)*.001)
 		last=tick
 		var draws:=int(Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME))
+		cpu.append(Performance.get_monitor(Performance.TIME_PROCESS)*1000.0)
+		physics.append(Performance.get_monitor(Performance.TIME_PHYSICS_PROCESS)*1000.0)
+		nodes_peak=maxi(nodes_peak,int(Performance.get_monitor(Performance.OBJECT_NODE_COUNT)))
+		objects_peak=maxi(objects_peak,int(Performance.get_monitor(Performance.RENDER_TOTAL_OBJECTS_IN_FRAME)))
+		primitives_peak=maxi(primitives_peak,int(Performance.get_monitor(Performance.RENDER_TOTAL_PRIMITIVES_IN_FRAME)))
 		draw_total+=draws
 		draw_peak=maxi(draw_peak,draws)
 		memory_peak=maxf(memory_peak,Performance.get_monitor(Performance.RENDER_TEXTURE_MEM_USED))
 	if drive:Input.action_release("throttle")
 	var elapsed:=float(Time.get_ticks_usec()-begin)/1000000.0
 	samples.sort()
+	cpu.sort();physics.sort()
 	count=samples.size()
 	var stats:=world.frame_statistics()
 	if timed:
@@ -49,7 +60,7 @@ func _measure_frames(game: Node,label: String,count: int,drive: bool=false) -> D
 	var display_measurement: bool=DisplayServer.get_name()!="headless"
 	var meets_target: Variant=null
 	if display_measurement and stats.samples>0:meets_target=stats.average_fps>=144.0 and stats.p95_ms<=1000.0/144.0
-	return {"scenario":label,"frames":count,"elapsed_seconds":elapsed,
+	return {"scenario":label,"frames":count,"p99_ms":samples[ceili(count*.99)-1],"process_monitor_p50_ms":cpu[(count-1)>>1],"process_monitor_p95_ms":cpu[ceili(count*.95)-1],"physics_monitor_p50_ms":physics[(count-1)>>1],"physics_monitor_p95_ms":physics[ceili(count*.95)-1],"nodes_peak":nodes_peak,"objects_peak":objects_peak,"primitives_peak":primitives_peak,"elapsed_seconds":elapsed,
 		"median_ms":(samples[(count-1)>>1]+samples[count>>1])*.5,"observed_fps":count/maxf(.001,elapsed),"display_measurement":display_measurement,"meets_144_target":meets_target,"p95_ms":stats.p95_ms,
 		"one_percent_low_fps":stats.one_percent_low,"samples":stats.samples,
 		"target_fps":144,"frame_budget_ms":1000.0/144.0,
@@ -64,6 +75,10 @@ func _measure_frames(game: Node,label: String,count: int,drive: bool=false) -> D
 func _run() -> void:
 	report["adapter"]=RenderingServer.get_video_adapter_name()
 	report["viewport"]=str(root.size)
+	report["processor"]=OS.get_processor_name()
+	report["prepared_scenery_manifest_present"]=FileAccess.file_exists("res://generated/scenery/index.json")
+	report["prepared_scenery_disabled"]=OS.get_environment("STREETBOUND_DISABLE_PREPARED")=="1"
+	report["rng_seed"]=1847
 	report["threaded_art_limit"]=10 if DisplayServer.get_name()!="headless" and not OS.has_feature("web") else 0
 	report["renderer"]=DisplayServer.get_name()
 	report["physics_hz"]=Engine.physics_ticks_per_second
@@ -73,9 +88,10 @@ func _run() -> void:
 	report["target_fps"]=144
 	report["frame_budget_ms"]=1000.0/144.0
 	report["max_fps_before_game_settings"]=Engine.max_fps
-	report["note"]="Headless throughput is not gameplay FPS; meets_144_target is null there. Display scenarios report whether average FPS and p95 meet 144 FPS, not a guarantee of minimum FPS. Cold means first scene in this process, not cold OS disk cache."
+	report["note"]="Process/physics monitor samples may be asynchronously aggregated and are not per-frame breakdowns. Headless throughput is not gameplay FPS; meets_144_target is null there. Display scenarios report whether average FPS and p95 meet 144 FPS, not a guarantee of minimum FPS. Cold means first scene in this process, not cold OS disk cache."
 	MapArt.measure=true
 	for pass_index in 2:
+		seed(1847)
 		MapArt.stages={}
 		var start:=Time.get_ticks_usec()
 		var packed:=load("res://scenes/main.tscn") as PackedScene
