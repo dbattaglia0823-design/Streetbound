@@ -2,6 +2,7 @@ extends RefCounted
 ## Event metadata comes from the validated definition. Driver level, owned
 ## vehicle level and time spent waiting cannot promote an event.
 const Parts=preload("res://scripts/vehicle/upgrade_parts.gd")
+const DynamicBonus=preload("res://scripts/world/dynamic_event_bonus.gd")
 const NAMES:=["Beginner","Intermediate","Advanced","Expert","Endgame"]
 const WEIGHTS:=[[650,250,80,18,2],[450,350,150,45,5],[280,340,260,100,20],[180,220,380,170,50],[100,200,330,270,100]]
 const ROBBERY_TIER_ORDER:=["convenience","pawn","jewelry","warehouse","bank"]
@@ -72,14 +73,19 @@ static func preview(e:Dictionary,kind:String="",guarantee:bool=false,custom_chan
 	var hint:="" if grade.is_empty() else " · "+str({"stock":"Stock ","current":"Tuned "}.get(e.get("class_rule","none"),"Suggested "))+grade
 	return "%s · 100%% · 1 part · %.1f%% Rare+%s"%[NAMES[rule.rank],(rates[2]+rates[3]+rates[4])*.1,hint]+" · "+focus_text(rule.focus)
 
+static func rarity_weights(rule:Dictionary)->Array:
+	if bool(rule.get("dynamic_top",false)):return DynamicBonus.TOP_WEIGHTS
+	return WEIGHTS[clampi(int(rule.get("dynamic_quality",rule.get("quality",0))),0,4)]
+
 static func draw(rule:Dictionary,token:String,_misses:int,_bonus:float=0.0)->Array[int]:
 	var tiers:Array[int]=[]
 	if int(rule.get("chance",0))<=0 or int(rule.get("hi",0))<=0:return tiers
 	var rng:=RandomNumberGenerator.new()
 	rng.seed=(token+"|activity-v1").sha256_text().left(15).hex_to_int()
 	var roll:=rng.randi_range(1,1000)
+	var weights:=rarity_weights(rule)
 	for tier in 5:
-		roll-=int(WEIGHTS[rule.quality][tier])
+		roll-=int(weights[tier])
 		if roll<=0:
 			tiers.append(tier)
 			break

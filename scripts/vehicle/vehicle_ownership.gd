@@ -9,6 +9,7 @@ const Parts = preload("res://scripts/vehicle/upgrade_parts.gd")
 const EventRules=preload("res://scripts/world/authored_event_rules.gd")
 const DrivingContracts=preload("res://scripts/world/driving_contract_rules.gd")
 const OnlineRewards=preload("res://scripts/network/online_race_rewards.gd")
+const DynamicBonus=preload("res://scripts/world/dynamic_event_bonus.gd")
 const SAVE_PATH := "user://streetbound_vehicle_ownership.cfg"
 const OLD_SELECTION_PATH := "user://streetbound_selected_vehicle.cfg"
 const STARTER_ID := "audi-rs3"
@@ -31,6 +32,8 @@ var _claimed_races: Array[String] = []
 var completed_events: Dictionary = {}
 var multiplayer_claims: Dictionary = {} # session nonce -> highest paid race ID.
 var driving_contract_claims: Dictionary = {} # run token -> paid once.
+var dynamic_event_claims:Array[String]=[] # Bounded timed starts, consumed even on cancellation.
+var dynamic_event_latest_slot:=0 # Monotonic high-water guard, including pruned older slots.
 var completed_driving_contracts: Dictionary = {} # world + marker -> count.
 var robbery_cooldowns: Dictionary = {} # world + target marker -> UTC expiry.
 var underground_reputation := 0
@@ -224,6 +227,19 @@ func _init(enable_persistence: bool = true) -> void:
 				var key := str(token)
 				if _valid_multiplayer_session_id(key) and int(online_claims[token]) > 0 and multiplayer_claims.size() < 8192:
 					multiplayer_claims[key] = maxi(0, int(online_claims[token]))
+		var latest:Variant=file.get_value("progression","dynamic_event_latest_slot",0)
+		if latest is int and latest>=0 and latest<=999999999999:dynamic_event_latest_slot=latest
+		var timed_claims:Variant=file.get_value("progression","dynamic_event_claims",[])
+		var timed_slots:Dictionary={}
+		if timed_claims is Array:
+			for id in timed_claims:
+				if dynamic_event_claims.size()>=DynamicBonus.MAX_RECENT_CLAIMS:break
+				if not id is String:continue
+				var slot:=DynamicBonus.claim_slot(id)
+				if slot<=0 or timed_slots.has(slot):continue
+				timed_slots[slot]=true
+				dynamic_event_latest_slot=maxi(dynamic_event_latest_slot,slot)
+				dynamic_event_claims.append(id)
 		var contract_claims: Variant = file.get_value("progression", "driving_contract_claims", {})
 		if contract_claims is Dictionary:
 			for token in contract_claims:
@@ -1112,6 +1128,28 @@ func record_completed_race(race_id: String, elapsed_seconds: float) -> Dictionar
 		"parts":batch.items,"part":earned_part,"part_uid":"up-%d" % prior_serial if not earned_part.is_empty() else ""}
 
 
+## A verified timed start consumes its deterministic slot even if later
+## abandoned. No client-provided ID or arbitrary multiplier is authoritative.
+func has_dynamic_event_claim(event_id:String)->bool:
+	var slot:=DynamicBonus.claim_slot(event_id)
+	# A claimed UTC slot is consumed regardless of target/kind. Old clock
+	# rollback cannot resurrect a pruned event after many legitimate starts.
+	return slot<=0 or slot<=dynamic_event_latest_slot
+
+func reserve_dynamic_event(event_id:String)->bool:
+	if has_dynamic_event_claim(event_id):return false
+	var previous:=dynamic_event_claims.duplicate()
+	var previous_slot:=dynamic_event_latest_slot
+	dynamic_event_latest_slot=DynamicBonus.claim_slot(event_id)
+	dynamic_event_claims.append(event_id)
+	if dynamic_event_claims.size()>DynamicBonus.MAX_RECENT_CLAIMS:dynamic_event_claims.pop_front()
+	if not save():
+		dynamic_event_claims=previous
+		dynamic_event_latest_slot=previous_slot
+		return false
+	return true
+
+
 ## Career completion is keyed by stable map+event ID, not by run token.
 ## Each valid completed run may pay repeat rewards. First-win extras are
 ## atomically committed exactly once, even across restart and retry.
@@ -1119,19 +1157,20 @@ func completed_event_count(event_key: String) -> int:
 	return int(completed_events.get(event_key,0))
 
 func record_authored_race(run_id: String,elapsed_seconds: float,awards: Dictionary,
-		event_key: String="", police_cleared: bool=false,drift_points:int=0,place:int=1) -> Dictionary:
+		event_key: String="", police_cleared: bool=false,drift_points:int=0,place:int=1,dynamic:bool=false) -> Dictionary:
 	if run_id.length()<8 or run_id.length()>150 or _claimed_races.has(run_id) or \
 			not is_finite(elapsed_seconds) or elapsed_seconds<0.1 or elapsed_seconds>7200.0 or not owns(active_id):
 		return {"result":"invalid_or_duplicate"}
 	if _claimed_races.size()>=MAX_SOLO_CLAIMS:return {"result":"claim_history_full"}
 	if not EventRules.valid_event(awards) or not Loot.valid(awards):
 		return {"result":"invalid_event"}
+	if dynamic and not DynamicBonus.valid_event_key(event_key):return {"result":"invalid_dynamic"}
 	var placed:=place>1
 	if place<1 or (placed and (awards.get("competition")!="elimination" or place>1+awards.get("enemy_starts",[]).size())):
 		return {"result":"invalid_placement"}
 	if awards.get("competition")=="drift" and drift_points<int(awards.get("drift_goal",500)):
 		return {"result":"target_missed"}
-	if int(awards.get("race_heat",0))>0 and not police_cleared:
+	if (dynamic or int(awards.get("race_heat",0))>0) and not police_cleared:
 		return {"result":"escape_required"}
 	if event_key.is_empty():event_key="morrow-coast::"+str(awards.get("id","legacy"))
 	var reason: String=EventRules.lock_reason(awards,self,
@@ -1157,6 +1196,11 @@ func record_authored_race(run_id: String,elapsed_seconds: float,awards: Dictiona
 			"multiplayer_reward_player_xp":values[1],"multiplayer_reward_car_xp":values[2],
 			"multiplayer_reward_part_chance":100})
 		values.assign([int(scale.cash),int(scale.player_xp),int(scale.car_xp)])
+	var boosted:=dynamic and not placed
+	if boosted:
+		values[0]=DynamicBonus.payout_bonus(values[0],EventRules.MAX_CASH*3)
+		values[1]=DynamicBonus.payout_bonus(values[1],EventRules.MAX_XP*3)
+		values[2]=DynamicBonus.payout_bonus(values[2],EventRules.MAX_XP*3)
 	var cash:=values[0]
 	if balance>MAX_FUNDS-cash:return {"result":"balance_overflow"}
 	var driver_xp:=values[1]
@@ -1174,6 +1218,7 @@ func record_authored_race(run_id: String,elapsed_seconds: float,awards: Dictiona
 	# remain the stronger configured reward and still require evading heat.
 	var street_rep:=maxi(DrivingContracts.RACE_REPUTATION,int(awards.get("underground_rep_reward",0)))
 	if placed:street_rep=0
+	if boosted:street_rep=DynamicBonus.payout_bonus(street_rep,45)
 	underground_reputation=mini(100000,underground_reputation+street_rep)
 	balance+=cash
 	player_xp=mini(Progression.PLAYER_XP_STORAGE_CAP,player_xp+driver_xp)
@@ -1184,7 +1229,9 @@ func record_authored_race(run_id: String,elapsed_seconds: float,awards: Dictiona
 	# and atomic payout contract; use actual authored mode, not race title.
 	var family := "circuit" if str(awards.get("mode",""))=="circuit" else "sprint"
 	var bonus:=0.0 # Legacy quantity bonus no longer applies.
-	var batch:=_event_draw(run_id,Loot.settings(awards,family,not placed,place,0 if placed else -1),active_car_level(),family,family,bonus,"race",awards,event_key,0 if placed else roundi(elapsed_seconds*1000),active_id,not placed,drift_points)
+	var rule:=Loot.settings(awards,family,not placed,place,0 if placed else -1)
+	if boosted:rule=DynamicBonus.loot_rule(rule)
+	var batch:=_event_draw(run_id,rule,active_car_level(),family,family,bonus,"race",awards,event_key,0 if placed else roundi(elapsed_seconds*1000),active_id,not placed,drift_points)
 	var earned_part:Dictionary=batch.first
 	if not batch.get("stored",true) or not (save() if placed else _save_finish("races",event_key,roundi(elapsed_seconds*1000.0))):
 		_undo_draw(batch)
@@ -1202,7 +1249,7 @@ func record_authored_race(run_id: String,elapsed_seconds: float,awards: Dictiona
 	changed.emit()
 	_present(batch)
 	return {"result":"completed","cash":cash,"player_xp":driver_xp,
-		"car_xp":vehicle_xp,"first_win":first_win,"win_count":completed_event_count(event_key),
+		"car_xp":vehicle_xp,"first_win":first_win,"win_count":completed_event_count(event_key),"dynamic":boosted,
 		"parts":batch.items,"part":earned_part,"part_uid":"up-%d"%previous_part_uid if not earned_part.is_empty() else "",
 		"underground_rep":underground_reputation-previous_rep,
 		"rank_up":DrivingContracts.promotion_text(previous_rep,underground_reputation)}
@@ -1221,11 +1268,12 @@ static func _valid_multiplayer_session_id(value: String) -> bool:
 
 func record_multiplayer_race(session_id: String, race_id: int, place: int,
 		elapsed_ms: int, kind: String, car_id: String,
-		race_settings: Dictionary = {},drift_points:int=0,world_key:String="online",cut:bool=false) -> Dictionary:
+		race_settings: Dictionary = {},drift_points:int=0,world_key:String="online",cut:bool=false,dynamic:bool=false) -> Dictionary:
 	if not Loot.valid(race_settings) or not _valid_multiplayer_session_id(session_id) or race_id < 1 or \
 			race_id > 1000000000 or elapsed_ms < 1200 or elapsed_ms > 7200000 or \
 			not owns(car_id) or Catalog.find_by_id(car_id).is_empty():
 		return {"result":"invalid"}
+	if dynamic and not DynamicBonus.valid_world(world_key):return {"result":"invalid_dynamic"}
 	if race_settings.get("competition")=="drift" and drift_points<int(race_settings.get("drift_goal",500)):
 		return {"result":"target_missed"}
 	if cut and (race_settings.get("competition")!="elimination" or place<2 or elapsed_ms<1000*int(race_settings.get("cut_seconds",30))):
@@ -1240,6 +1288,10 @@ func record_multiplayer_race(session_id: String, race_id: int, place: int,
 	var payout: Dictionary = OnlineRewards.payouts(kind,place,race_settings)
 	if payout.is_empty():
 		return {"result":"invalid"}
+	var boosted:=dynamic and not cut
+	if boosted:
+		for field in ["cash","player_xp","car_xp"]:
+			payout[field]=DynamicBonus.payout_bonus(int(payout[field]),OnlineRewards.MAX_EXACT_REWARD)
 	# Even without gameplay payout caps, never wrap the native 64-bit
 	# balance if an extremely large authored prize is earned repeatedly.
 	if balance > 9223372036854775807 - int(payout.cash):
@@ -1252,7 +1304,9 @@ func record_multiplayer_race(session_id: String, race_id: int, place: int,
 	var old_claims := multiplayer_claims.duplicate()
 	var prior_car_level := level_for_car(car_id)
 	var prior_rep := underground_reputation
-	if not cut:underground_reputation = mini(100000,underground_reputation+DrivingContracts.RACE_REPUTATION)
+	if not cut:
+		var street_rep:=DynamicBonus.payout_bonus(DrivingContracts.RACE_REPUTATION,45) if boosted else DrivingContracts.RACE_REPUTATION
+		underground_reputation=mini(100000,underground_reputation+street_rep)
 	balance += int(payout.cash)
 	player_xp = mini(Progression.PLAYER_XP_STORAGE_CAP,
 		player_xp + int(payout.player_xp))
@@ -1261,6 +1315,7 @@ func record_multiplayer_race(session_id: String, race_id: int, place: int,
 	var key:="%s/%d/%s"%[session_id,race_id,car_id]
 	var chance:=0 if cut else OnlineRewards.part_chance(place,race_settings)
 	var rule:=Loot.settings(race_settings,kind,place==1,place,chance)
+	if boosted:rule=DynamicBonus.loot_rule(rule)
 	var batch:=_event_draw(key,rule,level_for_car(car_id),kind,kind,.08 if place==1 else 0.0,"race",race_settings,"online/"+world_key+"/"+str(race_settings.get("id",kind)),0 if cut else elapsed_ms,car_id,not cut,drift_points,world_key)
 	var part:Dictionary=batch.first
 	var part_uid:=str(part.get("item_uid",""))
@@ -1277,7 +1332,7 @@ func record_multiplayer_race(session_id: String, race_id: int, place: int,
 		return {"result":"save_failed"}
 	changed.emit()
 	_present(batch)
-	return {"result":"completed", "cash":int(payout.cash),
+	return {"result":"completed", "cash":int(payout.cash),"dynamic":boosted,
 		"player_xp":int(payout.player_xp), "car_xp":int(payout.car_xp),
 		"car_id":car_id, "car_level_before":prior_car_level,
 		"car_level_after":level_for_car(car_id),
@@ -1287,7 +1342,8 @@ func record_multiplayer_race(session_id: String, race_id: int, place: int,
 ## A map marker cannot alter payouts or claim a run twice.
 ## Called only for a host-confirmed participant by the online robbery director.
 ## Recompute bounded rewards locally; never accept arbitrary cash from RPCs.
-func record_coop_robbery(session_id: String, job_id: int, tier: String, risk: String, team_size: int, car_id: String, loot_fraction: float=1.0) -> Dictionary:
+func record_coop_robbery(session_id: String, job_id: int, tier: String, risk: String, team_size: int, car_id: String, loot_fraction: float=1.0,world_id:String="morrow-coast",dynamic:bool=false) -> Dictionary:
+	if dynamic and not DynamicBonus.valid_world(world_id):return {"result":"invalid_dynamic"}
 	if not is_finite(loot_fraction) or loot_fraction<=0.0 or loot_fraction>1.0:
 		return {"result":"invalid_reward"}
 	if not _valid_multiplayer_session_id(session_id) or job_id<1 or job_id>1000000000 or team_size<2 or team_size>4 or car_id!=active_id or not owns(car_id):
@@ -1295,19 +1351,21 @@ func record_coop_robbery(session_id: String, job_id: int, tier: String, risk: St
 	var offer := DrivingContracts.with_robbery_risk(DrivingContracts.make_robbery_offer(tier,"marker-campaign-robbery-"+tier,"marker-campaign-robbery-dropoff"),risk)
 	if offer.is_empty():
 		return {"result":"invalid"}
-	return record_driving_contract("coop-"+session_id+"-"+str(job_id),"morrow-coast::coop_"+tier,"robbery",offer,[],team_size,loot_fraction)
+	return record_driving_contract("coop-"+session_id+"-"+str(job_id),world_id+"::coop_"+tier,"robbery",offer,[],team_size,loot_fraction,dynamic)
 
 ## Caller resolves the authored offer from the verified local world, never RPC reward fields.
-func record_coop_authored_robbery(session_id: String,job_id: int,world_id: String,contact_id: String,offer: Dictionary,team_size: int,car_id: String,loot_fraction: float) -> Dictionary:
+func record_coop_authored_robbery(session_id: String,job_id: int,world_id: String,contact_id: String,offer: Dictionary,team_size: int,car_id: String,loot_fraction: float,dynamic:bool=false) -> Dictionary:
 	if not _valid_multiplayer_session_id(session_id) or job_id<1 or job_id>1000000000 or team_size<2 or team_size>4 or car_id!=active_id or not owns(car_id) or str(offer.get("kind",""))!="robbery":
 		return {"result":"invalid"}
+	if dynamic and not DynamicBonus.valid_world(world_id):return {"result":"invalid_dynamic"}
 	if underground_reputation<DrivingContracts.required_rep(offer) or player_level()<int(offer.get("required_player_level",1)):
 		return {"result":"locked"}
 	var prerequisite:=str(offer.get("required_race_id",""))
 	if not prerequisite.is_empty() and completed_event_count(world_id+"::"+prerequisite)<=0:return {"result":"locked"}
-	return record_driving_contract("coop-"+session_id+"-"+str(job_id),world_id+"::"+contact_id+"_"+str(offer.get("id","")),"robbery",offer,[],team_size,loot_fraction)
+	return record_driving_contract("coop-"+session_id+"-"+str(job_id),world_id+"::"+contact_id+"_"+str(offer.get("id","")),"robbery",offer,[],team_size,loot_fraction,dynamic)
 
-func record_driving_contract(run_id: String, event_key: String, kind: String, offer: Dictionary = {}, crew_ids: Array = [], team_size: int = 1, loot_fraction: float = 1.0) -> Dictionary:
+func record_driving_contract(run_id: String, event_key: String, kind: String, offer: Dictionary = {}, crew_ids: Array = [], team_size: int = 1, loot_fraction: float = 1.0,dynamic:bool=false) -> Dictionary:
+	if dynamic and (kind!="robbery" or not DynamicBonus.valid_event_key(event_key)):return {"result":"invalid_dynamic"}
 	if not is_finite(loot_fraction) or loot_fraction<=0.0 or loot_fraction>1.0 or (kind!="robbery" and loot_fraction!=1.0):
 		return {"result":"invalid_reward"}
 	if run_id.length() < 12 or run_id.length() > 150:
@@ -1358,6 +1416,13 @@ func record_driving_contract(run_id: String, event_key: String, kind: String, of
 	# Default 1.0 preserves all other contract and multiplayer callers.
 	cash = floori(float(cash)*loot_fraction)
 	crew_cut = floori(float(crew_cut)*loot_fraction)
+	if dynamic:
+		var max_cash:=DynamicBonus.payout_bonus(DrivingContracts.MAX_PROFILE_CASH if not DrivingContracts.robbery_profile(offer).is_empty() else int(DrivingContracts.REWARD_LIMITS["cash"]),MAX_FUNDS)
+		cash=DynamicBonus.payout_bonus(cash,max_cash)
+		crew_cut=DynamicBonus.payout_bonus(crew_cut,max_cash)
+		driver_xp=DynamicBonus.payout_bonus(driver_xp,2250)
+		vehicle_xp=DynamicBonus.payout_bonus(vehicle_xp,1800)
+		reputation=DynamicBonus.payout_bonus(reputation,45)
 	var prior_balance := balance
 	var prior_player_xp := player_xp
 	var had_car_xp := car_xp.has(active_id)
@@ -1386,6 +1451,7 @@ func record_driving_contract(run_id: String, event_key: String, kind: String, of
 			car_xp[active_id]=floor_xp
 			vehicle_xp=floor_xp-prior_car_xp
 	var rule:=Loot.settings(offer,kind)
+	if dynamic:rule=DynamicBonus.loot_rule(rule)
 	if cash<=0:rule.chance=0
 	var bonus:=0.0 # Risk still affects mission cash/time and authored rarity band.
 	var batch:=_event_draw(run_id,rule,active_car_level(),"street" if kind=="getaway" else "",kind,bonus,"job",offer,event_key,0,active_id,cash>0)
@@ -1410,7 +1476,7 @@ func record_driving_contract(run_id: String, event_key: String, kind: String, of
 		return {"result":"save_failed"}
 	changed.emit()
 	_present(batch)
-	return {"result":"completed","parts":batch.items,"part":part,"cash":cash,"player_xp":driver_xp,
+	return {"result":"completed","parts":batch.items,"part":part,"cash":cash,"player_xp":driver_xp,"dynamic":dynamic,
 		"car_xp":vehicle_xp,"underground_rep":underground_reputation-prior_rep,
 		"crew_cut":crew_cut,"crew_xp":crew_xp,"crew_count":crew_ids.size(),
 		"rank_up":DrivingContracts.promotion_text(prior_rep,underground_reputation)}
@@ -1460,6 +1526,8 @@ func save() -> bool:
 	file.set_value("progression","completed_events",completed_events)
 	file.set_value("progression","multiplayer_claims",multiplayer_claims)
 	file.set_value("progression","driving_contract_claims",driving_contract_claims)
+	file.set_value("progression","dynamic_event_claims",dynamic_event_claims)
+	file.set_value("progression","dynamic_event_latest_slot",dynamic_event_latest_slot)
 	file.set_value("progression","completed_driving_contracts",completed_driving_contracts)
 	file.set_value("progression","underground_reputation",underground_reputation)
 	file.set_value("contracts","robbery_cooldowns",robbery_cooldowns)
