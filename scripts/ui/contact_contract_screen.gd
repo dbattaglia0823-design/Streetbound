@@ -7,6 +7,7 @@ signal accepted(job_id: String)
 const ViewData = preload("res://scripts/ui/contact_contract_view_data.gd")
 const RobberySession=preload("res://scripts/robbery/robbery_session.gd")
 const Rules = preload("res://scripts/world/driving_contract_rules.gd")
+const CrewPortraits = preload("res://scripts/ui/crew_portraits.gd")
 const RacingStyle = preload("res://scripts/ui/racing_menu_style.gd")
 const DESIGN := Vector2(1120.0, 690.0)
 const INK := RacingStyle.TEXT
@@ -53,6 +54,7 @@ var _displayed_dynamic_id:=""
 var risk_selector: OptionButton
 var selected_risk := "standard"
 var crew_toggle: CheckButton
+var crew_portraits:Array[TextureRect]=[]
 var use_hired_crew := false
 var _availability_second := -1
 
@@ -199,13 +201,19 @@ func _build_frame() -> void:
 	details.add_child(risk_selector)
 	crew_toggle = CheckButton.new()
 	crew_toggle.name = "UseHiredCrew"
-	crew_toggle.text = "USE ASSIGNED CREW"
+	crew_toggle.text = "USE CREW"
 	crew_toggle.position = Vector2(375,4)
-	crew_toggle.size = Vector2(270,40)
+	crew_toggle.size = Vector2(151,40)
 	crew_toggle.add_theme_font_size_override("font_size",12)
 	crew_toggle.visible = false
 	crew_toggle.toggled.connect(_crew_changed)
 	details.add_child(crew_toggle)
+	for slot in Rules.CREW_MAX_ACTIVE:
+		var pic:=CrewPortraits.make_rect("CrewPortrait%d"%slot,Rect2(535+slot*36,8,32,32))
+		# Allow only hover help; the toggle retains its existing hit region.
+		pic.mouse_filter=Control.MOUSE_FILTER_PASS
+		pic.hide()
+		details.add_child(pic);crew_portraits.append(pic)
 	_line(details, Vector2(20, 91), 632, Color("#40555b"))
 	description_label = RichTextLabel.new()
 	description_label.name = "JobDescription"
@@ -370,12 +378,23 @@ func _risk_changed(index: int) -> void:
 	selected_risk = Rules.ROBBERY_RISKS[index]
 	_select_job(selected_index)
 
+func _refresh_crew_portraits(assigned:Array,enabled:bool)->void:
+	for slot in crew_portraits.size():
+		var pic:=crew_portraits[slot]
+		var id:=str(assigned[slot]) if slot<assigned.size() else ""
+		pic.texture=CrewPortraits.portrait(id)
+		pic.visible=pic.texture!=null
+		pic.modulate=Color.WHITE if enabled else Color(1,1,1,.48)
+		var member:Dictionary=Rules.CREW.get(id,{})
+		pic.tooltip_text="%s / %s%s"%[str(member.get("name","")),str(member.get("role",""))," (not selected)" if not enabled else ""] if pic.visible else ""
+
 func _select_job(index: int) -> void:
 	if index != selected_index:
 		selected_risk = "standard"
 	selected_index = index
 	risk_selector.visible = false
 	crew_toggle.visible = false
+	_refresh_crew_portraits([],false)
 	_displayed_dynamic_id=""
 	dynamic_bonus_button.hide()
 	dynamic_notice_label.hide()
@@ -412,7 +431,8 @@ func _select_job(index: int) -> void:
 		var assigned: Array = economy.call("crew_for_offer",offer)
 		crew_toggle.visible = true
 		crew_toggle.disabled = assigned.is_empty()
-		crew_toggle.tooltip_text = "Hire and assign specialists at a garage (G or Interact). Unfilled slots use the default crew."
+		crew_toggle.tooltip_text = "Use assigned crew: hire and assign specialists at a garage (G or Interact). Unfilled slots use the default crew."
+		_refresh_crew_portraits(assigned,use_hired_crew)
 		if use_hired_crew and not assigned.is_empty():
 			crew = assigned
 			quote = economy.call("quote_crew",offer,crew)

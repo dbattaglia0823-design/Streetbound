@@ -4,6 +4,7 @@ extends Control
 const Catalog = preload("res://scripts/vehicle/player_vehicle_catalog.gd")
 const Progression = preload("res://scripts/vehicle/race_progression.gd")
 const EventRules=preload("res://scripts/world/authored_event_rules.gd")
+const CrewPortraits = preload("res://scripts/ui/crew_portraits.gd")
 const CrimeCareer = preload("res://scripts/world/driving_contract_rules.gd")
 const RouteGraphic = preload("res://scripts/ui/race_route_preview.gd")
 const RacingStyle = preload("res://scripts/ui/racing_menu_style.gd")
@@ -779,12 +780,14 @@ func _show_crew() -> void:
 		var hired: bool = economy.hired_crew.has(id)
 		var level := CrimeCareer.crew_level(int(economy.hired_crew.get(id,0)))
 		var card := _panel(content,"Crew_"+id,Rect2(25,165+i*68,731,63))
+		var portrait:=CrewPortraits.make_rect("Portrait",Rect2(7,5,53,53),id)
+		card.add_child(portrait)
 		_label(card,"Member",str(member.name)+" / "+str(member.role)+" / LV "+str(level),
-			Rect2(12,2,470,28),15,WHITE)
+			Rect2(72,2,397,28),15,WHITE)
 		var detail := "%d%% CUT / %d REP / %s" % [roundi(float(member.cut)*100),int(CrimeCareer.CAREER_ACCESS[member.gate]),"$"+_money(int(economy.crew_hire_fee(id,_garage_world_id(),_current_garage())))]
 		if hired:
 			detail = "%d%% CUT / %d XP / %s" % [roundi(float(member.cut)*100),int(economy.hired_crew[id]),"PRIORITY "+str(assigned.find(id)+1) if assigned.has(id) else "RESERVE"]
-		_label(card,"Detail",detail,Rect2(12,30,470,29),12,MUTED)
+		_label(card,"Detail",detail,Rect2(72,30,397,29),12,MUTED)
 		var status: String = economy.crew_hire_status(id,_garage_world_id(),_current_garage())
 		var caption := "UNASSIGN" if assigned.has(id) else ("ASSIGN" if hired else ("HIRE" if status=="ready" else status.to_upper().replace("_"," ")))
 		var action := _button(card,"Action",caption,Rect2(482,9,235,45),_crew_action.bind(id))
