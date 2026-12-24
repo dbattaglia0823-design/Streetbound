@@ -15,6 +15,7 @@ const REFLECTION_RADIUS := 1500.0
 var world: Node2D
 var focus_vehicle: VehicleController2D
 var drops: Array[Dictionary] = []
+var _streak_batch:=RainArt.StreakBatch.new()
 var reflection_cars: Array[Dictionary] = []
 var _budget := 0.0
 var _last_focus := Vector2.ZERO
@@ -257,8 +258,10 @@ func _draw() -> void:
 		if life<flight:
 			var at:=life/flight
 			tint.a=sin(at*PI)*lerpf(.14,.52,depth)*lerpf(.55,1.0,_rain)
-			RainArt.streak(self,p,drop.velocity,float(drop.length),float(drop.width),tint)
+			_streak_batch.append(p,drop.velocity,float(drop.length),float(drop.width),tint)
 		else:
+			_streak_batch.flush(self,RainArt.streak_texture())
 			tint.a=.32*_rain
 			RainArt.splash(self,p,(life-flight)/(1.0-flight),float(drop.radius),tint,detailed<MAX_DETAILED_SPLASHES and effects_scale>=.75)
 			detailed+=1
+	_streak_batch.flush(self,RainArt.streak_texture())
