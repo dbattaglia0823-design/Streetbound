@@ -133,6 +133,34 @@ The Map Builder includes validated terrain, road-furniture, road geometry,
 parking, vegetation, race and contract tools. The shared production builder
 compiles a complete streamed world without rewriting an existing package.
 
+## Optional persistent scenery preparation (source/editor)
+
+The game automatically reads verified prepared vehicle sprites from the ignored
+project-local `generated/scenery/` folder. The macOS release pipeline prepares
+this cache before export; source/editor users can prepare it once after importing
+assets. This moves crop/resize out of play, retains exact original pixels and
+persists across launches. No runtime cache writes and no career-save changes.
+
+Windows PowerShell:
+
+```powershell
+.\tools\prepare_scenery.ps1 -Godot 'C:\path\to\godot.exe'
+```
+
+macOS/Linux (from checkout, with installed Godot):
+
+```sh
+godot --headless --path . --editor --import --quit
+godot --headless --path . --script res://tools/prepare_scenery.gd
+```
+
+Rebuild after source art, import settings, recipe or engine changes. Invalid,
+missing or corrupt variants automatically fall back to existing original art.
+Set `STREETBOUND_DISABLE_PREPARED=1` to benchmark source loading. The cache is
+bounded to 1,024 asset entries, two derived sizes (512/128), 4 MiB per artifact,
+512 MiB prepared total and a 2 MiB manifest. The full entitlement and game
+assets are unchanged. Do not commit the generated folder.
+
 ## Godot resource identifiers
 
 Keep `.gd.uid` and `.gdshader.uid` files with their scripts in source control.

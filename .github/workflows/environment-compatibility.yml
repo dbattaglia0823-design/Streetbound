@@ -58,6 +58,8 @@ jobs:
           STREETBOUND_DISABLE_PREPARED=1 "$godot" --headless --path . --script res://tests/overdrive_previews.gd | tee /tmp/source-previews
           "$godot" --headless --path . --script res://tools/prepare_scenery.gd
           "$godot" --headless --path . --script res://tests/overdrive_previews.gd -- --prepared | tee /tmp/baked-previews
+          "$godot" --headless --path . --script res://tests/prepared_scenery_integrity_test.gd | tee /tmp/scenery-integrity
+          grep -q "^PREPARED SCENERY INTEGRITY: PASS$" /tmp/scenery-integrity
           python3 - <<'PY'
           import json, pathlib
           def digest(kind):

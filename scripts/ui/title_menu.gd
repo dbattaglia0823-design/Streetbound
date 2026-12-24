@@ -6,6 +6,7 @@ extends Control
 const LanDiscoveryScript = preload("res://scripts/network/lan_discovery.gd")
 const WorldPublication=preload("res://scripts/world/world_publication.gd")
 const ArchivePreparation=preload("res://scripts/world/world_archive_preparation.gd")
+const PreparedArt=preload("res://scripts/world/coast_art.gd")
 const PauseMenuScript = preload("res://scripts/ui/pause_menu.gd")
 const AmbientAudio = preload("res://scripts/audio/ambient_audio.gd")
 const RacingStyle = preload("res://scripts/ui/racing_menu_style.gd")
@@ -583,7 +584,8 @@ static func _read_archive(path: String) -> Dictionary:
 	var geometry: Dictionary={}
 	if parsed is Dictionary and (path==WorldPublication.DEFAULT_ARCHIVE or bool(parsed.get("editor_published_world",false))):
 		geometry=ArchivePreparation.prepare(parsed)
-	return {"path":path,"sha":hasher.finish().hex_encode(),"data":parsed,"geometry":geometry}
+	var verified:Dictionary=PreparedArt.prepared_world_identities(parsed) if parsed is Dictionary else {}
+	return {"path":path,"sha":hasher.finish().hex_encode(),"data":parsed,"geometry":geometry,"prepared_art_identities":verified}
 
 ## Move the independent sprite along the open eastbound lane, not through
 ## the menu panel. Resource loading starts at the same time as the animation.
@@ -612,6 +614,8 @@ func _process(_dt: float) -> void:
 		return
 	var prepared: Dictionary=_launch_thread.wait_to_finish()
 	_launch_thread=null
+	# Publish the detached worker's file-only validation on the main thread.
+	PreparedArt._verified_sources.merge(prepared.get("prepared_art_identities",{}),false)
 	if prepared.data is Dictionary:get_tree().set_meta("streetbound_prepared_archive",prepared)
 	var scene: PackedScene
 	if state==ResourceLoader.THREAD_LOAD_LOADED:scene=ResourceLoader.load_threaded_get("res://scenes/main.tscn") as PackedScene

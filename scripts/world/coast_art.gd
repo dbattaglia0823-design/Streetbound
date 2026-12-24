@@ -81,10 +81,88 @@ static func _vehicle_image(relative: String, source: Texture2D, max_side: int, l
  return result
 
 const PREPARED:="res://generated/scenery/"
-const RECIPE:=1
+const RECIPE:=2
+# All generated files are derived, project-local and explicitly prepared
+# outside the game loop. A missing or invalid artifact is just a cache miss.
+const PREPARED_MAX_ENTRIES:=1024
+const PREPARED_MAX_INDEX_BYTES:=2*1024*1024
+const PREPARED_MAX_FILE_BYTES:=4*1024*1024
+const PREPARED_MAX_TOTAL_BYTES:=512*1024*1024
 static var _manifest:Dictionary={}
 static var _checked:=false
 static var _resolved:Dictionary={}
+static var _verified_sources:Dictionary={}
+
+static func _file_stamp(path:String)->Array:
+ var file:=FileAccess.open(path,FileAccess.READ)
+ if file==null:return []
+ var result:=[FileAccess.get_modified_time(path),file.get_length()]
+ file.close()
+ return result
+
+static func _source_memo_current(memo:Dictionary)->bool:
+ var stamps:Dictionary=memo.get("stamps",{})
+ if stamps.is_empty():return false
+ for path in stamps:
+  if _file_stamp(path)!=stamps[path]:return false
+ return true
+
+static func _prepared_source_memo(source:String)->Dictionary:
+ # Source content, import recipe, and the actual imported GPU source bytes
+ # must all agree. No timestamp assumptions across launches.
+ var config:=ConfigFile.new()
+ if config.load(source+".import")!=OK:return {}
+ var imported:Variant=config.get_value("deps","dest_files",[])
+ if not imported is Array or imported.is_empty() or imported.size()>8:return {}
+ var paths:Array=[source,source+".import"]
+ for path in imported:
+  if not path is String or not path.begins_with("res://.godot/imported/") or ".." in path:return {}
+  paths.append(path)
+ var stamps:Dictionary={}
+ var digests:Array=[]
+ for path in paths:
+  var stamp:=_file_stamp(path)
+  if stamp.is_empty():return {}
+  var digest:=FileAccess.get_sha256(path)
+  if digest.is_empty():return {}
+  stamps[path]=stamp
+  digests.append([path,digest])
+ var memo:={"identity":JSON.stringify([digests[0][1],digests[1][1],digests.slice(2),Engine.get_version_info().get("hash","")]).sha256_text(),"stamps":stamps}
+ return memo if _source_memo_current(memo) else {}
+
+static func prepared_source_identity(source:String)->String:
+ return str(_prepared_source_memo(source).get("identity",""))
+
+# Called only by the existing detached title/archive worker. No shared
+# mutable state, no ResourceLoader, texture, node or rendering API.
+static func prepared_world_identities(data:Dictionary)->Dictionary:
+ if not OS.has_feature("editor") or OS.get_environment("STREETBOUND_DISABLE_PREPARED")=="1":return {}
+ var file:=FileAccess.open(PREPARED+"index.json",FileAccess.READ)
+ if file==null:return {}
+ if file.get_length()>PREPARED_MAX_INDEX_BYTES:return {}
+ var index:Variant=JSON.parse_string(file.get_as_text())
+ file.close()
+ if not index is Dictionary or index.size()>PREPARED_MAX_ENTRIES:return {}
+ var result:Dictionary={}
+ var props:Variant=data.get("props",[])
+ if not props is Array:return result
+ for prop in props:
+  if not prop is Dictionary:continue
+  var relative:=str(prop.get("asset_path",""))
+  if not relative.begins_with("Vehicles/") or ".." in relative or "\\" in relative or ":" in relative or not index.has(relative):continue
+  var source:="res://assets/"+relative
+  if not result.has(source):
+   result[source]=_prepared_source_memo(source)
+   if result.size()>=PREPARED_MAX_ENTRIES:break
+ return result
+
+static func _valid_prepared_blob(path:String,expected:Variant)->bool:
+ if not expected is String or expected.length()!=64 or not FileAccess.file_exists(path):return false
+ var file:=FileAccess.open(path,FileAccess.READ)
+ if file==null:return false
+ var size:=file.get_length()
+ file.close()
+ return size>0 and size<=PREPARED_MAX_FILE_BYTES and FileAccess.get_sha256(path)==expected
 
 static func recipe_key(relative:String)->String:
  var meta:=vehicle_metadata(relative)
@@ -95,8 +173,11 @@ static func prepared_path(relative:String,source:String,preview:=false)->String:
  if not _checked:
   _checked=true
   if OS.get_environment("STREETBOUND_DISABLE_PREPARED")!="1" and FileAccess.file_exists(PREPARED+"index.json"):
-   var data:Variant=JSON.parse_string(FileAccess.get_file_as_string(PREPARED+"index.json"))
-   if data is Dictionary:_manifest=data
+   var index_file:=FileAccess.open(PREPARED+"index.json",FileAccess.READ)
+   if index_file!=null and index_file.get_length()<=PREPARED_MAX_INDEX_BYTES:
+    var data:Variant=JSON.parse_string(index_file.get_as_text())
+    if data is Dictionary and data.size()<=PREPARED_MAX_ENTRIES:_manifest=data
+   if index_file!=null:index_file.close()
  var cache_key:=relative+"@128" if preview else relative
  if _resolved.has(cache_key):return _resolved[cache_key]
  _resolved[cache_key]=""
@@ -107,11 +188,18 @@ static func prepared_path(relative:String,source:String,preview:=false)->String:
  for dimension in size:
   if typeof(dimension) not in [TYPE_INT,TYPE_FLOAT] or not is_finite(dimension) or dimension<1 or dimension>(128 if preview else 512) or dimension!=floorf(dimension):return ""
  if OS.has_feature("editor"):
-  for stamp in ["mtime","imported"]:
-   if typeof(info.get(stamp)) not in [TYPE_INT,TYPE_FLOAT] or not is_finite(info[stamp]):return ""
-  if FileAccess.get_modified_time(source)!=int(info.mtime) or FileAccess.get_modified_time(source+".import")!=int(info.imported):return ""
+  var memo:Dictionary=_verified_sources.get(source,{})
+  if memo.is_empty() or not _source_memo_current(memo):
+   var stamp:=Time.get_ticks_usec() if measure else 0
+   memo=_prepared_source_memo(source)
+   _verified_sources[source]=memo
+   if measure:_sample("prepared_source_identity",stamp)
+  if str(memo.get("identity","")).is_empty() or info.get("source_identity")!=memo.identity:return ""
  var path:=PREPARED+cache_key.sha256_text()+".res"
- if ResourceLoader.exists(path,"Texture2D"):_resolved[cache_key]=path
+ var stamp:=Time.get_ticks_usec() if measure else 0
+ if _valid_prepared_blob(path,info.get("preview_sha256" if preview else "sha256")) and ResourceLoader.exists(path,"Texture2D"):
+  _resolved[cache_key]=path
+ if measure:_sample("prepared_blob_check",stamp)
  return _resolved[cache_key]
 
 static func cached_vehicle_thumbnail(relative: String) -> Texture2D:
