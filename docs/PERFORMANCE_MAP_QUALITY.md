@@ -144,3 +144,23 @@ godot --path . --script res://tests/game_performance_benchmark.gd
 ```
 
 Compare the two runs, distance travelled, active traffic, p95, worst chunk and frame budget compliance in the console report. Never use headless throughput as rendered FPS or a static camera as a substitute for moving vehicle measurements.
+
+## Native Map Builder: close-view geometry and diagnostic culling
+
+The native editor retains authoritative source geometry and picking while limiting live preview artwork and diagnostic paths to a padded camera rectangle. Long roads crossing the viewport are tested by their segments, not only endpoints or midpoint. Original road paint station, hidden/layer-isolation semantics, selected/dragging objects, fit-level raster layering and runtime gameplay rendering remain intact. Camera-only motion reuses static diagnostic ink until the padded view is exceeded; zooming in contracts stale whole-map capture bounds.
+
+Matched actual Godot 4.6.3 display runs on the same MacBook Pro M5, 2048 × 1113, Crown Harbor V3 (unchanged candidate), compared the previous optimization with commit 69ac2315:
+
+| Measured editor scenario | Before FPS | After FPS | Before / after p95 frame (ms) | Before / after mean draw calls |
+|---|---:|---:|---:|---:|
+| Close idle | 29.92 | 135.06 | 34.66 / 7.77 | 11850 / 1425 |
+| Close pan and zoom | 30.78 | 113.42 | 38.08 / 10.79 | 11456 / 2046 |
+| Actual building drag | 24.85 | 148.76 | 32.53 / 7.05 | 11716 / 1138 |
+| Full fit idle | 163.65 | 155.28 | — | 1749 / 1749 |
+| Full fit pan | 151.40 | 156.74 | — | 1749 / 1749 |
+
+Close scenery recapture fell from 245.74 to 36.33 ms (42 ms during drag). The actual source move and exact undo passed, but release/commit (314 ms) and undo (150 ms) still have authoring snapshot costs; this is not a fix for every editing stall. These are measured results for this hardware, not a Windows or minimum-system FPS guarantee.
+
+Actual native viewport-edge capture and interaction regression passed (north GP kerbs, city, causeway guardrails, first-frame pan, edge building selection/drag/undo). Twelve of sixteen compared captures were pixel exact; full fit was 99.588% exact, with minor animated water variation. The four cyan elevated causeway lane diagnostics newly visible at the (3730, 1950) close camera are an intentional correctness improvement: each actual road 113 edge is at height 6 m throughout, crosses the viewport but has its first, middle and last sample outside the old 75 m visibility guard. The existing diagnostic layer filter and draw order are unchanged. Real pavement and rails remain intact.
+
+The native road/scenery bounds, incremental editing, asset outlines, dirty minimap, multi-selection, marquee input and Crown catalog regressions pass; browser editor tests pass 242/242. Published map/source and normal-play pointer are unchanged.
