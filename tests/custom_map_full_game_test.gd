@@ -7,6 +7,7 @@ const Weather=preload("res://scripts/world/weather_conditions.gd")
 const Catalog=preload("res://scripts/vehicle/player_vehicle_catalog.gd")
 const Ownership=preload("res://scripts/vehicle/vehicle_ownership.gd")
 const TrafficCar=preload("res://scripts/world/traffic_car.gd")
+const MarkerRules=preload("res://scripts/world/authored_marker_rules.gd")
 const ResourceService=preload("res://scripts/world/vehicle_damage_service.gd")
 var failures: Array[String]=[]
 
@@ -155,12 +156,19 @@ func _run() -> void:
 	mark._nearby=mark.nearest_marker()
 	check("nearby_fast_travel_station_detected",str(mark._nearby.get("type",""))=="fast_travel")
 	mark.activate()
-	check("fast_travel_opens_destination_picker",mark._dialog_open and mark.destinations.get_child_count()>=1)
-	if mark._dialog_open:
-		mark._travel_to(doc.markers[3])
-		check("fast_travel_moves_to_authored_drivable_destination",
-			main.vehicle.global_position.distance_to(Vector2(800,500)*20)<1 and not paused)
-	main.vehicle.global_position=Vector2(700,500)*20
+	check("fast_travel_opens_destination_picker",mark._dialog_open and mark.destinations.get_child_count()==1)
+	var before_travel: Vector2=main.vehicle.global_position
+	var station_rejection: Dictionary=mark.request_owned_garage_travel("marker-3")
+	check("legacy_station_is_not_an_eligible_destination",str(station_rejection.status)=="rejected" and mark._dialog_open and main.vehicle.global_position==before_travel)
+	var garage: Dictionary=mark.travel_marker("marker-5")
+	var button: Button=mark.destinations.get_child(0) as Button if mark.destinations.get_child_count()>0 else null
+	check("legacy_station_picker_selects_only_owned_authored_garage",button!=null and button.text=="Test Garage  /  OWNED" and not button.disabled)
+	if button!=null:
+		button.pressed.emit()
+	check("fast_travel_moves_to_authored_drivable_destination",
+		not garage.is_empty() and MarkerRules.contains_interaction(garage,main.vehicle.global_position/20.0)
+		and world.surface_at(main.vehicle.global_position).name=="ASPHALT" and main.vehicle.linear_velocity==Vector2.ZERO
+		and not paused and not mark._dialog_open and not main.vehicle.garage_ghost)
 	mark._nearby=mark.nearest_marker()
 	mark._process(.3)
 	check("garage_marker_unlocks_actual_owned_car_selector",
