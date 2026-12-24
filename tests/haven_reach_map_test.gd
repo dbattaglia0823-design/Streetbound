@@ -61,7 +61,7 @@ func _run() -> void:
 			valid_infill=valid_infill and not bool(prop.get("solid",true))
 	var source_buildings:int=source.doc.props.filter(func(p):return str(p.id).begins_with("prop-city-infill-")).size()
 	var source_walks:int=source.doc.props.filter(func(p):return str(p.id).begins_with("prop-city-walk-")).size()
-	check("published_dense_city_original_buildings_and_walks",valid_infill and new_buildings==source_buildings and new_walks==source_walks and new_buildings>=100,[new_buildings,new_walks])
+	check("published_dense_city_original_buildings_and_walks",valid_infill and new_buildings==source_buildings and new_walks==source_walks and new_buildings>=125 and new_walks>=99,[new_buildings,new_walks])
 	check("normal_gameplay_services",is_instance_valid(main.driving_contracts) and is_instance_valid(main.police_pursuit) and is_instance_valid(main.vehicle_damage_service))
 	check("all_authored_markers_valid",Markers.valid_links(world.data.editor_game_markers,world.data.editor_races,world.data.editor_dealerships),world.data.editor_game_markers.size())
 	check("all_authored_races_available",main.extra_races.size()==source.doc.races.size(),main.extra_races.size())

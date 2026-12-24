@@ -58,7 +58,7 @@ func run()->void:
 	for cell in bycell:props_added+=bycell[cell].size()
 	var authoring:Variant=JSON.parse_string(FileAccess.get_file_as_string("res://map-editor/maps/haven-reach.world.json"))
 	var source_count:int=authoring.props.filter(func(p):return str(p.id).begins_with("prop-city-infill-")).size()
-	check("all_new_buildings_are_real_native_fit_colliders",actual==props_added and props_added==source_count and source_count>=100,[actual,props_added,min_ratio,max_ratio,bycell.size()])
+	check("all_new_buildings_are_real_native_fit_colliders",actual==props_added and props_added==source_count and source_count>=125,[actual,props_added,min_ratio,max_ratio,bycell.size()])
 	var markers:Node=game.authored_map_markers;var travel_count:=0
 	var contact_points:Dictionary={}
 	for marker in markers.markers:

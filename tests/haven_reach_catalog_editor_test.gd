@@ -42,7 +42,7 @@ func _run()->void:
 	for prop in editor.authoring.doc.props:
 		if str(prop.id).begins_with("prop-city-infill-"):
 			infill_ids[str(prop.id)]=true
-	check("all_dense_city_buildings_individually_editable",infill_ids.size()>=100,infill_ids.size())
+	check("all_dense_city_buildings_individually_editable",infill_ids.size()>=125,infill_ids.size())
 	var ids:Dictionary={}
 	var signatures:Dictionary={}
 	var valid:=true
