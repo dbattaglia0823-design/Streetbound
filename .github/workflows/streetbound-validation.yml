@@ -22,7 +22,7 @@ jobs:
         run: python3 -B -c "import sys;sys.path.insert(0,'tests');from published_map_fixture import active_paths;active_paths()"
       - name: Verify Haven Reach immutable map release, grade routes and scenery clearance
         run: python3 -B tests/haven_reach_map_test.py -v
-      - name: Verify Crown Harbor V1 history, current V2, northern districts, city and ring
+      - name: Verify Crown Harbor immutable V1/V2 history, waterfront guards and current V3 circuits
         run: |
           python3 -B tests/crown_harbor_north_test.py -v
           python3 -B tests/crown_harbor_map_test.py -v
@@ -33,6 +33,9 @@ jobs:
           python3 -B tests/crown_harbor_v2_test.py -v
           python3 -B tests/crown_harbor_ring_guardrails_test.py -v
           python3 -B tests/crown_harbor_guarded_release_test.py -v
+          python3 -B tests/crown_harbor_silverstone_test.py -v
+          python3 -B tests/crown_harbor_suzuka_test.py -v
+          python3 -B tests/crown_harbor_v3_test.py -v
       - name: Verify persistent Godot resource IDs before import
         run: python3 tests/resource_uid_test.py
       - name: Cache Godot 4.6.3 executable
@@ -158,7 +161,7 @@ jobs:
         run: |
           set -eo pipefail
           engine=./Godot_v4.6.3-stable_linux.x86_64
-          for entry in "map_test|NATIVE MAP" "drive_test|PHYSICAL DRIVE" "catalog_editor_test|CATALOG EDITOR" "ring_test|RING" "city_drive_test|CITY AND PARKING" "guardrail_test|GUARDRAILS"; do
+          for entry in "map_test|NATIVE MAP" "drive_test|PHYSICAL DRIVE" "catalog_editor_test|CATALOG EDITOR" "ring_test|RING" "city_drive_test|CITY AND PARKING" "guardrail_test|GUARDRAILS" "circuit_test|CIRCUITS"; do
             kind="${entry%%|*}"
             marker="${entry#*|}"
             qa="$(mktemp -d)"
