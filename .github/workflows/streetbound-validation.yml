@@ -69,6 +69,11 @@ jobs:
           ./Godot_v4.6.3-stable_linux.x86_64 --headless --path . --script res://tests/dynamic_event_rotation_test.gd 2>&1 | tee /tmp/dynamic-events.log
           grep -q 'DYNAMIC EVENT ROTATION: PASS' /tmp/dynamic-events.log
           ! grep -E 'SCRIPT ERROR:|Parse Error:|^ERROR:|^FAIL ' /tmp/dynamic-events.log
+          qa="$(mktemp -d)"
+          export XDG_DATA_HOME="$qa" STREETBOUND_QA_PROFILE="$qa"
+          ./Godot_v4.6.3-stable_linux.x86_64 --headless --path . --script res://tests/dynamic_event_bonus_test.gd 2>&1 | tee /tmp/dynamic-bonus.log
+          grep -q 'DYNAMIC EVENT REWARDS: PASS' /tmp/dynamic-bonus.log
+          ! grep -E 'SCRIPT ERROR:|Parse Error:|^ERROR:|^FAIL ' /tmp/dynamic-bonus.log
       - name: Verify original production artwork and explicit review routing
         if: ${{ !cancelled() && steps.cold_import.outcome == 'success' }}
         run: |

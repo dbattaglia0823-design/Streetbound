@@ -159,5 +159,34 @@ func run()->void:
 	check("expired race falls back to ordinary visible option",not card.dynamic_notice.visible and not card.standard_start_button.visible and not card.start_button.text.contains("LIVE"))
 	root.size=Vector2i(960,600);await frames()
 	check("compact map notice stays inside HUD status stack",hud._dynamic_notice.size.x<=320.0 and hud._dynamic_notice.size.y<=140.0,[hud._dynamic_notice.size,root.size])
+	# The production scene also has the real scheduler. Remove only the
+	# presentation fixture, choose an isolated canonical epoch, and verify
+	# its actual snapshot reaches native HUD/atlas without mock data.
+	fixture.remove_from_group("dynamic_events")
+	if is_instance_valid(board):board.queue_free()
+	if is_instance_valid(layer):layer.queue_free()
+	if is_instance_valid(host):host.queue_free()
+	await frames()
+	var director:Node=game.dynamic_events
+	var slot:=1000000
+	while director._candidate_for_slot(slot).get("target_id","")!="race-hr-rookie" and slot<1000256:slot+=2
+	check("real_director_enabled_and_founders_slot",director.enabled and slot<1000256)
+	var epoch:int=slot*director.slot_seconds*1000+1000
+	check("real_director_isolated_clock",director.set_test_clock(func()->Array:return [epoch,1000]))
+	hud._poll_dynamic_event()
+	await frames()
+	var real:Dictionary=director.snapshot()
+	check("real_director_hud_exact_id_reward_heat",not real.is_empty() and hud.dynamic_event.id==real.id and hud.dynamic_event.target_id=="race-hr-rookie" and "HEAT 2" in hud._dynamic_title.text and "+50%" in hud._dynamic_bonus.text)
+	root.size=Vector2i(1440,900);await frames()
+	await capture("Streetbound_Real_Dynamic_HUD.png")
+	hud.large=true;await frames()
+	hud._poll_dynamic_event();hud._refresh_atlas();await frames()
+	hud.full_view.focus_on(real.position_m,hud.full_view.fit_scale*5)
+	await frames()
+	check("real_director_atlas_canonical_position",hud.atlas_rows[0].dynamic_event_id==real.id and hud.full_view.activity_overlay.dynamic_event.position_m==real.position_m and not hud.atlas_detail.text.begins_with("Bonus event expired"))
+	var live_at:Vector2=hud.full_view.get_global_transform_with_canvas()*hud.full_view.activity_overlay.mapped(real.position_m)
+	await motion(live_at)
+	check("real_director_atlas_actual_hover",hud.atlas_detail.text.begins_with("LIMITED-TIME") and "HEAT 2/5" in hud.atlas_detail.text)
+	await capture("Streetbound_Real_Dynamic_Atlas.png")
 	print("DYNAMIC EVENT UI: ","PASS" if failures==0 else "FAIL")
 	quit(0 if failures==0 else 1)

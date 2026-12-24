@@ -364,8 +364,11 @@ func _poll_dynamic_event()->void:
 		_dynamic_waypoint_title=""
 		_dynamic_selected_id=""
 		_dynamic_hover_id=""
-		if is_instance_valid(atlas_detail) and atlas_detail.text.begins_with("LIMITED-TIME"):
-			atlas_detail.text="Bonus event expired. Ordinary events remain available."
+		if is_instance_valid(atlas_detail):
+			if dynamic_event.is_empty() and atlas_detail.text.begins_with("LIMITED-TIME"):
+				atlas_detail.text="Bonus event expired. Ordinary events remain available."
+			elif not dynamic_event.is_empty() and (atlas_detail.text.begins_with("LIMITED-TIME") or atlas_detail.text.begins_with("Bonus event expired")):
+				atlas_detail.text="New limited-time event available. Select the amber marker."
 	for view in [mini_view,full_view]:
 		if is_instance_valid(view) and is_instance_valid(view.activity_overlay):
 			view.activity_overlay.dynamic_event=dynamic_event
