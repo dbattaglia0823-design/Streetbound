@@ -57,6 +57,27 @@ var _last_speed_mps := 0.0
 var _last_car_config: VehicleConfig
 var _last_race_state := ""
 var _animation_clock := 0.0
+# Never invalidate theme/layout or submit an unchanged vector cluster at
+# uncapped render rates. Actual telemetry, labels and smoothing stay live.
+var _last_grip_color:=LIGHT
+var _last_engine_color:=MINT
+var _last_fuel_color:=MINT
+var _last_meter_state:=PackedFloat64Array()
+var meter_redraw_requests:=0
+
+func _refresh_meters_if_changed()->void:
+	var active_segments:=0
+	for i in 18:
+		if _rpm_fraction>float(i)/18.0:active_segments+=1
+	var state:=PackedFloat64Array([size.x,size.y,active_segments,boost_fraction,
+		1.0 if boost_visible else 0.0,_throttle_fraction,_brake_fraction,
+		1.0 if nitrous_label.visible else 0.0,nitrous_fraction if nitrous_label.visible else 0.0,
+		1.0 if resources_available else 0.0,engine_fraction if resources_available else 0.0,
+		fuel_fraction if resources_available else 0.0])
+	if state==_last_meter_state:return
+	_last_meter_state=state
+	meter_redraw_requests+=1
+	queue_redraw()
 
 
 func _ready() -> void:
@@ -166,9 +187,15 @@ func update_levels(engine: float, fuel: float, is_electric: bool = false, curren
 		_layout()
 	engine_label.text = "ENGINE  %d / %d HP" % [current_hp,max_hp] if max_hp>0 else "ENGINE  %d%%" % roundi(engine_fraction*100.0)
 	fuel_label.text = "%s  %d%%" % ["CHARGE" if electric else "FUEL",roundi(fuel_fraction*100.0)]
-	engine_label.add_theme_color_override("font_color",_condition_color(engine_fraction))
-	fuel_label.add_theme_color_override("font_color",_condition_color(fuel_fraction))
-	queue_redraw()
+	var engine_color:=_condition_color(engine_fraction)
+	var fuel_color:=_condition_color(fuel_fraction)
+	if engine_color!=_last_engine_color:
+		_last_engine_color=engine_color
+		engine_label.add_theme_color_override("font_color",engine_color)
+	if fuel_color!=_last_fuel_color:
+		_last_fuel_color=fuel_color
+		fuel_label.add_theme_color_override("font_color",fuel_color)
+	_refresh_meters_if_changed()
 
 func _condition_color(fraction: float) -> Color:
 	return ALERT if fraction<=0.2 else (GOLD if fraction<=0.5 else MINT)
@@ -235,7 +262,9 @@ func _update_readouts(dt: float) -> void:
 		grip_color = GOLD
 	tire_value.text = "SPIN %d%% / SLIP %.0f°" % [
 		roundi(vehicle.wheel_spin*100.0),absf(rad_to_deg(vehicle.slip_angle))]
-	tire_value.add_theme_color_override("font_color",grip_color)
+	if grip_color!=_last_grip_color:
+		_last_grip_color=grip_color
+		tire_value.add_theme_color_override("font_color",grip_color)
 	surface_value.text = "GRIP %.2f / %s" % [
 		vehicle.config.tire_grip*vehicle.surface_grip,
 		["FWD","RWD","AWD"][clampi(int(vehicle.config.drivetrain),0,2)]]
@@ -270,7 +299,7 @@ func _update_readouts(dt: float) -> void:
 		"%d HP  /  %d LB-FT" % [
 			roundi(vehicle.config.engine_power_kw*1.34102),
 			roundi(vehicle.config.engine_torque_nm*0.73756)]
-	queue_redraw()
+	_refresh_meters_if_changed()
 
 
 func _draw() -> void:

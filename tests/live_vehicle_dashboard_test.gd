@@ -148,6 +148,16 @@ func run() -> void:
 	car.wheel_spin = 0.24
 	car.slip_angle = deg_to_rad(15.0)
 	hud._process(0.0)
+	var initial_draws:int=dash.meter_redraw_requests
+	for _repeat in 120:hud._process(0.0)
+	check("unchanged_instrument_meter_geometry_never_requeues_redraw",
+		dash.meter_redraw_requests==initial_draws)
+	car.throttle=.43
+	hud._process(0.0)
+	check("changed_instrument_meter_geometry_requeues_without_latency",
+		dash.meter_redraw_requests==initial_draws+1)
+	car.throttle=.72
+	hud._process(0.0)
 	check("dash_reads_actual_mph",
 		dash.speed_label.text == "%03d" % roundi(Imperial.speed_mph(30.0)))
 	check("dash_reads_actual_rpm_and_shift_lights",
