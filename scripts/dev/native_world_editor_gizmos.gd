@@ -382,6 +382,7 @@ func _interaction_circle(at: Vector2, radius_m: float, label: String, enabled: b
 	draw_circle(at,radius,Color(tint,.10))
 	draw_arc(at,radius,0,TAU,80,Color(.04,.12,.14,.70),3.8*u,true)
 	draw_arc(at,radius,0,TAU,80,tint,1.6*u,true)
+	if label.is_empty():return
 	draw_set_transform(at+Vector2(0,-radius-6*u),0,Vector2.ONE*u)
 	draw_string(ThemeDB.fallback_font,Vector2(6,-2),label+" · "+str(snappedf(radius_m,.01))+" m",HORIZONTAL_ALIGNMENT_LEFT,-1,12,tint)
 	draw_set_transform(Vector2.ZERO)
@@ -390,6 +391,20 @@ func _interaction_circle(at: Vector2, radius_m: float, label: String, enabled: b
 static func anchor_style(road_id: String, selected_id: String, index: int, selected_index: int) -> String:
 	if road_id!=selected_id:return "neutral"
 	return "active" if index==selected_index else "selected"
+
+
+# Map fit is around 1.7% on Haven Reach. Keep world-scale views free
+# of fixed-pixel labels; reveal concise names only at neighborhood scale.
+const RACE_NAME_ZOOM:=0.065
+const RACE_DETAIL_ZOOM:=0.12
+const RACE_LABEL_FONT:=10
+
+static func race_gate_label(race: Dictionary,index: int,focused: bool,zoom: float) -> String:
+	if zoom<RACE_NAME_ZOOM:return ""
+	if index==0:return str(race.get("name",""))
+	if not focused or zoom<RACE_DETAIL_ZOOM:return ""
+	if str(race.get("mode",""))!="circuit" and index==race.get("points",[]).size()-1:return "FIN"
+	return str(index)
 
 
 func _draw_races() -> void:
@@ -404,15 +419,14 @@ func _draw_races() -> void:
 		for i in line.size():
 			if not focused and not _visible_point(line[i]):continue
 			if focused and not runtime_playtest and (selected_anchor_index<0 or selected_anchor_index==i):
-				_interaction_circle(line[i],float(race.get("start_radius",8)) if i==0 else float(race.get("checkpoint_radius",16)),"START" if i==0 else "GATE")
+				var caption:=("START" if i==0 else "GATE") if zoom_level>=RACE_DETAIL_ZOOM and selected_anchor_index==i else ""
+				_interaction_circle(line[i],float(race.get("start_radius",8)) if i==0 else float(race.get("checkpoint_radius",16)),caption)
 				if i==0 and str(race.mode)=="circuit" and float(race.get("start_radius",8))!=float(race.get("checkpoint_radius",16)):
-					_interaction_circle(line[i],float(race.get("checkpoint_radius",16)),"FINISH")
+					_interaction_circle(line[i],float(race.get("checkpoint_radius",16)),"FINISH" if not caption.is_empty() else "")
 			draw_set_transform(line[i],0,Vector2.ONE/maxf(.003,zoom_level))
 			draw_circle(Vector2.ZERO,7,Color("#163537"));draw_arc(Vector2.ZERO,6,0,TAU,24,Color("#4ee8dc"),2,true)
-			var gate: Dictionary=EditSession.race_gate_marker(race,i)
-			var label: String=str(gate.name)
-			if i==0 or not focused:label=str(race.name)+" / "+label
-			draw_string(ThemeDB.fallback_font,Vector2(10,4),label,HORIZONTAL_ALIGNMENT_LEFT,-1,12,Color("#defdf5"))
+			var label:=race_gate_label(race,i,focused,zoom_level)
+			if not label.is_empty():draw_string(ThemeDB.fallback_font,Vector2(9,-4),label,HORIZONTAL_ALIGNMENT_LEFT,-1,RACE_LABEL_FONT,Color("#defdf5"))
 			draw_set_transform(Vector2.ZERO)
 		# Race grids are not generic gameplay markers; they belong to the
 		# currently selected race and are never rendered as stale asset boxes.
@@ -435,7 +449,7 @@ func _draw_races() -> void:
 				draw_arc(world_px,radius,0,TAU,32,tint,2.5/maxf(.003,zoom_level),true)
 				draw_line(world_px,world_px+forward*radius*1.9,tint,2.5/maxf(.003,zoom_level),true)
 				draw_set_transform(world_px,0,Vector2.ONE/maxf(.003,zoom_level))
-				draw_string(ThemeDB.fallback_font,Vector2(13,5),"PLAYER" if i==0 else "AI %d"%i,HORIZONTAL_ALIGNMENT_LEFT,-1,12,tint)
+				if zoom_level>=RACE_DETAIL_ZOOM:draw_string(ThemeDB.fallback_font,Vector2(13,5),"PLAYER" if i==0 else "AI %d"%i,HORIZONTAL_ALIGNMENT_LEFT,-1,RACE_LABEL_FONT,tint)
 				draw_set_transform(Vector2.ZERO)
 
 
@@ -1258,7 +1272,7 @@ func _draw() -> void:
 				draw_set_transform(path[i],0,Vector2.ONE/maxf(.003,zoom_level))
 				draw_circle(Vector2.ZERO,7,Color("#163537"))
 				draw_arc(Vector2.ZERO,8,0,TAU,24,Color("#4ee8dc"),2,true)
-				draw_string(ThemeDB.fallback_font,Vector2(11,4),"START" if i==0 else "CHECKPOINT %d"%i,HORIZONTAL_ALIGNMENT_LEFT,-1,12,Color("#defdf5"))
+				if zoom_level>=RACE_DETAIL_ZOOM:draw_string(ThemeDB.fallback_font,Vector2(10,4),"START" if i==0 else str(i),HORIZONTAL_ALIGNMENT_LEFT,-1,RACE_LABEL_FONT,Color("#defdf5"))
 				draw_set_transform(Vector2.ZERO)
 		if pending_tool == "draw_terrain" and path.size() >= 3:
 			draw_line(path[path.size()-1],path[0],Color("#ffb653"),2,true)
