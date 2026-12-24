@@ -3,7 +3,7 @@
 Testing Map remains the active/default publication. Its source and compiled
 archive are immutable, content-addressed files; the active pointer and their
 hashes were not changed during catalog cleanup or road geometry repair.
-Historical revisions of Testing Map remain available for rollback. The second catalog entry, [Haven Reach](HAVEN_REACH.md), is a separate production package; it is not active.
+Historical revisions of Testing Map remain available for rollback. The other catalog entries, [Haven Reach](HAVEN_REACH.md) and [Crown Harbor](CROWN_HARBOR.md), are separate production packages; neither is active.
 
 ## Authoring and play
 
@@ -45,7 +45,7 @@ Published source snapshots and baked map archives bind their exact raw bytes
 to SHA-256. Git must not convert their line endings, even when Windows Git is
 configured with `core.autocrlf=true`. The repository's `.gitattributes`
 protects these immutable files, editable source copies, and selectors.
-The map checkout regression simulates Windows checkout and verifies both
+The map checkout regression simulates Windows checkout and verifies all
 bundled maps' exact file hashes. If a pre-fix checkout cannot list a bundled
 map, protect any local edits first, then restore only affected tracked map
 files from the matching Git revision with the new attributes in effect.

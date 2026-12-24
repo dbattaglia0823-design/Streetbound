@@ -3,6 +3,7 @@
   "version": 1,
   "maps": [
     "res://worlds/testing-map.json",
-    "res://worlds/haven-reach.json"
+    "res://worlds/haven-reach.json",
+    "res://worlds/crown-harbor.json"
   ]
 }

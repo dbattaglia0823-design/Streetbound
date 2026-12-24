@@ -174,3 +174,8 @@ mobile, audio and multiplayer checks are not certified by these runs.
 - Phase 12: PR #283 integrates nine original generated PNGs into existing road/sidewalk/parking shader, selected warehouse/tree scenery and shadow passes, and bounded tire/exhaust particle drawing. Toolkit pack generation and hash transfer verified; dedicated graphical comparison and full Godot/macOS PR checks require actual run results. No archive, roster, physics or save modifications. See [ASSET_PILOT.md](ASSET_PILOT.md).
 
 - Phase 11 vehicle art: six reviewed PNG repairs committed on `phase-11-vehicle-art-repairs`; hash-checked staging and exact sampled-bound preservation for five padding repairs passed in run 47413829239. No catalog or physics modifications. Added actual roster selection tests to `tests/multi_model_wheels_test.gd`; check PR CI before merge. F-150 needs a more accurate source model/sprite; its existing orientation is correct.
+
+
+## Crown Harbor candidate (2026-12-24)
+
+Separate original-art 4.2×3.0 km bundled catalog map; authoring and native validation in [CROWN_HARBOR.md](CROWN_HARBOR.md). Testing Map's active pointer, Haven Reach, and personal drafts are unchanged. Deterministic authored source is `map-editor/maps/crown-harbor.world.json`; do not rebake or switch the user's active world merely to inspect it.

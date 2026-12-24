@@ -22,7 +22,7 @@ Use this as a **routing index**, not a replacement for existing detailed guides.
 | Vehicle parameters and driving quality | [PHYSICS_AUDIT.md](PHYSICS_AUDIT.md) | `scripts/vehicle/`, physics tests |
 | Street races and map waypoints | [RACES_AND_WAYPOINTS.md](RACES_AND_WAYPOINTS.md) | `scripts/world/`, `tests/races_waypoints_test.gd` |
 | Enemy minimap and nearby traffic indicators | [RACING_AI.md](systems/RACING_AI.md), [offscreen-vehicle-awareness.md](offscreen-vehicle-awareness.md) | `scripts/world/map_enemy_overlay.gd`, `scripts/ui/offscreen_vehicle_awareness.gd` |
-| Current published map and map editing | [PUBLISHED_MAPS.md](PUBLISHED_MAPS.md), [PUBLISHED_MAPS.md](PUBLISHED_MAPS.md) | `map-editor/`, `tools/build_custom_test_world.py` |
+| Current published maps and map editing | [PUBLISHED_MAPS.md](PUBLISHED_MAPS.md), [CROWN_HARBOR.md](CROWN_HARBOR.md) | `map-editor/`, `tools/build_custom_test_world.py` |
 | Grade-separated roads and Map Builder elevation | [ROAD_ELEVATION.md](ROAD_ELEVATION.md) | `tools/junction_bake.py`, `scripts/world/road_elevation.gd`, `scripts/vehicle/vehicle_controller.gd` |
 | Map Editor Phases 6–10 integration | [MAP_EDITOR_INTEGRATION.md](MAP_EDITOR_INTEGRATION.md) | Focused tests and release checklist |
 | Map release, backups and compatibility | [WORLD_RELEASE.md](WORLD_RELEASE.md) | `tools/world_release.py`, `scripts/dev/native_map_switcher.gd` |

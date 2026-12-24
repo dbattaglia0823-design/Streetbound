@@ -22,6 +22,10 @@ jobs:
         run: python3 -B -c "import sys;sys.path.insert(0,'tests');from published_map_fixture import active_paths;active_paths()"
       - name: Verify Haven Reach immutable map release, grade routes and scenery clearance
         run: python3 -B tests/haven_reach_map_test.py -v
+      - name: Verify Crown Harbor immutable release and northern authored geometry
+        run: |
+          python3 -B tests/crown_harbor_north_test.py -v
+          python3 -B tests/crown_harbor_map_test.py -v
       - name: Verify persistent Godot resource IDs before import
         run: python3 tests/resource_uid_test.py
       - name: Cache Godot 4.6.3 executable
