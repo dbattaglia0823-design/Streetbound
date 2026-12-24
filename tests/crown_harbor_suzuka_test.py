@@ -4,11 +4,12 @@ from collections import defaultdict,Counter
 from copy import deepcopy
 from pathlib import Path
 ROOT=Path(__file__).resolve().parents[1];sys.path.insert(0,str(ROOT/'tools'))
-from crown_harbor_suzuka import reclaim_east_for_suzuka,COURSE,RACE_ID,reserved,TRACK_WIDTH
+from crown_harbor_suzuka import reclaim_east_for_suzuka,COURSE,RACE_ID,reserved,TRACK_WIDTH,APEX_RUNOFFS
 from build_custom_test_world import path_of
 from build_crown_harbor import shape,center,rect_cells
-from haven_parking_layout import ds,sd,poly_segment,separated,poly_point
-from road_auto_guardrails import _stations
+from haven_parking_layout import ds,sd,poly_segment,separated,poly_point,edges
+from road_auto_guardrails import _stations,_slice,point_segment
+from junction_corner_geometry import _contains
 from publish_custom_world import prepare
 from world_release import _check_payloads
 import crown_harbor_map_test as common
@@ -70,6 +71,28 @@ class EastCircuit(unittest.TestCase):
         self.assertEqual(sum(p.get('road_layer',0)==1 for p in race['points']),4)
         authored=next(r for r in self.doc['races'] if r['id']==RACE_ID);self.assertTrue(all('road_layer' in p for p in authored['points']+[authored['player_start']]+authored['enemy_starts']))
         self.assertTrue(all(math.dist(center(p),center(q))<=210 for p,q in zip(race['points'],race['points'][1:]+race['points'][:1])))
+    def test_five_small_actual_inside_aprons_preserve_route_and_no_shortcut(self):
+        # These extrema came from actual two-car physical lap traces before
+        # the paved shoulders were installed; keep the region count fixed.
+        observed=[[(3665.938,1426.953),(3673.391,1427.613)],[(3494.984,1385.969),(3504.819,1392.634)],[(3374.678,1353.592),(3386.414,1362.498)],[(3123.328,1440.66),(3142.143,1448.962)],[(3333.242,1121.834),(3344.139,1123.982)]]
+        aprons={r['id']:r for r in self.doc['regions'] if r['id'].startswith('region-suzuka-runoff-')};self.assertEqual(len(aprons),5)
+        for (key,control,start,end,limit),samples in zip(APEX_RUNOFFS,observed):
+            r=aprons['region-suzuka-runoff-'+key];self.assertEqual(r['biome'],'asphalt');h=[center(p) for p in r['points']];self.assertTrue(all(_contains(p,h) for p in samples),key)
+            area=abs(sum(x*y2-y*x2 for (x,y),(x2,y2) in edges(h)))/2;self.assertLess(area,500.)
+            path=path_of(control);st=_stations(path);near=_slice(path,st,start-2,end+2)
+            # Every point of the local contour remains within the chosen
+            # maximum physical shoulder width of its own actual spline.
+            for x in range(math.floor(min(z[0] for z in h)),math.ceil(max(z[0] for z in h))+1):
+                for y in range(math.floor(min(z[1] for z in h)),math.ceil(max(z[1] for z in h))+1):
+                    if _contains((x,y),h):self.assertLessEqual(min(point_segment((x,y),a,b) for a,b in zip(near,near[1:])),limit+.05,key)
+            # More than 20m of separation to every other circuit arm,
+            # excluding only the adjacent 24m continuation of this bend.
+            for _,_,controls,_ in COURSE:
+                pts=path_of(controls);ss=_stations(pts)
+                for i,(a,b) in enumerate(zip(pts,pts[1:])):
+                    if controls==control and ss[i+1]>=start-24 and ss[i]<=end+24:continue
+                    if min(math.dist(a,z) for z in h)>100 and min(math.dist(b,z) for z in h)>100:continue
+                    d=0 if _contains(a,h) or _contains(b,h) else min(sd(a,b,x,y) for x,y in edges(h));self.assertGreater(d,20.,key)
     def test_all_124_actual_parking_throats_and_new_structure_clearance(self):
         common.CrownHarbor.test_every_parking_parcel_has_actual_aligned_clear_street_throat(self)
         # Every new/re-purposed venue road remains clear of physical old

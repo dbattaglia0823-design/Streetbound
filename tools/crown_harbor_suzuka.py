@@ -140,14 +140,39 @@ def venue(world):
     a.rect('suzuka-venue-green','Eastern Motorsport Grounds','grass',2725,1000,3760,1700,-2)
     a.rect('suzuka-paddock','Eastern Circuit paved paddock','asphalt',3470,1040,3680,1205,-1)
     a.rect('suzuka-south-parking-plaza','Eastern Circuit spectator plaza','city',3120,1570,3280,1705,-1)
-    # Purposeful outside runoff, below road drawing; no new solid obstacles.
-    for key,poly in (
-        ('first-curve',[(3735,1315),(3768,1328),(3772,1400),(3755,1440),(3727,1455),(3723,1405)]),
-        ('spoon',[(2738,1275),(2775,1265),(2790,1282),(2754,1313),(2770,1360),(2750,1372),(2735,1340)]),
-        ('hairpin',[(2964,1168),(3010,1155),(3048,1173),(3048,1190),(3025,1193),(2985,1192)]),
-        ('degner',[(3084,1464),(3130,1490),(3184,1460),(3200,1477),(3166,1510),(3103,1503)]),
-        ('chicane',[(3310,1084),(3398,1084),(3418,1127),(3384,1132),(3360,1110),(3320,1120)]),
-    ):a.region('suzuka-runoff-'+key,'Eastern Circuit gravel runoff','gravel',poly,-1)
+    # Existing race AI/player can take a tight inside apex at normal speed.
+    # Real localized paved runoffs replace the previous five decorative
+    # gravel patches; no road/gate/grade change or unduly broad shortcut.
+    for key,poly in apex_runoff_polygons():
+        a.region('suzuka-runoff-'+key,'Eastern Circuit paved apex runoff','asphalt',poly,-1)
+
+
+# Distances are baked centerline stations of the actual five tight corners.
+# Both native compact/McLaren completed the lap but took an apex 1–3m off
+# the normal road ribbon at these locations. Keep total region count fixed.
+APEX_RUNOFFS=(('first-curve',FIRST,423.,451.,9.5),('esses-one',FIRST,616.,651.,10.5),
+              ('esses-two',FIRST,766.,805.,10.75),('degner',FIRST,1241.,1290.,11.5),
+              ('chicane',LAST,187.,234.,11.0))
+
+def apex_runoff_polygons():
+    from junction_corner_geometry import _union_contour
+    for key,control,start,end,outside in APEX_RUNOFFS:
+        path=list(map(tuple,path_of(control)));st=_stations(path)
+        # Positive screen cross is the observed inside edge. Construct a
+        # union of short actual ribbon sections and bounded join wedges;
+        # never span the corner with a hull that cuts across the bend.
+        cuts=sorted({start,end,start+5,end-5,*[z for z in st if start<z<end]})
+        pts=[tuple(_slice(path,st,z,z+.01)[0]) for z in cuts]
+        widths=[6.2+(outside-6.2)*min(1.,(z-start)/5.,(end-z)/5.) for z in cuts]
+        pieces=[];last=None
+        for i,(a,b) in enumerate(zip(pts,pts[1:])):
+            u=norm(sub(b,a));n=perp(u);aa=add(a,mul(n,widths[i]));bb=add(b,mul(n,widths[i+1]))
+            pieces.append([a,b,bb,aa])
+            if last is not None and math.dist(last,aa)>.003:pieces.append([a,last,aa])
+            last=bb
+        h=_union_contour(pieces)
+        if not h or len(h)>100:raise ValueError(('Eastern apex runoff contour invalid',key))
+        yield key,h
 
 
 def crossover_rails(world):
