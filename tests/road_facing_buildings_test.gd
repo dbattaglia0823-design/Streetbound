@@ -1,6 +1,7 @@
 extends SceneTree
 const Library=preload("res://scripts/dev/native_map_library.gd")
 const Snap=preload("res://scripts/dev/road_building_snap.gd")
+const Fit=preload("res://scripts/dev/building_selection_footprint.gd")
 var failures: Array[String]=[]
 func _initialize() -> void:call_deferred("run")
 func check(label: String,ok: bool) -> void:
@@ -100,11 +101,15 @@ func run() -> void:
 	e.pending_drag={"kind":"prop","id":curved,"from":origin,"to":origin,"grab":origin};e._refresh_authoring()
 	e._update_drag_preview((Vector2(1400,300)+Vector2.from_angle(.65)*111)*20)
 	var index: int=e.gizmos.preview_indices[curved]
-	var shown: Dictionary=e.gizmos.preview_scenery.prop_list[index]
+	var static_instance:Dictionary=e.gizmos.preview_scenery.prop_list[index]
+	var shown: Dictionary=e.gizmos.drag_scenery.prop_list[0]
 	var collider: CollisionShape2D
 	for node in e.gizmos.preview_body.get_children():
 		if str(node.get_meta("draft_prop_id",""))==curved:collider=node
-	check("drag_art_outline_and_collision_share_snapped_rotation",absf(float(shown.angle)-deg_to_rad(float(e.pending_drag.rotation)))<.001 and collider!=null and absf(collider.rotation-float(shown.angle))<.001 and collider.position.distance_to(e.pending_drag.to)<.01)
+	var expected_fit:=Fit.collision_rect(e.gizmos._prop_texture(house),e.gizmos._prop_size(house),str(house.type),str(house.get("assetPath","")))
+	var expected_center:Vector2=Vector2(e.pending_drag.to)+expected_fit.get_center().rotated(float(shown.angle))
+	check("drag_art_outline_and_collision_share_snapped_rotation",absf(float(shown.angle)-deg_to_rad(float(e.pending_drag.rotation)))<.001 and collider!=null and absf(collider.rotation-float(shown.angle))<.001 and collider.position.distance_to(expected_center)<.01 and collider.shape.size.distance_to(expected_fit.size)<.01)
+	check("moving_art_is_separate_and_static_source_remains_immutable",Vector2(static_instance.p[0],static_instance.p[1]).distance_to(pos(house))<.001 and Vector2(shown.p[0],shown.p[1]).distance_to(Vector2(e.pending_drag.to)/20.0)<.001)
 	if DisplayServer.get_name()!="headless":
 		for i in 16:await process_frame
 	var rebuilds: int=e.road_building_snap.rebuild_count
