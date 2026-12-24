@@ -239,6 +239,28 @@ def plan(a,styles,root):
     while True:
         before=serial;fill_ends()
         if serial==before:break
+    # Actual compact-car native steering through the Exchange Service
+    # Alley 68 south exit demonstrated a swept corner beyond its ordinary
+    # road strip. Reserve a 15m clear junction turning envelope at the
+    # Dock Road connection and an 18m envelope at the adjacent public
+    # parking access road62 (actual F150 turn). Retire conflicting new rows,
+    # never move an established storefront or leave detached leftovers.
+    turning_envelopes=(((720.,1250.),15.),((900.,1250.),18.))
+    units=all_units()
+    conflict={p["id"] for p in units if p["id"].startswith("prop-city-infill-row-")
+              and any(poly_point(fitted(p),center)<radius for center,radius in turning_envelopes)}
+    retire=set(conflict)
+    while True:
+        before=len(retire)
+        for p in units:
+            if p["id"] in retire:continue
+            if any(seam(p,b) for b in units if b["id"] in retire):retire.add(p["id"])
+        if len(retire)==before:break
+    if any(not key.startswith("prop-city-infill-row-") for key in retire):
+        raise ValueError("Turn envelope unexpectedly intersects a previously approved row")
+    placed[:]=[p for p in placed if p["id"] not in retire and p["id"] not in {"prop-city-walk-"+k for k in retire}]
+    # The same physical reserve participates in the optional final end audit.
+    fixed.extend((center,radius-1) for center,radius in turning_envelopes)
     a.doc["props"]=others+placed
     # Independent geometric opportunity report, opt-in for map QA. Scan a
     # standard 10m-authored original storefront along real commercial
@@ -301,4 +323,4 @@ def plan(a,styles,root):
         print("FRONTAGE_REPORT",{"eligible_union_m":round(denom,2),"previous_m":round(sum(length(v) for v in base_parts.values()),2),
                                   "final_m":round(sum(length(v) for v in final_parts.values()),2),
                                   "multi_eligible_m":round(multi_denom,2),"multi_previous_m":round(occupied(base_parts),2),"multi_final_m":round(occupied(final_parts),2),
-                                  "added":serial,"units":len(final),"audited_terminal_ends":len(ends),"open_ends":open_ends})
+                                  "added":serial-len(retire),"units":len(final),"audited_terminal_ends":len(ends),"open_ends":open_ends})

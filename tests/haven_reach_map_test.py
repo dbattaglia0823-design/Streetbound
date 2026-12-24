@@ -283,7 +283,7 @@ class HavenReach(unittest.TestCase):
         new_urban={k:p for k,p in new.items() if is_urban_frontage(p)}
         self.assertTrue(set(old_urban)<set(new_urban))
         self.assertTrue(all(is_connected(new_urban[k]) and k.startswith("prop-city-infill-row-") for k in set(new_urban)-set(old_urban)))
-        self.assertEqual(len(new_urban),711)
+        self.assertEqual(len(new_urban),702)
         for k,p in old_urban.items():
             self.assertEqual({a:b for a,b in p.items() if a not in {"x","y","rotation"}},
                              {a:b for a,b in new_urban[k].items() if a not in {"x","y","rotation"}})
@@ -347,8 +347,13 @@ class HavenReach(unittest.TestCase):
         target={k for k,p in new.items() if is_connected(p)}
         self.assertEqual(len(old_target),115)
         added=target-old_target
-        self.assertEqual(len(added),368)
+        self.assertEqual(len(added),359)
         self.assertTrue(all(k.startswith("prop-city-infill-row-") for k in added))
+        # Real physical car/truck turn swept beyond road strip here;
+        # preserve the deliberately open Dock Road entrance corners.
+        for k in added:
+            for center,radius in (((720,1250),15),((900,1250),18)):
+                self.assertGreaterEqual(poly_point(attached_hull(new[k]),center),radius-.001,k)
         self.assertEqual(set(new)-set(old),added|{"prop-city-walk-"+k for k in added})
         baked={p["authoring_id"]:p for p in self.archive["props"] if "authoring_id" in p}
         graph=defaultdict(set);seams=[]
@@ -371,13 +376,13 @@ class HavenReach(unittest.TestCase):
                 p=new[j];f=FITS[asset(p)];at=dot((p["x"],p["y"]),u);w=p["assetSize"][0]
                 bounds.extend((at+f[4]*w,at+f[5]*w))
             lengths.append(max(bounds)-min(bounds))
-        self.assertEqual((len(seams),len(groups)),(380,103))
+        self.assertEqual((len(seams),len(groups)),(374,100))
         self.assertEqual(len(seams),len(target)-len(groups))
         self.assertGreaterEqual(min(map(len,groups)),3)
         self.assertGreaterEqual(max(map(len,groups)),20)
         self.assertGreaterEqual(sum(v>=40 for v in lengths),6)
         self.assertGreaterEqual(max(lengths),120)
-        self.assertGreaterEqual(sum(lengths),2380)
+        self.assertGreaterEqual(sum(lengths),2340)
         self.assertGreater(statistics.median(lengths),18)
         for group in groups:
             self.assertEqual(sum(len(graph[k]) for k in group),2*(len(group)-1))
