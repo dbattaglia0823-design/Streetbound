@@ -6,6 +6,88 @@ const Art = preload("res://scripts/world/coast_art.gd")
 const EditSession=preload("res://scripts/dev/native_map_edit_session.gd")
 const DraftSceneryCache=preload("res://scripts/dev/editor_draft_scenery_cache.gd")
 var scenery_cache:Node2D
+const FitRoadRaster=preload("res://scripts/dev/editor_fit_road_raster.gd")
+const MotorFinish=preload("res://scripts/visual/motor_finish.gd")
+var fit_road_cache:Node
+var _fit_road_context:Array=[]
+var _fit_road_requested:=false
+var _fit_road_sources:Array=[]
+func _fit_road_band_sources()->Dictionary:
+	var groups:Dictionary={}
+	var source_roads:Dictionary={}
+	for road in draft_doc.get("roads",[]):source_roads[int(str(road.id).trim_prefix("road-"))]=road
+	var junction_bands:Dictionary={}
+	for junction in visual_junctions():
+		if bool(junction.get("alley_access",false)):continue
+		for id in junction.roads:
+			if Roads.editor_hidden.has(int(id)) or int(id)>=world.data.roads.size():
+				junction_bands[Roads.junction_draw_z(junction,source_roads)]=true;break
+	var alley_orders:Dictionary={}
+	var has_alley:=false
+	for road in draft_doc.get("roads",[]):
+		if str(road.get("roadClass",""))=="alley" and EditSession.road_touches_layer(road,0):has_alley=true
+		if draft_sidewalk_width(road)>0.0:alley_orders[int(road.get("drawOrder",0))]=true
+	for entry in _fit_road_sources:
+		var kind:String=entry.kind
+		var number:int=entry.order
+		if kind=="road" and preview_road_groups.get(number,[]).is_empty():continue
+		if kind=="junction" and (not has_visual_topology() or not junction_bands.has(number)):continue
+		if kind=="alley" and (not has_alley or not alley_orders.has(number)):continue
+		var z:int=entry.node.z_index
+		if not groups.has(z):groups[z]=[]
+		groups[z].append(entry)
+	return groups
+
+func _fit_road_preview_update()->void:
+	# Fixed source area: use only complete low-zoom draft paint, never
+	# partial camera culling or a dynamic wet/time-varying surface.
+	if not is_instance_valid(fit_road_cache):return
+	var can_capture:=custom_terrain and not runtime_playtest and is_visible_in_tree() and not draft_doc.is_empty() and bool(layer_flags.get("roads",true)) and int(layer_flags.get("road_isolation_layer",99))==99 and drag_preview.is_empty() and zoom_level<.10 and _draft_road_paint_key.size()>3 and bool(_draft_road_paint_key[3])
+	if not can_capture or DisplayServer.get_name()=="headless":
+		if fit_road_cache.pending or fit_road_cache.ready_cache:fit_road_cache.invalidate()
+		_fit_road_context=[];return
+	var material:ShaderMaterial=preload("res://scripts/world/road_surface.tres")
+	var rainfall:Variant=material.get_shader_parameter("rainfall")
+	var wetness:Variant=material.get_shader_parameter("surface_wetness")
+	if (rainfall!=null and float(rainfall)>0.0) or (wetness!=null and float(wetness)>0.0):
+		if fit_road_cache.pending or fit_road_cache.ready_cache:fit_road_cache.invalidate()
+		_fit_road_context=[];return
+	var context:Array=[_draft_road_paint_key,_draft_junction_paint_key,_draft_alley_paint_key,_scenery_context_stamp,MotorFinish.sun,MotorFinish.night,MotorFinish.moisture,MotorFinish.world_detail,material.get_shader_parameter("road_detail"),material.get_shader_parameter("toolkit_detail_strength")]
+	var req:=zoom_level*maxf(1.0,maxf(get_viewport().get_stretch_transform().get_scale().x,get_viewport().get_stretch_transform().get_scale().y))
+	if _fit_road_context==context and fit_road_cache.has_attempt(context,req):return
+	if _fit_road_context!=context:
+		_fit_road_context=context.duplicate(true)
+		fit_road_cache.invalidate()
+	# Deferred allocation avoids changing children while drawing; live art
+	# continues until the entire capture has rendered.
+	if _fit_road_requested:return
+	_fit_road_requested=true
+	_finish_fit_road_request.call_deferred(context,req)
+
+func _finish_fit_road_request(context:Array,req:float)->void:
+	_fit_road_requested=false
+	if context!=_fit_road_context or not is_instance_valid(fit_road_cache):return
+	# Source rectangles cover normal overhang; expand for actual unusual
+	# curved paths/oversize shoulders rather than clipping distant art.
+	var region:=_draft_road_paint_view
+	for entries in preview_road_groups.values():
+		for entry in entries:
+			var points:PackedVector2Array=entry.line
+			if points.is_empty():continue
+			var bounds:=Rect2(points[0],Vector2.ZERO)
+			for point in points:bounds=bounds.expand(point)
+			region=region.merge(bounds.grow(maxf(PPM*60.0,float(entry.width)*1.5)))
+	fit_road_cache.configure(self,_fit_road_band_sources(),context,region,req)
+
+func _fit_road(canvas:Node2D,order:int)->void:
+	_paint_draft_road_band(order,canvas)
+
+func _fit_alley(canvas:Node2D,order:int)->void:
+	_paint_draft_alley_access(order,canvas)
+
+func _fit_junction(canvas:Node2D,shoulder:bool,band:int)->void:
+	_draw_draft_junctions(shoulder,canvas,band)
+
 var _scenery_cache_rain:=-1.0
 var _scenery_context_stamp:=-1
 var _walk_junction_stamp:=-1
@@ -820,6 +902,7 @@ func _prepare_static_road_paint()->void:
 func _draw_draft() -> void:
 	if draft_doc.is_empty():return
 	_prepare_static_road_paint()
+	_fit_road_preview_update()
 	var overlays:=_draft_road_overlays
 	if runtime_playtest:return
 	# Only selected source geometry gets a centerline highlight.
@@ -1024,6 +1107,7 @@ func _ready() -> void:
 		canvas.draw.connect(_paint_draft_road_band.bind(order,canvas))
 		add_child(canvas)
 		preview_road_canvases[order]=canvas
+		_fit_road_sources.append({"kind":"road","order":order,"node":canvas,"paint":_fit_road.bind(order)})
 	for band in [4,7,8,9,10,11,12,13,14,15,16]:
 		for shoulder in [true,false]:
 			var canvas:=Node2D.new()
@@ -1033,12 +1117,14 @@ func _ready() -> void:
 			canvas.draw.connect(_draw_draft_junctions.bind(shoulder,canvas,band))
 			add_child(canvas)
 			preview_junction_canvases.append(canvas)
+			_fit_road_sources.append({"kind":"junction","order":band,"node":canvas,"paint":_fit_junction.bind(shoulder,band)})
 	for order in range(-5,11):
 		var canvas:=Node2D.new()
 		canvas.z_as_relative=false;canvas.z_index=Roads.surface_draw_z(order,5)
 		canvas.draw.connect(_paint_draft_alley_access.bind(order,canvas))
 		add_child(canvas)
 		preview_alley_access[order]=canvas
+		_fit_road_sources.append({"kind":"alley","order":order,"node":canvas,"paint":_fit_alley.bind(order)})
 	paved_terrain_preview=Node2D.new()
 	paved_terrain_preview.name="DraftPavedTerrain"
 	paved_terrain_preview.z_as_relative=false
@@ -1047,6 +1133,7 @@ func _ready() -> void:
 	paved_terrain_preview.material=preload("res://scripts/world/mountain_ground.tres")
 	paved_terrain_preview.draw.connect(_paint_paved_terrain)
 	add_child(paved_terrain_preview)
+	fit_road_cache=FitRoadRaster.new();add_child(fit_road_cache)
 
 func set_view(center: Vector2, screen_size: Vector2, zoom_level: float) -> void:
 	var extents:=screen_size*.5/maxf(.003,zoom_level)
@@ -1074,6 +1161,8 @@ func invalidate_scenery_raster()->void:
 	if is_instance_valid(scenery_cache):scenery_cache.invalidate()
 
 func _process(_dt:float)->void:
+	if is_instance_valid(fit_road_cache) and (fit_road_cache.pending or fit_road_cache.ready_cache):
+		_fit_road_preview_update()
 	if not custom_terrain or runtime_playtest or not is_visible_in_tree() or not is_instance_valid(preview_scenery):
 		if is_instance_valid(scenery_cache) and (scenery_cache.cache_ready or scenery_cache.pending):scenery_cache.invalidate()
 		return
