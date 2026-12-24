@@ -188,6 +188,15 @@ jobs:
             grep -E 'ROAD ELEVATION (GRAPH|DRIVE): PASS' "/tmp/road-elevation-${test}.log"
             if grep -E 'SCRIPT ERROR:|ERROR: Failed to load script|Parse Error:' "/tmp/road-elevation-${test}.log"; then exit 1; fi
           done
+      - name: Verify static tree canopy render layers and real trunk contacts
+        if: ${{ !cancelled() && steps.cold_import.outcome == 'success' }}
+        run: |
+          set -eo pipefail
+          qa="$(mktemp -d)"
+          export XDG_DATA_HOME="$qa" STREETBOUND_QA_PROFILE="$qa"
+          timeout 120s ./Godot_v4.6.3-stable_linux.x86_64 --headless --audio-driver Dummy --path . --fixed-fps 120 --script res://tests/tree_canopy_layer_test.gd -- res://.runtime/road-elevation.stream.json 2>&1 | tee /tmp/tree-canopy.log
+          grep -q 'TREE CANOPY LAYERS: PASS' /tmp/tree-canopy.log
+          ! grep -E 'SCRIPT ERROR:|Parse Error:|^FAIL ' /tmp/tree-canopy.log
       - name: Stress-test multilevel city bake, traffic, navigation and police
         if: ${{ !cancelled() && steps.cold_import.outcome == 'success' }}
         run: |

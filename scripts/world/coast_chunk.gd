@@ -412,6 +412,7 @@ func setup(owner_world: Node2D, index: Vector2i, data: Dictionary) -> void:
 		# and lane markings (z=2..4) near roadside lot entrances.
 		var paved_props: Array[Dictionary] = []
 		var above_road_props: Array[Dictionary] = []
+		var canopy_props: Array[Dictionary] = []
 		var rail_props: Array[Dictionary] = []
 		var ordered_props: Dictionary = {}
 		var shadow_props: Array[Dictionary] = []
@@ -424,6 +425,12 @@ func setup(owner_world: Node2D, index: Vector2i, data: Dictionary) -> void:
 			var is_pavement: bool = str(prop.kind) in ["lot", "forecourt"]
 			var order:=int(prop.get("editor_draw_order",0))
 			if not is_pavement and order>=0:shadow_props.append(prop)
+			# Keep authored negative surface layers explicit. Otherwise a tree
+			# crown is one static overhead batch, while its existing shadow
+			# and trunk collision stay on the ground in their usual passes.
+			if order>=0 and Scenery.is_tree_canopy(prop):
+				canopy_props.append(prop)
+				continue
 			if is_pavement and bool(prop.get("editor_clip_pavement",false)):
 				var z:=Roads.surface_draw_z(order,1)
 				if not clipped_parking.has(z):clipped_parking[z]=[]
@@ -498,6 +505,15 @@ func setup(owner_world: Node2D, index: Vector2i, data: Dictionary) -> void:
 			scenery.origin_m = origin_m
 			scenery.z_index = 6
 			add_child(scenery)
+		if not canopy_props.is_empty():
+			var canopy:=Node2D.new()
+			canopy.name="TreeCanopies"
+			canopy.set_script(Scenery)
+			canopy.prop_list=canopy_props
+			canopy.origin_m=origin_m
+			canopy.z_as_relative=false
+			canopy.z_index=Elevation.SURFACE_CANOPY_Z
+			add_child(canopy)
 		# One batch per occupied signed layer per chunk. Canvas Z, rather
 		# than only sorting draw calls, orders sprites across chunk boundaries.
 		for order in ordered_props:

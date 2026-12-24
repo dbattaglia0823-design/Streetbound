@@ -47,7 +47,8 @@ static func _stream() -> AudioStreamWAV:
 
 func _ready() -> void:
 	material=preload("res://scripts/visual/motor_finish.gd").emission()
-	z_index = 4
+	# Above the vehicle roof, below the overhead ground tree crown.
+	z_index=1
 	process_priority = 10
 	voice = AudioStreamPlayer2D.new()
 	voice.stream = _stream()

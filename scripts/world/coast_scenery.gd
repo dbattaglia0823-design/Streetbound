@@ -15,6 +15,17 @@ static func editor_key(prop: Dictionary) -> String:
 	return "generated:%s:%s:%s" % [str(prop.get("seed","")),
 		str(prop.get("p",[0,0])[0]),str(prop.get("p",[0,0])[1])]
 
+## A tree crown is overhead art, not a roof-sized collision or a raised road.
+## Authored original tree images may retain their legacy "building" kind.
+static func is_tree_canopy(prop: Dictionary) -> bool:
+	if str(prop.get("kind","")) in ["tree","pine","palm"]:return true
+	return str(prop.get("asset_path","")).to_lower() in [
+		"map building assets/nature/oaktree.png",
+		"map building assets/nature/palmtree.png",
+		"map building assets/nature/oak.svg",
+		"map building assets/nature/pine.svg",
+		"map building assets/nature/palm.svg"]
+
 var prop_list: Array[Dictionary] = []
 var ignore_editor_mask:=false
 var suppressed_preview_id:=""

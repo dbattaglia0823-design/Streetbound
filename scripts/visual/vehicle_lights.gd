@@ -48,7 +48,8 @@ static func points_for(body: Node2D, front: bool = false) -> Array[Vector2]:
 func _ready() -> void:
 	if not is_instance_valid(vehicle):
 		vehicle=get_parent() as Node2D
-	z_index=3
+	# Above the vehicle roof, below the overhead ground tree crown.
+	z_index=1
 	material=Finish.emission()
 	_refresh()
 

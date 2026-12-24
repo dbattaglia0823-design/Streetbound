@@ -3,6 +3,9 @@ extends RefCounted
 const HEIGHT_M := 6.0
 const MAX_LAYER := 2
 const SURFACE_VEHICLE_Z := 8
+# Ground tree crowns cover the surface car's body, wheels and light sprites
+# but cannot cover the first raised deck (chunk z=-6, stage 1 + 16).
+const SURFACE_CANOPY_Z := 10
 # Absolute canvas order for the underground composite. Chunk offsets must
 # never move the road behind the surface occluder.
 const UNDERGROUND_BACKDROP_Z := 41
