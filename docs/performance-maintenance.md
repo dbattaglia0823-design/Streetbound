@@ -4,6 +4,45 @@ This project uses Godot 4.4.1 and 4.6.3 in CI. Performance work must
 preserve driving physics (120 Hz), predictable map streaming, accurate
 vehicle assets, and deterministic navigation.
 
+## Frame-tail fixes • 2026-12-23
+
+Uncapped real-display Godot 4.6.3 Compatibility testing on Apple M5 at
+1280×800, unchanged full rendering settings and 120 Hz physics:
+
+- Native terrain minimap keeps its full-resolution overscan sheet. Dry static
+  inland terrain samples real shader inputs at the existing 0.5 s interval
+  and skips only unchanged paints; visible water/foam and wet-road rain
+  still animate at the original interval. Geometry, recenter and resize
+  invalidate immediately. Cursor, enemies and routes stay live.
+- Matched fixed Testing Map dry inland view (x500, y624, ambient traffic
+  disabled **only in diagnostic**): second 4 s sample averaged 400.2→412.9
+  actual FPS, 1%-low 95.9→362.7 FPS, p99 2.875→2.623 ms, full terrain
+  refreshes 8→0, peak draw calls 5,468→242. Wet and water 8 refreshes
+  retained. Dense x400,y580 second 6 s sample averaged 217.95→222.1
+  FPS; 1%-low 42.6→108.1, peak draw calls 7,495→964; first sample was
+  noisy, so do not infer a universal sustained FPS gain.
+- Static dashboard meter geometry and identical theme colors no longer
+  invalidate each frame. Actual instrumentation remains unchanged;
+  native regression observed zero new redraw requests over 120 identical
+  updates, with a real changed meter queuing its update immediately.
+- The prepared source-art cache hashes inputs/outputs and rejects stale or
+  corrupt derivatives. Original and prepared pixels match exactly. On
+  separate uncapped actual display runs, worst first gameplay frame
+  1,915→621 ms and first two frames combined 2,596→1,050 ms with the
+  prepared cache. Pre-game scene startup did not improve, and sustained
+  FPS was essentially unchanged. macOS release preparation is automatic;
+  source/editor users run the documented one-time preparation tool,
+  rebuilding after asset/import/Godot changes. The uncached fallback is
+  unchanged. No added runtime disk writes.
+
+Use the benchmark's display flag, frame median/P95/P99, 1%-low, draw-call
+peaks and sample counts. Engine CPU monitors are asynchronous sampled
+values, not per-frame attribution. No quality or simulation settings were
+reduced by these fixes. Hardware-specific 10,000 FPS is not guaranteed:
+0.1 ms per rendered frame would be required, including rendering and game
+processing. Choose Unlimited FPS and disable VSync to measure available
+headroom; keep a useful cap for battery/thermals during ordinary play.
+
 ## Road culling and minimap reuse • 2026-12-20
 
 In the playable world, each eligible ground pass gives Godot separate visibility bounds for continuous road paths and junctions. Foundations precede pavement. Individual paths keep their UVs and paint phase. Ordered roads, special elevation passes, railways, jump overlays and passes above 96 sections retain their grouped drawing where needed. The full atlas still draws directly.
