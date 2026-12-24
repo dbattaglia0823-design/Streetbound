@@ -27,6 +27,16 @@ def build_v2(report=False):
         for i,r in enumerate(d['roads'][old:],old):r['id']=f'road-{i}'
         if report:print(edit.__name__,len(d['roads']),len(d['props']),len(d['regions']),flush=True)
     commercial= commercial_parcels(d)
+    # The native authored compiler supports 220 regions. East has a grass
+    # base already, so shed only redundant new decorative grass patches
+    # if needed; retain their palms and every old region, road and lot.
+    excess=max(0,len(d['regions'])-220)
+    optional=[r for r in d['regions'] if r.get('name')=='Seabreeze private garden']
+    if excess>len(optional):raise ValueError('Crown V2 region budget exceeded')
+    if excess:
+        drop={r['id'] for r in sorted(optional,key=lambda r:r['id'])[:excess]}
+        d['regions']=[r for r in d['regions'] if r['id'] not in drop]
+        if report:print('Redundant East grass-on-grass patches omitted',excess,flush=True)
     if report:print('commercial_properties',commercial,flush=True)
     assert d['world']==json.loads(raw)['world']
     return d

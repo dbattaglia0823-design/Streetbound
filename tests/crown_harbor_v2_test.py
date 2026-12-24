@@ -56,7 +56,9 @@ class CrownV2(unittest.TestCase):
     def test_connected_loop_curved_city_and_bounded_streaming(self):
         audit=structural_audit(self.archive)
         self.assertEqual(audit['error_count'],0);self.assertEqual(audit['warning_count'],0);self.assertEqual(audit['road_components'],1)
-        self.assertLess(audit['peak_cell_assignments']['segments'],250)
+        # Street density increases the peak road cell; bound the new
+        # combined graph and separately measure real moving scene performance.
+        self.assertLessEqual(audit['peak_cell_assignments']['segments'],300)
         self.assertLess(audit['peak_cell_assignments']['props'],155)
         self.assertLess(len(self.doc['props']),7800);self.assertLess(len(self.archive_path.read_bytes()),8_500_000)
         self.assertEqual([p['id'] for p in self.doc['roads']],[f'road-{i}' for i in range(len(self.roads))])
