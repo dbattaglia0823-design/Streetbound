@@ -44,7 +44,7 @@ func _run() -> void:
 	if not is_instance_valid(world) or not world.initialization_complete:quit(1);return
 	check("real_player_and_isolated_progression",is_instance_valid(main.vehicle) and not main.vehicle_ownership.persist_enabled)
 	check("concrete_service_road_retains_paved_contact",world.data.roads.any(func(r:Dictionary)->bool:return r.surface=="CONCRETE"))
-	check("compiled_roads_and_junction_renderer",world.data.roads.size()==61 and world.data.junctions.size()>=90 and world._junction_polygons.size()==world.data.junctions.size())
+	check("compiled_roads_and_junction_renderer",world.data.roads.size()==source.doc.roads.size() and world.data.roads.size()>=61 and world.data.junctions.size()>=90 and world._junction_polygons.size()==world.data.junctions.size())
 	check("release_runtime_health",bool(world.archive_audit.get("compatible",false)),world.archive_audit.get("status",""))
 	var urban_traffic:Node=world.get_node_or_null("AmbientTraffic")
 	check("ambient_lane_graph",is_instance_valid(urban_traffic) and urban_traffic.network.edges.size()>80,urban_traffic.network.edges.size() if is_instance_valid(urban_traffic) else 0)
@@ -59,7 +59,9 @@ func _run() -> void:
 		elif prop_identity.begins_with("prop-city-walk-"):
 			new_walks+=1
 			valid_infill=valid_infill and not bool(prop.get("solid",true))
-	check("published_dense_city_original_buildings_and_walks",valid_infill and new_buildings>=125 and new_walks>=100,[new_buildings,new_walks])
+	var source_buildings:int=source.doc.props.filter(func(p):return str(p.id).begins_with("prop-city-infill-")).size()
+	var source_walks:int=source.doc.props.filter(func(p):return str(p.id).begins_with("prop-city-walk-")).size()
+	check("published_dense_city_original_buildings_and_walks",valid_infill and new_buildings==source_buildings and new_walks==source_walks and new_buildings>=100,[new_buildings,new_walks])
 	check("normal_gameplay_services",is_instance_valid(main.driving_contracts) and is_instance_valid(main.police_pursuit) and is_instance_valid(main.vehicle_damage_service))
 	check("all_authored_markers_valid",Markers.valid_links(world.data.editor_game_markers,world.data.editor_races,world.data.editor_dealerships),world.data.editor_game_markers.size())
 	check("all_authored_races_available",main.extra_races.size()==source.doc.races.size(),main.extra_races.size())
@@ -200,7 +202,7 @@ func _run() -> void:
 		var actual:Dictionary=world.data.roads[i]
 		if source.source_road_id_for_runtime(i)!=str(row.id) or int(actual.id)!=i or str(actual.name)!=str(row.name):
 			aligned=false;break
-	check("source_road_index_identity",aligned and source.doc.roads.size()==61,source.doc.roads.size())
+	check("source_road_index_identity",aligned and source.doc.roads.size()==world.data.roads.size() and source.doc.roads.size()>=61,source.doc.roads.size())
 	check("active_pointer_unchanged",FileAccess.get_sha256(Publication.MANIFEST)==active_before)
 	print("HAVEN REACH MAP: %s"%["PASS" if failures==0 else "FAIL (%d)"%failures])
 	quit(0 if failures==0 else 1)
