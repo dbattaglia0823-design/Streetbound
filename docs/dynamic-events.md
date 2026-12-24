@@ -29,7 +29,7 @@ The Testing Map remains the current default and does not run this system.
 ## Authoring and presentation
 
 Eligible street races are Founders Street Sprint, Central Grid Circuit
-and Blackline Freight Circuit (surface). Robberies are the existing
+and Marina Night Run. Port Freight Dash and Blackline Freight Circuit are excluded because conservative online route/grid validation finds sidewalk or spacing conflicts. Robberies are the existing
 Blackline Fixer interactive offers and seven linked on-map sites. A bonus
 robbery pins one exact authorized site; the map leads to the contact
 entrance, then existing route navigation leads through target and delivery.

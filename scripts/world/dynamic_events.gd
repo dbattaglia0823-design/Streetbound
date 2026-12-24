@@ -75,7 +75,7 @@ func configure(data:Dictionary,economy: Object,is_authority:bool)->void:
 		# Only deliberately selected surface street routes, standard
 		# competitions and eligible one-part authored prizes. No tunnel,
 		# circuit-only facility, drift, elimination or inaccessible coordinate.
-		if str(race.get("competition","standard"))!="standard" or int(race.get("race_heat",0))!=0 or not bool(race.get("repeatable",true)) or int(race.get("loot_max",1))==0:continue
+		if str(race.get("competition","standard"))!="standard" or int(race.get("race_heat",0))>1 or not bool(race.get("repeatable",true)) or int(race.get("loot_max",1))==0:continue
 		var points: Variant=race.get("points",[])
 		if not points is Array or points.size()<2:continue
 		var valid:=true
@@ -86,7 +86,8 @@ func configure(data:Dictionary,economy: Object,is_authority:bool)->void:
 		var start: Variant=race.get("player_start",{})
 		if not valid or not start is Dictionary or not _marker_position(start).is_finite():continue
 		var key:=_key("race",id)
-		catalog[key]={"kind":"race","target_id":id,"name":str(race.get("name",id)),"position_m":_marker_position(start),"layer":0,"heat":Bonus.heat(0),"base_heat":0}
+		var base_heat:=int(race.get("race_heat",0))
+		catalog[key]={"kind":"race","target_id":id,"name":str(race.get("name",id)),"position_m":_marker_position(start),"layer":0,"heat":Bonus.heat(base_heat),"base_heat":base_heat}
 		if not _race_keys.has(key):_race_keys.append(key)
 	var markers: Dictionary={}
 	for entry in data.get("editor_markers",[]):

@@ -55,7 +55,7 @@ func run()->void:
 	var slot:=start
 	clock.assign([slot*host.slot_seconds*1000+1000,1000])
 	var row:Dictionary=host.snapshot()
-	check("race_at_slot_open",row.kind=="race" and row.state=="available" and row.heat==2 and row.remaining_ms>0)
+	check("race_at_slot_open",row.kind=="race" and row.state=="available" and row.heat==mini(5,int(row.base_heat)+2) and row.remaining_ms>0)
 	check("available_matches_canonical_target",host.active_for("race",str(row.target_id)).id==row.id)
 	check("reject_forged_target_and_id",not host.claim("fake","race",str(row.target_id)) and not host.claim(str(row.id),"race","race-forged"))
 	check("guest_accepts_authority_snapshot",guest.apply_snapshot(row) and guest.snapshot().target_id==row.target_id and not guest.claim(str(row.id),"race",str(row.target_id)))
