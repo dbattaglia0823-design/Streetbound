@@ -56,7 +56,10 @@ func _graded_chunk_fixture()->void:
 	var fixture:=RailWorld.new()
 	fixture.chunk_m=192.0
 	var props:Array=[_rail("old-ground",Vector2(70,40),16),_rail("dual-ramp",Vector2(70,60),16,[0,1]),_rail("raised",Vector2(192,80),24,[1]),_rail("upper-two",Vector2(70,100),16,[2])]
-	var cells:Dictionary={"0,0":{"props":[0,1,2,3]},"1,0":{"props":[2]}}
+	var lower_art:=_rail("lower-art",Vector2(70,120),16,[0])
+	lower_art.guardrail_art_layer=1
+	props.append(lower_art)
+	var cells:Dictionary={"0,0":{"props":[0,1,2,3,4]},"1,0":{"props":[2]}}
 	fixture.data={"format":"streetbound.streamed-world","version":1,"units":"metres","pixels_per_metre":20,"size":[384,192],"chunk_size":192,"roads":[],"segments":[],"props":props,"chunks":cells,"spawn":[50,120],"junctions":[],"walls":[],"terrain":[],"surface_index":{},"editor_custom_test_drive":true}
 	check("native_health_accepts_valid_graded_archive",Health.audit(fixture.data).compatible)
 	var invalid:=fixture.data.duplicate(true)
@@ -65,6 +68,12 @@ func _graded_chunk_fixture()->void:
 	invalid=fixture.data.duplicate(true)
 	invalid.props[2].kind="building"
 	check("native_health_rejects_nonrail_layer_metadata",not Health.audit(invalid).compatible)
+	invalid=fixture.data.duplicate(true)
+	invalid.props[4].guardrail_art_layer=2
+	check("native_health_rejects_excessive_art_layer",not Health.audit(invalid).compatible)
+	invalid=fixture.data.duplicate(true)
+	invalid.props[4].erase("guardrail_layers")
+	check("native_health_requires_explicit_collision_layers_for_art_override",not Health.audit(invalid).compatible)
 	root.add_child(fixture)
 	var chunks:Array=[]
 	for cell in [Vector2i(0,0),Vector2i(1,0)]:
@@ -89,6 +98,7 @@ func _graded_chunk_fixture()->void:
 	var raised_art:=lower.get_node_or_null("GuardrailClipLayer_1")
 	var second_art:=lower.get_node_or_null("GuardrailClipLayer_2")
 	check("raised_clipped_art_above_correct_deck",is_instance_valid(ground_art) and ground_art.z_index==6 and is_instance_valid(raised_art) and raised_art.z_index==22 and is_instance_valid(second_art) and second_art.z_index==38)
+	check("lower_ramp_art_draws_above_deck_but_collides_ground_only",is_instance_valid(raised_art) and raised_art.get_child(0).prop_list.any(func(p):return p.authoring_id=="lower-art") and _hit_rail(Vector2(70,120),0,"lower-art") and not _hit_rail(Vector2(70,120),1,"lower-art"))
 	lower.set_stream_active(false)
 	for i in 3:await physics_frame
 	check("deactivated_chunk_has_no_graded_collider_but_neighbor_survives",not _hit_rail(Vector2(180,80),1,"raised") and not _hit_rail(Vector2(70,60),0,"dual-ramp") and _hit_rail(Vector2(204,80),1,"raised"))
@@ -146,6 +156,9 @@ func run() -> void:
 	var raised_copy:=session.duplicate_entity(raised_id)
 	check("native_duplicate_preserves_grade",not raised_copy.is_empty() and session.prop_at_id(raised_copy).guardrailLayers==[1])
 	check("native_rejects_nonadjacent_grade",session.add_guardrail(points,.65,[0,2]).is_empty())
+	var lower_art_id:=session.add_guardrail([Vector2(310,380),Vector2(340,380)],.65,[0],1)
+	check("native_authoring_keeps_separate_art_level",not lower_art_id.is_empty() and int(session.prop_at_id(lower_art_id).guardrailArtLayer)==1 and session.prop_at_id(lower_art_id).guardrailLayers==[0])
+	check("native_authoring_rejects_invalid_art_level",session.add_guardrail(points,.65,[0],2).is_empty() and session.add_guardrail(points,.65,null,1).is_empty())
 	var serialized: Variant=JSON.parse_string(JSON.stringify(session.doc))
 	check("saved_source_keeps_guardrail_geometry",
 		serialized is Dictionary and

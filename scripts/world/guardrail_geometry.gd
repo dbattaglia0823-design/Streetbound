@@ -19,6 +19,13 @@ static func valid_layers(raw:Variant)->bool:
 		prior=int(value)
 	return true
 
+## Explicit artwork-only elevation for the ground-contact portion of a
+## raised ramp. It may never move rail collision to another level.
+static func valid_art_layer(layers:Variant,art:Variant)->bool:
+	if not valid_layers(layers) or not (art is int or art is float) or not is_finite(float(art)) or float(art)!=floorf(float(art)):return false
+	var maximum:=int(layers[-1])
+	return int(art)>=maximum and int(art)<=mini(maximum+1,Elevation.MAX_LAYER)
+
 static func layers_for(prop:Dictionary)->Array:
 	var raw:Variant=prop.get("guardrail_layers",[0])
 	return raw if valid_layers(raw) else []
@@ -31,7 +38,11 @@ static func collision_mask_for(prop:Dictionary,ground_bits:int=1)->int:
 
 static func artwork_layer(prop:Dictionary)->int:
 	var layers:=layers_for(prop)
-	return -1 if layers.is_empty() else int(layers[-1])
+	if layers.is_empty():return -1
+	if prop.has("guardrail_art_layer"):
+		if not prop.has("guardrail_layers") or not valid_art_layer(layers,prop.guardrail_art_layer):return -1
+		return int(prop.guardrail_art_layer)
+	return int(layers[-1])
 
 static func artwork_z(prop:Dictionary)->int:
 	var layer:=artwork_layer(prop)

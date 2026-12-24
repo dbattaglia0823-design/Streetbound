@@ -3,7 +3,7 @@ import math
 import re
 from pathlib import Path
 from project_asset_catalog import building_file, asset_id, resolve_asset
-from world_release_audit import valid_guardrail_layers
+from world_release_audit import valid_guardrail_layers, valid_guardrail_art_layer
 ROOT = Path(__file__).resolve().parents[1]
 BASE_WIDTH, BASE_HEIGHT = 24000, 24000
 
@@ -232,6 +232,10 @@ def _authoring_props(doc, width=BASE_WIDTH, height=BASE_HEIGHT):
             if type_name!="guardrail" or not valid_guardrail_layers(layers):
                 raise ValueError("Guardrail layers must be one or two adjacent ground/raised levels (0–2)")
             entry["guardrail_layers"]=[int(v) for v in layers]
+        if "guardrailArtLayer" in raw:
+            if type_name!="guardrail" or not valid_guardrail_art_layer(raw.get("guardrailLayers"),raw["guardrailArtLayer"]):
+                raise ValueError("Invalid explicit guardrail artwork layer")
+            entry["guardrail_art_layer"]=int(raw["guardrailArtLayer"])
         if type_name=='guardrail':
             path=raw.get('guardrailPoints',[])
             width_m=raw.get('guardrailWidth',0.65)

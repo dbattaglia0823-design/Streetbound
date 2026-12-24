@@ -165,6 +165,12 @@ function validEntity(item,type,w,h){
         throw new RangeError('Guardrail layers must be one or two adjacent ground/raised levels (0–2)');
       entity.guardrailLayers=layers.slice();
     }
+    if(item.guardrailArtLayer!==undefined){
+      const layers=entity.guardrailLayers,art=item.guardrailArtLayer;
+      if(entity.type!=='guardrail'||!layers||!Number.isInteger(art)||art<layers.at(-1)||art>Math.min(2,layers.at(-1)+1))
+        throw new RangeError('Invalid explicit guardrail artwork layer');
+      entity.guardrailArtLayer=art;
+    }
     if(entity.type==='guardrail'){
       if(entity.assetId)throw new TypeError('Guardrails use continuous path geometry, not prop sprites');
       if(!Array.isArray(item.assetSize)||item.assetSize.length!==2)throw new TypeError('Missing guardrail bounds');

@@ -446,6 +446,7 @@ func _refresh_preview_scenery() -> void:
 			instance["guardrail_points"]=prop.guardrailPoints
 			instance["guardrail_width"]=prop.guardrailWidth
 			if prop.has("guardrailLayers"):instance["guardrail_layers"]=prop.guardrailLayers.duplicate()
+			if prop.has("guardrailArtLayer"):instance["guardrail_art_layer"]=int(prop.guardrailArtLayer)
 			instance["guardrail_scale"]=[float(prop.get("scale",1))*float(prop.get("scaleX",1)),float(prop.get("scale",1))*float(prop.get("scaleY",1))]
 		if kind=="lot":
 			instance["editor_clip_pavement"]=true

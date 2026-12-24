@@ -69,6 +69,16 @@ def main():
         invalid["props"][0]["kind"]="building"
         assert structural_audit(invalid)["error_count"]>0
     expect_invalid(dict(SAMPLE,type="building",guardrailLayers=[1]),"non-rail grade")
+    artwork=bake(dict(SAMPLE,guardrailLayers=[0],guardrailArtLayer=1))[0]
+    assert artwork["guardrail_layers"]==[0] and artwork["guardrail_art_layer"]==1
+    for patch in ({"guardrailArtLayer":1},{"guardrailLayers":[0],"guardrailArtLayer":2},
+                  {"guardrailLayers":[1],"guardrailArtLayer":0},{"guardrailLayers":[2],"guardrailArtLayer":3},
+                  {"guardrailLayers":[0],"guardrailArtLayer":True}):
+        expect_invalid(dict(SAMPLE,**patch),"invalid artwork level")
+    archive={"chunks":{"1,1":{"props":[0]}},"chunk_size":192,"roads":[],"segments":[],"props":[artwork]}
+    assert structural_audit(archive)["error_count"]==0
+    archive["props"][0]["guardrail_art_layer"]=2
+    assert structural_audit(archive)["error_count"]>0
 
     scaled = copy.deepcopy(SAMPLE)
     scaled.update(scale=1.5, scaleX=0.8, scaleY=1.2, rotation=35)

@@ -44,6 +44,8 @@ static func audit(data: Dictionary) -> Dictionary:
 			if field=="props":
 				if item.has("guardrail_layers") and (str(item.get("kind",""))!="guardrail" or not Rails.valid_layers(item.guardrail_layers)):
 					errors.append("Prop %d has invalid guardrail layers"%index)
+				if item.has("guardrail_art_layer") and (str(item.get("kind",""))!="guardrail" or not Rails.valid_art_layer(item.get("guardrail_layers"),item.guardrail_art_layer)):
+					errors.append("Prop %d has invalid guardrail artwork layer"%index)
 				p=Vector2(float(item.p[0]),float(item.p[1]))
 			else: p=(Vector2(float(item.a[0]),float(item.a[1]))+Vector2(float(item.b[0]),float(item.b[1])))*.5
 			var cell := Vector2i((p/size).floor())

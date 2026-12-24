@@ -58,3 +58,14 @@ test('Raised and adjacent-transition rail grades round-trip, legacy omission sta
   }
   assert.throws(()=>createEntity(world,'props',{...rail,type:'building',guardrailLayers:[1]}));
 });
+
+test('Lower ramp artwork override is independent of its physical layer',()=>{
+  const world=createWorld({width:1000,height:800});
+  const doc=createEntity(world,'props',{...rail,guardrailLayers:[0],guardrailArtLayer:1});
+  const saved=parseWorld(serializeWorld(doc)).props[0];
+  assert.deepEqual(saved.guardrailLayers,[0]);
+  assert.equal(saved.guardrailArtLayer,1);
+  for(const patch of [{guardrailArtLayer:1},{guardrailLayers:[0],guardrailArtLayer:2},{guardrailLayers:[1],guardrailArtLayer:0},{guardrailLayers:[2],guardrailArtLayer:3},{guardrailLayers:[0],guardrailArtLayer:true}]){
+    assert.throws(()=>createEntity(world,'props',{...rail,...patch}));
+  }
+});

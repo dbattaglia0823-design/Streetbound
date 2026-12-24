@@ -89,7 +89,7 @@ export function convertStreamedWorld(raw){
       drawOrder:prop.editor_draw_order??0,
       roadFacing:prop.editor_road_facing,roadFront:prop.editor_road_front,
       sidewalkPoints:prop.sidewalk_points,sidewalkWidth:prop.sidewalk_width,
-      guardrailPoints:prop.guardrail_points,guardrailWidth:prop.guardrail_width,guardrailLayers:prop.guardrail_layers,
+      guardrailPoints:prop.guardrail_points,guardrailWidth:prop.guardrail_width,guardrailLayers:prop.guardrail_layers,guardrailArtLayer:prop.guardrail_art_layer,
       rotation:+prop.angle*180/Math.PI,assetId:prop.asset_id||'',
       assetPath:prop.asset_path,assetSize:prop.asset_size||prop.editor_base_size,
       sourceAppearance:prop.source_replacement?prop:undefined,

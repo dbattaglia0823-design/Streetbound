@@ -52,6 +52,11 @@ def valid_guardrail_layers(layers):
             and all(type(v) in (int,float) and math.isfinite(v) and int(v)==v and 0<=v<=2 for v in layers)
             and (len(layers)==1 or layers[1]==layers[0]+1))
 
+def valid_guardrail_art_layer(layers,art):
+    return (valid_guardrail_layers(layers) and type(art) in (int,float)
+            and math.isfinite(art) and int(art)==art
+            and layers[-1]<=art<=min(2,layers[-1]+1))
+
 def structural_audit(archive):
     """Check real baked index membership, not just source counts."""
     errors=[]
@@ -88,6 +93,8 @@ def structural_audit(archive):
             if field=="props":
                 if "guardrail_layers" in item and (item.get("kind")!="guardrail" or not valid_guardrail_layers(item["guardrail_layers"])):
                     errors.append(f"Prop {index} has invalid guardrail layers")
+                if "guardrail_art_layer" in item and (item.get("kind")!="guardrail" or not valid_guardrail_art_layer(item.get("guardrail_layers"),item["guardrail_art_layer"])):
+                    errors.append(f"Prop {index} has invalid guardrail artwork layer")
                 x,y=item["p"]
             else:
                 x=(item["a"][0]+item["b"][0])/2

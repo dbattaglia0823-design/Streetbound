@@ -726,7 +726,7 @@ export function drawWorld(ctx,doc,options={}){
     const drawAuthored=prop=>{
 
       if(prop.hidden)return;
-      if(prop.type==="guardrail"&&prop.guardrailLayers&&options.roadLayer!==undefined&&options.roadLayer!=="all"&&!prop.guardrailLayers.includes(options.roadLayer))return;
+      if(prop.type==="guardrail"&&prop.guardrailLayers&&options.roadLayer!==undefined&&options.roadLayer!=="all"&&!prop.guardrailLayers.includes(options.roadLayer)&&prop.guardrailArtLayer!==options.roadLayer)return;
       const boundSize=prop.type==='guardrail'&&prop.assetSize
         ?Math.max(...prop.assetSize)*prop.scale*Math.max(prop.scaleX??1,prop.scaleY??1)*.5+10:200;
       if(visible({minX:prop.x-boundSize,minY:prop.y-boundSize,maxX:prop.x+boundSize,maxY:prop.y+boundSize},bounds))
