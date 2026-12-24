@@ -614,12 +614,54 @@ def relief(a):
             values.append(round(min(20.,mountain+forest+.2*math.sin(x*.006)*math.sin(y*.005)),3))
     a.doc["terrainHeight"]={"size":n,"values":values}
 
-def build(report=False):
+def courtyard_lawns(a):
+    """After every real parcel/path is laid out, green only empty city courts.
+
+    All physical infrastructure and prop identity stay fixed; mature existing
+    trees/planters may naturally stand in the lawn. Keep a paved central aisle
+    and reserve all actual street, lot throat, markers, gates and pedestrian
+    ribbons. Try smaller coherent rectangles only where a central site blocks
+    the full lawn; no standalone slivers or fake alleys.
+    """
+    green_ids=tuple(p["id"] for p in a.doc["props"] if p["type"] in ("oak","pine","palm","planter"))
+    greens=set(green_ids);area=0.;count=0
+    for x in XS[:-1]:
+        for y in YS[:-1]:
+            if (x,y) in PARKS:continue
+            residential=(x<780 or x>=1980) and (x,y) not in ((540,900),(2220,1320))
+            if residential:continue
+            # Side-by-side rectangles separated by a broad paved pedestrian
+            # courtyard aisle, alternating orientation by civic block.
+            if (x//240+y//210)%2:
+                bounds=((x+44,y+43,x+115,y+167),(x+125,y+43,x+196,y+167))
+            else:
+                bounds=((x+44,y+43,x+196,y+100),(x+44,y+110,x+196,y+167))
+            for i,(x0,y0,x1,y1) in enumerate(bounds):
+                choices=[]
+                for l in (0,10,20):
+                    for t in (0,10,20):
+                        for r in (0,10,20):
+                            for b in (0,10,20):
+                                w=x1-x0-l-r;h=y1-y0-t-b
+                                if min(w,h)<35 or w*h<2500:continue
+                                choices.append((-w*h,l+t+r+b,l,t,r,b))
+                for neg_ar,_,l,t,r,b in sorted(choices):
+                    q=(x0+l,y0+t,x1-r,y1-b);h=tuple(rectpts(*q))
+                    ok,_=a.clear(h,2.0,ignore=greens)
+                    if not ok:continue
+                    a.rect(f"green-court-{x}-{y}-{i}","Landscaped city courtyard","grass",*q,-1)
+                    count+=1;area-=neg_ar;break
+    return count,area
+
+def build(report=False,landscaped=True):
     a=Crown();roads(a);terrain(a);events(a)
     if report:print("BASE",len(a.doc["roads"]),len(a.doc["markers"]),len(a.doc["races"]),len(a.doc["props"]),flush=True)
     streetscape(a)
     if report:print("CITY",len(a.doc["props"]),Counter(p["type"] for p in a.doc["props"]),a.row_seams,flush=True)
     harbor(a);seafront(a);north.scenery(a);relief(a)
+    if landscaped:
+        courts,green_area=courtyard_lawns(a)
+        if report:print("COURTYARD LAWNS",courts,green_area,flush=True)
     for i,r in enumerate(a.doc["roads"]):r["id"]=f"road-{i}"
     if report:
         print("TOTAL",{k:len(a.doc[k]) for k in ("roads","regions","props","markers","races")},"lots",a.lots,"seams",a.row_seams,"shop links",a.shop_links,"kinds",Counter(p["type"] for p in a.doc["props"]),flush=True)

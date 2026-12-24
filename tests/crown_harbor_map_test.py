@@ -164,4 +164,33 @@ class CrownHarbor(unittest.TestCase):
         offers=markers["marker-crown-market-contact"]["properties"]["offers"]
         self.assertEqual({o["robbery_tier"] for o in offers if o["kind"]=="robbery"},{"convenience","pawn","jewelry","warehouse","bank"})
         self.assertTrue(all("-" not in o["id"] and o["destination_marker_id"] in markers for o in offers))
+    def test_landscaped_city_courts_preserve_every_previous_placement_and_access(self):
+        courtyards=[r for r in self.doc["regions"] if r["id"].startswith("region-green-court-")]
+        self.assertEqual(len(courtyards),51)
+        baseline=dict(self.doc,regions=[r for r in self.doc["regions"] if r not in courtyards])
+        raw=(json.dumps(baseline,sort_keys=True,separators=(",",":"),allow_nan=False)+"\n").encode()
+        self.assertEqual(hashlib.sha256(raw).hexdigest(),"1147f4515c9e32f300deb3b5416ac5bf158f8733184b9b3fc596ef92c6ba14c0")
+        hulls=[];area=0
+        for r in courtyards:
+            self.assertEqual(r["biome"],"grass");self.assertFalse(r.get("barrier",False));self.assertEqual(r["drawOrder"],-1)
+            h=tuple((p["x"],p["y"]) for p in r["points"]);x0,y0=h[0];x1,y1=h[2];a=(x1-x0)*(y1-y0)
+            self.assertGreaterEqual(min(x1-x0,y1-y0),35);self.assertGreaterEqual(a,2500);area+=a;hulls.append(h)
+            for p in self.props.values():
+                if p["type"] in ("oak","pine","palm","planter") or math.dist(center(p),h[0])>300:continue
+                if p["type"]=="sidewalk":
+                    path=[add(center(p),q) for q in p["sidewalkPoints"]]
+                    for l,q in zip(path,path[1:]):self.assertGreaterEqual(poly_segment(h,l,q),float(p["sidewalkWidth"])*.56+.25,(r["id"],p["id"]))
+                else:self.assertTrue(separated(h,shape(p),1.5),(r["id"],p["id"]))
+            for s in self.flat:
+                if math.dist(s["a"],h[0])>300 and math.dist(s["b"],h[0])>300:continue
+                self.assertGreaterEqual(poly_segment(h,s["a"],s["b"]),self.roads[s["road"]]["width"]*.575+1.5,r["id"])
+            for lot in [p for p in self.archive["props"] if p["kind"]=="lot"]:
+                p=self.props[lot["authoring_id"]];at=center(p)
+                if math.dist(at,h[0])>300:continue
+                lh=shape(p);_,rid,q=min((ds(at,s["a"],s["b"]),s["road"],closest(at,s["a"],s["b"])) for s in self.flat if math.dist(at,s["a"])<150 or math.dist(at,s["b"])<150)
+                g,entry,tang=min((ds(q,l,r),closest(q,l,r),norm(sub(r,l))) for l,r in edges(lh))
+                self.assertGreaterEqual(poly_segment(h,q,entry),lot["entrance_width"]*.5+1.35,(r["id"],lot["authoring_id"]))
+        self.assertGreater(area,410_000)
+        for i,h in enumerate(hulls):
+            for j,g in enumerate(hulls[i+1:],i+1):self.assertTrue(separated(h,g,1.0),(i,j))
 if __name__=="__main__":unittest.main()
