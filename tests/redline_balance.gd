@@ -40,12 +40,12 @@ func sample(band:int)->void:
 	row.legacy_rarities=old
 	row.mean_quality/=row.parts
 	row.parts_hour=row.parts*60.0/(row.minutes*COUNT)
-	check(row.miss_max<=3 and row.counts[0]<=COUNT,"protection")
+	check(row.miss_max==0 and row.counts[1]==COUNT and row.parts==COUNT,"one guaranteed part per eligible result")
 	check(absf(row.base_hits/float(COUNT)-rule.chance*.01)<.016,"hit rate")
 	for i in 5:
 		var p:=float(Loot.WEIGHTS[band][i])*.001
 		check(absf(row.rarities[i]-row.parts*p)<=maxf(5,5*sqrt(row.parts*p*(1-p))),"rarity tolerance "+str(band)+"/"+str(i))
-	if band>0:check(row.parts_hour>report.trials[-1].parts_hour,"non-monotone hourly rate")
+	# Longer higher-tier events retain improved rarity, not inflated quantity.
 	report.trials.append(row)
 
 func career(index:int,plan:String)->void:

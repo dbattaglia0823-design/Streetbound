@@ -1,10 +1,10 @@
 # Play with friends — temporary LAN and internet sessions
 
-## Current build · protocol 26
+## Current build · protocol 27
 
 Use matching builds. [Overdrive](OVERDRIVE.md) adds host drift rankings and timed elimination. Active disconnects still forfeit the run. The host validates the car, paint and one tuple per equipped slot including specialty equipment. Each tuple contains an inventory UID, catalog template, roll version and bounded seed. Fixed copies use version zero and seed zero. The peers rebuild stats from local data. Clients cannot send arbitrary stat dictionaries. Private sessions trust local ownership and seed choice. A modified offline profile can impersonate a valid copy. No server inventory or anti-cheat guarantee exists.
 
-Protocol 26 adds host-validated robbery loot weights and vehicle cargo limits; peers must update together. Initial admission sets the car. Changes require host-confirmed parking outside events. The host checks model and stock or tuned eligibility at offer, ready and staging. The host confirms finishes, and local wallets use the matching map to settle bounded results and reject replays. Inventory stays local. See [Redline](REDLINE.md) for settings and tests. Earlier protocol notes below are historical.
+Protocol 27 retains host-validated robbery cargo limits and guarantees one randomized part for eligible completed results; peers must update together. Initial admission sets the car. Changes require host-confirmed parking outside events. The host checks model and stock or tuned eligibility at offer, ready and staging. The host confirms finishes, and local wallets use the matching map to settle bounded results and reject replays. Inventory stays local. See [Redline](REDLINE.md) for settings and tests. Earlier protocol notes below are historical.
 
 **No always-on game computer or deployed Streetbound service is required.** A player hosts while playing and their game becomes the session authority. When the host exits, the session ends. Up to four total drivers can play together in free roam on the bundled world or a published Map Builder world.
 
@@ -122,7 +122,7 @@ Open **Map Builder → select or place a race → Edit Race... → Multiplayer R
 - **First-place vehicle XP:** any nonnegative whole-number reward within supported numeric precision.
 - **First-place upgrade drop chance:** 0–100%.
 
-A live preview shows the **1st–4th place** cash, XP and part odds. The first-place amounts are exact; 2nd–4th scale individually using the existing finishing-position ratios. Part odds scale from the specified first-place chance using 70%, 40% and 20% for lower places. A zero amount disables that specific reward; a zero drop chance disables upgrade parts for that race.
+A live preview shows the **1st–4th place** cash, XP and part odds. The first-place amounts are exact; 2nd–4th scale individually using the existing finishing-position ratios. Under the current protocol, every eligible finisher receives exactly one part; explicit authored zero disables parts for that race. Cash and XP retain their existing place ratios.
 
 **Unchecking the override leaves that race on the standard multiplayer payouts**, including existing published maps. Existing solo rewards, career first-win bonuses and event unlock requirements are unchanged. Save Race Settings, then **Save to Game / publish** the edited map; distribute the **same compiled map build** to every participant. Players cannot edit prizes mid-session, and multiplayer money/XP uses locally validated map settings rather than guest-supplied RPC amounts. Invalid, non-integer, missing or unrepresentably large prizes are rejected by the native editor, browser import and production world baker. There is **no gameplay reward cap**; the remaining technical input maximum is **9,007,199,254,740,991 (2^53−1)** per field, because JavaScript and JSON authoring tools must preserve exact integers. The game also prevents signed 64-bit wallet overflow. Driver/car XP awards remain subject to the existing **level 100 / car level 50 progression limits**, which are independent of these editable race-reward limits.
 
@@ -194,7 +194,7 @@ The co-op director discovers robbery offers at enabled map-authored contacts, in
 
 ## Same-layer elevated friend races — protocol 23
 
-Standard no-heat authored races can run online on a single flat supported road layer. The host validates every route sample, gate and grid position against that layer, requires an actually grounded car at the gate, and retains ordered host-authoritative progress, ranking and reward verification. Mixed-height races, elevated police heat, drift and elimination remain solo. This was introduced in protocol 23 and is retained in protocol 26. All peers must run the same current protocol and verified publication. Local loopback tests cover two genuine completed underground sprint drives and graceful host departure/reconnect; this is not a WAN performance or hostile-host-security guarantee.
+Standard no-heat authored races can run online on a single flat supported road layer. The host validates every route sample, gate and grid position against that layer, requires an actually grounded car at the gate, and retains ordered host-authoritative progress, ranking and reward verification. Mixed-height races, elevated police heat, drift and elimination remain solo. This was introduced in protocol 23 and is retained in protocol 27. All peers must run the same current protocol and verified publication. Local loopback tests cover two genuine completed underground sprint drives and graceful host departure/reconnect; this is not a WAN performance or hostile-host-security guarantee.
 
 ## Owned garage travel (protocol 24)
 

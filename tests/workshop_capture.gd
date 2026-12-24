@@ -29,7 +29,7 @@ func _run() -> void:
 	# Generated career fixture for the UI, no developer save and no map writes.
 	wallet.player_xp=RaceProgression.player_threshold(32)
 	var delivery:=wallet.record_authored_race("redline-endgame-1",150.0,{"difficulty":"elite","required_player_level":30,"loot_min":4,"loot_max":4,"mode":"circuit","id":"race-qa","reward_cash":2500,"reward_car_xp":250})
-	if delivery.get("parts",[]).size()!=4:quit(1);return
+	if delivery.get("parts",[]).size()!=1:quit(1);return
 	await capture("rewards")
 	game._loot_timer.kill()
 	game._loot_panel.queue_free()

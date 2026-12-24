@@ -12,7 +12,7 @@ signal peer_id_rebound(previous_id: int, current_id: int)
 
 const DEFAULT_PORT := 28163
 const MAX_PLAYERS := 4
-const PROTOCOL_VERSION := 26  # Host-authoritative kg collection and cargo payload contract.
+const PROTOCOL_VERSION := 27  # Matching guaranteed-part economy and cargo handoff rules.
 const Spec=preload("res://scripts/vehicle/upgrade_parts.gd")
 const RECONNECT_GRACE_MS := 35000
 const CLIENT_RECONNECT_WINDOW_MS := 30000

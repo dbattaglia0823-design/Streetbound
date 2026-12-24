@@ -196,8 +196,13 @@ const DROP_CDF := [57.0,84.0,95.0,99.3]
 const SOURCES := ["race","street","drag","circuit","sprint","courier","getaway","smuggling","robbery","market","tour","escape"]
 
 static func value(part:Dictionary) -> int:
+	if is_black_market(part):
+		# Purchase-only acquisition still; resale cannot exceed one quarter
+		# of the canonical purchase price, never from item-provided values.
+		var canonical:=get_part(str(part.get("id","")))
+		return floori(float(canonical.get("price_usd",0))*.25)
 	var tier:=RARITIES.find(str(part.get("rarity","")))
-	return (BUNDLE_VALUES[tier] if part.get("bundle",false) else SALE_VALUES[tier]) if tier>=0 and not is_black_market(part) else 0
+	return (BUNDLE_VALUES[tier] if part.get("bundle",false) else SALE_VALUES[tier]) if tier>=0 else 0
 
 static func stamp(item:Dictionary,source:String,level:int) -> void:
 	item["source"]=source if source in SOURCES else "race"

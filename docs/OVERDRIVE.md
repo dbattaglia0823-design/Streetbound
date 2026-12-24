@@ -16,7 +16,7 @@ In native Race → Career use the existing route, grid and reward settings. Sele
 
 To build a map championship, give two to sixteen repeatable race or contact-offer stages the same Series name and length. Use 1–28 letters, digits, spaces, hyphens or underscores. Stage numbering starts at one. Two events at one index give the player a choice. The world bake checks all indices and rejects conflicting lengths or missing stages. On the atlas, Championships shows the next stage in each authored series as well as the tracked personal goal. Stage settings determine the vehicle rules, difficulty and payout. A paid job or first place advances one step. A final awards the maximum enabled quantity once, even if both series finish. Other placements and out-of-order activities retain their normal rewards. Drivers keep separate progress by world ID, series name and length, so changing any of these starts a separate record. Keep those identifiers stable when updating a map. Use a new name for an unrelated championship.
 
-Choose a loot focus on a job or race. Half the template draws prefer matching catalog parts of the same rarity. The other half retain the original event pool. No change to Redline pity or rarity odds. See tests/overdrive_test.gd for authority, persistence, weighted draws and replay. Use the existing explicit map publishing workflow. The shipped Testing Map has not been edited.
+Choose a loot focus on a job or race. Half the template draws prefer matching catalog parts of the same rarity. The other half retain the original event pool. The current guaranteed-one-part policy retains rarity odds and focus odds; pity and quantity modifiers are retired. See tests/overdrive_test.gd for authority, persistence, weighted draws and replay. Use the existing explicit map publishing workflow. The shipped Testing Map has not been edited.
 
 ## Saves and trust
 
@@ -48,7 +48,7 @@ Regenerate after import, source or orientation changes, before exporting. Editor
 
 ## Placement and records
 
-Qualifying cuts follow the existing cash and XP ratios. Fourth place is the floor on larger AI grids. The existing 70 / 40 / 20 percent place curve scales part chance from the configured top chance. The cut does not complete an activity, grant first-win bonuses or street reputation, set a time record, advance a series or score a friend finish. An active police escape still gates solo settlement. Retrying the same result uses the original receipt key. Use matching builds for host and guests. No career file conversion is required by these changes.
+Qualifying cuts follow the existing cash and XP ratios. Fourth place is the floor on larger AI grids. Elimination cuts do not award a part; valid completed finishers each receive exactly one unless loot is explicitly off. The cut does not complete an activity, grant first-win bonuses or street reputation, set a time record, advance a series or score a friend finish. An active police escape still gates solo settlement. Retrying the same result uses the original receipt key. Use matching builds for host and guests. No career file conversion is required by these changes.
 
 ## Automated driving observations
 

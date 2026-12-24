@@ -603,8 +603,8 @@ func _build_dialog(e) -> void:
 	online_driver_xp.step=1
 	online_car_xp=e._number(online_fields,"First-place vehicle XP",0,OnlineRewards.MAX_EXACT_REWARD,0)
 	online_car_xp.step=1
-	online_part_chance=e._number(online_fields,"First-place upgrade drop %",0,100,100)
-	online_part_chance.step=1
+	online_part_chance=e._number(online_fields,"Part reward · 0 off / 100 on",0,100,100)
+	online_part_chance.step=100
 	var online_hint:=_form_label(online_fields,"Lower places scale automatically. A 0 reward disables that currency or item chance. Only 2–4 player races that finish and pass the host's checkpoint validation can claim prizes.")
 	online_hint.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
 	for field in [online_cash, online_driver_xp, online_car_xp]:
@@ -711,7 +711,7 @@ func open_for(e,id: String) -> void:
 	online_cash.value=float(race.get("multiplayer_reward_cash",standard.get("cash",0)))
 	online_driver_xp.value=float(race.get("multiplayer_reward_player_xp",standard.get("player_xp",0)))
 	online_car_xp.value=float(race.get("multiplayer_reward_car_xp",standard.get("car_xp",0)))
-	online_part_chance.value=float(race.get("multiplayer_reward_part_chance",100))
+	online_part_chance.set_value_no_signal(0 if int(race.get("multiplayer_reward_part_chance",100))==0 else 100)
 	for i in career_category.item_count:
 		if str(career_category.get_item_metadata(i))==str(race.get("category","street")):career_category.select(i)
 	for i in career_difficulty.item_count:

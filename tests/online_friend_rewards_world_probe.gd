@@ -199,12 +199,13 @@ func _run() -> void:
 						economy.player_xp==prior_driver_xp+roundi(2600.0*490.0/780.0) and
 						int(economy.car_xp.get(economy.active_id,0))==
 							prior_car_xp+roundi(1300.0*360.0/560.0))
+					check("guest_receives_exact_single_part_only_for_valid_finish",economy.upgrade_inventory.size()==prior_parts+(0 if drive else 1))
 					check("guest_receives_correct_raced_car_xp",
 						int(economy.car_xp.get(economy.active_id,0))>prior_car_xp)
 					var now_cash := economy.balance
 					race._award_own_finish()
 					check("guest_cannot_collect_duplicate_result",
-						economy.balance==now_cash)
+						economy.balance==now_cash and economy.upgrade_inventory.size()==prior_parts+(0 if drive else 1))
 					var persisted: VehicleOwnership = Ownership.new()
 					if drive:check("cut_is_not_a_course_record",persisted.tour.times.is_empty() and persisted.tour.victories==0 and persisted.workshop.races==0)
 					check("guest_career_save_reloads_after_network_payout",

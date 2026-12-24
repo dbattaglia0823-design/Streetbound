@@ -35,7 +35,7 @@ func setup(for_race:bool,read:Callable)->void:
 			add_child(field)
 			field.value_changed.connect(refresh)
 	else:competition.free()
-	for pair in [[policy,["Automatic parts","Parts off","Set quantity"]],[quality,["Standard quality","Quality −1 tier","Quality +1 tier"]],[grade,["Any class","E","D","C","B","A","S"]],[mode,["Recommend only","Require stock class","Require tuned class"]]]:
+	for pair in [[policy,["1 part guaranteed","Parts off"]],[quality,["Standard quality","Quality −1 tier","Quality +1 tier"]],[grade,["Any class","E","D","C","B","A","S"]],[mode,["Recommend only","Require stock class","Require tuned class"]]]:
 		var option:OptionButton=pair[0]
 		for caption in pair[1]:option.add_item(caption)
 		option.item_selected.connect(refresh)
@@ -81,7 +81,7 @@ func restore(e:Dictionary)->void:
 	stage.set_value_no_signal(e.get("series_step",1))
 	rotation_toggle.button_pressed=e.get("rotation_enabled",true)
 	focus_choice.select(maxi(0,Loot.FOCUS.find(e.get("loot_focus","auto"))))
-	policy.select(0 if not e.has("loot_max") else 1 if int(e.loot_max)==0 else 2)
+	policy.select(1 if int(e.get("loot_max",1))==0 else 0)
 	low.max_value=4
 	low.set_value_no_signal(int(e.get("loot_min",0)))
 	high.set_value_no_signal(maxi(1,int(e.get("loot_max",1))))
@@ -108,9 +108,9 @@ func write(e:Dictionary)->void:
 	if not rotation_toggle.button_pressed:e.rotation_enabled=false
 	e.erase("loot_focus")
 	if focus_choice.selected>0:e.loot_focus=Loot.FOCUS[focus_choice.selected]
-	if policy.selected!=0:
-		e.loot_max=0 if policy.selected==1 else int(high.value)
-		e.loot_min=mini(e.loot_max,int(low.value))
+	if policy.selected==1:
+		e.loot_max=0
+		e.loot_min=0
 	if quality.selected>0:e.loot_quality=[0,-1,1][quality.selected]
 	if grade.selected>0:
 		e.recommended_grade=Loot.GRADES[grade.selected-1]
@@ -119,7 +119,7 @@ func write(e:Dictionary)->void:
 func refresh(_arg:Variant=null)->void:
 	step_row.visible=not chain.text.strip_edges().is_empty()
 	stage.max_value=length_box.value
-	low.get_parent().visible=policy.selected==2
+	low.get_parent().visible=false
 	low.max_value=high.value
 	mode.visible=race and grade.selected>0
 	if not context.is_valid():return

@@ -133,14 +133,18 @@ func run() -> void:
 	check("same_race_cannot_duplicate_loot",
 		str(economy.record_completed_race("upgrade-test-first-race",12.5).result)
 		== "invalid_or_duplicate" and economy.upgrade_inventory.size() == old_inventory_count)
+	# The real first reward now uses its actual rarity weights. Use an
+	# explicit Common engine for the independent Common/rare unlock tests.
+	economy.upgrade_inventory.append({"uid":"up-9000","template":"engine-street-common"})
+	awarded_uid="up-9000"
 	check("fresh_car_cannot_equip_common_before_level_ten",
 		economy.install_part(Ownership.STARTER_ID,awarded_uid) == "level_locked")
 	var rewarded: Dictionary = Parts.get_part(str(economy.get_upgrade_item(awarded_uid).get("template","")))
 	check("reward_part_stats_are_explicit",not rewarded.is_empty() and \
 		rewarded.get("modifiers",{}) is Dictionary and \
 		not (rewarded.modifiers as Dictionary).is_empty())
-	economy.car_xp[Ownership.STARTER_ID] = Progress.car_threshold(10)
-	check("common_upgrade_unlocks_at_car_level_ten",
+	economy.car_xp[Ownership.STARTER_ID] = Progress.car_threshold(int(Progress.RARITY_THRESHOLDS[str(rewarded.rarity)]))
+	check("rewarded_upgrade_unlocks_at_its_rarity_gate",
 		economy.install_part(Ownership.STARTER_ID,awarded_uid) == "installed")
 	var installed_slot := str(rewarded.slot)
 	check("part_occupies_its_declared_slot",

@@ -539,7 +539,7 @@ func _build_picker() -> void:
 	inventory_view.position=Vector2(802,53)
 	inventory_view.size=Vector2(126,32)
 	inventory_view.fit_to_longest_item=false
-	for choice in ["ALL PARTS","CAN EQUIP","FAVORITES","SPARES","RECENT","EQUIPPED"]:
+	for choice in ["ALL PARTS","CAN EQUIP","FAVORITES","SELLABLE","RECENT","EQUIPPED"]:
 		inventory_view.add_item(choice)
 	inventory_view.item_selected.connect(_filter_rarity)
 	inventory_view.add_theme_font_size_override("font_size",12)
@@ -582,7 +582,7 @@ func _build_picker() -> void:
 	batch_button=_make_button(picker,"MARK",Vector2(579,578),Vector2(139,30),_mark)
 	for action in [favorite_button,batch_button]:action.add_theme_font_size_override("font_size",12)
 	confirmation=ConfirmationDialog.new()
-	confirmation.title="Sell selected spares?"
+	confirmation.title="Sell selected parts?"
 	confirmation.ok_button_text="Sell"
 	confirmation.confirmed.connect(_confirm_sale)
 	confirmation.canceled.connect(func():pending_sale.clear())
@@ -593,7 +593,7 @@ func _build_picker() -> void:
 	inventory_equip.add_theme_stylebox_override("normal",_panel_style(Color("#c4a700"),Color("#ffe14d"),2,5))
 	inventory_equip.add_theme_color_override("font_color",Color("#101317"))
 	part_lock=_make_button(picker,"LOCK",Vector2(316,616),Vector2(112,34),_toggle_part_lock)
-	duplicate_sell=_make_button(picker,"SELL SPARE",Vector2(436,616),Vector2(194,34),_sell_previewed_duplicate)
+	duplicate_sell=_make_button(picker,"SELL PART",Vector2(436,616),Vector2(194,34),_sell_previewed_duplicate)
 	picker_remove=_make_button(picker,"UNEQUIP",Vector2(638,616),Vector2(190,34),_unequip_selected)
 	inventory_feedback=_label(picker,"",12,SUBTLE,Vector2(850,616),Vector2(316,34))
 	inventory_equip.disabled=true
@@ -724,8 +724,8 @@ func _show_comparison(template: Dictionary) -> void:
 	comparison_item_uid=str(template.get("item_uid",""))
 	favorite_button.disabled=comparison_item_uid.is_empty()
 	favorite_button.text="UNFAVORITE" if template.get("favorite",false) else "FAVORITE"
-	batch_button.text="UNMARK" if marked.has(comparison_item_uid) else "MARK SPARE"
-	batch_button.disabled=economy.duplicate_sale_price(comparison_item_uid)==0 and not marked.has(comparison_item_uid)
+	batch_button.text="UNMARK" if marked.has(comparison_item_uid) else "MARK TO SELL"
+	batch_button.disabled=economy.part_sale_price(comparison_item_uid)==0 and not marked.has(comparison_item_uid)
 	part_lock.disabled = comparison_item_uid.is_empty()
 	part_lock.text = "UNLOCK" if bool(template.get("locked",false)) else "LOCK"
 	comparison_title.text=str(template.get("name","SELECT A PART"))
@@ -738,20 +738,30 @@ func _show_comparison(template: Dictionary) -> void:
 	comparison_role.text=str(template.get("role","Choose an owned part to compare it against your current vehicle."))
 	var online: bool=is_instance_valid(online_session) and bool(online_session.active)
 	inventory_equip.disabled=(online and not vehicle.garage_ghost) or comparison_item_uid.is_empty() or economy.can_install_part(car_id,comparison_item_uid)!="ready" or economy.equipped_uid(car_id,selected_slot)==comparison_item_uid or (selected_slot in Parts.BLACK_MARKET_SLOTS and not _market_service_allowed())
-	var spare := _sale_candidate()
-	duplicate_sell.disabled=spare.is_empty()
-	duplicate_sell.text="SELL SPARE" if spare.is_empty() else "SELL SPARE / "+Ownership.dollars(economy.duplicate_sale_price(spare))
+	var sale_uid := _sale_candidate()
+	duplicate_sell.disabled=sale_uid.is_empty()
+	duplicate_sell.text="SELL PART" if sale_uid.is_empty() else "SELL PART / "+Ownership.dollars(economy.part_sale_price(sale_uid))
+	if sale_uid.is_empty() and not comparison_item_uid.is_empty():
+		var installed_car:=economy.equipped_by(comparison_item_uid)
+		if not installed_car.is_empty():
+			duplicate_sell.text="UNEQUIP FIRST"
+			duplicate_sell.tooltip_text="Installed on "+str(Catalog.find_by_id(installed_car).get("name",installed_car))+". Remove it from that car before selling."
+		elif bool(template.get("locked",false)) or bool(template.get("favorite",false)):
+			duplicate_sell.text="PROTECTED"
+			duplicate_sell.tooltip_text="Unlock and unfavorite this item before selling."
+		else:duplicate_sell.tooltip_text="Select an owned part to sell."
+	else:duplicate_sell.tooltip_text="Confirm sale of this specific part UID."
 	if not marked.is_empty():
 		var quote:=economy.sale_quote(marked.keys())
 		duplicate_sell.disabled=quote==0
-		duplicate_sell.text="SELL %d / %s"%[marked.size(),Ownership.dollars(quote)] if quote>0 else "KEEP ONE COPY"
+		duplicate_sell.text="SELL %d / %s"%[marked.size(),Ownership.dollars(quote)] if quote>0 else "CHECK SELECTION"
 	var a:=Parts.rating(current)
 	var b:=Parts.rating(candidate)
 	comparison_title.tooltip_text=str(template.get("role",""))
 	if not comparison_item_uid.is_empty():
 		var stamp:=int(template.get("acquired",0))
 		var date:=Time.get_date_string_from_unix_time(stamp) if stamp>0 else "Legacy"
-		comparison_role.text="%s  •  %s\n%s   /   %s"%[str(template.get("source","legacy")).capitalize(),date,Ownership.dollars(Parts.value(template)) if not Parts.is_black_market(template) else "No sale","LV %d"%int(template.get("earned_level",1))]
+		comparison_role.text="%s  •  %s\n%s   /   %s"%[str(template.get("source","legacy")).capitalize(),date,Ownership.dollars(Parts.value(template)),"LV %d"%int(template.get("earned_level",1))]
 		if a.score!=b.score or a["class"]!=b["class"]:comparison_role.text+="\nRoad   %s %d → %s %d"%[a["class"],a.score,b["class"],b.score]
 		comparison_role.tooltip_text=comparison_title.tooltip_text
 	if not compatible:
@@ -785,6 +795,7 @@ func _toggle_part_lock() -> void:
 	if item.is_empty():
 		return
 	var result := economy.set_part_locked(uid,not bool(item.get("locked",false)))
+	if result=="locked":marked.erase(uid)
 	last_result = result.to_upper().replace("_"," ")
 	refresh()
 	_show_comparison(Parts.resolve_item(economy.get_upgrade_item(uid)))
@@ -793,7 +804,7 @@ func _toggle_part_lock() -> void:
 func _sale_candidate() -> String:
 	if not is_instance_valid(economy):
 		return ""
-	if not comparison_item_uid.is_empty() and economy.duplicate_sale_price(comparison_item_uid)>0:
+	if not comparison_item_uid.is_empty() and economy.part_sale_price(comparison_item_uid)>0:
 		return comparison_item_uid
 	return ""
 
@@ -805,33 +816,40 @@ func _favorite() -> void:
 
 func _mark() -> void:
 	if marked.has(comparison_item_uid):marked.erase(comparison_item_uid)
-	elif economy.duplicate_sale_price(comparison_item_uid)>0:marked[comparison_item_uid]=true
+	elif economy.part_sale_price(comparison_item_uid)>0:marked[comparison_item_uid]=true
 	_refresh_picker()
+
+func _sale_allowed(ids:Array)->bool:
+	for uid in ids:
+		var item:=economy.get_upgrade_item(str(uid))
+		if item.is_empty():return false
+		if Parts.is_black_market(Parts.get_part(str(item.template))) and not _market_service_allowed():return false
+	return true
 
 func _confirm_sale() -> void:
 	var price:=economy.sale_quote(pending_sale)
-	var result:=economy.sell_spares(pending_sale)
+	var result:="not_sellable"
+	if price>0 and _sale_allowed(pending_sale):result=economy.sell_parts(pending_sale)
 	last_result=("SOLD %d  /  +%s"%[pending_sale.size(),Ownership.dollars(price)]) if result=="sold" else result.to_upper().replace("_"," ")
 	pending_sale.clear()
 	marked.clear()
 	refresh()
 
 func _sell_previewed_duplicate() -> void:
-	if not marked.is_empty():
-		pending_sale=marked.keys()
-		var total:=economy.sale_quote(pending_sale)
-		if total>0:
-			confirmation.dialog_text="Sell %d spare parts for %s? This cannot be undone."%[pending_sale.size(),Ownership.dollars(total)]
-			confirmation.popup_centered()
+	pending_sale=marked.keys() if not marked.is_empty() else [_sale_candidate()]
+	if pending_sale.size()==1 and str(pending_sale[0]).is_empty():
+		pending_sale.clear()
 		return
-	var uid := _sale_candidate()
-	if uid.is_empty():
+	var total:=economy.sale_quote(pending_sale)
+	if total<=0 or not _sale_allowed(pending_sale):
+		last_result="UNEQUIP / UNLOCK FIRST, OR STOP IN FREE ROAM"
+		pending_sale.clear()
+		refresh()
 		return
-	var price := economy.duplicate_sale_price(uid)
-	var result := economy.sell_duplicate_part(uid)
-	last_result="SPARE SOLD / +"+Ownership.dollars(price) if result=="sold" else result.to_upper().replace("_"," ")
-	refresh()
-
+	var selected:Dictionary=economy.get_upgrade_item(str(pending_sale[0]))
+	var part:=Parts.get_part(str(selected.get("template","")))
+	confirmation.dialog_text=("Sell "+str(part.get("name","part"))+" ("+str(pending_sale[0])+")" if pending_sale.size()==1 else "Sell %d selected parts"%pending_sale.size())+" for "+Ownership.dollars(total)+"? This cannot be undone."
+	confirmation.popup_centered()
 
 func _connect_comparison(button: Button,template: Dictionary) -> void:
 	# Mouse clicks select the item; gamepad focus previews it. Neither equips.
@@ -1063,7 +1081,7 @@ func _refresh_picker() -> void:
 	picker_title.text = "STREETBOUND / "+("BLACK MARKET" if market else "INVENTORY")
 	locker_link.text="BUILDS  /  INBOX %d"%economy.inbox.count
 	inventory_summary.text="%d of 2500 parts"%economy.upgrade_inventory.size()
-	if not economy.reserve.is_empty():inventory_summary.text="FULL · %d / 256 held · sell spares"%economy.reserve.size()
+	if not economy.reserve.is_empty():inventory_summary.text="FULL · %d / 256 held · sell parts"%economy.reserve.size()
 	catalog_toggle.visible=not market
 	rarity_filter.visible=not market
 	inventory_locked.visible=not market
@@ -1119,7 +1137,7 @@ func _refresh_picker() -> void:
 					2:
 						if not item.get("favorite",false):continue
 					3:
-						if economy.duplicate_sale_price(item.uid)<=0:continue
+						if economy.part_sale_price(item.uid)<=0:continue
 					4:
 						if number<economy.next_part_uid-10:continue
 					5:
@@ -1177,7 +1195,7 @@ func _refresh_picker() -> void:
 		_part_tile(option,template,state,summary)
 	if entries.is_empty():
 		var empty := Label.new()
-		empty.text="No matching parts. Complete races to earn loot."
+		empty.text="No matching parts. Complete eligible races or jobs to earn loot."
 		picker_parts.add_child(empty)
 	_show_comparison(preview_part)
 

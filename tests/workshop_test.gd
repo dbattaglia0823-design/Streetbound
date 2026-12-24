@@ -39,7 +39,7 @@ func _initialize() -> void:
 	check(w.sell_spares(["up-10","up-11"])=="sold" and w.balance==49200,"sell two spares once")
 	var bad:=Denied.new(false)
 	bad.upgrade_inventory=[raw,{"uid":"up-13","template":id}]
-	check(bad.sale_quote(["up-7","up-13"])==0 and bad.sell_spares(["up-13"])=="save_failed" and bad.upgrade_inventory.size()==2 and bad.balance==Wallet.STARTING_CASH,"last copy and transaction rollback")
+	check(bad.sale_quote(["up-7","up-13"])==1200 and bad.sell_spares(["up-13"])=="save_failed" and bad.upgrade_inventory.size()==2 and bad.balance==Wallet.STARTING_CASH,"unique batch quote and transaction rollback")
 	var bay:={"id":"marker-77","type":"garage","properties":{"garage_default":true}}
 	check(w.improve_bay("test",bay)=="upgraded" and w.garage_crew_discount("test",bay)==5,"owned workshop upgrade")
 	check(w.respray(2)=="painted" and w.respray(2)=="unchanged","paint charge idempotence")

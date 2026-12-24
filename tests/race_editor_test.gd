@@ -82,12 +82,12 @@ func run() -> void:
 	form.online_cash.value=250000000
 	form.online_driver_xp.value=2800000
 	form.online_car_xp.value=1600000
-	form.online_part_chance.value=25
+	form.online_part_chance.value=100
 	form._update_online_rewards()
 	check("multiplayer_rewards_preview_first_place_and_part_chance",
 		form.online_cash.editable and
 		form.online_preview.text.contains("$250,000,000") and
-		form.online_preview.text.contains("25% PART"))
+		form.online_preview.text.contains("100% PART"))
 	check("race_editor_has_dedicated_ai_tab",tab_titles.has("AI Opponents"))
 	form.pool_search.clear()
 	form.pool_brand.select(0)
@@ -138,20 +138,18 @@ func run() -> void:
 			form._pool_selected(i,true);acura_found=true;break
 	check("race_pool_search_keeps_selection_across_filters",audi_found and acura_found and form.selected_pool.size()==2)
 	var history_before: int=e.authoring.history.size()
-	form.loot_ui.policy.select(2)
-	form.loot_ui.high.value=3
-	form.loot_ui.low.value=1
+	form.loot_ui.policy.select(0)
 	form.loot_ui.grade.select(3)
 	form.loot_ui.mode.select(2)
 	form._save_dialog(e)
 	var configured: Dictionary=e.authoring.race_at_id(id)
-	check("custom_parts_and_class_rule_saved",configured.get("loot_min")==1 and configured.get("loot_max")==3 and configured.get("class_rule")=="current" and configured.get("recommended_grade")=="C")
+	check("custom_parts_and_class_rule_saved",not configured.has("loot_min") and not configured.has("loot_max") and configured.get("class_rule")=="current" and configured.get("recommended_grade")=="C")
 	var saved_ok: bool=e.authoring.history.size()==history_before+1 and configured.enemy_starts.size()==3 and \
 		configured.get("opponent_pool",[]).has("audi-rs3") and configured.get("opponent_pool",[]).has("acura-integra") and \
 		int(configured.get("reward_cash",0))==12500 and int(configured.get("reward_player_xp",0))==275 and int(configured.get("reward_car_xp",0))==150 and \
 		bool(configured.get("multiplayer_reward_custom",false)) and int(configured.get("multiplayer_reward_cash",0))==250000000 and \
 		int(configured.get("multiplayer_reward_player_xp",0))==2800000 and int(configured.get("multiplayer_reward_car_xp",0))==1600000 and \
-		int(configured.get("multiplayer_reward_part_chance",0))==25
+		int(configured.get("multiplayer_reward_part_chance",0))==100
 	if not saved_ok:
 		print("RACE SAVE AUDIT: history ",history_before,"=>",e.authoring.history.size(),
 			" rivals=",configured.get("enemy_starts",[]).size()," pool=",configured.get("opponent_pool",[]),
@@ -167,8 +165,8 @@ func run() -> void:
 	check("redo_restores_driver_level_lock",int(form.career_level.value)==18)
 	check("race_editor_reopens_with_saved_multiplayer_prizes",
 		form.online_use_custom.button_pressed and int(form.online_cash.value)==250000000 and
-		int(form.online_driver_xp.value)==2800000 and int(form.online_part_chance.value)==25)
-	check("custom_parts_survive_redo",form.loot_ui.low.value==1 and form.loot_ui.high.value==3 and form.loot_ui.mode.selected==2)
+		int(form.online_driver_xp.value)==2800000 and int(form.online_part_chance.value)==100)
+	check("custom_parts_survive_redo",form.loot_ui.policy.selected==0 and form.loot_ui.mode.selected==2)
 	# Leave the shared bake fixture open to the starter car for the driving tests.
 	form.loot_ui.grade.select(0)
 	form.dialog_type.select(2)

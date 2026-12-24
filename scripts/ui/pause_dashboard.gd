@@ -1247,7 +1247,7 @@ func _show_upgrades() -> void:
 		Rect2(25, 75, 648, 32), 19, LIME)
 	_label(card, "UpgradeGrip", car_grip.text,
 		Rect2(25, 118, 648, 31), 18, MUTED)
-	_label(card, "UpgradeTip", "Compare actual power, torque and handling before equipping.\nManage installed parts, dyno curves and spare inventory.",
+	_label(card, "UpgradeTip", "Compare actual power, torque and handling before equipping.\nManage installed parts, dyno curves and owned inventory.",
 		Rect2(25, 183, 655, 62), 16, WHITE, true)
 	var launch := _button(card, "LaunchUpgrades", "OPEN PERFORMANCE LAB",
 		Rect2(25, 280, 656, 50), _open_upgrades, true)

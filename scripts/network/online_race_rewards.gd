@@ -13,7 +13,6 @@ const Loot=preload("res://scripts/vehicle/activity_loot.gd")
 ## represent integers exactly only through 2^53 - 1. Larger values would
 ## silently change while exporting or importing a published world.
 const MAX_EXACT_REWARD := 9007199254740991
-const PART_PLACE_PERCENT := [100, 70, 40, 20]
 
 ## Optional, published Map Builder fields. Explicit custom prizes remain
 ## exact. Built-in tracks without authored difficulty retain their original
@@ -81,21 +80,13 @@ static func payouts(kind: String, place: int, settings: Dictionary = {}) -> Dict
 		"car_xp":roundi(float(CarXp[i])*multiplier*xp_band)}
 
 static func part_chance(place: int, settings: Dictionary = {}) -> int:
-	if place < 1 or place > 4 or not valid_settings(settings):
+	if place < 1 or place > 4 or not valid_settings(settings) or int(settings.get("loot_max",1))==0:
 		return 0
-	var first: int = int(settings["multiplayer_reward_part_chance"]) if \
-		bool(settings.get("multiplayer_reward_custom", false)) else 100
-	return roundi(float(first) * float(PART_PLACE_PERCENT[place - 1]) / 100.0)
+	return 0 if bool(settings.get("multiplayer_reward_custom",false)) and int(settings["multiplayer_reward_part_chance"])==0 else 100
 
-static func part_roll(session_id: String, race_id: int, car_id: String,
+static func part_roll(_session_id: String, _race_id: int, _car_id: String,
 		place: int, settings: Dictionary = {}) -> bool:
-	var chance := part_chance(place, settings)
-	if chance <= 0:
-		return false
-	if chance >= 100:
-		return true
-	var token := "%s/%d/%s/%d" % [session_id,race_id,car_id,place]
-	return (int(token.hash()) & 0x7fffffff) % 100 < chance
+	return part_chance(place,settings)==100
 
 ## Validate the *entire* final result set, not only our own placement:
 ## all entries terminal, each finisher once and in chronological order.

@@ -37,13 +37,10 @@ static func authored(state:Dictionary,world:String,e:Dictionary,rule:Dictionary,
 	if step<e.series_length:return "%s   %d/%d   Find stage %d in Championships"%[e.series_name,step,e.series_length,step+1]
 	return champion(state,key,e.series_name,rule)
 
-static func champion(state:Dictionary,key:String,title:String,rule:Dictionary)->String:
+static func champion(state:Dictionary,key:String,title:String,_rule:Dictionary)->String:
 	state.titles+=1
 	state.wins[key]=int(state.wins.get(key,0))+1
-	if rule.hi>0:
-		rule.lo=rule.hi
-		rule.chance=100
-	return title+"   CHAMPION"+("   /   Maximum part quantity" if rule.hi>0 else "")
+	return title+"   CHAMPION"
 
 static func next_step(state:Dictionary,title:String)->String:
 	var steps:Array=TEMPLATES[title].steps

@@ -78,7 +78,7 @@ func run()->void:
 	check("reject_invalid_metadata_before_scaling",MP.payouts("street",1,{"difficulty":"elite","required_player_level":999999}).is_empty() and MP.payouts("street",1,{"difficulty":"bogus"}).is_empty() and MP.payouts("street",1,{"difficulty":"pro","race_heat":3.5}).is_empty())
 	var custom_payout:={"difficulty":"elite","multiplayer_reward_custom":true,"multiplayer_reward_cash":250000000,"multiplayer_reward_player_xp":600000,"multiplayer_reward_car_xp":900000,"multiplayer_reward_part_chance":25}
 	var custom_result:=MP.payouts("circuit",1,custom_payout)
-	check("explicit_author_online_prize_exact_custom_override",custom_result.cash==250000000 and custom_result.player_xp==600000 and custom_result.car_xp==900000 and MP.part_chance(1,custom_payout)==25)
+	check("explicit_author_online_prize_exact_custom_override",custom_result.cash==250000000 and custom_result.player_xp==600000 and custom_result.car_xp==900000 and MP.part_chance(1,custom_payout)==100)
 	var wallet:=Wallet.new(false)
 	var manifest:Dictionary=JSON.parse_string(FileAccess.get_file_as_string("res://worlds/haven-reach.json"))
 	var doc:Dictionary=JSON.parse_string(FileAccess.get_file_as_string(str(manifest.source)))
@@ -98,5 +98,67 @@ func run()->void:
 			first.car_xp==int(paid.reward_car_xp)+int(paid.get("first_win_reward_car_xp",0)) and repeat.car_xp==int(paid.reward_car_xp) and
 			first.player_xp==int(paid.reward_player_xp)+int(paid.get("first_win_reward_player_xp",0)) and repeat.player_xp==int(paid.reward_player_xp))
 	else:check("actual_authored_race_available",false)
+	# Equal per-roll rarity weights, guarantee independent of pity/quantity,
+	# and no forced beginner Common substitution.
+	var unchanged:=[
+		[650,250,80,18,2],[450,350,150,45,5],[280,340,260,100,20],[180,220,380,170,50],[100,200,330,270,100]]
+	check("exact_prior_rarity_weights",Loot.WEIGHTS==unchanged)
+	var one_each:=true
+	var distributions:=true
+	for quality in 5:
+		var counts:=[0,0,0,0,0]
+		var sample_rule:Dictionary={"quality":quality,"chance":100,"lo":1,"hi":1}
+		for i in 20000:
+			var result:=Loot.draw(sample_rule,"guaranteed-odds-%d-%d"%[quality,i],i%4,.75)
+			one_each=one_each and result.size()==1
+			if result.size()==1:counts[result[0]]+=1
+		for tier in 5:
+			var probability:=float(unchanged[quality][tier])*.001
+			distributions=distributions and absf(float(counts[tier])-20000.0*probability)<=maxf(5.0,5.0*sqrt(20000.0*probability*(1.0-probability)))
+		print("RARITY SAMPLE ",quality," ",counts)
+	check("100000_seeded_exact_single_draws_and_existing_rarity_weights",one_each and distributions)
+	var unique:=Wallet.new(false)
+	var rule:=Loot.settings({},"drag",true)
+	var first_token:=""
+	for i in 1000:
+		var candidate:="first-noncommon-%d"%i
+		if Loot.draw(rule,candidate,0)[0]>0:first_token=candidate;break
+	var first_part:=unique.record_completed_race(first_token,15.0)
+	check("first_earned_part_not_forced_common",first_part.result=="completed" and first_part.parts.size()==1 and first_part.part.rarity==Parts.RARITIES[Loot.draw(rule,first_token,0)[0]])
+	for i in 60:
+		var replay_test:=unique.record_completed_race("single-replay-%d"%i,15.0)
+		check("solo_exact_one_%d"%i,replay_test.result=="completed" and replay_test.parts.size()==1)
+	check("old_solo_receipt_cannot_replay_after_50_later_runs",unique.record_completed_race(first_token,15.0).result=="invalid_or_duplicate" and unique.upgrade_inventory.size()==61)
+	var cap:=Wallet.new(false)
+	cap._claimed_races.resize(Wallet.MAX_SOLO_CLAIMS)
+	cap._claimed_races.fill("past")
+	check("bounded_history_fails_closed_not_eviction",cap.record_completed_race("new-unclaimed-token",15.0).result=="claim_history_full" and cap.upgrade_inventory.is_empty())
+	var old_rule:=Loot.settings({"loot_min":4,"loot_max":4},"circuit",true)
+	var off_rule:=Loot.settings({"loot_min":0,"loot_max":0},"circuit",true)
+	check("legacy_quantity_normalized_and_explicit_off_preserved",old_rule.lo==1 and old_rule.hi==1 and old_rule.chance==100 and Loot.draw(off_rule,"disabled",3).is_empty())
+	var job_wallet:=Wallet.new(false)
+	job_wallet.underground_reputation=100000
+	for kind in ["courier","smuggling","getaway","robbery"]:
+		var reward:=job_wallet.record_driving_contract("guaranteed-job-"+kind,"qa::"+kind,kind)
+		check("job_exact_one_"+kind,reward.result=="completed" and reward.parts.size()==1)
+		check("job_no_replay_"+kind,job_wallet.record_driving_contract("guaranteed-job-"+kind,"qa::"+kind,kind).result!="completed")
+	var before_count:=job_wallet.upgrade_inventory.size()
+	check("zero_loot_robbery_suppressed",job_wallet.record_driving_contract("guaranteed-zero-robbery","qa::robbery","robbery",{},[],1,0.0).result!="completed" and job_wallet.upgrade_inventory.size()==before_count)
+	var coop:=job_wallet.record_coop_robbery("a".repeat(48),1,"convenience","standard",2,job_wallet.active_id,.5)
+	check("coop_robbery_exact_single_receipt_and_replay",coop.result=="completed" and coop.parts.size()==1 and job_wallet.record_coop_robbery("a".repeat(48),1,"convenience","standard",2,job_wallet.active_id,.5).result!="completed")
+	var authored_offer:=Rules.make_robbery_offer("convenience","marker-test-target","marker-test-drop")
+	job_wallet.player_xp=Progress.player_threshold(60)
+	var authored_coop:=job_wallet.record_coop_authored_robbery("c".repeat(48),1,"qa","marker-contact",authored_offer,2,job_wallet.active_id,.5)
+	check("authored_coop_robbery_exact_one_and_no_second_wrapper_grant",authored_coop.result=="completed" and authored_coop.parts.size()==1 and job_wallet.record_coop_robbery("c".repeat(48),1,"convenience","standard",2,job_wallet.active_id,.5).result!="completed")
+	var multiplayer:=Wallet.new(false)
+	for place in range(1,5):
+		var reward:=multiplayer.record_multiplayer_race("b".repeat(48),place,place,30000,"street",multiplayer.active_id)
+		check("online_eligible_finish_exactly_one_place_%d"%place,reward.result=="completed" and reward.parts.size()==1)
+	var cut:=multiplayer.record_multiplayer_race("b".repeat(48),5,4,35000,"street",multiplayer.active_id,{"competition":"elimination","cut_seconds":30},0,"qa",true)
+	check("elimination_cut_keeps_existing_cash_but_no_part",cut.result=="completed" and cut.parts.is_empty() and multiplayer.upgrade_inventory.size()==4)
+	var market:=Wallet.new(false)
+	market.underground_reputation=100000
+	market.balance=200000
+	check("market_purchase_then_conservative_unique_resale",market.purchase_black_market("bm-chassis-reinforced")=="purchased" and market.part_sale_price("up-1")==4500 and market.sell_parts(["up-1"])=="sold" and market.balance==186500 and market.upgrade_inventory.is_empty())
 	print("PROGRESSION ECONOMY: %s"%["PASS" if failures.is_empty() else "FAIL"])
 	quit(0 if failures.is_empty() else 1)

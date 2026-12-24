@@ -2,23 +2,25 @@
 
 ## Racing and collecting
 
-The five bands reuse four authored difficulties. A minimum level of 6, 18, 35 or 60 sets a floor of Intermediate, Advanced, Expert or Endgame. Heat, bank targets and multi-site robbery risk can raise the band. These are event properties. Driver level alone never promotes a delivery. Existing qualifying race wins keep the guaranteed copy. A first beginner drop on a new serial sequence is Common. The first four paid starter contracts can advance the active vehicle to Common eligibility.
+The five bands reuse four authored difficulties. A minimum level of 6, 18, 35 or 60 sets a floor of Intermediate, Advanced, Expert or Endgame. Heat, bank targets and multi-site robbery risk can raise the band. These are event properties. Driver level alone never promotes a delivery. Every eligible completed race or paid job grants exactly one randomized part, unless an authored explicit loot-off policy applies. No part is granted for a failed or aborted job, DNF/elimination cut, or replay. The first beginner draw uses the same rarity table as all beginner draws. The first four paid starter contracts still advance the active vehicle toward Common eligibility.
 
-| Band | Base chance | Parts | Rare or higher per draw |
+| Band | Chance | Parts | Rare or higher per draw |
 |---|---:|---:|---:|
-| Beginner | 60% | 0–1 | 10% |
-| Intermediate | 80% | 0–2 | 20% |
-| Advanced | 100% | 1–2 | 35% |
-| Expert | 100% | 1–3 | 55% |
-| Endgame | 100% | 2–4 | 70% |
+| Beginner | 100% | 1 | 10% |
+| Intermediate | 100% | 1 | 20% |
+| Advanced | 100% | 1 | 38% |
+| Expert | 100% | 1 | 60% |
+| Endgame | 100% | 1 | 70% |
 
-After three eligible beginner or intermediate misses the next enabled draw pays. Failures, zero payouts on jobs, and disabled parts do not progress the counter. First victory, sustained multi-lap events, place and robbery risk can affect additional draws. Higher bands sometimes keep the stronger of two ordinary seeds. The template and seed remain the complete stat recipe. Item level records acquisition context. Rarity still controls installation.
+Rarity weights, quality shifts, source focus, and stronger-of-two ordinary seed selection remain unchanged. No pity or extra quantity bonus remains; championships still advance and award their titles. Old saved item rolls and the old bounded pity field remain readable. An eligible receipt and its single stored item commit together or roll back; the inventory, reserve, and paged inbox remain lossless.
 
-Use U to compare parts and manage spares. The last ten serials form the recent filter. A full inventory of 2,500 holds the next 256 copies separately and fills emptied slots on sale. The reward panel warns near capacity and counts any copies that could not fit either store. Make room before further events. Only newly minted activity copies use the new $125 / $250 / $500 / $950 / $1,800 duplicate sale schedule. Existing items keep their original valuation and rolls. Older clients do not understand the new optional save fields. Back up before downgrading.
+Use U to compare parts and sell any owned, unequipped, unlocked and non-favorited UID, even the last copy of a template. Confirm individual or batch sales. Equipped items must be unequipped through the existing safe vehicle configuration path first. Black-market parts remain purchase-only acquisition; resale returns at most 25% of the canonical original purchase price. A full inventory of 2,500 fills its 256-capacity reserve when space opens and uses the existing paged overflow inbox. Regular part valuation and rolls remain unchanged.
 
 ## Editing
 
-In the native race career page or contact job form choose automatic parts, parts off or a quantity range of zero to four. Quality shifts the rarity table one band. Race recommendations can be enforced against a stock or installed road grade. The eligible model list still applies separately. The event preview shows base odds before protection and bonuses. A custom multiplayer first-place chance overrides default win protection and scales by finish position. Use matching [protocol 20](FRIENDS_MULTIPLAYER.md) clients. Contract markers, traffic spawns, checkpoint geometry and the published map have no new requirements.
+The native race career page and contact job form expose guaranteed one part or parts off. Legacy positive loot ranges/chances load compatibly and mean one guaranteed part; explicit zero remains off. Quality can shift the rarity table one band, and stock/tuned grade requirements remain. Online custom prize cash/XP and map eligibility are unchanged. Protocol 27 requires matching builds for shared payout semantics. Neither active published map has an explicit part-off override.
+
+Solo receipt history retains up to 16,384 unique run IDs rather than evicting the oldest at 50. It fails closed at saturation; previously forgotten IDs cannot be reconstructed from an older save. Existing career saves remain compatible.
 
 ## Driving and verification
 

@@ -102,11 +102,11 @@ func _initialize()->void:
 	w.next_part_uid=2757
 	var race:={"loot_min":4,"loot_max":4,"loot_focus":"drift"}
 	var session:="c".repeat(48)
-	for i in 9:
+	for i in 36:
 		var receipt:=w.record_multiplayer_race(session,i+1,1,35000,"circuit",w.active_id,race)
-		check(receipt.get("parts",[]).size()==4,"full inventory finish %d"%(i+1))
+		check(receipt.get("parts",[]).size()==1,"full inventory finish %d"%(i+1))
 	w=Wallet.new()
-	check(w.tour.titles==3 and w.tour.victories==9 and w.tour.parts==36,"three titles from nine finishes across reload")
+	check(w.tour.titles==12 and w.tour.victories==36 and w.tour.parts==36,"twelve titles from 36 single rewards across reload")
 	check(w.inbox.count==36 and w.inbox.pages.size()==2,"bounded pages across reload")
 	if w.inbox.pages.size()!=2:
 		quit(1)
@@ -125,7 +125,7 @@ func _initialize()->void:
 	check(not stale.save(),"stale writer cannot restore claimed copies")
 	w=Wallet.new()
 	check(w.inbox.count==34 and w.reserve[-1]==rows[1] and w.reserve[-2]==rows[0],"exact rolls and serials in reserve")
-	check(w.record_multiplayer_race(session,9,1,35000,"circuit",w.active_id,race).result=="already_claimed","reconnect rejects replay")
+	check(w.record_multiplayer_race(session,36,1,35000,"circuit",w.active_id,race).result=="already_claimed","reconnect rejects replay")
 	check(w.install_part(w.active_id,"up-1")=="installed" and w.save_build("Street")=="saved","save owned preset")
 	check(w.unequip_part(w.active_id,"engine")=="removed","return to stock")
 	w=Wallet.new()
@@ -137,14 +137,14 @@ func _initialize()->void:
 	var stage:={"series_name":"Night Shift","series_step":1,"series_length":2}
 	var final:=stage.merged({"series_step":2,"loot_min":0,"loot_max":3},true)
 	check(not Loot.valid({"series_name":"broken"}) and not Loot.valid(stage.merged({"series_step":3},true)),"reject malformed series")
-	check(w.record_multiplayer_race(session,10,1,35000,"circuit",w.active_id,final,0,"qa").result=="completed" and w.tour.titles==3,"no out-of-order final")
+	check(w.record_multiplayer_race(session,37,1,35000,"circuit",w.active_id,final,0,"qa").result=="completed" and w.tour.titles==12,"no out-of-order final")
 	check(w.record_driving_contract("dispatch-00012","qa::contact_one","courier",stage).result=="completed","first stage through paid job")
 	w=Wallet.new()
-	check(w.record_multiplayer_race(session,11,1,35000,"circuit",w.active_id,final,0,"other").result=="completed" and w.tour.titles==3,"separate series by world")
-	var win:=w.record_multiplayer_race(session,12,1,35000,"circuit",w.active_id,final,0,"qa")
-	check(win.result=="completed" and win.parts.size()==3 and w.tour.titles==4,"online final resumes local job and awards maximum")
+	check(w.record_multiplayer_race(session,38,1,35000,"circuit",w.active_id,final,0,"other").result=="completed" and w.tour.titles==12,"separate series by world")
+	var win:=w.record_multiplayer_race(session,39,1,35000,"circuit",w.active_id,final,0,"qa")
+	check(win.result=="completed" and win.parts.size()==1 and w.tour.titles==13,"online final resumes local job and awards exactly one")
 	w=Wallet.new()
-	check(w.record_multiplayer_race(session,12,1,35000,"circuit",w.active_id,final,0,"qa").result=="already_claimed" and w.tour.titles==4,"no duplicate title after reload")
+	check(w.record_multiplayer_race(session,39,1,35000,"circuit",w.active_id,final,0,"qa").result=="already_claimed" and w.tour.titles==13,"no duplicate title after reload")
 	check(not Loot.valid({"loot_focus":"free"}) and Loot.valid(race),"validate focus")
 	for focus in ["balanced","drag","drift","rally","escape"]:
 		var hits:=0

@@ -3,13 +3,9 @@ extends RefCounted
 ## vehicle level and time spent waiting cannot promote an event.
 const Parts=preload("res://scripts/vehicle/upgrade_parts.gd")
 const NAMES:=["Beginner","Intermediate","Advanced","Expert","Endgame"]
-const CHANCE:=[60,80,100,100,100]
-const LOW:=[0,0,1,1,2]
-const HIGH:=[1,2,2,3,4]
 const WEIGHTS:=[[650,250,80,18,2],[450,350,150,45,5],[280,340,260,100,20],[180,220,380,170,50],[100,200,330,270,100]]
-const EXTRA_CHANCE:=[.0,.34,.55,.72,.66]
 const ROBBERY_TIER_ORDER:=["convenience","pawn","jewelry","warehouse","bank"]
-const MAX_MISSES:=3
+const MAX_MISSES:=3 # Retained solely to read legacy saves safely.
 const GRADES:=["E","D","C","B","A","S"]
 const LIMITS:={"loot_min":[0,4],"loot_max":[0,4],"loot_quality":[-1,1]}
 const MODES:=["none","stock","current"]
@@ -60,20 +56,13 @@ static func band(e:Dictionary,kind:String="")->int:
 	if rank==3 and heat>=4:return 4
 	return clampi(maxi(maxi(level,rank),risk),0,4)
 
-static func settings(e:Dictionary,kind:String="",guarantee:bool=false,place:int=1,custom_chance:int=-1)->Dictionary:
+## Historical maps retain their validated fields. Only an explicit zero
+## disables loot; every other eligible completion earns one canonical roll.
+static func settings(e:Dictionary,kind:String="",_guarantee:bool=false,place:int=1,custom_chance:int=-1)->Dictionary:
 	var rank:=band(e,kind)
-	var lo:=int(e.get("loot_min",LOW[rank]))
-	var hi:=int(e.get("loot_max",HIGH[rank]))
-	var chance:=int(CHANCE[rank])
-	if guarantee and hi>0:lo=maxi(1,lo)
-	if custom_chance>=0:
-		chance=custom_chance
-		if chance==0:hi=0
-		if chance<100:lo=0
-	elif place>1 and rank<2 and lo==0:chance=maxi(chance,90-10*place)
-	if lo>0:chance=100
-	if hi==0:chance=0
-	return {"focus":focus(e,kind),"rank":rank,"quality":clampi(rank+int(e.get("loot_quality",0)),0,4),"lo":lo,"hi":hi,"chance":chance,"place":place}
+	var enabled:=int(e.get("loot_max",1))>0 and custom_chance!=0
+	var count:=1 if enabled else 0
+	return {"focus":focus(e,kind),"rank":rank,"quality":clampi(rank+int(e.get("loot_quality",0)),0,4),"lo":count,"hi":count,"chance":100*count,"place":place}
 
 static func preview(e:Dictionary,kind:String="",guarantee:bool=false,custom_chance:int=-1)->String:
 	var rule:=settings(e,kind,guarantee,1,custom_chance)
@@ -81,24 +70,19 @@ static func preview(e:Dictionary,kind:String="",guarantee:bool=false,custom_chan
 	var rates:Array=WEIGHTS[rule.quality]
 	var grade:=str(e.get("recommended_grade",""))
 	var hint:="" if grade.is_empty() else " · "+str({"stock":"Stock ","current":"Tuned "}.get(e.get("class_rule","none"),"Suggested "))+grade
-	return "%s · %d%% · %d–%d parts · %.1f%% Rare+%s"%[NAMES[rule.rank],rule.chance,rule.lo,rule.hi,(rates[2]+rates[3]+rates[4])*.1,hint]+" · "+focus_text(rule.focus)
+	return "%s · 100%% · 1 part · %.1f%% Rare+%s"%[NAMES[rule.rank],(rates[2]+rates[3]+rates[4])*.1,hint]+" · "+focus_text(rule.focus)
 
-static func draw(rule:Dictionary,token:String,misses:int,bonus:float=0.0)->Array[int]:
+static func draw(rule:Dictionary,token:String,_misses:int,_bonus:float=0.0)->Array[int]:
 	var tiers:Array[int]=[]
-	if rule.chance==0:return tiers
-	if misses<MAX_MISSES and posmod((token+"|parts").sha256_text().left(12).hex_to_int(),100)>=int(rule.chance):return tiers
+	if int(rule.get("chance",0))<=0 or int(rule.get("hi",0))<=0:return tiers
 	var rng:=RandomNumberGenerator.new()
 	rng.seed=(token+"|activity-v1").sha256_text().left(15).hex_to_int()
-	var amount:=maxi(1,rule.lo)
-	var extra:=clampf(float(EXTRA_CHANCE[rule.rank])+bonus-.08*(int(rule.place)-1),.12,.83)
-	while amount<int(rule.hi) and rng.randf()<extra:amount+=1
-	for i in amount:
-		var roll:=rng.randi_range(1,1000)
-		for tier in 5:
-			roll-=int(WEIGHTS[rule.quality][tier])
-			if roll<=0:
-				tiers.append(tier)
-				break
+	var roll:=rng.randi_range(1,1000)
+	for tier in 5:
+		roll-=int(WEIGHTS[rule.quality][tier])
+		if roll<=0:
+			tiers.append(tier)
+			break
 	return tiers
 
 static func item(tier:int,rank:int,token:String,uid:String,family:String,preference:String="balanced")->Dictionary:

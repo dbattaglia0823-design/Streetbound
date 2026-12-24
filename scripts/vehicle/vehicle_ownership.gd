@@ -26,6 +26,7 @@ var active_id := STARTER_ID
 var player_xp := 0
 var car_xp: Dictionary = {}
 var best_quarter_mile := 0.0
+const MAX_SOLO_CLAIMS:=16384
 var _claimed_races: Array[String] = []
 var completed_events: Dictionary = {}
 var multiplayer_claims: Dictionary = {} # session nonce -> highest paid race ID.
@@ -202,16 +203,21 @@ func _init(enable_persistence: bool = true) -> void:
 						Progression.CAR_XP_STORAGE_CAP)
 		best_quarter_mile = maxf(0.0,float(file.get_value(
 			"progression","best_quarter_mile",0.0)))
-		for token in file.get_value("progression","claimed_races",[]):
-			if str(token).length() >= 5 and _claimed_races.size() < 50:
-				_claimed_races.append(str(token))
+		var loaded_claims:Variant=file.get_value("progression","claimed_races",[])
+		var seen_claims:Dictionary={}
+		if loaded_claims is Array:
+			for token in loaded_claims:
+				if _claimed_races.size()>=MAX_SOLO_CLAIMS:break
+				if token is String and token.length()>=5 and token.length()<=150 and not seen_claims.has(token):
+					seen_claims[token]=true
+					_claimed_races.append(token)
 		var history: Variant=file.get_value("progression","completed_events",{})
 		if history is Dictionary:
 			for id in history:
 				if str(id).length()<=160 and int(history[id])>0:
 					completed_events[str(id)]=clampi(int(history[id]),1,100000)
 		# A durable per-session high-water mark prevents replay even after
-		# relaunch; solo's bounded _claimed_races history is not sufficient.
+		# relaunch, without retaining every historical multiplayer result token.
 		var online_claims: Variant = file.get_value("progression","multiplayer_claims",{})
 		if online_claims is Dictionary:
 			for token in online_claims:
@@ -572,22 +578,18 @@ func set_part_locked(uid: String, locked: bool) -> String:
 	return "locked" if locked else "unlocked"
 
 
-## Sell only an unequipped spare of a template, never a player's last
-## copy or a part installed on another car. Price is canonical by rarity.
-func duplicate_sale_price(uid: String) -> int:
-	var item := get_upgrade_item(uid)
-	if item.is_empty() or bool(item.get("locked",false)) or bool(item.get("favorite",false)) or not equipped_by(uid).is_empty():
-		return 0
-	var part := Parts.get_part(str(item.template))
-	if part.is_empty() or Parts.is_black_market(part):
-		return 0
-	var copies := 0
-	for other in upgrade_inventory:
-		if str(other.template)==str(item.template):
-			copies+=1
-	if copies<2:
-		return 0
+## Every unlocked, non-favorited, unequipped canonical owned UID has
+## an explicit resale quote, including the last copy of its template.
+func part_sale_price(uid:String)->int:
+	var item:=get_upgrade_item(uid)
+	if item.is_empty() or bool(item.get("locked",false)) or bool(item.get("favorite",false)) or not equipped_by(uid).is_empty():return 0
+	var part:=Parts.get_part(str(item.template))
+	if part.is_empty():return 0
 	return Parts.value(Parts.resolve_item(item))
+
+# Legacy call names remain compatible with old tools.
+func duplicate_sale_price(uid:String)->int:
+	return part_sale_price(uid)
 
 
 func toggle_favorite(uid:String) -> bool:
@@ -603,8 +605,8 @@ func toggle_favorite(uid:String) -> bool:
 	changed.emit()
 	return true
 
-# Validate the entire batch against one snapshot. Two individually eligible
-# copies must never bypass the last-copy rule when selected together.
+# Validate the entire batch against one snapshot. No duplicate, unknown,
+# protected or installed UID can be sold.
 func sale_quote(ids:Array) -> int:
 	if ids.is_empty() or ids.size()>upgrade_inventory.size():return 0
 	var target:Dictionary={}
@@ -614,24 +616,17 @@ func sale_quote(ids:Array) -> int:
 	var equipped:Dictionary={}
 	for slots in upgrade_loadouts.values():
 		for uid in slots.values():equipped[uid]=true
-	var keep:Dictionary={}
-	var sold:Dictionary={}
 	var amount:=0
 	for item in upgrade_inventory:
-		if not target.has(item.uid):
-			keep[item.template]=true
-			continue
+		if not target.has(item.uid):continue
 		if item.get("locked",false) or item.get("favorite",false) or equipped.has(item.uid):return 0
 		var price:=Parts.value(Parts.resolve_item(item))
 		if price<=0:return 0
 		amount+=price
-		sold[item.template]=true
 		target.erase(item.uid)
-	for key in sold:
-		if not keep.has(key):return 0
 	return amount if target.is_empty() else 0
 
-func sell_spares(ids:Array) -> String:
+func sell_parts(ids:Array) -> String:
 	var price:=sale_quote(ids)
 	if price<=0:return "not_sellable"
 	if balance>MAX_FUNDS-price:return "balance_overflow"
@@ -654,8 +649,11 @@ func sell_spares(ids:Array) -> String:
 	changed.emit()
 	return "sold"
 
+func sell_spares(ids:Array)->String:
+	return sell_parts(ids)
+
 func sell_duplicate_part(uid:String) -> String:
-	return sell_spares([uid])
+	return sell_parts([uid])
 
 
 func can_install_part(car_id: String, uid: String) -> String:
@@ -842,8 +840,8 @@ func _bundle(token:String,rule:Dictionary,level:int,family:String,source:String,
 	if rule.chance==0:return batch
 	var tiers:=Loot.draw(rule,token,old,bonus)
 	for i in tiers.size():
-		# The first beginner copy is always usable at the first car unlock.
-		var tier:=0 if rule.rank==0 and next_part_uid==1 else int(tiers[i])
+		# The same existing rarity table applies to the very first award.
+		var tier:=int(tiers[i])
 		var raw:=Loot.item(tier,rule.quality,token+"/"+str(i),"up-%d"%next_part_uid,family,rule.get("focus","balanced"))
 		if raw.is_empty():continue
 		next_part_uid+=1
@@ -855,12 +853,11 @@ func _bundle(token:String,rule:Dictionary,level:int,family:String,source:String,
 		batch.items.append(Parts.resolve_item(raw))
 	batch.excess=overflow.size()
 	inbox.persistent=persist_enabled and not developer_mode
-	batch.stored=inbox.enqueue(overflow)
+	batch.stored=not batch.items.is_empty() and inbox.enqueue(overflow)
 	if not batch.items.is_empty():
 		batch.first=batch.items[0]
 		workshop.misses=0
-	elif rule.rank<2 and rule.chance>0:
-		workshop.misses=mini(Loot.MAX_MISSES,old+1)
+
 	return batch
 
 func _undo_draw(batch:Dictionary)->void:
@@ -1061,10 +1058,11 @@ func underground_access(key: String) -> bool:
 func record_completed_race(race_id: String, elapsed_seconds: float) -> Dictionary:
 	# The race coordinator calls this only after a timed, completed 1/4-mile
 	# run. Race tokens are saved to prevent double payout, even on restart.
-	if race_id.length() < 5 or _claimed_races.has(race_id) or \
+	if race_id.length() < 5 or race_id.length()>150 or _claimed_races.has(race_id) or \
 		is_nan(elapsed_seconds) or is_inf(elapsed_seconds) or elapsed_seconds < 7.0 or \
 		elapsed_seconds > 180.0 or not owns(active_id):
 		return {"result":"invalid_or_duplicate"}
+	if _claimed_races.size()>=MAX_SOLO_CLAIMS:return {"result":"claim_history_full"}
 	var old_player_level := player_level()
 	var old_car_level := active_car_level()
 	var prior_player_xp := player_xp
@@ -1089,8 +1087,6 @@ func record_completed_race(race_id: String, elapsed_seconds: float) -> Dictionar
 	var batch:=_event_draw(race_id,Loot.settings({},"drag",true),active_car_level(),"","drag",0.0,"race",{},"quarter",roundi(elapsed_seconds*1000),active_id)
 	var earned_part:Dictionary=batch.first
 	_claimed_races.append(race_id)
-	if _claimed_races.size() > 50:
-		_claimed_races.pop_front()
 	if not batch.get("stored",true) or not _save_finish("races","quarter",roundi(elapsed_seconds*1000.0)):
 		_undo_draw(batch)
 		player_xp = prior_player_xp
@@ -1127,6 +1123,7 @@ func record_authored_race(run_id: String,elapsed_seconds: float,awards: Dictiona
 	if run_id.length()<8 or run_id.length()>150 or _claimed_races.has(run_id) or \
 			not is_finite(elapsed_seconds) or elapsed_seconds<0.1 or elapsed_seconds>7200.0 or not owns(active_id):
 		return {"result":"invalid_or_duplicate"}
+	if _claimed_races.size()>=MAX_SOLO_CLAIMS:return {"result":"claim_history_full"}
 	if not EventRules.valid_event(awards) or not Loot.valid(awards):
 		return {"result":"invalid_event"}
 	var placed:=place>1
@@ -1182,14 +1179,12 @@ func record_authored_race(run_id: String,elapsed_seconds: float,awards: Dictiona
 	player_xp=mini(Progression.PLAYER_XP_STORAGE_CAP,player_xp+driver_xp)
 	car_xp[active_id]=mini(Progression.CAR_XP_STORAGE_CAP,previous_car_xp+vehicle_xp)
 	_claimed_races.append(run_id)
-	if _claimed_races.size()>50:_claimed_races.pop_front()
 	if not placed:completed_events[event_key]=completed_event_count(event_key)+1
 	# First wins and subsequent completed runs use the same bounded inventory
 	# and atomic payout contract; use actual authored mode, not race title.
 	var family := "circuit" if str(awards.get("mode",""))=="circuit" else "sprint"
-	var bonus:=.12 if first_win else 0.0
-	if elapsed_seconds>=120.0 and int(awards.get("laps",1))>1:bonus+=.08
-	var batch:=_event_draw(run_id,Loot.settings(awards,family,not placed,place,OnlineRewards.part_chance(mini(place,4)) if placed else -1),active_car_level(),family,family,bonus,"race",awards,event_key,0 if placed else roundi(elapsed_seconds*1000),active_id,not placed,drift_points)
+	var bonus:=0.0 # Legacy quantity bonus no longer applies.
+	var batch:=_event_draw(run_id,Loot.settings(awards,family,not placed,place,0 if placed else -1),active_car_level(),family,family,bonus,"race",awards,event_key,0 if placed else roundi(elapsed_seconds*1000),active_id,not placed,drift_points)
 	var earned_part:Dictionary=batch.first
 	if not batch.get("stored",true) or not (save() if placed else _save_finish("races",event_key,roundi(elapsed_seconds*1000.0))):
 		_undo_draw(batch)
@@ -1264,7 +1259,7 @@ func record_multiplayer_race(session_id: String, race_id: int, place: int,
 	car_xp[car_id] = mini(Progression.CAR_XP_STORAGE_CAP,
 		prior_car_xp + int(payout.car_xp))
 	var key:="%s/%d/%s"%[session_id,race_id,car_id]
-	var chance:=OnlineRewards.part_chance(place,race_settings) if cut or race_settings.get("multiplayer_reward_custom",false) else -1
+	var chance:=0 if cut else OnlineRewards.part_chance(place,race_settings)
 	var rule:=Loot.settings(race_settings,kind,place==1,place,chance)
 	var batch:=_event_draw(key,rule,level_for_car(car_id),kind,kind,.08 if place==1 else 0.0,"race",race_settings,"online/"+world_key+"/"+str(race_settings.get("id",kind)),0 if cut else elapsed_ms,car_id,not cut,drift_points,world_key)
 	var part:Dictionary=batch.first
@@ -1392,8 +1387,7 @@ func record_driving_contract(run_id: String, event_key: String, kind: String, of
 			vehicle_xp=floor_xp-prior_car_xp
 	var rule:=Loot.settings(offer,kind)
 	if cash<=0:rule.chance=0
-	var bonus:=.10 if prior_completed==0 else 0.0
-	if kind=="robbery":bonus+=float({"quick":-.12,"maximum":.18}.get(DrivingContracts.robbery_risk(offer),0))-.3*(1.0-loot_fraction)
+	var bonus:=0.0 # Risk still affects mission cash/time and authored rarity band.
 	var batch:=_event_draw(run_id,rule,active_car_level(),"street" if kind=="getaway" else "",kind,bonus,"job",offer,event_key,0,active_id,cash>0)
 	var part:Dictionary=batch.first
 	if not batch.get("stored",true) or not _save_finish("jobs"):
