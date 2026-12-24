@@ -982,10 +982,198 @@ def container_drift_yard(a):
            cash=1200,xp=170,focus="drift",grade="E")
     a.doc["races"][-1].update(competition="drift",drift_from=0,drift_to=100,drift_goal=700)
 
+def city_infill(a):
+    """Fill the existing city street grid with walkable mixed-use frontage.
+
+    This is a final, independent, deterministic authoring pass. Existing
+    landmark footprints, home walks, parking, service forecourts, roads,
+    yards, parks, race starts, tunnels and all event IDs remain protected.
+    Only landscaping in a newly occupied commercial parcel is replaced.
+    """
+    props=a.doc["props"]
+    grid=defaultdict(list)
+    roads=defaultdict(list)
+    frontage_segments=[]
+    removed=set()
+    def center(p):return (p["x"],p["y"])
+    def radius(p):
+        return math.hypot(*p.get("assetSize",EDITOR_PROP_STYLES[p["type"]][1]))*.5*p.get("scale",1)
+    def add(p):
+        for cell in a.cells(center(p),radius(p)+2):grid[cell].append(p)
+    def rectangle_overlaps(pos,size,angle,other):
+        # Conservative art bounds, not just the fitted collision AABB.
+        # Oriented separating-axis test allows adjacent shopfronts to sit
+        # shoulder-to-shoulder with a 1.5m gap instead of diagonal circles.
+        def axes(rotation):
+            r=math.radians(rotation)
+            return ((math.cos(r),math.sin(r)),(-math.sin(r),math.cos(r)))
+        aa=axes(angle);bb=axes(other.get("rotation",0))
+        oo=other.get("assetSize",EDITOR_PROP_STYLES[other["type"]][1])
+        ss=other.get("scale",1)
+        off=(other["x"]-pos[0],other["y"]-pos[1])
+        dot=lambda a,b:a[0]*b[0]+a[1]*b[1]
+        for axis in aa+bb:
+            ra=sum((size[i]*.5+.75)*abs(dot(aa[i],axis)) for i in range(2))
+            rb=sum((oo[i]*ss*.5+.75)*abs(dot(bb[i],axis)) for i in range(2))
+            if abs(dot(off,axis))>=ra+rb:return False
+        return True
+    for p in props:add(p)
+    for i,(key,path) in enumerate(a.paths.items()):
+        r=a.doc["roads"][i];e=r.get("elevation",{})
+        if e and max(e["start_layer"],e["end_layer"])<0:continue
+        for s,t in zip(path,path[1:]):
+            if math.dist(s,t)<.01:continue
+            half=r["width"]*.575
+            edge=half+r["sidewalkWidth"]+1.6
+            mid=((s[0]+t[0])*.5,(s[1]+t[1])*.5)
+            for cell in a.cells(mid,math.dist(s,t)*.5+edge):roads[cell].append((s,t,edge))
+            if r["sidewalkWidth"]>0 and not e:frontage_segments.append((s,t,r))
+    protected_walks=[]
+    for p in props:
+        if p["type"]!="sidewalk":continue
+        points=[(p["x"]+x,p["y"]+y) for x,y in p["sidewalkPoints"]]
+        protected_walks.extend((s,t,p["sidewalkWidth"]*.5+.8) for s,t in zip(points,points[1:]))
+    vegetation={"oak","pine","bush","planter","garden"}
+    shops=["ConnectedBuilding1","ConnectedBuilding2","ConnectedBuilding3","ConnectedBuilding4",
+           "ConnectedBuilding5","CornerShop","Diner"]
+    offices=["Apartment","Apartment2","Hotel","Office1","Office2","Office3",
+             "Large Office","Skyscraper","Skyscraper2","Skyscraper3","Skyscraper4"]
+    # Local RNG, independent of all established authored scenery.
+    rng=random.Random(SEED+775)
+    serial=0
+    def near(pos,r):
+        return {p["id"]:p for c in a.cells(pos,r) for p in grid[c] if p["id"] not in removed}.values()
+    def attempt(p,front,normal,road,art,size,label):
+        nonlocal serial
+        r=math.hypot(*size)*.5
+        nx,ny=normal
+        half=road["width"]*.575
+        walk=road["sidewalkWidth"]
+        # Exact connection to both authored and published sidewalks.
+        start_offset=max(road["width"]*.5+walk*.5,min(road["width"]*.5+walk+.2,half-.2))
+        s=(front[0]+nx*start_offset,front[1]+ny*start_offset)
+        t=(p[0]-nx*size[1]*.5,p[1]-ny*size[1]*.5)
+        if math.dist(s,t)<1 or math.dist(s,t)>28:return False
+        if any(dist_segment(p,u,v)<r+edge for c in a.cells(p,r) for u,v,edge in roads[c]):return False
+        if any(math.dist(p,c)<r+reserve+3 or dist_segment(c,s,t)<reserve+1 for c,reserve in a.clear_spaces):return False
+        if any(dist_segment(p,u,v)<r+w+3 for u,v,w in a.access_lanes):return False
+        if any(dist_segment(p,u,v)<r+w for u,v,w in protected_walks):return False
+        angle=round((math.degrees(math.atan2(-ny,-nx))-90)%360,3)
+        obstructed=[]
+        for other in near(p,r+35):
+            if other["type"]=="sidewalk":continue
+            rr=radius(other)
+            overlap=(rectangle_overlaps(p,size,angle,other)
+                     if other["type"] in ("building","house","garage","warehouse")
+                     else math.dist(p,center(other))<r+rr+1.5)
+            if overlap or dist_segment(center(other),s,t)<rr+1:
+                if other["type"] not in vegetation:return False
+                obstructed.append(other)
+        # No service driveway is ever converted into a building parcel.
+        # Walks remain non-solid and may cross only pedestrian frontage.
+        for other in obstructed:removed.add(other["id"])
+        serial+=1
+        asset=a.art[art]
+        assert asset["path"].endswith(".png") and "/Skyline/" not in asset["path"] and "/Breakwater/" not in asset["path"]
+        ident=f"prop-city-infill-{serial:03d}"
+        b={"id":ident,"name":label+" "+art,"type":asset["type"],**xy(p),
+           "rotation":angle,"scale":1,
+           "assetId":asset["id"],"assetPath":asset["path"],"assetCollision":asset["collision"],"assetSize":list(size)}
+        props.append(b);add(b)
+        mid=((s[0]+t[0])*.5,(s[1]+t[1])*.5)
+        props.append({"id":"prop-city-walk-"+ident,"name":label+" pedestrian entry","type":"sidewalk",
+                      **xy(mid),"rotation":0,"scale":1,"assetSize":[round(abs(t[0]-s[0])+2,3),round(abs(t[1]-s[1])+2,3)],
+                      "sidewalkWidth":1.8,"sidewalkPoints":[[round(z[0]-mid[0],3),round(z[1]-mid[1],3)] for z in (s,t)]})
+        protected_walks.append((s,t,1.5))
+        return True
+    parks={(660,800),(820,650),(340,950),(980,950)}
+    # Redevelop the vacant perimeter bays of the already-zoned city blocks.
+    # More compact storefronts beside existing shopfronts; taller offices and
+    # apartments on Eastgate; parks and ordinary homes stay distinguishable.
+    blocks=[(x,y,x+160,y+150) for x in range(340,1140,160) for y in range(650,1250,150)
+            if (x,y) not in parks]
+    # Northern arrival avenue and two residential edges gain mixed-use
+    # neighborhood clusters, leaving the actual groves/track reserve intact.
+    blocks += [(610,430,660,600),(660,430,730,600),(1080,430,1140,605),
+               (1140,430,1210,605),(1140,650,1235,800),(1140,800,1235,950),
+               (1140,950,1235,1100)]
+    for x0,y0,x1,y1 in blocks:
+        mixed=(x0<660 and y0>=950) or (x0>=980 and y0>=950) or x0>=1140
+        tower=x0>=820 and y0<950 and x1<=1140
+        label="Eastgate infill" if tower else "Neighborhood mixed-use" if mixed else "Market infill"
+        # Candidate positions along block face, staggered at about one
+        # storefront width. More than one plausible site may fit each gap.
+        for axis in (0,1):
+            lo,hi=(x0,x1) if axis==0 else (y0,y1)
+            nlo,nhi=(y0,y1) if axis==0 else (x0,x1)
+            for edge,side in ((nlo,1),(nhi,-1)):
+                for v in range(lo+20,hi-18,7):
+                    q=(v,edge) if axis==0 else (edge,v)
+                    matching=[]
+                    for s,t,road in frontage_segments:
+                        d=dist_segment(q,s,t)
+                        if d<.15:matching.append(road)
+                    if not matching:continue
+                    road=matching[0]
+                    normal=(0,side) if axis==0 else (side,0)
+                    # Alternating narrow and deep footprints preserve a
+                    # coherent street wall without repeating one big block.
+                    choices=offices if tower else shops+offices[:2] if mixed else shops+offices[:4]
+                    art=rng.choice(choices)
+                    big=art in offices
+                    size=(rng.choice((15,17,19)),rng.choice((21,24,26))) if big else (rng.choice((10,12,14)),rng.choice((15,17,19)))
+                    radius_m=math.hypot(*size)*.5
+                    base=road["width"]*.575+road["sidewalkWidth"]+radius_m+2
+                    for extra in (0,4,8):
+                        setback=base+extra
+                        p=(q[0]+normal[0]*setback,q[1]+normal[1]*setback)
+                        if not x0+radius_m+2<=p[0]<=x1-radius_m-2 or not y0+radius_m+2<=p[1]<=y1-radius_m-2:continue
+                        if attempt(p,q,normal,road,art,size,label):break
+    # Behind the street-facing shops, the commercial blocks contain
+    # usable internal paved courtyards. Fill part of those vacant interiors
+    # with rear-facing apartments and small office wings instead of another
+    # empty lawn. Preserve the designated park and residential gardens.
+    courtyard_ids={r["id"]:r for r in a.doc["regions"] if r["id"].startswith("region-central-yard-")}
+    for x0,y0,x1,y1 in blocks:
+        yard=courtyard_ids.get(f"region-central-yard-{x0}-{y0}")
+        if not yard:continue
+        # Keep a continuous 8m central pedestrian spine; do not pave entire
+        # private residential blocks. Existing side-facing entries and the
+        # new front walks connect to the surrounding public sidewalks.
+        added=0
+        for py in (y0+51,y0+99,y0+38,y0+112):
+            for px in (x0+49,x0+80,x0+111,x0+30,x0+130):
+                art=rng.choice(offices[:7] if x0>=820 else shops+offices[:4])
+                size=(rng.choice((13,15,17)),rng.choice((18,20,22)))
+                r=math.hypot(*size)*.5
+                pos=(px,py)
+                if abs(py-(y0+75))<r+4:continue
+                if any(dist_segment(pos,u,v)<r+edge for c in a.cells(pos,r) for u,v,edge in roads[c]):continue
+                if any(math.dist(pos,c)<r+reserve+3 for c,reserve in a.clear_spaces):continue
+                if any(dist_segment(pos,u,v)<r+w+3 for u,v,w in a.access_lanes):continue
+                if any(dist_segment(pos,u,v)<r+w for u,v,w in protected_walks):continue
+                angle=0 if py<y0+75 else 180
+                overlaps=[o for o in near(pos,r) if o["type"]!="sidewalk" and
+                         (rectangle_overlaps(pos,size,angle,o) if o["type"] in ("building","house","garage","warehouse")
+                          else math.dist(pos,center(o))<r+radius(o)+1.5)]
+                if any(o["type"] not in vegetation for o in overlaps):continue
+                for o in overlaps:removed.add(o["id"])
+                serial+=1;added+=1
+                asset=a.art[art]
+                b={"id":f"prop-city-infill-{serial:03d}","name":"Market courtyard "+art,
+                   "type":asset["type"],**xy(pos),"rotation":0 if py<y0+75 else 180,"scale":1,
+                   "assetId":asset["id"],"assetPath":asset["path"],"assetCollision":asset["collision"],"assetSize":list(size)}
+                props.append(b);add(b)
+                if added>=5:break
+            if added>=5:break
+        if added:
+            yard.update(name="Mixed-use paved courtyard",biome="city")
+    a.doc["props"]=[p for p in props if p["id"] not in removed]
+
 def build():
     a=Author()
     road_layout(a);blackline_roads(a);terrain(a);races(a);blackline_races(a);landmarks(a);streetscape(a);blackline_scenery(a);relief(a)
-    frontage(a);container_drift_yard(a)
+    frontage(a);container_drift_yard(a);city_infill(a)
     # The native Map Builder maps source IDs to baked road indices. Keep
     # human-readable symbolic keys private to the generator and emit the
     # exact sequential road IDs expected by editor picking and topology.

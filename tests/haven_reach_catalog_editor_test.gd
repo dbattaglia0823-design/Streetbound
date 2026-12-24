@@ -38,6 +38,11 @@ func _run()->void:
 	check("catalog_open_selection",editor.map_switcher.open_catalog(editor,"haven-reach.world.json"))
 	check("candidate_copied_to_independent_custom_draft",editor.map_switcher.custom and str(editor.map_switcher.current_file)=="haven-reach.world.json" and str(editor.authoring.doc.name)=="Haven Reach")
 	if not editor.map_switcher.custom:quit(1);return
+	var infill_ids:Dictionary={}
+	for prop in editor.authoring.doc.props:
+		if str(prop.id).begins_with("prop-city-infill-"):
+			infill_ids[str(prop.id)]=true
+	check("all_dense_city_buildings_individually_editable",infill_ids.size()>=125,infill_ids.size())
 	var ids:Dictionary={}
 	var signatures:Dictionary={}
 	var valid:=true

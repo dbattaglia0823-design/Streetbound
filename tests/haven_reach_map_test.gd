@@ -48,6 +48,18 @@ func _run() -> void:
 	check("release_runtime_health",bool(world.archive_audit.get("compatible",false)),world.archive_audit.get("status",""))
 	var urban_traffic:Node=world.get_node_or_null("AmbientTraffic")
 	check("ambient_lane_graph",is_instance_valid(urban_traffic) and urban_traffic.network.edges.size()>80,urban_traffic.network.edges.size() if is_instance_valid(urban_traffic) else 0)
+	var new_buildings:=0
+	var new_walks:=0
+	var valid_infill:=true
+	for prop in world.data.props:
+		var prop_identity:=str(prop.get("authoring_id",""))
+		if prop_identity.begins_with("prop-city-infill-"):
+			new_buildings+=1
+			valid_infill=valid_infill and bool(prop.get("solid",false)) and str(prop.get("kind",""))=="building"
+		elif prop_identity.begins_with("prop-city-walk-"):
+			new_walks+=1
+			valid_infill=valid_infill and not bool(prop.get("solid",true))
+	check("published_dense_city_original_buildings_and_walks",valid_infill and new_buildings>=125 and new_walks>=100,[new_buildings,new_walks])
 	check("normal_gameplay_services",is_instance_valid(main.driving_contracts) and is_instance_valid(main.police_pursuit) and is_instance_valid(main.vehicle_damage_service))
 	check("all_authored_markers_valid",Markers.valid_links(world.data.editor_game_markers,world.data.editor_races,world.data.editor_dealerships),world.data.editor_game_markers.size())
 	check("all_authored_races_available",main.extra_races.size()==source.doc.races.size(),main.extra_races.size())
