@@ -88,3 +88,9 @@ A/B comparison. The toolkit verification lessons were committed as
 `df7385dd76a7cf71fb02fa482747a2b2f986e132`; knowledge/scaffold run
 `47525837175` passed. These run outcomes certify the implementation commit,
 not any later documentation-only commit's workflow state.
+
+### Authored race stationary-traffic regression
+
+The native `race_afk_overtake_test.gd` runs real Crown Harbor Grand Prix vehicle physics, the actual race gate evaluator and actual Eastern Figure-Eight bridge contact. The fixture stages before GO only. It does not modify the bundled map, saved games, grip, vehicle speed, or post-GO transforms. The default case requires one completed pass and advancement through gate 3 with an AFK physical player 25 m ahead. The `--blocked` case has a full-width row of stationary cars and requires a safe stop instead; `--crowded` exercises the original four-car packed grid with no collision, reverse latch or off-pavement maneuver. Very tight queues may still wait until there is a viable opening.
+
+The gameplay QA runner includes all three scenarios in isolated profiles. The test also compares 3,000 bounded route projections to the former exhaustive station search, including loop wrapping, backwards/recovery cases, and the mixed-grade figure-eight, requiring exact station and recovery result parity. Timings printed by the probe describe only that native CPU operation, not total game FPS.

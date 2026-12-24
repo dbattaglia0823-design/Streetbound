@@ -253,47 +253,65 @@ func _point_at(distance_px: float) -> Vector2:
 	return route[low].lerp(route[high], (d - stations[low]) / span)
 
 
+# Binary lower bound for the same original station eligibility window.
+func _station_lower_bound(distance_px: float) -> int:
+	var lo:=0
+	var hi:=stations.size()
+	while lo<hi:
+		var mid:=(lo+hi)/2
+		if stations[mid]<distance_px:lo=mid+1
+		else:hi=mid
+	return lo
+
+
+func _project_range(point: Vector2, first: int, last: int, reference: float,
+		total: float, local_only: bool, best: PackedFloat64Array) -> PackedFloat64Array:
+	for i in range(first,last+1):
+		var section:=route[i]-route[i-1]
+		var length_sq:=section.length_squared()
+		if length_sq<.01:continue
+		var fraction:=clampf((point-route[i-1]).dot(section)/length_sq,0.0,1.0)
+		var error:=point.distance_squared_to(route[i-1]+section*fraction)
+		if error>=best[0]:continue
+		var candidate:=lerpf(stations[i-1],stations[i],fraction)
+		if local_only:
+			var delta:=candidate-reference
+			if loop_route and total>0.0:delta=wrapf(delta,-total*.5,total*.5)
+			if delta < -PROJECTION_BACKTRACK_M*PPM or delta>PROJECTION_FORWARD_M*PPM:continue
+		best[0]=error
+		best[1]=candidate
+	return best
+
+
 func _nearest_station(point: Vector2) -> float:
-	var global_error := INF
-	var global_station := 0.0
-	var local_error := INF
-	var local_station := 0.0
-	var total := stations[stations.size() - 1]
-	var reference := fposmod(last_station_px, total) if loop_route and total > 0.0 else last_station_px
-	for i in range(1, route.size()):
-		var section := route[i] - route[i - 1]
-		var section_length_squared := section.length_squared()
-		if section_length_squared < 0.01:
-			continue
-		var fraction := clampf((point - route[i - 1]).dot(section) /
-			section_length_squared, 0.0, 1.0)
-		var projected := route[i - 1] + section * fraction
-		var error := point.distance_squared_to(projected)
-		var candidate := lerpf(stations[i - 1], stations[i], fraction)
-		if error < global_error:
-			global_error = error
-			global_station = candidate
-		if not _projection_initialized:
-			continue
-		var delta := candidate - reference
-		if loop_route and total > 0.0:
-			# The end/start junction of a lap is adjacent in progress even
-			# though the station values differ by the entire lap length.
-			delta = wrapf(delta, -total * 0.5, total * 0.5)
-		if delta >= -PROJECTION_BACKTRACK_M * PPM and \
-				delta <= PROJECTION_FORWARD_M * PPM and error < local_error:
-			local_error = error
-			local_station = candidate
-	_projection_reset = false
-	# A figure-eight/crossing can lie exactly on two disjoint stations.
-	# Prefer the section consistent with the car's previous progress, but
-	# use the global closest path when the vehicle is physically far away.
-	if local_error <= pow(PROJECTION_RECOVERY_M * PPM, 2.0):
-		return local_station
-	# A displaced car may need to rejoin a previous road section. Reset
-	# progress rather than pinning future projections to an unreachable leg.
-	_projection_reset = _projection_initialized
-	return global_station
+	var total:=stations[stations.size()-1]
+	var reference:=fposmod(last_station_px,total) if loop_route and total>0.0 else last_station_px
+	var local:=PackedFloat64Array([INF,0.0])
+	_projection_reset=false
+	if _projection_initialized:
+		# Most physics ticks need only the ~119m local station window, not
+		# every segment of a multi-kilometre circuit. At lap wrap preserve
+		# original ascending segment order and exact tie-break behaviour.
+		var low:=reference-PROJECTION_BACKTRACK_M*PPM
+		var high:=reference+PROJECTION_FORWARD_M*PPM
+		if loop_route and (total<=2.0*PROJECTION_FORWARD_M*PPM):
+			local=_project_range(point,1,route.size()-1,reference,total,true,local)
+		else:
+			var ranges:Array=[]
+			if loop_route and high>=total:ranges.append([0.0,high-total])
+			ranges.append([maxf(0.0,low),minf(total,high)])
+			if loop_route and low<0.0:ranges.append([total+low,total])
+			for interval in ranges:
+				var first:=maxi(1,_station_lower_bound(float(interval[0])))
+				# Include the segment straddling the upper endpoint.
+				var last:=mini(route.size()-1,_station_lower_bound(float(interval[1]))+1)
+				if first<=last:
+					local=_project_range(point,first,last,reference,total,true,local)
+		if local[0]<=pow(PROJECTION_RECOVERY_M*PPM,2.0):
+			return local[1]
+	# Exact global fallback after a displacement, teleport, or first launch.
+	_projection_reset=_projection_initialized
+	return _project_range(point,1,route.size()-1,reference,total,false,PackedFloat64Array([INF,0.0]))[1]
 
 
 func _corner_speed(station_px: float) -> float:
@@ -360,6 +378,12 @@ func _physics_process(dt: float) -> void:
 		traffic_speed_cap = float(plan.get("speed_cap_mps", INF))
 		traffic_mode = str(plan.get("mode", "clear"))
 		var intended_offset := float(plan.get("offset_m", 0.0))
+		if flexible_racing and traffic_mode=="passing" and speed<10.0:
+			# Slow manoeuvres require a shorter steering target than normal
+			# racing preview, otherwise the car cannot clear a stopped lead.
+			lookahead_m=clampf(4.0+speed*.7,4.0,11.0)
+			target_station=station_px+lookahead_m*PPM
+			target=_point_at(target_station)
 		if absf(intended_offset) > 0.05:
 			var before := _point_at(maxf(0.0, target_station - PPM * 2.0))
 			var after := _point_at(target_station + PPM * 2.0)
@@ -405,5 +429,10 @@ func _physics_process(dt: float) -> void:
 	desired_speed = minf(desired_speed*pace*(1.0-.16*recovery), traffic_speed_cap)
 	var throttle_request := (minf(1.0,throttle_limit+.06) if cut_pressure else throttle_limit) * clampf((desired_speed - speed) / 4.0, 0.0, 1.0)
 	var brake_request := clampf((speed - desired_speed) / 7.0, 0.0, 1.0)
+	# Prevent a queued racer from triggering the player's intentional
+	# brake-to-reverse latch. Do not reverse to find a gap in live traffic.
+	if traffic_speed_cap<.35 and speed<1.0:
+		car.command=Vector4(0.0,1.0,0.0,1.0) if not car.reversing else Vector4(1.0,0.0,0.0,1.0)
+		return
 	# Never override the car's position, velocity, RPM, power or physics stats.
 	car.command = Vector4(throttle_request, brake_request, steer, 0.0)

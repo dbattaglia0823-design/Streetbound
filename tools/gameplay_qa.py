@@ -31,6 +31,7 @@ CASES = [
     ("mixed_surface_ai_navigation_test", "MIXED SURFACE AI: PASS"),
     ("forced_induction_comparison_test", "FORCED INDUCTION COMPARISON: PASS"),
     ("racing_traffic_overtaking_test", "RACING TRAFFIC OVERTAKING: PASS"),
+    ("race_afk_overtake_test", "RACE AFK OVERTAKE: PASS"),
     ("ai_benchmark_metrics_test", "AI BENCHMARK METRICS: PASS"),
     ("ai_command_safety_test", "AI COMMAND SAFETY: PASS"),
     ("gameplay_economy_test", "GAMEPLAY ECONOMY: PASS"),
@@ -159,6 +160,11 @@ def main():
     if check("import", base+["--editor", "--import", "--quit"], timeout=600):
         for name, marker in CASES:
             check(name, base+["--script", f"res://tests/{name}.gd"], marker)
+        # Same actual Crown track with the remaining lanes occupied, and
+        # the unmodified packed start grid. These must queue safely, not
+        # force a passing claim.
+        for scenario in ("blocked", "crowded"):
+            check("race_afk_" + scenario, base + ["--script", "res://tests/race_afk_overtake_test.gd", "--", "--" + scenario], "RACE AFK OVERTAKE: PASS")
         economy = folder / "economy.json"
         if economy.exists():
             report["observations"]["economy"] = json.loads(economy.read_text(encoding="utf-8"))

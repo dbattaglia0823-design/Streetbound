@@ -4,6 +4,8 @@ extends RefCounted
 ## selects a paved waypoint corridor. Never writes position, velocity or grip.
 const PPM := 20.0
 const HALF_BODY_M := 1.2
+const GRADE_CLEARANCE_M := 2.0
+const Elevation=preload("res://scripts/world/road_elevation.gd")
 const EDGE_MARGIN_M := 0.30
 const PASS_OFFSETS := [-4.5, 4.5, -5.5, 5.5, -3.5, 3.5]
 const SCAN_INTERVAL := 0.12
@@ -50,6 +52,13 @@ func _course_direction(station_m: float) -> Vector2:
 	return (b - a).normalized()
 
 
+func _body_half_width() -> float:
+	var shape := car.get_node_or_null("CollisionShape2D") as CollisionShape2D
+	if shape != null and shape.shape is CapsuleShape2D:
+		return (shape.shape as CapsuleShape2D).radius * absf(shape.global_scale.x) / PPM
+	return HALF_BODY_M
+
+
 func _road_safe(station_m: float, offset_m: float) -> bool:
 	if not is_instance_valid(world):
 		return false
@@ -58,9 +67,20 @@ func _road_safe(station_m: float, offset_m: float) -> bool:
 		return false
 	var side := direction.orthogonal()
 	var center := _course_point(station_m) + side * offset_m
-	for spread in [-HALF_BODY_M - EDGE_MARGIN_M, 0.0,
-			HALF_BODY_M + EDGE_MARGIN_M]:
-		var sample: Dictionary = world.surface_at((center + side * spread) * PPM)
+	var half_width := _body_half_width() + EDGE_MARGIN_M
+	for spread in [-half_width, 0.0, half_width]:
+		var sample_point: Vector2 = (center + side * spread) * PPM
+		var sample: Dictionary
+		if absf(car.elevation_m)>0.15:
+			# XY ground asphalt may lie underneath a bridge or above a tunnel.
+			# Accept only connected pavement at the car's actual grade.
+			if not world.has_method("elevation_at"):
+				return false
+			sample = world.elevation_at(sample_point, car.road_contact_id(), car.elevation_m)
+			if sample.is_empty() or absf(float(sample.get("height_m",INF))-car.elevation_m)>.25:
+				return false
+		else:
+			sample = world.surface_at(sample_point)
 		if str(sample.get("name", "")) != "ASPHALT":
 			return false
 	return true
@@ -113,6 +133,15 @@ func _obstacle(position_m: Vector2, velocity_mps: Vector2,
 		"width_m":width_m}
 
 
+func _same_physical_grade(height_m: float, road_id: int) -> bool:
+	# Follow a vehicle on the same ramp even when its current height band is
+	# higher/lower than ours. Otherwise use actual overlapping collision
+	# bands, rather than XY projection onto the other deck of a crossing.
+	if road_id>=0 and road_id==car.road_contact_id():return true
+	return absf(height_m-car.elevation_m)<=GRADE_CLEARANCE_M or \
+		(Elevation.collision_bits(1,height_m)&Elevation.collision_bits(1,car.elevation_m))!=0
+
+
 func _traffic_obstacles(station_m: float, horizon_m: float) -> Array[Dictionary]:
 	var detected: Array[Dictionary] = []
 	if is_instance_valid(traffic):
@@ -120,6 +149,8 @@ func _traffic_obstacles(station_m: float, horizon_m: float) -> Array[Dictionary]
 		for agent in agents:
 			var node: Node2D = agent.get("node")
 			if not is_instance_valid(node) or node == car:
+				continue
+			if not _same_physical_grade(float(node.get("elevation_m") if "elevation_m" in node else 0.0),int(node.get("_grade_road") if "_grade_road" in node else -1)):
 				continue
 			var traffic_speed := 0.0 if bool(node.get("recovering")) \
 				else float(agent.get("speed", 0.0)) / PPM
@@ -137,10 +168,12 @@ func _traffic_obstacles(station_m: float, horizon_m: float) -> Array[Dictionary]
 			if node == car or not node is VehicleController2D:
 				continue
 			var competitor := node as VehicleController2D
+			if not _same_physical_grade(competitor.elevation_m,competitor.road_contact_id()):
+				continue
 			var shape := competitor.get_node_or_null("CollisionShape2D") as CollisionShape2D
 			var width := 2.1
 			if shape != null and shape.shape is CapsuleShape2D:
-				width = 2.0 * (shape.shape as CapsuleShape2D).radius / PPM
+				width = 2.0 * (shape.shape as CapsuleShape2D).radius * absf(shape.global_scale.x) / PPM
 			var result := _obstacle(competitor.global_position / PPM,
 				competitor.linear_velocity, width, competitor.get_instance_id(),
 				station_m, horizon_m)
@@ -150,11 +183,7 @@ func _traffic_obstacles(station_m: float, horizon_m: float) -> Array[Dictionary]
 
 
 func _separation(other: Dictionary) -> float:
-	var self_shape := car.get_node_or_null("CollisionShape2D") as CollisionShape2D
-	var width := 2.2
-	if self_shape != null and self_shape.shape is CapsuleShape2D:
-		width = 2.0 * (self_shape.shape as CapsuleShape2D).radius / PPM
-	return 0.5 * (width + float(other.width_m)) + 0.75
+	return _body_half_width() + .5*float(other.width_m) + .75
 
 
 func _lane_clear(candidate: float, obstacles: Array[Dictionary],
@@ -221,7 +250,10 @@ func _following_cap(lead: Dictionary, speed_mps: float) -> float:
 		maxf(car.effective_mass_kg(), 1.0))
 	var decel := minf(service, grip * 9.81) * 0.78
 	# Account for reaction/steering time and a real longitudinal safety gap.
-	var free := maxf(0.0, distance - 7.5 - speed_mps * 0.32)
+	# Leave manoeuvring room behind stationary cars instead of pulling
+	# right up to their bumper and then being unable to turn out.
+	var gap := 11.5 if flexible_course and lead_speed < 1.0 else 7.5
+	var free := maxf(0.0, distance - gap - speed_mps * 0.32)
 	return sqrt(lead_speed * lead_speed + 2.0 * decel * free)
 
 
@@ -324,24 +356,58 @@ func plan(dt: float, station_m: float, speed_mps: float) -> Dictionary:
 
 ## Authored races may use either side of the real paved route. Retain the
 ## conservative street-race planner above for its existing traffic contracts.
-func _race_corridor(station: float, from: float, to: float, speed: float) -> bool:
-	var shift:=clampf(12.0+speed*.95,12.0,55.0)
+func _static_clear(station: float, offset: float) -> bool:
+	var shape:=car.get_node_or_null("CollisionShape2D") as CollisionShape2D
+	if shape==null or shape.shape==null:return false
+	var tangent:=_course_direction(station)
+	var query:=PhysicsShapeQueryParameters2D.new()
+	query.shape=shape.shape
+	query.transform=Transform2D(tangent.angle()+PI*.5,(_course_point(station)+tangent.orthogonal()*offset)*PPM)*shape.transform
+	query.collision_mask=car.collision_mask
+	query.exclude=[car.get_rid()]
+	var hits:=car.get_world_2d().direct_space_state.intersect_shape(query,16)
+	for hit in hits:
+		if hit.collider is StaticBody2D:return false
+	return true
+
+
+func _race_shift_distance(speed: float) -> float:
+	# A near-stationary driver can turn at a much smaller radius than
+	# a fast racer. Keep a long transition at speed.
+	return clampf(5.5+speed*1.5,5.5,55.0)
+
+
+func _race_corridor(station: float, from: float, to: float, speed: float, check_solids: bool=false) -> bool:
+	var shift:=_race_shift_distance(speed)
 	var end: float=navigation.get("length_m")
 	for i in range(1,8):
 		var d:=shift*float(i)/6.0
 		if not bool(navigation.get("closed")) and station+d>=end:break
-		if not _road_safe(station+d,lerpf(from,to,smoothstep(0.0,shift,d))):return false
+		var chosen:=lerpf(from,to,smoothstep(0.0,shift,d))
+		if not _road_safe(station+d,chosen):return false
+		if check_solids and not _static_clear(station+d,chosen):return false
 	return true
 
 func _race_entry_clear(from: float,to: float,objects: Array[Dictionary],speed: float) -> bool:
-	var shift:=clampf(12.0+speed*.95,12.0,55.0)
+	var shift:=_race_shift_distance(speed)
 	for other in objects:
 		var ahead:=float(other.ahead_m)
 		if ahead < -10.0 or ahead>shift+9.0:continue
+		# A parked grid car behind us does not obstruct a forward lane
+		# change; the destination-lane rear TTC check still applies.
+		if ahead < -5.0 and float(other.get("speed_mps",0.0))<=speed+.25:continue
 		var t:=clampf(ahead/maxf(6.0,speed),0.0,3.0)
 		var predicted:=float(other.lateral_m)+float(other.get("lateral_speed_mps",0.0))*t
 		if absf(lerpf(from,to,smoothstep(0.0,shift,maxf(0.0,ahead)))-predicted)<_separation(other):return false
 	return true
+
+func _race_pass_cap(lead: Dictionary, offset: float, speed: float, normal_cap: float) -> float:
+	# A confirmed short low-speed corridor may initiate at the stopping
+	# gap. Move only slowly until the physical car has cleared the blocker.
+	if float(lead.speed_mps)<1.0 and absf(offset-float(lead.lateral_m))<_separation(lead) and float(lead.ahead_m)>6.9 and speed<5.0:
+		return minf(2.2,maxf(normal_cap, 1.6))
+	return normal_cap
+
 
 func _flexible_plan(station: float,speed: float,horizon: float,objects: Array[Dictionary],offset: float) -> Dictionary:
 	var lead: Dictionary={}
@@ -351,33 +417,36 @@ func _flexible_plan(station: float,speed: float,horizon: float,objects: Array[Di
 		if lead.is_empty() or ahead<float(lead.ahead_m):lead=other
 	var cap:=INF if lead.is_empty() else _following_cap(lead,speed)
 	# Keep the physical grid corridor instead of merging toward the guide at GO.
-	if launch_hold and _race_corridor(station,offset,offset,speed):
+	if launch_hold and (lead.is_empty() or float(lead.ahead_m)>maxf(38.0,speed*3.0)) and _race_corridor(station,offset,offset,speed):
 		_last_plan={"offset_m":offset,"speed_cap_mps":cap,"mode":"grid_launch"}
 		return _last_plan
 	if _pass_id>=0:
 		var tracked: Dictionary={}
 		for other in objects:
 			if int(other.id)==_pass_id:tracked=other;break
-		if not tracked.is_empty() and float(tracked.ahead_m)>=-12.0 and _race_corridor(station,offset,_chosen_offset,speed) and _lane_clear(_chosen_offset,objects,speed,minf(horizon,75.0)):
-			_last_plan={"offset_m":_chosen_offset,"speed_cap_mps":cap,"mode":"passing"}
+		if not tracked.is_empty() and float(tracked.ahead_m)>=-12.0 and _race_corridor(station,offset,_chosen_offset,speed,true) and _lane_clear(_chosen_offset,objects,speed,minf(horizon,75.0)) and _race_entry_clear(offset,_chosen_offset,objects,speed):
+			_last_plan={"offset_m":_chosen_offset,"speed_cap_mps":_race_pass_cap(tracked,offset,speed,cap) if lead.is_empty() or int(lead.id)==int(tracked.id) else cap,"mode":"passing"}
 			return _last_plan
 		if not tracked.is_empty() and float(tracked.ahead_m)<-12.0:passed_count+=1
 		_pass_id=-1
 	# A relative lane shift works even on narrow tracks or a biased racing line.
-	if not lead.is_empty() and float(lead.ahead_m)>8.0 and float(lead.ahead_m)<maxf(28.0,speed*4.0) and speed>=float(lead.speed_mps)-1.0:
+	if not lead.is_empty() and float(lead.ahead_m)>6.9 and float(lead.ahead_m)<maxf(45.0,speed*4.5) and speed>=float(lead.speed_mps)-1.0:
 		var best:=INF
 		var chosen:=offset
 		for step in [3.0,3.5,4.0,5.0,6.0,8.0,10.0]:
 			for sign_value in [-1.0,1.0]:
 				var candidate: float=offset+float(step)*float(sign_value)
-				if absf(candidate-float(lead.lateral_m))<_separation(lead):continue
-				if not _race_corridor(station,offset,candidate,speed) or not _lane_clear(candidate,objects,speed,minf(horizon,85.0)) or not _race_entry_clear(offset,candidate,objects,speed):continue
+				if absf(candidate-float(lead.lateral_m))<_separation(lead)+.8:continue
 				var score:=absf(candidate-offset)+absf(candidate)*.08
-				if score<best:best=score;chosen=candidate
+				if score>=best:continue
+				# Reject occupied lanes before querying surface/collider samples.
+				if not _lane_clear(candidate,objects,speed,minf(horizon,85.0)) or not _race_entry_clear(offset,candidate,objects,speed):continue
+				if not _race_corridor(station,offset,candidate,speed,true):continue
+				best=score;chosen=candidate
 		if best<INF:
 			_pass_id=int(lead.id)
 			_chosen_offset=chosen
-			_last_plan={"offset_m":chosen,"speed_cap_mps":cap,"mode":"passing"}
+			_last_plan={"offset_m":chosen,"speed_cap_mps":_race_pass_cap(lead,offset,speed,cap),"mode":"passing"}
 			return _last_plan
 	# Hold the current lane if the guide is occupied; otherwise migrate gently.
 	var preferred:=offset
