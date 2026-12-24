@@ -42,12 +42,13 @@ const expand=(a,n)=>({minX:a.minX-n,minY:a.minY-n,maxX:a.maxX+n,maxY:a.maxY+n});
 const visible=(a,b)=>!b||a.maxX>=b.minX&&a.minX<=b.maxX&&a.maxY>=b.minY&&a.minY<=b.maxY;
 const decoCache=new WeakMap();
 const spriteCache=new Map();
+let spriteRevision=0;
 function getSprite(asset){
   if(!asset)return null;
   const cached=spriteCache.get(asset.id);
   if(cached&&cached.src===asset.src)return cached.image;
   const image=new Image();
-  image.onload=()=>document.dispatchEvent(new Event('gdt-world-asset-ready'));
+  image.onload=()=>{spriteRevision++;document.dispatchEvent(new Event('gdt-world-asset-ready'));};
   spriteCache.set(asset.id,{image,src:asset.src});
   image.src=asset.src;
   return image;
@@ -513,8 +514,8 @@ function authoredParking(prop,doc){
     stall_width:prop.stallWidth,stall_direction:prop.stallDirection,entrance_width:prop.entranceWidth};
   if(!doc)return layout;
   let cache=parkingCache.get(doc);
-  if(!cache){cache=new Map();parkingCache.set(doc,cache);}
-  if(cache.has(prop))return cache.get(prop);
+  if(!cache||cache.revision!==spriteRevision){cache={revision:spriteRevision,lots:new Map()};parkingCache.set(doc,cache);}
+  if(cache.lots.has(prop))return cache.lots.get(prop);
   const rotate=(x,y,a)=>[x*Math.cos(a)-y*Math.sin(a),x*Math.sin(a)+y*Math.cos(a)];
   const box=(x,y,w,h,a)=>[[-w/2,-h/2],[w/2,-h/2],[w/2,h/2],[-w/2,h/2]].map(([dx,dy])=>{
     const [rx,ry]=rotate(dx,dy,a);return rotate(x+rx-prop.x,y+ry-prop.y,-angle);
@@ -529,9 +530,18 @@ function authoredParking(prop,doc){
     if(!base)continue;
     const w=base[0]*(p.scale??1)*(p.scaleX??1),h=base[1]*(p.scale??1)*(p.scaleY??1);
     if(Math.hypot(p.x-prop.x,p.y-prop.y)>radius+Math.hypot(w,h)/2)continue;
-    layout.stall_blockers.push(box(p.x,p.y,w+.3,h+.3,(p.rotation??0)*Math.PI/180));
+    const angle=(p.rotation??0)*Math.PI/180;
+    const building=['house','building','warehouse','garage','gas_station'].includes(p.type);
+    // Resolve the same visible opaque roof used by the selection outline.
+    // Coarse authored hull until the art is loaded; onload invalidates only
+    // the derived render cache, never the saved map.
+    const bounds=building&&artwork&&!artwork.quarterTurns?projectVisibleImageBounds(artwork):null;
+    if(bounds){
+      const [dx,dy]=rotate((bounds.x+bounds.width/2-.5)*w,(bounds.y+bounds.height/2-.5)*h,angle);
+      layout.stall_blockers.push(box(p.x+dx,p.y+dy,w*bounds.width+.3,h*bounds.height+.3,angle));
+    }else layout.stall_blockers.push(box(p.x,p.y,w+.3,h+.3,angle));
   }
-  cache.set(prop,layout);return layout;
+  cache.lots.set(prop,layout);return layout;
 }
 export function drawProp(ctx,prop,assets=[],gameArt=false,doc=null){
   if(prop.type==='parking'){
