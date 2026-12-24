@@ -100,7 +100,7 @@ func _refresh_reflections(focus: Vector2) -> void:
 	candidates.append_array(get_tree().get_nodes_in_group("traffic_vehicle"))
 	candidates.push_front(focus_vehicle)
 	for item in candidates:
-		if not item is Node2D or not is_instance_valid(item) or seen.has(item.get_instance_id()):continue
+		if not is_instance_valid(item) or not item is Node2D or item.is_queued_for_deletion() or seen.has(item.get_instance_id()):continue
 		seen[item.get_instance_id()]=true
 		# Some group members are visual proxies without road-layer metadata.
 		var road_layer: Variant=item.get("road_layer")
@@ -228,9 +228,19 @@ func _draw() -> void:
 			if i%4<2:uv=Vector2(uv.y,uv.x)
 			var start:=uv*view.size
 			draw_line(to_ground*start,to_ground*(start-travel*(45+85*_speed_glints)),Color(.77,.89,1,.14*sin(t*PI)*_speed_glints),1.3,true)
-	for item in reflection_cars:
-		var car: Node2D=item.car
-		if not is_instance_valid(car) or not car.is_visible_in_tree():continue
+	# Race/traffic teardown may free a cached rival between the 160ms
+	# reflection snapshots. Check the raw Variant before a typed Node2D
+	# assignment; a freed Object cannot be converted to a native node.
+	var reflection_index:=0
+	while reflection_index<reflection_cars.size():
+		var item: Dictionary=reflection_cars[reflection_index]
+		var cached: Variant=item.get("car")
+		if not is_instance_valid(cached) or not cached is Node2D or cached.is_queued_for_deletion():
+			reflection_cars.remove_at(reflection_index)
+			continue
+		reflection_index+=1
+		var car: Node2D=cached
+		if not car.is_visible_in_tree():continue
 		var opacity:=reflection_opacity(wetness,str(item.surface))*_light_strength
 		var art:=car.get_node_or_null("Art") as Node2D
 		var anchor:=art if is_instance_valid(art) else car

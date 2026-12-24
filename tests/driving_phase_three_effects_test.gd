@@ -112,6 +112,25 @@ func run() -> void:
 	check("rain_density_scales_with_intensity_and_graphics_setting",WetVisuals.drop_limit(1.0,1.0)==WetVisuals.MAX_DROPS and WetVisuals.drop_limit(.5,.5)==ceili(WetVisuals.MAX_DROPS*.25) and WetVisuals.drop_limit(0.0,1.0)==0)
 	for i in 30:layer._process(.05)
 	check("rain_particles_have_bounded_depth_and_motion",layer.drops.size()>0 and layer.drops.size()<=WetVisuals.MAX_DROPS and layer.drops.all(func(drop: Dictionary)->bool:return float(drop.depth)>=0.0 and float(drop.depth)<=1.0 and Vector2(drop.velocity).length()>0.0))
+	# Real rival is captured by the same drafting group used by a race,
+	# then freed between cached snapshots, exactly as a race quit can do.
+	var rival := VehicleScene.instantiate() as VehicleController2D
+	rival.surface_provider=map
+	rival.external_input=true
+	root.add_child(rival)
+	rival.set_physics_process(false)
+	rival.add_to_group("drafting_vehicle")
+	rival.global_position=car.global_position+Vector2(80,0)
+	layer.set_process(false)
+	layer._refresh_reflections(car.global_position)
+	check("live_rival_is_in_actual_reflection_cache",layer.reflection_cars.any(func(item: Dictionary)->bool:return item.car==rival))
+	rival.free()
+	var draws: Array[int]=[0]
+	layer.draw.connect(func():draws[0]+=1)
+	layer.queue_redraw()
+	for frame in 3:await process_frame
+	check("freed_cached_rival_is_evicted_on_real_draw",draws[0]>0 and layer.reflection_cars.all(func(item: Dictionary)->bool:return is_instance_valid(item.car)))
+	check("live_focus_reflection_survives_rival_teardown",layer.reflection_cars.any(func(item: Dictionary)->bool:return item.car==car))
 	car.road_layer=-1
 	layer._process(.05)
 	check("tunnel_clears_rain_and_wet_road_overlay",layer.drops.is_empty() and layer.wetness==0.0 and layer.reflection_cars.is_empty())
