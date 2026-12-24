@@ -119,7 +119,7 @@ func set_status(phase: String, in_range: bool, message: String) -> void:
 	if phase == "idle" and not in_range:
 		dismissed = false
 	_phase = phase
-	_available = in_range or phase != "idle"
+	_available = phase != "results" and (in_range or phase != "idle")
 	if phase == "idle" and in_range and is_instance_valid(start_panel):
 		start_panel.call("update_eligibility")
 	if label != null:

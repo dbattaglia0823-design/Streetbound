@@ -24,6 +24,7 @@ const AmbientAudio = preload("res://scripts/audio/ambient_audio.gd")
 const NearbyVehicleAudio = preload("res://scripts/audio/nearby_vehicle_audio.gd")
 const PauseMenuScript = preload("res://scripts/ui/pause_menu.gd")
 const QuickUpgradesScript = preload("res://scripts/ui/quick_upgrades_overlay.gd")
+const RaceResultsScript=preload("res://scripts/ui/race_results_hud.gd")
 const LocalSplitScript = preload("res://scripts/ui/local_split_screen.gd")
 const OnlineWorldScript = preload("res://scripts/network/online_world.gd")
 const DynamicEventsScript=preload("res://scripts/world/dynamic_events.gd")
@@ -48,6 +49,7 @@ var extra_races: Array[Node2D]=[]
 var authored_map_markers: Node2D
 var progression_hud: CanvasLayer
 var quick_upgrades: CanvasLayer
+var race_results_hud: CanvasLayer
 var offscreen_vehicle_awareness: Control
 var local_split_screen
 var online_world: Node2D
@@ -290,6 +292,8 @@ func _ready() -> void:
 	add_child(selector)
 	pause_menu.garage_selector=selector
 	selector.restore_selection()
+	if not proving_ground:
+		race_results_hud=RaceResultsScript.new();add_child(race_results_hud)
 	if is_instance_valid(vehicle_ownership) and not map_test_drive:
 		vehicle_ownership.career_notice.connect(_career_notice)
 		vehicle_ownership.parts_received.connect(_show_loot)
@@ -303,6 +307,7 @@ func _ready() -> void:
 		quick_upgrades.economy = vehicle_ownership
 		quick_upgrades.vehicle = vehicle
 		add_child(quick_upgrades)
+		if is_instance_valid(race_results_hud):race_results_hud.art_provider=quick_upgrades
 		pause_menu.quick_upgrades = quick_upgrades
 		quick_upgrades.pause_menu=pause_menu
 		if is_instance_valid(pause_menu.dashboard):
@@ -599,6 +604,7 @@ var _loot_panel:PanelContainer
 var _loot_timer:Tween
 
 func _show_loot(items:Array,held:int,excess:int)->void:
+	if is_instance_valid(race_results_hud) and race_results_hud.capture_loot(items,held,excess):return
 	if not is_instance_valid(quick_upgrades):return
 	if is_instance_valid(_loot_timer):_loot_timer.kill()
 	if is_instance_valid(_loot_panel):_loot_panel.queue_free()
@@ -658,6 +664,7 @@ func _show_loot(items:Array,held:int,excess:int)->void:
 var _notice_tween:Tween
 
 func _career_notice(message:String) -> void:
+	if is_instance_valid(race_results_hud) and race_results_hud.capture_notice(message):return
 	if is_instance_valid(_notice_tween):_notice_tween.kill()
 	if is_instance_valid(_notice_layer):_notice_layer.queue_free()
 	_notice_layer=CanvasLayer.new()

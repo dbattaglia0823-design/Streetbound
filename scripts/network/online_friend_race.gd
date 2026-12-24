@@ -8,6 +8,7 @@ const Grid = preload("res://scripts/world/race_start_grid.gd")
 const Navigation = preload("res://scripts/world/race_navigation.gd")
 const Standings = preload("res://scripts/network/online_race_standings.gd")
 const Rewards = preload("res://scripts/network/online_race_rewards.gd")
+const ResultsHUD=preload("res://scripts/ui/race_results_hud.gd")
 const GuidanceScript = preload("res://scripts/world/race_guidance.gd")
 const PPM := 20.0
 const RACE_LENGTH_M := 402.336
@@ -79,6 +80,7 @@ var results: Array = []
 var standings: Dictionary = {} # Session points, distinct from persistent prizes.
 var _last_reward_race_id := 0
 var _last_reward_message := ""
+var _hud_participation_key:=""
 var countdown_deadline := 0
 var started_ms := 0
 var results_until_ms := 0
@@ -1305,6 +1307,7 @@ func _publish() -> void:
 	for id in session.world_ready_peers:
 		if _is_connected(int(id)):
 			_race_state.rpc_id(int(id), payload)
+	_report_result_state()
 	_refresh_ui()
 
 @rpc("authority", "reliable")
@@ -1355,6 +1358,7 @@ func _apply_race_state(payload: Dictionary) -> void:
 		# are recomputed on each driver's own installation, never trusted
 		# from network payout numbers.
 		_award_own_finish()
+	_report_result_state()
 	if next_state == "countdown":
 		if previous != "countdown" or old_race != race_id:
 			# Position only the local visual/client simulation; the host
@@ -1380,6 +1384,24 @@ func _apply_race_state(payload: Dictionary) -> void:
 
 ## Exactly one local, durable career prize for each host-verified finish.
 ## Results are replicated reliably and can be retried after a save failure.
+func _race_hud_key()->String:
+	return "mp:"+str(session.reward_session_id).sha256_text()+":"+str(race_id) if is_instance_valid(session) and session.active and race_id>0 and session.valid_secret(session.reward_session_id) else ""
+
+func _show_race_result(phase:String,outcome:String,place:int=0,receipt:Dictionary={},note:String="",metadata:Dictionary={})->void:
+	var hud:=ResultsHUD.find_for(self);var key:=_race_hud_key()
+	if is_instance_valid(hud) and not key.is_empty():hud.present(key,phase,_event_title(event_id),outcome,place,receipt,note,metadata)
+
+func _report_result_state()->void:
+	if session==null or not session.active:return
+	var me:=int(session.own_id())
+	if not entries.has(me):return # Spectators never receive result cards.
+	var key:=_race_hud_key()
+	if state in ["countdown","running"]:_hud_participation_key=key
+	if state=="aborted" and not key.is_empty() and _hud_participation_key==key:
+		_show_race_result("final","RACE CANCELLED",0,{},"NO REWARDS")
+	elif state=="running" and not dynamic_run_id.is_empty() and str(entries[me].get("status",""))=="finished" and str(entries.get(1,{}).get("status",""))=="finished" and entries.values().all(func(row:Variant):return row is Dictionary and str(row.get("status","")) in ["finished","dnf"]):
+		_show_race_result("pending","FINISH VERIFIED",0,{},"HOST MUST ESCAPE POLICE · NO REWARDS YET")
+
 func _award_own_finish() -> void:
 	if state != "results" or session == null or not session.active or \
 			not session.valid_secret(session.reward_session_id):
@@ -1392,17 +1414,32 @@ func _award_own_finish() -> void:
 	if finisher.is_empty() and _contest()=="elimination":
 		finisher=Rewards.confirmed_cut(entries,results,personal_id,int(active_reward_settings.get("cut_seconds",30)))
 	if finisher.is_empty():
-		return # DNF, spectator, or malformed/incomplete official finish set.
+		# Only a host-confirmed own entry marked DNF receives a no-reward
+		# result. A spectator or malformed/incomplete set gets nothing.
+		if entries.has(personal_id) and str(entries[personal_id].get("status",""))=="dnf":
+			_show_race_result("final","DNF",0,{},str(entries[personal_id].get("reason","Did not finish"))+" · NO REWARDS")
+		return
 	var game: Node = online_world.get_parent()
 	var owned: VehicleOwnership = game.get("vehicle_ownership") as VehicleOwnership
 	if not is_instance_valid(owned):
 		return
+	var hud:=ResultsHUD.find_for(self)
+	var car_id:=str(finisher.car_id)
+	var before:=ResultsHUD.snapshot(owned,car_id)
+	if is_instance_valid(hud):hud.begin_receipt()
 	var receipt: Dictionary = owned.record_multiplayer_race(
 		session.reward_session_id,race_id,int(finisher.place),int(finisher.ms),
 		event_kind,str(finisher.car_id),active_reward_settings,int(entries[personal_id].get("score",0)),str(session.world_identity.get("id","unknown")),bool(finisher.get("cut",false)),not dynamic_run_id.is_empty())
+	var metadata:Dictionary=hud.end_receipt() if is_instance_valid(hud) else {}
+	var display:=ResultsHUD.actual_receipt(receipt,before,owned,car_id)
+	var place:=int(finisher.place)
+	var outcome:="ELIMINATED" if bool(finisher.get("cut",false)) else ("VICTORY" if place==1 else "DEFEAT")
+	var note:="%.2f SECONDS"%(float(finisher.ms)/1000.0)
+	if _contest()=="drift":note+=" · %d DRIFT POINTS"%int(entries[personal_id].get("score",0))
 	_last_reward_race_id = race_id
 	match str(receipt.get("result","")):
 		"completed":
+			_show_race_result("final",outcome,place,display,note,metadata)
 			var part: Dictionary = receipt.get("part",{})
 			_last_reward_message = "CAREER +%s  +%d DRIVER XP  +%d CAR XP" % [
 				VehicleOwnership.dollars(int(receipt.get("cash",0))),
@@ -1413,8 +1450,10 @@ func _award_own_finish() -> void:
 		"already_claimed":
 			_last_reward_message = "CAREER REWARD ALREADY COLLECTED"
 		"save_failed":
+			_show_race_result("saving",outcome,place,{},"SAVING REWARD · NO REWARDS YET")
 			_last_reward_message = "REWARD SAVE FAILED - RETRYING"
 		_:
+			_show_race_result("final",outcome,place,{},"REWARD NOT PAID")
 			_last_reward_message = "REWARD NOT PAID: " + str(receipt.get("result","invalid"))
 
 func _on_roster() -> void:
@@ -1565,22 +1604,17 @@ func _refresh_ui() -> void:
 			elif _contest()=="elimination":
 				status_label.text+="\n"+(str(mine.get("reason","Spectating")) if mine.get("status","")!="racing" else str(mine.get("combo",""))+("   /   Cut in %ds"%ceili((next_cut_ms-Time.get_ticks_msec())*.001) if next_cut_ms>0 else "   /   Finish the course"))
 		"results":
-			var lines := []
+			# Preserve public match standings and series points for friends;
+			# the private career receipt displays only in the timed HUD.
+			var lines:=[]
 			for i in results.size():
-				var finish: Dictionary = results[i]
-				var earned := int(standings.get(int(finish.get("id", 0)), {}).get("last_points", 0))
-				lines.append("%d. %s - %.3fs  +%d pts" % [i + 1,
-					str(finish.get("name", "Driver")),
-					float(finish.get("ms", 0)) / 1000.0, earned])
+				var finish:Dictionary=results[i]
+				var points:=int(standings.get(int(finish.get("id",0)),{}).get("last_points",0))
+				lines.append("%d. %s - %.3fs  +%d pts"%[i+1,str(finish.get("name","Driver")),float(finish.get("ms",0))/1000.0,points])
 				if _contest()=="drift":lines[-1]+=" (%d drift)"%entries[finish.id].get("score",0)
 			for id in entries:
-				if str(entries[id].get("status", "")) == "dnf":
-					var detail:=str(entries[id].get("reason","DNF")) if _contest()=="elimination" else "DNF"
-					lines.append("%s - %s" % [str(entries[id].get("name","Driver")),detail])
-			status_label.text = header + "\n" + ", ".join(lines) + \
-				"\n" + _session_standings_line() + \
-				("\n" + _last_reward_message if not _last_reward_message.is_empty() else
-				"\nDNF / spectators receive no career payouts.")
+				if str(entries[id].get("status",""))=="dnf":lines.append("%s - %s"%[str(entries[id].get("name","Driver")),str(entries[id].get("reason","DNF")) if _contest()=="elimination" else "DNF"])
+			status_label.text=header+"\n"+", ".join(lines)+"\n"+_session_standings_line()
 		_:
 			status_label.text = header + "\n" + _status
 

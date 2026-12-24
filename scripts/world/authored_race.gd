@@ -9,6 +9,7 @@ const StartArea=preload("res://scripts/world/race_start_area.gd")
 const Navigation=preload("res://scripts/world/race_navigation.gd")
 const Guidance=preload("res://scripts/world/race_guidance.gd")
 const Status=preload("res://scripts/ui/race_status_strip.gd")
+const ResultsHUD=preload("res://scripts/ui/race_results_hud.gd")
 const Planner=preload("res://scripts/world/road_route_planner.gd")
 const Grid=preload("res://scripts/world/race_start_grid.gd")
 const VehicleScene=preload("res://scenes/vehicle.tscn")
@@ -28,6 +29,10 @@ var player: VehicleController2D
 var economy: OwnershipModel
 var world_id: String=""
 var _run_id:=""
+var _result_receipt:Dictionary={}
+var _result_metadata:Dictionary={}
+var _result_outcome:="DNF"
+var _result_place:=0
 var dynamic_claim_id: String=""
 var _dynamic_pursuit_started:=false
 var _dynamic_clean_escape:=false
@@ -199,6 +204,7 @@ func start_race(dynamic_token:String="") -> bool:
 	_stage_grade(player,Grid.player_slot(definition))
 	_grid_start_m=player.global_position/PPM
 	_run_id="authored-%s-%s-%d"%[str(definition.id),str(economy.active_id) if is_instance_valid(economy) else "guest",Time.get_ticks_usec()]
+	_result_receipt={};_result_metadata={};_result_outcome="DNF";_result_place=0
 	drift=Competition.new()
 	next_cut=float(definition.get("cut_seconds",30))
 	elimination_line=""
@@ -325,8 +331,13 @@ func _reward_summary() -> String:
 
 func _award_finish() -> String:
 	if not is_instance_valid(economy):return "REWARDS UNAVAILABLE"
+	var hud:=ResultsHUD.find_for(self)
+	var before:=ResultsHUD.snapshot(economy,staged_car_id if not staged_car_id.is_empty() else economy.active_id)
+	if is_instance_valid(hud):hud.begin_receipt()
 	var awarded: Dictionary=economy.record_authored_race(_run_id,elapsed,definition,
 		EventRules.event_key(world_id,str(definition.id)),_effective_heat()==0 or (is_instance_valid(police) and int(police.get("wanted_level"))==0 and float(police.get("bust_timer"))<=0.0 and (dynamic_claim_id.is_empty() or _dynamic_clean_escape)),floori(drift.total),cut_place,not dynamic_claim_id.is_empty())
+	if is_instance_valid(hud):_result_metadata=hud.end_receipt()
+	_result_receipt=ResultsHUD.actual_receipt(awarded,before,economy,staged_car_id if not staged_car_id.is_empty() else economy.active_id)
 	if str(awarded.get("result",""))!="completed":
 		return "REWARDS NOT SAVED: "+str(awarded.get("result","unknown"))
 	var was_dynamic:=not dynamic_claim_id.is_empty()
@@ -346,19 +357,35 @@ func _won_course() -> bool:
 		if float(progress.finished)>=0 and float(progress.finished)<=elapsed:return false
 	return true
 
+func _report_result(phase:String,outcome:String,place:int=0,note:String="")->void:
+	var hud:=ResultsHUD.find_for(self)
+	if is_instance_valid(hud) and not _run_id.is_empty():hud.present(_run_id,phase,race_title,outcome,place,_result_receipt if phase=="final" else {},note,_result_metadata)
+
+func _completed_outcome()->void:
+	_result_place=0
+	if definition.get("competition","")=="elimination":
+		_result_place=cut_place;_result_outcome="VICTORY" if cut_place==1 else "ELIMINATED"
+	elif definition.get("competition","")=="drift":_result_outcome="DRIFT COMPLETE"
+	elif definition.get("enemy_starts",[]).is_empty():_result_outcome="TIME TRIAL COMPLETE"
+	else:
+		_result_place=1+rival_progress.filter(func(row:Dictionary):return float(row.finished)>=0.0 and float(row.finished)<=elapsed).size()
+		_result_outcome="VICTORY" if _result_place==1 else "DEFEAT"
+
 func _complete_course() -> void:
 	if definition.get("competition","")=="drift" and drift.total<definition.get("drift_goal",500):
-		_finish("DRIFT   %d / %d   TARGET MISSED"%[floori(drift.total),definition.get("drift_goal",500)])
+		_finish("DRIFT   %d / %d   TARGET MISSED"%[floori(drift.total),definition.get("drift_goal",500)],"TARGET MISSED",0,"%d / %d DRIFT POINTS · NO REWARDS"%[floori(drift.total),definition.get("drift_goal",500)])
 		return
 	if cut_place==1 and definition.get("competition")=="elimination":
 		cut_place=1+rival_progress.filter(func(row:Dictionary):return row.finished>=0 and row.finished<=elapsed).size()
+	_completed_outcome()
 	if _effective_heat()>0 and (definition.get("competition")=="elimination" or _won_course()) and is_instance_valid(police) and int(police.get("wanted_level"))>0:
 		awaiting_escape=true
 		escape_remaining=float(definition.get("escape_time_limit",90))
+		_report_result("pending","FINISH VERIFIED",_result_place,"ESCAPE POLICE TO COLLECT · NO REWARDS YET")
 		_clear_rivals()
 		world_guidance.set_guidance(navigation,player,false)
 		return
-	_finish(_finish_message())
+	_finish(_finish_message(),_result_outcome,_result_place,"%d DRIFT POINTS"%floori(drift.total) if definition.get("competition","")=="drift" else "%.2f SECONDS"%elapsed)
 
 func _finish_message() -> String:
 	if cut_place>1:return "ELIMINATION   /   P%d   /   %.2fs\n%s"%[cut_place,elapsed,_award_finish()]
@@ -438,13 +465,21 @@ func _prepare_guidance() -> bool:
 
 func quit_race() -> bool:
 	if state not in ["countdown","running"]:return false
+	_result_receipt={};_report_result("final","FORFEIT",0,"RACE LEFT · NO REWARDS")
 	_end_dynamic(false)
 	state="idle";elapsed=0;countdown=0;result="";awaiting_escape=false
 	_clear_rivals()
 	player.remove_from_group("race_participant")
 	world_guidance.set_guidance(navigation,player,false)
 	_refresh();queue_redraw();return true
-func _finish(message: String) -> void:
+func _finish(message: String,outcome:String="DNF",place:int=0,note:String="") -> void:
+	var status:=str(_result_receipt.get("result",""))
+	if status!="completed":
+		# Even a win may fail to settle (save failure, invalid or no wallet).
+		var reason:=note if not note.is_empty() else message.get_slice("\n",0)
+		if "NO REWARD" not in reason:reason+=" · NO REWARDS" if status.is_empty() else " · REWARD NOT PAID"
+		note=reason
+	_report_result("final",outcome,place,note)
 	_end_dynamic(false)
 	state="results";result=message;status_timer=8;awaiting_escape=false
 	for driver in rival_drivers:
@@ -467,7 +502,7 @@ func _physics_process(dt: float) -> void:
 		if not is_instance_valid(police) or escape_remaining<=0.0:
 			_finish("ESCAPE FAILED / NO REWARD")
 		elif int(police.get("wanted_level"))==0:
-			_finish("ESCAPE COMPLETE / "+_award_finish())
+			_finish("ESCAPE COMPLETE / "+_award_finish(),_result_outcome,_result_place,"ESCAPE COMPLETE")
 		_refresh()
 		return
 	if state=="countdown":
@@ -577,7 +612,7 @@ func _eliminate()->bool:
 	next_cut+=float(definition.get("cut_seconds",30))
 	if last==0:
 		if lap==1 and next_checkpoint==1:
-			_finish("ELIMINATED   /   P%d   /   NO CHECKPOINT CLEARED"%(finished+order.size()))
+			_finish("ELIMINATED   /   P%d   /   NO CHECKPOINT CLEARED"%(finished+order.size()),"ELIMINATED",finished+order.size(),"NO CHECKPOINT CLEARED · NO REWARDS")
 		else:
 			cut_place=finished+order.size()
 			_complete_course()
