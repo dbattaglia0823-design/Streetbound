@@ -1268,11 +1268,13 @@ def build_shared_frontage():
     return doc
 
 def build():
-    """Add native gap details against the exact proven previous map."""
-    from haven_gap_details import plan
-    doc=json.loads((ROOT/"worlds/published/source-fd0b604b7f1e47dae0af.world.json").read_bytes())
-    archive=json.loads((ROOT/"worlds/published/world-fd0b604b7f1e47dae0af.world.json").read_bytes())
-    return plan(doc,archive)
+    """Normalize same-sprite structures and connect functional frontage parking."""
+    from haven_uniform_buildings import normalize,BASE
+    from haven_commercial_access import compose
+    doc=json.loads((ROOT/f"worlds/published/source-{BASE}.world.json").read_bytes())
+    archive=json.loads((ROOT/f"worlds/published/world-{BASE}.world.json").read_bytes())
+    normalized=normalize(doc,archive)
+    return compose(normalized,json.loads((ROOT/"worlds/published/world-e6bea7fb661375ce9602.world.json").read_bytes()))
 
 def main():
     parser=argparse.ArgumentParser(description=__doc__)

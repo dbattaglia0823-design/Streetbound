@@ -1,0 +1,626 @@
+{
+  "Map Building Assets/Buildings/City Buildings/Apartment.png": {
+    "fit": [
+      -0.29585326953748003,
+      0.29824561403508776,
+      -0.49362041467304624,
+      0.4896331738437002
+    ],
+    "pixels": [
+      1254,
+      1254
+    ],
+    "sha256": "5ab8bc686f980c9498f7112864f23914528e95fbf159b2b3cda96832f822ecc5"
+  },
+  "Map Building Assets/Buildings/City Buildings/Apartment2.png": {
+    "fit": [
+      -0.46172248803827753,
+      0.46411483253588515,
+      -0.48086124401913877,
+      0.47049441786283897
+    ],
+    "pixels": [
+      1254,
+      1254
+    ],
+    "sha256": "8a0b0e019769a46f668309e65423fcf829d05f29470ea1b8bcc767cfa0ba8b5a"
+  },
+  "Map Building Assets/Buildings/City Buildings/CityHouse1.png": {
+    "fit": [
+      -0.1555023923444976,
+      0.1578947368421053,
+      -0.49362041467304624,
+      0.4960127591706539
+    ],
+    "pixels": [
+      1254,
+      1254
+    ],
+    "sha256": "2d23d8fc2024e89872a1c2dd3160f0f06d399f9a4762cfe0068b7953172262c6"
+  },
+  "Map Building Assets/Buildings/City Buildings/ConnectedBuilding1.png": {
+    "fit": [
+      -0.20653907496012758,
+      0.20255183413078148,
+      -0.5,
+      0.4960127591706539
+    ],
+    "pixels": [
+      1254,
+      1254
+    ],
+    "sha256": "b9d51656b3c15ec61303f538cfc68771e427079b78906f852719489b93a7ef5f"
+  },
+  "Map Building Assets/Buildings/City Buildings/ConnectedBuilding2.png": {
+    "fit": [
+      -0.20015948963317387,
+      0.20255183413078148,
+      -0.5,
+      0.4960127591706539
+    ],
+    "pixels": [
+      1254,
+      1254
+    ],
+    "sha256": "7de5ad316d431677216ad811c6c610c16609e5f85d337fbe13836f209de12928"
+  },
+  "Map Building Assets/Buildings/City Buildings/ConnectedBuilding3.png": {
+    "fit": [
+      -0.20015948963317387,
+      0.20255183413078148,
+      -0.5,
+      0.5
+    ],
+    "pixels": [
+      1254,
+      1254
+    ],
+    "sha256": "a80848e8c25512bcbdba80ad5e0c450331f62ab0722e02dc10baaaaca04ddd64"
+  },
+  "Map Building Assets/Buildings/City Buildings/ConnectedBuilding4.png": {
+    "fit": [
+      -0.2192982456140351,
+      0.22169059011164272,
+      -0.5,
+      0.4960127591706539
+    ],
+    "pixels": [
+      1254,
+      1254
+    ],
+    "sha256": "d8b8114651bc5f9666226e8fa446ffb320e79bb09f77e4d124dcf713a3503b57"
+  },
+  "Map Building Assets/Buildings/City Buildings/ConnectedBuilding5.png": {
+    "fit": [
+      -0.21291866028708134,
+      0.215311004784689,
+      -0.5,
+      0.5
+    ],
+    "pixels": [
+      1254,
+      1254
+    ],
+    "sha256": "5b65de29a17cf279d701ec791f63c4b5fecc8fa435f4a247709a26aeeb3b66de"
+  },
+  "Map Building Assets/Buildings/City Buildings/CornerShop.png": {
+    "fit": [
+      -0.4298245614035088,
+      0.40669856459330145,
+      -0.423444976076555,
+      0.4513556618819776
+    ],
+    "pixels": [
+      1254,
+      1254
+    ],
+    "sha256": "e86be96c1a76f58d6e762f173d22dbe809462485eabafe95c69df5f0d9835afa"
+  },
+  "Map Building Assets/Buildings/City Buildings/Diner.png": {
+    "fit": [
+      -0.43620414673046254,
+      0.4322169059011164,
+      -0.44258373205741625,
+      0.46411483253588515
+    ],
+    "pixels": [
+      1254,
+      1254
+    ],
+    "sha256": "3cc4181543a0d080eb4aa92910961924ec3fd2c9543b26ea886e9805f5564d3d"
+  },
+  "Map Building Assets/Buildings/City Buildings/Hotel.png": {
+    "fit": [
+      -0.48724082934609253,
+      0.4896331738437002,
+      -0.28309409888357256,
+      0.29186602870813394
+    ],
+    "pixels": [
+      1254,
+      1254
+    ],
+    "sha256": "05d8e3ff03898f49c7c210ba62e4cb6aad0cd43c9b538b098e210c94d50b4945"
+  },
+  "Map Building Assets/Buildings/City Buildings/Large Office.png": {
+    "fit": [
+      -0.48724082934609253,
+      0.4832535885167464,
+      -0.5,
+      0.46411483253588515
+    ],
+    "pixels": [
+      1254,
+      1254
+    ],
+    "sha256": "a029a0b922d55389418e3ccdb7636b24d6ffceecf3c7133a77395ef47925e31d"
+  },
+  "Map Building Assets/Buildings/City Buildings/Office1.png": {
+    "fit": [
+      -0.2448165869218501,
+      0.24082934609250395,
+      -0.5,
+      0.4896331738437002
+    ],
+    "pixels": [
+      1254,
+      1254
+    ],
+    "sha256": "f5254552a5e409992051a7f449a7f58a3ddf2e740a3c968b6de0249412af7e7a"
+  },
+  "Map Building Assets/Buildings/City Buildings/Office2.png": {
+    "fit": [
+      -0.34688995215311,
+      0.34928229665071775,
+      -0.5,
+      0.4960127591706539
+    ],
+    "pixels": [
+      1254,
+      1254
+    ],
+    "sha256": "b1934c5bacc9849af16013f3af1f9751943778df199ca6cf80ff5f778f5f30da"
+  },
+  "Map Building Assets/Buildings/City Buildings/Office3.png": {
+    "fit": [
+      -0.474481658692185,
+      0.4768740031897927,
+      -0.48724082934609253,
+      0.4832535885167464
+    ],
+    "pixels": [
+      1254,
+      1254
+    ],
+    "sha256": "d8d816be4433b993daccc57bee52a316bbf92803ba063222230decc29f2a5979"
+  },
+  "Map Building Assets/Buildings/City Buildings/Warehouse.png": {
+    "fit": [
+      -0.48086124401913877,
+      0.47049441786283897,
+      -0.4298245614035088,
+      0.4449760765550239
+    ],
+    "pixels": [
+      1254,
+      1254
+    ],
+    "sha256": "e28e18f0fa34f00673545363c6f53d92d4f22c985ce5b6acdfa4cf944ae8ec30"
+  },
+  "Map Building Assets/Buildings/Dealerships/03_used_car_dealership.png": {
+    "fit": [
+      -0.46617812852311163,
+      0.46786922209695603,
+      -0.48647125140924463,
+      0.48196166854565947
+    ],
+    "pixels": [
+      1774,
+      887
+    ],
+    "sha256": "51d8f6d4dc6fec2f61beec1ac40a6795bb3dd9650fea823d43a7457737f1223c"
+  },
+  "Map Building Assets/Buildings/Dealerships/06_premium_dealership.png": {
+    "fit": [
+      -0.4932356257046223,
+      0.49492671927846676,
+      -0.5,
+      0.5
+    ],
+    "pixels": [
+      1774,
+      887
+    ],
+    "sha256": "15c3119126ebc2b18f4a1246d7dccde5ea69ccf3a65f58951bad16476aaec445"
+  },
+  "Map Building Assets/Buildings/Farm/Barn1.png": {
+    "fit": [
+      -0.4298245614035088,
+      0.45773524720893144,
+      -0.49362041467304624,
+      0.47049441786283897
+    ],
+    "pixels": [
+      1254,
+      1254
+    ],
+    "sha256": "ce05ce2c1b66087c9db5762ad9c96b994357a51124ac289296ab1316f33b638f"
+  },
+  "Map Building Assets/Buildings/Farm/FarmHouse1.png": {
+    "fit": [
+      -0.45534290271132377,
+      0.45773524720893144,
+      -0.48086124401913877,
+      0.4960127591706539
+    ],
+    "pixels": [
+      1254,
+      1254
+    ],
+    "sha256": "d83ac70dedd238deea254a71a4c19e662514022f463b72fa4c697a9c1de6a114"
+  },
+  "Map Building Assets/Buildings/Farm/FarmHouse2.png": {
+    "fit": [
+      -0.423444976076555,
+      0.4258373205741627,
+      -0.44258373205741625,
+      0.4832535885167464
+    ],
+    "pixels": [
+      1254,
+      1254
+    ],
+    "sha256": "d622c416211947d2e2b6a1db21c9905c50e4435bf8526ff55effda9989986a63"
+  },
+  "Map Building Assets/Buildings/Farm/Silo1.png": {
+    "fit": [
+      -0.2767145135566188,
+      0.266347687400319,
+      -0.48724082934609253,
+      0.4896331738437002
+    ],
+    "pixels": [
+      1254,
+      1254
+    ],
+    "sha256": "8bd319ef719cc597606fa330932731f2e16b3726a1813c9828167ab8316e916a"
+  },
+  "Map Building Assets/Buildings/Farm/Silo2.png": {
+    "fit": [
+      -0.3915470494417863,
+      0.3939393939393939,
+      -0.5,
+      0.46411483253588515
+    ],
+    "pixels": [
+      1254,
+      1254
+    ],
+    "sha256": "0539b41af2256d2241af4d83a0695791ee4a865a58ab51df9b96e4f8c7f3f230"
+  },
+  "Map Building Assets/Buildings/Garages/Garage10.png": {
+    "fit": [
+      -0.40234375,
+      0.39908854166666663,
+      -0.376953125,
+      0.41015625
+    ],
+    "pixels": [
+      1536,
+      1024
+    ],
+    "sha256": "04a61cde8934744eca46720e80441b6a05d4f985d51dd157bb30f8b98312d9d5"
+  },
+  "Map Building Assets/Buildings/Garages/Garage2.png": {
+    "fit": [
+      -0.3154296875,
+      0.314453125,
+      -0.4544270833333333,
+      0.451171875
+    ],
+    "pixels": [
+      1024,
+      1536
+    ],
+    "sha256": "9619f5f4fc133577bbf66d47ccd41518feacf3cf78cce980aa174faa9c91f750"
+  },
+  "Map Building Assets/Buildings/Garages/Garage4.png": {
+    "fit": [
+      -0.31119791666666663,
+      0.30143229166666663,
+      -0.376953125,
+      0.4306640625
+    ],
+    "pixels": [
+      1536,
+      1024
+    ],
+    "sha256": "a4d23aeae438fa00b5d4da63225ca870f787def482a3831b93066910d19e75b2"
+  },
+  "Map Building Assets/Buildings/Garages/Garage6.png": {
+    "fit": [
+      -0.35026041666666663,
+      0.353515625,
+      -0.41796875,
+      0.423828125
+    ],
+    "pixels": [
+      1536,
+      1024
+    ],
+    "sha256": "fb6e8ec74682b64fe0aa0d85d7f526b14ca7d8c6ea29dda36ca670531b5d53d1"
+  },
+  "Map Building Assets/Buildings/Garages/Garage7.png": {
+    "fit": [
+      -0.3763020833333333,
+      0.37955729166666663,
+      -0.4111328125,
+      0.4306640625
+    ],
+    "pixels": [
+      1536,
+      1024
+    ],
+    "sha256": "57504367afb933671f9acafe1ddd639a177b717450b06633e800a8ed21356eca"
+  },
+  "Map Building Assets/Buildings/Garages/Garage8.png": {
+    "fit": [
+      -0.3958333333333333,
+      0.392578125,
+      -0.41796875,
+      0.4306640625
+    ],
+    "pixels": [
+      1536,
+      1024
+    ],
+    "sha256": "f2a0356f5112638c9a46ee9d7bf6e6bd6cb0f14dcca2b7ca156318fcbf0cb3c6"
+  },
+  "Map Building Assets/Buildings/Garages/Garage9.png": {
+    "fit": [
+      -0.4088541666666667,
+      0.40559895833333337,
+      -0.4384765625,
+      0.46484375
+    ],
+    "pixels": [
+      1536,
+      1024
+    ],
+    "sha256": "ac37b98a2767aa1f5d37f8f4035458a426489c131b9ae1515238f345cf566ebf"
+  },
+  "Map Building Assets/Buildings/Garages/Service Garage.png": {
+    "fit": [
+      -0.48086124401913877,
+      0.46411483253588515,
+      -0.43620414673046254,
+      0.419457735247209
+    ],
+    "pixels": [
+      1254,
+      1254
+    ],
+    "sha256": "8996d743ea8bdbe74084977d94aaabfbec319f7f090a6038eead9a3dad9a0445"
+  },
+  "Map Building Assets/Buildings/Gas Stations/Rivermark Gas Station.png": {
+    "fit": [
+      -0.45534290271132377,
+      0.4513556618819776,
+      -0.48086124401913877,
+      0.45773524720893144
+    ],
+    "pixels": [
+      1254,
+      1254
+    ],
+    "sha256": "43e9716a66a6ad9a028a16c64b2f72b71de04f7301725a88a89db55f2399d114"
+  },
+  "Map Building Assets/Buildings/Rural Building-Houses/House.png": {
+    "fit": [
+      -0.39792663476874,
+      0.4385964912280702,
+      -0.41706539074960125,
+      0.46411483253588515
+    ],
+    "pixels": [
+      1254,
+      1254
+    ],
+    "sha256": "ea476176f711e90879621bf195c5e78604420119125d69c7f5306206f75e0118"
+  },
+  "Map Building Assets/Buildings/Rural Building-Houses/House11.png": {
+    "fit": [
+      -0.3277511961722488,
+      0.3301435406698564,
+      -0.2448165869218501,
+      0.35566188197767146
+    ],
+    "pixels": [
+      1254,
+      1254
+    ],
+    "sha256": "3a60127155738df8db729dfe6e7ee0c642a2529b241ded1c984507e48c522a62"
+  },
+  "Map Building Assets/Buildings/Rural Building-Houses/House15.png": {
+    "fit": [
+      -0.4283854166666667,
+      0.431640625,
+      -0.47265625,
+      0.4853515625
+    ],
+    "pixels": [
+      1536,
+      1024
+    ],
+    "sha256": "3bfd3159ee897194604706d8058986d96bbe0999f9bf769ad447b7364c114628"
+  },
+  "Map Building Assets/Buildings/Rural Building-Houses/House2.png": {
+    "fit": [
+      -0.44258373205741625,
+      0.4449760765550239,
+      -0.41706539074960125,
+      0.4449760765550239
+    ],
+    "pixels": [
+      1254,
+      1254
+    ],
+    "sha256": "da0ce3bc73d8f18fec9a62392aa9adfc05ba3f3b578922a70fca7eac9cc7ecd9"
+  },
+  "Map Building Assets/Buildings/Rural Building-Houses/House3.png": {
+    "fit": [
+      -0.39792663476874,
+      0.40031897926634774,
+      -0.4298245614035088,
+      0.46411483253588515
+    ],
+    "pixels": [
+      1254,
+      1254
+    ],
+    "sha256": "75309a9f202b35040884adaff73e086d28c36b98f16e99bf7423df7ce22ba887"
+  },
+  "Map Building Assets/Buildings/Rural Building-Houses/House4.png": {
+    "fit": [
+      -0.474481658692185,
+      0.47049441786283897,
+      -0.44258373205741625,
+      0.46411483253588515
+    ],
+    "pixels": [
+      1254,
+      1254
+    ],
+    "sha256": "3d522c8448835a973eb37f33379f0b12c14fada8dfe0c617494eacf122dc5829"
+  },
+  "Map Building Assets/Buildings/Rural Building-Houses/House5.png": {
+    "fit": [
+      -0.46810207336523124,
+      0.47049441786283897,
+      -0.3787878787878788,
+      0.40031897926634774
+    ],
+    "pixels": [
+      1254,
+      1254
+    ],
+    "sha256": "d1a0c083f2baeaa1bf214353654cdcbd49dccebcf9c8748ae532ddb2ee287b32"
+  },
+  "Map Building Assets/Buildings/Skyscraper/Skyscraper.png": {
+    "fit": [
+      -0.29585326953748003,
+      0.29186602870813394,
+      -0.5,
+      0.4896331738437002
+    ],
+    "pixels": [
+      1254,
+      1254
+    ],
+    "sha256": "64938bcd0c93ee9858da55c3f6c2baa15cf5ec0697ed44cf7eb9e516d75a6a6d"
+  },
+  "Map Building Assets/Buildings/Skyscraper/Skyscraper2.png": {
+    "fit": [
+      -0.31499202551834127,
+      0.317384370015949,
+      -0.48086124401913877,
+      0.4896331738437002
+    ],
+    "pixels": [
+      1254,
+      1254
+    ],
+    "sha256": "a9f9dbce250358d2cacf7f42939892f4d86a63917b2238a15c3ed248ed35221c"
+  },
+  "Map Building Assets/Buildings/Skyscraper/Skyscraper4.png": {
+    "fit": [
+      -0.25260416666666663,
+      0.255859375,
+      -0.5,
+      0.4990234375
+    ],
+    "pixels": [
+      1536,
+      1024
+    ],
+    "sha256": "5160284f2a8c0ea0e781cc5fbceb1bd1627f1b84ed9f656354ad884c13b07dc3"
+  },
+  "Map Building Assets/Racing/RacingPaddock.png": {
+    "fit": [
+      -0.35794813979706874,
+      0.3596392333709132,
+      -0.4932356257046223,
+      0.4751972942502819
+    ],
+    "pixels": [
+      1774,
+      887
+    ],
+    "sha256": "f61936e5e81090f0d66de9921633eed4bf12bf9bf12090717fc71bacd55c7201"
+  },
+  "Map Building Assets/Robbery Buildings/Banks/Bank2.png": {
+    "fit": [
+      -0.44140625,
+      0.43815104166666663,
+      -0.4794921875,
+      0.4921875
+    ],
+    "pixels": [
+      1536,
+      1024
+    ],
+    "sha256": "abefe3e6d4af208c65e33f2e91a2a0b52e8abdb98f02f215d18fa3f7cb7d474c"
+  },
+  "Map Building Assets/Robbery Buildings/Convenience Stores/Convenience1.png": {
+    "fit": [
+      -0.39177001127395716,
+      0.3934611048478016,
+      -0.39177001127395716,
+      0.4210822998872604
+    ],
+    "pixels": [
+      1774,
+      887
+    ],
+    "sha256": "67878cd9f6c5449333ec97931bc257c38f298b907bbc2a57a890fffa937fe70d"
+  },
+  "Map Building Assets/Robbery Buildings/Convenience Stores/Convenience3.png": {
+    "fit": [
+      -0.4120631341600902,
+      0.41375422773393467,
+      -0.3850056369785795,
+      0.40755355129650506
+    ],
+    "pixels": [
+      1774,
+      887
+    ],
+    "sha256": "4410169c65898d2268fdd3761994283261b802d2e7d985f510608891e6298a56"
+  },
+  "Map Building Assets/Robbery Buildings/Jewelry store/Jewelry Store1.png": {
+    "fit": [
+      -0.3724082934609251,
+      0.368421052631579,
+      -0.49362041467304624,
+      0.4896331738437002
+    ],
+    "pixels": [
+      1254,
+      1254
+    ],
+    "sha256": "c02b903d5a13a550452d64b1113ba7663fd5e101fb59e42f42dfcd845181585b"
+  },
+  "Map Building Assets/Robbery Buildings/Pawn Shops/PawnShop1.png": {
+    "fit": [
+      -0.44896331738437,
+      0.4513556618819776,
+      -0.44258373205741625,
+      0.45773524720893144
+    ],
+    "pixels": [
+      1254,
+      1254
+    ],
+    "sha256": "00dd21a230b4f9c8063372572bdc5e3ca2d052156555e84bb8410d858c3fc6c3"
+  }
+}
