@@ -1,0 +1,271 @@
+{
+  "contract_id": "crown_convenience",
+  "district_anchors": {
+    "mountain": [
+      540,
+      790
+    ],
+    "forest_rally": [
+      1910,
+      720
+    ],
+    "motorsport": [
+      3320,
+      680
+    ],
+    "downtown": [
+      1260,
+      1320
+    ],
+    "harbor": [
+      1500,
+      2370
+    ],
+    "beach": [
+      3700,
+      1740
+    ]
+  },
+  "drives": [
+    {
+      "label": "mountain_switchbacks",
+      "district": "mountain",
+      "car": "subaru-impreza-wrx-sti",
+      "roads": [
+        [
+          "Crown Mountain Pass",
+          false,
+          35,
+          610
+        ]
+      ],
+      "surfaces": [
+        "ASPHALT",
+        "CONCRETE"
+      ],
+      "speed": 12
+    },
+    {
+      "label": "mountain_tunnel",
+      "district": "mountain",
+      "car": "acura-integra",
+      "roads": [
+        [
+          "Crown Mountain Pass",
+          false,
+          -45,
+          99999
+        ],
+        [
+          "Crown Tunnel West Portal",
+          false
+        ],
+        [
+          "Crown Ridge Tunnel",
+          false
+        ],
+        [
+          "Crown Tunnel East Portal",
+          false
+        ],
+        [
+          "Crown Pass East Approach",
+          false,
+          0,
+          120
+        ]
+      ],
+      "surfaces": [
+        "ASPHALT",
+        "CONCRETE"
+      ],
+      "speed": 10,
+      "tunnel": true
+    },
+    {
+      "label": "mountain_tunnel_reverse_f150",
+      "district": "mountain",
+      "car": "ford-f150",
+      "roads": [
+        [
+          "Crown Mountain Pass",
+          false,
+          -45,
+          99999
+        ],
+        [
+          "Crown Tunnel West Portal",
+          false
+        ],
+        [
+          "Crown Ridge Tunnel",
+          false
+        ],
+        [
+          "Crown Tunnel East Portal",
+          false
+        ],
+        [
+          "Crown Pass East Approach",
+          false,
+          0,
+          120
+        ]
+      ],
+      "surfaces": [
+        "ASPHALT",
+        "CONCRETE"
+      ],
+      "speed": 9,
+      "tunnel": true,
+      "reverse": true
+    },
+    {
+      "label": "forest_rally_dirt_bends",
+      "district": "forest_rally",
+      "car": "subaru-impreza-wrx-sti",
+      "roads": [
+        [
+          "Crown Forest Rally Course",
+          false,
+          65,
+          760
+        ]
+      ],
+      "surfaces": [
+        "DIRT",
+        "GRAVEL",
+        "ASPHALT"
+      ],
+      "required_surface": "DIRT",
+      "speed": 12,
+      "required_surface_fraction": 0.8
+    },
+    {
+      "label": "grand_prix_tarmac",
+      "district": "motorsport",
+      "car": "porsche-911-gt3",
+      "roads": [
+        [
+          "Crown Motorsport Grand Prix Circuit",
+          false,
+          65,
+          650
+        ]
+      ],
+      "surfaces": [
+        "ASPHALT",
+        "CONCRETE"
+      ],
+      "speed": 15
+    },
+    {
+      "label": "city_intersection",
+      "district": "downtown",
+      "car": "acura-integra",
+      "start": [
+        1140,
+        1320
+      ],
+      "end": [
+        1410,
+        1320
+      ],
+      "surfaces": [
+        "ASPHALT",
+        "CONCRETE"
+      ],
+      "speed": 15
+    },
+    {
+      "label": "harbor_logistics",
+      "district": "harbor",
+      "car": "ford-f150",
+      "start": [
+        920,
+        2370
+      ],
+      "end": [
+        1370,
+        2370
+      ],
+      "surfaces": [
+        "ASPHALT",
+        "CONCRETE"
+      ],
+      "speed": 14
+    },
+    {
+      "label": "ocean_drive_bend",
+      "district": "beach",
+      "car": "acura-integra",
+      "roads": [
+        [
+          "Crown Ocean Drive 6",
+          false,
+          20,
+          9999
+        ],
+        [
+          "Crown Ocean Drive 7",
+          false,
+          0,
+          180
+        ]
+      ],
+      "surfaces": [
+        "ASPHALT",
+        "CONCRETE"
+      ],
+      "speed": 15
+    }
+  ],
+  "perf_crown": [
+    {
+      "label": "dense_downtown",
+      "start": [
+        1080,
+        1320
+      ],
+      "end": [
+        1510,
+        1320
+      ]
+    },
+    {
+      "label": "representative_harbor",
+      "start": [
+        1010,
+        2370
+      ],
+      "end": [
+        1470,
+        2370
+      ]
+    }
+  ],
+  "perf_haven": [
+    {
+      "label": "dense_downtown",
+      "start": [
+        817,
+        995
+      ],
+      "end": [
+        817,
+        1245
+      ]
+    },
+    {
+      "label": "representative_harbor",
+      "start": [
+        660,
+        1450
+      ],
+      "end": [
+        1020,
+        1450
+      ]
+    }
+  ]
+}
