@@ -7,6 +7,7 @@ const EditSession=preload("res://scripts/dev/native_map_edit_session.gd")
 const DraftSceneryCache=preload("res://scripts/dev/editor_draft_scenery_cache.gd")
 var scenery_cache:Node2D
 var _scenery_cache_rain:=-1.0
+var _scenery_context_stamp:=-1
 var _walk_junction_stamp:=-1
 var _walk_junctions:Array[Dictionary]=[]
 var _draft_road_paint_key:Array=[]
@@ -125,6 +126,10 @@ func set_draft(source: Dictionary, baseline: Dictionary, preview: Dictionary = {
 		source_id: String = "", point_index: int = -1) -> void:
 	draft_doc = source
 	draft_initial = baseline
+	var scenery_context:=hash([source.get("world",{}),source.get("regions",[]),source.get("terrainHeight",{}),source.get("rain_intensity",0.0)])
+	if scenery_context!=_scenery_context_stamp:
+		_scenery_context_stamp=scenery_context
+		invalidate_scenery_raster()
 	var source_roads: Array=source.get("roads",[])
 	var visual_stamp: int=hash(source_roads)
 	# Include world/width context to avoid reusing a different map's geometry.
