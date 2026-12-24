@@ -16,6 +16,7 @@ const Catalog=preload("res://scripts/vehicle/player_vehicle_catalog.gd")
 const OwnershipModel=preload("res://scripts/vehicle/vehicle_ownership.gd")
 const EventRules=preload("res://scripts/world/authored_event_rules.gd")
 const Competition=preload("res://scripts/world/competition.gd")
+const DynamicBonus=preload("res://scripts/world/dynamic_event_bonus.gd")
 var drift:=Competition.new()
 var next_cut:=0.0
 var elimination_line:=""
@@ -26,6 +27,12 @@ var player: VehicleController2D
 var economy: OwnershipModel
 var world_id: String=""
 var _run_id:=""
+var dynamic_claim_id: String=""
+var _dynamic_pursuit_started:=false
+var _dynamic_clean_escape:=false
+var _displayed_dynamic_id: String=""
+var _dynamic_feedback: String=""
+var _dynamic_feedback_seconds: float=0.0
 var police: Node2D
 var awaiting_escape:=false
 var escape_remaining:=0.0
@@ -86,6 +93,7 @@ func _ready() -> void:
 	player.vehicle_reset.connect(_on_vehicle_reset)
 	available=true;z_index=6;add_to_group("streetbound_race");_refresh();queue_redraw()
 func _exit_tree() -> void:
+	_end_dynamic(false)
 	if is_instance_valid(player) and state in ["countdown","running"]:player.remove_from_group("race_participant")
 	_clear_rivals()
 func _lock_reason() -> String:
@@ -117,15 +125,74 @@ func _stage_grade(car: VehicleController2D, slot: Dictionary) -> void:
 
 func can_stage() -> bool:
 	return available and state=="idle" and _lock_reason().is_empty() and not StartArea.busy(self) and is_instance_valid(player) and ObjectiveLayer.matches(player,_gate_layer(0)) and player.global_position.distance_to(start_m*PPM)<=float(definition.get("start_radius",8))*PPM and StartArea.can_stage_at_speed(player.linear_velocity.length()) and Vector2.UP.rotated(player.rotation).dot(heading)>=.35
-func start_race() -> bool:
+func _dynamic_director() -> Node:
+	return get_tree().get_first_node_in_group("dynamic_events") if is_inside_tree() else null
+
+func dynamic_race_offer() -> Dictionary:
+	if not DynamicBonus.valid_world(world_id) or not is_instance_valid(police) or not police.has_signal("clean_escape") or state!="idle":return {}
+	var director:=_dynamic_director()
+	if not is_instance_valid(director):return {}
+	return director.call("active_for","race",str(definition.get("id","")))
+
+func dynamic_race_notice() -> String:
+	var row:=dynamic_race_offer()
+	if row.is_empty():return ""
+	var seconds:=ceili(float(row.get("remaining_ms",0))/1000.0)
+	return "LIVE EVENT  /  %d:%02d LEFT\n+50%% CASH / DRIVER XP / CAR XP / REP • BETTER PART ODDS • HEAT %d/5"%[seconds/60,seconds%60,DynamicBonus.heat(int(definition.get("race_heat",0)))]
+
+func set_dynamic_race_displayed(identity:String) -> void:
+	_displayed_dynamic_id=identity
+
+func dynamic_start_feedback() -> String:
+	return _dynamic_feedback if _dynamic_feedback_seconds>0.0 else ""
+
+func start_displayed_race() -> bool:
+	return start_race(_displayed_dynamic_id)
+
+func _dynamic_rejected() -> bool:
+	_dynamic_feedback="LIVE EVENT UNAVAILABLE / REFRESH AND CHOOSE AGAIN"
+	_dynamic_feedback_seconds=4.0
+	_refresh()
+	return false
+
+func _effective_heat() -> int:
+	var base:=int(definition.get("race_heat",0))
+	return DynamicBonus.heat(base) if not dynamic_claim_id.is_empty() else base
+
+func _on_dynamic_clean_escape(heat:int) -> void:
+	if not dynamic_claim_id.is_empty() and _dynamic_pursuit_started and heat>0:_dynamic_clean_escape=true
+
+func _end_dynamic(success:bool) -> void:
+	if dynamic_claim_id.is_empty():return
+	if is_instance_valid(police) and police.is_connected("clean_escape",_on_dynamic_clean_escape):police.disconnect("clean_escape",_on_dynamic_clean_escape)
+	_dynamic_pursuit_started=false
+	_dynamic_clean_escape=false
+	var director:=_dynamic_director()
+	if is_instance_valid(director):director.call("complete" if success else "cancel",dynamic_claim_id)
+	dynamic_claim_id=""
+
+func start_race(dynamic_token:String="") -> bool:
 	if not can_stage() or get_tree().paused:return false
+	if not dynamic_token.is_empty():
+		var row:=dynamic_race_offer()
+		if row.is_empty() or str(row.get("id",""))!=dynamic_token:return _dynamic_rejected()
 	if not _grade_route_supported() or not _prepare_guidance():
 		result="UNSUPPORTED OBJECTIVE LAYER OR NO CONNECTED ROUTE"
 		_refresh()
 		return false
 	if not _spawn_rivals():return false
+	if not dynamic_token.is_empty():
+		var director:=_dynamic_director()
+		if not is_instance_valid(director) or not bool(director.call("claim",dynamic_token,"race",str(definition.get("id","")))):
+			_clear_rivals();return _dynamic_rejected()
+		dynamic_claim_id=dynamic_token
+		_dynamic_pursuit_started=false;_dynamic_clean_escape=false
+		if not police.is_connected("clean_escape",_on_dynamic_clean_escape):police.connect("clean_escape",_on_dynamic_clean_escape)
 	if int(definition.get("entry_fee",0))>0 and not economy.pay_race_entry(definition):
+		_end_dynamic(false)
 		_clear_rivals();return false
+	_dynamic_feedback_seconds=0.0
+	_displayed_dynamic_id=""
 	awaiting_escape=false;escape_remaining=0.0
 	staged_car_id=str(economy.active_id) if is_instance_valid(economy) else ""
 	_stage_grade(player,Grid.player_slot(definition))
@@ -258,11 +325,13 @@ func _reward_summary() -> String:
 func _award_finish() -> String:
 	if not is_instance_valid(economy):return "REWARDS UNAVAILABLE"
 	var awarded: Dictionary=economy.record_authored_race(_run_id,elapsed,definition,
-		EventRules.event_key(world_id,str(definition.id)),int(definition.get("race_heat",0))==0 or (is_instance_valid(police) and int(police.get("wanted_level"))==0 and float(police.get("bust_timer"))<=0.0),floori(drift.total),cut_place)
+		EventRules.event_key(world_id,str(definition.id)),_effective_heat()==0 or (is_instance_valid(police) and int(police.get("wanted_level"))==0 and float(police.get("bust_timer"))<=0.0 and (dynamic_claim_id.is_empty() or _dynamic_clean_escape)),floori(drift.total),cut_place,not dynamic_claim_id.is_empty())
 	if str(awarded.get("result",""))!="completed":
 		return "REWARDS NOT SAVED: "+str(awarded.get("result","unknown"))
+	var was_dynamic:=not dynamic_claim_id.is_empty()
+	_end_dynamic(true)
 	var prefix: String="FIRST WIN  " if bool(awarded.get("first_win",false)) else "REWARDS  "
-	var result_text := prefix+OwnershipModel.dollars(int(awarded.get("cash",0)))+" / %d DRIVER XP / %d CAR XP"%[
+	var result_text := ("LIVE EVENT / " if was_dynamic else "")+prefix+OwnershipModel.dollars(int(awarded.get("cash",0)))+" / %d DRIVER XP / %d CAR XP"%[
 		int(awarded.get("player_xp",0)),int(awarded.get("car_xp",0))]+(" / +%d STREET REP"%int(awarded.get("underground_rep",0)) if int(awarded.get("underground_rep",0))>0 else "")
 	var part: Dictionary=awarded.get("part",{})
 	if not part.is_empty():
@@ -282,7 +351,7 @@ func _complete_course() -> void:
 		return
 	if cut_place==1 and definition.get("competition")=="elimination":
 		cut_place=1+rival_progress.filter(func(row:Dictionary):return row.finished>=0 and row.finished<=elapsed).size()
-	if int(definition.get("race_heat",0))>0 and (definition.get("competition")=="elimination" or _won_course()) and is_instance_valid(police) and int(police.get("wanted_level"))>0:
+	if _effective_heat()>0 and (definition.get("competition")=="elimination" or _won_course()) and is_instance_valid(police) and int(police.get("wanted_level"))>0:
 		awaiting_escape=true
 		escape_remaining=float(definition.get("escape_time_limit",90))
 		_clear_rivals()
@@ -356,12 +425,14 @@ func _prepare_guidance() -> bool:
 
 func quit_race() -> bool:
 	if state not in ["countdown","running"]:return false
+	_end_dynamic(false)
 	state="idle";elapsed=0;countdown=0;result="";awaiting_escape=false
 	_clear_rivals()
 	player.remove_from_group("race_participant")
 	world_guidance.set_guidance(navigation,player,false)
 	_refresh();queue_redraw();return true
 func _finish(message: String) -> void:
+	_end_dynamic(false)
 	state="results";result=message;status_timer=8;awaiting_escape=false
 	for driver in rival_drivers:
 		if is_instance_valid(driver):driver.call("stop")
@@ -369,11 +440,15 @@ func _finish(message: String) -> void:
 	world_guidance.set_guidance(navigation,player,false);queue_redraw()
 func _physics_process(dt: float) -> void:
 	if not available or not is_instance_valid(player) or dt<=0:return
+	_dynamic_feedback_seconds=maxf(0.0,_dynamic_feedback_seconds-dt)
 	var at:=player.global_position/PPM
 	if state in ["countdown","running"] and is_instance_valid(police):
 		if float(police.get("bust_timer"))>0.0 or player.damage_drive_fraction<=0.0 or player.fuel_drive_fraction<=0.0 or (is_instance_valid(economy) and str(economy.active_id)!=staged_car_id):
 			_finish("RUN FAILED / VEHICLE DISABLED, CHANGED OR BUSTED")
 			return
+	if state=="running" and not dynamic_claim_id.is_empty() and _dynamic_pursuit_started and (not is_instance_valid(police) or (int(police.get("wanted_level"))==0 and not _dynamic_clean_escape)):
+		_finish("LIVE EVENT FAILED / NO CONFIRMED POLICE ESCAPE")
+		return
 	if awaiting_escape:
 		escape_remaining-=dt
 		if not is_instance_valid(police) or escape_remaining<=0.0:
@@ -388,8 +463,9 @@ func _physics_process(dt: float) -> void:
 		else:
 			countdown-=dt
 			if countdown<=0:
-				if int(definition.get("race_heat",0))>0 and (not is_instance_valid(police) or not bool(police.call("start_pursuit",int(definition.race_heat)))):
+				if _effective_heat()>0 and (not is_instance_valid(police) or not bool(police.call("start_pursuit",_effective_heat()))):
 					_finish("DISPATCH UNAVAILABLE / RUN FAILED");return
+				if not dynamic_claim_id.is_empty():_dynamic_pursuit_started=true
 				state="running";_previous_m=at
 				for driver in rival_drivers:
 					if is_instance_valid(driver):driver.call("launch")
@@ -429,7 +505,7 @@ func _refresh() -> void:
 	var message:=result
 	var restriction: String=_lock_reason() if nearby and state=="idle" else ""
 	if awaiting_escape:
-		status_strip.set_status("running",false,"%s / FINISH COMPLETE\nLOSE POLICE / %ds / REWARDS PENDING"%[race_title,ceili(escape_remaining)])
+		status_strip.set_status("running",false,"%s%s / FINISH COMPLETE\nLOSE POLICE / %ds / REWARDS PENDING"%["LIVE EVENT / " if not dynamic_claim_id.is_empty() else "",race_title,ceili(escape_remaining)])
 		return
 	match state:
 		"idle":message="%s / %s\n%s"%[race_title,race_type,"LOCKED: "+restriction if not restriction.is_empty() else "[ F ] START" if nearby and can_stage() else "SLOW TO 15 MPH / FACE ROUTE" if not StartArea.can_stage_at_speed(player.linear_velocity.length()) else "ENTER START CIRCLE / FACE ROUTE"]
@@ -440,6 +516,7 @@ func _refresh() -> void:
 		var best:=int(economy.tour.drift.get(key,0)) if is_instance_valid(economy) else 0
 		message=drift.hud()+"\nTarget %d   /   PB %d   /   Gate %d"%[definition.get("drift_goal",500),best,next_checkpoint]
 	if state=="running" and definition.get("competition","")=="elimination":message=elimination_line+"\n"+message.get_slice("\n",1)
+	if state in ["countdown","running"] and not dynamic_claim_id.is_empty():message="LIVE EVENT / "+message
 	status_strip.set_status(state,nearby,message)
 func _draw() -> void:
 	if not available:return
@@ -454,7 +531,8 @@ func _draw() -> void:
 	draw_circle(gate,10,Color("#ffcf76"))
 func _unhandled_input(event: InputEvent) -> void:
 	if event.is_action_pressed("interact") and not event.is_echo() and can_stage():
-		if start_race():get_viewport().set_input_as_handled()
+		var requested:=_displayed_dynamic_id
+		if start_displayed_race() or not requested.is_empty():get_viewport().set_input_as_handled()
 
 func _rank_at(car:VehicleController2D,gate:int,round_number:int)->float:
 	var index:=gate if gate>0 else checkpoints.size()

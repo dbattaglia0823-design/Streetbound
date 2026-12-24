@@ -11,6 +11,7 @@ const RobberyPopup=preload("res://scripts/robbery/robbery_popup.gd")
 var robbery_popup: CanvasLayer
 var loot_fraction:=1.0
 const HudStyle = preload("res://scripts/ui/driving_hud.gd")
+const DynamicBonus=preload("res://scripts/world/dynamic_event_bonus.gd")
 var player: VehicleController2D
 var world: Node2D
 var economy: Object
@@ -43,6 +44,9 @@ var early_finish_button: Button
 var remaining_seconds := 0.0
 var started_car_id := ""
 var run_token := ""
+var dynamic_claim_id := ""
+var _dynamic_pursuit_started:=false
+var _dynamic_clean_escape:=false
 var _run_sequence := 0
 var notice := "NO ACTIVE CONTRACT"
 var notice_seconds := 0.0
@@ -164,7 +168,48 @@ func offer_lock_reason(contact: Dictionary, offer: Dictionary) -> String:
 		return "CONTRACT COMPLETED"
 	return Rules.availability_text(robbery_availability(offer)) if not Rules.robbery_profile(offer).is_empty() else ""
 
-func try_start_offer(contact: Dictionary, selected: Dictionary, risk: String = "standard", use_hired_crew: bool = false) -> Dictionary:
+func _dynamic_director() -> Node:
+	return get_tree().get_first_node_in_group("dynamic_events") if is_inside_tree() else null
+
+func dynamic_offer(contact:Dictionary,offer:Dictionary) -> Dictionary:
+	var director:=_dynamic_director()
+	if not is_instance_valid(director) or not is_instance_valid(police) or not is_instance_valid(economy) or not is_instance_valid(marker_source) or not police.has_signal("clean_escape"):return {}
+	if not DynamicBonus.valid_world(str(marker_source.get("world_id"))):return {}
+	if str(offer.get("kind",""))!="robbery" or not RobberySession.supports(offer) or not offer_lock_reason(contact,offer).is_empty():return {}
+	var row:Dictionary=director.call("active_robbery_for_offer",str(contact.get("id","")),str(offer.get("id","")))
+	if row.is_empty():return {}
+	var site:=str(row.get("site_id",""))
+	if not Rules.robbery_target_ids(offer).has(site) or _find_robbery_target(site).is_empty():return {}
+	var pinned:=Rules.with_robbery_target(offer,site)
+	if pinned.is_empty() or not bool(robbery_availability(pinned).get("available",false)):return {}
+	return row
+
+func dynamic_offer_notice(contact:Dictionary,offer:Dictionary) -> String:
+	var row:=dynamic_offer(contact,offer)
+	if row.is_empty():return ""
+	var seconds:=ceili(float(row.get("remaining_ms",0))/1000.0)
+	return "%s / %d:%02d LEFT / +50%% CASH / DRIVER XP / CAR XP / REP / BETTER PART ODDS / HEAT %d/5"%[str(row.get("name","LIVE EVENT")),seconds/60,seconds%60,DynamicBonus.heat(Rules.configured_wanted("robbery",offer))]
+
+func _dynamic_unavailable() -> Dictionary:
+	return {"result":"dynamic_unavailable","message":"LIVE EVENT UNAVAILABLE / REFRESH AND CHOOSE AGAIN"}
+
+func _effective_heat(kind:String,offer:Dictionary) -> int:
+	var base:=Rules.configured_wanted(kind,offer)
+	return DynamicBonus.heat(base) if not dynamic_claim_id.is_empty() and kind=="robbery" else base
+
+func _on_dynamic_clean_escape(heat:int) -> void:
+	if not dynamic_claim_id.is_empty() and _dynamic_pursuit_started and heat>0:_dynamic_clean_escape=true
+
+func _end_dynamic(success:bool) -> void:
+	if dynamic_claim_id.is_empty():return
+	if is_instance_valid(police) and police.is_connected("clean_escape",_on_dynamic_clean_escape):police.disconnect("clean_escape",_on_dynamic_clean_escape)
+	_dynamic_pursuit_started=false
+	_dynamic_clean_escape=false
+	var director:=_dynamic_director()
+	if is_instance_valid(director):director.call("complete" if success else "cancel",dynamic_claim_id)
+	dynamic_claim_id=""
+
+func try_start_offer(contact: Dictionary, selected: Dictionary, risk: String = "standard", use_hired_crew: bool = false, dynamic_token:String="") -> Dictionary:
 	if not is_instance_valid(marker_source) or str(contact.get("type","")) != "contract_contact":
 		return {"result":"invalid"}
 	if not bool(marker_source.call("_enabled",contact)):
@@ -210,8 +255,15 @@ func try_start_offer(contact: Dictionary, selected: Dictionary, risk: String = "
 	var capacity_lock := vehicle_requirement(chosen)
 	if not capacity_lock.is_empty():
 		return {"result":"vehicle_capacity","message":capacity_lock}
+	var dynamic_row:Dictionary={}
+	if not dynamic_token.is_empty():
+		dynamic_row=dynamic_offer(contact,chosen)
+		if str(dynamic_row.get("id",""))!=dynamic_token:return _dynamic_unavailable()
+		# Pin the actual displayed target, never substitute a random alternative.
+		source.properties.erase("robbery_marker_ids")
+		source.properties["robbery_marker_id"]=str(dynamic_row.site_id)
 	var ids: Array = economy.call("crew_for_offer",chosen) if use_hired_crew and not Rules.robbery_profile(chosen).is_empty() else []
-	return try_start(source,chosen,ids)
+	return try_start(source,chosen,ids,dynamic_row)
 
 ## Career navigation uses the real active contact, not a fabricated waypoint.
 func career_contact() -> Dictionary:
@@ -231,7 +283,7 @@ func _waypoints() -> Node:
 func _road_accessible(position_m: Vector2, layer: int=0) -> bool:
 	return layer==0 or ObjectiveLayer.supported(world,position_m,layer)
 
-func try_start(source: Dictionary, authored_offer: Dictionary = {}, crew_ids: Array = []) -> Dictionary:
+func try_start(source: Dictionary, authored_offer: Dictionary = {}, crew_ids: Array = [], dynamic_row:Dictionary={}) -> Dictionary:
 	if not is_instance_valid(player) or not is_instance_valid(economy) or not is_instance_valid(police):
 		return {"result":"unavailable"}
 	if not active.is_empty():
@@ -322,9 +374,23 @@ func try_start(source: Dictionary, authored_offer: Dictionary = {}, crew_ids: Ar
 	if heat > 0 and kind != "robbery" and not bool(police.call("start_pursuit",heat)):
 		guide.call("clear_destination")
 		return {"result":"police_unavailable","message":"Unable to begin getaway pursuit on this road"}
+	if not dynamic_row.is_empty():
+		var director:=_dynamic_director()
+		var identity:=str(dynamic_row.get("id",""))
+		var contact_id:=str(dynamic_row.get("contact_id",""))
+		var offer_id:=str(dynamic_row.get("offer_id",""))
+		var site_id:=str(dynamic_row.get("site_id",""))
+		var key:=contact_id+"/"+offer_id+"/"+site_id
+		if kind!="robbery" or str(source.get("id",""))!=contact_id+"_"+offer_id or str(authored_offer.get("id",""))!=offer_id or str(robbery.get("id",""))!=site_id or str(dynamic_row.get("target_id",""))!=key or not is_instance_valid(director) or not bool(director.call("claim",identity,"robbery",key)):
+			guide.call("clear_destination")
+			return _dynamic_unavailable()
+		dynamic_claim_id=identity
+		_dynamic_pursuit_started=false;_dynamic_clean_escape=false
+		if not police.is_connected("clean_escape",_on_dynamic_clean_escape):police.connect("clean_escape",_on_dynamic_clean_escape)
 	if not Rules.robbery_profile(authored_offer).is_empty():
 		var reservation: String = economy.call("reserve_robbery_location",str(marker_source.get("world_id")),authored_offer,-1,_rotation_clock())
 		if reservation != "ready":
+			_end_dynamic(false)
 			guide.call("clear_destination")
 			return {"result":reservation,"message":"LOCATION UNAVAILABLE / "+reservation.to_upper().replace("_"," ")}
 	_run_sequence += 1
@@ -344,9 +410,9 @@ func try_start(source: Dictionary, authored_offer: Dictionary = {}, crew_ids: Ar
 	started_car_id = str(economy.active_id)
 	remaining_seconds = Rules.configured_time(kind,authored_offer)*float(_crew_quote(authored_offer).get("time_factor",1.0))
 	initial_seconds = remaining_seconds
-	notice = "DRIVE TO " + str(next_stop.get("name","DESTINATION")).to_upper()
+	notice = ("LIVE EVENT / " if not dynamic_claim_id.is_empty() else "")+"DRIVE TO " + str(next_stop.get("name","DESTINATION")).to_upper()
 	notice_seconds = 4.0
-	return {"result":"started","kind":kind,"destination":str(target.get("name","Destination"))}
+	return {"result":"started","kind":kind,"destination":str(target.get("name","Destination")),"dynamic":not dynamic_claim_id.is_empty()}
 
 func _clear_route() -> void:
 	var guide := _waypoints()
@@ -358,6 +424,7 @@ func _clear_route() -> void:
 		guide.call("clear_destination")
 
 func _end(message: String) -> void:
+	_end_dynamic(false)
 	if is_instance_valid(robbery_popup):
 		robbery_popup.call("cancel")
 		robbery_popup=null
@@ -393,6 +460,7 @@ func abandon() -> void:
 		_end("CONTRACT ABANDONED")
 
 func _exit_tree() -> void:
+	_end_dynamic(false)
 	if is_instance_valid(robbery_popup):robbery_popup.call("cancel")
 	if is_instance_valid(player) and not active.is_empty():
 		player.clear_mission_payload()
@@ -404,11 +472,15 @@ func _request_early_finish() -> void:
 func _complete() -> void:
 	if active.is_empty() or destination.is_empty() or stage != "delivery":
 		return
+	if not dynamic_claim_id.is_empty() and (not _dynamic_clean_escape or not is_instance_valid(police) or int(police.get("wanted_level"))>0 or float(police.get("bust_timer"))>0.0):
+		return
 	var kind := str(active.get("properties",{}).get("contract_kind","courier"))
 	var event_key := str(marker_source.get("world_id")) + "::" + str(active.get("id",""))
-	var payout: Dictionary = economy.call("record_driving_contract",run_token, event_key, kind, offer_settings,mission_crew,1,loot_fraction)
+	var payout: Dictionary = economy.call("record_driving_contract",run_token, event_key, kind, offer_settings,mission_crew,1,loot_fraction,not dynamic_claim_id.is_empty())
 	if str(payout.get("result","")) == "completed":
-		var result_text := "JOB COMPLETE / +%s / +%d DRIVER XP / +%d STREET REP" % [
+		var was_dynamic:=not dynamic_claim_id.is_empty()
+		_end_dynamic(true)
+		var result_text := ("LIVE EVENT / " if was_dynamic else "")+"JOB COMPLETE / +%s / +%d DRIVER XP / +%d STREET REP" % [
 			economy.dollars(int(payout.get("cash",0))), int(payout.get("player_xp",0)),
 			int(payout.get("underground_rep",0))]
 		if int(payout.get("crew_count",0))>0:
@@ -452,10 +524,11 @@ func _begin_robbery_delivery(collected_kg:int=-1) -> void:
 	if (payload!=Vector2i.ZERO or collected_kg>=0) and not player.load_mission_payload(payload.x,cargo):
 		_end("ROBBERY FAILED / VEHICLE CAPACITY")
 		return
-	var next_heat:=Rules.configured_wanted("robbery",offer_settings)
+	var next_heat:=_effective_heat("robbery",offer_settings)
 	if next_heat>0 and not bool(police.call("start_pursuit",next_heat)):
 		_end("ROBBERY FAILED / NO POLICE ROUTE")
 		return
+	if not dynamic_claim_id.is_empty():_dynamic_pursuit_started=true
 	stage="delivery"
 	var guide:=_waypoints()
 	if is_instance_valid(guide):
@@ -486,6 +559,9 @@ func _physics_process(dt: float) -> void:
 		return
 	if is_instance_valid(police) and float(police.get("bust_timer")) > 0.0:
 		_end("CONTRACT FAILED / BUSTED")
+		return
+	if stage=="delivery" and not dynamic_claim_id.is_empty() and _dynamic_pursuit_started and (not is_instance_valid(police) or (int(police.get("wanted_level"))==0 and not _dynamic_clean_escape)):
+		_end("LIVE EVENT FAILED / NO CONFIRMED POLICE ESCAPE")
 		return
 	if stage == "robbery":
 		if ObjectiveLayer.matches(player,ObjectiveLayer.marker_layer(robbery_target)) and MarkerAreas.contains_interaction(robbery_target,player.global_position/PPM,Rules.configured_arrival_radius(offer_settings)) and Rules.arrived(0.0,player.linear_velocity.length()):
@@ -545,13 +621,13 @@ func _process(dt: float) -> void:
 		contract_title.text = "CONTRACT RESULT"
 		readout.text = notice if notice_seconds>0.0 else ""
 		return
-	contract_title.text = str(active.get("name","DRIVING CONTRACT")).to_upper()
+	contract_title.text = ("LIVE EVENT / " if not dynamic_claim_id.is_empty() else "")+str(active.get("name","DRIVING CONTRACT")).to_upper()
 	deadline_bar.value = clampf(remaining_seconds/maxf(1.0,initial_seconds)*100.0,0.0,100.0)
 	var kind := str(active.get("properties",{}).get("contract_kind","courier"))
 	var dist_m := player.global_position.distance_to(
 		Vector2(float(destination.x),float(destination.y)) * PPM) / PPM
 	var objective := ("STOP TO BEGIN ROBBERY" if RobberySession.supports(offer_settings) else "WAIT FOR CREW %ds" % maxi(0,ceili(_robbery_hold(offer_settings)-robbery_progress))) if stage=="robbery" else \
-		("EVADE POLICE & DELIVER" if Rules.configured_wanted(kind,offer_settings) > 0 else "DELIVER")
+		("EVADE POLICE & DELIVER" if _effective_heat(kind,offer_settings) > 0 else "DELIVER")
 	if stage=="robbery":
 		dist_m = player.global_position.distance_to(
 			Vector2(float(robbery_target.x),float(robbery_target.y)) * PPM) / PPM

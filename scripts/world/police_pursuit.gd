@@ -689,6 +689,15 @@ func _despawn_units() -> void:
 	units.clear()
 	replacement_timers.clear()
 
+## Only the completed search branch calls this. Generic dispatch failure,
+## disconnect and forced cleanup still clear through _escape without credit.
+func _confirm_clean_escape() -> void:
+	if wanted_level<=0 or bust_timer>0.0:return
+	clean_escape.emit(wanted_level)
+	if not shared_session and is_instance_valid(economy) and economy.has_method("first_activity"):
+		economy.call("first_activity","escapes",str(wanted_level),wanted_level)
+	_escape()
+
 func _escape() -> void:
 	wanted_level = 0
 	phase = "clear"
@@ -856,10 +865,7 @@ func _physics_process(dt: float) -> void:
 		_spawn_units()
 	if phase == "search" and search_clock >= float(Tactics.profile(wanted_level)["search_seconds"]):
 		# Failed dispatch, disconnect cleanup and forced resets are not wins.
-		if shared_session:clean_escape.emit(wanted_level)
-		elif is_instance_valid(economy) and economy.has_method("first_activity"):
-			economy.call("first_activity","escapes",str(wanted_level),wanted_level)
-		_escape()
+		_confirm_clean_escape()
 		return
 	if phase == "chase" and wanted_level >= 4 and seen and \
 			last_seen_position_m.distance_to(roadblock_reference_m)>BLOCK_REEVALUATE_M:
