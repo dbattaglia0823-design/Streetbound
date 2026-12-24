@@ -150,6 +150,12 @@ func _run() -> void:
 			ascending=false
 			break
 	check("car_catalog_sorted_by_actual_price_low_to_high",ascending)
+	var cached_sort_key:Array=dash._car_sort_keys[0]
+	var reordered_copy:Array[Dictionary]=dash._sorted_cars()
+	reordered_copy.reverse()
+	check("unchanged_catalog_reuses_sort_and_returns_independent_array",
+		is_same(cached_sort_key,dash._car_sort_keys[0]) and
+		str(dash._sorted_cars()[0].id)==str(ordered[0].id))
 	while dash.car_load_more.visible:
 		dash._append_car_batch()
 	check("all_catalog_cars_accessible_with_incremental_loading",
@@ -178,7 +184,26 @@ func _run() -> void:
 		dash.car_rows.size()==mini(18,catalog.size()) and
 		str(dash.car_rows[0].entry.id)=="test-future-catalog-car" and
 		(dash.car_rows[0].row as Button).disabled)
-	catalog.erase(new_car)
+	# Same-length mutations must not retain stale sort keys or outdated
+	# record references, and a removed entry must disappear immediately.
+	new_car["price_usd"]=9223372036854775807
+	check("live_catalog_reprice_invalidates_cached_order",
+		str(dash._sorted_cars().back().id)=="test-future-catalog-car")
+	new_car["price_usd"]=1
+	var replacement:Dictionary=new_car.duplicate()
+	replacement["dealership_id"]="another-missing-dealership"
+	var live_index:=catalog.find(new_car)
+	catalog[live_index]=replacement
+	dash._filter_cars("")
+	check("same_sort_keys_replaced_record_retains_current_identity",
+		not dash.car_rows.is_empty() and
+		is_same(dash.car_rows[0].entry,replacement) and
+		(dash.car_rows[0].row as Button).disabled)
+	catalog.erase(replacement)
+	var after_removal:Array[Dictionary]=dash._sorted_cars()
+	check("live_catalog_removal_invalidates_cached_order",
+		after_removal.size()==catalog.size() and
+		not after_removal.any(func(entry:Dictionary)->bool:return str(entry.id)=="test-future-catalog-car"))
 	# Testing Map intentionally has no authored dealers. Test a genuine
 	# placed shop in the disposable running world and retain missing-site
 	# coverage above, without altering the immutable published source.

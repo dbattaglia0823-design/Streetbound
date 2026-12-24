@@ -71,6 +71,8 @@ var car_count_label: Label
 # Small, lazily created previews avoid loading all vehicle art on pause.
 var car_thumbnail_cache: Dictionary = {}
 var _sorted_car_entries:Array[Dictionary]=[]
+var _car_sort_sources:Array[Dictionary]=[]
+var _car_sort_keys:Array=[]
 var _car_thumbs_dirty:=true
 var _last_thumb_rect:=Rect2()
 var _last_thumb_scroll:=-1
@@ -1013,10 +1015,32 @@ static func _car_price_less(a: Dictionary, b: Dictionary) -> bool:
 
 
 func _sorted_cars() -> Array[Dictionary]:
-	if _sorted_car_entries.is_empty():
-		for entry in Catalog.all():_sorted_car_entries.append(entry)
+	# Catalog.all() is a live roster, including authoring/test additions
+	# and removals. Keep the cheap cached order only while its references
+	# and exact comparison keys still match, not just its initial size.
+	var catalog:=Catalog.all()
+	var changed:=catalog.size()!=_car_sort_sources.size()
+	if not changed:
+		for i in catalog.size():
+			var entry:Dictionary=catalog[i]
+			var keys:Array=_car_sort_keys[i]
+			if not is_same(entry,_car_sort_sources[i]) or \
+					str(entry.get("id",""))!=keys[0] or int(entry.get("price_usd",0))!=keys[1] or \
+					str(entry.get("display_name","")).to_lower()!=keys[2]:
+				changed=true
+				break
+	if changed:
+		_sorted_car_entries.clear()
+		_car_sort_sources.clear()
+		_car_sort_keys.clear()
+		for entry in catalog:
+			_car_sort_sources.append(entry)
+			_car_sort_keys.append([str(entry.get("id","")),int(entry.get("price_usd",0)),str(entry.get("display_name","")).to_lower()])
+			_sorted_car_entries.append(entry)
 		_sorted_car_entries.sort_custom(_car_price_less)
-	return _sorted_car_entries
+	# Preserve the browser's prior independent array result; callers can
+	# inspect or reorder it without mutating the cached roster order.
+	return _sorted_car_entries.duplicate()
 
 
 func _car_dealership_site(entry: Dictionary) -> Dictionary:

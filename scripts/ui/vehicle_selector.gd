@@ -293,7 +293,10 @@ func _refresh_card_build(item:Dictionary)->void:
 	var entry:Dictionary=item.entry
 	var id:=str(entry.id)
 	var fitted:=is_instance_valid(inventory)
-	var templates:Array[Dictionary]=inventory.installed_templates(id) if fitted else []
+	# Explicitly typed empty array: 4.4.1 does not preserve the
+	# Array[Dictionary] type of the empty arm of a ternary.
+	var templates:Array[Dictionary]=[]
+	if fitted:templates=inventory.installed_templates(id)
 	var level:=inventory.level_for_car(id) if fitted else 1
 	var rarity:=inventory.highest_upgrade_rarity(id).to_upper() if fitted else "STOCK"
 	var signature:Array=[fitted,level,rarity,templates]
