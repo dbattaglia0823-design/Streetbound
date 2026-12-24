@@ -29,13 +29,15 @@ class GuardedRelease(unittest.TestCase):
         self.assertEqual({k:v for k,v in self.doc.items() if k!='props'},{k:v for k,v in self.old.items() if k!='props'})
         self.assertEqual(self.doc['props'][:len(self.old['props'])],self.old['props'])
         new=self.doc['props'][len(self.old['props']):]
-        self.assertEqual(len(new),83);self.assertTrue(all(p['type']=='guardrail' and p['id'].startswith(ID_PREFIX) for p in new))
+        self.assertEqual(len(new),85);self.assertTrue(all(p['type']=='guardrail' and p['id'].startswith(ID_PREFIX) for p in new))
         baked={p['authoring_id']:p for p in self.archive['props'] if str(p.get('authoring_id','')).startswith(ID_PREFIX)}
         self.assertEqual(set(baked),{p['id'] for p in new})
         for p in new:
             self.assertEqual(baked[p['id']]['guardrail_layers'],p['guardrailLayers'])
             self.assertEqual(baked[p['id']]['guardrail_points'],p['guardrailPoints'])
-        self.assertEqual(Counter(tuple(p['guardrail_layers']) for p in baked.values()),{(0,):37,(1,):42,(0,1):4})
+            self.assertEqual(baked[p['id']].get('guardrail_art_layer'),p.get('guardrailArtLayer'))
+        self.assertEqual(Counter(tuple(p['guardrail_layers']) for p in baked.values()),{(0,):39,(1,):42,(0,1):4})
+        self.assertEqual(sum(p.get("guardrail_art_layer")==1 and p["guardrail_layers"]==[0] for p in baked.values()),4)
         for k in ('roads','segments','road_connections','junctions','terrain','walls','editor_races','editor_game_markers','editor_dealerships','editor_required_assets','editor_asset_manifest'):
             self.assertEqual(self.prior.get(k),self.archive.get(k),k)
         still=[p for p in self.archive['props'] if not str(p.get('authoring_id','')).startswith(ID_PREFIX)]

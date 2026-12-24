@@ -49,9 +49,12 @@ def bands_for(bounds,side):
     # midpoint. A continuous dual-layer seam covers that precise interval.
     north_low=n0+(n1-n0)*(2.6/6.);north_high=n0+(n1-n0)*(3.4/6.)
     south_high=s0+(s1-s0)*(2.6/6.);south_low=s0+(s1-s0)*(3.4/6.)
-    return ((start,north_low,[0]),(north_low,north_high,[0,1]),
-            (north_high,south_high,[1]),(south_high,south_low,[0,1]),
-            (south_low,end,[0]))
+    # Split at ramp artwork boundaries as well as physical band changes.
+    # The lower ramp still collides at ground height, but its rail must be
+    # drawn over the ramp's continuous raised pavement art (layer 1).
+    return ((start,n0,[0],0),(n0,north_low,[0],1),
+            (north_low,north_high,[0,1],1),(north_high,south_high,[1],1),
+            (south_high,south_low,[0,1],1),(south_low,s1,[0],1),(s1,end,[0],0))
 
 
 def _clean_points(points):
@@ -72,14 +75,14 @@ def rail_specs(world):
         offset=_offset(path,OFFSET*sign)
         if len(offset)!=len(path):raise ValueError('Unexpected miter discontinuity')
         serial=0
-        for start,end,layers in bands_for(bounds,side):
+        for start,end,layers,art in bands_for(bounds,side):
             # Even partitions avoid very short tail pieces while bounding
             # source prop bbox, local renderer work and per-path point count.
             count=math.ceil((end-start)/MAX_PIECE)
             for i in range(count):
                 a=start+(end-start)*i/count;b=start+(end-start)*(i+1)/count
                 pts=_clean_points(_slice(offset,stations,a,b))
-                yield side,serial,layers,a,b,pts
+                yield side,serial,layers,a,b,art,pts
                 serial+=1
 
 
@@ -87,8 +90,10 @@ def add_ring_guardrails(world):
     """Append only real guardrail path props to the V2 authored world."""
     props=world['props']
     if any(p['id'].startswith(ID_PREFIX) for p in props):raise ValueError('Crown ring guardrails already authored')
-    for side,serial,layers,a,b,pts in rail_specs(world):
+    for side,serial,layers,a,b,art,pts in rail_specs(world):
         x0,y0=map(min,zip(*pts));x1,y1=map(max,zip(*pts));x=round((x0+x1)/2,3);y=round((y0+y1)/2,3)
-        props.append(dict(id=f'{ID_PREFIX}{side}-{serial:03d}',name=f'Crown waterfront guardrail ({side})',type='guardrail',assetId='',x=x,y=y,rotation=0,scale=1,assetSize=[round(x1-x0+WIDTH,3),round(y1-y0+WIDTH,3)],guardrailWidth=WIDTH,guardrailLayers=layers,guardrailPoints=[[round(px-x,3),round(py-y,3)] for px,py in pts]))
+        prop=dict(id=f'{ID_PREFIX}{side}-{serial:03d}',name=f'Crown waterfront guardrail ({side})',type='guardrail',assetId='',x=x,y=y,rotation=0,scale=1,assetSize=[round(x1-x0+WIDTH,3),round(y1-y0+WIDTH,3)],guardrailWidth=WIDTH,guardrailLayers=layers,guardrailPoints=[[round(px-x,3),round(py-y,3)] for px,py in pts])
+        if art!=max(layers):prop['guardrailArtLayer']=art
+        props.append(prop)
     if len(props)>8000:raise ValueError('Crown rail props exceed authored limit')
     return world

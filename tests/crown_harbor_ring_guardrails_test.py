@@ -23,14 +23,14 @@ class WaterfrontRail(unittest.TestCase):
         self.assertEqual(dict(self.world,props=self.world['props'][:-len(self.rails)]),self.base)
         self.assertEqual(self.world,add_ring_guardrails(deepcopy(self.base)))
         with self.assertRaises(ValueError):add_ring_guardrails(deepcopy(self.world))
-        self.assertEqual(len(self.rails),83);self.assertLess(len(self.world['props']),8000)
+        self.assertEqual(len(self.rails),85);self.assertLess(len(self.world['props']),8000)
     def test_connected_continuous_rail_props_and_true_layer_transitions(self):
         self.assertEqual(OFFSET,11.);self.assertEqual(WIDTH,.65)
         for side in ('outer','inner'):
             rails=[p for p in self.rails if f'{ID_PREFIX}{side}-' in p['id']];specs=[s for s in self.specs if s[0]==side]
             last=None;distance=0.
             for p,sp in zip(rails,specs):
-                pts=abs_points(p);self.assertEqual(pts,sp[-1]);self.assertEqual(p['guardrailLayers'],sp[2]);self.assertEqual(p['guardrailWidth'],WIDTH)
+                pts=abs_points(p);self.assertEqual(pts,sp[-1]);self.assertEqual(p['guardrailLayers'],sp[2]);self.assertEqual(p['guardrailWidth'],WIDTH);self.assertEqual(p.get('guardrailArtLayer',max(p['guardrailLayers'])),sp[5])
                 self.assertTrue(2<=len(pts)<=100);self.assertLessEqual(sp[4]-sp[3],MAX_PIECE+.001)
                 self.assertLessEqual(math.hypot(*p['assetSize']),130.)
                 self.assertTrue(all(math.dist(a,b)>=.5 for a,b in zip(pts,pts[1:])))
@@ -38,8 +38,10 @@ class WaterfrontRail(unittest.TestCase):
                 last=pts[-1];distance+=sum(math.dist(a,b) for a,b in zip(pts,pts[1:]))
             self.assertGreater(distance,5800 if side=='outer' else 3500)
             self.assertEqual(Counter(tuple(p['guardrailLayers']) for p in rails)[(0,1)],2)
-            b=bands_for(self.bounds,side);self.assertEqual([tuple(z[2]) for z in b],[(0,),(0,1),(1,),(0,1),(0,)])
-            for z in (b[1],b[3]):self.assertAlmostEqual(z[1]-z[0],170*.8/6,places=6)
+            b=bands_for(self.bounds,side);self.assertEqual([tuple(z[2]) for z in b],[(0,),(0,),(0,1),(1,),(0,1),(0,),(0,)])
+            self.assertEqual([z[3] for z in b],[0,1,1,1,1,1,0])
+            self.assertEqual(sum(p.get('guardrailArtLayer')==1 for p in rails),2)
+            for z in (b[2],b[4]):self.assertAlmostEqual(z[1]-z[0],170*.8/6,places=6)
             if side=='outer':self.assertEqual(abs_points(rails[0])[0],(4156.,650.));self.assertEqual(abs_points(rails[-1])[-1],(34.,2500.))
             else:self.assertEqual(abs_points(rails[0])[0],(4134.,920.));self.assertEqual(abs_points(rails[-1])[-1],(1700.,2834.))
     def test_actual_rail_edges_clear_traffic_lanes_existing_ground_props_and_access(self):
