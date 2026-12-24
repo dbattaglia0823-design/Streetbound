@@ -9,6 +9,56 @@ var scenery_cache:Node2D
 const FitRoadRaster=preload("res://scripts/dev/editor_fit_road_raster.gd")
 const MotorFinish=preload("res://scripts/visual/motor_finish.gd")
 var fit_road_cache:Node
+var fit_diagnostic_cache:Node
+var fit_diagnostic_source:Node2D
+var _fit_diagnostic_key:Array=[]
+var _fit_diagnostic_requested:=false
+
+## Keep traffic/junction inspection visible; only the idle complete-map
+## overlay can use a static raster. Selection, edits, layer isolation and
+## close inspection retain original vector commands and exact draw order.
+func _diagnostic_key()->Array:
+	if not custom_terrain or runtime_playtest or not is_visible_in_tree() or DisplayServer.get_name()=="headless" or not bool(layer_flags.get("roads",true)) or not (show_lanes or show_junctions):return []
+	if not network_is_draft or not is_instance_valid(network) or preview_network_stamp!=_visual_road_stamp or int(layer_flags.get("road_isolation_layer",99))!=99:return []
+	if not selected.is_empty() or not selected_source_id.is_empty() or not group_selected_ids.is_empty() or marquee_active or not pending_shape.is_empty() or not drag_preview.is_empty() or source_anchor_mode:return []
+	if zoom_level>=.035 or _draft_road_paint_key.size()<4 or not bool(_draft_road_paint_key[3]):return []
+	return [network.get_instance_id(),preview_network_stamp,_visual_road_stamp,_local_visual_valid,show_lanes,show_junctions,_draft_road_paint_view]
+
+func _paint_complete_diagnostic(canvas:Node2D)->void:_paint_diagnostic_ink(canvas,true)
+
+func _use_fit_diagnostics()->bool:
+	if not is_instance_valid(fit_diagnostic_source):return false
+	var valid:bool=not _fit_diagnostic_key.is_empty() and _diagnostic_key()==_fit_diagnostic_key
+	if not valid:
+		fit_diagnostic_source.hide()
+		if is_instance_valid(fit_diagnostic_cache):
+			for entry in fit_diagnostic_cache.entries:entry.sprite.hide()
+	return valid
+
+func _update_fit_diagnostics()->void:
+	if not is_instance_valid(fit_diagnostic_source):return
+	var current:=_diagnostic_key()
+	if current!=_fit_diagnostic_key:
+		fit_diagnostic_cache.invalidate();_fit_diagnostic_key=current
+		fit_diagnostic_source.visible=not current.is_empty()
+		fit_diagnostic_source.queue_redraw();queue_redraw()
+	if current.is_empty():return
+	# A transient selection may hide the cached ink before the process
+	# pass sees the key. Restore only the current validated context.
+	fit_diagnostic_source.show()
+	if fit_diagnostic_cache.ready_cache:
+		for entry in fit_diagnostic_cache.entries:entry.sprite.show()
+	var stretch:=get_viewport().get_stretch_transform().get_scale()
+	var required:float=zoom_level*maxf(1.0,maxf(stretch.x,stretch.y))
+	if fit_diagnostic_cache.has_attempt(current,required) or _fit_diagnostic_requested:return
+	_fit_diagnostic_requested=true
+	_finish_fit_diagnostic_request.call_deferred(current,required)
+
+func _finish_fit_diagnostic_request(key:Array,required:float)->void:
+	_fit_diagnostic_requested=false
+	if key!=_fit_diagnostic_key or _diagnostic_key()!=key:return
+	fit_diagnostic_cache.configure(self,{20:[{"node":fit_diagnostic_source,"paint":_paint_complete_diagnostic}]},key,_draft_road_paint_view,required)
+
 var _fit_road_context:Array=[]
 var _fit_road_requested:=false
 var _fit_road_sources:Array=[]
@@ -1212,6 +1262,11 @@ func _ready() -> void:
 	paved_terrain_preview.draw.connect(_paint_paved_terrain)
 	add_child(paved_terrain_preview)
 	fit_road_cache=FitRoadRaster.new();add_child(fit_road_cache)
+	fit_diagnostic_source=Node2D.new();fit_diagnostic_source.name="FitDiagnosticInk"
+	fit_diagnostic_source.z_as_relative=false;fit_diagnostic_source.z_index=20
+	fit_diagnostic_source.draw.connect(_paint_complete_diagnostic.bind(fit_diagnostic_source))
+	fit_diagnostic_source.hide();add_child(fit_diagnostic_source)
+	fit_diagnostic_cache=FitRoadRaster.new();add_child(fit_diagnostic_cache)
 
 func set_view(center: Vector2, screen_size: Vector2, zoom_level: float) -> void:
 	var extents:=screen_size*.5/maxf(.003,zoom_level)
@@ -1239,6 +1294,7 @@ func invalidate_scenery_raster()->void:
 	if is_instance_valid(scenery_cache):scenery_cache.invalidate()
 
 func _process(_dt:float)->void:
+	_update_fit_diagnostics()
 	if is_instance_valid(fit_road_cache) and (fit_road_cache.pending or fit_road_cache.ready_cache):
 		_fit_road_preview_update()
 	if not custom_terrain or runtime_playtest or not is_visible_in_tree() or not is_instance_valid(preview_scenery):
@@ -1435,59 +1491,7 @@ func _draw() -> void:
 			for p in path:pixels.append(p*PPM)
 			draw_polyline(pixels,Color("#252f39"),maxf(13.0,4.0/maxf(.003,zoom_level)),true)
 			draw_polyline(pixels,Color("#c6dfef"),maxf(6.0,2.0/maxf(.003,zoom_level)),true)
-	if not runtime_playtest and show_lanes and layer_flags.get("roads",true) and is_instance_valid(network) and (not network_is_draft or preview_network_stamp==_visual_road_stamp):
-		for edge in network.edges:
-			var filter_layer:=int(layer_flags.get("road_isolation_layer",99))
-			if filter_layer!=99 and filter_layer not in [roundi(float(edge.get("start_height_m",0))/6.0),roundi(float(edge.get("end_height_m",0))/6.0)]:continue
-			if not network_is_draft:
-				if Roads.editor_hidden.has(int(edge.road)):continue
-				if bool(edge.connector) and not edge.next.is_empty() and Roads.editor_hidden.has(int(network.edges[int(edge.next[0])].road)):continue
-			var points: PackedVector2Array = edge.points
-			if points.size()<2:
-				continue
-			var middle := points[points.size()/2]
-			if not _visible_point(middle) and not _visible_point(points[0]) and \
-					not _visible_point(points[points.size()-1]):
-				continue
-			var connector := bool(edge.connector)
-			var highlighted: bool = selected.get("kind","") == "road" and \
-				int(selected.get("index",-1)) == int(edge.road)
-			var color := Color(1.0,0.60,0.19,0.91) if connector else \
-				(Color(0.27,1.0,0.95,0.95) if highlighted else
-				Color(0.35,0.83,0.94,0.70))
-			draw_polyline(points,color,5.0 if highlighted else 2.8,true)
-			var middle_idx := points.size()/2
-			var tangent := (points[mini(middle_idx+1,points.size()-1)]-
-				points[maxi(0,middle_idx-1)]).normalized()
-			if tangent.length_squared()>0.25:
-				var side := tangent.orthogonal()
-				draw_line(middle-tangent*13.0+side*9.0,middle,color,3.0,true)
-				draw_line(middle-tangent*13.0-side*9.0,middle,color,3.0,true)
-	if not runtime_playtest and show_junctions and layer_flags.get("roads",true):
-		var junctions: Array=visual_junctions() if has_visual_topology() else ([] if _visual_road_stamp!=hash(draft_initial.get("roads",[])) else world.data.junctions)
-		for index in junctions.size():
-			var j: Dictionary = junctions[index]
-			var filter_layer:=int(layer_flags.get("road_isolation_layer",99))
-			if filter_layer!=99 and int(j.get("road_layer",0))!=filter_layer:continue
-			var hidden:=false
-			for road_id in j.get("roads",[]):
-				if not has_visual_topology() and Roads.editor_hidden.has(int(road_id)):hidden=true;break
-			if hidden:continue
-			var center := Vector2(float(j.p[0]),float(j.p[1]))*PPM
-			if not _visible_point(center):
-				continue
-			var chosen: bool = selected.get("kind","")=="junction" and \
-				int(selected.get("index",-1))==index
-			var color := Color(1.0,0.92,0.25,1.0) if chosen else \
-				Color(1.0,0.43,0.64,0.76)
-			var outline := PackedVector2Array()
-			for vertex in j.polygon:
-				outline.append(Vector2(float(vertex[0]),float(vertex[1]))*PPM)
-			if outline.size()>=3:
-				draw_polyline(outline,color,7.0 if chosen else 2.5,true)
-				draw_line(outline[outline.size()-1],outline[0],color,
-					7.0 if chosen else 2.5,true)
-			draw_circle(center,9.0 if chosen else 4.5,color)
+	if not _use_fit_diagnostics():_paint_diagnostic_ink(self,false)
 	if selected.get("kind","")=="road" and selected_source_id.is_empty() and not runtime_playtest:
 		var index := int(selected.get("index",-1))
 		if index>=0 and index<world.data.roads.size():
@@ -1560,6 +1564,61 @@ func _draw() -> void:
 				points.append(center+v.rotated(angle))
 			draw_polyline(points,Color(1.0,0.9,0.25,1.0),5.0,true)
 			draw_line(points[3],points[0],Color(1.0,0.9,0.25,1.0),5.0,true)
+
+func _paint_diagnostic_ink(canvas:Node2D,complete:bool)->void:
+	if not runtime_playtest and show_lanes and layer_flags.get("roads",true) and is_instance_valid(network) and (not network_is_draft or preview_network_stamp==_visual_road_stamp):
+		for edge in network.edges:
+			var filter_layer:=int(layer_flags.get("road_isolation_layer",99))
+			if filter_layer!=99 and filter_layer not in [roundi(float(edge.get("start_height_m",0))/6.0),roundi(float(edge.get("end_height_m",0))/6.0)]:continue
+			if not network_is_draft:
+				if Roads.editor_hidden.has(int(edge.road)):continue
+				if bool(edge.connector) and not edge.next.is_empty() and Roads.editor_hidden.has(int(network.edges[int(edge.next[0])].road)):continue
+			var points: PackedVector2Array = edge.points
+			if points.size()<2:
+				continue
+			var middle := points[points.size()/2]
+			if not complete and not _visible_point(middle) and not _visible_point(points[0]) and \
+					not _visible_point(points[points.size()-1]):
+				continue
+			var connector := bool(edge.connector)
+			var highlighted: bool = selected.get("kind","") == "road" and \
+				int(selected.get("index",-1)) == int(edge.road)
+			var color := Color(1.0,0.60,0.19,0.91) if connector else \
+				(Color(0.27,1.0,0.95,0.95) if highlighted else
+				Color(0.35,0.83,0.94,0.70))
+			canvas.draw_polyline(points,color,5.0 if highlighted else 2.8,true)
+			var middle_idx := points.size()/2
+			var tangent := (points[mini(middle_idx+1,points.size()-1)]-
+				points[maxi(0,middle_idx-1)]).normalized()
+			if tangent.length_squared()>0.25:
+				var side := tangent.orthogonal()
+				canvas.draw_line(middle-tangent*13.0+side*9.0,middle,color,3.0,true)
+				canvas.draw_line(middle-tangent*13.0-side*9.0,middle,color,3.0,true)
+	if not runtime_playtest and show_junctions and layer_flags.get("roads",true):
+		var junctions: Array=visual_junctions() if has_visual_topology() else ([] if _visual_road_stamp!=hash(draft_initial.get("roads",[])) else world.data.junctions)
+		for index in junctions.size():
+			var j: Dictionary = junctions[index]
+			var filter_layer:=int(layer_flags.get("road_isolation_layer",99))
+			if filter_layer!=99 and int(j.get("road_layer",0))!=filter_layer:continue
+			var hidden:=false
+			for road_id in j.get("roads",[]):
+				if not has_visual_topology() and Roads.editor_hidden.has(int(road_id)):hidden=true;break
+			if hidden:continue
+			var center := Vector2(float(j.p[0]),float(j.p[1]))*PPM
+			if not complete and not _visible_point(center):
+				continue
+			var chosen: bool = selected.get("kind","")=="junction" and \
+				int(selected.get("index",-1))==index
+			var color := Color(1.0,0.92,0.25,1.0) if chosen else \
+				Color(1.0,0.43,0.64,0.76)
+			var outline := PackedVector2Array()
+			for vertex in j.polygon:
+				outline.append(Vector2(float(vertex[0]),float(vertex[1]))*PPM)
+			if outline.size()>=3:
+				canvas.draw_polyline(outline,color,7.0 if chosen else 2.5,true)
+				canvas.draw_line(outline[outline.size()-1],outline[0],color,
+					7.0 if chosen else 2.5,true)
+			canvas.draw_circle(center,9.0 if chosen else 4.5,color)
 
 func _draw_grid() -> void:
 	# Adaptive spacing keeps both the whole map and close-up edits readable.
