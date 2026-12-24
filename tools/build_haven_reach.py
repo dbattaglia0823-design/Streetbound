@@ -13,6 +13,7 @@ import random
 from build_custom_test_world import path_of
 from authored_map_import import EDITOR_PROP_STYLES
 from project_asset_catalog import catalog
+from haven_parking_layout import plan as parking_access_layout
 
 ROOT=Path(__file__).resolve().parents[1]
 W,H=2900,2000
@@ -1040,11 +1041,13 @@ def city_infill(a):
              "Large Office","Skyscraper","Skyscraper2","Skyscraper3","Skyscraper4"]
     # Local RNG, independent of all established authored scenery.
     rng=random.Random(SEED+775)
-    serial=0
+    serial=125 # never reuse a removed cosmetic prop identity
+    accepted=0
     def near(pos,r):
         return {p["id"]:p for c in a.cells(pos,r) for p in grid[c] if p["id"] not in removed}.values()
     def attempt(p,front,normal,road,art,size,label):
-        nonlocal serial
+        nonlocal serial,accepted
+        if accepted>=132:return False
         r=math.hypot(*size)*.5
         nx,ny=normal
         half=road["width"]*.575
@@ -1072,7 +1075,7 @@ def city_infill(a):
         # No service driveway is ever converted into a building parcel.
         # Walks remain non-solid and may cross only pedestrian frontage.
         for other in obstructed:removed.add(other["id"])
-        serial+=1
+        serial+=1;accepted+=1
         asset=a.art[art]
         assert asset["path"].endswith(".png") and "/Skyline/" not in asset["path"] and "/Breakwater/" not in asset["path"]
         ident=f"prop-city-infill-{serial:03d}"
@@ -1086,6 +1089,48 @@ def city_infill(a):
                       "sidewalkWidth":1.8,"sidewalkPoints":[[round(z[0]-mid[0],3),round(z[1]-mid[1],3)] for z in (s,t)]})
         protected_walks.append((s,t,1.5))
         return True
+    # Preserve exact prior city building identities/positions wherever the
+    # new street grid, parking parcels and genuine entrances permit. Only
+    # incompatible cosmetic parcels are redesigned; no stale ID is reused.
+    prior=json.loads((ROOT/"worlds/published/source-fd481dd3db9f9d16873b.world.json").read_bytes())
+    prior_props={p["id"]:p for p in prior["props"]}
+    prior_yards={r["id"]:r for r in a.doc["regions"] if r["id"].startswith("region-central-yard-")}
+    for b in prior["props"]:
+        if not b["id"].startswith("prop-city-infill-"):continue
+        p=center(b);size=b["assetSize"];r=radius(b);angle=b["rotation"]
+        if any(dist_segment(p,u,v)<r+edge for c in a.cells(p,r) for u,v,edge in roads[c]):continue
+        if any(math.dist(p,c)<r+reserve+3 for c,reserve in a.clear_spaces):continue
+        if any(dist_segment(p,u,v)<r+w+3 for u,v,w in a.access_lanes):continue
+        if any(dist_segment(p,u,v)<r+w for u,v,w in protected_walks):continue
+        walk=prior_props.get("prop-city-walk-"+b["id"])
+        if walk:
+            s,t=[(walk["x"]+q[0],walk["y"]+q[1]) for q in walk["sidewalkPoints"]]
+            # An established door path cannot be severed by a new alley,
+            # private driveway, parking lot or service route.
+            samples=[(s[0]+(t[0]-s[0])*i/20,s[1]+(t[1]-s[1])*i/20) for i in range(21)]
+            if any(dist_segment(q,u,v)<w+1 for q in samples for u,v,w in a.access_lanes):continue
+            if any(dist_segment(q,u,v)<a.doc["roads"][idx]["width"]*.575+1
+                   for idx,path in enumerate(a.paths.values()) if idx>=61
+                   for u,v in zip(path,path[1:]) for q in samples):continue
+        obstructed=[]
+        for other in near(p,r+35):
+            if other["type"]=="sidewalk":continue
+            rr=radius(other)
+            overlap=(rectangle_overlaps(p,size,angle,other) if other["type"] in ("building","house","garage","warehouse")
+                     else math.dist(p,center(other))<r+rr+1.5)
+            if overlap or (walk and dist_segment(center(other),s,t)<rr+1):
+                if other["type"] not in vegetation:break
+                obstructed.append(other)
+        else:
+            for other in obstructed:removed.add(other["id"])
+            props.append(b);add(b);accepted+=1
+            if walk:
+                props.append(walk);protected_walks.append((s,t,1.5))
+            else:
+                x=340+math.floor((p[0]-340)/160)*160
+                y=650+math.floor((p[1]-650)/150)*150
+                yard=prior_yards.get(f"region-central-yard-{x}-{y}")
+                if yard:yard.update(name="Mixed-use paved courtyard",biome="city")
     parks={(660,800),(820,650),(340,950),(980,950)}
     # Redevelop the vacant perimeter bays of the already-zoned city blocks.
     # More compact storefronts beside existing shopfronts; taller offices and
@@ -1124,7 +1169,7 @@ def city_infill(a):
                     size=(rng.choice((15,17,19)),rng.choice((21,24,26))) if big else (rng.choice((10,12,14)),rng.choice((15,17,19)))
                     radius_m=math.hypot(*size)*.5
                     base=road["width"]*.575+road["sidewalkWidth"]+radius_m+2
-                    for extra in (0,4,8):
+                    for extra in (0,4,8,10,12):
                         setback=base+extra
                         p=(q[0]+normal[0]*setback,q[1]+normal[1]*setback)
                         if not x0+radius_m+2<=p[0]<=x1-radius_m-2 or not y0+radius_m+2<=p[1]<=y1-radius_m-2:continue
@@ -1141,8 +1186,8 @@ def city_infill(a):
         # private residential blocks. Existing side-facing entries and the
         # new front walks connect to the surrounding public sidewalks.
         added=0
-        for py in (y0+51,y0+99,y0+38,y0+112):
-            for px in (x0+49,x0+80,x0+111,x0+30,x0+130):
+        for py in (y0+51,y0+99,y0+38,y0+112,y0+43,y0+107,y0+30,y0+120):
+            for px in (x0+49,x0+80,x0+111,x0+30,x0+130,x0+40,x0+60,x0+70,x0+90,x0+100,x0+120):
                 art=rng.choice(offices[:7] if x0>=820 else shops+offices[:4])
                 size=(rng.choice((13,15,17)),rng.choice((18,20,22)))
                 r=math.hypot(*size)*.5
@@ -1158,14 +1203,15 @@ def city_infill(a):
                           else math.dist(pos,center(o))<r+radius(o)+1.5)]
                 if any(o["type"] not in vegetation for o in overlaps):continue
                 for o in overlaps:removed.add(o["id"])
-                serial+=1;added+=1
+                if accepted>=132:break
+                serial+=1;added+=1;accepted+=1
                 asset=a.art[art]
                 b={"id":f"prop-city-infill-{serial:03d}","name":"Market courtyard "+art,
                    "type":asset["type"],**xy(pos),"rotation":0 if py<y0+75 else 180,"scale":1,
                    "assetId":asset["id"],"assetPath":asset["path"],"assetCollision":asset["collision"],"assetSize":list(size)}
                 props.append(b);add(b)
-                if added>=5:break
-            if added>=5:break
+                if added>=6:break
+            if added>=6:break
         if added:
             yard.update(name="Mixed-use paved courtyard",biome="city")
     a.doc["props"]=[p for p in props if p["id"] not in removed]
@@ -1173,7 +1219,7 @@ def city_infill(a):
 def build():
     a=Author()
     road_layout(a);blackline_roads(a);terrain(a);races(a);blackline_races(a);landmarks(a);streetscape(a);blackline_scenery(a);relief(a)
-    frontage(a);container_drift_yard(a);city_infill(a)
+    frontage(a);container_drift_yard(a);parking_access_layout(a,EDITOR_PROP_STYLES);city_infill(a)
     # The native Map Builder maps source IDs to baked road indices. Keep
     # human-readable symbolic keys private to the generator and emit the
     # exact sequential road IDs expected by editor picking and topology.

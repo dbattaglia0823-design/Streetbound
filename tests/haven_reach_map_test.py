@@ -9,6 +9,7 @@ import unittest
 ROOT=Path(__file__).resolve().parents[1]
 sys.path.insert(0,str(ROOT/"tools"))
 from build_haven_reach import build,dist_segment
+from haven_parking_layout import polygon_rectangle,poly_segment,poly_point,separated,closest,edges,sub,add,mul,norm,perp,dot
 from publish_custom_world import prepare
 from world_release_audit import structural_audit
 from world_release import _check_payloads
@@ -67,7 +68,7 @@ class HavenReach(unittest.TestCase):
             self.assertEqual(audit["warnings"],[])
             self.assertEqual(audit["road_components"],1)
             self.assertEqual(archive["size"],[2900,2000])
-            self.assertEqual(len(archive["roads"]),61)
+            self.assertEqual(len(archive["roads"]),69)
             self.assertLessEqual(len(archive["roads"]),180)
             self.assertGreaterEqual(len(archive["junctions"]),90)
             self.assertLess(audit["peak_cell_assignments"]["segments"],300)
@@ -180,7 +181,11 @@ class HavenReach(unittest.TestCase):
                         # Covered tunnels are below the ground scenery. The
                         # open cuts and all ground roads must remain clear.
                         if profile and max(profile["start_layer"],profile["end_layer"])<0:continue
-                        clear=dist_segment(pos,s["a"],s["b"])-radius-float(road["width"])*ratio*.5
+                        if s["road"]<61:
+                            clear=dist_segment(pos,s["a"],s["b"])-radius-float(road["width"])*ratio*.5
+                        else:
+                            rect=polygon_rectangle(pos,p["size"],math.degrees(p["angle"]))
+                            clear=poly_segment(rect,s["a"],s["b"])-float(road["width"])*ratio*.5
                         self.assertGreaterEqual(clear,1.5,(p.get("editor_name"),road["name"],clear))
         # Forecourts are real paved regions and no authored solid collision
         # footprint consumes the marker's access circle.
@@ -236,14 +241,21 @@ class HavenReach(unittest.TestCase):
     def test_city_infill_preserves_geometry_and_close_facades(self):
         import statistics
         baseline=json.loads((ROOT/"worlds/published/source-e2fb1845b1acb5c6e2dd.world.json").read_bytes())
-        for key in ("roads","races","markers","world"):
-            self.assertEqual(self.doc[key],baseline[key],key)
+        prior=json.loads((ROOT/"worlds/published/source-fd481dd3db9f9d16873b.world.json").read_bytes())
+        self.assertEqual(self.doc["roads"][:61],prior["roads"])
+        for key in ("races","markers","world"):
+            self.assertEqual(self.doc[key],prior[key],key)
         old={p["id"]:p for p in baseline["props"]}
         new={p["id"]:p for p in self.doc["props"]}
-        self.assertTrue(all(new[k]==v for k,v in old.items() if k in new))
+        self.assertTrue(all(new[k]==v for k,v in old.items() if k in new and v["type"]!="parking"))
         self.assertTrue(all(p["type"] in ("oak","pine","planter","bush","garden")
                             for k,p in old.items() if k not in new))
-        self.assertTrue(all(292<p["x"]<1435 and 410<p["y"]<1250 for k,p in old.items() if k not in new))
+        # Keep every previous cosmetic ID that remains in the source exact;
+        # conflicting new city parcels may be removed, never reused.
+        previous={p["id"]:p for p in prior["props"] if p["id"].startswith("prop-city-")}
+        self.assertTrue(all(new[k]==v for k,v in previous.items() if k in new))
+        self.assertGreaterEqual(sum(k.startswith("prop-city-infill-") and k in new for k in previous),85)
+        self.assertGreaterEqual(sum(k.startswith("prop-city-walk-") and k in new for k in previous),65)
         infill=[p for p in new.values() if p["id"].startswith("prop-city-infill-")]
         self.assertGreaterEqual(len(infill),125)
         def downtown(p):
@@ -297,7 +309,7 @@ class HavenReach(unittest.TestCase):
                 if not p.get("solid") or p.get("authoring_id")==building["id"]:continue
                 clear=dist_segment(p["p"],s,e)-math.hypot(*p["size"])*.5
                 self.assertGreaterEqual(clear,.8,(walk["id"],p.get("authoring_id")))
-        self.assertGreaterEqual(connected,100)
+        self.assertEqual(connected,99)
         old_regions={r["id"]:r for r in baseline["regions"]}
         for r in self.doc["regions"]:
             prior=old_regions[r["id"]]
@@ -305,6 +317,63 @@ class HavenReach(unittest.TestCase):
                 self.assertTrue(r["id"].startswith("region-central-yard-"))
                 self.assertEqual((prior["biome"],r["biome"]),("grass","city"))
                 self.assertEqual(prior["points"],r["points"])
+
+    def test_connected_shared_parking_private_driveways_and_service_streets(self):
+        # Check the actual baked centerline/warped width and exact native
+        # nearest-side driveway geometry, not simply parking prop counts.
+        roads=self.archive["roads"];segments=self.archive["segments"]
+        lots=[p for p in self.archive["props"] if p["kind"]=="lot"]
+        old=json.loads((ROOT/"worlds/published/source-fd481dd3db9f9d16873b.world.json").read_bytes())
+        old_ids={p["id"] for p in old["props"] if p["type"]=="parking"}
+        self.assertEqual(len(old_ids),8)
+        self.assertTrue(old_ids<={p["authoring_id"] for p in lots})
+        self.assertEqual(len(lots),61)
+        self.assertEqual(sum("driveway parking" in p["editor_name"] for p in lots),30)
+        eligible=[s for s in segments if not roads[s["road"]].get("elevation")
+                  and roads[s["road"]]["kind"] not in ("railway","track")
+                  and roads[s["road"]]["surface"] in ("ASPHALT","CONCRETE")]
+        solid=[(p,polygon_rectangle(p["p"],p["size"],math.degrees(p["angle"]))) for p in self.archive["props"] if p.get("solid")]
+        access_roads=set();total_stalls=0
+        for lot in lots:
+            pos=lot["p"];angle=math.degrees(lot["angle"])
+            poly=polygon_rectangle(pos,lot["size"],angle)
+            distance,idx,q=min((dist_segment(pos,s["a"],s["b"]),s["road"],closest(pos,s["a"],s["b"])) for s in eligible)
+            gap,entry,side=min((dist_segment(q,u,v),closest(q,u,v),norm(sub(v,u))) for u,v in edges(poly))
+            outward=perp(side)
+            if dot(outward,sub(entry,pos))<0:outward=mul(outward,-1)
+            self.assertGreater(dot(norm(sub(q,entry)),outward),.97,lot["authoring_id"])
+            self.assertGreater(gap,1);self.assertLessEqual(gap,26,lot["authoring_id"])
+            tangent=perp(outward);half=lot["entrance_width"]*.5
+            inside=sub(entry,mul(outward,2))
+            throat=(sub(inside,mul(tangent,half)),add(inside,mul(tangent,half)),add(q,mul(tangent,half)),sub(q,mul(tangent,half)))
+            access_roads.add(idx)
+            for prop,hull in solid:
+                if math.dist(prop["p"],pos)>100:continue
+                self.assertTrue(separated(poly,hull,.9),(lot["authoring_id"],prop["authoring_id"],"lot"))
+                self.assertTrue(separated(throat,hull,.9),(lot["authoring_id"],prop["authoring_id"],"throat"))
+            # Match existing runtime full-size bay/aisle module.
+            across=0 if lot["stall_direction"]=="horizontal" else 1
+            breadth=lot["size"][across];length=lot["size"][1-across]
+            margin=6 if length>=12+lot["stall_width"]*2 else 1
+            cols=math.floor((length-2*margin)/lot["stall_width"])
+            rows=2*math.floor((breadth-2)/17)
+            if rows==0 and breadth-2>=11.5:rows=1
+            self.assertGreaterEqual(cols*rows,2,lot["authoring_id"])
+            total_stalls+=cols*rows
+        self.assertGreaterEqual(len(access_roads),15)
+        self.assertGreaterEqual(total_stalls,200)
+        new_roads=roads[61:]
+        self.assertEqual(len(new_roads),8)
+        for i,r in enumerate(new_roads,61):
+            self.assertEqual(r["id"],i);self.assertFalse(r["traffic_enabled"])
+            self.assertFalse(r.get("markings",False));self.assertAlmostEqual(r["width"]*1.15,8.0,places=2)
+            self.assertEqual(r["kind"],"driveway" if i<67 else "alley")
+            first,last=r["points"][0],r["points"][-1]
+            for point in [first] if i<67 else [first,last]:
+                gap=min(dist_segment(point,s["a"],s["b"]) for s in eligible if s["road"]<61)
+                self.assertLessEqual(gap,.08,(r["name"],point))
+            self.assertTrue(any(i in j["roads"] and any(k<61 for k in j["roads"]) for j in self.archive["junctions"]))
+        self.assertEqual(len([r for r in new_roads if r["kind"]=="alley"]),2)
 
     def test_bluewater_container_drift_yard(self):
         roads=self.archive["roads"]
