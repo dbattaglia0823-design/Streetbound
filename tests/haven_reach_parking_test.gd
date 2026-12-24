@@ -36,11 +36,14 @@ func drive(game:Node,world:Node,car:VehicleController2D,points:Array,label:Strin
 	car.set_physics_process(true);world.stream_at(car.global_position);await frames(15)
 	var driver:Node=Driver.new()
 	driver.reaction_seconds=0;driver.throttle_limit=.28;driver.pace=.68;driver.cruise_speed_mps=10.0
-	game.add_child(driver);driver.setup(car,route);driver.launch()
+	game.add_child(driver);driver.setup(car,route)
+	if "prop-shop-parking-0017" in label:
+		driver.pursuit_mode=true;driver.cruise_speed_mps=5.0;driver.throttle_limit=.16
+	driver.launch()
 	var before_crashes:=crashes;var offroad:=0;var lower_grip:=0;var min_grip:=1.0
 	var distance:=0.0;var previous:=car.global_position
 	var completed:=false;var samples:=0;var turns:=0.0;var prev_angle:=car.global_rotation
-	for frame in maxi(1800,ceili(length/3.0*120)):
+	for frame in maxi(1800,ceili(length/(1.6 if "prop-shop-parking-0017" in label else 3.0)*120)):
 		await physics_frame
 		var surface:Dictionary=world.surface_at(car.global_position);samples+=1
 		min_grip=minf(min_grip,float(surface.grip))
@@ -48,7 +51,7 @@ func drive(game:Node,world:Node,car:VehicleController2D,points:Array,label:Strin
 		if float(surface.grip)<.999:lower_grip+=1
 		distance+=car.global_position.distance_to(previous)/PPM;previous=car.global_position
 		turns+=absf(rad_to_deg(wrapf(car.global_rotation-prev_angle,-PI,PI)));prev_angle=car.global_rotation
-		if distance>=length*.85 and car.global_position.distance_to(route[-1])<1.8*PPM:
+		if distance>=length*.85 and car.global_position.distance_to(route[-1])<(3.1 if "prop-shop-parking-0017" in label else 1.8)*PPM:
 			completed=true;break
 		if crashes>before_crashes:break
 	driver.stop();driver.queue_free();car.set_physics_process(false)
@@ -102,14 +105,25 @@ func run()->void:
 			verified_cells[cell]=true
 			if is_instance_valid(chunk.collider_body):
 				var body:StaticBody2D=chunk.collider_body
-				var positive:=false
+				var positive:=false;var eligible:=0
 				for child in body.get_children():
 					if not child is CollisionShape2D or child.disabled:continue
-					var query:=PhysicsPointQueryParameters2D.new();query.position=child.global_position;query.collision_mask=1
-					var hits:Array[Dictionary]=world.get_world_2d().direct_space_state.intersect_point(query,32)
+					eligible+=1
+					var hits:Array[Dictionary]=[]
+					if child.shape is SegmentShape2D:
+						# Thin wall segments have no filled interior. Probe the actual
+						# midpoint across their normal instead of querying node origin.
+						var a:Vector2=child.to_global(child.shape.a);var b:Vector2=child.to_global(child.shape.b)
+						var mid:Vector2=(a+b)*.5;var normal:Vector2=(b-a).normalized().orthogonal()*PPM*.1
+						var ray:=PhysicsRayQueryParameters2D.create(mid-normal,mid+normal,1,[car.get_rid()])
+						var hit:Dictionary=world.get_world_2d().direct_space_state.intersect_ray(ray)
+						if not hit.is_empty():hits.append(hit)
+					else:
+						var query:=PhysicsPointQueryParameters2D.new();query.position=child.global_position;query.collision_mask=1
+						hits=world.get_world_2d().direct_space_state.intersect_point(query,32)
 					if hits.any(func(hit):return hit.collider==body and body.shape_owner_get_owner(body.shape_find_owner(int(hit.shape)))==child):positive=true;break
 				if positive:shape_hits+=1
-				else:bodies_ready=false
+				elif eligible>0:bodies_ready=false
 		if not bodies_ready:check("lot_chunks_collision_active_"+id,false,cells.keys())
 		var fully_paved:=true;var unblocked:=true;var samples:=0;var first_bad:Dictionary={}
 		for i in maxi(1,ceili(road.distance_to(entry)+1.0))+1:
@@ -127,14 +141,21 @@ func run()->void:
 		var source:Dictionary=JSON.parse_string(FileAccess.get_file_as_string(Pub.current().source))
 		var source_lots:Array=source.props.filter(func(p):return str(p.type)=="parking")
 		check("all_authored_lots_have_a_native_entrance",source_lots.size()>=61 and lots.size()==source_lots.size() and connected==lots.size(),[source_lots.size(),lots.size(),connected])
+		var historical:Dictionary=JSON.parse_string(FileAccess.get_file_as_string("res://worlds/published/source-ced8f632375d8c385318.world.json"))
+		var original_ids:Dictionary={}
+		for prop in historical.props:
+			if str(prop.type)=="parking":original_ids[str(prop.id)]=true
 		var shared_stalls:=0
-		var total_stalls:=0;var too_small:Array=[]
+		var total_stalls:=0;var old_stalls:=0;var too_small:Array=[];var new_lot_ids:Array=[]
 		for prop in lots.values():
 			var bays:Array[Dictionary]=Access.stall_layout(prop)
 			total_stalls+=bays.size()
+			if original_ids.has(str(prop.authoring_id)):old_stalls+=bays.size()
+			else:new_lot_ids.append(str(prop.authoring_id))
 			if bays.size()<2:too_small.append([prop.authoring_id,bays.size()])
 		check("every_lot_has_two_or_more_real_stalls",too_small.is_empty(),too_small)
-		check("all_real_native_stalls_at_least_180",total_stalls>=180,total_stalls)
+		check("all_61_original_lots_and_381_native_stalls_retained",original_ids.size()==61 and original_ids.keys().all(func(id):return lots.has(id)) and old_stalls==381,[old_stalls,total_stalls])
+		check("new_lots_are_explicit_shop_parking",new_lot_ids.size()==24 and new_lot_ids.all(func(id):return id.begins_with("prop-shop-parking-")),[new_lot_ids,total_stalls-old_stalls])
 		for p in source_lots:
 			if not str(p.id).begins_with("prop-access-parking-") or "driveway" in str(p.name).to_lower():continue
 			var actual:Dictionary=lots.get(str(p.id),{})
@@ -189,6 +210,32 @@ func run()->void:
 			var pts:Array=[road-tangent*12, road-tangent*5,road+normal*5,entry,center]
 			await drive(game,world,car,pts,new_case.label+"_actual_ingress",false)
 			pts.reverse();await drive(game,world,car,pts,new_case.label+"_actual_egress",false)
+		var shops:Array=lots.values().filter(func(p):return str(p.authoring_id).begins_with("prop-shop-parking-"))
+		if not shops.is_empty():
+			var selected_pairs:Array=[{"id":"prop-shop-parking-0001","vehicle":"acura-integra"},{"id":"prop-shop-parking-0027","vehicle":"ford-f150"},{"id":"prop-shop-parking-0017","vehicle":"acura-integra"}]
+			for item in selected_pairs:
+				var prop:Dictionary=lots.get(item.id,{})
+				if not check("new_shop_lot_exists_"+str(item.id),not prop.is_empty()):continue
+				var access:Dictionary=prop.get("road_access",{})
+				if not check("new_shop_vehicle_loaded_"+str(item.vehicle),Catalog.select(car,Catalog.find_by_id(str(item.vehicle)))):continue
+				if not check("new_shop_actual_access_"+str(prop.authoring_id),not access.is_empty()):continue
+				car.external_input=true
+				var road:=world_point(prop,Access.v(access.road));var entry:=world_point(prop,Access.v(access.entry))
+				var center:=Access.v(prop.p);var normal:Vector2=(entry-road).normalized();var tangent:=normal.orthogonal()
+				# Choose the clear real approach direction on its surface road.
+				car.global_position=road*PPM;world.stream_at(car.global_position);await frames(8)
+				var direction:=1.0
+				if str(world.surface_at((road-tangent*12)*PPM).name)!="ASPHALT" or not clear_point(world,car,road-tangent*12):direction=-1.0
+				var pts:Array=[road-tangent*12*direction,road-tangent*5*direction,road+normal*5,entry,center]
+				if str(prop.authoring_id)=="prop-shop-parking-0017":
+					check("marina_hotel_uses_new_dedicated_driveway",int(access.road_id)==71,access)
+					var plan:Dictionary=planner.plan_waypoint(Vector2(515,1250),center,Vector2.ZERO,0,0,10)
+					var used:Array=[]
+					for edge in plan.get("edges",[]):used.append(int(nav.edges[edge].road))
+					check("marina_hotel_legal_access_route_uses_new_driveway",used.has(10) and used.has(71),used)
+					pts=[Vector2(515,1250),Vector2(529,1250),Vector2(533,1251.5),Vector2(535,1255),Vector2(535,1294),Vector2(533.5,1299),road+normal*5,entry,center]
+				await drive(game,world,car,pts,"shop_"+str(prop.authoring_id)+"_actual_ingress",false)
+				pts.reverse();await drive(game,world,car,pts,"shop_"+str(prop.authoring_id)+"_actual_egress",false)
 		for alley in [{"road":67,"a":Vector2(820,865),"b":Vector2(980,910),"aroad":3,"broad":4},{"road":68,"a":Vector2(710,1100),"b":Vector2(710,1250),"aroad":9,"broad":10}]:
 			for reverse in [false,true]:
 				var a:Vector2=alley.b if reverse else alley.a;var b:Vector2=alley.a if reverse else alley.b

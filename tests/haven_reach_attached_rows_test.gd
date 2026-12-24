@@ -9,6 +9,7 @@ const Grid=preload("res://scripts/world/race_start_grid.gd")
 const Driver=preload("res://scripts/world/race_ai_driver.gd")
 const Scenery=preload("res://scripts/world/coast_scenery.gd")
 const GarageGeometry=preload("res://scripts/world/garage_geometry.gd")
+const Geometry=preload("res://scripts/world/map_geometry.gd")
 const PPM:=20.0
 const PRIOR_SOURCE="res://worlds/published/source-285660d1210811a058f9.world.json"
 const PRIOR_SOURCE_SHA="7cd14c6ba1244c5505a8c09c284330fbe7367d85e2ef400b641205c50b538111"
@@ -48,6 +49,38 @@ func authored_eligible(prop:Dictionary)->bool:
 func eligible(prop:Dictionary)->bool:
 	var n:=str(prop.get("editor_name",""))
 	return str(prop.kind)=="building" and VISIBLE.has(str(prop.get("asset_path","")).get_file().get_basename()) and (n.begins_with("Market ") or n.begins_with("Eastgate ") or n.begins_with("Neighborhood "))
+func pair_id(a:String,b:String)->String:
+	return a+"|"+b if a<b else b+"|"+a
+
+func prior_attached_pairs(prior:Dictionary)->Dictionary:
+	var extents:Array=[]
+	for key in prior:
+		var prop:Dictionary=prior[key]
+		var angle:=deg_to_rad(float(prop.rotation))
+		var u:=Vector2.RIGHT.rotated(angle);var v:=Vector2.DOWN.rotated(angle)
+		var center:=Vector2(prop.x,prop.y)
+		var nominal:=Vector2(prop.assetSize[0],prop.assetSize[1])*float(prop.get("scale",1))*Vector2(float(prop.get("scaleX",1)),float(prop.get("scaleY",1)))
+		var texture:=Art.project_sprite(str(prop.assetPath))
+		var rect:=Fit.collision_rect(texture,nominal,"building",str(prop.assetPath))
+		var art:Array=VISIBLE[str(prop.assetPath).get_file().get_basename()]
+		var x:=center.dot(u);var y:=center.dot(v)
+		extents.append({"id":key,"angle":angle,"visible_min_u":x+float(art[0])*nominal.x,"visible_max_u":x+float(art[1])*nominal.x,
+			"visible_max_v":y+float(art[3])*nominal.y,"native_min_u":x+rect.position.x,"native_max_u":x+rect.end.x,
+			"native_min_v":y+rect.position.y,"native_max_v":y+rect.end.y})
+	var pairs:Dictionary={}
+	for i in extents.size():
+		for j in range(i+1,extents.size()):
+			var p:Dictionary=extents[i];var q:Dictionary=extents[j]
+			if absf(wrapf(float(q.angle)-float(p.angle),-PI,PI))>.0026:continue
+			var left:Dictionary=p if p.visible_min_u<q.visible_min_u else q
+			var right:Dictionary=q if left==p else p
+			var gap:float=float(right.visible_min_u)-float(left.visible_max_u)
+			var fitted_gap:float=float(right.native_min_u)-float(left.native_max_u)
+			var span:=minf(float(left.native_max_v),float(right.native_max_v))-maxf(float(left.native_min_v),float(right.native_min_v))
+			if absf(gap)<=.07 and fitted_gap<=.001 and fitted_gap>=-.30 and absf(float(right.visible_max_v)-float(left.visible_max_v))<=.22 and span>=4.0:
+				pairs[pair_id(str(p.id),str(q.id))]=true
+	return pairs
+
 func hit_key(hit:Dictionary)->String:
 	if hit.is_empty() or not hit.collider is StaticBody2D:return ""
 	var body:StaticBody2D=hit.collider
@@ -159,18 +192,22 @@ func actual_alley_pass(game:Node,world:Node,car:VehicleController2D,road_id:int,
 	car.crash_contact.connect(cb);car.external_input=true;car.set_physics_process(true)
 	var driver:Node=Driver.new();driver.reaction_seconds=0;driver.throttle_limit=.32;driver.pace=.62;driver.cruise_speed_mps=10.0
 	game.add_child(driver);driver.setup(car,route);driver.launch()
-	var length:float=plan.length_m;var distance:=0.0;var previous:=car.global_position;var offroad:=0;var used_alley:=false;var completed:=false
+	var length:float=plan.length_m;var distance:=0.0;var previous:=car.global_position;var offroad:=0;var wrong_layer:=0;var used_alley:=false;var completed:=false
 	for i in maxi(3000,ceili(length/3.0*120)):
 		await physics_frame
 		var p:Vector2=car.global_position
 		distance+=p.distance_to(previous)/PPM;previous=p
 		if str(world.surface_at(p).name)!="ASPHALT":offroad+=1
-		var road:Dictionary=world.nearest_road_at(p,12.0)
-		if int(road.get("road_id",-1))==road_id and float(road.get("distance_to_road_edge_m",INF))<=0.0:used_alley=true
+		if car.road_layer!=0:wrong_layer+=1
+		# At Blackline's surface crossing there is also tunnel asphalt at
+		# the same XY. Project onto the actual intended surface road only,
+		# and verify the car never transitions to the underground layer.
+		var road:Dictionary=Geometry.nearest_road(world,p,12.0,func(r:Dictionary,_q:Vector2)->bool:return int(r.id)==road_id)
+		if car.road_layer==0 and int(road.get("road_id",-1))==road_id and float(road.get("distance_to_road_edge_m",INF))<=0.0:used_alley=true
 		if not actual_contacts.is_empty():break
 		if distance>=length*.85 and p.distance_to(route[-1])<3.0*PPM:completed=true;break
 	driver.stop();driver.queue_free();car.set_physics_process(false);car.crash_contact.disconnect(cb)
-	return {"passed":completed and used_alley and offroad==0 and actual_contacts.is_empty(),"distance_m":distance,"planned_m":length,"end":car.global_position/PPM,"target":route[-1]/PPM,"actual_alley":used_alley,"offroad":offroad,"contacts":actual_contacts,"roads":roads}
+	return {"passed":completed and used_alley and offroad==0 and wrong_layer==0 and actual_contacts.is_empty(),"distance_m":distance,"planned_m":length,"end":car.global_position/PPM,"target":route[-1]/PPM,"actual_alley":used_alley,"offroad":offroad,"wrong_layer":wrong_layer,"contacts":actual_contacts,"roads":roads}
 func run()->void:
 	var profile:=OS.get_environment("STREETBOUND_QA_PROFILE").simplify_path().to_lower()
 	if profile.is_empty() or not OS.get_user_data_dir().simplify_path().to_lower().begins_with(profile+"/"):printerr("FAIL isolated profile");quit(1);return
@@ -204,8 +241,13 @@ func run()->void:
 	for p in prior.props:
 		if not authored_eligible(p):continue
 		var key:="authored:"+str(p.id);old_ids[key]=true
-		if not expected.has(key) or str(expected[key].assetPath)!=str(p.assetPath) or expected[key].assetSize!=p.assetSize or expected[key].x!=p.x or expected[key].y!=p.y or expected[key].rotation!=p.rotation:missing_old.append(key)
-	check("all_prior_connected_original_units_and_poses_retained",old_ids.size()==115 and missing_old.is_empty(),[old_ids.size(),missing_old])
+		if not expected.has(key) or str(expected[key].assetPath)!=str(p.assetPath) or expected[key].rotation!=p.rotation:missing_old.append(key)
+	check("all_prior_connected_original_units_and_facing_retained",old_ids.size()==115 and missing_old.is_empty(),[old_ids.size(),missing_old])
+	var prior_uniform_source:Dictionary=JSON.parse_string(FileAccess.get_file_as_string("res://worlds/published/source-ced8f632375d8c385318.world.json"))
+	var prior_uniform_ids:Dictionary={}
+	for p in prior_uniform_source.props:
+		if authored_eligible(p):prior_uniform_ids["authored:"+str(p.id)]=p
+	check("all_474_original_attached_facade_ids_art_and_facing_retained",prior_uniform_ids.size()==474 and expected.size()==474 and prior_uniform_ids.keys().all(func(key):return expected.has(key) and expected[key].assetPath==prior_uniform_ids[key].assetPath and expected[key].rotation==prior_uniform_ids[key].rotation))
 	var new_ids:Dictionary={}
 	for id in expected:
 		if not old_ids.has(id):new_ids[id]=true
@@ -305,7 +347,18 @@ func run()->void:
 		"native_min":native_gaps.min() if not native_gaps.is_empty() else INF,"native_max":native_gaps.max() if not native_gaps.is_empty() else INF,"total_visible_length_m":total_length,"median_row_length_m":median,"max_row_length_m":lengths.max() if not lengths.is_empty() else 0.0,"rows_40m_plus":long_rows,"new_units":new_ids.size()})
 	check("attached_visible_and_native_edges_are_continuous_with_tiny_overlap",bad.is_empty() and seams.size()>86 and seams.size()==intended-groups.size() and malformed_groups.is_empty(),[bad,malformed_groups])
 	check("eligible_storefronts_form_real_connected_rows",units_in_rows==intended,groups)
-	check("long_street_facing_row_coverage_expanded",long_rows>=6 and total_length>=2200.0 and float(lengths.max())>=100.0,[total_length,median,long_rows,lengths.max()])
+	check("all_100_rows_and_374_actual_seams_retained",groups.size()==100 and seams.size()==374)
+	# Smaller canonical modules change metre totals, not the promise of
+	# continuous long rows. Compare physical row span to actual opaque
+	# module widths with the exact per-seam tolerance, instead of an old
+	# total based on intentionally nonuniform padded sizes.
+	var expected_length:=0.0
+	for row in rows:expected_length+=float(row.visible_max_u)-float(row.visible_min_u)
+	var expected_pairs:=prior_attached_pairs(prior_uniform_ids)
+	var actual_pairs:Dictionary={}
+	for seam in seams:actual_pairs[pair_id(str(seam.a),str(seam.b))]=true
+	check("all_original_374_adjacent_pairs_remain_actual_shared_walls",expected_pairs.size()==374 and expected_pairs==actual_pairs,[expected_pairs.size(),actual_pairs.size()])
+	check("long_street_facing_rows_keep_full_actual_module_coverage",int(groups.max())>=20 and absf(total_length-expected_length)<=.07*seams.size()+.1,[total_length,expected_length,median,long_rows,lengths.max()])
 	check("compact_actual_player_model_loaded",Catalog.select(car,Catalog.find_by_id("acura-integra")))
 	# Representative actual steering/drive at seams on different street
 	# orientations. Positive ray check ensures we hit the intended shapes.
@@ -327,6 +380,16 @@ func run()->void:
 	for case in [{"id":67,"a":Vector2(820,865),"b":Vector2(980,910),"ar":3,"br":4},{"id":68,"a":Vector2(710,1100),"b":Vector2(710,1250),"ar":9,"br":10}]:
 		var result:Dictionary=await actual_alley_pass(game,world,car,int(case.id),case.a,case.b,int(case.ar),int(case.br))
 		check("actual_compact_can_traverse_intentional_alley_"+str(case.id),bool(result.passed),result)
+	# Two real roads authored to restore Blackline surface access. Follow
+	# the normal navigation planner through actual junctions and ensure the
+	# upper road does not accidentally join/drop into the tunnel.
+	if world.data.roads.size()>=71:
+		for case in [
+			{"id":69,"a":Vector2(2100,850),"b":Vector2(2350,835),"ar":48,"br":53,"vehicle":"acura-integra"},
+			{"id":70,"a":Vector2(2350,695),"b":Vector2(2570,695),"ar":53,"br":54,"vehicle":"ford-f150"}]:
+			check("actual_surface_access_vehicle_loaded_"+str(case.id),Catalog.select(car,Catalog.find_by_id(str(case.vehicle))))
+			var result:Dictionary=await actual_alley_pass(game,world,car,int(case.id),case.a,case.b,int(case.ar),int(case.br))
+			check("actual_surface_access_route_stays_ground_clear_"+str(case.id),bool(result.passed),result)
 	check("active_map_pointer_unchanged",FileAccess.get_sha256(Pub.MANIFEST)==active_sha)
 	print("HAVEN ATTACHED ROWS: ","PASS" if failures==0 else "FAIL")
 	game.queue_free();await frames(3);quit(0 if failures==0 else 1)

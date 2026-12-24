@@ -89,6 +89,7 @@ func run()->void:
 	var traffic:Node=world.get_node("AmbientTraffic");traffic.enabled=false;traffic.clear_traffic()
 	var rails:Array=world.data.props.filter(func(prop):return str(prop.kind)=="guardrail")
 	check("actual_native_guardrails_present",rails.size()>0,rails.size())
+	check("all_nine_authored_city_gap_rails_retained",rails.filter(func(p):return str(p.get("authoring_id","")).begins_with("prop-city-gap-rail-")).size()==9)
 	var verified:=0;var expected:=0;var misses:Array=[]
 	for rail in rails:
 		var spans:=guardrail_spans(rail)

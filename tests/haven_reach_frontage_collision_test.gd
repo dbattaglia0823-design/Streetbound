@@ -63,6 +63,18 @@ func visible_walk_in_cell(world:Node,cell:Vector2i,id:String)->bool:
 	if not is_instance_valid(clip) or clip.get_child_count()==0:return false
 	var scenery:Node=clip.get_child(0)
 	return scenery.is_visible_in_tree() and scenery.prop_list.any(func(p):return str(p.authoring_id)==id)
+# Door connections are an authored urban frontage contract, not every
+# standalone service building whose dimensions were normalized.
+func urban_frontage(prop:Dictionary)->bool:
+	var name:=str(prop.get("editor_name",""))
+	if str(prop.kind)=="building":
+		for prefix in ["Market District ","Market infill ","Market courtyard ","Neighborhood mixed-use ","Eastgate "]:
+			if name.begins_with(prefix):return true
+	if str(prop.kind)=="house":
+		for prefix in ["Old Haven","Bayview","Harbor Hill","West Shore"]:
+			if name.begins_with(prefix):return true
+	return false
+
 func run()->void:
 	var profile:=OS.get_environment("STREETBOUND_QA_PROFILE").simplify_path().to_lower()
 	if profile.is_empty() or not OS.get_user_data_dir().simplify_path().to_lower().begins_with(profile+"/"):
@@ -90,20 +102,19 @@ func run()->void:
 		baseline_count+=1
 		if not current_buildings.has(id):missing.append(id);continue
 		var after:Dictionary=current_buildings[id]
-		if str(before.get("asset_path",""))!=str(after.get("asset_path","")) or before.size!=after.size or before.kind!=after.kind:asset_changed.append(id)
-	check("baseline_building_ids_and_art_footprints_preserved",baseline_count>300 and missing.is_empty() and asset_changed.is_empty(),[baseline_count,current_buildings.size(),missing,asset_changed])
+		if str(before.get("asset_path",""))!=str(after.get("asset_path","")) or before.kind!=after.kind:asset_changed.append(id)
+	check("baseline_building_ids_and_art_identity_preserved",baseline_count>300 and missing.is_empty() and asset_changed.is_empty(),[baseline_count,current_buildings.size(),missing,asset_changed])
 	var bycell:Dictionary={};var moved_ids:Dictionary={};var moved_count:=0;var added_count:=0
 	for prop in world.data.props:
 		var id:=str(prop.get("authoring_id",""))
-		if str(prop.kind) not in ["building","house"]:continue
+		if not urban_frontage(prop):continue
 		var previous:Dictionary=old.get(id,{})
-		if previous.is_empty() or previous.p!=prop.p or not is_equal_approx(float(previous.angle),float(prop.angle)) or previous.size!=prop.size:
-			moved_ids["authored:"+id]=true
-			if previous.is_empty():added_count+=1
-			else:moved_count+=1
-			var v:=Vector2(float(prop.p[0]),float(prop.p[1]));var cell:=Vector2i((v/float(world.chunk_m)).floor())
-			if not bycell.has(cell):bycell[cell]=[]
-			bycell[cell].append(prop)
+		moved_ids["authored:"+id]=true
+		if previous.is_empty():added_count+=1
+		else:moved_count+=1
+		var v:=Vector2(float(prop.p[0]),float(prop.p[1]));var cell:=Vector2i((v/float(world.chunk_m)).floor())
+		if not bycell.has(cell):bycell[cell]=[]
+		bycell[cell].append(prop)
 	var actual:=0;var min_ratio:=INF;var max_ratio:=0.0;var road_overlap:Array=[];var lane_points_checked:=0
 	for cell in bycell:
 		var center:Vector2=(Vector2(cell)+Vector2(.5,.5))*float(world.chunk_m)*20
@@ -153,7 +164,7 @@ func run()->void:
 				lane_points_checked+=1
 	var props_added:int=0
 	for cell in bycell:props_added+=bycell[cell].size()
-	check("all_relocated_or_added_buildings_have_real_fitted_native_colliders",actual==props_added and moved_count>=343 and props_added==moved_count+added_count,[actual,moved_count,added_count,min_ratio,max_ratio,bycell.size()])
+	check("all_relocated_or_added_buildings_have_real_fitted_native_colliders",actual==702 and props_added==702 and props_added==moved_count+added_count,[actual,moved_count,added_count,min_ratio,max_ratio,bycell.size()])
 	check("relocated_native_solid_shapes_do_not_overlap_actual_paved_road_strips",road_overlap.is_empty() and lane_points_checked>0,[lane_points_checked,road_overlap])
 	var paths:Dictionary={};var walk_cells:Dictionary={};var shared:Array[Dictionary]=[]
 	for prop in world.data.props:
@@ -172,10 +183,8 @@ func run()->void:
 	for key in moved_ids:
 		var id:String=str(key).trim_prefix("authored:")
 		if paths.has(id):continue
-		# Only newly introduced original attached-row units may share a strip;
-		# established individual frontage paths must remain mapped exactly.
-		if not id.begins_with("prop-city-infill-row-"):
-			missing_doors.append(id);continue
+		# The normalized continuous rows may reuse a shared frontage ribbon
+		# for any unit. Independently prove the actual complete door route.
 		var direct:=direct_door_path(world,current_buildings[id])
 		if direct.size()!=2:
 			missing_doors.append(id);continue
@@ -247,9 +256,18 @@ func run()->void:
 								walk_obstacles.append([case.building_id,id,str(node.get_meta("editor_prop_key","")) if is_instance_valid(node) else "unidentified",query.position/20.0])
 				live_walks+=1
 			else:invalid_paths.append([case.building_id,id])
-	check("every_relocated_building_has_native_visible_nonsolid_pedestrian_link",live_walks==moved_count+added_count and paths.size()==live_walks,
+	check("every_relocated_building_has_native_visible_nonsolid_pedestrian_link",live_walks==702 and paths.size()==live_walks,
 		{"door_connections":live_walks,"expected":moved_count+added_count,"shared_members":shared_members,"invalid":invalid_paths})
 	check("actual_pedestrian_link_interiors_free_of_solid_obstacles",walk_samples==live_walks*9 and walk_obstacles.is_empty(),[walk_samples,walk_obstacles.slice(0,20),walk_obstacles.size()])
+	var normalization_baseline:Dictionary=JSON.parse_string(FileAccess.get_file_as_string("res://worlds/published/world-ced8f632375d8c385318.world.json"))
+	var original_buildings:Dictionary={}
+	for prop in normalization_baseline.props:
+		if str(prop.kind) in ["building","house","warehouse","garage","fuel"]:original_buildings[str(prop.authoring_id)]=prop
+	var changed_buildings:=moved_ids.duplicate()
+	for prop in world.data.props:
+		var previous:Dictionary=original_buildings.get(str(prop.get("authoring_id","")),{})
+		if previous.is_empty():continue
+		if prop.size!=previous.size or prop.p!=previous.p or prop.angle!=previous.angle:changed_buildings["authored:"+str(prop.authoring_id)]=true
 	var markers:Node=game.authored_map_markers;var travel_count:=0
 	var contact_points:Dictionary={}
 	for marker in markers.markers:
@@ -262,7 +280,7 @@ func run()->void:
 		for hit in hits:
 			if hit.collider is StaticBody2D:
 				var shape_owner:int=hit.collider.shape_find_owner(int(hit.shape));var shape_node:Node=hit.collider.shape_owner_get_owner(shape_owner)
-				if is_instance_valid(shape_node) and moved_ids.has(str(shape_node.get_meta("editor_prop_key",""))):new_hit=true
+				if is_instance_valid(shape_node) and changed_buildings.has(str(shape_node.get_meta("editor_prop_key",""))):new_hit=true
 		contact_points[str(marker.id)]=not new_hit
 		if new_hit:check("new_building_blocks_marker_"+str(marker.id),false)
 		if str(marker.type)=="garage" and markers.travel_entitled(marker,false):
