@@ -92,8 +92,14 @@ func _run()->void:
 		var balance_before:int=economy.balance
 		check("guest_claimant_popup_and_input_lock",director.local_input_locked and director.input_locked(int(session.own_id())))
 		var popup:CanvasLayer=director.robbery_popup
-		popup.call("_act","interact")
-		popup.call("_act","collect","0:0")
+		var gate:=popup.root_panel.find_child("Interact",true,false) as Button
+		check("guest_visible_display_control",is_instance_valid(gate) and not gate.disabled)
+		if is_instance_valid(gate):gate.pressed.emit()
+		await process_frame
+		await process_frame
+		var loot:=popup.root_panel.find_child("Loot0_0",true,false) as Button
+		check("guest_visible_collect_control",is_instance_valid(loot) and not loot.disabled)
+		if is_instance_valid(loot):loot.pressed.emit()
 		var aborted:bool=await poll(func():return director.state=="aborted")
 		check("guest_observes_abort_without_payment",aborted and economy.completed_driving_contracts==completion_before and economy.balance==balance_before and not director.local_input_locked)
 	finish()
