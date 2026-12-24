@@ -1,0 +1,9 @@
+{
+  "version": 1,
+  "world_id": "haven-reach.world.json",
+  "slot_seconds": 360,
+  "minimum_window_seconds": 180,
+  "maximum_window_seconds": 300,
+  "race_ids": ["race-hr-rookie", "race-hr-central", "race-hr-blackline-surface"],
+  "robbery_contact_ids": ["marker-campaign-robbery-contact"]
+}

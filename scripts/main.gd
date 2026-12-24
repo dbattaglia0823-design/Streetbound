@@ -26,6 +26,7 @@ const PauseMenuScript = preload("res://scripts/ui/pause_menu.gd")
 const QuickUpgradesScript = preload("res://scripts/ui/quick_upgrades_overlay.gd")
 const LocalSplitScript = preload("res://scripts/ui/local_split_screen.gd")
 const OnlineWorldScript = preload("res://scripts/network/online_world.gd")
+const DynamicEventsScript=preload("res://scripts/world/dynamic_events.gd")
 const NativeWorldEditorScript = preload("res://scripts/dev/native_world_editor.gd")
 const SpeedOverlayScript = preload("res://scripts/visual/speed_overlay.gd")
 const VehicleDamageServiceScript = preload("res://scripts/world/vehicle_damage_service.gd")
@@ -50,6 +51,7 @@ var quick_upgrades: CanvasLayer
 var offscreen_vehicle_awareness: Control
 var local_split_screen
 var online_world: Node2D
+var dynamic_events: Node
 var native_world_editor: CanvasLayer
 var vehicle: VehicleController2D
 var vehicle_damage_service: CanvasLayer
@@ -108,6 +110,10 @@ func _ready() -> void:
 		if map_test_drive:vehicle_ownership.persist_enabled=false
 		if OwnershipScript.developer_mode_requested():
 			vehicle_ownership.enter_developer_mode(is_instance_valid(online_session) and (online_session.active or online_session.joining))
+		dynamic_events=Node.new()
+		dynamic_events.set_script(DynamicEventsScript)
+		dynamic_events.call("configure",ground.data,vehicle_ownership,not online_session.active or online_session.hosting)
+		add_child(dynamic_events)
 	vehicle = VehicleScene.instantiate()
 	vehicle.position = Vector2(0, 500) if proving_ground else ground.spawn_position()
 	vehicle.rotation = 0.0 if proving_ground else ground.spawn_rotation()

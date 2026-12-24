@@ -60,6 +60,15 @@ jobs:
         with:
           path: .godot/imported
           key: ${{ steps.asset_cache.outputs.cache-primary-key }}
+      - name: Verify Haven Reach dynamic event rotation and authoritative claim lifecycle
+        if: ${{ !cancelled() && steps.cold_import.outcome == 'success' }}
+        run: |
+          set -o pipefail
+          qa="$(mktemp -d)"
+          export XDG_DATA_HOME="$qa" STREETBOUND_QA_PROFILE="$qa"
+          ./Godot_v4.6.3-stable_linux.x86_64 --headless --path . --script res://tests/dynamic_event_rotation_test.gd 2>&1 | tee /tmp/dynamic-events.log
+          grep -q 'DYNAMIC EVENT ROTATION: PASS' /tmp/dynamic-events.log
+          ! grep -E 'SCRIPT ERROR:|Parse Error:|^ERROR:|^FAIL ' /tmp/dynamic-events.log
       - name: Verify original production artwork and explicit review routing
         if: ${{ !cancelled() && steps.cold_import.outcome == 'success' }}
         run: |
