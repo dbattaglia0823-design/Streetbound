@@ -44,6 +44,13 @@ func _run()->void:
 	if not await capture("01_east_figure_eight_overpass"):quit(1);return
 	if not await place(Vector2(3095,1400),Vector2.UP,-1,0.0,.43):quit(1);return
 	if not await capture("02_east_figure_eight_ground"):quit(1);return
+	var hud:Node=get_first_node_in_group("streetbound_world_map_hud")
+	if not is_instance_valid(hud):quit(1);return
+	hud.large=true;hud.full_view.fit_region()
+	if not await capture("04_full_crown_atlas"):quit(1);return
+	hud.full_view.focus_on(Vector2(3255,1310),hud.full_view.fit_scale*2.9)
+	if not await capture("05_east_circuit_atlas_detail"):quit(1);return
+	hud.large=false
 	var race:Node
 	for item in game.extra_races:
 		if str(item.definition.id)=="race-ch-east-figure-eight":race=item;break
@@ -53,12 +60,5 @@ func _run()->void:
 	if not await place(at,Vector2.UP.rotated(Grid.angle(slot)),-1,0.0,.28):quit(1);return
 	if not race.start_race():printerr("race staging failed ",race.result);quit(1);return
 	if not await capture("03_east_figure_eight_start_grid"):quit(1);return
-	race.quit_race()
-	var hud:Node=get_first_node_in_group("streetbound_world_map_hud")
-	if not is_instance_valid(hud):quit(1);return
-	hud.large=true;hud.full_view.fit_region()
-	if not await capture("04_full_crown_atlas"):quit(1);return
-	hud.full_view.focus_on(Vector2(3255,1310),hud.full_view.fit_scale*2.9)
-	if not await capture("05_east_circuit_atlas_detail"):quit(1);return
 	print("SUZUKA RENDER CAPTURE: PASS")
 	quit(0 if FileAccess.get_sha256(Publication.MANIFEST)==original else 1)
