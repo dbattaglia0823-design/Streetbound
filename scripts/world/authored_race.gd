@@ -1,5 +1,6 @@
 extends Node2D
 const ObjectiveLayer=preload("res://scripts/world/objective_road_layer.gd")
+const MixedRoute=preload("res://scripts/world/mixed_grade_race.gd")
 ## Ordered checkpoint time trials authored in the map editor. Detours never
 ## cancel a run; only reaching every gate in order can complete it.
 const PPM=20.0
@@ -380,9 +381,21 @@ var _preview_route_resolved:=false
 # Private material-preview flag only for the just-resolved route. No
 # geometry, event gates, timing, reward or enrollment behavior is changed.
 var _course_is_ground_only:=false
+var _verified_mixed_route:Dictionary={}
+var _mixed_checked:=false
+var _using_mixed_grade_route:=false
 
 func _course_route(for_active_guidance:bool=false) -> PackedVector2Array:
-	if for_active_guidance:_course_is_ground_only=false
+	if for_active_guidance:
+		_course_is_ground_only=false
+		_using_mixed_grade_route=false
+	if MixedRoute.is_mixed(definition) and network!=null:
+		if not _mixed_checked:
+			_verified_mixed_route=MixedRoute.build(definition,world,network)
+			_mixed_checked=true
+		if not _verified_mixed_route.is_empty():
+			if for_active_guidance:_using_mixed_grade_route=true
+			return (_verified_mixed_route.navigation.points_m as PackedVector2Array).duplicate()
 	if network==null:
 		if definition.points.any(func(p: Dictionary)->bool:return ObjectiveLayer.point_layer(p)!=0):
 			return PackedVector2Array()
@@ -496,7 +509,12 @@ func _physics_process(dt: float) -> void:
 		if status_timer<=0:
 			_clear_rivals()
 			state="idle";result=""
-	world_guidance.set_guidance(navigation,player,state in ["countdown","running"] and not awaiting_escape)
+	if _using_mixed_grade_route:
+		z_index=6+16*maxi(player.road_layer,0) if state in ["countdown","running"] else 6
+	# The previous XY-only line can select the other branch at a crossover.
+	# The verified mixed course retains the correctly layered next checkpoint,
+	# minimap route and canonical AI guide; omit that ambiguous world ribbon.
+	world_guidance.set_guidance(navigation,player,state in ["countdown","running"] and not awaiting_escape and not _using_mixed_grade_route)
 	_draw_clock+=dt
 	if _draw_clock>=.1:_draw_clock=0;_refresh();queue_redraw()
 func _refresh() -> void:
@@ -520,9 +538,10 @@ func _refresh() -> void:
 	status_strip.set_status(state,nearby,message)
 func _draw() -> void:
 	if not available:return
-	draw_set_transform(start_m*PPM)
-	StartArea.draw_zone(self,float(definition.get("start_radius",8)))
-	draw_set_transform(Vector2.ZERO)
+	if not _using_mixed_grade_route or player.road_layer==_gate_layer(0):
+		draw_set_transform(start_m*PPM)
+		StartArea.draw_zone(self,float(definition.get("start_radius",8)))
+		draw_set_transform(Vector2.ZERO)
 	if state!="running" or awaiting_escape:return
 	if not ObjectiveLayer.matches(player,_gate_layer(next_checkpoint)):return
 	var gate: Vector2=checkpoints[next_checkpoint]*PPM

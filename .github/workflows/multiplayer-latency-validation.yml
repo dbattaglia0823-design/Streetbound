@@ -16,6 +16,10 @@ on:
       - "tests/online_host_disconnect_probe.gd*"
       - "tests/run_elevated_online_race_probe.py"
       - "tests/fixtures/elevated-online-race.world.json"
+      - "tests/mixed_grade_online_race_probe.gd*"
+      - "tests/run_mixed_grade_online_race_probe.py"
+      - "tests/fixtures/mixed-grade-online-race.world.json"
+      - "scripts/world/mixed_grade_race.gd*"
       - "scripts/world/driving_contract_rules.gd"
       - ".github/workflows/multiplayer-latency-validation.yml"
   pull_request:
@@ -31,6 +35,10 @@ on:
       - "tests/online_host_disconnect_probe.gd*"
       - "tests/run_elevated_online_race_probe.py"
       - "tests/fixtures/elevated-online-race.world.json"
+      - "tests/mixed_grade_online_race_probe.gd*"
+      - "tests/run_mixed_grade_online_race_probe.py"
+      - "tests/fixtures/mixed-grade-online-race.world.json"
+      - "scripts/world/mixed_grade_race.gd*"
       - "scripts/main.gd"
       - "scripts/world/world_publication.gd"
       - "tests/online_map_race_rules_test.gd"
@@ -281,6 +289,8 @@ jobs:
           trap 'rm -f override.cfg' EXIT
           printf '[application]\nconfig/use_custom_user_dir=true\nconfig/custom_user_dir_name="Streetbound_Elevated_CI"\n' > override.cfg
           python3 -B tests/run_elevated_online_race_probe.py --godot ./Godot_v4.6.3-stable_linux.x86_64
+      - name: Trusted mixed-grade circuit and real ENet replay protection
+        run: python3 -B tests/run_mixed_grade_online_race_probe.py --godot ./Godot_v4.6.3-stable_linux.x86_64
       - name: Canonical supercharger build admission and dual-induction rejection
         run: python3 -B tests/run_forced_induction_online.py ./Godot_v4.6.3-stable_linux.x86_64
       - name: Build production Map Builder fixture for network race validation

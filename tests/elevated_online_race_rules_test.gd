@@ -91,7 +91,7 @@ func _exercise_gates(controller: Node2D, car: VehicleController2D, key: String, 
 	car._clear_jump()
 
 func _run() -> void:
-	check("matching_protocol_only",Session.PROTOCOL_VERSION==28 and Session.compatible_protocol(28) and not Session.compatible_protocol(27))
+	check("matching_protocol_only",Session.PROTOCOL_VERSION==29 and Session.compatible_protocol(29) and not Session.compatible_protocol(28) and not Session.compatible_protocol(27))
 	var args := OS.get_cmdline_user_args()
 	if args.size()!=1:
 		quit(1)
