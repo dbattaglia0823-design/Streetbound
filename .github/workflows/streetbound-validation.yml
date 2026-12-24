@@ -190,7 +190,11 @@ jobs:
           timeout --signal=SIGINT --kill-after=5s 95s "$engine" --headless --path . --script res://tests/owned_garage_travel_test.gd -- testing 2>&1 | tee /tmp/garage-travel-testing.log
           grep -q 'OWNED GARAGE TRAVEL: PASS' /tmp/garage-travel-haven.log
           grep -q 'OWNED GARAGE TRAVEL: PASS' /tmp/garage-travel-testing.log
-          ! grep -E 'SCRIPT ERROR:|ERROR: Failed to load script|Parse Error:|^FAIL ' /tmp/garage-travel-{haven,testing}.log
+          timeout --signal=SIGINT --kill-after=5s 95s "$engine" --headless --path . --script res://tests/atlas_garage_travel_test.gd 2>&1 | tee /tmp/atlas-travel-haven.log
+          timeout --signal=SIGINT --kill-after=5s 95s "$engine" --headless --path . --script res://tests/atlas_garage_travel_test.gd -- testing 2>&1 | tee /tmp/atlas-travel-testing.log
+          grep -q 'ATLAS GARAGE TRAVEL: PASS' /tmp/atlas-travel-haven.log
+          grep -q 'ATLAS GARAGE TRAVEL: PASS' /tmp/atlas-travel-testing.log
+          ! grep -E 'SCRIPT ERROR:|ERROR: Failed to load script|Parse Error:|^FAIL ' /tmp/garage-travel-{haven,testing}.log /tmp/atlas-travel-{haven,testing}.log
       - name: Verify realistic wanted response, off-screen police spawns and last-seen searches (4.6.3)
         if: ${{ !cancelled() && steps.cold_import.outcome == 'success' }}
         run: |
