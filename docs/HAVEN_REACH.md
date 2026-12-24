@@ -31,13 +31,15 @@ City density is maintained rather than replaced by parking sprawl: 132 original 
 
 **Shared sidewalk frontage optimization.** All 474 connected storefronts and their 100 physical rows, including the 128 m streetwall, remain unchanged. The 359 new individual door links from the previous streetwall revision now use 82 continuous shared sidewalk strips covering 340 units, plus 19 unchanged singleton links. This reduces authored props by 258 (4,254 → 3,996) and peak assigned props per streaming cell from 192 to 146. Every established building and pedestrian path retains its exact record; only newly added storefront path props are consolidated, never across a real row/access break. Each new strip uses the existing native sidewalk geometry, street-parallel centerline and exact renderer width (1.12× authored width), covers all original door and street sidewalk endpoints, and retains at least 0.114 m clearance from the widened vehicle lane paint edge. Rounded strip ends remain within the attached visible frontage. No roads, terrain, markers, races, stalls, collision shapes or building poses changed. The exact previous 44f9 publication remains the immutable baseline and rollback version; the new source is deterministically derived from that baseline.
 
+**Storefront gap detailing.** Nine new native metal guardrails cover 51.97 m of selected otherwise unused gaps between the actual fitted sidewalls of connected storefront rows. Each follows the real street-parallel gap, sits 2 m behind the aligned façade fronts, and uses a .65 m physical width with the native segmented collision and matching visible metal rail. Real shared walking strips, service forecourts, parking throats, 15/18 m vehicle turning envelopes and nearby structures remain unobstructed. A geometry audit tested 800 actual candidate straight through-block alley stations with full 11 m clear corridor and 15 m turning allowances; none met all existing building, pedestrian, parking and access constraints without moving previously approved scenery. The existing functioning 8 m public service alleys and parking connections remain intact rather than inventing a road through occupied blocks. The nine rails are deliberately distributed across actual city blocks rather than placed at every spare gap. All previous source records, all 69 roads, 474 connected storefronts, 61 lots/381 stalls, pedestrian links, terrain and game markers remain exact. The prior fd0b publication remains available for rollback.
+
 Every service marker has a car-clear paved forecourt or direct pavement location. Authored solid prop collision footprints are checked against the widened road geometry. Only original PNG project artwork is referenced directly; no Breakwater/Skyline Blender facade is required. Built-in scenery use the project's current rendering policy.
 
 ## Gameplay
 
 14 authored events (rookie through elite), AI rival grids, lap races, solo time trials, paved/gravel/sand courses; unlock, class recommendations and loot/progression fields use the existing game rules. Two dealership markers have original catalog vehicle IDs. Three garages have one free default starter and two purchasable tiers. The two original contacts retain all four jobs. A third contract contact, Blackline Fixer, adds the existing game-owned five-tier robbery board with seven real ground-level locations (two convenience stores, pawn shop, jewelry store, two warehouses and bank). It uses the normal career locks, reputation, reward caps, risk selection, rotating contracts, cooldown, police pursuit, crew/cargo and interactive minigame systems. No novel payout logic or bypass. Fuel, travel, police restart and traffic spawn markers are real supported marker types, not labels on an image.
 
-2900 × 2000 m; 69 roads; 111 junctions (6 on layer −1); 85 authored terrain regions; 3,996 props; 39 markers; 14 races. One weak road component and zero production release errors or warnings. 176 streaming chunks (peak 238 assigned road segments and 146 props), within release thresholds, not a measured FPS guarantee.
+2900 × 2000 m; 69 roads; 111 junctions (6 on layer −1); 85 authored terrain regions; 4,005 props; 39 markers; 14 races. One weak road component and zero production release errors or warnings. 176 streaming chunks (peak 238 assigned road segments and 147 props), within release thresholds, not a measured FPS guarantee.
 
 ## Files
 
@@ -46,10 +48,11 @@ Every service marker has a car-clear paved forecourt or direct pavement location
 - `tools/haven_street_frontage.py` actual oriented footprint and sidewalk-aware street frontage alignment.
 - `tools/haven_attached_rows.py` original artwork hash-pinned native fitted sidewall geometry and deterministic attached row placement.
 - `tools/haven_shared_frontage.py` exact shared sidewalk consolidation of only new attached streetwall links.
+- `tools/haven_gap_details.py` deterministic native guardrail placement and optional actual alley clearance audit.
 - `map-editor/maps/haven-reach.world.json` editable Native Map Builder source with sequential runtime-compatible road IDs (`road-0` to `road-68`).
 - `worlds/haven-reach.json` separate standard world descriptor.
-- `worlds/published/source-fd0b604b7f1e47dae0af.world.json` exact immutable source snapshot.
-- `worlds/published/world-fd0b604b7f1e47dae0af.world.json` immutable production archive.
+- `worlds/published/source-ced8f632375d8c385318.world.json` exact immutable source snapshot.
+- `worlds/published/world-ced8f632375d8c385318.world.json` immutable production archive.
 - `tests/haven_reach_map_test.py` source, topology, collision, content-address, art and streaming checks.
 - `tests/haven_reach_map_test.gd` real Godot source loader, published gameplay scene, actual lanes, routing, physics surfaces, markers, contracts, race-grid and world identity verification.
 - `tests/haven_reach_catalog_editor_test.gd` actual normal Testing Map editor -> bundled Haven Reach catalog draft selection, all 69 editable road paths and asynchronous graded lane preview, without bypassing the active-world write safeguard.

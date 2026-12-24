@@ -12,7 +12,7 @@ from build_haven_reach import build,dist_segment
 from haven_street_frontage import eligible as is_urban_frontage
 from haven_attached_rows import connected as is_connected, fitted as attached_hull, FITS, asset
 from haven_shared_frontage import SHARED,points as sidewalk_points
-from haven_parking_layout import polygon_rectangle,poly_segment,poly_point,separated,closest,edges,sub,add,mul,norm,perp,dot
+from haven_parking_layout import polygon_rectangle,poly_segment,poly_point,separated,closest,edges,sub,add,mul,norm,perp,dot,sd
 from publish_custom_world import prepare
 from world_release_audit import structural_audit
 from world_release import _check_payloads
@@ -368,7 +368,7 @@ class HavenReach(unittest.TestCase):
         retained={k for k in {"prop-city-walk-"+x for x in added} if k in new}
         self.assertEqual(len(paths),82)
         self.assertEqual(len(retained),19)
-        self.assertEqual(set(new)-set(old),added|retained|paths)
+        self.assertEqual(set(new)-set(old),added|retained|paths|{k for k in new if k.startswith("prop-city-gap-rail-")})
         baked={p["authoring_id"]:p for p in self.archive["props"] if "authoring_id" in p}
         graph=defaultdict(set);seams=[]
         for i,k in enumerate(sorted(target)):
@@ -412,7 +412,7 @@ class HavenReach(unittest.TestCase):
         self.assertEqual(len(removed),340)
         self.assertTrue(all(k.startswith("prop-city-walk-prop-city-infill-row-") and old[k]["type"]=="sidewalk" for k in removed))
         self.assertTrue(all(new[k]==p for k,p in old.items() if k not in removed))
-        shared=[new[k] for k in set(new)-set(old)]
+        shared=[new[k] for k in set(new)-set(old) if new[k]["id"].startswith(SHARED)]
         self.assertEqual(len(shared),82)
         self.assertTrue(all(p["id"].startswith(SHARED) and p["type"]=="sidewalk" for p in shared))
         count={p["id"]:0 for p in shared}
@@ -433,6 +433,51 @@ class HavenReach(unittest.TestCase):
                     if roads[z["road"]].get("sidewalk_width_m",0)>0 and not roads[z["road"]].get("elevation"))
             # Actual painted width at 1.12×, not author nominal width.
             self.assertGreaterEqual(g-p["sidewalkWidth"]*.56-roads[i]["width"]*.575,.10,p["id"])
+
+    def test_native_gap_rails_only_join_unused_real_sidewall_gaps(self):
+        prior=json.loads((ROOT/"worlds/published/source-fd0b604b7f1e47dae0af.world.json").read_bytes())
+        for key in ("roads","races","markers","regions","terrainHeight","world"):
+            self.assertEqual(self.doc.get(key),prior.get(key),key)
+        old={p["id"]:p for p in prior["props"]};new={p["id"]:p for p in self.doc["props"]}
+        self.assertTrue(all(new[k]==p for k,p in old.items()))
+        rails=[new[k] for k in sorted(set(new)-set(old))]
+        self.assertEqual(len(rails),9)
+        baked={p["authoring_id"]:p for p in self.archive["props"] if "authoring_id" in p}
+        buildings=[p for p in old.values() if is_connected(p)]
+        roads=self.archive["roads"]
+        ground=[z for z in self.archive["segments"] if not roads[z["road"]].get("elevation") or max(roads[z["road"]]["elevation"]["start_layer"],roads[z["road"]]["elevation"]["end_layer"])>=0]
+        flat=[z for z in ground if not roads[z["road"]].get("elevation") and roads[z["road"]]["kind"] not in ("railway","track") and roads[z["road"]]["surface"] in ("ASPHALT","CONCRETE")]
+        access=[]
+        for p in old.values():
+            if p["type"]!="parking":continue
+            pos=(p["x"],p["y"]);poly=polygon_rectangle(pos,p["assetSize"],p["rotation"])
+            q=min((closest(pos,z["a"],z["b"]) for z in flat),key=lambda v:math.dist(v,pos))
+            edge=min((closest(q,a,b) for a,b in edges(poly)),key=lambda v:math.dist(v,q))
+            access.append((q,edge,p["entranceWidth"]*.5+1.5))
+        total=0
+        for rail in rails:
+            self.assertTrue(rail["id"].startswith("prop-city-gap-rail-"))
+            self.assertEqual((rail["type"],baked[rail["id"]]["kind"],rail["guardrailWidth"]),("guardrail","guardrail",.65))
+            s,t=[(rail["x"]+q[0],rail["y"]+q[1]) for q in rail["guardrailPoints"]]
+            length=math.dist(s,t);total+=length
+            self.assertGreater(length,4);self.assertLess(length,7)
+            near=[min((poly_point(attached_hull(p),end),p["id"]) for p in buildings) for end in (s,t)]
+            self.assertTrue(all(0<=g<=.027 for g,_ in near),rail["id"])
+            self.assertNotEqual(near[0][1],near[1][1])
+            for p in buildings:
+                if p["id"] not in (near[0][1],near[1][1]):
+                    self.assertGreaterEqual(poly_segment(attached_hull(p),s,t),.649,(rail["id"],p["id"]))
+            for a,b,w in access:self.assertGreaterEqual(sd(s,t,a,b),w+.649,rail["id"])
+            for p in old.values():
+                if p["type"]=="sidewalk":
+                    pts=sidewalk_points(p)
+                    for a,b in zip(pts,pts[1:]):self.assertGreaterEqual(sd(s,t,a,b),p["sidewalkWidth"]*.56+.649,rail["id"])
+            for z in ground:
+                r=roads[z["road"]];gap=sd(s,t,z["a"],z["b"])
+                self.assertGreaterEqual(gap,r["width"]*.575+r.get("sidewalk_width_m",0)+.649,rail["id"])
+            for c,r in (((720,1250),15),((900,1250),18)):
+                self.assertGreaterEqual(dist_segment(c,s,t),r+.649,rail["id"])
+        self.assertAlmostEqual(total,51.97,places=1)
 
     def test_connected_shared_parking_private_driveways_and_service_streets(self):
         # Check the actual baked centerline/warped width and exact native

@@ -1260,12 +1260,19 @@ def build_streetwalls():
     attach_storefronts(a,EDITOR_PROP_STYLES,ROOT)
     return a.doc
 
-def build():
+def build_shared_frontage():
     """Consolidate only new row paths from the exact proven streetwall map."""
     from haven_shared_frontage import consolidate
     doc=json.loads((ROOT/"worlds/published/source-44f9e6378d4922072ad2.world.json").read_bytes())
     consolidate(doc)
     return doc
+
+def build():
+    """Add native gap details against the exact proven previous map."""
+    from haven_gap_details import plan
+    doc=json.loads((ROOT/"worlds/published/source-fd0b604b7f1e47dae0af.world.json").read_bytes())
+    archive=json.loads((ROOT/"worlds/published/world-fd0b604b7f1e47dae0af.world.json").read_bytes())
+    return plan(doc,archive)
 
 def main():
     parser=argparse.ArgumentParser(description=__doc__)
