@@ -58,6 +58,17 @@ func run()->void:
 		var expected:=Catalog.make_configuration(Catalog.find_by_id(MODEL))
 		Parts.apply_to_config(expected,Parts.spec_parts(spec))
 		check("host_real_remote_vehicle_config_supercharger",car.config.boost_type=="supercharger" and is_equal_approx(car.config.boost_max_psi,expected.boost_max_psi) and is_equal_approx(car.config.engine_power_kw,expected.engine_power_kw))
+		# A real admitted guest build is fitted by the host. The universal
+		# service-brake assist is inherited, never supplied by the client.
+		check("host_remote_service_brake_assist",is_equal_approx(car.config.service_brake_force_n(),car.config.brake_force_n*1.20*(1.0+car.config.tire_braking_bonus)))
+		car.reset_vehicle();car.position=Vector2(-8000,0);car.linear_velocity=Vector2.UP*25.0
+		var reference:VehicleConfig=car.config.duplicate(true)
+		car.config.brake_force_n/=1.20
+		for i in 60:car.step_vehicle(1.0/120.0,Vector4(0,.35,0,0))
+		var reference_speed:=car.linear_velocity.length()
+		car.config=reference;car.reset_vehicle();car.position=Vector2(-8000,0);car.linear_velocity=Vector2.UP*25.0
+		for i in 60:car.step_vehicle(1.0/120.0,Vector4(0,.35,0,0))
+		check("host_admitted_remote_vehicle_brakes_stronger",car.linear_velocity.length()<reference_speed-.05)
 		net.free()
 		check("guest_received_canonical_roster",await poll(func():return FileAccess.file_exists(invite+".accepted")))
 	else:

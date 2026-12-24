@@ -139,7 +139,7 @@ func update_envelope(vehicle: VehicleController2D) -> void:
 	if not is_instance_valid(vehicle) or points_m.size() < 2:
 		return
 	var grip := maxf(0.12, vehicle.config.tire_grip * vehicle.surface_grip)
-	var service := maxf(0.2, vehicle.config.brake_force_n * (1.0 + clampf(vehicle.config.tire_braking_bonus,0,.08)) / maxf(vehicle.effective_mass_kg(), 1.0))
+	var service := maxf(0.2, vehicle.config.service_brake_force_n() / maxf(vehicle.effective_mass_kg(), 1.0))
 	var decel := maxf(0.8, minf(service, grip * 9.81) * 0.76)
 	var predictive:=_surface_envelope_ready(vehicle)
 	var predicted_key:Array=[]

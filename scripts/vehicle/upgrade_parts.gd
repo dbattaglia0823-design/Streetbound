@@ -217,9 +217,12 @@ static func rating(c:VehicleConfig) -> Dictionary:
 	var boost_duty:=c.nitrous_capacity_seconds/maxf(1.0,c.nitrous_capacity_seconds+c.nitrous_recharge_seconds)
 	var power:=float(curve.peak_kw)*(1.0+boost_duty*c.nitrous_torque_fraction)*1000.0/kg
 	var grip:=c.tire_grip*c.paved_contact
-	var braking:=minf(grip*9.81,c.brake_force_n*(1.0+c.tire_braking_bonus)/kg)
+	var braking:=minf(grip*9.81,c.service_brake_force_n()/kg)
 	var launch:=minf(grip*9.81*(1.0+c.launch_grip_bonus),float(curve.peak_nm)*c.gear_ratios[0]*c.final_drive*Powertrain.DRIVE_EFFICIENCY/(c.wheel_radius_m*kg))
-	var score:=roundi(power*1.14+launch*3.0+braking*3.4+grip*48.0-32.0*c.auto_shift_duration)
+	# The universal driving aid is not a new paid upgrade. Keep the same
+	# hardware-normalized class and score, but expose effective braking.
+	var reference_braking:=minf(grip*9.81,c.reference_service_brake_force_n()/kg)
+	var score:=roundi(power*1.14+launch*3.0+reference_braking*3.4+grip*48.0-32.0*c.auto_shift_duration)
 	var index:=0
 	for threshold in [235,290,360,435,550]:
 		if score>=threshold:index+=1

@@ -125,6 +125,20 @@ enum Drivetrain { FWD, RWD, AWD }
 @export var rolling_resistance: float = 0.015
 @export var collision_restitution: float = 0.16
 
+## Universal pedal brake assistance. Keep raw factory/tuned specifications
+## immutable, and do not increase tire or handbrake grip. All service-demand
+## consumers use this once; axle allocation still imposes its real limits.
+const SERVICE_BRAKE_STRENGTH := 1.20
+
+## Reference hardware capacity (including existing tire compound bonus).
+## Used for relative vehicle-class scoring so global assistance doesn't
+## invalidate class-gated races or alter prices on existing ownership.
+func reference_service_brake_force_n() -> float:
+	return maxf(brake_force_n, 0.0) * (1.0 + clampf(tire_braking_bonus, 0.0, 0.08))
+
+func service_brake_force_n() -> float:
+	return reference_service_brake_force_n() * SERVICE_BRAKE_STRENGTH
+
 ## Apply to the provider's road grip before weather and tire-force allocation.
 ## Surface equipment cannot turn loose roads into higher-grip-than-dry asphalt.
 func effective_surface_grip(surface: String, base_grip: float) -> float:

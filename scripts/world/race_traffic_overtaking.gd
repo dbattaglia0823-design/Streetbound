@@ -217,8 +217,8 @@ func _following_cap(lead: Dictionary, speed_mps: float) -> float:
 	var distance := float(lead.ahead_m)
 	var lead_speed := maxf(0.0, float(lead.speed_mps))
 	var grip := maxf(0.25, car.config.tire_grip * car.surface_grip)
-	var service := maxf(0.5, car.config.brake_force_n /
-		maxf(car.config.mass_kg, 1.0))
+	var service := maxf(0.5, car.config.service_brake_force_n() /
+		maxf(car.effective_mass_kg(), 1.0))
 	var decel := minf(service, grip * 9.81) * 0.78
 	# Account for reaction/steering time and a real longitudinal safety gap.
 	var free := maxf(0.0, distance - 7.5 - speed_mps * 0.32)

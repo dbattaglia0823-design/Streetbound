@@ -26,6 +26,7 @@ CASES = [
     ("race_ai_test", "AUTHORED HEAD TO HEAD AI: PASS"),
     ("material_handling_matrix_test", "MATERIAL HANDLING MATRIX: PASS"),
     ("full_input_grip_test", "FULL INPUT GRIP: PASS"),
+    ("universal_service_brake_test", "UNIVERSAL SERVICE BRAKE: PASS"),
     ("mixed_surface_ai_navigation_test", "MIXED SURFACE AI: PASS"),
     ("forced_induction_comparison_test", "FORCED INDUCTION COMPARISON: PASS"),
     ("racing_traffic_overtaking_test", "RACING TRAFFIC OVERTAKING: PASS"),

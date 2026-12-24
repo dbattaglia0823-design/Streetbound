@@ -1124,7 +1124,7 @@ func step_vehicle(dt: float, controls: Vector4) -> void:
 	# demand and longitudinal contact capacity so grip-limited cars benefit.
 	# Keep ordinary surface grip and rear-only handbrake behavior intact.
 	var compound := 1.0 + clampf(config.tire_braking_bonus,0.0,.08)
-	var service_brake := maxf(config.brake_force_n, 0.0) * stopping_input * compound
+	var service_brake := config.service_brake_force_n() * stopping_input
 	var bias := clampf(config.brake_bias_front, 0.45, 0.80)
 	var front_braking := minf(service_brake * bias, front_capacity * compound)
 	var rear_service := minf(service_brake * (1.0 - bias),rear_capacity * compound)
