@@ -10,6 +10,11 @@ const FRAMES := RATE * 8
 const FADE_FRAMES := 1024
 const SILENT_DB := -80.0
 const BEDS := ["city","wind","surf","rain"]
+# Rain has its own quieter, gently filtered mix. The legacy source
+# remains unchanged until a suitable recorded weather bed is supplied.
+const RAIN_BUS := "Streetbound Rain"
+const RAIN_GAIN := .21
+const RAIN_CUTOFF_HZ := 3800.0
 # Menu-specific gain staging: featured car first, street ambience behind it.
 const MENU_IDLE_DB := -12.0
 const MENU_CITY_GAIN := .105
@@ -129,6 +134,27 @@ func _voice(id: String, stream: AudioStream) -> AudioStreamPlayer:
 	add_child(voice)
 	return voice
 
+
+func _route_rain_voice(voice:AudioStreamPlayer)->void:
+	var index:=AudioServer.get_bus_index(RAIN_BUS)
+	if index<0:
+		AudioServer.add_bus()
+		index=AudioServer.bus_count-1
+		AudioServer.set_bus_name(index,RAIN_BUS)
+		AudioServer.set_bus_send(index,"Master")
+	# Persistent scene-independent bus; do not stack filters on relaunch.
+	var has_filter:=false
+	for slot in AudioServer.get_bus_effect_count(index):
+		if AudioServer.get_bus_effect(index,slot) is AudioEffectLowPassFilter:
+			has_filter=true
+			break
+	if not has_filter:
+		var filter:=AudioEffectLowPassFilter.new()
+		filter.cutoff_hz=RAIN_CUTOFF_HZ
+		filter.resonance=.45
+		AudioServer.add_bus_effect(index,filter)
+	voice.bus=RAIN_BUS
+
 func _ready() -> void:
 	name="AmbientAudio"
 	# Title settings pause the tree; audio still needs to honor mute immediately.
@@ -138,6 +164,7 @@ func _ready() -> void:
 	for kind in BEDS:
 		if menu_mode and kind!="city":continue
 		var voice := _voice(kind.capitalize(),bed_stream("menu_city" if menu_mode else kind))
+		if kind=="rain":_route_rain_voice(voice)
 		voices[kind]=voice
 		gains[kind]=0.0
 		targets[kind]=0.0
@@ -167,7 +194,7 @@ func _update_targets() -> void:
 	targets.city=.25 if style=="downtown" else (.18 if style=="industrial" else (.11 if style=="residential" else .035))
 	targets.wind=.22 if style in ["rural","coastal"] else .10
 	targets.surf=.24 if style=="coastal" else 0.0
-	targets.rain=wet*.27
+	targets.rain=wet*RAIN_GAIN
 
 func set_muted(value: bool) -> void:
 	muted=value
@@ -199,10 +226,7 @@ func _process(dt: float) -> void:
 		_probe_clock=0.0
 		_update_targets()
 	for kind in voices:
-		var voice: AudioStreamPlayer=voices[kind]
-		var gain := move_toward(float(gains[kind]),float(targets[kind]),delta*.22)
-		gains[kind]=gain
-		voice.volume_db=linear_to_db(maxf(gain,.0001))
+		_mix_ambient_voice(kind,delta)
 	if menu_mode:
 		var rev:=smoothstep(0.0,.48,menu_launch_progress)
 		var departure:=smoothstep(.62,1.0,menu_launch_progress)
@@ -214,6 +238,21 @@ func _process(dt: float) -> void:
 		if menu_launch_progress>0.0:
 			voices.city.volume_db-=departure*30.0
 			if siren.playing:siren.volume_db-=departure*30.0
+
+
+func _mix_ambient_voice(kind:String,delta:float)->void:
+	var voice:AudioStreamPlayer=voices[kind]
+	var current:=float(gains[kind])
+	var target:=float(targets[kind])
+	var gain:=move_toward(current,target,delta*.22)
+	if kind=="rain":
+		# Smooth weather transitions rather than a constant linear ramp;
+		# gentle onset / slower decay resemble the passing rain band.
+		var rate:=3.4 if target>current else 2.2
+		gain=lerpf(current,target,1.0-exp(-delta*rate))
+		if target==0.0 and gain<.0001:gain=0.0
+	gains[kind]=gain
+	voice.volume_db=SILENT_DB if muted else linear_to_db(maxf(gain,.0001))
 
 func _tick_siren(dt: float) -> void:
 	if siren_duration>0.0:

@@ -91,3 +91,13 @@ Valve release requires loaded boost followed by a qualified pedal closure
 or upshift, and pressure must fall and recover before another release.
 Neutral, reverse, downshifting, unboosted, supercharged, muted, and garage
 states do not create valve release events.
+
+### Weather ambience
+
+Rain retains the existing gameplay ambient bed. The repository does not
+currently contain a dedicated recorded rain clip. Its independent rain-only
+bus now gently filters high-frequency hiss (3.8 kHz low pass), and full local
+weather gain is 0.21 instead of 0.27 (2.18 dB lower), with a gradual onset and
+decay. Dry weather, the gameplay pause and sound mute remain silent; playback
+continues on the same loop rather than restarting at weather transitions.
+The city, wind, surf, engine and wet road-contact mixes are unchanged.

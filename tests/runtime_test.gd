@@ -35,7 +35,8 @@ func run() -> void:
 	check("gameplay_has_four_bounded_ambient_layers",not ambient.menu_mode and ambient.voices.size()==4 and ambient.idle==null and ambient.siren==null)
 	main.ground.set_rain_intensity(.8)
 	ambient._update_targets()
-	check("ambient_rain_follows_weather",is_equal_approx(float(ambient.targets.rain),.216))
+	check("ambient_rain_follows_weather",is_equal_approx(float(ambient.targets.rain),.168))
+	check("rain_mixer_only_routes_rain_voice",ambient.voices.rain.bus==ambient.RAIN_BUS and ambient.voices.city.bus=="Master" and ambient.voices.wind.bus=="Master" and audio.engine.bus!=ambient.RAIN_BUS)
 	main.ground.set_rain_intensity(0.0)
 	ambient._update_targets()
 	var previous_mute: bool=audio.muted
