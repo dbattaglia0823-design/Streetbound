@@ -867,6 +867,13 @@ jobs:
           XDG_DATA_HOME="$qa" STREETBOUND_QA_PROFILE="$qa" timeout --signal=SIGINT --kill-after=5s 150s ./Godot_v4.6.3-stable_linux.x86_64 --headless --path . --fixed-fps 60 --script res://tests/native_editor_incremental_edit_test.gd 2>&1 | tee /tmp/native-editor-incremental-edit.log
           grep -q 'NATIVE EDITOR INCREMENTAL EDIT: PASS' /tmp/native-editor-incremental-edit.log
           ! grep -E 'SCRIPT ERROR:|ERROR: Failed to load script|Parse Error:|^FAIL ' /tmp/native-editor-incremental-edit.log
+      - name: Verify native scenery raster capture conservative bounds and authored ordering
+        if: ${{ !cancelled() && steps.cold_import.outcome == 'success' }}
+        run: |
+          set -o pipefail
+          timeout --signal=SIGINT --kill-after=5s 45s ./Godot_v4.6.3-stable_linux.x86_64 --headless --path . --script res://tests/native_editor_scenery_capture_bounds_test.gd 2>&1 | tee /tmp/native-editor-scenery-capture-bounds.log
+          grep -q 'NATIVE EDITOR SCENERY CAPTURE BOUNDS: PASS' /tmp/native-editor-scenery-capture-bounds.log
+          ! grep -E 'SCRIPT ERROR:|ERROR: Failed to load script|Parse Error:|^FAIL ' /tmp/native-editor-scenery-capture-bounds.log
       - name: Verify browser-style native workspace, inspector and persistent full-map zoom
         if: ${{ !cancelled() && steps.cold_import.outcome == 'success' }}
         run: |
