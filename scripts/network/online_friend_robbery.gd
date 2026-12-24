@@ -26,6 +26,8 @@ var risk := "standard"
 var seconds_left := 0.0
 var progress := 0.0
 var loot_fraction := 0.0
+var collection_capacity_kg:=0
+var collected_kg:=0
 var robbery_popup: CanvasLayer
 var local_input_locked:=false
 var collector_id:=0
@@ -172,6 +174,20 @@ func _eligible(offer: Dictionary) -> bool:
 	if not prerequisite.is_empty() and economy.completed_event_count(_world_id()+"::"+prerequisite)<=0:return false
 	return bool(offer.get("repeatable",true)) or int(economy.completed_driving_contracts.get(_world_id()+"::"+str(contact.get("id",""))+"_"+str(offer.get("id","")),0))==0
 
+func _free_cargo(id:int)->int:
+	var car:=_car(id)
+	if not is_instance_valid(car) or car.config==null:return 0
+	return RobberySession.free_capacity_kg(car.config.cargo_capacity_kg,car.mission_cargo_kg)
+
+func _host_vehicle_can_collect(offer:Dictionary)->bool:
+	var car:=_car(1)
+	return is_instance_valid(car) and car.config!=null and Rules.capacity_reason(offer,car.config.seating_capacity,car.config.cargo_capacity_kg,car.mission_cargo_kg).is_empty()
+
+func _collection_limit(driver:int)->int:
+	# A guest can only collect what fits their verified car AND the
+	# host's verified getaway vehicle, where delivery physically occurs.
+	return mini(_free_cargo(driver),_free_cargo(1))
+
 func _host_action() -> void:
 	if not session.hosting:
 		return
@@ -198,8 +214,7 @@ func _host_action() -> void:
 	if not available:
 		message="NO AVAILABLE ROBBERY LOCATIONS"
 		return
-	var payload := Rules.robbery_payload(offer)
-	if not _car(1).can_carry_mission(payload.x,float(payload.y)):
+	if not _host_vehicle_can_collect(offer):
 		message = "HOST VEHICLE CAPACITY INSUFFICIENT"
 		return
 	job_id += 1
@@ -210,6 +225,8 @@ func _host_action() -> void:
 	seconds_left = 90.0
 	progress = 0.0
 	loot_fraction = 0.0
+	collection_capacity_kg=0
+	collected_kg=0
 	collector_id=0
 	authority_game=null
 	_last_routed_stage = ""
@@ -255,8 +272,7 @@ func _start() -> void:
 		message = "ALL PARTICIPANTS MUST BE PARKED AT FIXER"
 		return
 	var offer := _offer()
-	var payload := Rules.robbery_payload(offer)
-	if not _eligible(offer) or not _car(1).can_carry_mission(payload.x,float(payload.y)):
+	if not _eligible(offer) or not _host_vehicle_can_collect(offer):
 		message = "HOST REPUTATION OR CAPACITY REQUIREMENT"
 		return
 	for id in participants:
@@ -298,7 +314,7 @@ func _start() -> void:
 	police_started = false
 	escaped = false
 	state = "pickup"
-	message = "First driver to stop at pickup collects the loot."
+	message = "First driver with free cargo space to stop at pickup collects the loot."
 	for id in participants:
 		var car := _car(int(id))
 		var callback := _reset_detected.bind(int(id))
@@ -375,7 +391,7 @@ func _physics_process(dt: float) -> void:
 		var arrivals: Dictionary={}
 		for id in participants:
 			var car:=_car(int(id))
-			if _near(car,target,RALLY_RADIUS_M):
+			if _near(car,target,RALLY_RADIUS_M) and _collection_limit(int(id))>=RobberySession.minimum_kg(offer):
 				arrivals[int(id)]=car.global_position.distance_squared_to(Vector2(float(target.x),float(target.y))*PPM)
 		var first:=first_arrival(arrivals)
 		if first>0:_open_minigame(offer,first)
@@ -414,8 +430,10 @@ func _seed() -> int:
 
 func _open_minigame(offer: Dictionary,driver: int) -> void:
 	if not session.hosting or state!="pickup" or not participants.has(driver):return
+	collection_capacity_kg=_collection_limit(driver)
+	collected_kg=0
 	authority_game=RobberySession.new()
-	if not authority_game.begin(offer,int(Rules.configured_reward("robbery",offer).cash),_seed()):
+	if not authority_game.begin(offer,int(Rules.configured_reward("robbery",offer).cash),_seed(),1.0,collection_capacity_kg):
 		_finish(false,"MINIGAME UNAVAILABLE")
 		return
 	collector_id=driver
@@ -443,7 +461,7 @@ func _open_local_minigame() -> void:
 	add_child(popup)
 	popup.connect("action_performed",Callable(self,"_local_action"))
 	popup.connect("finished",Callable(self,"_local_finished"))
-	if not bool(popup.call("start",offer,int(Rules.configured_reward("robbery",offer).cash),_seed(),1.0,str(_marker(str(offer.robbery_marker_id)).get("name","Robbery")),false)):
+	if not bool(popup.call("start",offer,int(Rules.configured_reward("robbery",offer).cash),_seed(),1.0,str(_marker(str(offer.robbery_marker_id)).get("name","Robbery")),false,collection_capacity_kg)):
 		_cancel_action()
 
 func _close_minigame() -> void:
@@ -493,9 +511,10 @@ func _host_finish_input(sender: int,requested: int) -> void:
 
 func _settle_minigame() -> void:
 	if state!="minigame" or authority_game==null:return
+	collected_kg=authority_game.used()
 	var fraction: float=authority_game.finish()
 	authority_game=null
-	if fraction<=0.0 or seconds_left<=0.0:
+	if collected_kg<=0 or collected_kg>_collection_limit(collector_id) or fraction<=0.0 or seconds_left<=0.0:
 		_finish(false,"ROBBERY FAILED / NO LOOT OR TIME")
 		return
 	if not _police_clear() or not _near(_car(collector_id),_marker(str(_offer().robbery_marker_id)),RALLY_RADIUS_M):
@@ -503,7 +522,7 @@ func _settle_minigame() -> void:
 		return
 	loot_fraction=fraction
 	state="handoff"
-	message="Loot %d%% / meet host at pickup for getaway."%roundi(fraction*100.0)
+	message="Loot %d%% / %d kg / meet host for getaway."%[roundi(fraction*100.0),collected_kg]
 	_close_minigame()
 	_publish()
 
@@ -511,13 +530,14 @@ func _begin_getaway() -> void:
 	var offer:=_offer()
 	var payload:=Rules.robbery_payload(offer)
 	var heat:=Rules.configured_wanted("robbery",offer)
-	if (payload!=Vector2i.ZERO and not _car(1).load_mission_payload(payload.x,float(payload.y))) or (heat>0 and not network.call("_start_verified_police_pursuit",1,heat)):
+	var host:=_car(1)
+	if not is_instance_valid(host) or collected_kg<=0 or collected_kg>_collection_limit(collector_id) or not host.load_mission_payload(payload.x,host.mission_cargo_kg+float(collected_kg)) or (heat>0 and not network.call("_start_verified_police_pursuit",1,heat)):
 		_finish(false,"HANDOFF FAILED")
 		return
 	police_started=heat>0
 	escaped=heat==0
 	state="delivery"
-	message="Loot %d%% / all drivers reach drop-off after escape."%roundi(loot_fraction*100.0)
+	message="Loot %d%% / %d kg / reach drop-off after escape."%[roundi(loot_fraction*100.0),collected_kg]
 	_publish()
 
 func _finish(success: bool, reason: String) -> void:
@@ -538,7 +558,7 @@ func _finish(success: bool, reason: String) -> void:
 func _publish() -> void:
 	if not session.hosting:
 		return
-	var payload := {"id":job_id,"state":state,"tier":tier,"risk":risk,"participants":participants.duplicate(true),"seconds":maxf(0.0,seconds_left),"progress":progress,"loot_fraction":loot_fraction,"collector_id":collector_id,"target_id":selected_target_id,"message":message}
+	var payload := {"id":job_id,"state":state,"tier":tier,"risk":risk,"participants":participants.duplicate(true),"seconds":maxf(0.0,seconds_left),"progress":progress,"loot_fraction":loot_fraction,"collector_id":collector_id,"collection_capacity_kg":collection_capacity_kg,"collected_kg":collected_kg,"target_id":selected_target_id,"message":message}
 	if multiplayer.has_multiplayer_peer():
 		_receive.rpc(payload)
 	_apply(payload)
@@ -562,6 +582,11 @@ func _apply(payload: Dictionary) -> void:
 	var next_target:=str(payload.get("target_id",""))
 	if next_state in ["pickup","minigame","handoff","delivery","results"] and not Rules.robbery_target_ids(offers[next_tier]).has(next_target):return
 	if not next_target.is_empty() and not Rules.robbery_target_ids(offers[next_tier]).has(next_target):return
+	var next_capacity:Variant=payload.get("collection_capacity_kg",0)
+	var next_collected:Variant=payload.get("collected_kg",0)
+	if not next_capacity is int or not next_collected is int or next_capacity<0 or next_capacity>2000 or next_collected<0 or next_collected>next_capacity:return
+	if next_state=="minigame" and next_capacity<=0:return
+	if next_state in ["handoff","delivery","results"] and next_collected<=0:return
 	var next_collector:=int(payload.get("collector_id",0))
 	if next_state in ["minigame","handoff","delivery","results"] and not roster.has(next_collector):return
 	if next_id!=job_id:
@@ -569,6 +594,8 @@ func _apply(payload: Dictionary) -> void:
 		_last_routed_stage = ""
 	if next_state!="minigame":_close_minigame()
 	collector_id=next_collector
+	collection_capacity_kg=next_capacity
+	collected_kg=next_collected
 	if next_state in ["results","aborted"] and (state!=next_state or next_id!=job_id or result_until_ms==0):
 		result_until_ms = Time.get_ticks_msec()+5000
 	job_id = next_id

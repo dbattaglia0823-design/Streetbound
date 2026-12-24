@@ -194,7 +194,7 @@ The co-op director discovers robbery offers at enabled map-authored contacts, in
 
 ## Same-layer elevated friend races — protocol 23
 
-Standard no-heat authored races can run online on a single flat supported road layer. The host validates every route sample, gate and grid position against that layer, requires an actually grounded car at the gate, and retains ordered host-authoritative progress, ranking and reward verification. Mixed-height races, elevated police heat, drift and elimination remain solo. This was introduced in protocol 23 and is retained in protocol 25. All peers must run the same current protocol and verified publication. Local loopback tests cover two genuine completed underground sprint drives and graceful host departure/reconnect; this is not a WAN performance or hostile-host-security guarantee.
+Standard no-heat authored races can run online on a single flat supported road layer. The host validates every route sample, gate and grid position against that layer, requires an actually grounded car at the gate, and retains ordered host-authoritative progress, ranking and reward verification. Mixed-height races, elevated police heat, drift and elimination remain solo. This was introduced in protocol 23 and is retained in protocol 26. All peers must run the same current protocol and verified publication. Local loopback tests cover two genuine completed underground sprint drives and graceful host departure/reconnect; this is not a WAN performance or hostile-host-security guarantee.
 
 ## Owned garage travel (protocol 24)
 

@@ -1,16 +1,16 @@
 extends RefCounted
 ## Pure, deterministic minigame state. No access to the economy or world.
 const PROFILES = {
-	"generic":{"seconds":30.0,"capacity":12,"stations":["Collection A","Collection B","Collection C"],"gate":"display","tool":"Interact","items":[["Valuable bundle",7,2,"box"],["Cash bundle",6,1,"cash"],["Collectible",8,3,"diamond"]]},
-	"warehouse":{"seconds":45.0,"capacity":18,"stations":["Cargo A","Cargo B","Cargo C","Cargo D"],"gate":"display","tool":"Interact","items":[["Cargo crate",12,5,"box"],["Small package",6,2,"box"],["Valuable bundle",9,3,"box"],["Collectible",4,1,"diamond"]]},
-	"jewelry":{"seconds":35.0,"capacity":12,"stations":["Diamond display","Watch display","Gold display","Luxury collection"],"gate":"glass","tool":"Hammer","items":[["Diamond ring",8,1,"diamond"],["Gold necklace",6,2,"necklace"],["Luxury watch",9,2,"watch"],["Gemstone",5,1,"diamond"]]},
-	"convenience":{"seconds":20.0,"capacity":10,"stations":["Checkout A","Checkout B","Counter display"],"gate":"drawer","tool":"Interact","items":[["Cash bundle",6,1,"cash"],["Cash roll",3,1,"cash"],["Collectible pack",4,2,"box"]]},
-	"pawn":{"seconds":35.0,"capacity":15,"stations":["Front display","Collectibles","Electronics","Premium display"],"gate":"display","tool":"Interact","items":[["Vintage watch",8,2,"watch"],["Camera",6,3,"box"],["Gold chain",7,1,"necklace"],["Console",9,5,"box"],["Collectible",5,2,"diamond"]]},
-	"bank":{"seconds":55.0,"capacity":18,"stations":["Vault rack A","Vault rack B","Gold display","Reserve rack"],"gate":"open","tool":"Hands","items":[["Cash bundle",6,2,"cash"],["Cash brick",10,4,"cash"],["Gold bar",12,5,"gold"],["Valuable envelope",5,1,"box"]]}
+	"generic":{"kg_per_unit":8,"seconds":30.0,"stations":["Collection A","Collection B","Collection C"],"gate":"display","tool":"Interact","items":[["Valuable bundle",7,2,"box"],["Cash bundle",6,1,"cash"],["Collectible",8,3,"diamond"]]},
+	"warehouse":{"kg_per_unit":18,"seconds":45.0,"stations":["Cargo A","Cargo B","Cargo C","Cargo D"],"gate":"display","tool":"Interact","items":[["Cargo crate",12,5,"box"],["Small package",6,2,"box"],["Valuable bundle",9,3,"box"],["Collectible",4,1,"diamond"]]},
+	"jewelry":{"kg_per_unit":10,"seconds":35.0,"stations":["Diamond display","Watch display","Gold display","Luxury collection"],"gate":"glass","tool":"Hammer","items":[["Diamond ring",8,1,"diamond"],["Gold necklace",6,2,"necklace"],["Luxury watch",9,2,"watch"],["Gemstone",5,1,"diamond"]]},
+	"convenience":{"kg_per_unit":4,"seconds":20.0,"stations":["Checkout A","Checkout B","Counter display"],"gate":"drawer","tool":"Interact","items":[["Cash bundle",6,1,"cash"],["Cash roll",3,1,"cash"],["Collectible pack",4,2,"box"]]},
+	"pawn":{"kg_per_unit":10,"seconds":35.0,"stations":["Front display","Collectibles","Electronics","Premium display"],"gate":"display","tool":"Interact","items":[["Vintage watch",8,2,"watch"],["Camera",6,3,"box"],["Gold chain",7,1,"necklace"],["Console",9,5,"box"],["Collectible",5,2,"diamond"]]},
+	"bank":{"kg_per_unit":25,"seconds":55.0,"stations":["Vault rack A","Vault rack B","Gold display","Reserve rack"],"gate":"open","tool":"Hands","items":[["Cash bundle",6,2,"cash"],["Cash brick",10,4,"cash"],["Gold bar",12,5,"gold"],["Valuable envelope",5,1,"box"]]}
 }
 var stations: Array[Dictionary]=[]
 var bag: Array[Dictionary]=[]
-var capacity:=0
+var capacity:=0 # Free vehicle cargo in whole kg, never abstract slots.
 var seconds:=0.0
 var remaining:=0.0
 var max_cash:=0
@@ -39,20 +39,34 @@ static func duration(offer: Dictionary, crew_factor: float=1.0) -> float:
 	var risk_factor:=float({"quick":0.8,"standard":1.0,"maximum":1.2}.get(str(offer.get("robbery_risk","standard")),1.0))
 	return clampf(float(profile.get("seconds",25.0))*risk_factor/clampf(crew_factor,0.65,1.0),8.0,90.0)
 
-func begin(offer: Dictionary, maximum_cash: int, seed_value: int, crew_factor: float=1.0) -> bool:
-	if not supports(offer) or maximum_cash<=0:return false
+## Canonical game cargo capacity is kg, not trunk volume. Reject invalid loads.
+static func free_capacity_kg(total_kg:int,occupied_kg:float)->int:
+	if total_kg<0 or total_kg>2000 or not is_finite(occupied_kg) or occupied_kg<0.0:return 0
+	return maxi(0,floori(float(total_kg)-occupied_kg))
+
+static func minimum_kg(offer:Dictionary)->int:
+	var profile:Dictionary=PROFILES.get(profile_key(offer),{})
+	if profile.is_empty():return 0
+	var weight_factor:float=float({"quick":.65,"standard":1.0,"maximum":1.35}.get(str(offer.get("robbery_risk","standard")),1.0))
+	var minimum:=2001
+	for item in profile.items:minimum=mini(minimum,ceili(float(item[2])*float(profile.kg_per_unit)*weight_factor))
+	return minimum
+
+func begin(offer: Dictionary, maximum_cash: int, seed_value: int, crew_factor: float=1.0,cargo_kg:int=0) -> bool:
+	if not supports(offer) or maximum_cash<=0 or cargo_kg<=0 or cargo_kg>2000:return false
 	tier=profile_key(offer)
 	var profile: Dictionary=PROFILES[tier]
 	rng.seed=seed_value
 	stations.clear();bag.clear();circuit.clear();targets.clear()
 	index=0;ended=false;unlocked=tier!="bank"
 	seconds=duration(offer,crew_factor);remaining=seconds;max_cash=maximum_cash
-	capacity=int(profile.capacity);tool=str(profile.tool);selected_tool=tool
+	capacity=cargo_kg;tool=str(profile.tool);selected_tool=tool
+	var weight_factor:float=float({"quick":.65,"standard":1.0,"maximum":1.35}.get(str(offer.get("robbery_risk","standard")),1.0))
 	for i in profile.stations.size():
 		var items: Array[Dictionary]=[]
 		for j in range(5 if tier=="convenience" else 6):
 			var item: Array=profile.items[rng.randi_range(0,profile.items.size()-1)]
-			items.append({"id":"%d:%d"%[i,j],"name":item[0],"points":int(item[1])+rng.randi_range(0,3),"size":item[2],"art":item[3]})
+			items.append({"id":"%d:%d"%[i,j],"name":item[0],"points":int(item[1])+rng.randi_range(0,3),"weight_kg":ceili(float(item[2])*float(profile.kg_per_unit)*weight_factor),"art":item[3]})
 		var gate: String=profile.gate
 		if tier=="pawn" and i%2==1:gate="open"
 		var hits: int=2+(int(i)%2) if gate=="glass" else (1 if gate!="open" else 0)
@@ -61,20 +75,16 @@ func begin(offer: Dictionary, maximum_cash: int, seed_value: int, crew_factor: f
 		for i in 6:
 			var target:=rng.randi_range(0,3)
 			targets.append(target);circuit.append((target+rng.randi_range(1,3))%4)
-	max_points=_best_points()
-	return max_points>0
-
-## Exact achievable maximum for the generated bag puzzle.
-func _best_points() -> int:
-	var dp: Array[int]=[]
-	dp.resize(capacity+1);dp.fill(0)
+	max_points=0
+	var lightest:=2001
 	for station in stations:
 		for item in station.items:
-			var cost:=int(item.size)
-			for c in range(capacity,cost-1,-1):
-				dp[c]=maxi(dp[c],dp[c-cost]+int(item.points))
-	return dp[capacity]
+			max_points+=int(item.points)
+			lightest=mini(lightest,int(item.weight_kg))
+	return max_points>0 and lightest<=capacity
 
+## Site-wide value is independent of the selected car. A larger vehicle
+## can carry more of the same generated value, but never exceed the offer cap.
 func points() -> int:
 	var total:=0
 	for item in bag:total+=int(item.points)
@@ -82,7 +92,7 @@ func points() -> int:
 
 func used() -> int:
 	var total:=0
-	for item in bag:total+=int(item.size)
+	for item in bag:total+=int(item.weight_kg)
 	return total
 
 func fraction() -> float:
@@ -128,7 +138,7 @@ func collect(id: String) -> bool:
 	for i in items.size():
 		var item: Dictionary=items[i]
 		if str(item.id)!=id:continue
-		if used()+int(item.size)>capacity:return false
+		if used()+int(item.weight_kg)>capacity:return false
 		bag.append(item);items.remove_at(i)
 		return true
 	return false

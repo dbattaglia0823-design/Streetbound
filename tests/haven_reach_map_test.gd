@@ -95,7 +95,7 @@ func _run() -> void:
 			check("authored_robbery_eligible_for_shared_coop_catalog_"+str(offer.id),ContractRules.valid_offer(offer,m,marker_index))
 			var game:=RobberySession.new()
 			var max_cash:=int(ContractRules.configured_reward("robbery",offer).cash)
-			check("robbery_minigame_initializes_"+str(offer.id),RobberySession.supports(offer) and game.begin(offer,max_cash,42) and game.stations.size()>0)
+			check("robbery_minigame_initializes_"+str(offer.id),RobberySession.supports(offer) and game.begin(offer,max_cash,42,1.0,850) and game.stations.size()>0)
 			if offer.has("robbery_tier"):tiers[str(game.tier)]=true
 			for robbery in ContractRules.robbery_target_ids(offer):
 				var target:Dictionary=marker_index[robbery]

@@ -17,7 +17,7 @@ func _run()->void:
 		for i in 4:await process_frame
 		var popup:CanvasLayer=RobberyPopup.new()
 		root.add_child(popup)
-		check("popup_opens_at_"+str(dims),popup.start({"robbery_tier":"bank","robbery_risk":"maximum"},250000,42,1.0,"Blackline Exchange Bank"))
+		check("popup_opens_at_"+str(dims),popup.start({"robbery_tier":"bank","robbery_risk":"maximum"},250000,42,1.0,"Blackline Exchange Bank",true,650))
 		for i in 8:await process_frame
 		var score:Label=popup.score_label
 		var header:HBoxContainer=score.get_parent()
@@ -40,9 +40,9 @@ func _run()->void:
 		var offer:Dictionary={"kind":"robbery"} if tier=="generic" else {"robbery_tier":tier}
 		var popup=RobberyPopup.new()
 		root.add_child(popup)
-		check(tier+"_modal",popup.start(offer,10000,71,1.0,"Test Collection",false))
+		check(tier+"_modal",popup.start(offer,10000,71,1.0,"Test Collection",false,220))
 		var host=Session.new()
-		host.begin(offer,10000,71,1.0)
+		host.begin(offer,10000,71,1.0,220)
 		var observed:Array=[]
 		popup.action_performed.connect(func(action:String,value:Variant)->void:
 			observed.append(host.apply_action(action,value)))
@@ -78,7 +78,7 @@ func _run()->void:
 				root.push_input(key)
 			else:loot.pressed.emit()
 			await settle()
-		check(tier+"_collection_and_bag_meter",popup.session.used()>0 and popup.bag_meter.value==popup.session.used() and popup.session.cash()==host.cash())
+		check(tier+"_collection_and_bag_meter",popup.session.used()>0 and popup.bag_meter.value==popup.session.used() and "KG" in popup.bag_label.text and popup.session.capacity==220 and popup.session.cash()==host.cash())
 		check(tier+"_feedback",popup.feedback_label.text.begins_with("+ $"))
 		if not screenshot_folder.is_empty() and DisplayServer.get_name()!="headless":
 			await RenderingServer.frame_post_draw

@@ -2,6 +2,7 @@ extends RefCounted
 ## Fixed, bounded, vehicle-only jobs. The map may choose the job kind and
 ## destination, never its cash/XP values; rewards stay game-authoritative.
 const KINDS = ["courier", "smuggling", "getaway", "robbery"]
+const CollectionSession=preload("res://scripts/robbery/robbery_session.gd")
 const MIN_TRIP_M := 100.0
 const MAX_TRIP_M := 15000.0
 const ARRIVAL_RADIUS_M := 12.0
@@ -260,13 +261,15 @@ static func robbery_payload(offer: Dictionary) -> Vector2i:
 	var payload: Vector2i = ROBBERY_PAYLOADS.get(str(offer.get("robbery_tier","")),Vector2i.ZERO)
 	return Vector2i(payload.x,ceili(float(payload.y)*float(CARGO_FACTORS.get(robbery_risk(offer),1.0))))
 
-static func capacity_reason(offer: Dictionary, seats: int, cargo_capacity: int) -> String:
+static func capacity_reason(offer: Dictionary, seats: int, cargo_capacity: int, occupied_kg:float=0.0) -> String:
 	var payload := robbery_payload(offer)
-	if payload == Vector2i.ZERO:
-		return ""
 	if seats < payload.x+1:
 		return "NEEDS %d SEATS (INCLUDING DRIVER)" % (payload.x+1)
-	if cargo_capacity < payload.y:
+	if CollectionSession.supports(offer):
+		var minimum:=CollectionSession.minimum_kg(offer)
+		if CollectionSession.free_capacity_kg(cargo_capacity,occupied_kg)<minimum:
+			return "NEEDS AT LEAST %d KG FREE CARGO"%minimum
+	elif payload!=Vector2i.ZERO and CollectionSession.free_capacity_kg(cargo_capacity,occupied_kg)<payload.y:
 		return "NEEDS %d KG CARGO CAPACITY" % payload.y
 	return ""
 

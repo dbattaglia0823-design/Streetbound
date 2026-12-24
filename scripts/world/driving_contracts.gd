@@ -111,19 +111,23 @@ func _find_robbery_target(id: String) -> Dictionary:
 			return item
 	return {}
 
+func available_collection_kg()->int:
+	if not is_instance_valid(player) or player.config==null:return 0
+	return RobberySession.free_capacity_kg(player.config.cargo_capacity_kg,player.mission_cargo_kg)
+
 func projected_payload_mass(offer: Dictionary) -> float:
 	var payload := Rules.robbery_payload(offer)
 	var factor := 1.0
 	if is_instance_valid(player) and player.config != null:
 		factor = player.config.mission_cargo_mass_factor
-	return float(payload.x)*75.0 + float(payload.y)*clampf(factor,0.8,1.0)
+	return float(payload.x)*75.0 + float(available_collection_kg() if RobberySession.supports(offer) else payload.y)*clampf(factor,0.8,1.0)
 
 func vehicle_requirement(offer: Dictionary) -> String:
-	if Rules.robbery_payload(offer) == Vector2i.ZERO:
+	if Rules.robbery_payload(offer) == Vector2i.ZERO and not RobberySession.supports(offer):
 		return ""
 	if not is_instance_valid(player) or player.config == null:
 		return "VEHICLE UNAVAILABLE"
-	return Rules.capacity_reason(offer,player.config.seating_capacity,player.config.cargo_capacity_kg)
+	return Rules.capacity_reason(offer,player.config.seating_capacity,player.config.cargo_capacity_kg,player.mission_cargo_kg)
 
 func _rotation_clock() -> int:
 	return int(world.call("rotation_clock")) if is_instance_valid(world) and world.has_method("rotation_clock") else -1
@@ -253,7 +257,9 @@ func try_start(source: Dictionary, authored_offer: Dictionary = {}, crew_ids: Ar
 		return {"result":"locked","message":"Insufficient underground reputation"}
 	if not crew_ids.is_empty() and (kind!="robbery" or (economy.call("quote_crew",authored_offer,crew_ids) as Dictionary).is_empty()):
 		return {"result":"invalid_crew","message":"Selected crew is unavailable"}
-	var capacity_lock := vehicle_requirement(authored_offer)
+	var capacity_offer:=authored_offer.duplicate(true)
+	if kind=="robbery":capacity_offer["kind"]="robbery"
+	var capacity_lock := vehicle_requirement(capacity_offer)
 	if not capacity_lock.is_empty():
 		return {"result":"vehicle_capacity","message":capacity_lock}
 	var robbery: Dictionary = {}
@@ -421,27 +427,29 @@ func _open_robbery() -> void:
 	add_child(popup)
 	popup.connect("finished",Callable(self,"_finish_robbery"))
 	var crew_factor:=float(_crew_quote(offer_settings).get("hold_factor",1.0))
-	if not bool(popup.call("start",offer_settings,_robbery_cash(offer_settings),hash(run_token),crew_factor,str(robbery_target.get("name","Robbery")))):
+	if not bool(popup.call("start",offer_settings,_robbery_cash(offer_settings),hash(run_token),crew_factor,str(robbery_target.get("name","Robbery")),true,available_collection_kg())):
 		_end("ROBBERY FAILED / MINIGAME UNAVAILABLE")
 		return
 	stage="minigame"
 
 func _finish_robbery(fraction: float, elapsed: float) -> void:
+	var collected_kg:int=robbery_popup.session.used() if is_instance_valid(robbery_popup) else 0
 	robbery_popup=null
 	if active.is_empty() or stage!="minigame":return
 	remaining_seconds-=maxf(0.0,elapsed)
 	if remaining_seconds<=0.0:
 		_end("CONTRACT FAILED / TIME EXPIRED")
 		return
-	if fraction<=0.0:
+	if fraction<=0.0 or collected_kg<=0:
 		_end("ROBBERY FAILED / NO LOOT")
 		return
 	loot_fraction=clampf(fraction,0.0,1.0)
-	_begin_robbery_delivery()
+	_begin_robbery_delivery(collected_kg)
 
-func _begin_robbery_delivery() -> void:
+func _begin_robbery_delivery(collected_kg:int=-1) -> void:
 	var payload:=Rules.robbery_payload(offer_settings)
-	if payload!=Vector2i.ZERO and not player.load_mission_payload(payload.x,float(payload.y)):
+	var cargo:float=float(payload.y) if collected_kg<0 else player.mission_cargo_kg+float(collected_kg)
+	if (payload!=Vector2i.ZERO or collected_kg>=0) and not player.load_mission_payload(payload.x,cargo):
 		_end("ROBBERY FAILED / VEHICLE CAPACITY")
 		return
 	var next_heat:=Rules.configured_wanted("robbery",offer_settings)

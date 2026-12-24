@@ -414,8 +414,9 @@ func run() -> void:
 	vehicle.position=Vector2(robbery_site.x,robbery_site.y)*20.0
 	vehicle.linear_velocity=Vector2.ZERO
 	var before_risk: int = economy.balance
-	check("payload_capacity_required_for_maximum", Contracts.robbery_payload(maximum)==Vector2i(2,162) and Contracts.capacity_reason(maximum,2,300)!="" and Contracts.capacity_reason(maximum,5,100)!="" and Contracts.capacity_reason(maximum,5,300)=="")
+	check("vehicle_seating_and_available_kg_not_fixed_tier_payload",Contracts.robbery_payload(maximum)==Vector2i(2,162) and Contracts.capacity_reason(maximum,2,300)!="" and Contracts.capacity_reason(maximum,5,100)=="" and Contracts.capacity_reason(maximum,5,100,100)!="" and Contracts.capacity_reason(maximum,5,300)=="")
 	check("no_payload_before_handoff", vehicle.mission_payload_mass_kg()==0.0)
+	check("occupied_mission_cargo_fixture",vehicle.load_mission_payload(0,20.0))
 	vehicle.position += Vector2(1000,0)
 	staged.call("_physics_process",0.01)
 	check("away_from_target_does_not_open_minigame",str(staged.get("stage"))=="robbery")
@@ -423,14 +424,17 @@ func run() -> void:
 	staged.call("_physics_process",0.01)
 	var popup=staged.get("robbery_popup")
 	check("arriving_opens_minigame_without_paying",is_instance_valid(popup) and str(staged.get("stage"))=="minigame" and economy.balance==before_risk)
+	check("solo_popup_uses_remaining_fitted_kg",is_instance_valid(popup) and popup.session.capacity==280)
 	var earned: int=0
+	var collected_weight:int=0
 	if is_instance_valid(popup):
 		while popup.session.stations[0].hits>0:popup.session.interact()
 		popup.session.collect(str(popup.session.stations[0].items[0].id))
 		earned=popup.session.cash()
+		collected_weight=popup.session.used()
 		popup.call("_finish")
 	check("partial_loot_starts_selected_risk_getaway",str(staged.get("stage"))=="delivery" and int(test_officer.get("wanted_level"))==4 and earned>0 and earned<36250)
-	check("selected_risk_loads_original_cargo",vehicle.mission_cargo_kg==162.0 and vehicle.mission_passengers==2)
+	check("selected_risk_loads_exact_collected_kg",collected_weight>0 and vehicle.mission_cargo_kg==20.0+float(collected_weight) and vehicle.mission_passengers==2)
 	vehicle.position=Vector2(contact_dropoff.x,contact_dropoff.y)*20.0
 	staged.call("_physics_process",0.01)
 	check("risk_job_does_not_pay_until_heat_cleared",economy.balance==before_risk)

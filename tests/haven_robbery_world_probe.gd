@@ -31,6 +31,14 @@ func _run()->void:
 	var invite:String=args[1]
 	var port:int=int(args[2])
 	var session:Node=root.get_node("OnlineSession")
+	# Disposable profile only: actual different stock model on guest.
+	var profile:=OS.get_environment("STREETBOUND_QA_PROFILE").simplify_path().to_lower()
+	if not check("isolated_profile",not profile.is_empty() and OS.get_user_data_dir().simplify_path().to_lower().begins_with(profile+"/")):finish();return
+	if not host:
+		var fixture:=VehicleOwnership.new()
+		fixture.owned["mazda-mx-5-miata"]=true
+		fixture.active_id="mazda-mx-5-miata"
+		if not check("guest_fixture_vehicle",fixture.save()):finish();return
 	if not check("candidate_identity",Publication.current().id=="haven-reach.world.json"):finish();return
 	if host:
 		if not check("host_session",session.host_session("Haven Host",port)):finish();return
@@ -58,6 +66,11 @@ func _run()->void:
 	if host:
 		if not check("host_owns_guest_physics",await poll(func():return net.peer_cars.size()==1 and session.world_ready_peers.size()==1)):finish();return
 		var peer:int=int(net.peer_cars.keys()[0])
+		if not check("guest_verified_fitted_smaller_vehicle",await poll(func():return session.players.get(peer,{}).get("car_id","")=="mazda-mx-5-miata" and net.peer_cars[peer].config.cargo_capacity_kg==80)):finish();return
+		check("host_starter_cargo_220",local.config.cargo_capacity_kg==220)
+		check("collector_smaller_verified_capacity",director._collection_limit(peer)==80)
+		check("host_occupied_cargo_tightens_shared_limit",local.load_mission_payload(0,170.0) and director._collection_limit(peer)==50)
+		local.clear_mission_payload()
 		park(local,contact,Vector2(4,0));park(net.peer_cars[peer],contact,Vector2(-4,0))
 		await create_timer(.8).timeout
 		director._refresh_picker()
@@ -78,10 +91,17 @@ func _run()->void:
 		if not check("guest_first_arrival_host_authoritative",await poll(func():return director.state=="minigame" and director.collector_id==peer),director.message):finish();return
 		check("authoritative_minigame_uses_convenience",director.authority_game!=null and director.authority_game.tier=="convenience" and director.input_locked(peer) and not director.input_locked(1))
 		var balance_before:int=economy.balance
-		if check("guest_real_actions_replayed_on_host",await poll(func():return director.action_count>=2 and director.authority_game!=null and director.authority_game.points()>0,200),director.action_count):
-			check("host_points_positive_before_delivery",director.authority_game.points()>0,director.authority_game.points())
+		if not check("guest_real_actions_replayed_on_host",await poll(func():return director.action_count>=3 and director.authority_game!=null and director.authority_game.points()>0,200),director.action_count):finish();return
+		var verified_kg:int=director.authority_game.used()
+		check("host_uses_guest_capacity_and_rejects_forged_capacity_rpc",director.authority_game.capacity==80 and director.collection_capacity_kg==80 and verified_kg>0 and verified_kg<=80)
+		var sync:=FileAccess.open(invite+".replayed",FileAccess.WRITE)
+		sync.store_string("verified");sync.close()
+		if not check("host_receives_finish_without_client_score",await poll(func():return director.state=="handoff")):finish();return
+		check("authoritative_collected_kg",director.collected_kg==verified_kg)
+		park(local,target,Vector2(3,0))
+		if not check("actual_getaway_has_exact_collected_cargo",await poll(func():return director.state=="delivery" and local.mission_cargo_kg==float(verified_kg))):finish();return
 		director._cancel_action()
-		check("aborted_no_payout",director.state=="aborted" and economy.completed_driving_contracts==completion_before and economy.balance==balance_before)
+		check("aborted_no_payout_or_payload",director.state=="aborted" and economy.completed_driving_contracts==completion_before and economy.balance==balance_before and local.mission_cargo_kg==0.0)
 		await create_timer(2.0).timeout
 	else:
 		park(local,contact,Vector2(-4,0))
@@ -100,6 +120,11 @@ func _run()->void:
 		var loot:=popup.root_panel.find_child("Loot0_0",true,false) as Button
 		check("guest_visible_collect_control",is_instance_valid(loot) and not loot.disabled)
 		if is_instance_valid(loot):loot.pressed.emit()
+		await process_frame
+		check("guest_sees_host_capacity_80kg",popup.session.capacity==80 and "KG" in popup.bag_label.text)
+		director._request_action.rpc_id(1,director.job_id,"capacity",2000)
+		if not check("host_replayed_and_verified",await poll(func():return FileAccess.file_exists(invite+".replayed"))):finish();return
+		popup.exit_button.pressed.emit()
 		var aborted:bool=await poll(func():return director.state=="aborted")
 		check("guest_observes_abort_without_payment",aborted and economy.completed_driving_contracts==completion_before and economy.balance==balance_before and not director.local_input_locked)
 	finish()

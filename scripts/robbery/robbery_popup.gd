@@ -70,8 +70,8 @@ class GlassVisual extends Control:
 		if broken:
 			draw_rect(Rect2(Vector2(12,12),size-Vector2(24,24)),Color("#131c22"),false,3)
 
-func start(offer: Dictionary,maximum_cash: int,seed_value: int,crew_factor: float,location: String,pause_world: bool=true) -> bool:
-	if not session.begin(offer,maximum_cash,seed_value,crew_factor):return false
+func start(offer: Dictionary,maximum_cash: int,seed_value: int,crew_factor: float,location: String,pause_world: bool=true,cargo_kg:int=0) -> bool:
+	if not session.begin(offer,maximum_cash,seed_value,crew_factor,cargo_kg):return false
 	title_text=location
 	accent=PROFILES[session.tier][2]
 	layer=30
@@ -179,7 +179,7 @@ func _build() -> void:
 	root_body.add_child(drop)
 	var bag_layout:=VBoxContainer.new();drop.add_child(bag_layout)
 	bag_layout.add_theme_constant_override("separation",8)
-	_label(bag_layout,"YOUR COLLECTION",18,GREEN).mouse_filter=Control.MOUSE_FILTER_IGNORE
+	_label(bag_layout,"VEHICLE CARGO",18,GREEN).mouse_filter=Control.MOUSE_FILTER_IGNORE
 	bag_label=_label(bag_layout,"",15,GREEN);bag_label.mouse_filter=Control.MOUSE_FILTER_IGNORE
 	bag_meter=_meter(bag_layout,session.capacity,GREEN,9)
 	_label(bag_layout,"Click or drag to collect. Select a collected item to return it.",13,MUTED).mouse_filter=Control.MOUSE_FILTER_IGNORE
@@ -272,7 +272,7 @@ func _refresh() -> void:
 				var tool_button:=_button(gate,"SELECT "+session.tool.to_upper(),_choose_tool.bind(session.tool),"Tool")
 				tool_button.disabled=session.selected_tool==session.tool
 		else:
-			_label(content,"AVAILABLE   •   Compare value and bag slots",14,MUTED)
+			_label(content,"AVAILABLE   •   Compare value and weight",14,MUTED)
 		var items:=GridContainer.new();items.columns=3;items.add_theme_constant_override("h_separation",7);items.add_theme_constant_override("v_separation",7);content.add_child(items)
 		loot_grid=items
 		var icons: Dictionary={"diamond":"◆","necklace":"◇","watch":"◉","cash":"▤","gold":"▰","box":"▣"}
@@ -280,20 +280,20 @@ func _refresh() -> void:
 			var tile:=LootTile.new();tile.popup=self;tile.item_id=str(item.id)
 			tile.name="Loot"+str(item.id).replace(":","_")
 			var item_value:=floori(float(session.max_cash)*float(item.points)/float(session.max_points))
-			var slots_text:="%d SLOT%s"%[item.size,"" if int(item.size)==1 else "S"]
-			tile.text="%s   %s\n$%s  •  %s"%[icons.get(item.art,"◆"),item.name,str(item_value),slots_text]
+			var weight_text:="%d KG"%int(item.weight_kg)
+			tile.text="%s   %s\n$%s  •  %s"%[icons.get(item.art,"◆"),item.name,str(item_value),weight_text]
 			tile.custom_minimum_size=Vector2(105,87)
 			tile.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 			_skin_button(tile,false,true)
-			tile.disabled=int(station.hits)>0 or session.used()+int(item.size)>session.capacity
-			tile.tooltip_text=item.name+" / "+slots_text+" / $"+str(item_value)+(" / Open display first" if int(station.hits)>0 else " / Bag full" if tile.disabled else " / Collect")
+			tile.disabled=int(station.hits)>0 or session.used()+int(item.weight_kg)>session.capacity
+			tile.tooltip_text=item.name+" / "+weight_text+" / $"+str(item_value)+(" / Open display first" if int(station.hits)>0 else " / Not enough cargo space" if tile.disabled else " / Collect")
 			tile.pressed.connect(take.bind(str(item.id)))
 			items.add_child(tile)
 		if station.items.is_empty():_label(content,"COLLECTION COMPLETE   •   Try another station",15,GREEN)
 	for item in session.bag:
-		var entry:=_button(bag_items,"%s  ×"%item.name,_discard.bind(str(item.id)),"Bag"+str(item.id).replace(":","_"),true)
+		var entry:=_button(bag_items,"%s  •  %d KG  ×"%[item.name,item.weight_kg],_discard.bind(str(item.id)),"Bag"+str(item.id).replace(":","_"),true)
 		entry.custom_minimum_size.y=31
-		entry.tooltip_text="Return %s (%d slots)"%[item.name,item.size]
+		entry.tooltip_text="Return %s (%d kg)"%[item.name,item.weight_kg]
 	if not previous_key.is_empty():
 		var next_focus:=root_panel.find_child(previous_key,true,false) as Button
 		if not is_instance_valid(next_focus) or next_focus.disabled:
@@ -329,11 +329,12 @@ func _feedback(message:String,tint:Color)->void:
 
 func _act(action: String, value: Variant=null) -> void:
 	var before:int=session.cash()
+	var before_kg:int=session.used()
 	if session.apply_action(action,value):
 		action_performed.emit(action,value)
 		match action:
-			"collect":_feedback("+ $%d  •  Added to collection"%(session.cash()-before),GREEN)
-			"discard":_feedback("− $%d  •  Space recovered"%(before-session.cash()),accent)
+			"collect":_feedback("+ $%d  •  +%d kg loaded"%[session.cash()-before,session.used()-before_kg],GREEN)
+			"discard":_feedback("− $%d  •  %d kg freed"%[before-session.cash(),before_kg-session.used()],accent)
 			"rotate":_feedback("ALL SIGNALS MATCHED / NEXT STAGE" if session.unlocked else "SIGNAL MATCHED" if session.circuit[int(value)]==session.targets[int(value)] else "SYMBOL ROTATED",GREEN if session.unlocked or session.circuit[int(value)]==session.targets[int(value)] else accent)
 			"interact":_feedback("DISPLAY READY" if int(session.stations[session.index].hits)==0 else "DISPLAY PROGRESS",GREEN if int(session.stations[session.index].hits)==0 else accent)
 			"navigate":_feedback(session.stations[session.index].name.to_upper(),accent)
@@ -362,7 +363,7 @@ func _update_readout() -> void:
 	timer_label.text="TIME  %.1fs"%session.remaining
 	timer_bar.value=session.remaining
 	score_label.text="$%d / $%d  •  %d%%"%[session.cash(),session.max_cash,roundi(session.fraction()*100.0)]
-	bag_label.text="%d / %d SLOTS   •   %d FREE"%[session.used(),session.capacity,session.capacity-session.used()]
+	bag_label.text="%d / %d KG   •   %d KG FREE"%[session.used(),session.capacity,session.capacity-session.used()]
 	bag_meter.value=session.used()
 	if session.remaining<=5.0 and not time_warning:
 		time_warning=true

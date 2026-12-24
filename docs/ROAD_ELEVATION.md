@@ -62,7 +62,7 @@ and set **Objective road layer** in the marker editor. Each marker may use a
 different layer. Pickups, timed robbery holds, deliveries and GPS arrivals
 require the matching height. The job checks legal graph connectivity before
 acceptance. Other service markers such as fuel, garage and fast travel stay
-ground-level. Protocol 23 introduced (retained in protocol 25) standard, no-heat online friend races on a single elevated or underground layer. The host validates physical pavement along the route, grid and gates, checks grounded vehicle height at every gate, and rejects unsupported courses. Multilevel routes and elevated heat, drift and elimination modes remain solo-only. All peers need the same protocol and publication hash.
+ground-level. Protocol 23 introduced (retained in protocol 26) standard, no-heat online friend races on a single elevated or underground layer. The host validates physical pavement along the route, grid and gates, checks grounded vehicle height at every gate, and rejects unsupported courses. Multilevel routes and elevated heat, drift and elimination modes remain solo-only. All peers need the same protocol and publication hash.
 
 ## Map health and production preflight
 

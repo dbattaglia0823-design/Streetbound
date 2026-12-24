@@ -401,7 +401,10 @@ func _select_job(index: int) -> void:
 		kind.to_upper(), str(offer.get("difficulty", "rookie")).to_upper()]
 	description_label.text = ViewData.description(offer)
 	var payload := Rules.robbery_payload(offer)
-	if payload != Vector2i.ZERO:
+	if RobberySession.supports(offer):
+		var available:int=int(contracts.call("available_collection_kg")) if is_instance_valid(contracts) and contracts.has_method("available_collection_kg") else 0
+		description_label.text += "\nVehicle: %d seats including driver / %d kg free cargo. Collected weight affects getaway handling." %[payload.x+1,available]
+	elif payload != Vector2i.ZERO:
 		var added_mass := float(payload.y+payload.x*75)
 		if is_instance_valid(contracts) and contracts.has_method("projected_payload_mass"):
 			added_mass = float(contracts.call("projected_payload_mass",offer))
@@ -421,7 +424,7 @@ func _select_job(index: int) -> void:
 		var locations:=Rules.robbery_target_ids(offer).size()
 		if locations>1:description_label.text+="\n%d possible robbery locations. One available site is assigned per run."%locations
 		timing_label.text += "   /   ROBBERY: %.0fs" % RobberySession.duration(offer,float(quote.get("hold_factor",1.0)))
-		description_label.text += "\nCollect loot in a timed interactive minigame. Cash depends on your performance; escape and deliver to secure it."
+		description_label.text += "\nCollect weighted bags up to your vehicle cargo limit. Cash reflects collected site value; escape and deliver to secure it."
 	elif not profile.is_empty():
 		timing_label.text += "   /   CREW: %.1fs" % maxf(3.0,Rules.configured_robbery_hold(offer)*float(quote.get("hold_factor",1.0)))
 	requirements_label.text = "REQUIRES LEVEL %d   /   REP %d   /   %s" % [
