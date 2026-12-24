@@ -2,6 +2,7 @@ extends SceneTree
 ## Real controller telemetry, no audio generator or playback required.
 const Vehicle=preload("res://scenes/vehicle.tscn")
 const Catalog=preload("res://scripts/vehicle/player_vehicle_catalog.gd")
+const RecordedBed=preload("res://scripts/audio/generic_recorded_engine.gd")
 const OnlineWorld=preload("res://scripts/network/online_world.gd")
 const STEP:=1.0/60.0
 var fails:Array[String]=[]
@@ -116,6 +117,25 @@ func _run()->void:
 	var phase2:Array=[]
 	for i in 80:car.step_vehicle(STEP,Vector4.ZERO);phase2.append(car.transmission.running_rpm())
 	check("idle_phase_reset_is_deterministic",phase1==phase2)
+	# Check actual existing local recorded asset mixer without playback or
+	# generating any audio. The voice is never inserted into the scene tree.
+	var recorded=RecordedBed.new()
+	var voice=AudioStreamPlayer.new()
+	voice.stream=load("res://assets/audio/engines/generic_cc0/loop_0.wav")
+	recorded.voices.append(voice)
+	recorded.active=true
+	var low_rpm:float=phase1.min()
+	var high_rpm:float=phase1.max()
+	for i in 80:recorded.update_mix(low_rpm,0.0,0.0,false,STEP,low_rpm/muscle.idle_rpm)
+	var low_pitch:float=voice.pitch_scale
+	var low_level:float=voice.volume_db
+	for i in 80:recorded.update_mix(high_rpm,0.0,0.0,false,STEP,high_rpm/muscle.idle_rpm)
+	check("existing_recorded_sample_pitch_and_level_follow_measured_idle_rpm",voice.stream!=null and not voice.playing and voice.pitch_scale>low_pitch+.03 and voice.volume_db>low_level,[low_pitch,voice.pitch_scale,low_level,voice.volume_db])
+	recorded.active=false # The production mixer never activates this bed for EVs.
+	for i in 120:recorded.update_mix(0.0,0.0,0.0,false,STEP)
+	check("electric_idle_recorded_combustion_bed_is_silent",voice.volume_db< -79.99 and not voice.playing,voice.volume_db)
+	recorded.voices.clear()
+	voice.free();recorded.free()
 	car.queue_free()
 	await process_frame
 	print("VEHICLE IDLE CHOP: ","PASS" if fails.is_empty() else "FAIL "+str(fails))
