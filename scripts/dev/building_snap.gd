@@ -69,3 +69,41 @@ static func position(at: Vector2,size: Vector2,angle: float,neighbors: Array,
 		tolerance: float=EDGE_SNAP_RADIUS_M,clearance: float=0.0) -> Vector2:
 	var found: Dictionary=match(at,size,angle,neighbors,tolerance)
 	return Vector2(found.position) if not found.is_empty() else at
+
+# Only the five original attached-row facades have deliberately blank canvas
+# margins at each party wall. Do not infer rowhouse semantics from "skinny".
+static func attached_asset(path: String) -> bool:
+	var clean:=path.trim_prefix("res://assets/").to_lower()
+	for i in range(1,6):
+		if clean=="map building assets/buildings/city buildings/connectedbuilding%d.png"%i:return true
+	return false
+
+static func _overlap(a: Vector2,ar: Rect2,aa: float,b: Vector2,br: Rect2,ba: float) -> bool:
+	var delta: Vector2=(a+ar.get_center().rotated(aa))-(b+br.get_center().rotated(ba))
+	for axis in [Vector2.RIGHT.rotated(aa),Vector2.DOWN.rotated(aa),Vector2.RIGHT.rotated(ba),Vector2.DOWN.rotated(ba)]:
+		var reach: float=axis.rotated(-aa).abs().dot(ar.size*.5)+axis.rotated(-ba).abs().dot(br.size*.5)
+		if absf(delta.dot(axis))>=reach-.015:return false
+	return true
+
+## Same-facing facade rows meet at fitted X walls and aligned +Y fronts.
+## A proposed snap must not insert a third overlapping collider.
+static func attached_match(at: Vector2,rect: Rect2,angle: float,neighbors: Array) -> Dictionary:
+	var best: Dictionary={}
+	for other in neighbors:
+		if not other.has("attached_rect") or bool(other.get("blocker_only",false)):continue
+		var turn:=wrapf(angle-float(other.angle),-PI,PI)
+		if absf(turn)>.001:continue
+		var remote: Rect2=other.attached_rect
+		for side in [-1,1]:
+			var x:=remote.end.x-rect.position.x if side==1 else remote.position.x-rect.end.x
+			var local:=Vector2(x,remote.end.y-rect.end.y)
+			var candidate:Vector2=Vector2(other.p)+local.rotated(angle)
+			if candidate.distance_to(at)>EDGE_SNAP_RADIUS_M:continue
+			var blocked:=false
+			for third in neighbors:
+				if third==other:continue
+				var bounds:Rect2=third.get("attached_rect",Rect2(-Vector2(third.size)*.5,Vector2(third.size)))
+				if _overlap(candidate,rect,angle,Vector2(third.p),bounds,float(third.angle)):
+					blocked=true;break
+			if not blocked:best=_consider(at,candidate,EDGE_SNAP_RADIUS_M,true,best)
+	return best

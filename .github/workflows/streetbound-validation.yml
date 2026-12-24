@@ -722,6 +722,13 @@ jobs:
           timeout --signal=SIGINT --kill-after=5s 100s ./Godot_v4.6.3-stable_linux.x86_64 --headless --path . --fixed-fps 60 --script res://tests/building_clearance_snap_test.gd 2>&1 | tee /tmp/building-clearance-463.log
           grep -q 'BUILDING CLEARANCE SNAPPING: PASS' /tmp/building-clearance-463.log
           ! grep -E 'SCRIPT ERROR:|ERROR: Failed to load script|Parse Error:|^FAIL ' /tmp/building-clearance-463.log
+      - name: Verify fitted party-wall snapping for attached facades (4.6.3)
+        if: ${{ !cancelled() && steps.cold_import.outcome == 'success' }}
+        run: |
+          set -o pipefail
+          timeout --signal=SIGINT --kill-after=5s 100s ./Godot_v4.6.3-stable_linux.x86_64 --headless --path . --fixed-fps 60 --script res://tests/attached_building_snap_test.gd 2>&1 | tee /tmp/attached-building-snap.log
+          grep -q 'ATTACHED BUILDING SNAP: PASS' /tmp/attached-building-snap.log
+          ! grep -E 'SCRIPT ERROR:|ERROR: Failed to load script|Parse Error:|^FAIL ' /tmp/attached-building-snap.log
       - name: Verify per-building road facing, city-block walls, scaled collision previews and saved preferences
         if: ${{ !cancelled() && steps.cold_import.outcome == 'success' }}
         run: |

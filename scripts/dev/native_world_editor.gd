@@ -4775,15 +4775,26 @@ func _building_snap_neighbors(prop: Dictionary,at: Vector2) -> Array:
 	var neighbors: Array=[]
 	var cache_key: String="%s/%s/%d/%s/%s"%[map_switcher.current_file,str(authoring.doc.name),authoring.edit_revision,str(prop.id),str(Vector2i((at/100.0).floor()))]
 	if cache_key==_snap_neighbors_key:return _snap_neighbors
+	var row_asset:=BuildingSnap.attached_asset(str(prop.get("assetPath",prop.get("sourceAppearance",{}).get("asset_path",""))))
 	for other in authoring.doc.props:
-		if str(other.id)==str(prop.id) or other.get("hidden",false) or not bool(other.get("buildingSnap",true)) or str(other.type) not in ["house","building","warehouse","garage","gas_station"]:continue
+		if str(other.id)==str(prop.id) or other.get("hidden",false) or str(other.type) not in ["house","building","warehouse","garage","gas_station"]:continue
+		if not row_asset and not bool(other.get("buildingSnap",true)):continue
 		if Vector2(other.x,other.y).distance_to(at)>150:continue
-		neighbors.append({"id":str(other.id),"p":Vector2(other.x,other.y),"size":gizmos._prop_size(other)/PPM,"angle":deg_to_rad(float(other.rotation))})
+		var neighbor:Dictionary={"id":str(other.id),"p":Vector2(other.x,other.y),"size":gizmos._prop_size(other)/PPM,"angle":deg_to_rad(float(other.rotation))}
+		var path:=str(other.get("assetPath",other.get("sourceAppearance",{}).get("asset_path","")))
+		if BuildingSnap.attached_asset(path):
+			neighbor.attached_rect=BuildingSelection.collision_rect(gizmos._prop_texture(other),neighbor.size,str(other.type),path)
+		if not bool(other.get("buildingSnap",true)):neighbor.blocker_only=true
+		neighbors.append(neighbor)
 	for other in world.data.props:
 		if other.has("authoring_id") or not bool(other.get("editor_building_snap",true)) or str(other.kind) not in ["house","building","warehouse","garage","shop","coastal_house","lodge","office","hotel","cafe","showroom","fuel"]:continue
 		if preload("res://scripts/world/coast_scenery.gd").editor_hidden.has(preload("res://scripts/world/coast_scenery.gd").editor_key(other)):continue
 		var p:=Vector2(other.p[0],other.p[1])
-		if p.distance_to(at)<150:neighbors.append({"p":p,"size":Vector2(other.size[0],other.size[1]),"angle":float(other.angle)})
+		if p.distance_to(at)<150:
+			var neighbor:Dictionary={"p":p,"size":Vector2(other.size[0],other.size[1]),"angle":float(other.angle)}
+			if BuildingSnap.attached_asset(str(other.get("asset_path",""))):
+				neighbor.attached_rect=BuildingSelection.collision_rect(Art.sprite_for_prop(other),neighbor.size,str(other.kind),str(other.asset_path))
+			neighbors.append(neighbor)
 	_snap_neighbors_key=cache_key;_snap_neighbors=neighbors
 	return neighbors
 
@@ -4804,9 +4815,20 @@ func _snap_building_transform(prop: Dictionary,at: Vector2) -> Dictionary:
 	var road_angle: float=float(hit.get("angle",deg_to_rad(base_angle)))
 	var snap_edges: bool=building_snap_enabled and bool(prop.get("buildingSnap",true))
 	var neighbors: Array=_building_snap_neighbors(prop,at) if snap_edges else []
+	var path:=str(prop.get("assetPath",prop.get("sourceAppearance",{}).get("asset_path","")))
+	var attached:=BuildingSnap.attached_asset(path)
+	var rect:=Rect2()
+	var ordinary_neighbors:=neighbors
+	if attached:
+		rect=BuildingSelection.collision_rect(gizmos._prop_texture(prop),size,str(prop.type),path)
+		# Same asset family must never snap at the blank canvas edge.
+		ordinary_neighbors=neighbors.filter(func(other:Dictionary)->bool:return not other.has("attached_rect") and not bool(other.get("blocker_only",false)))
+		if snap_edges:_ensure_road_building_index()
+
 	var angles: Array[float]=[road_angle]
 	if snap_edges:
 		for other in neighbors:
+			if bool(other.get("blocker_only",false)):continue
 			var reach: float=(size.length()+Vector2(other.size).length())*.5+BuildingSnap.EDGE_SNAP_RADIUS_M
 			if Vector2(other.p).distance_to(at)>reach:continue
 			var turn: float=wrapf(road_angle-float(other.angle),-PI*.25,PI*.25)
@@ -4827,7 +4849,9 @@ func _snap_building_transform(prop: Dictionary,at: Vector2) -> Dictionary:
 		if not hit.is_empty() and not is_equal_approx(candidate_angle,road_angle):
 			aligned_road=road_building_snap.pose(hit,size,candidate_angle)
 		for anchor in [at,aligned_road]:
-			var snap: Dictionary=BuildingSnap.match(anchor,size,candidate_angle,neighbors)
+			var snap: Dictionary=BuildingSnap.attached_match(anchor,rect,candidate_angle,neighbors) if attached else {}
+			if snap.is_empty():snap=BuildingSnap.match(anchor,size,candidate_angle,ordinary_neighbors)
+			elif not road_building_snap.clear_of_roads(Vector2(snap.position),size,candidate_angle):continue
 			if snap.is_empty():continue
 			var trial: Vector2=snap.position
 			if not authoring._in_bounds(trial):continue
