@@ -5,6 +5,7 @@ const Parts=preload("res://scripts/vehicle/upgrade_parts.gd")
 const Wallet=preload("res://scripts/vehicle/vehicle_ownership.gd")
 const DISPLAY_MS:=5000
 const MAX_SEEN:=256
+signal card_shown
 var panel:PanelContainer
 var title:Label
 var event_name:Label
@@ -141,7 +142,7 @@ func present(run_key:String,phase:String,race_title:String,outcome:String,place:
 	detail.text=info;detail.visible=not info.is_empty()
 	var item_count:int=receipt.get("parts",[]).size() if settled and receipt.get("parts",[]) is Array else 0
 	_show_part(current.part,item_count,int(metadata.get("inbox_count",0)),phase=="final")
-	_layout();panel.show();_deadline=Time.get_ticks_msec()+DISPLAY_MS;set_process(true);return true
+	_layout();panel.show();_deadline=Time.get_ticks_msec()+DISPLAY_MS;set_process(true);card_shown.emit();return true
 
 func _update_visibility(now_ms:int)->void:
 	if now_ms>=_deadline:

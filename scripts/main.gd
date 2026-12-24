@@ -294,6 +294,7 @@ func _ready() -> void:
 	selector.restore_selection()
 	if not proving_ground:
 		race_results_hud=RaceResultsScript.new();add_child(race_results_hud)
+		race_results_hud.card_shown.connect(_keep_activity_notice_clear)
 	if is_instance_valid(vehicle_ownership) and not map_test_drive:
 		vehicle_ownership.career_notice.connect(_career_notice)
 		vehicle_ownership.parts_received.connect(_show_loot)
@@ -663,6 +664,13 @@ func _show_loot(items:Array,held:int,excess:int)->void:
 
 var _notice_tween:Tween
 
+func _keep_activity_notice_clear()->void:
+	# Escape/discovery are genuinely separate rewards, not part of the
+	# race receipt. Do not suppress them; avoid overlap with the new card.
+	if not is_instance_valid(_notice_layer) or not is_instance_valid(race_results_hud) or not race_results_hud.panel.visible:return
+	for child in _notice_layer.get_children():
+		if child is Label:child.offset_top=maxf(108.0,race_results_hud.panel.position.y+race_results_hud.panel.get_combined_minimum_size().y+8.0)
+
 func _career_notice(message:String) -> void:
 	if is_instance_valid(race_results_hud) and race_results_hud.capture_notice(message):return
 	if is_instance_valid(_notice_tween):_notice_tween.kill()
@@ -682,6 +690,7 @@ func _career_notice(message:String) -> void:
 	label.add_theme_color_override("font_outline_color",Color("#10151c"))
 	label.mouse_filter=Control.MOUSE_FILTER_IGNORE
 	_notice_layer.add_child(label)
+	_keep_activity_notice_clear()
 	_notice_tween=create_tween()
 	_notice_tween.tween_interval(2.5)
 	_notice_tween.tween_property(label,"modulate:a",0.0,.45)
