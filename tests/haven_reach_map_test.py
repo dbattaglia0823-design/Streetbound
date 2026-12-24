@@ -10,10 +10,39 @@ ROOT=Path(__file__).resolve().parents[1]
 sys.path.insert(0,str(ROOT/"tools"))
 from build_haven_reach import build,dist_segment
 from haven_street_frontage import eligible as is_urban_frontage
+from haven_attached_rows import connected as is_connected, fitted as attached_hull, FITS, asset
 from haven_parking_layout import polygon_rectangle,poly_segment,poly_point,separated,closest,edges,sub,add,mul,norm,perp,dot
 from publish_custom_world import prepare
 from world_release_audit import structural_audit
 from world_release import _check_payloads
+
+def baked_source(p):
+    return {"type":p.get("editor_type",p.get("kind","")),"name":p.get("editor_name",""),
+            "assetPath":p.get("asset_path",""),"assetSize":p["size"],
+            "rotation":math.degrees(p["angle"]),"x":p["p"][0],"y":p["p"][1]}
+
+def real_hull(p):
+    source=baked_source(p)
+    return attached_hull(source) if is_connected(source) else polygon_rectangle(p["p"],p["size"],math.degrees(p["angle"]))
+
+def attached_seam(a,b):
+    # Allow only actual same-facing, nearly touching side walls with
+    # substantial depth overlap and visibly abutting strong alpha edges.
+    x,y=baked_source(a),baked_source(b)
+    if not (is_connected(x) and is_connected(y)) or abs(x["rotation"]-y["rotation"])>.01:return None
+    r=math.radians(x["rotation"]);u=(math.cos(r),math.sin(r));v=perp(u)
+    ah,bh=real_hull(a),real_hull(b)
+    ax=[dot(p,u) for p in ah];bx=[dot(p,u) for p in bh];ay=[dot(p,v) for p in ah];by=[dot(p,v) for p in bh]
+    gap=max(min(ax)-max(bx),min(bx)-max(ax))
+    overlap=min(max(ay),max(by))-max(min(ay),min(by))
+    if not -.201<=gap<=.001 or overlap<8:return None
+    visual=[]
+    for p in (x,y):
+        f=FITS[asset(p)];at=dot((p["x"],p["y"]),u);w=p["assetSize"][0]
+        visual.append((at+f[4]*w,at+f[5]*w))
+    g=max(visual[0][0]-visual[1][1],visual[1][0]-visual[0][1])
+    if not -.016<=g<=.004:return None
+    return gap,overlap
 
 class HavenReach(unittest.TestCase):
     @classmethod
@@ -186,7 +215,7 @@ class HavenReach(unittest.TestCase):
                         if s["road"]<61 and p.get("authoring_id") not in frontage_ids:
                             clear=dist_segment(pos,s["a"],s["b"])-radius-float(road["width"])*ratio*.5
                         else:
-                            rect=polygon_rectangle(pos,p["size"],math.degrees(p["angle"]))
+                            rect=real_hull(p)
                             clear=poly_segment(rect,s["a"],s["b"])-float(road["width"])*ratio*.5
                         if p.get("authoring_id") in frontage_ids:
                             self.assertGreaterEqual(clear,road.get("sidewalk_width_m",0)+.395,(p.get("editor_name"),road["name"],clear))
@@ -198,7 +227,7 @@ class HavenReach(unittest.TestCase):
             pos=(marker["x"],marker["y"])
             for p in archive["props"]:
                 if not p.get("solid"):continue
-                gap=(poly_point(polygon_rectangle(p["p"],p["size"],math.degrees(p["angle"])),pos)
+                gap=(poly_point(real_hull(p),pos)
                      if p.get("authoring_id") in frontage_ids else math.dist(pos,p["p"])-math.hypot(*p["size"])*.5)
                 self.assertGreaterEqual(gap,10,(marker["name"],p.get("editor_name")))
 
@@ -239,7 +268,7 @@ class HavenReach(unittest.TestCase):
             self.assertLess(math.hypot(*porch),house["assetSize"][1]*.5+.01)
             for other in self.archive["props"]:
                 if not other.get("solid") or other.get("authoring_id")==house["id"]:continue
-                clear=poly_segment(polygon_rectangle(other["p"],other["size"],math.degrees(other["angle"])),s,e)
+                clear=poly_segment(real_hull(other),s,e)
                 self.assertGreaterEqual(clear,.8,(walk["id"],other.get("editor_name")))
         self.assertLessEqual(statistics.median(lengths),6.0)
         self.assertLessEqual(max(lengths),30.0)
@@ -267,7 +296,7 @@ class HavenReach(unittest.TestCase):
                        and roads[s["road"]].get("sidewalk_width_m",0)>0]
         baked={p["authoring_id"]:p for p in self.archive["props"] if "authoring_id" in p}
         structures=[p for p in self.archive["props"] if p.get("solid")]
-        def hull(p):return polygon_rectangle(p["p"],p["size"],math.degrees(p["angle"]))
+        def hull(p):return real_hull(p)
         actual=[]
         for k,p in new_urban.items():
             b=baked[k];poly=hull(b);pos=b["p"]
@@ -276,7 +305,7 @@ class HavenReach(unittest.TestCase):
             self.assertGreaterEqual(gap,.49,k);self.assertLessEqual(gap,2.51,k)
             for other in structures:
                 if other is b or math.dist(pos,other["p"])>100:continue
-                self.assertTrue(separated(poly,hull(other),1.498),(k,other["authoring_id"]))
+                self.assertTrue(separated(poly,hull(other),1.498) or attached_seam(b,other) is not None,(k,other["authoring_id"]))
             walk=new[("prop-front-walk-" if p["type"]=="house" else "prop-city-walk-")+k]
             self.assertFalse(baked[walk["id"]]["solid"])
             s,t=[(walk["x"]+q[0],walk["y"]+q[1]) for q in walk["sidewalkPoints"]]
@@ -304,6 +333,44 @@ class HavenReach(unittest.TestCase):
                 self.assertEqual((before["biome"],r["biome"]),("city","grass"))
                 self.assertEqual(before["points"],r["points"])
 
+    def test_attached_storefront_rows_touch_real_roof_and_collider_edges(self):
+        from collections import Counter,defaultdict
+        prior=json.loads((ROOT/"worlds/published/source-31235ad5a4f3f93eac6c.world.json").read_bytes())
+        for key in ("roads","races","markers","regions","world"):
+            self.assertEqual(self.doc[key],prior[key],key)
+        old={p["id"]:p for p in prior["props"]};new={p["id"]:p for p in self.doc["props"]}
+        self.assertEqual(set(old),set(new))
+        target={k for k,p in old.items() if is_connected(p)}
+        self.assertEqual(len(target),115)
+        path_ids={"prop-city-walk-"+k for k in target}
+        for k,p in old.items():
+            if k in target:
+                self.assertEqual({a:b for a,b in p.items() if a not in ("x","y","rotation")},
+                                 {a:b for a,b in new[k].items() if a not in ("x","y","rotation")})
+            elif k not in path_ids:self.assertEqual(new[k],p,k)
+        baked={p["authoring_id"]:p for p in self.archive["props"] if "authoring_id" in p}
+        graph=defaultdict(set);seams=[]
+        for i,k in enumerate(sorted(target)):
+            for j in sorted(target)[i+1:]:
+                edge=attached_seam(baked[k],baked[j])
+                if edge:
+                    graph[k].add(j);graph[j].add(k);seams.append(edge)
+        self.assertEqual(len(seams),86)
+        seen=set();groups=[]
+        for k in target:
+            if k in seen:continue
+            queue=[k];members=set()
+            while queue:
+                at=queue.pop()
+                if at in seen:continue
+                seen.add(at);members.add(at);queue.extend(graph[at]-seen)
+            groups.append(members)
+        self.assertEqual(Counter(map(len,groups)),Counter({4:28,3:1}))
+        for group in groups:
+            self.assertEqual(sum(len(graph[k]) for k in group),2*(len(group)-1))
+            self.assertTrue(all(len(graph[k])<=2 for k in group))
+        self.assertGreaterEqual(min(edge[1] for edge in seams),12)
+
     def test_connected_shared_parking_private_driveways_and_service_streets(self):
         # Check the actual baked centerline/warped width and exact native
         # nearest-side driveway geometry, not simply parking prop counts.
@@ -318,7 +385,7 @@ class HavenReach(unittest.TestCase):
         eligible=[s for s in segments if not roads[s["road"]].get("elevation")
                   and roads[s["road"]]["kind"] not in ("railway","track")
                   and roads[s["road"]]["surface"] in ("ASPHALT","CONCRETE")]
-        solid=[(p,polygon_rectangle(p["p"],p["size"],math.degrees(p["angle"]))) for p in self.archive["props"] if p.get("solid")]
+        solid=[(p,real_hull(p)) for p in self.archive["props"] if p.get("solid")]
         access_roads=set();total_stalls=0
         for lot in lots:
             pos=lot["p"];angle=math.degrees(lot["angle"])
