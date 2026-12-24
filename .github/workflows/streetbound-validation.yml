@@ -13,7 +13,8 @@ concurrency:
   cancel-in-progress: true
 jobs:
   # Separate runners keep user data, temporary bakes and display/network tests isolated.
-  godot-463-gameplay:
+  # Map-specific shards have independent imports, temporary selections and profiles.
+  godot-463-haven:
     runs-on: ubuntu-24.04
     timeout-minutes: 25
     steps:
@@ -22,20 +23,6 @@ jobs:
         run: python3 -B -c "import sys;sys.path.insert(0,'tests');from published_map_fixture import active_paths;active_paths()"
       - name: Verify Haven Reach immutable map release, grade routes and scenery clearance
         run: python3 -B tests/haven_reach_map_test.py -v
-      - name: Verify Crown Harbor immutable V1/V2 history, waterfront guards and current V3 circuits
-        run: |
-          python3 -B tests/crown_harbor_north_test.py -v
-          python3 -B tests/crown_harbor_map_test.py -v
-          python3 -B tests/crown_harbor_city_v2_test.py -v
-          python3 -B tests/crown_harbor_east_v2_test.py -v
-          python3 -B tests/crown_harbor_ring_test.py -v
-          python3 -B tests/crown_harbor_commercial_test.py -v
-          python3 -B tests/crown_harbor_v2_test.py -v
-          python3 -B tests/crown_harbor_ring_guardrails_test.py -v
-          python3 -B tests/crown_harbor_guarded_release_test.py -v
-          python3 -B tests/crown_harbor_silverstone_test.py -v
-          python3 -B tests/crown_harbor_suzuka_test.py -v
-          python3 -B tests/crown_harbor_v3_test.py -v
       - name: Verify persistent Godot resource IDs before import
         run: python3 tests/resource_uid_test.py
       - name: Cache Godot 4.6.3 executable
@@ -161,6 +148,83 @@ jobs:
           timeout 220s python3 -B tests/run_haven_robbery_smoke.py "$engine" host-pawn
           timeout 220s python3 -B tests/run_haven_robbery_smoke.py "$engine" host-timeout
           timeout 220s python3 -B tests/run_haven_robbery_smoke.py "$engine" guest-desync
+      - name: Upload failed map regression logs
+        if: ${{ failure() && !cancelled() }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: godot-463-haven-failure-logs-${{ github.run_attempt }}
+          retention-days: 7
+          if-no-files-found: ignore
+          path: |
+            /tmp/godot463-import.log
+            /tmp/godot463-race-load-probe.log
+            /tmp/dynamic-events.log
+            /tmp/dynamic-bonus.log
+            /tmp/dynamic-sp-*.log
+            /tmp/haven-*.log
+            /tmp/contract-ui-*.log
+            .runtime/dynamic-online-*/*.log
+            .runtime/haven-robbery-*/*.log
+
+  godot-463-crown:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - name: Verify the committed published map identity
+        run: python3 -B -c "import sys;sys.path.insert(0,'tests');from published_map_fixture import active_paths;active_paths()"
+      - name: Verify Crown Harbor immutable V1/V2 history, waterfront guards and current V3 circuits
+        run: |
+          python3 -B tests/crown_harbor_north_test.py -v
+          python3 -B tests/crown_harbor_map_test.py -v
+          python3 -B tests/crown_harbor_city_v2_test.py -v
+          python3 -B tests/crown_harbor_east_v2_test.py -v
+          python3 -B tests/crown_harbor_ring_test.py -v
+          python3 -B tests/crown_harbor_commercial_test.py -v
+          python3 -B tests/crown_harbor_v2_test.py -v
+          python3 -B tests/crown_harbor_ring_guardrails_test.py -v
+          python3 -B tests/crown_harbor_guarded_release_test.py -v
+          python3 -B tests/crown_harbor_silverstone_test.py -v
+          python3 -B tests/crown_harbor_suzuka_test.py -v
+          python3 -B tests/crown_harbor_v3_test.py -v
+      - name: Verify persistent Godot resource IDs before import
+        run: python3 tests/resource_uid_test.py
+      - name: Cache Godot 4.6.3 executable
+        uses: actions/cache@v4
+        with:
+          path: Godot_v4.6.3-stable_linux.x86_64
+          key: godot-linux-4.6.3-${{ runner.arch }}-v1
+      - name: Install Godot 4.6.3 matching the reported Windows logs
+        run: |
+          if test -x ./Godot_v4.6.3-stable_linux.x86_64; then exit 0; fi
+          curl -fL --retry 3 --retry-all-errors -o godot463.zip https://github.com/godotengine/godot/releases/download/4.6.3-stable/Godot_v4.6.3-stable_linux.x86_64.zip
+          unzip -q godot463.zip
+          chmod +x Godot_v4.6.3-stable_linux.x86_64
+      - name: Restore imported asset cache (no script metadata)
+        id: asset_cache
+        uses: actions/cache/restore@v4
+        with:
+          path: .godot/imported
+          key: godot-import-4.6.3-${{ runner.os }}-${{ runner.arch }}-v1-${{ hashFiles('assets/**', 'addons/**', 'project.godot', '**/*.import', '**/*.png', '**/*.svg', '**/*.jpg', '**/*.jpeg', '**/*.webp', '**/*.wav', '**/*.ogg', '**/*.mp3', '**/*.ttf', '**/*.otf', '**/*.glb', '**/*.gltf') }}
+      - name: Import game resources and verify typed script compilation
+        id: cold_import
+        run: |
+          set -o pipefail
+          ./Godot_v4.6.3-stable_linux.x86_64 --headless --path . --editor --import --quit 2>&1 | tee /tmp/godot463-import.log
+          # Direct-load individual race scripts when a top-level preload fails.
+          ./Godot_v4.6.3-stable_linux.x86_64 --headless --path . --script res://tests/racing_script_probe.gd 2>&1 | tee /tmp/godot463-race-load-probe.log || true
+          if grep -E 'SCRIPT ERROR:|ERROR: Failed to load script|Parse Error:' /tmp/godot463-import.log; then
+            echo "Godot 4.6.3 import reported unresolved script classes" >&2
+            exit 1
+          fi
+      # Report every independent test group after a successful import, even
+      # if an earlier test failed. Failed steps still fail this required job.
+      - name: Save imported asset cache after successful import
+        if: steps.asset_cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: .godot/imported
+          key: ${{ steps.asset_cache.outputs.cache-primary-key }}
       - name: Verify Crown Harbor native editable catalog, physical routes and real gameplay geometry
         if: ${{ !cancelled() && steps.cold_import.outcome == 'success' }}
         run: |
@@ -199,6 +263,64 @@ jobs:
           done
           timeout 240s python3 -B tests/run_dynamic_online_smoke.py "$engine" race crown
           timeout 240s python3 -B tests/run_dynamic_online_smoke.py "$engine" robbery crown
+      - name: Upload failed map regression logs
+        if: ${{ failure() && !cancelled() }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: godot-463-crown-failure-logs-${{ github.run_attempt }}
+          retention-days: 7
+          if-no-files-found: ignore
+          path: |
+            /tmp/godot463-import.log
+            /tmp/godot463-race-load-probe.log
+            /tmp/crown-*.log
+            .runtime/dynamic-online-*/*.log
+
+  godot-463-gameplay:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - name: Verify the committed published map identity
+        run: python3 -B -c "import sys;sys.path.insert(0,'tests');from published_map_fixture import active_paths;active_paths()"
+      - name: Verify persistent Godot resource IDs before import
+        run: python3 tests/resource_uid_test.py
+      - name: Cache Godot 4.6.3 executable
+        uses: actions/cache@v4
+        with:
+          path: Godot_v4.6.3-stable_linux.x86_64
+          key: godot-linux-4.6.3-${{ runner.arch }}-v1
+      - name: Install Godot 4.6.3 matching the reported Windows logs
+        run: |
+          if test -x ./Godot_v4.6.3-stable_linux.x86_64; then exit 0; fi
+          curl -fL --retry 3 --retry-all-errors -o godot463.zip https://github.com/godotengine/godot/releases/download/4.6.3-stable/Godot_v4.6.3-stable_linux.x86_64.zip
+          unzip -q godot463.zip
+          chmod +x Godot_v4.6.3-stable_linux.x86_64
+      - name: Restore imported asset cache (no script metadata)
+        id: asset_cache
+        uses: actions/cache/restore@v4
+        with:
+          path: .godot/imported
+          key: godot-import-4.6.3-${{ runner.os }}-${{ runner.arch }}-v1-${{ hashFiles('assets/**', 'addons/**', 'project.godot', '**/*.import', '**/*.png', '**/*.svg', '**/*.jpg', '**/*.jpeg', '**/*.webp', '**/*.wav', '**/*.ogg', '**/*.mp3', '**/*.ttf', '**/*.otf', '**/*.glb', '**/*.gltf') }}
+      - name: Import game resources and verify typed script compilation
+        id: cold_import
+        run: |
+          set -o pipefail
+          ./Godot_v4.6.3-stable_linux.x86_64 --headless --path . --editor --import --quit 2>&1 | tee /tmp/godot463-import.log
+          # Direct-load individual race scripts when a top-level preload fails.
+          ./Godot_v4.6.3-stable_linux.x86_64 --headless --path . --script res://tests/racing_script_probe.gd 2>&1 | tee /tmp/godot463-race-load-probe.log || true
+          if grep -E 'SCRIPT ERROR:|ERROR: Failed to load script|Parse Error:' /tmp/godot463-import.log; then
+            echo "Godot 4.6.3 import reported unresolved script classes" >&2
+            exit 1
+          fi
+      # Report every independent test group after a successful import, even
+      # if an earlier test failed. Failed steps still fail this required job.
+      - name: Save imported asset cache after successful import
+        if: steps.asset_cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: .godot/imported
+          key: ${{ steps.asset_cache.outputs.cache-primary-key }}
       - name: Verify original production artwork and explicit review routing
         if: ${{ !cancelled() && steps.cold_import.outcome == 'success' }}
         run: |
@@ -1852,7 +1974,7 @@ jobs:
 
   godot-463-game-startup:
     # Preserve the original required-check identity; all shards must pass.
-    needs: [godot-463-gameplay, godot-463-editor, godot-463-editor-bake, godot-463-startup-render]
+    needs: [godot-463-gameplay, godot-463-haven, godot-463-crown, godot-463-editor, godot-463-editor-bake, godot-463-startup-render]
     if: ${{ always() }}
     runs-on: ubuntu-24.04
     timeout-minutes: 2
