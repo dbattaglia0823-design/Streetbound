@@ -2134,7 +2134,7 @@ func _finish_source_drag(world_px: Vector2) -> void:
 	elif str(drag.kind)=="region_point":
 		ok=authoring.move_region_point(str(drag.id),int(drag.index),_snap_point(destination_m))
 	elif str(drag.kind)=="road":
-		var temporary=EditSession.new();temporary.doc=authoring.doc
+		var temporary=EditSession.new();temporary.preview_only=true;temporary.doc=authoring.doc
 		ok=temporary.move_road_point(str(drag.id),int(drag.index),destination_m,snap_m)
 		if ok:
 			var road: Dictionary=temporary.road_at_id(str(drag.id))

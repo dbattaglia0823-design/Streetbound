@@ -78,7 +78,10 @@ func _fingerprint(value: Dictionary) -> String:
 	# A stable normalization of JSON within the same native serializer.
 	# JSON.parse_string normalizes integer tokens to floats in Godot. Hash the
 	# same normalized representation before/after recovery or HTTP round trips.
-	return JSON.stringify(JSON.parse_string(JSON.stringify(value))).sha256_text()
+	return _fingerprint_json(JSON.stringify(value))
+
+func _fingerprint_json(encoded:String)->String:
+	return JSON.stringify(JSON.parse_string(encoded)).sha256_text()
 
 func matches_remote(remote: Dictionary) -> bool:
 	return _valid_source(remote) and _fingerprint(remote) == baseline_hash
@@ -415,18 +418,22 @@ func _commit(next: Dictionary) -> bool:
 	# allocates undo snapshots or serializes the document for history hashes.
 	if preview_only:
 		doc=next;return true
-	if _fingerprint(doc) == _fingerprint(next):
-		return true
+	# Encode the two immutable snapshots once per real transaction. Reuse
+	# identical normalized before/after checks and history budget bytes.
+	var encoded_before:=JSON.stringify(doc)
+	var encoded_after:=JSON.stringify(next)
+	var next_fingerprint:=_fingerprint_json(encoded_after)
+	if _fingerprint_json(encoded_before)==next_fingerprint:return true
 	history.append(doc.duplicate(true))
 	# Snapshots are deep copies. Estimate their cost from source size and
 	# bound the retained history on dense maps rather than growing without limit.
-	var estimated_bytes := maxi(1024,JSON.stringify(doc).to_utf8_buffer().size()*4)
+	var estimated_bytes := maxi(1024,encoded_before.to_utf8_buffer().size()*4)
 	var limit := clampi(HISTORY_BUDGET_BYTES/estimated_bytes,2,MAX_HISTORY)
 	while history.size()>limit:history.pop_front()
 	doc = next
 	edit_revision += 1
 	future.clear()
-	dirty = _fingerprint(doc) != draft_baseline_hash
+	dirty = next_fingerprint != draft_baseline_hash
 	last_error = ""
 	return true
 
@@ -2284,7 +2291,7 @@ func index_of_runtime_prop(runtime: Dictionary) -> String:
 
 func edit_entity(identity: String, values: Dictionary, destination: Vector2, point_index: int=-1) -> bool:
 	# Compose the inspector's fields and connected-end movement into one undo step.
-	var temporary=get_script().new();temporary.doc=doc
+	var temporary=get_script().new();temporary.preview_only=true;temporary.doc=doc
 	var category: String=""
 	var item: Dictionary={}
 	for collection in ["roads","regions","props","markers","races"]:
@@ -2306,7 +2313,10 @@ func edit_entity(identity: String, values: Dictionary, destination: Vector2, poi
 	elif category=="races" and point_index>=0:ok=temporary.move_race_point(identity,point_index,destination)
 	else:ok=temporary.move_shape(category,identity,destination-center,0)
 	if not ok:last_error=temporary.last_error;return false
-	var next: Dictionary=temporary.doc.duplicate(true)
+	# Every move above creates a detached deep-copy draft and validates
+	# it before assigning temporary.doc. Add inspector values to that
+	# independent snapshot; the final authoritative _commit validates again.
+	var next: Dictionary=temporary.doc
 	for target in next[category]:
 		if str(target.id)!=identity:continue
 		if values.has("name"):target.name=str(values.name).strip_edges().left(120)

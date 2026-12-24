@@ -180,6 +180,15 @@ const HitboxGarage=preload("res://scripts/world/garage_geometry.gd")
 var preview_indices: Dictionary={}
 var scenery_rebuild_count:=0
 var _props_stamp:=-1
+var _scenery_records:Dictionary={}
+var _scenery_instances:Dictionary={}
+var _scenery_instance_context:Array=[]
+var scenery_instances_rebuilt:=0
+var collision_shapes_rebuilt:=0
+var _collision_records:Dictionary={}
+var _collision_shapes:Dictionary={}
+var _collision_context:Array=[]
+var _moving_collision_id:=""
 var _parking_road_stamp:=-1
 var _auto_rail_stamp:=-1
 var _auto_rail_preview: Array[PackedVector2Array]=[]
@@ -237,11 +246,17 @@ func set_draft(source: Dictionary, baseline: Dictionary, preview: Dictionary = {
 		for original in baseline.get("markers",[]):_original_markers[str(original.id)]=original
 	drag_preview = preview
 	_refresh_paved_terrain(source,baseline)
-	var props_stamp: int=hash([source.get("props",[]),baseline.get("props",[]),str(preview.get("id",""))])
-	if props_stamp!=_props_stamp:
+	var drag_id:=str(preview.get("id","")) if preview.get("kind","")=="prop" else ""
+	# A custom draft already has a live instance for every source asset.
+	# Suppressing one for its moving overlay must not rebuild 4,000 props.
+	var content_stamp:int=hash([source.get("props",[]),baseline.get("props",[])])
+	var props_stamp:int=hash([content_stamp,_baseline_stamp,world.get_instance_id() if is_instance_valid(world) else 0,"" if custom_terrain else drag_id])
+	if props_stamp!=_props_stamp or not is_instance_valid(preview_scenery):
 		_props_stamp=props_stamp;_refresh_preview_scenery()
 	elif _parking_road_stamp!=context_stamp:
 		_refresh_parking_roads()
+	if is_instance_valid(preview_scenery) and preview_scenery.suppressed_preview_id!=drag_id:
+		_refresh_drag_canvases()
 	_parking_road_stamp=context_stamp
 	selected_source_id = source_id
 	selected_parking_review={}
@@ -254,15 +269,13 @@ func set_draft(source: Dictionary, baseline: Dictionary, preview: Dictionary = {
 		mountain_preview=MountainPreview.new();add_child(mountain_preview)
 	mountain_preview.visible=bool(layer_flags.get("terrain",true))
 	mountain_preview.configure(source,baseline,source_id,preview_collisions_enabled)
-	if _collision_stamp!=props_stamp or not is_instance_valid(preview_body):
-		_collision_stamp=props_stamp
+	# Collider definitions are independent of the transient dragged ID.
+	# Only a changed actual source record creates/replaces shapes.
+	var collision_stamp:int=hash([content_stamp,_baseline_stamp,world.get_instance_id() if is_instance_valid(world) else 0])
+	if _collision_stamp!=collision_stamp or not is_instance_valid(preview_body):
+		_collision_stamp=collision_stamp
 		_rebuild_preview_collisions()
-	elif str(preview.get("kind",""))=="prop":
-		for shape in preview_body.get_children():
-			if shape is CollisionShape2D and \
-					str(shape.get_meta("draft_prop_id",""))==str(preview.get("id","")):
-				shape.position = preview.get("to",shape.position)
-				if preview.has("rotation"):shape.rotation=deg_to_rad(float(preview.rotation))
+	_sync_collision_drag(preview)
 	queue_redraw()
 
 func refresh_auto_rails(source: Dictionary,baseline: Dictionary) -> void:
@@ -324,16 +337,29 @@ func _refresh_preview_scenery() -> void:
 		preview_scenery.ignore_editor_mask=true
 		add_child(preview_scenery)
 	var rendered: Array[Dictionary] = []
+	var next_records:Dictionary={}
+	var next_instances:Dictionary={}
+	var context:Array=[world.get_instance_id() if is_instance_valid(world) else 0,_baseline_stamp]
+	if context!=_scenery_instance_context:
+		_scenery_instance_context=context;_scenery_records.clear();_scenery_instances.clear()
 	preview_indices.clear();scenery_rebuild_count+=1
 	var parking_roads: Array[Dictionary]=[]
 	var parking_roads_ready:=false
 	for prop in draft_doc.get("props",[]):
 		if bool(prop.get("hidden",false)) or (not _prop_modified(prop) and str(prop.id)!=str(drag_preview.get("id",""))):
 			continue
+		var id:=str(prop.id)
+		var prior:Dictionary=_scenery_records.get(id,{})
+		var can_reuse:bool=prior==prop and _scenery_instances.has(id)
+		if str(prop.get("type",""))=="parking" and _parking_road_stamp!=_visual_context_stamp:can_reuse=false
+		if can_reuse:
+			var cached:Dictionary=_scenery_instances[id]
+			next_records[id]=prior;next_instances[id]=cached
+			preview_indices[id]=rendered.size();rendered.append(cached)
+			continue
+		scenery_instances_rebuilt+=1
 		var size: Vector2 = _prop_size(prop)/PPM
 		var pos := Vector2(float(prop.x),float(prop.y))
-		if str(drag_preview.get("id",""))==str(prop.id):
-			pos = drag_preview.get("to",pos*PPM)/PPM
 		var kind := str(prop.get("type",""))
 		match kind:
 			"oak":kind="tree"
@@ -349,8 +375,6 @@ func _refresh_preview_scenery() -> void:
 			"solid":kind not in ["tree","pine","palm","bush","field",
 				"garden","planter","lamp","sign","dock","lot","forecourt","stunt_ramp"]
 		}
-		if str(drag_preview.get("id",""))==str(prop.id) and drag_preview.has("rotation"):
-			instance.angle=deg_to_rad(float(drag_preview.rotation))
 		if prop.get("sourceAppearance") is Dictionary:
 			var appearance: Dictionary=prop.sourceAppearance.duplicate(true)
 			for key in ["p","size","angle"]:appearance[key]=instance[key]
@@ -384,7 +408,9 @@ func _refresh_preview_scenery() -> void:
 			if access_review.has("access"):instance["road_access"]=access_review.access
 		instance["editor_draw_order"]=int(prop.get("drawOrder",0))
 		instance["editor_source_id"]=str(prop.id)
-		preview_indices[str(prop.id)]=rendered.size();rendered.append(instance)
+		next_records[id]=prop.duplicate(true);next_instances[id]=instance
+		preview_indices[id]=rendered.size();rendered.append(instance)
+	_scenery_records=next_records;_scenery_instances=next_instances
 	preview_scenery.prop_list = rendered
 	for old_batch in preview_order_batches:
 		preview_scenery.remove_child(old_batch)
@@ -438,11 +464,17 @@ func _refresh_drag_canvases() -> void:
 		drag_outline=Node2D.new();add_child(drag_outline);drag_outline.draw.connect(_draw_drag_outline)
 	var id:=str(drag_preview.get("id","")) if drag_preview.get("kind","")=="prop" else ""
 	preview_scenery.suppressed_preview_id=id
+	preview_scenery.queue_redraw()
 	for art in preview_order_batches:
 		art.suppressed_preview_id=id
 		art.queue_redraw()
 	var moving: Array[Dictionary]=[]
-	if preview_indices.has(id):moving.append(preview_scenery.prop_list[int(preview_indices[id])])
+	if preview_indices.has(id):
+		var instance:Dictionary=preview_scenery.prop_list[int(preview_indices[id])].duplicate(true)
+		var at:Vector2=Vector2(drag_preview.get("to",Vector2(instance.p[0],instance.p[1])*PPM))/PPM
+		instance.p=[at.x,at.y]
+		if drag_preview.has("rotation"):instance.angle=deg_to_rad(float(drag_preview.rotation))
+		moving.append(instance)
 	drag_scenery.prop_list=moving
 	if not moving.is_empty():
 		drag_scenery.z_as_relative=false
@@ -455,7 +487,7 @@ func _draw_drag_outline() -> void:
 	if drag_preview.get("kind","")!="prop" or not layer_flags.get("scenery",true):return
 	var id:=str(drag_preview.id)
 	if not preview_indices.has(id):return
-	var instance: Dictionary=preview_scenery.prop_list[int(preview_indices[id])]
+	var instance: Dictionary=drag_scenery.prop_list[0] if not drag_scenery.prop_list.is_empty() else preview_scenery.prop_list[int(preview_indices[id])]
 	var half:=Vector2(instance.size[0],instance.size[1])*PPM*.5
 	var line:=PackedVector2Array([Vector2(-half.x,-half.y),Vector2(half.x,-half.y),half,Vector2(-half.x,half.y),Vector2(-half.x,-half.y)])
 	drag_outline.draw_set_transform(Vector2(drag_preview.to),float(instance.angle))
@@ -466,17 +498,15 @@ func update_prop_drag(preview: Dictionary) -> void:
 	drag_preview=preview
 	var id:=str(preview.get("id",""))
 	if not preview_indices.has(id):_refresh_preview_scenery()
-	if preview_indices.has(id):
-		var at: Vector2=preview.to/PPM
-		preview_scenery.prop_list[int(preview_indices[id])].p=[at.x,at.y]
-		if preview.has("rotation"):preview_scenery.prop_list[int(preview_indices[id])].angle=deg_to_rad(float(preview.rotation))
+	if not is_instance_valid(drag_scenery) or preview_scenery.suppressed_preview_id!=id:_refresh_drag_canvases()
+	if is_instance_valid(drag_scenery) and not drag_scenery.prop_list.is_empty():
+		var at:Vector2=preview.to/PPM
+		var instance:Dictionary=drag_scenery.prop_list[0]
+		instance.p=[at.x,at.y]
+		if preview.has("rotation"):instance.angle=deg_to_rad(float(preview.rotation))
 		drag_redraw_count+=1;drag_scenery.queue_redraw();drag_outline.queue_redraw()
 	if show_hitboxes:queue_redraw()
-	if is_instance_valid(preview_body):
-		for child in preview_body.get_children():
-			if str(child.get_meta("draft_prop_id",""))==id:
-				child.position=preview.to
-				if preview.has("rotation"):child.rotation=deg_to_rad(float(preview.rotation))
+	_sync_collision_drag(preview)
 	# The static road, lane and junction canvas stays cached during a house drag.
 
 ## Draw true metre-space boundaries, not the zoom-scaled picking icon.
@@ -585,68 +615,116 @@ func _rebuild_preview_collisions() -> void:
 		preview_body.collision_mask = 2
 		add_child(preview_body)
 	preview_body.collision_layer = 1 if preview_collisions_enabled else 0
-	for child in preview_body.get_children():
-		preview_body.remove_child(child)
-		child.queue_free()
+	var context:Array=[world.get_instance_id() if is_instance_valid(world) else 0,_baseline_stamp]
+	if context!=_collision_context:
+		_collision_context=context
+		for id in _collision_shapes.keys():_remove_collision_shapes(str(id))
+		_collision_records.clear()
+	var next_records:Dictionary={}
 	for prop in draft_doc.get("props",[]):
-		if bool(prop.get("hidden",false)) or not _prop_modified(prop):
-			continue
-		var kind := str(prop.get("type",""))
-		if not bool(prop.get("collisionEnabled",true)):
-			continue
-		if kind=="guardrail":
-			var path:=PackedVector2Array()
-			for point_m in Sidewalks.world_points(prop):path.append(point_m)
-			var width:=float(prop.get("guardrailWidth",.65))*float(prop.get("scale",1))
-			width*=maxf(float(prop.get("scaleX",1)),float(prop.get("scaleY",1)))
-			Guardrails.collision_shapes(preview_body,path,width,Vector2.ZERO,Rect2(),str(prop.id))
-			continue
-		var is_decoration := kind in ["oak","pine","palm","bush","streetlight",
-			"sign","parking","dock","planter","garden","field","forecourt",
-			"drag_prep","drag_tree","drag_lane_mark","drag_scoreboard",
-			"start_line","finish_line","sidewalk","stunt_ramp"]
-		var trunk_radius := 0.0
-		# A procedural tree has a small solid trunk. Ordinary placed editor
-		# foliage is non-solid; match the source builder rather than placing
-		# a canopy-sized collider on every tree.
-		if prop.has("replaces") and is_instance_valid(world):
-			var prior: Dictionary = prop.replaces
-			for original in world.data.get("props",[]):
-				var original_pos: Array = original.get("p",[])
-				var source_pos: Array = prior.get("p",[])
-				if original_pos.size()==2 and source_pos.size()==2 and \
-						str(original.get("kind","")) == str(prior.get("kind","")) and \
-						int(original.get("seed",-1)) == int(prior.get("seed",-2)) and \
-						Vector2(float(original_pos[0]),float(original_pos[1])).distance_to(
-							Vector2(float(source_pos[0]),float(source_pos[1]))) < 0.025:
-					is_decoration = not bool(original.get("solid",false))
-					if kind in ["oak","pine","palm"]:
-						trunk_radius = float(original.get("radius",0.65))*PPM
-					break
-		if prop.has("assetPath"):
-			is_decoration=str(prop.get("type",""))!="decorative_vehicle" and str(prop.get("assetCollision","solid"))=="none"
-		if str(prop.get("assetPath","")).get_file().to_lower()=="gridlines.png":is_decoration=true
-		if is_decoration and not bool(prop.get("collisionEnabled",false)):
-			continue
-		var collider := CollisionShape2D.new()
-		var size := _prop_size(prop)
-		var offset := Vector2.ZERO
-		if BuildingSelection.uses_collision_fit(kind,str(prop.get("assetPath",""))):
-			var footprint := BuildingSelection.collision_rect(_prop_texture(prop),size,kind,str(prop.get("assetPath","")))
-			size=footprint.size
-			offset=footprint.get_center()
-		if trunk_radius > 0:
-			var circle := CircleShape2D.new()
-			circle.radius = trunk_radius
-			collider.shape = circle
-		else:
-			var rect := RectangleShape2D.new()
-			rect.size = size
-			collider.shape = rect
-		collider.position = Vector2(float(prop.x),float(prop.y))*PPM+offset.rotated(deg_to_rad(float(prop.get("rotation",0.0))))
-		collider.rotation = deg_to_rad(float(prop.get("rotation",0.0)))
-		collider.set_meta("draft_prop_id",str(prop.id))
-		preview_body.add_child(collider)
+		if bool(prop.get("hidden",false)) or not _prop_modified(prop):continue
+		var id:=str(prop.id)
+		var prior:Dictionary=_collision_records.get(id,{})
+		if prior==prop and _collision_shapes.has(id):
+			next_records[id]=prior;continue
+		_remove_collision_shapes(id)
+		var first:=preview_body.get_child_count()
+		_build_preview_prop_collision(prop)
+		var shapes:Array[CollisionShape2D]=[]
+		var center:=Vector2(float(prop.x),float(prop.y))*PPM
+		var angle:=deg_to_rad(float(prop.get("rotation",0.0)))
+		for index in range(first,preview_body.get_child_count()):
+			var shape:CollisionShape2D=preview_body.get_child(index)
+			shape.set_meta("draft_local_offset",(shape.position-center).rotated(-angle))
+			shape.set_meta("draft_local_angle",shape.rotation-angle)
+			shapes.append(shape)
+			collision_shapes_rebuilt+=1
+		_collision_shapes[id]=shapes
+		next_records[id]=prop.duplicate(true)
+	for id in _collision_shapes.keys():
+		if not next_records.has(id):_remove_collision_shapes(str(id))
+	_collision_records=next_records
+
+func _remove_collision_shapes(id:String)->void:
+	for shape in _collision_shapes.get(id,[]):
+		if is_instance_valid(shape):
+			preview_body.remove_child(shape);shape.queue_free()
+	_collision_shapes.erase(id)
+
+func _apply_collision_pose(id:String,point:Vector2,angle:float)->void:
+	for shape in _collision_shapes.get(id,[]):
+		if not is_instance_valid(shape):continue
+		shape.position=point+Vector2(shape.get_meta("draft_local_offset",Vector2.ZERO)).rotated(angle)
+		shape.rotation=angle+float(shape.get_meta("draft_local_angle",0.0))
+
+func _sync_collision_drag(preview:Dictionary)->void:
+	var id:=str(preview.get("id","")) if str(preview.get("kind",""))=="prop" else ""
+	if _moving_collision_id!=id and _collision_records.has(_moving_collision_id):
+		var prior:Dictionary=_collision_records[_moving_collision_id]
+		_apply_collision_pose(_moving_collision_id,Vector2(float(prior.x),float(prior.y))*PPM,deg_to_rad(float(prior.get("rotation",0.0))))
+	_moving_collision_id=id
+	if id.is_empty() or not _collision_records.has(id):return
+	var prop:Dictionary=_collision_records[id]
+	var angle:=deg_to_rad(float(preview.get("rotation",prop.get("rotation",0.0))))
+	_apply_collision_pose(id,Vector2(preview.get("to",Vector2(float(prop.x),float(prop.y))*PPM)),angle)
+
+func _build_preview_prop_collision(prop:Dictionary)->void:
+	var kind := str(prop.get("type",""))
+	if not bool(prop.get("collisionEnabled",true)):
+		return
+	if kind=="guardrail":
+		var path:=PackedVector2Array()
+		for point_m in Sidewalks.world_points(prop):path.append(point_m)
+		var width:=float(prop.get("guardrailWidth",.65))*float(prop.get("scale",1))
+		width*=maxf(float(prop.get("scaleX",1)),float(prop.get("scaleY",1)))
+		Guardrails.collision_shapes(preview_body,path,width,Vector2.ZERO,Rect2(),str(prop.id))
+		return
+	var is_decoration := kind in ["oak","pine","palm","bush","streetlight",
+		"sign","parking","dock","planter","garden","field","forecourt",
+		"drag_prep","drag_tree","drag_lane_mark","drag_scoreboard",
+		"start_line","finish_line","sidewalk","stunt_ramp"]
+	var trunk_radius := 0.0
+	# A procedural tree has a small solid trunk. Ordinary placed editor
+	# foliage is non-solid; match the source builder rather than placing
+	# a canopy-sized collider on every tree.
+	if prop.has("replaces") and is_instance_valid(world):
+		var prior: Dictionary = prop.replaces
+		for original in world.data.get("props",[]):
+			var original_pos: Array = original.get("p",[])
+			var source_pos: Array = prior.get("p",[])
+			if original_pos.size()==2 and source_pos.size()==2 and \
+					str(original.get("kind","")) == str(prior.get("kind","")) and \
+					int(original.get("seed",-1)) == int(prior.get("seed",-2)) and \
+					Vector2(float(original_pos[0]),float(original_pos[1])).distance_to(
+						Vector2(float(source_pos[0]),float(source_pos[1]))) < 0.025:
+				is_decoration = not bool(original.get("solid",false))
+				if kind in ["oak","pine","palm"]:
+					trunk_radius = float(original.get("radius",0.65))*PPM
+				break
+	if prop.has("assetPath"):
+		is_decoration=str(prop.get("type",""))!="decorative_vehicle" and str(prop.get("assetCollision","solid"))=="none"
+	if str(prop.get("assetPath","")).get_file().to_lower()=="gridlines.png":is_decoration=true
+	if is_decoration and not bool(prop.get("collisionEnabled",false)):
+		return
+	var collider := CollisionShape2D.new()
+	var size := _prop_size(prop)
+	var offset := Vector2.ZERO
+	if BuildingSelection.uses_collision_fit(kind,str(prop.get("assetPath",""))):
+		var footprint := BuildingSelection.collision_rect(_prop_texture(prop),size,kind,str(prop.get("assetPath","")))
+		size=footprint.size
+		offset=footprint.get_center()
+	if trunk_radius > 0:
+		var circle := CircleShape2D.new()
+		circle.radius = trunk_radius
+		collider.shape = circle
+	else:
+		var rect := RectangleShape2D.new()
+		rect.size = size
+		collider.shape = rect
+	collider.position = Vector2(float(prop.x),float(prop.y))*PPM+offset.rotated(deg_to_rad(float(prop.get("rotation",0.0))))
+	collider.rotation = deg_to_rad(float(prop.get("rotation",0.0)))
+	collider.set_meta("draft_prop_id",str(prop.id))
+	preview_body.add_child(collider)
 
 
 ## Preview artwork and collision are independent of editor selection. Show

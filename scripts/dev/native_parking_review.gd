@@ -10,7 +10,9 @@ static func road_paths(roads: Array) -> Array[Dictionary]:
 		if not Access.road_can_connect(road):continue
 		var line:=Session.road_path(road)
 		if line.size()<2:continue
-		result.append({"id":str(road.id),"name":str(road.get("name",road.id)),"line":line,"width":float(road.get("width",10.0))})
+		var bounds:=Rect2(line[0],Vector2.ZERO)
+		for point in line:bounds=bounds.expand(point)
+		result.append({"id":str(road.id),"name":str(road.get("name",road.id)),"line":line,"width":float(road.get("width",10.0)),"bounds":bounds})
 	return result
 
 static func lot_instance(prop: Dictionary) -> Dictionary:
@@ -22,6 +24,10 @@ static func review(lot: Dictionary, roads: Array[Dictionary]) -> Dictionary:
 	var radius:=minf(256.0,Access.v(lot.size).length()*.5+Access.MAX_CONNECTION_M)
 	var candidates: Array[Dictionary]=[]
 	for road in roads:
+		# Every eligible segment must fall inside the lot's search radius.
+		# Conservative AABB expansion skips only mathematically impossible
+		# candidates, including during continuous road-point previews.
+		if road.has("bounds") and not Rect2(road.bounds).grow(radius+.001).has_point(center):continue
 		var best: Dictionary={}
 		var line: PackedVector2Array=road.line
 		for i in range(1,line.size()):
