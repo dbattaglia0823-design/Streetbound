@@ -225,11 +225,13 @@ func _build_frame() -> void:
 	requirements_label = _text(details, "", 13, MUTED,
 		Vector2(20, 246), Vector2(625, 25))
 	status_label = _text(details, "", 13, HIGHLIGHT,
-		Vector2(20, 283), Vector2(625, 28))
+		Vector2(20, 278), Vector2(625, 47), true)
 	feedback_label = _text(frame, "", 13, Color("#ffba93"),
 		Vector2(424, 636), Vector2(666, 30), true)
 	accept_button = _button(frame, "ACCEPT CONTRACT", Vector2(28, 640),
 		Vector2(374, 40), _accept_selected)
+	accept_button.name="AcceptContract"
+	accept_button.alignment=HORIZONTAL_ALIGNMENT_CENTER
 	dynamic_bonus_button=_button(frame,"JOIN BONUS EVENT",Vector2(215,640),Vector2(187,40),_accept_selected.bind(true))
 	dynamic_bonus_button.name="AcceptDynamicContract"
 	RacingStyle.button(dynamic_bonus_button,true,13)
@@ -306,12 +308,15 @@ func open_contact(contact: Dictionary) -> bool:
 	_resize()
 	return true
 
-func _job_row_text(offer: Dictionary) -> String:
+func _job_row_text(offer:Dictionary,lock_override:Variant=null)->String:
 	var title:=str(offer.get("title","Untitled")).to_upper()
 	if is_instance_valid(contracts) and contracts.has_method("dynamic_offer") and not (contracts.call("dynamic_offer",active_contact,offer) as Dictionary).is_empty():
 		title="! LIVE • "+title
-	return "%s\n%s  /  %s  /  %s" % [title,
-		str(offer.get("kind","courier")).to_upper(),str(offer.get("difficulty","rookie")).to_upper(),_offer_state(offer)]
+	var state:=_offer_state(offer) if lock_override==null else ViewData.offer_state(_completion_count(offer),bool(offer.get("repeatable",true)),str(lock_override))
+	# Other rows report progression eligibility. Only the selected briefing
+	# claims full availability after the exact physical route preflight.
+	if lock_override==null and state=="AVAILABLE" and contracts.has_method("offer_start_reason"):state="ELIGIBLE"
+	return "%s\n%s  /  %s  /  %s"%[title,str(offer.get("kind","courier")).to_upper(),str(offer.get("difficulty","rookie")).to_upper(),state]
 
 
 func _process(_dt: float) -> void:
@@ -388,6 +393,9 @@ func _select_job(index: int) -> void:
 		requirements_label.text = ""
 		status_label.text = ""
 		accept_button.disabled = true
+		accept_button.tooltip_text="No configured contract"
+		accept_button.text="NO AVAILABLE JOBS"
+		RacingStyle.button(accept_button,false,15)
 		return
 	var offer: Dictionary = offers[index]
 	var profile := Rules.robbery_profile(offer)
@@ -414,6 +422,8 @@ func _select_job(index: int) -> void:
 	var lock := _lock_reason(offers[index])
 	if lock.is_empty():
 		lock = _capacity_lock(offer)
+	if lock.is_empty() and is_instance_valid(contracts) and contracts.has_method("offer_start_reason"):
+		lock=str(contracts.call("offer_start_reason",active_contact,offers[index],selected_risk,use_hired_crew))
 	var count := _completion_count(offers[index])
 	var repeatable := bool(offer.get("repeatable", true))
 	job_title.text = str(offer.get("title", "Driving Contract")).to_upper()
@@ -461,7 +471,12 @@ func _select_job(index: int) -> void:
 	if not lock.is_empty() and not (count>0 and not repeatable) and not status_label.text.contains(lock):
 		status_label.text += " / "+lock
 	accept_button.disabled = not ViewData.can_accept(count, repeatable, lock)
+	accept_button.tooltip_text=lock
 	accept_button.text = "ACCEPT CONTRACT" if not accept_button.disabled else 		("COMPLETED" if count > 0 and not repeatable else "CONTRACT LOCKED")
+	RacingStyle.button(accept_button,not accept_button.disabled,15)
+	accept_button.alignment=HORIZONTAL_ALIGNMENT_CENTER
+	status_label.add_theme_color_override("font_color",MUTED if accept_button.disabled else HIGHLIGHT)
+	if index<job_buttons.size():job_buttons[index].text=_job_row_text(offers[index],lock)
 	feedback_label.text = ""
 	if not accept_button.disabled and is_instance_valid(contracts) and contracts.has_method("dynamic_offer") and contracts.has_method("dynamic_offer_notice"):
 		var live:Dictionary=contracts.call("dynamic_offer",active_contact,offer)
@@ -472,14 +487,20 @@ func _select_job(index: int) -> void:
 			accept_button.text="STANDARD"
 			payout_label.text+="  BASE"
 			dynamic_bonus_button.show()
-			dynamic_bonus_button.disabled=false
-			dynamic_bonus_button.tooltip_text=notice
-			dynamic_notice_label.text=notice+" • Standard contract remains available."
+			var bonus_lock:=""
+			if contracts.has_method("offer_start_reason"):
+				bonus_lock=str(contracts.call("offer_start_reason",active_contact,offers[index],selected_risk,use_hired_crew,_displayed_dynamic_id))
+			dynamic_bonus_button.disabled=not bonus_lock.is_empty()
+			dynamic_bonus_button.tooltip_text=notice if bonus_lock.is_empty() else bonus_lock
+			dynamic_notice_label.text=(notice if bonus_lock.is_empty() else "LIVE EVENT UNAVAILABLE / "+bonus_lock)+" • Standard contract remains available."
 			dynamic_notice_label.show()
 		else:_displayed_dynamic_id=""
 
 func _accept_selected(bonus:bool=false) -> void:
 	if not is_open or selected_index < 0 or selected_index >= offers.size():
+		return
+	if accept_button.disabled or (bonus and dynamic_bonus_button.disabled):
+		_select_job(selected_index)
 		return
 	var offer: Dictionary = offers[selected_index]
 	if not ViewData.can_accept(_completion_count(offer),
@@ -507,10 +528,10 @@ func _accept_selected(bonus:bool=false) -> void:
 		accepted.emit(str(offer.get("id", "")))
 		close_screen()
 	else:
-		feedback_label.text = str(response.get("message", "Unable to start contract."))
+		feedback_label.text = str(response.get("message","Unable to start contract: "+str(response.get("result","unavailable")).replace("_"," ")))
 		_rebuild_jobs()
 		_select_job(selected_index)
-		feedback_label.text = str(response.get("message", "Unable to start contract."))
+		feedback_label.text = str(response.get("message","Unable to start contract: "+str(response.get("result","unavailable")).replace("_"," ")))
 		dynamic_notice_label.hide()
 
 func close_screen() -> void:

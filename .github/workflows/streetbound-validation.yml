@@ -116,6 +116,15 @@ jobs:
           timeout --signal=SIGINT --kill-after=5s 150s "$engine" --headless --audio-driver Dummy --path . --fixed-fps 120 --script res://tests/haven_reach_gap_detail_test.gd 2>&1 | tee /tmp/haven-gap-detail.log
           grep -q 'HAVEN GAP DETAIL: PASS' /tmp/haven-gap-detail.log
           ! grep -E 'SCRIPT ERROR:|Parse Error:|^FAIL ' /tmp/haven-gap-detail.log
+          for mode in f6 normal; do
+            qa="$(mktemp -d)"
+            export XDG_DATA_HOME="$qa" STREETBOUND_QA_PROFILE="$qa"
+            args=()
+            if [[ "$mode" == normal ]]; then args=(-- --normal); fi
+            timeout --signal=SIGINT --kill-after=5s 180s "$engine" --headless --audio-driver Dummy --path . --resolution 2048x1113 --script res://tests/test_drive_contract_ui_test.gd "${args[@]}" 2>&1 | tee "/tmp/contract-ui-$mode.log"
+            grep -q 'TEST DRIVE CONTRACT UI: PASS' "/tmp/contract-ui-$mode.log"
+            ! grep -E 'SCRIPT ERROR:|Parse Error:|^FAIL ' "/tmp/contract-ui-$mode.log"
+          done
           timeout 220s python3 -B tests/run_dynamic_online_smoke.py "$engine" race
           timeout 220s python3 -B tests/run_dynamic_online_smoke.py "$engine" robbery
       - name: Verify original production artwork and explicit review routing

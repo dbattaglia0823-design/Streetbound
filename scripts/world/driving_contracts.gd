@@ -209,7 +209,7 @@ func _end_dynamic(success:bool) -> void:
 	if is_instance_valid(director):director.call("complete" if success else "cancel",dynamic_claim_id)
 	dynamic_claim_id=""
 
-func try_start_offer(contact: Dictionary, selected: Dictionary, risk: String = "standard", use_hired_crew: bool = false, dynamic_token:String="") -> Dictionary:
+func _prepare_offer(contact: Dictionary, selected: Dictionary, risk: String, use_hired_crew: bool, dynamic_token:String) -> Dictionary:
 	if not is_instance_valid(marker_source) or str(contact.get("type","")) != "contract_contact":
 		return {"result":"invalid"}
 	if not bool(marker_source.call("_enabled",contact)):
@@ -263,7 +263,21 @@ func try_start_offer(contact: Dictionary, selected: Dictionary, risk: String = "
 		source.properties.erase("robbery_marker_ids")
 		source.properties["robbery_marker_id"]=str(dynamic_row.site_id)
 	var ids: Array = economy.call("crew_for_offer",chosen) if use_hired_crew and not Rules.robbery_profile(chosen).is_empty() else []
-	return try_start(source,chosen,ids,dynamic_row)
+	return {"result":"ready","source":source,"offer":chosen,"crew":ids,"dynamic":dynamic_row}
+
+func try_start_offer(contact:Dictionary,selected:Dictionary,risk:String="standard",use_hired_crew:bool=false,dynamic_token:String="")->Dictionary:
+	var prepared:=_prepare_offer(contact,selected,risk,use_hired_crew,dynamic_token)
+	if prepared.result!="ready":return prepared
+	return try_start(prepared.source,prepared.offer,prepared.crew,prepared.dynamic)
+
+## No claim, reservation, route change or random draw is made when the
+## contact board checks eligibility. Actual acceptance revalidates it.
+func offer_start_reason(contact:Dictionary,selected:Dictionary,risk:String="standard",use_hired_crew:bool=false,dynamic_token:String="")->String:
+	var prepared:=_prepare_offer(contact,selected,risk,use_hired_crew,dynamic_token)
+	if prepared.result!="ready":
+		return str(prepared.get("message","CONTRACT UNAVAILABLE"))
+	var plan:=_plan_start(prepared.source,prepared.offer,prepared.crew,false)
+	return "" if plan.result=="ready" else str(plan.get("message","CONTRACT UNAVAILABLE"))
 
 ## Career navigation uses the real active contact, not a fabricated waypoint.
 func career_contact() -> Dictionary:
@@ -283,9 +297,9 @@ func _waypoints() -> Node:
 func _road_accessible(position_m: Vector2, layer: int=0) -> bool:
 	return layer==0 or ObjectiveLayer.supported(world,position_m,layer)
 
-func try_start(source: Dictionary, authored_offer: Dictionary = {}, crew_ids: Array = [], dynamic_row:Dictionary={}) -> Dictionary:
+func _plan_start(source:Dictionary,authored_offer:Dictionary,crew_ids:Array,choose_random:bool)->Dictionary:
 	if not is_instance_valid(player) or not is_instance_valid(economy) or not is_instance_valid(police):
-		return {"result":"unavailable"}
+		return {"result":"unavailable","message":"CONTRACT SERVICES UNAVAILABLE"}
 	if not active.is_empty():
 		return {"result":"busy","message":"Finish or abandon your active driving contract"}
 	for race in get_tree().get_nodes_in_group("streetbound_race"):
@@ -294,14 +308,16 @@ func try_start(source: Dictionary, authored_offer: Dictionary = {}, crew_ids: Ar
 	if int(police.get("wanted_level")) > 0:
 		return {"result":"wanted","message":"Lose police before accepting another job"}
 	if player.linear_velocity.length() > Rules.MAX_ARRIVAL_SPEED_MPS:
-		return {"result":"moving","message":"Stop your car before accepting the contract"}
+		return {"result":"moving","message":"Stop your car before accepting the contract. Close the board to brake."}
 	if not is_instance_valid(marker_source) or not bool(marker_source.call("_enabled", source)):
 		return {"result":"locked","message":"This contract is currently unavailable"}
 	var props: Dictionary = source.get("properties",{})
 	var target: Dictionary = _find_dropoff(str(props.get("destination_marker_id","")))
 	if not Rules.valid_link(source, target):
 		return {"result":"unlinked","message":"Place and link a dropoff marker at least 100 metres away"}
-	var source_pos := Vector2(float(source.x), float(source.y))
+	var source_pos := Vector2(float(source.x),float(source.y))
+	if not ObjectiveLayer.matches(player,ObjectiveLayer.marker_layer(source)) or not MarkerAreas.contains_interaction(source,player.global_position/PPM,clampf(float(props.get("radius_m",12.0)),4.0,50.0)):
+		return {"result":"out_of_range","message":"Stop inside the contact interaction area on the correct road level."}
 	var kind := str(props.get("contract_kind","courier"))
 	if not Rules.valid_robbery_profile(kind,authored_offer):
 		return {"result":"invalid","message":"Invalid robbery profile or risk"}
@@ -320,8 +336,8 @@ func try_start(source: Dictionary, authored_offer: Dictionary = {}, crew_ids: Ar
 		if target_ids.size()>1:
 			var pool_guide:=_waypoints()
 			var pool_planner: RefCounted=pool_guide.get("planner") if is_instance_valid(pool_guide) else null
-			if pool_planner==null:return {"result":"navigation_unavailable"}
-			target_ids.shuffle()
+			if pool_planner==null:return {"result":"navigation_unavailable","message":"NAVIGATION UNAVAILABLE"}
+			if choose_random:target_ids.shuffle()
 			for id in target_ids:
 				var candidate:=_find_robbery_target(id)
 				if candidate.is_empty():continue
@@ -340,7 +356,7 @@ func try_start(source: Dictionary, authored_offer: Dictionary = {}, crew_ids: Ar
 		if not robbery.is_empty() and not Rules.robbery_target_ids(authored_offer).is_empty():
 			authored_offer=Rules.with_robbery_target(authored_offer,str(robbery.id))
 		if robbery.is_empty():
-			return {"result":"unlinked","message":"Robbery location is missing or disabled"}
+			return {"result":"unlinked","message":"No available connected robbery location. Check the target and drop-off links."}
 		if not Rules.robbery_profile(authored_offer).is_empty():
 			if str(robbery.get("id","")) != str(authored_offer.get("robbery_marker_id","")):
 				return {"result":"invalid","message":"Robbery target mismatch"}
@@ -349,27 +365,44 @@ func try_start(source: Dictionary, authored_offer: Dictionary = {}, crew_ids: Ar
 				return {"result":"unavailable","message":Rules.availability_text(availability)}
 	var next_stop: Dictionary = robbery if kind == "robbery" else target
 	var target_pos := Vector2(float(next_stop.x),float(next_stop.y))
-	if not ObjectiveLayer.matches(player,ObjectiveLayer.marker_layer(source)) or not MarkerAreas.contains_interaction(source,player.global_position/PPM,clampf(float(props.get("radius_m",12.0)),4.0,50.0)):
-		return {"result":"out_of_range"}
+	if not is_instance_valid(world):
+		return {"result":"navigation_unavailable","message":"World navigation unavailable."}
+	var extent:=Vector2(float(world.data.size[0]),float(world.data.size[1]))
+	var bounds:=Rect2(Vector2.ZERO,extent)
+	if not bounds.has_point(target_pos) or not bounds.has_point(Vector2(float(target.x),float(target.y))):
+		return {"result":"unreachable","message":"Contract target or drop-off is outside the playable map."}
 	if not _road_accessible(source_pos,ObjectiveLayer.marker_layer(source)) or not _road_accessible(target_pos,ObjectiveLayer.marker_layer(next_stop)) or \
 			(kind=="robbery" and not _road_accessible(Vector2(float(target.x),float(target.y)),ObjectiveLayer.marker_layer(target))):
 		return {"result":"offroad","message":"An elevated objective needs a supporting road"}
 	var guide := _waypoints()
 	if not is_instance_valid(guide):
-		return {"result":"navigation_unavailable"}
+		return {"result":"navigation_unavailable","message":"NAVIGATION UNAVAILABLE"}
 	# A disconnected destination cannot be accepted as a completable job.
 	var planner: RefCounted = guide.get("planner")
 	if planner == null:
-		return {"result":"navigation_unavailable"}
+		return {"result":"navigation_unavailable","message":"NAVIGATION UNAVAILABLE"}
 	if not Rules.leg_available(planner,player.global_position/PPM,target_pos,Vector2.UP.rotated(player.rotation),player.road_layer,ObjectiveLayer.marker_layer(next_stop)):
 		return {"result":"unreachable","message":"No connected road route to that dropoff"}
 	if not Rules.valid_kind(kind):
-		return {"result":"invalid"}
+		return {"result":"invalid","message":"Invalid contract configuration."}
 	if kind=="robbery":
 		if not Rules.leg_available(planner,target_pos,Vector2(float(target.x),float(target.y)),Vector2.UP,ObjectiveLayer.marker_layer(robbery),ObjectiveLayer.marker_layer(target)):
 			return {"result":"unreachable","message":"Robbery drop-off is disconnected from the target"}
-	var heat: int = Rules.configured_wanted(kind,authored_offer)
-	if not bool(guide.call("set_destination",target_pos, str(next_stop.get("name","Contract destination")),ObjectiveLayer.marker_layer(next_stop))):
+	return {"result":"ready","target":target,"robbery":robbery,"offer":authored_offer,
+		"kind":kind,"guide":guide,"next_stop":next_stop,"target_pos":target_pos}
+
+func try_start(source:Dictionary,authored_offer:Dictionary={},crew_ids:Array=[],dynamic_row:Dictionary={})->Dictionary:
+	var plan:=_plan_start(source,authored_offer,crew_ids,true)
+	if plan.result!="ready":return plan
+	var target:Dictionary=plan.target
+	var robbery:Dictionary=plan.robbery
+	authored_offer=plan.offer
+	var kind:String=plan.kind
+	var guide:Node=plan.guide
+	var target_pos:Vector2=plan.target_pos
+	var next_stop:Dictionary=plan.next_stop
+	var heat:int=Rules.configured_wanted(kind,authored_offer)
+	if not bool(guide.call("set_destination",target_pos,str(next_stop.get("name","Contract destination")),ObjectiveLayer.marker_layer(next_stop))):
 		return {"result":"navigation_unavailable"}
 	if heat > 0 and kind != "robbery" and not bool(police.call("start_pursuit",heat)):
 		guide.call("clear_destination")
