@@ -84,6 +84,21 @@ func run()->void:
 		markers[str(raw.id)]=raw
 	if not check("real_authored_contact_present",markers.has(CONTACT)):quit(1);return
 	var contact:Dictionary=markers[CONTACT]
+	check("career_uses_real_market_dispatch_contact",contracts.career_contact().get("id","")==CONTACT)
+	var dashboard:Control=game.pause_menu.dashboard
+	if check("actual_career_dashboard_available",is_instance_valid(dashboard)):
+		game.pause_menu.pause_game()
+		await process_frame
+		dashboard.show_section("career")
+		var fixer:Button=dashboard.content.get_node_or_null("FindFixer")
+		if check("crown_career_fixers_button_enabled",is_instance_valid(fixer) and not fixer.disabled):
+			fixer.pressed.emit()
+			var map_hud:Node=get_first_node_in_group("streetbound_world_map_hud")
+			var waypoint:Node=map_hud.waypoints
+			check("career_actual_GPS_routes_to_authored_market_dispatch",waypoint.active and waypoint.destination_m.distance_to(point(contact))<.01 and waypoint.destination_name==contact.name)
+			waypoint.clear_destination()
+		game.pause_menu.resume_game()
+
 	wallet.underground_reputation=1000
 	wallet.player_xp=10000000
 	# Use a real high capacity catalog vehicle, not an invented capacity.

@@ -68,6 +68,7 @@ func run()->void:
 	game=load("res://scenes/main.tscn").instantiate();root.add_child(game);await frames(30)
 	director=game.dynamic_events;wallet=game.vehicle_ownership;police=game.police_pursuit;player=game.vehicle
 	if not check("actual_authoritative_director_and_services",is_instance_valid(director) and director.enabled and director.authoritative and is_instance_valid(police) and is_instance_valid(game.driving_contracts),director.catalog.keys()):finish();return
+	check("existing_career_contact_matches_this_authored_map",game.driving_contracts.career_contact().get("id","")==contact_id)
 	# Keep real traffic/police scene objects but isolate route and settlement
 	# from random ambient crashes. Pursuit start and escape are real methods.
 	var traffic:Node=game.ground.get_node("AmbientTraffic")

@@ -721,7 +721,7 @@ func _show_career() -> void:
 	route.disabled = contact.is_empty() or not is_instance_valid(map_hud) or not is_instance_valid(map_hud.get("waypoints") as Node)
 	if route.disabled:
 		route.text = "FIXER UNAVAILABLE ON THIS MAP"
-		route.tooltip_text = "The current world or game mode has no active stock campaign contact."
+		route.tooltip_text = "The current world or game mode has no active robbery contact."
 
 func _refresh_career_availability() -> void:
 	if not is_instance_valid(economy):

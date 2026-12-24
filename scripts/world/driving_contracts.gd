@@ -283,9 +283,23 @@ func offer_start_reason(contact:Dictionary,selected:Dictionary,risk:String="stan
 func career_contact() -> Dictionary:
 	if not is_instance_valid(marker_source):
 		return {}
-	for item in marker_source.get("markers"):
+	var map_markers:Variant=marker_source.get("markers")
+	if not map_markers is Array:return {}
+	for item in map_markers:
 		if str(item.get("id","")) == "marker-campaign-robbery-contact" and str(item.get("type","")) == "contract_contact" and bool(marker_source.call("_enabled",item)):
 			return item.duplicate(true)
+	# Crown's actual Market Dispatch replaces neither the stock contact nor
+	# any career rules. Only direct players to the authored local fixer when
+	# it actually exists, is enabled, and has a valid linked robbery offer.
+	if str(marker_source.get("world_id"))!=DynamicBonus.CROWN_WORLD_ID:return {}
+	var indexed:Dictionary={}
+	for item in map_markers:
+		if item is Dictionary:indexed[str(item.get("id",""))]=item
+	var contact:Dictionary=indexed.get("marker-crown-market-contact",{})
+	if contact.get("type","")!="contract_contact" or not bool(marker_source.call("_enabled",contact)):return {}
+	for offer in contact.get("properties",{}).get("offers",[]):
+		if offer is Dictionary and offer.get("kind","")=="robbery" and Rules.valid_offer(offer,contact,indexed) and RobberySession.supports(offer):
+			return contact.duplicate(true)
 	return {}
 
 func _waypoints() -> Node:
