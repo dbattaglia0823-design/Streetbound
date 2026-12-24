@@ -5,6 +5,7 @@ extends SceneTree
 const Pub=preload("res://scripts/world/world_publication.gd")
 const Session=preload("res://scripts/dev/native_map_edit_session.gd")
 const Raster=preload("res://scripts/dev/editor_draft_scenery_cache.gd")
+const Gizmos=preload("res://scripts/dev/native_world_editor_gizmos.gd")
 var failures:=0
 func _initialize()->void:call_deferred("run")
 func check(label:String,ok:bool,details:Variant="")->void:
@@ -22,6 +23,12 @@ func view_at(g,at:Vector2,screen:Vector2,zoom:float)->void:
 func run()->void:
 	var profile:=OS.get_environment("STREETBOUND_QA_PROFILE").simplify_path().to_lower()
 	if profile.is_empty() or not OS.get_user_data_dir().simplify_path().to_lower().begins_with(profile+"/"):printerr("FAIL isolated profile");quit(1);return
+	var line:=PackedVector2Array([Vector2(-600,20),Vector2(-400,20),Vector2(-200,20),Vector2(200,20),Vector2(400,20),Vector2(600,20)])
+	var runs:=Gizmos.viewport_runs(line,37.0,Rect2(-20,-20,40,80))
+	check("long_crossing_keeps_original_vertices_exact_world_phase",runs.size()==1 and runs[0].path==line.slice(1,5) and is_equal_approx(float(runs[0].phase),237.0),runs)
+	check("fully_remote_road_ink_excluded",Gizmos.viewport_runs(line,0.0,Rect2(2000,2000,100,100)).is_empty())
+	check("zoom_in_contracts_contained_old_whole_map_bounds",Gizmos._cull_region_stale(Rect2(0,0,10000,8000),Rect2(4000,3000,1000,800),Rect2(3900,2900,1200,1000)))
+	check("small_pan_within_overscan_does_not_rebuild",not Gizmos._cull_region_stale(Rect2(-100,-100,1200,1000),Rect2(5,5,1000,800),Rect2(-95,-95,1200,1000)))
 	var sha:=FileAccess.get_sha256(Pub.MANIFEST)
 	OS.set_environment("STREETBOUND_MAP_LIBRARY","user://streetbound-maps/road-render-cache-qa")
 	OS.set_environment("STREETBOUND_EDITOR_RECOVERY_PATH","user://road-render-cache-recovery.json")

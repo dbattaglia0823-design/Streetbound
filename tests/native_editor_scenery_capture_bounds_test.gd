@@ -17,14 +17,20 @@ func _initialize()->void:
 	var rotated:Dictionary={"kind":"sidewalk","p":[70,20],"angle":PI*.5,"sidewalk_scale":[1.0,2.0],"sidewalk_width":3.0,"sidewalk_points":[[0.0,0.0],[0.0,25.0]]}
 	check("known_canopy_and_fixed_lamp_retain_overhanging_visible_ink",Cache.prop_may_render_in(leaves,region) and Cache.prop_may_render_in(edge,region) and Cache.prop_may_render_in(lamp,region))
 	check("known_far_ink_skipped_without_touching_collision_or_source",not Cache.prop_may_render_in(far,region))
-	check("uncertain_textured_landmark_and_parking_ink_always_retained",Cache.prop_may_render_in(texture,region) and Cache.prop_may_render_in(poi,region) and Cache.prop_may_render_in(parking,region))
+	check("uncertain_textured_landmark_ink_retained",Cache.prop_may_render_in(texture,region) and Cache.prop_may_render_in(poi,region))
+	var authored:Dictionary={"kind":"building","asset_path":"Map Building Assets/Buildings/ConnectedBuilding1.png","p":[100,100],"size":[11,11],"angle":.7}
+	var near_art:=authored.duplicate(true);near_art.p=[51,20]
+	check("original_sprite_far_culled_but_rotated_edge_retained",not Cache.prop_may_render_in(authored,region) and Cache.prop_may_render_in(near_art,region))
+	check("remote_parking_bounds_culled",not Cache.prop_may_render_in(parking,region))
+	var near_lot:=parking.duplicate(true);near_lot.p=[70,20];near_lot.road_access={"entry":[-10,0],"road":[-35,0],"outward":[-1,0]}
+	check("parking_throat_from_offscreen_pivot_remains",Cache.prop_may_render_in(near_lot,region))
 	check("path_crossing_region_from_far_pivot_remains_rendered",Cache.prop_may_render_in(crossing,region) and Cache.prop_may_render_in(rotated,region))
 	check("remote_path_safely_excluded",not Cache.prop_may_render_in(remote,region))
 	check("nonzero_origin_uses_canvas_local_geometry",Cache.prop_may_render_in(far,region,Vector2(80,80)))
 	var source:Array[Dictionary]=[leaves,far,texture,crossing,remote,rotated,parking]
 	var snapshot:=source.duplicate(true)
 	var captured:=Cache.capture_props(source,region,Vector2.ZERO)
-	check("capture_preserves_exact_source_order_and_records",captured==[leaves,texture,crossing,rotated,parking] and source==snapshot)
+	check("capture_preserves_exact_source_order_and_records",captured==[leaves,texture,crossing,rotated] and source==snapshot)
 	print("NATIVE EDITOR SCENERY CAPTURE BOUNDS: ","PASS" if failures==0 else "FAIL")
 	quit(0 if failures==0 else 1)
 func check(label:String,ok:bool)->void:
