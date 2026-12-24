@@ -101,14 +101,15 @@ func run() -> void:
 	check("wanted_level_three_uses_six_officers",int(mid["units"])==6)
 	check("highest_wanted_level_max_ten",int(high["units"])==10
 		and int(high["units"])<=Tactics.MAX_RESPONDERS)
-	check("police_do_not_gain_arcade_speed_or_throttle",float(high["cruise_mps"])<=25.0
+	check("police_do_not_gain_arcade_speed_or_throttle",float(high["cruise_mps"])<=26.0
 		and float(high["throttle"])<=0.85 and
 		float(low["cruise_mps"])<float(high["cruise_mps"]))
 	check("one_star_search_doubled_to_twenty_seconds",float(low["search_seconds"])==20.0)
 	check("search_longer_at_higher_heat",float(high["search_seconds"])>float(low["search_seconds"]) and float(Tactics.profile(2)["search_seconds"])>float(low["search_seconds"]))
 	check("exact_wanted_search_durations", [Tactics.profile(1)["search_seconds"],Tactics.profile(2)["search_seconds"],Tactics.profile(3)["search_seconds"],Tactics.profile(4)["search_seconds"],Tactics.profile(5)["search_seconds"]]==[20.0,30.0,45.0,60.0,60.0])
-	check("wanted_level_four_has_real_roadblock_driver",Tactics.role(3,4)=="roadblock"
-		and Tactics.role(0,1)=="pursuer")
+	check("single_medium_and_high_heat_roadblock_role",Tactics.role(3,3)=="roadblock" and Tactics.role(3,4)=="roadblock" and Tactics.role(3,2)!="roadblock" and Tactics.role(0,1)=="pursuer")
+	check("medium_heat_waits_for_sustained_confirmed_sight",not Tactics.blockade_ready(2,99.0) and not Tactics.blockade_ready(3,2.99) and Tactics.blockade_ready(3,3.0) and Tactics.blockade_ready(4,0.0))
+	check("exact_modest_police_cruise_caps_no_throttle_boost",[Tactics.profile(1).cruise_mps,Tactics.profile(2).cruise_mps,Tactics.profile(3).cruise_mps,Tactics.profile(4).cruise_mps,Tactics.profile(5).cruise_mps]==[19.0,22.0,24.0,25.0,26.0] and [Tactics.profile(1).throttle,Tactics.profile(2).throttle,Tactics.profile(3).throttle,Tactics.profile(4).throttle,Tactics.profile(5).throttle]==[.64,.70,.76,.81,.85])
 	check("full_responder_progression", [Tactics.profile(1)["units"],Tactics.profile(2)["units"],Tactics.profile(3)["units"],Tactics.profile(4)["units"],Tactics.profile(5)["units"]] == [2,4,6,8,10])
 	check("pit_only_at_high_heat_and_visible", Tactics.pit_allowed(3,true,8.0,12.0,0.0) and not Tactics.pit_allowed(2,true,8.0,12.0,0.0) and not Tactics.pit_allowed(3,false,8.0,12.0,0.0))
 	var timer_probe: Node2D = Police.new()

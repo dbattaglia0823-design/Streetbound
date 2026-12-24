@@ -52,6 +52,7 @@ var last_seen_heading := Vector2.UP
 var last_seen_road_layer := 0
 var roadblock_position_m := Vector2.INF
 var roadblock_reference_m := Vector2.INF
+var confirmed_block_sight_seconds := 0.0
 var containment_seconds := 0.0
 var arrest_seconds := 0.0
 var arrest_panel: PanelContainer
@@ -270,6 +271,7 @@ func _roadblock_candidates() -> Array[Dictionary]:
 		var edge: Dictionary=edges[edge_id]
 		if bool(edge.get("connector",false)) or not bool(edge.get("through_route",true)):
 			continue
+		if absf(float(edge.get("start_height_m",0.0)))>.05 or absf(float(edge.get("end_height_m",0.0)))>.05:continue
 		var length_px := float(edge.get("length_px",0.0))
 		if length_px < PPM * 22.0:
 			continue
@@ -281,15 +283,61 @@ func _roadblock_candidates() -> Array[Dictionary]:
 				candidates.append({"position_m":point_px/PPM,"edge_id":edge_id})
 	return candidates
 
+func _clear_blocking_target()->void:
+	roadblock_position_m=Vector2.INF
+	roadblock_reference_m=Vector2.INF
+	for i in units.size():
+		if str(units[i].get("role",""))=="roadblock":
+			units[i].blocking=false;next_unit=i;route_clock=0.0
+
 func _choose_roadblock() -> void:
+	var previous:=roadblock_position_m
+	if not Tactics.blockade_ready(wanted_level,confirmed_block_sight_seconds) or last_seen_road_layer!=0:
+		_clear_blocking_target()
+		return
 	roadblock_reference_m = last_seen_position_m
 	roadblock_position_m = Vector2.INF
-	if wanted_level < 4:
-		return
 	var chosen: Dictionary=Tactics.roadblock_candidate(_roadblock_candidates(),
 		last_seen_position_m,last_seen_heading)
 	if not chosen.is_empty():
 		roadblock_position_m = chosen["position_m"]
+	if previous!=roadblock_position_m:
+		# Moving the existing assignment must release a physically parked car,
+		# otherwise its early route-refresh brake would keep it here forever.
+		for i in units.size():
+			if units[i].role=="roadblock":
+				units[i].blocking=false;next_unit=i;route_clock=0.0
+		_rebalance_blocker()
+
+func _rebalance_blocker()->void:
+	# Only on a new assignment or a real reinforcement opportunity. At most
+	# the existing ten actors are inspected; no extra spawn or global query.
+	if not roadblock_position_m.is_finite() or units.size()<4:return
+	var assigned:=-1
+	var best:=-1
+	var best_distance:=INF
+	var assigned_distance:=INF
+	for i in units.size():
+		var entry:Dictionary=units[i]
+		var officer:Variant=entry.get("car")
+		var role:String=entry.role
+		if role=="roadblock":
+			assigned=i
+			if bool(entry.get("blocking",false)):return
+		if not is_instance_valid(officer) or not officer is VehicleController2D or officer.damage_drive_fraction<=0.0 or officer.road_layer!=0 or absf(officer.elevation_m)>.1:continue
+		var distance:float=officer.global_position.distance_to(roadblock_position_m*PPM)/PPM
+		if role=="roadblock":assigned_distance=distance
+		elif role in ["intercept","flank_left","flank_right"] and distance<best_distance:
+			best_distance=distance;best=i
+	if assigned<0 or best<0 or best_distance+Tactics.BLOCKER_REASSIGN_MARGIN_M>=assigned_distance:return
+	# Preserve the exact role count: a nearby existing eligible officer may
+	# take the existing role; the previous one resumes that officer's role.
+	units[assigned].role=units[best].role
+	units[assigned].blocking=false
+	units[best].role="roadblock"
+	units[best].blocking=false
+	_refresh_unit_route(assigned)
+	next_unit=best;route_clock=0.0
 
 ## Police-only roster; never added to dealership or player saves.
 static func vehicle_pool(level: int) -> Array[Dictionary]:
@@ -401,7 +449,7 @@ func _attach_responder(model: Dictionary, pose: Transform2D, speed_mps: float = 
 	ai.set("cruise_speed_mps",float(profile["cruise_mps"]))
 	add_child(ai)
 	var role := Tactics.role(units.size(), wanted_level)
-	if wanted_level >= 4:
+	if wanted_level >= 3:
 		var has_block := false
 		for entry in units:
 			if entry["role"] == "roadblock":
@@ -665,11 +713,13 @@ func start_pursuit(level: int = 1, struck_patrol: Node2D = null) -> bool:
 	next_unit = 0
 	roadblock_position_m = Vector2.INF
 	roadblock_reference_m = Vector2.INF
+	confirmed_block_sight_seconds=0.0
 	_choose_roadblock()
 	if is_instance_valid(struck_patrol):
 		_try_recruit_patrol(struck_patrol,true)
 	_recruit_patrols()
 	_spawn_units()
+	_rebalance_blocker()
 	if units.is_empty():
 		# Do not cancel a robbery or materialize an ambush simply because
 		# the local roads/camera offer no safe initial response lane.
@@ -790,7 +840,11 @@ func _update_search_state(dt: float, seen: bool) -> void:
 		# Confirmed police sighting; only here can dispatch refresh its
 		# knowledge of the suspect's position, speed and travel direction.
 		last_seen_position_m = player.global_position / PPM
+		var previous_layer:=last_seen_road_layer
 		last_seen_road_layer = player.road_layer
+		if previous_layer!=last_seen_road_layer:
+			_clear_blocking_target();route_clock=0.0
+		confirmed_block_sight_seconds=minf(Tactics.MEDIUM_BLOCK_SIGHT_SECONDS,confirmed_block_sight_seconds+dt) if last_seen_road_layer==0 else 0.0
 		last_seen_velocity_mps = player.linear_velocity
 		last_seen_heading = _travel_heading()
 		lost_sight_clock = 0.0
@@ -802,6 +856,7 @@ func _update_search_state(dt: float, seen: bool) -> void:
 			_choose_roadblock()
 			route_clock = 0.0
 	else:
+		confirmed_block_sight_seconds=0.0
 		lost_sight_clock += dt
 		if phase == "chase" and lost_sight_clock >= Tactics.LOST_SIGHT_GRACE_SECONDS:
 			phase = "search"
@@ -848,6 +903,7 @@ func _physics_process(dt: float) -> void:
 				dispatch_retry_clock = DISPATCH_RETRY_SECONDS
 				_recruit_patrols()
 				_spawn_units()
+				_rebalance_blocker()
 				if not units.is_empty():
 					phase = "chase"
 					lost_sight_clock = 0.0
@@ -861,13 +917,15 @@ func _physics_process(dt: float) -> void:
 	reinforcement_clock -= dt
 	if reinforcement_clock <= 0.0 and phase == "chase":
 		reinforcement_clock = DISPATCH_RETRY_SECONDS
+		var pre_reinforcement_count:=units.size()
 		_recruit_patrols()
 		_spawn_units()
+		if units.size()>pre_reinforcement_count:_rebalance_blocker()
 	if phase == "search" and search_clock >= float(Tactics.profile(wanted_level)["search_seconds"]):
 		# Failed dispatch, disconnect cleanup and forced resets are not wins.
 		_confirm_clean_escape()
 		return
-	if phase == "chase" and wanted_level >= 4 and seen and \
+	if phase == "chase" and Tactics.blockade_ready(wanted_level,confirmed_block_sight_seconds) and seen and last_seen_road_layer==0 and \
 			last_seen_position_m.distance_to(roadblock_reference_m)>BLOCK_REEVALUATE_M:
 		# Existing roadblock unit must physically reroute to the new location.
 		# Never spawn a substitute ahead of the player.
@@ -897,8 +955,12 @@ func _physics_process(dt: float) -> void:
 			if distance_m<=Containment.ARREST_RADIUS_M:
 				var ray:=PhysicsRayQueryParameters2D.create(officer.global_position,player.global_position,officer.collision_mask,[officer.get_rid(),player.get_rid()])
 				arrest_near=arrest_near or get_world_2d().direct_space_state.intersect_ray(ray).is_empty()
+		# A displaced or grade-transitioning former blocker must drive again
+		# rather than hold an invisible/stale assignment indefinitely.
+		if bool(entry.get("blocking",false)) and phase=="chase" and (not roadblock_position_m.is_finite() or officer.road_layer!=0 or absf(officer.elevation_m)>.1 or officer.global_position.distance_to(roadblock_position_m*PPM)>14.0*PPM):
+			units[index].blocking=false;next_unit=index;route_clock=0.0
 		if phase == "chase" and str(entry.get("role",""))=="roadblock" and \
-				roadblock_position_m.is_finite():
+				roadblock_position_m.is_finite() and officer.road_layer==0 and absf(officer.elevation_m)<=.1:
 			var to_block:=officer.global_position.distance_to(roadblock_position_m*PPM)/PPM
 			if to_block<20.0 and officer.linear_velocity.length()>5.0:
 				entry["driver"].call("stop")

@@ -9,6 +9,8 @@ const SPAWN_FORWARD_DOT_LIMIT := 0.15
 const LOST_SIGHT_GRACE_SECONDS := 2.5
 const BLOCKADE_MIN_M := 90.0
 const BLOCKADE_MAX_M := 170.0
+const MEDIUM_BLOCK_SIGHT_SECONDS := 3.0
+const BLOCKER_REASSIGN_MARGIN_M := 25.0
 
 static func profile(wanted: int) -> Dictionary:
 	var tier := clampi(wanted, 1, 5)
@@ -18,18 +20,23 @@ static func profile(wanted: int) -> Dictionary:
 	return {
 		"units": count,
 		"throttle": [0.64, 0.70, 0.76, 0.81, 0.85][tier - 1],
-		"cruise_mps": [18.5, 21.0, 23.0, 24.0, 25.0][tier - 1],
+		"cruise_mps": [19.0, 22.0, 24.0, 25.0, 26.0][tier - 1],
 		"sight_m": [100.0, 110.0, 120.0, 130.0, 140.0][tier - 1],
 		"search_seconds": [20.0, 30.0, 45.0, 60.0, 60.0][tier - 1]
 	}
 
 static func role(index: int, wanted: int) -> String:
-	if wanted >= 4 and index == 3:
+	if wanted >= 3 and index == 3:
 		return "roadblock"
 	var roles := ["pursuer", "intercept", "flank_left", "flank_right"]
 	if wanted >= 3 and index >= 4:
 		return "pit" if index % 2 == 0 else "intercept"
 	return roles[posmod(index, roles.size())]
+
+static func blockade_ready(wanted:int,confirmed_sight_seconds:float)->bool:
+	# One medium-heat blocker is an earned sustained-chase escalation, not
+	# an immediate extra response. High heat retains its existing behavior.
+	return wanted>=4 or (wanted==3 and confirmed_sight_seconds>=MEDIUM_BLOCK_SIGHT_SECONDS)
 
 static func pit_allowed(wanted: int, visible_now: bool, distance_m: float,
 		speed_mps: float, cooldown: float) -> bool:
