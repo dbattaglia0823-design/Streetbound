@@ -1,0 +1,201 @@
+extends SceneTree
+## Independent native articulated art/collision seam + actual compact-car
+## contact regression. Must run on exact published Haven in isolated profile.
+const Pub=preload("res://scripts/world/world_publication.gd")
+const Art=preload("res://scripts/world/coast_art.gd")
+const Fit=preload("res://scripts/dev/building_selection_footprint.gd")
+const Catalog=preload("res://scripts/vehicle/player_vehicle_catalog.gd")
+const Grid=preload("res://scripts/world/race_start_grid.gd")
+const PPM:=20.0
+# Exact strong visible alpha .65 measured on the original imported 1254x1254
+# art using its real native display transform. Collider fit is independently
+# read from each actual streamed PhysicsServer shape, not these constants.
+const VISIBLE:Dictionary={
+	"ConnectedBuilding1":[-.20095694,.20095694,-.494417876,.493620425],
+	"ConnectedBuilding2":[-.196969688,.196969718,-.494417876,.492822975],
+	"ConnectedBuilding3":[-.198564589,.19936204,-.496810198,.495215297],
+	"ConnectedBuilding4":[-.21451357,.215310991,-.494417876,.494417876],
+	"ConnectedBuilding5":[-.209728867,.209728867,-.496810198,.496012747]}
+var failures:=0
+func _initialize()->void:call_deferred("run")
+func check(label:String,ok:bool,detail:Variant="")->bool:
+	print("%s %s %s"%["PASS" if ok else "FAIL",label,detail]);if not ok:failures+=1
+	return ok
+func frames(n:int)->void:
+	for i in n:await process_frame
+	await physics_frame
+func strong_visible_bounds(texture:Texture2D)->Array:
+	var image:Image=texture.get_image()
+	if image==null or image.is_empty():return []
+	if image.is_compressed() and image.decompress()!=OK:return []
+	image.convert(Image.FORMAT_RGBA8)
+	var w:=image.get_width();var h:=image.get_height();var bytes:=image.get_data()
+	var low:=Vector2i(w,h);var high:=Vector2i(-1,-1)
+	for y in h:
+		for x in w:
+			if bytes[(y*w+x)*4+3]<166:continue
+			low.x=mini(low.x,x);low.y=mini(low.y,y);high.x=maxi(high.x,x);high.y=maxi(high.y,y)
+	if high.x<low.x or high.y<low.y:return []
+	return [float(low.x)/w-.5,float(high.x+1)/w-.5,float(low.y)/h-.5,float(high.y+1)/h-.5]
+func eligible(prop:Dictionary)->bool:
+	var n:=str(prop.get("editor_name",""))
+	return str(prop.kind)=="building" and VISIBLE.has(str(prop.get("asset_path","")).get_file().get_basename()) and (n.begins_with("Market ") or n.begins_with("Eastgate ") or n.begins_with("Neighborhood "))
+func hit_key(hit:Dictionary)->String:
+	if hit.is_empty() or not hit.collider is StaticBody2D:return ""
+	var body:StaticBody2D=hit.collider
+	var owner:Object=body.shape_owner_get_owner(body.shape_find_owner(int(hit.shape)))
+	return str(owner.get_meta("editor_prop_key","")) if is_instance_valid(owner) else ""
+func contact_for(world:Node,car:VehicleController2D,from:Vector2,to:Vector2)->Dictionary:
+	var query:=PhysicsRayQueryParameters2D.create(from*PPM,to*PPM,1,[car.get_rid()])
+	return world.get_world_2d().direct_space_state.intersect_ray(query)
+func physical_seam(world:Node,car:VehicleController2D,seam:Dictionary)->Dictionary:
+	var u:Vector2=seam.u;var v:Vector2=seam.v
+	var front:float=seam.front
+	var start:Vector2=u*float(seam.center_u)+v*(front+8.0)
+	var target:Vector2=u*float(seam.center_u)+v*(front-5.0)
+	car.set_physics_process(false);Grid.teleport(car,Grid.pose(start,-v));world.stream_at(car.global_position);await frames(10)
+	var ray:=contact_for(world,car,start,target)
+	var key:=hit_key(ray)
+	if key not in [seam.a,seam.b]:
+		return {"usable":false,"reason":"ray not first intended row shape","hit":key,"start":start,"target":target}
+	var body_shape:CollisionShape2D=car.get_node("CollisionShape2D")
+	var overlap:=PhysicsShapeQueryParameters2D.new();overlap.shape=body_shape.shape;overlap.transform=body_shape.global_transform
+	overlap.collision_mask=1;overlap.exclude=[car.get_rid()]
+	if not world.get_world_2d().direct_space_state.intersect_shape(overlap,16).is_empty():
+		return {"usable":false,"reason":"initial car capsule obstructed","start":start}
+	var crashes:Array=[];var signal_cb:=func(s:float,p:Vector2,_n:Vector2,_vel:Vector2):
+		crashes.append({"speed":s,"point":p/PPM})
+	car.crash_contact.connect(signal_cb)
+	car.external_input=true;car.command=Vector4.ZERO;car.set_physics_process(true)
+	var furthest:=0.0;var first_tick:=-1;var peak_speed:=0.0
+	for frame in 1200:
+		var speed:float=car.linear_velocity.length()
+		peak_speed=maxf(peak_speed,speed)
+		car.command=Vector4(.28 if speed<2.0 else (.13 if speed<3.4 else 0.0),.25 if speed>3.4 else 0.0,0.0,0.0)
+		await physics_frame
+		var progress:float=(start-car.global_position/PPM).dot(v);furthest=maxf(furthest,progress)
+		if first_tick<0 and not crashes.is_empty():first_tick=frame
+		if first_tick>=0 and frame-first_tick>=45:break
+		if progress>10.0:break
+	car.command=Vector4.ZERO;car.set_physics_process(false);car.crash_contact.disconnect(signal_cb)
+	var end:=car.global_position/PPM;var first:Dictionary=crashes[0] if not crashes.is_empty() else {}
+	var intended_contact:bool=not first.is_empty() and absf(Vector2(first.point).dot(u)-float(seam.center_u))<2.0 and absf(Vector2(first.point).dot(v)-front)<2.0
+	return {"usable":true,"blocked":first_tick>=0 and intended_contact and furthest>=2.0 and furthest<8.7,
+		"first_ray_key":key,"contact_count":crashes.size(),"first_contact":first,"moved_m":furthest,"peak_speed_mps":peak_speed,
+		"start":start,"end":end,"front":front,"ids":[seam.a,seam.b]}
+func run()->void:
+	var profile:=OS.get_environment("STREETBOUND_QA_PROFILE").simplify_path().to_lower()
+	if profile.is_empty() or not OS.get_user_data_dir().simplify_path().to_lower().begins_with(profile+"/"):printerr("FAIL isolated profile");quit(1);return
+	var descriptor:Dictionary=JSON.parse_string(FileAccess.get_file_as_string("res://worlds/haven-reach.json"))
+	var active:Dictionary=JSON.parse_string(FileAccess.get_file_as_string(Pub.MANIFEST))
+	if descriptor!=active or Pub.current().id!="haven-reach.world.json":printerr("FAIL exact published Haven required");quit(1);return
+	var active_sha:=FileAccess.get_sha256(Pub.MANIFEST)
+	var game:Node=load("res://scenes/main.tscn").instantiate();root.add_child(game);await frames(25)
+	var world:Node=game.ground;var car:VehicleController2D=game.vehicle;car.set_physics_process(false);game.vehicle_ownership.persist_enabled=false
+	var traffic:Node=world.get_node("AmbientTraffic");traffic.enabled=false;traffic.clear_traffic()
+	var actual_visible:Dictionary={}
+	for asset in VISIBLE:
+		var path:String="Map Building Assets/Buildings/City Buildings/"+str(asset)+".png"
+		var original:Texture2D=Art.project_sprite(path)
+		if not check("original_visible_art_loaded_"+str(asset),original!=null and Art.display_sprite(path,original)==original):continue
+		var bounds:=strong_visible_bounds(original)
+		var exact:=bounds.size()==4
+		if exact:
+			for i in 4:exact=exact and absf(float(bounds[i])-float(VISIBLE[asset][i]))<.00001
+		check("native_visible_edges_match_original_alpha_"+str(asset),exact,bounds)
+		if exact:actual_visible[asset]=bounds
+	if actual_visible.size()!=VISIBLE.size():quit(1);return
+	var bycell:Dictionary={};var rows:Array[Dictionary]=[]
+	for prop in world.data.props:
+		if not eligible(prop):continue
+		var p:=Vector2(prop.p[0],prop.p[1]);var cell:=Vector2i((p/float(world.chunk_m)).floor())
+		if not bycell.has(cell):bycell[cell]=[]
+		bycell[cell].append(prop)
+	for cell in bycell:
+		var center:Vector2=(Vector2(cell)+Vector2(.5,.5))*float(world.chunk_m)*PPM
+		car.global_position=center;world.stream_at(center)
+		if not world.chunks.has(cell):world._build_chunk(cell)
+		await frames(5)
+		var chunk:Node=world.chunks.get(cell)
+		if not is_instance_valid(chunk) or not is_instance_valid(chunk.collider_body) or not chunk.stream_active:check("row_chunk_active_"+str(cell),false);continue
+		var body:StaticBody2D=chunk.collider_body
+		for prop in bycell[cell]:
+			var key:="authored:"+str(prop.authoring_id)
+			var found:CollisionShape2D=null
+			for node in body.get_children():
+				if node is CollisionShape2D and node.get_meta("editor_prop_key","")==key:found=node;break
+			if found==null or found.disabled or not found.shape is RectangleShape2D:check("row_collider_missing_"+key,false);continue
+			var query:=PhysicsPointQueryParameters2D.new();query.position=found.global_position;query.collision_mask=1;query.exclude=[car.get_rid()]
+			var hits:Array[Dictionary]=world.get_world_2d().direct_space_state.intersect_point(query,32)
+			if not hits.any(func(hit):return hit.collider==body and body.shape_owner_get_owner(body.shape_find_owner(int(hit.shape)))==found):
+				check("actual_native_collider_not_registered_"+key,false);continue
+			var angle:=float(prop.angle);var u:=Vector2.RIGHT.rotated(angle);var v:=Vector2.DOWN.rotated(angle)
+			var position:=Vector2(prop.p[0],prop.p[1]);var nominal:=Vector2(prop.size[0],prop.size[1])
+			var box_center:=found.global_position/PPM;var size:Vector2=found.shape.size/PPM
+			var visible:Array=actual_visible[str(prop.asset_path).get_file().get_basename()]
+			var x:=position.dot(u);var y:=position.dot(v)
+			rows.append({"id":key,"angle":angle,"u":u,"v":v,"position":position,
+				"native_min_u":box_center.dot(u)-size.x*.5,"native_max_u":box_center.dot(u)+size.x*.5,
+				"native_min_v":box_center.dot(v)-size.y*.5,"native_max_v":box_center.dot(v)+size.y*.5,
+				"visible_min_u":x+float(visible[0])*nominal.x,"visible_max_u":x+float(visible[1])*nominal.x,
+				"visible_min_v":y+float(visible[2])*nominal.y,"visible_max_v":y+float(visible[3])*nominal.y})
+	var intended:=0
+	for c in bycell:intended+=bycell[c].size()
+	check("all_skinny_unit_colliders_are_physically_registered",rows.size()==intended and intended>=115,[rows.size(),intended])
+	var seams:Array[Dictionary]=[];var adjacency:Dictionary={};var bad:Array=[]
+	for p in rows:adjacency[p.id]=[]
+	for i in rows.size():
+		for j in range(i+1,rows.size()):
+			var p:Dictionary=rows[i];var q:Dictionary=rows[j]
+			if absf(wrapf(float(q.angle)-float(p.angle),-PI,PI))>.0026:continue
+			var left:Dictionary=p if float(p.visible_min_u)<float(q.visible_min_u) else q
+			var right:Dictionary=q if left==p else p
+			var visible_gap:=float(right.visible_min_u)-float(left.visible_max_u)
+			var fitted_gap:=float(right.native_min_u)-float(left.native_max_u)
+			var front_delta:=absf(float(right.visible_max_v)-float(left.visible_max_v))
+			var span:=minf(float(left.native_max_v),float(right.native_max_v))-maxf(float(left.native_min_v),float(right.native_min_v))
+			# Consider any visibly adjacent same-facing structures on the
+			# same facade line; never silently drop a near-miss seam.
+			if front_delta>1.0 or span<4.0 or absf(visible_gap)>1.0:continue
+			var seam:Dictionary={"a":left.id,"b":right.id,"u":left.u,"v":left.v,"gap_visible_m":visible_gap,"gap_native_m":fitted_gap,
+				"front_delta_m":front_delta,"depth_overlap_m":span,"center_u":(float(left.visible_max_u)+float(right.visible_min_u))*.5,
+				"front":maxf(float(left.native_max_v),float(right.native_max_v)),"position":(Vector2(left.position)+Vector2(right.position))*.5}
+			if absf(visible_gap)>.07 or fitted_gap>.001 or fitted_gap<-.30 or front_delta>.22:bad.append(seam);continue
+			seams.append(seam);adjacency[left.id].append(right.id);adjacency[right.id].append(left.id)
+	var groups:Array=[];var seen:Dictionary={}
+	for id in adjacency:
+		if seen.has(id):continue
+		var stack:Array=[id];var members:Array=[]
+		while not stack.is_empty():
+			var key:String=stack.pop_back()
+			if seen.has(key):continue
+			seen[key]=true;members.append(key)
+			for neighbor in adjacency[key]:
+				if not seen.has(neighbor):stack.append(neighbor)
+		groups.append(members.size())
+	var units_in_rows:=0
+	for size in groups:
+		if int(size)>=3:units_in_rows+=int(size)
+	var visible_gaps:Array=seams.map(func(s):return s.gap_visible_m);var native_gaps:Array=seams.map(func(s):return s.gap_native_m)
+	print("SEAM STATS ",{"eligible":intended,"seams":seams.size(),"group_sizes":groups,"units_in_rows_3plus":units_in_rows,
+		"visible_min":visible_gaps.min() if not visible_gaps.is_empty() else INF,"visible_max":visible_gaps.max() if not visible_gaps.is_empty() else INF,
+		"native_min":native_gaps.min() if not native_gaps.is_empty() else INF,"native_max":native_gaps.max() if not native_gaps.is_empty() else INF})
+	check("attached_visible_and_native_edges_are_continuous_with_tiny_overlap",bad.is_empty() and seams.size()>=86 and seams.size()==intended-groups.size(),bad)
+	check("most_eligible_storefronts_form_real_rows_of_three_or_more",units_in_rows==intended,groups)
+	check("compact_actual_player_model_loaded",Catalog.select(car,Catalog.find_by_id("acura-integra")))
+	# Representative actual steering/drive at seams on different street
+	# orientations. Positive ray check ensures we hit the intended shapes.
+	var blocked:=0;var attempts:=0;var directions:Dictionary={}
+	for seam in seams:
+		var direction:Vector2=seam.v
+		var key:=str(Vector2i(direction.round()))
+		if directions.has(key):continue
+		var result:Dictionary=await physical_seam(world,car,seam)
+		if not bool(result.usable):continue
+		attempts+=1;directions[key]=true
+		if check("compact_cannot_drive_between_attached_buildings_"+str(attempts),bool(result.blocked),result):blocked+=1
+		if attempts>=3:break
+	check("three_real_compact_seam_attempts_blocked",attempts>=3 and blocked==attempts,[attempts,blocked,directions.keys()])
+	check("active_map_pointer_unchanged",FileAccess.get_sha256(Pub.MANIFEST)==active_sha)
+	print("HAVEN ATTACHED ROWS: ","PASS" if failures==0 else "FAIL")
+	game.queue_free();await frames(3);quit(0 if failures==0 else 1)
