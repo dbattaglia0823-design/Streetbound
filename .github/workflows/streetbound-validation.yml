@@ -108,6 +108,11 @@ jobs:
           ! grep -E 'SCRIPT ERROR:|Parse Error:|^FAIL ' /tmp/haven-uniform-sizes.log
           qa="$(mktemp -d)"
           export XDG_DATA_HOME="$qa" STREETBOUND_QA_PROFILE="$qa"
+          timeout --signal=SIGINT --kill-after=5s 120s "$engine" --headless --audio-driver Dummy --path . --fixed-fps 120 --script res://tests/haven_reach_pawn_park_test.gd 2>&1 | tee /tmp/haven-pawn-park.log
+          grep -q 'HAVEN PAWN PARK: PASS' /tmp/haven-pawn-park.log
+          ! grep -E 'SCRIPT ERROR:|Parse Error:|^FAIL ' /tmp/haven-pawn-park.log
+          qa="$(mktemp -d)"
+          export XDG_DATA_HOME="$qa" STREETBOUND_QA_PROFILE="$qa"
           timeout --signal=SIGINT --kill-after=5s 150s "$engine" --headless --audio-driver Dummy --path . --fixed-fps 120 --script res://tests/haven_reach_frontage_collision_test.gd 2>&1 | tee /tmp/haven-frontage-collision.log
           grep -q 'HAVEN FRONTAGE COLLISION: PASS' /tmp/haven-frontage-collision.log
           ! grep -E 'SCRIPT ERROR:|Parse Error:|^FAIL ' /tmp/haven-frontage-collision.log
