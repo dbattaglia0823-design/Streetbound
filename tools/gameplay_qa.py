@@ -24,6 +24,7 @@ CASES = [
     ("race_progression_test", "RACING / DRIVER / CAR LEVELS: PASS"),
     ("driving_contracts_test", "DRIVING CONTRACTS: 0 failures"),
     ("race_ai_test", "AUTHORED HEAD TO HEAD AI: PASS"),
+    ("race_results_hud_test", "RACE RESULTS HUD: PASS"),
     ("material_handling_matrix_test", "MATERIAL HANDLING MATRIX: PASS"),
     ("full_input_grip_test", "FULL INPUT GRIP: PASS"),
     ("universal_service_brake_test", "UNIVERSAL SERVICE BRAKE: PASS"),

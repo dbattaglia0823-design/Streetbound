@@ -118,11 +118,15 @@ func run()->void:
 		if race.awaiting_escape or race.state!="running":break
 	if not check("physical_authored_course_finishes_and_waits_for_escape",race.state=="running" and race.awaiting_escape and real_distance>700.0,[race.state,race.result,real_distance,player.position.distance_to(first_pos)/20.0,race.next_checkpoint]):finish();return
 	check("no_race_reward_before_escape",wallet.balance==before_balance and wallet.player_xp==before_xp and parts()==before_parts)
+	var pending_hud:Node=game.race_results_hud
+	check("dynamic_race_pending_card_zero_rewards_before_escape",pending_hud.current.phase=="pending" and not pending_hud.current.settled and pending_hud.current.cash==0 and pending_hud.current.player_xp==0 and pending_hud.current.car_xp==0 and pending_hud.current.part.is_empty() and "ESCAPE" in pending_hud.current.note,pending_hud.current)
 	police._confirm_clean_escape()
 	check("real_search_success_remains_separate_career_escape_award",wallet.balance-before_balance==1800 and wallet.player_xp-before_xp==240 and race._dynamic_clean_escape)
 	before_balance=wallet.balance;before_xp=wallet.player_xp
 	race._physics_process(.1)
 	check("real_race_settlement_one_boosted_part_after_escape",race.state=="results" and wallet.balance-before_balance==Bonus.payout_bonus(int(race_def.reward_cash)+int(race_def.first_win_reward_cash),3000000) and wallet.player_xp-before_xp==Bonus.payout_bonus(int(race_def.get("reward_player_xp",0))+int(race_def.get("first_win_reward_player_xp",0)),300000) and int(wallet.car_xp.get(wallet.active_id,0))-before_car==Bonus.payout_bonus(int(race_def.get("reward_car_xp",0))+int(race_def.get("first_win_reward_car_xp",0)),300000) and wallet.underground_reputation-before_rep==Bonus.payout_bonus(maxi(Rules.RACE_REPUTATION,int(race_def.get("underground_rep_reward",0))),45) and parts()==before_parts+1,[race.result,wallet.balance-before_balance,wallet.player_xp-before_xp,parts()-before_parts])
+	var result_hud:Node=game.race_results_hud
+	check("dynamic_race_receipt_top_card_matches_actual_wallet",result_hud.current.phase=="final" and result_hud.current.settled and result_hud.current.cash==wallet.balance-before_balance and result_hud.current.player_xp==wallet.player_xp-before_xp and result_hud.current.car_xp==int(wallet.car_xp.get(wallet.active_id,0))-before_car and not result_hud.current.part.is_empty(),result_hud.current)
 	check("race_definition_not_mutated",race.definition==race_def and race.dynamic_claim_id.is_empty())
 	race._physics_process(10.0);stage(race);await frames(5)
 	check("claimed_expired_race_reentry_rejected",not race.start_race(row.id) and race.state=="idle")
@@ -140,6 +144,7 @@ func run()->void:
 	if not check("new_rotation_without_stale_escape_starts",not no_escape.is_empty() and race.start_race(no_escape.id)):finish();return
 	race._physics_process(3.1);before_balance=wallet.balance;before_parts=parts()
 	police._escape();race._physics_process(.1)
+	check("failed_dynamic_escape_has_no_top_card_payout",not result_hud.current.settled and result_hud.current.cash==0 and result_hud.current.part.is_empty(),result_hud.current)
 	check("generic_dispatch_clear_does_not_award_dynamic_race",race.state=="results" and "NO CONFIRMED" in race.result and wallet.balance==before_balance and parts()==before_parts and wallet.has_dynamic_event_claim(no_escape.id))
 	race._physics_process(10.0)
 	var contracts:Node=game.driving_contracts
