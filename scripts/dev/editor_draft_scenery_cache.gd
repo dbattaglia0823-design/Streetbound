@@ -21,6 +21,8 @@ var cache_ready:=false
 var builds:=0
 var hits:=0
 var last_build_ms:=0.0
+var capture_prop_count:=0
+var source_prop_count:=0
 var _build_started:=0
 var _request_view:=Rect2()
 var _request_zoom:=0.0
@@ -68,6 +70,49 @@ static func plan_capture(view:Rect2,required:float,layer_count:int)->Dictionary:
 	if not region.has_area():return {}
 	return {"region":region,"raster":raster,"density":minf(float(raster.x)/region.size.x,float(raster.y)/region.size.y)}
 
+## Exact, conservative bounds only for known simple source ink. Keep
+## unfamiliar/textured art, lots, forecourts and special signs unconditionally.
+## This only reduces the offscreen raster capture list, never source selection,
+## visible geometry or collision registration.
+static func prop_may_render_in(prop:Dictionary,region:Rect2,origin_m:Vector2=Vector2.ZERO)->bool:
+	var raw:Array=prop.get("p",[])
+	if raw.size()!=2:return true
+	var center:Vector2=(Vector2(float(raw[0]),float(raw[1]))-origin_m)*20.0
+	var kind:String=str(prop.get("kind",""))
+	if kind in ["tree","pine","palm","lamp"] and not prop.has("asset_path") and not prop.has("poi") and not prop.has("downtown_pilot_style"):
+		var size:Array=prop.get("size",[])
+		if size.size()!=2:return true
+		# Nominal sprite quad or original procedural canopy/light. More than
+		# the full diagonal plus 64px covers all branches, shadows and fixed
+		# lamp fixtures even at tiny authored asset sizes.
+		var reach:=Vector2(float(size[0]),float(size[1])).length()*20.0+64.0
+		return region.grow(reach).has_point(center)
+	if kind in ["sidewalk","guardrail"]:
+		var key:String="sidewalk" if kind=="sidewalk" else "guardrail"
+		var raw_points:Array=prop.get(key+"_points",[])
+		var axes:Array=prop.get(key+"_scale",[1.0,1.0])
+		if raw_points.size()<2 or axes.size()!=2:return true
+		var scale_axes:=Vector2(float(axes[0]),float(axes[1]))
+		var angle:=float(prop.get("angle",0.0))
+		var bounds:=Rect2(center,Vector2.ZERO)
+		for raw_point in raw_points:
+			if not raw_point is Array or raw_point.size()!=2:return true
+			var point:Vector2=(Vector2(float(raw_point[0]),float(raw_point[1]))*20.0*scale_axes).rotated(angle)+center
+			bounds=bounds.expand(point)
+		# Actual path stroke/radii, including scaled rounded pavement tips,
+		# guardrail posts, edge line and antialiasing. Full width (not half)
+		# plus margin is intentionally conservative.
+		var width:float=float(prop.get(key+"_width",3.0 if key=="sidewalk" else .65))
+		var margin:float=(absf(width)*20.0*1.12+32.0)*maxf(1.0,maxf(absf(scale_axes.x),absf(scale_axes.y)))
+		return region.intersects(bounds.grow(margin),true)
+	return true
+
+static func capture_props(props:Array[Dictionary],region:Rect2,origin_m:Vector2)->Array[Dictionary]:
+	var captured:Array[Dictionary]=[]
+	for prop in props:
+		if prop_may_render_in(prop,region,origin_m):captured.append(prop)
+	return captured
+
 func configure(source:Node2D,batches:Array[Node2D],view:Rect2,zoom:float,display_scale:float,enabled:bool)->void:
 	if not enabled or not is_instance_valid(source) or not source.is_visible_in_tree() or DisplayServer.get_name()=="headless":
 		if is_instance_valid(original) or not entries.is_empty():invalidate()
@@ -100,6 +145,7 @@ func configure(source:Node2D,batches:Array[Node2D],view:Rect2,zoom:float,display
 	density=minf(float(raster.x)/region.size.x,float(raster.y)/region.size.y)
 	original=source;original_mask=source.visibility_layer
 	pending=true;builds+=1;_build_started=Time.get_ticks_usec()
+	capture_prop_count=0;source_prop_count=0
 	var token:=generation
 	for live in cameras:
 		var viewport:=SubViewport.new()
@@ -114,7 +160,9 @@ func configure(source:Node2D,batches:Array[Node2D],view:Rect2,zoom:float,display
 		tr.origin=-region.position*scale_factor
 		viewport.canvas_transform=tr
 		var copy:=Node2D.new();copy.set_script(Artwork)
-		copy.origin_m=live.origin_m;copy.prop_list=live.prop_list
+		copy.origin_m=live.origin_m
+		copy.prop_list=capture_props(live.prop_list,region,live.origin_m)
+		source_prop_count+=live.prop_list.size();capture_prop_count+=copy.prop_list.size()
 		copy.filter_default_draw_order=live.filter_default_draw_order
 		copy.ignore_editor_mask=live.ignore_editor_mask
 		copy.suppressed_preview_id=live.suppressed_preview_id
