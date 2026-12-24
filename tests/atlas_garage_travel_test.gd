@@ -125,7 +125,8 @@ func _run()->void:
 	# Conditions can become invalid while the atlas is open; the backend
 	# must not trust old hover state on release.
 	car.linear_velocity=Vector2(4,0)
-	await frames(10)
+	# Status polling runs every 160ms; headless frame counts are not elapsed time.
+	await create_timer(.25).timeout
 	check("moving_car_blocks_atlas_fast_travel",not travel_available_ui(hud))
 	if hud.garage_popup.visible:await click(center(hud.garage_travel_button))
 	check("rejected_moving_click_keeps_atlas_open_and_car_in_place",hud.large and car.global_transform==initial_pose)
@@ -134,7 +135,7 @@ func _run()->void:
 	var police:Node=main.police_pursuit
 	police.set_physics_process(false)
 	police.wanted_level=1
-	await frames(10)
+	await create_timer(.25).timeout
 	check("wanted_car_blocks_atlas_action",not travel_available_ui(hud) and car.global_transform==initial_pose and hud.large)
 	police.wanted_level=0
 	var race:Node=main.extra_races[0]
