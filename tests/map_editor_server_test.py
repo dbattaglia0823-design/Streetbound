@@ -31,6 +31,28 @@ class LocalMapEditorTests(unittest.TestCase):
         self.assertIsNone(server.allowed_file("/tools/authored_map_import.py"))
         self.assertIsNotNone(server.allowed_file("/game-assets/scenery/morrow-atlas-v1.png"))
 
+    def test_catalog_can_add_a_new_bundled_descriptor_without_exposing_other_files(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root=seeded_project(Path(tmp).resolve())
+            worlds=root/"worlds"
+            listing=json.loads((worlds/"map-catalog.json").read_bytes())
+            new=worlds/"future-map.json"
+            new.write_bytes((worlds/"testing-map.json").read_bytes())
+            hidden=worlds/"private-not-cataloged.json";hidden.write_text('{"private":true}')
+            with patch.object(server,"ROOT",root):
+                for route in listing["maps"]:
+                    self.assertEqual(server.allowed_file("/"+route.removeprefix("res://")),root/route.removeprefix("res://"))
+                self.assertIsNone(server.allowed_file("/worlds/future-map.json"))
+                self.assertIsNone(server.allowed_file("/worlds/private-not-cataloged.json"))
+                listing["maps"].append("res://worlds/future-map.json")
+                (worlds/"map-catalog.json").write_text(json.dumps(listing))
+                self.assertEqual(server.allowed_file("/worlds/future-map.json"),new)
+                self.assertIsNone(server.allowed_file("/worlds/../private-not-cataloged.json"))
+                self.assertIsNone(server.allowed_file("/worlds/private-not-cataloged.json"))
+                listing["format"]="invalid"
+                (worlds/"map-catalog.json").write_text(json.dumps(listing))
+                self.assertIsNone(server.allowed_file("/worlds/future-map.json"))
+
     def test_post_requires_valid_same_origin_token(self):
         host=server.ThreadingHTTPServer(("127.0.0.1",0),server.make_handler("test-token"))
         thread=threading.Thread(target=host.serve_forever,daemon=True)

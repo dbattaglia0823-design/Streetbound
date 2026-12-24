@@ -43,7 +43,21 @@ def allowed_file(route: str) -> Path | None:
     path = unquote(urlsplit(route).path)
     if path in {"/", "/index.html"}:
         return EDITOR / "index.html"
-    if path in {"/worlds/active-world.json","/worlds/map-catalog.json","/worlds/testing-map.json","/worlds/haven-reach.json"}:
+    # Bundled maps are an explicit catalog, not a hard-coded two-map list.
+    # A descriptor must be a simple filename under worlds/ AND be named by
+    # the checked-in read-only catalog; never expose arbitrary project JSON.
+    if path in {"/worlds/active-world.json","/worlds/map-catalog.json"}:
+        target=(ROOT/path.lstrip("/")).resolve()
+        return target if target.is_relative_to(ROOT/"worlds") and target.is_file() else None
+    if re.fullmatch(r"/worlds/[A-Za-z0-9_-]+\.json",path):
+        try:
+            listing=json.loads((ROOT/"worlds/map-catalog.json").read_bytes())
+            if (not isinstance(listing,dict) or listing.get("format")!="streetbound.map-catalog"
+                or listing.get("version")!=1 or not isinstance(listing.get("maps"),list)
+                or "res:/"+path not in listing["maps"]):
+                return None
+        except (OSError,ValueError):
+            return None
         target=(ROOT/path.lstrip("/")).resolve()
         return target if target.is_relative_to(ROOT/"worlds") and target.is_file() else None
     if re.fullmatch(r"/worlds/published/(?:world|source)-[0-9a-f]{20}\.world\.json",path):

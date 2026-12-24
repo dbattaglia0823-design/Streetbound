@@ -3,7 +3,7 @@
 Publication identity is a SHA-256 of the raw source/archive, not a parsed
 JSON value. Simulate core.autocrlf=true even on Linux without touching the
 working tree or any user map; compare freshly checked-out files to the
-exact index blobs, then validate both bundled maps.
+exact index blobs, then validate every bundled map.
 """
 import hashlib
 import json
@@ -69,7 +69,7 @@ def main():
             names.add(entry["name"])
         assert {"Testing Map", "Haven Reach"} <= names, names
         assert json.loads((checkout / "worlds/active-world.json").read_bytes())["name"] == "Testing Map"
-    print(f"MAP CHECKOUT BYTE IDENTITY: PASS ({len(paths)} files; both bundled maps; autocrlf=true)")
+    print(f"MAP CHECKOUT BYTE IDENTITY: PASS ({len(paths)} files; all bundled maps; autocrlf=true)")
 
 
 if __name__ == "__main__":
