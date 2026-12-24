@@ -226,6 +226,15 @@ static func crew_ids_valid(offer: Dictionary, ids: Array, roster: Dictionary, re
 		seen[id] = true
 	return true
 
+## One member's present-level contribution, before shared quote caps.
+## Use this same calculation in the quote and visible crew descriptions.
+static func crew_member_effects(id: String, xp: int) -> Dictionary:
+	if not CREW.has(id):return {}
+	var member:Dictionary=CREW[id]
+	var scale:=1.0+0.10*float(crew_level(xp)-1)
+	return {"speed":float(member.speed)*scale,"cash":float(member.cash)*scale,
+		"rep":roundi(float(member.rep)*scale),"time":float(member.time)*scale,"cut":float(member.cut)}
+
 static func crew_quote(offer: Dictionary, ids: Array, roster: Dictionary) -> Dictionary:
 	var rewards := configured_reward("robbery",offer)
 	var speed := 0.0
@@ -238,12 +247,12 @@ static func crew_quote(offer: Dictionary, ids: Array, roster: Dictionary) -> Dic
 		if not CREW.has(id) or not roster.has(id):
 			continue
 		var member: Dictionary = CREW[id]
-		var scale := 1.0+0.10*float(crew_level(int(roster[id]))-1)
-		speed += float(member.speed)*scale
-		extra_cash += float(member.cash)*scale
-		extra_rep += roundi(float(member.rep)*scale)
-		extra_time += float(member.time)*scale
-		share += float(member.cut)
+		var effects:=crew_member_effects(id,int(roster[id]))
+		speed += float(effects.speed)
+		extra_cash += float(effects.cash)
+		extra_rep += int(effects.rep)
+		extra_time += float(effects.time)
+		share += float(effects.cut)
 		names.append(str(member.name))
 	var gross := mini(MAX_PROFILE_CASH,roundi(float(rewards.cash)*(1.0+minf(extra_cash,0.35))))
 	var cut := roundi(float(gross)*minf(share,0.30))

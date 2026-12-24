@@ -8,8 +8,9 @@ const ViewData = preload("res://scripts/ui/contact_contract_view_data.gd")
 const RobberySession=preload("res://scripts/robbery/robbery_session.gd")
 const Rules = preload("res://scripts/world/driving_contract_rules.gd")
 const CrewPortraits = preload("res://scripts/ui/crew_portraits.gd")
+const CrewEffects = preload("res://scripts/ui/crew_effects_view.gd")
 const RacingStyle = preload("res://scripts/ui/racing_menu_style.gd")
-const DESIGN := Vector2(1120.0, 690.0)
+const DESIGN := Vector2(1120.0, 728.0)
 const INK := RacingStyle.TEXT
 const MUTED := RacingStyle.MUTED
 const PANEL_BG := RacingStyle.INK
@@ -55,6 +56,8 @@ var risk_selector: OptionButton
 var selected_risk := "standard"
 var crew_toggle: CheckButton
 var crew_portraits:Array[TextureRect]=[]
+var crew_effect_names:Array[Label]=[]
+var crew_effect_labels:Array[Label]=[]
 var use_hired_crew := false
 var _availability_second := -1
 
@@ -172,7 +175,7 @@ func _build_frame() -> void:
 	var scroll := ScrollContainer.new()
 	scroll.name = "ContractScroll"
 	scroll.position = Vector2(27, 300)
-	scroll.size = Vector2(375, 330)
+	scroll.size = Vector2(375, 368)
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	frame.add_child(scroll)
 	job_list = VBoxContainer.new()
@@ -182,7 +185,7 @@ func _build_frame() -> void:
 	scroll.add_child(job_list)
 	var details := Panel.new()
 	details.position = Vector2(420, 298)
-	details.size = Vector2(671, 333)
+	details.size = Vector2(671, 371)
 	details.add_theme_stylebox_override("panel", _panel_style(SECONDARY, BORDER, 1, 12))
 	frame.add_child(details)
 	job_title = _text(details, "", 23, INK, Vector2(20, 14), Vector2(350, 35))
@@ -214,37 +217,41 @@ func _build_frame() -> void:
 		pic.mouse_filter=Control.MOUSE_FILTER_PASS
 		pic.hide()
 		details.add_child(pic);crew_portraits.append(pic)
+		var title:=_text(details,"",13,HIGHLIGHT,Vector2(20+slot*210,94),Vector2(205,23))
+		title.name="CrewEffectName%d"%slot;title.hide();crew_effect_names.append(title)
+		var effect:=_text(details,"",12,INK,Vector2(20+slot*210,118),Vector2(205,23))
+		effect.name="CrewEffectDetail%d"%slot;effect.hide();crew_effect_labels.append(effect)
 	_line(details, Vector2(20, 91), 632, Color("#40555b"))
 	description_label = RichTextLabel.new()
 	description_label.name = "JobDescription"
 	description_label.position = Vector2(20, 102)
-	description_label.size = Vector2(625, 71)
+	description_label.size = Vector2(625, 109)
 	description_label.bbcode_enabled = false
 	description_label.scroll_active = true
 	description_label.add_theme_font_size_override("normal_font_size", 15)
 	description_label.add_theme_color_override("default_color", INK)
 	details.add_child(description_label)
 	payout_label = _text(details, "", 18, HIGHLIGHT,
-		Vector2(20, 177), Vector2(313, 32))
+		Vector2(20, 215), Vector2(313, 32))
 	xp_label = _text(details, "", 13, MUTED,
-		Vector2(336, 177), Vector2(312, 45), true)
+		Vector2(336, 215), Vector2(312, 45), true)
 	timing_label = _text(details, "", 13, INK,
-		Vector2(20, 215), Vector2(625, 26))
+		Vector2(20, 253), Vector2(625, 26))
 	requirements_label = _text(details, "", 13, MUTED,
-		Vector2(20, 246), Vector2(625, 25))
+		Vector2(20, 284), Vector2(625, 25))
 	status_label = _text(details, "", 13, HIGHLIGHT,
-		Vector2(20, 278), Vector2(625, 47), true)
+		Vector2(20, 316), Vector2(625, 47), true)
 	feedback_label = _text(frame, "", 13, Color("#ffba93"),
-		Vector2(424, 636), Vector2(666, 30), true)
-	accept_button = _button(frame, "ACCEPT CONTRACT", Vector2(28, 640),
+		Vector2(424, 674), Vector2(666, 30), true)
+	accept_button = _button(frame, "ACCEPT CONTRACT", Vector2(28, 678),
 		Vector2(374, 40), _accept_selected)
 	accept_button.name="AcceptContract"
 	accept_button.alignment=HORIZONTAL_ALIGNMENT_CENTER
-	dynamic_bonus_button=_button(frame,"JOIN BONUS EVENT",Vector2(215,640),Vector2(187,40),_accept_selected.bind(true))
+	dynamic_bonus_button=_button(frame,"JOIN BONUS EVENT",Vector2(215,678),Vector2(187,40),_accept_selected.bind(true))
 	dynamic_bonus_button.name="AcceptDynamicContract"
 	RacingStyle.button(dynamic_bonus_button,true,13)
 	dynamic_bonus_button.hide()
-	dynamic_notice_label=_text(frame,"",12,Color("#ffad54"),Vector2(424,633),Vector2(666,50),true)
+	dynamic_notice_label=_text(frame,"",12,Color("#ffad54"),Vector2(424,671),Vector2(666,50),true)
 	dynamic_notice_label.name="DynamicContractNotice"
 	dynamic_notice_label.mouse_filter=Control.MOUSE_FILTER_IGNORE
 	dynamic_notice_label.hide()
@@ -378,15 +385,31 @@ func _risk_changed(index: int) -> void:
 	selected_risk = Rules.ROBBERY_RISKS[index]
 	_select_job(selected_index)
 
-func _refresh_crew_portraits(assigned:Array,enabled:bool)->void:
+func _refresh_crew_portraits(assigned:Array,enabled:bool,offer:Dictionary={})->void:
+	var roster:Dictionary=economy.get("hired_crew") if is_instance_valid(economy) and economy.get("hired_crew") is Dictionary else {}
+	var has_crew:=false
 	for slot in crew_portraits.size():
 		var pic:=crew_portraits[slot]
 		var id:=str(assigned[slot]) if slot<assigned.size() else ""
+		var xp:=int(roster.get(id,0))
 		pic.texture=CrewPortraits.portrait(id)
 		pic.visible=pic.texture!=null
 		pic.modulate=Color.WHITE if enabled else Color(1,1,1,.48)
 		var member:Dictionary=Rules.CREW.get(id,{})
-		pic.tooltip_text="%s / %s%s"%[str(member.get("name","")),str(member.get("role",""))," (not selected)" if not enabled else ""] if pic.visible else ""
+		var title:=crew_effect_names[slot]
+		var detail:=crew_effect_labels[slot]
+		title.visible=pic.visible;detail.visible=pic.visible
+		title.text="%s · %s"%[str(member.get("name","")),CrewEffects.cut_text(id,xp)] if pic.visible else ""
+		detail.text=CrewEffects.effect_text(id,xp,offer) if pic.visible else ""
+		title.modulate=Color.WHITE if enabled else Color(1,1,1,.68)
+		detail.modulate=title.modulate
+		pic.tooltip_text="%s / %s%s
+%s"%[str(member.get("name","")),str(member.get("role",""))," (not selected)" if not enabled else "",CrewEffects.explanation(id,xp,offer)] if pic.visible else ""
+		has_crew=has_crew or pic.visible
+	# Show the assigned crew bonuses above the existing scrollable description.
+	# Empty/noncrew jobs keep the full original briefing space.
+	description_label.position.y=141 if has_crew else 102
+	description_label.size.y=70 if has_crew else 109
 
 func _select_job(index: int) -> void:
 	if index != selected_index:
@@ -432,7 +455,7 @@ func _select_job(index: int) -> void:
 		crew_toggle.visible = true
 		crew_toggle.disabled = assigned.is_empty()
 		crew_toggle.tooltip_text = "Use assigned crew: hire and assign specialists at a garage (G or Interact). Unfilled slots use the default crew."
-		_refresh_crew_portraits(assigned,use_hired_crew)
+		_refresh_crew_portraits(assigned,use_hired_crew,offer)
 		if use_hired_crew and not assigned.is_empty():
 			crew = assigned
 			quote = economy.call("quote_crew",offer,crew)
