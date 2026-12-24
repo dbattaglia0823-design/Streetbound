@@ -71,8 +71,8 @@ func _run() -> void:
 		quick._inspect_pending(0,true)
 		await capture("locker")
 		quick._close_locker()
-	quick._close_picker()
-	await capture("build")
+	quick._open_slot("engine")
+	await capture("current_fitted_inventory")
 	if "--parts" in OS.get_cmdline_user_args():
 		for slot in ["engine","nitrous","suspension","tires","transmission","turbo","chassis","bumpers","protection","cargo"]:
 			var icon:Texture2D=quick._part_icon(slot)

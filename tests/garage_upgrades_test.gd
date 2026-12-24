@@ -247,7 +247,7 @@ func run() -> void:
 	garage.close_menu()
 	quick.open_menu()
 	check("quick_upgrades_has_six_hot_swap_slots_outside_garage",
-		quick.overlay.visible and quick.slot_buttons.size()==6)
+		quick.overlay.visible and quick.inventory_categories.size()==Parts.all_slots().size() and quick.picker.is_visible_in_tree())
 	quick._open_slot("suspension")
 	check("quick_upgrades_lists_owned_parts_for_chosen_slot",
 		quick.picker_title.text.contains("OWNED PARTS"))

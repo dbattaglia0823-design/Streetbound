@@ -4,6 +4,7 @@ const Ownership = preload("res://scripts/vehicle/vehicle_ownership.gd")
 const Progress = preload("res://scripts/vehicle/race_progression.gd")
 const Catalog = preload("res://scripts/vehicle/player_vehicle_catalog.gd")
 const Parts = preload("res://scripts/vehicle/upgrade_parts.gd")
+const Stats=preload("res://scripts/vehicle/vehicle_performance_stats.gd")
 var failures: Array[String] = []
 
 func _initialize() -> void:
@@ -30,13 +31,8 @@ func _run() -> void:
 		quit(1)
 		return
 	car.set_physics_process(false)
-	check("six_quick_slots_not_eight",quick.slot_buttons.size() == 6)
-	check("six_slots_include_functional_turbo_and_nitrous",
-		quick.slot_buttons.has("engine") and quick.slot_buttons.has("turbo") and
-		quick.slot_buttons.has("transmission") and quick.slot_buttons.has("tires") and
-		quick.slot_buttons.has("suspension") and quick.slot_buttons.has("nitrous"))
-	check("in_game_car_preview_uses_current_vehicle_art",
-		quick.car_preview.texture != null)
+	check("all_regular_and_market_slots_use_one_inventory",quick.inventory_categories.size()==Parts.all_slots().size() and Parts.SLOTS.all(func(slot):return quick.inventory_categories.has(slot)))
+	check("obsolete_upgrade_screen_not_instantiated",quick.frame.get_child_count()==2 and quick.frame.find_child("QuickSlot_Engine",true,false)==null and quick.frame.find_child("EquippedCarPreview",true,false)==null and not quick.has_method("_controller_close_picker"))
 	check("world_visible_when_closed",
 		not quick.overlay.visible and quick.launch_button.visible)
 	var test_economy := Ownership.new(false)
@@ -69,6 +65,7 @@ func _run() -> void:
 	# Godot lays out newly inserted controls on the following idle frame.
 	await process_frame
 	await process_frame
+	check("current_stats_visible_in_inventory",quick.current_car_panel.is_visible_in_tree() and quick.current_performance.is_visible_in_tree())
 	check("picker_uses_three_column_inventory_grid",quick.picker_parts is GridContainer and quick.picker_parts.columns == 3)
 	check("inventory_uses_three_panel_full_screen",quick.picker.position==Vector2.ZERO and quick.inventory_categories.size()==Parts.all_slots().size() and quick.comparison_panel.position.x>quick.picker_parts.get_parent().position.x)
 	check("inventory_defaults_to_individual_owned_copies",not quick.show_catalog and quick.picker_parts.get_child_count()==4 and quick.picker_parts.has_node("Part_up_101") and quick.picker_parts.has_node("Part_up_106"))
@@ -148,6 +145,8 @@ func _run() -> void:
 	check("first_part_installs_from_overlay",
 		test_economy.equipped_uid(Ownership.STARTER_ID,"engine") == "up-101" and
 		car.config.engine_power_kw > before_power)
+	var live_physical:Label=quick.current_performance.find_child("PhysicalNumbers",true,false)
+	check("visible_current_specs_refresh_after_actual_install",live_physical.is_visible_in_tree() and live_physical.text==Stats.numbers(Stats.measure(car.config)).replace("\n","    •    "))
 	var first_power := car.config.engine_power_kw
 	quick._install_uid("up-102")
 	check("hot_swap_replaces_same_slot_not_stack",
@@ -214,6 +213,39 @@ func _run() -> void:
 		car.linear_velocity == previous_velocity and
 		car.transmission.gear == previous_gear and
 		car.transmission.rpm == previous_rpm)
+	# Presets/Inbox Back returns to the same inventory screen; no legacy view.
+	quick._open_locker()
+	check("presets_inbox_visible",quick.locker.visible)
+	var back:=InputEventJoypadButton.new()
+	back.button_index=JOY_BUTTON_B;back.pressed=true
+	root.push_input(back)
+	back.pressed=false;root.push_input(back)
+	await process_frame
+	check("controller_back_from_presets_keeps_inventory",quick.overlay.visible and quick.picker.is_visible_in_tree() and not quick.locker.visible)
+	back.pressed=true;root.push_input(back)
+	back.pressed=false;root.push_input(back)
+	await process_frame
+	check("controller_back_closes_inventory_not_legacy",not quick.overlay.visible and not paused)
+	quick.open_menu()
+	var upgrade_key:=InputEventAction.new()
+	upgrade_key.action="upgrades";upgrade_key.pressed=true
+	root.push_input(upgrade_key)
+	upgrade_key.pressed=false;root.push_input(upgrade_key)
+	await process_frame
+	check("upgrade_toggle_closes_inventory_not_legacy",not quick.overlay.visible and not paused)
+	quick.open_menu()
+	quick._open_locker()
+	var esc:=InputEventKey.new()
+	esc.keycode=KEY_ESCAPE;esc.physical_keycode=KEY_ESCAPE;esc.pressed=true
+	root.push_input(esc)
+	esc.pressed=false;root.push_input(esc)
+	await process_frame
+	check("keyboard_escape_from_presets_returns_inventory",quick.overlay.visible and not quick.locker.visible)
+	esc.pressed=true;root.push_input(esc)
+	esc.pressed=false;root.push_input(esc)
+	await process_frame
+	check("keyboard_escape_from_inventory_closes",not quick.overlay.visible and not paused)
+	quick.open_menu()
 	quick.close_menu()
 	check("close_resumes_existing_game",
 		not paused and not quick.overlay.visible and quick.launch_button.visible)

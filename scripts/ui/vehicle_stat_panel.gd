@@ -13,10 +13,12 @@ var _value_labels:Dictionary={}
 var _bars:Dictionary={}
 var _compact:=true
 var _show_numbers:=true
+var _horizontal_strip:=false
 
-func configure(compact:bool=true,show_numbers:bool=true)->void:
+func configure(compact:bool=true,show_numbers:bool=true,horizontal_strip:bool=false)->void:
 	_compact=compact
 	_show_numbers=show_numbers
+	_horizontal_strip=horizontal_strip
 	name="VehiclePerformanceStats"
 	mouse_filter=Control.MOUSE_FILTER_IGNORE
 	size_flags_horizontal=Control.SIZE_EXPAND_FILL
@@ -29,7 +31,7 @@ func configure(compact:bool=true,show_numbers:bool=true)->void:
 	add_child(_mode)
 	var grid:=GridContainer.new()
 	grid.name="Ratings"
-	grid.columns=2 if compact else 1
+	grid.columns=6 if horizontal_strip else 2 if compact else 1
 	grid.add_theme_constant_override("h_separation",9)
 	grid.add_theme_constant_override("v_separation",3 if compact else 5)
 	grid.size_flags_horizontal=Control.SIZE_EXPAND_FILL
@@ -111,7 +113,7 @@ func show_stats(data:Dictionary,basis:String="STOCK",imperial:bool=false)->void:
 		var score:=float(data.ratings[key])
 		(_value_labels[key] as Label).text="%.1f"%score
 		(_bars[key] as ProgressBar).value=score
-	_physical.text=Stats.numbers(data,imperial)
+	_physical.text=Stats.numbers(data,imperial).replace("\n","    •    ") if _horizontal_strip else Stats.numbers(data,imperial)
 	show()
 
 func clear_stats()->void:

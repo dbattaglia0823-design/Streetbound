@@ -16,10 +16,6 @@ const SLOT_NAMES := {
 	"engine":"ENGINE", "turbo":"INDUCTION", "transmission":"TRANSMISSION",
 	"tires":"TIRES", "suspension":"SUSPENSION", "nitrous":"NITROUS"
 }
-const SLOT_ICONS := {
-	"engine":"⚙", "turbo":"◉", "transmission":"⇄",
-	"tires":"◎", "suspension":"↕", "nitrous":"✦"
-}
 const INK := RacingStyle.TEXT
 const SUBTLE := RacingStyle.MUTED
 const ORANGE := Color("#ff293e")
@@ -30,13 +26,10 @@ var vehicle: VehicleController2D
 var launch_button: Button
 var overlay: Control
 var frame: Panel
-var car_preview: TextureRect
 var current_performance
-var car_name: Label
-var header_car_name: Label
-var feedback: Label
-var slot_buttons: Dictionary = {}
-var slot_bars: Dictionary = {}
+var current_car_panel:Panel
+var _last_build_key:=""
+var _last_config_instance:=0
 var picker: Panel
 var inventory_view:OptionButton
 var favorite_button:Button
@@ -47,7 +40,6 @@ var pending_sale:Array=[]
 var picker_title: Label
 var picker_status: Label
 var picker_parts: GridContainer
-var slot_captions: Dictionary = {}
 var _icon_cache: Dictionary = {}
 const TILE_SIZE := 210.0
 const TILE_HEIGHT := 150.0
@@ -138,7 +130,6 @@ func _ready() -> void:
 	_build_layout()
 	overlay.visible = false
 	get_node("/root/MenuNavigation").register_scope(overlay,18,close_menu)
-	get_node("/root/MenuNavigation").register_scope(picker,19,_controller_close_picker)
 	get_viewport().size_changed.connect(_resize)
 	_resize()
 	if is_instance_valid(economy):
@@ -366,126 +357,12 @@ func _part_tile(button: Button, template: Dictionary, state: String, _detail: St
 	_fit_tile_text(button)
 	_fit_tile_text.call_deferred(button)
 
-func _accent_line(parent: Control, points: PackedVector2Array, color: Color, width: float = 1.0) -> void:
-	var line := Line2D.new()
-	line.points = points
-	line.default_color = color
-	line.width = width
-	line.antialiased = true
-	parent.add_child(line)
-
-
 func _build_layout() -> void:
-	_accent_line(frame,PackedVector2Array([Vector2(0,55),Vector2(0,18),Vector2(18,0),Vector2(240,0)]),ORANGE,2.0)
-	_accent_line(frame,PackedVector2Array([Vector2(940,660),Vector2(1162,660),Vector2(1180,642),Vector2(1180,605)]),ORANGE,2.0)
-	_label(frame,"///",35,ORANGE,Vector2(38,19),Vector2(68,40))
-	_label(frame,"UPGRADES",31,INK,Vector2(105,16),Vector2(310,42))
-	_label(frame,"VEHICLE MODIFICATION SYSTEM",11,SUBTLE,Vector2(107,54),Vector2(340,20))
-	header_car_name = _center_label(frame,"CURRENT VEHICLE",16,INK,Vector2(465,23),Vector2(420,38))
-	_make_button(frame,"CLOSE  ✕",Vector2(1014,23),Vector2(128,38),close_menu)
-	_label(frame,"BLACK MARKET",11,ORANGE,Vector2(39,77),Vector2(200,18))
-	for i in Parts.BLACK_MARKET_SLOTS.size():
-		var slot: String = Parts.BLACK_MARKET_SLOTS[i]
-		var market_button := _make_button(frame,slot.to_upper(),Vector2(39+i*279,98),Vector2(266,38),_open_slot.bind(slot))
-		market_button.name = "BlackMarket_"+slot
-		market_button.add_theme_font_size_override("font_size",14)
-		market_button.icon = _part_icon(slot)
-		market_button.add_theme_constant_override("icon_max_width",24)
-	_accent_line(frame,PackedVector2Array([Vector2(35,146),Vector2(1145,146)]),Color("#333b43"))
-	for side in 2:
-		var arc := PackedVector2Array()
-		var center := Vector2(590,350)
-		for step in 33:
-			var angle := deg_to_rad(145.0+70.0*float(step)/32.0) if side == 0 else deg_to_rad(-35.0+70.0*float(step)/32.0)
-			arc.append(center+Vector2(cos(angle)*139.0,sin(angle)*164.0))
-		_accent_line(frame,arc,Color("#d91c32"),2.0)
-	for index in 3:
-		var row_y := 166.0 + float(index)*133.0
-		for side in 2:
-			var from_x := 380.0 if side == 0 else 800.0
-			var to_x := 490.0 if side == 0 else 690.0
-			var offset := 0.0 if index == 1 else (13.0 if index == 0 else -13.0)
-			var link := Line2D.new()
-			link.name = "PartConnector_%d_%d" % [side,index]
-			link.points = PackedVector2Array([Vector2(from_x,row_y+53),Vector2(430 if side==0 else 750,row_y+53),Vector2(450 if side==0 else 730,row_y+53+offset),Vector2(to_x,row_y+53+offset)])
-			link.default_color = Color("#b5bec7")
-			link.width = 1.5
-			link.antialiased = true
-			frame.add_child(link)
-			var dot := Panel.new()
-			dot.position = Vector2(to_x-4,row_y+49+offset)
-			dot.size = Vector2(8,8)
-			var dot_style := _panel_style(ORANGE,Color.WHITE,1,8)
-			dot_style.shadow_color = Color(1,0.05,0.12,0.65)
-			dot_style.shadow_size = 5
-			dot.add_theme_stylebox_override("panel",dot_style)
-			dot.mouse_filter = Control.MOUSE_FILTER_IGNORE
-			frame.add_child(dot)
-	car_preview = TextureRect.new()
-	car_preview.name = "EquippedCarPreview"
-	car_preview.position = Vector2(493,151)
-	car_preview.size = Vector2(194,214)
-	car_preview.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	car_preview.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-	car_preview.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	frame.add_child(car_preview)
-	current_performance=StatPanel.new()
-	current_performance.configure(true,true)
-	frame.add_child(current_performance)
-	current_performance.position=Vector2(487,372)
-	current_performance.size=Vector2(206,145)
-	for i in QUICK_SLOTS.size():
-		var slot := str(QUICK_SLOTS[i])
-		var side := 0 if i < 3 else 1
-		var row := i if side == 0 else i-3
-		var x := 38.0 if side == 0 else 800.0
-		var y := 166.0+float(row)*133.0
-		var slot_button := _make_button(frame,"",Vector2(x,y),Vector2(342,108),_open_slot.bind(slot))
-		slot_button.name = "QuickSlot_"+slot.capitalize()
-		slot_button.alignment = HORIZONTAL_ALIGNMENT_LEFT
-		slot_button.add_theme_font_size_override("font_size",16)
-		slot_button.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
-		slot_buttons[slot] = slot_button
-		_tile_icon(slot_button,slot,Vector2(11,8),92)
-		_label(slot_button,str(SLOT_NAMES[slot]),19,INK,Vector2(116,16),Vector2(202,30))
-		var badge_panel := Panel.new()
-		badge_panel.position = Vector2(113,49)
-		badge_panel.size = Vector2(195,43)
-		badge_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		badge_panel.add_theme_stylebox_override("panel",_panel_style(Color("#25282d"),Color("#424850"),1,3))
-		slot_button.add_child(badge_panel)
-		var caption := _center_label(slot_button,"STOCK",12,SUBTLE,Vector2(118,50),Vector2(185,40))
-		caption.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		caption.clip_text = false
-		caption.text_overrun_behavior = TextServer.OVERRUN_NO_TRIMMING
-		slot_captions[slot] = caption
-		_center_label(slot_button,"›",26,INK,Vector2(311,25),Vector2(25,42))
-		_label(slot_button,"///",16,ORANGE,Vector2(303,87),Vector2(37,18))
-		var bar := ColorRect.new()
-		bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		bar.position = Vector2(116,99)
-		bar.size = Vector2(0,3)
-		bar.color = ORANGE
-		slot_button.add_child(bar)
-		slot_bars[slot] = bar
-	# Explicit horizontal links cross the car, not the Black Market header.
-	for row in 3:
-		var left: Button = slot_buttons[QUICK_SLOTS[row]]
-		var right: Button = slot_buttons[QUICK_SLOTS[row+3]]
-		left.focus_neighbor_right = left.get_path_to(right)
-		right.focus_neighbor_left = right.get_path_to(left)
-		if row > 0:
-			left.focus_neighbor_top = left.get_path_to(slot_buttons[QUICK_SLOTS[row-1]])
-			right.focus_neighbor_top = right.get_path_to(slot_buttons[QUICK_SLOTS[row+2]])
-		if row < 2:
-			left.focus_neighbor_bottom = left.get_path_to(slot_buttons[QUICK_SLOTS[row+1]])
-			right.focus_neighbor_bottom = right.get_path_to(slot_buttons[QUICK_SLOTS[row+4]])
-	car_name = _center_label(frame,"CURRENT VEHICLE",16,INK,Vector2(415,552),Vector2(350,32))
-	_accent_line(frame,PackedVector2Array([Vector2(35,594),Vector2(1145,594)]),UPGRADE_EDGE)
-	feedback = _label(frame,"SELECT A SLOT TO SWAP INSTALLED PARTS",12,SUBTLE,Vector2(48,605),Vector2(860,43))
-	_make_button(frame,"ESC / U  CLOSE",Vector2(955,607),Vector2(186,37),close_menu)
+	# The inventory is the single upgrade screen. There is deliberately
+	# no underlying old six-panel/Build screen or controller route to it.
 	_build_picker()
-	locker_link=_make_button(picker,"BUILDS",Vector2(880,9),Vector2(164,34),_open_locker)
+	locker_link=_make_button(picker,"PRESETS / INBOX",Vector2(880,9),Vector2(164,34),_open_locker)
+	locker_link.name="PresetsInbox"
 	locker_link.add_theme_font_size_override("font_size",14)
 	inventory_summary.position.x=550
 	inventory_summary.size.x=320
@@ -537,16 +414,15 @@ func _build_picker() -> void:
 	picker.add_child(inventory_locked)
 	inventory_view=OptionButton.new()
 	inventory_view.position=Vector2(802,53)
-	inventory_view.size=Vector2(126,32)
+	inventory_view.size=Vector2(154,32)
 	inventory_view.fit_to_longest_item=false
 	for choice in ["ALL PARTS","CAN EQUIP","FAVORITES","SELLABLE","RECENT","EQUIPPED"]:
 		inventory_view.add_item(choice)
 	inventory_view.item_selected.connect(_filter_rarity)
 	inventory_view.add_theme_font_size_override("font_size",12)
 	picker.add_child(inventory_view)
-	catalog_toggle = _make_button(picker,"CATALOG",Vector2(936,53),Vector2(118,32),_toggle_catalog)
+	catalog_toggle = _make_button(picker,"CATALOG",Vector2(964,53),Vector2(202,32),_toggle_catalog)
 	catalog_toggle.add_theme_font_size_override("font_size",12)
-	_make_button(picker,"BUILD",Vector2(1060,53),Vector2(106,32),_controller_close_picker)
 	_label(picker,"PARTS",13,SUBTLE,Vector2(12,55),Vector2(135,30))
 	for i in QUICK_SLOTS.size():
 		var slot := str(QUICK_SLOTS[i])
@@ -562,11 +438,24 @@ func _build_picker() -> void:
 		var category := _make_button(picker,slot.to_upper(),Vector2(10,506+i*28),Vector2(136,26),_open_slot.bind(slot))
 		category.add_theme_font_size_override("font_size",11)
 		inventory_categories[slot]=category
-	picker_status = _label(picker,"",13,SUBTLE,Vector2(154,86),Vector2(674,29))
+		current_car_panel=Panel.new()
+	current_car_panel.name="CurrentFittedCar"
+	current_car_panel.position=Vector2(154,91)
+	current_car_panel.size=Vector2(674,96)
+	current_car_panel.mouse_filter=Control.MOUSE_FILTER_IGNORE
+	current_car_panel.add_theme_stylebox_override("panel",_panel_style(Color("#151e28"),Color("#436275"),1,5))
+	picker.add_child(current_car_panel)
+	current_performance=StatPanel.new()
+	current_performance.configure(true,true,true)
+	current_performance.position=Vector2(10,5)
+	current_performance.size=Vector2(654,86)
+	current_car_panel.add_child(current_performance)
+	current_performance.set_readable_scale(1.14)
+	picker_status = _label(picker,"",13,SUBTLE,Vector2(154,190),Vector2(674,27))
 	var scroll := ScrollContainer.new()
 	scroll.name = "OwnedPartScroll"
-	scroll.position=Vector2(154,118)
-	scroll.size=Vector2(674,456)
+	scroll.position=Vector2(154,220)
+	scroll.size=Vector2(674,354)
 	scroll.horizontal_scroll_mode=ScrollContainer.SCROLL_MODE_DISABLED
 	picker.add_child(scroll)
 	picker_parts=GridContainer.new()
@@ -599,7 +488,7 @@ func _build_picker() -> void:
 	inventory_equip.disabled=true
 	part_lock.disabled=true
 	duplicate_sell.disabled=true
-	picker.visible=false
+	picker.visible=true
 
 
 func _build_comparison_panel() -> void:
@@ -716,8 +605,7 @@ func _show_comparison(template: Dictionary) -> void:
 	if not is_instance_valid(comparison_panel) or not is_instance_valid(economy):
 		return
 	var car_id := str(economy.active_id)
-	var current := Catalog.make_configuration(Catalog.find_by_id(car_id))
-	economy.apply_car_upgrades(current,car_id)
+	var current := _current_config()
 	var compatible:=Parts.compatible_with_vehicle(template,Catalog.find_by_id(car_id))
 	var candidate := _candidate_config(template) if compatible else current
 	comparison_template_id=str(template.get("id",""))
@@ -898,7 +786,7 @@ func open_menu() -> void:
 	overlay.visible = true
 	launch_button.visible = false
 	last_result = ""
-	_close_picker()
+	locker.hide()
 	show_catalog=false
 	_open_slot("engine")
 	_resize()
@@ -907,7 +795,6 @@ func open_menu() -> void:
 func close_menu() -> void:
 	if not overlay.visible:
 		return
-	_close_picker()
 	locker.hide()
 	overlay.visible = false
 	get_viewport().gui_release_focus()
@@ -921,6 +808,21 @@ func close_menu() -> void:
 	if is_instance_valid(pause_menu):pause_menu.call("return_from_garage_submenu")
 
 
+func _input(event:InputEvent)->void:
+	# Focused editors (e.g. preset name/search) can consume Escape before
+	# _unhandled_input; route keyboard Back consistently at the modal level.
+	# Native option/confirmation popups keep their own Escape behavior.
+	if not is_instance_valid(overlay) or not overlay.visible or not event is InputEventKey:return
+	var key:=event as InputEventKey
+	if not key.pressed or key.echo or (key.keycode!=KEY_ESCAPE and key.physical_keycode!=KEY_ESCAPE):return
+	if is_instance_valid(confirmation) and confirmation.visible:return
+	for choice in [inventory_sort,rarity_filter,inventory_view,build_list]:
+		if is_instance_valid(choice) and choice.get_popup().visible:return
+	get_viewport().set_input_as_handled()
+	if locker.visible:_close_locker()
+	else:close_menu()
+
+
 func _unhandled_input(event: InputEvent) -> void:
 	var close := event.is_action_pressed("pause") or (
 		event is InputEventKey and (event as InputEventKey).pressed and
@@ -928,7 +830,8 @@ func _unhandled_input(event: InputEvent) -> void:
 		(event as InputEventKey).physical_keycode == KEY_ESCAPE))
 	var toggle := event.is_action_pressed("upgrades")
 	if overlay.visible and (close or toggle):
-		close_menu()
+		if locker.visible and close and not toggle:_close_locker()
+		else:close_menu()
 		get_viewport().set_input_as_handled()
 	elif toggle and not get_tree().paused:
 		open_menu()
@@ -940,9 +843,10 @@ func _process(_dt: float) -> void:
 	# garage, pause/settings, dealership or other modal menus.
 	if not overlay.visible and is_instance_valid(launch_button):
 		launch_button.visible = not get_tree().paused and is_instance_valid(economy)
-	if overlay.visible and is_instance_valid(economy) and \
-			last_car_id != str(economy.active_id):
-		refresh()
+	if overlay.visible and is_instance_valid(economy) and is_instance_valid(vehicle) and vehicle.config!=null:
+		# Host-approved updates may arrive after the local wallet signal.
+		if last_car_id!=str(economy.active_id) or _last_config_instance!=vehicle.config.get_instance_id() or _last_build_key!=str(vehicle.get_meta("workshop_build","")):
+			refresh()
 
 
 func _part_in_slot(slot: String) -> Dictionary:
@@ -952,67 +856,27 @@ func _part_in_slot(slot: String) -> Dictionary:
 	return Parts.resolve_item(economy.get_upgrade_item(uid))
 
 
-func _load_car_preview() -> void:
-	if not is_instance_valid(vehicle):
-		return
-	var sprite := vehicle.get_node_or_null("Art/Sprite") as Sprite2D
-	if not is_instance_valid(sprite) or sprite.texture == null:
-		return
-	var pixels := sprite.texture.get_image()
-	if pixels == null or pixels.is_empty():
-		return
-	var bounds: Rect2i = Catalog.alpha_bounds(pixels)
-	if bounds.size.x <= 0 or bounds.size.y <= 0:
-		return
-	var cropped := pixels.get_region(bounds)
-	if absf(wrapf(sprite.rotation,-PI,PI))>PI*0.5:
-		cropped.rotate_180()
-	var ratio := minf(225.0/float(cropped.get_width()),
-		403.0/float(cropped.get_height()))
-	cropped.resize(maxi(1,roundi(float(cropped.get_width())*ratio)),
-		maxi(1,roundi(float(cropped.get_height())*ratio)),
-		Image.INTERPOLATE_LANCZOS)
-	car_preview.texture = ImageTexture.create_from_image(cropped)
-
-
-func refresh() -> void:
-	if not is_instance_valid(economy) or slot_buttons.is_empty():
-		return
-	var entry := Catalog.find_by_id(str(economy.active_id))
-	if entry.is_empty():
-		return
-	if last_car_id != str(economy.active_id):
-		last_car_id = str(economy.active_id)
-		_load_car_preview()
-	car_preview.material=preload("res://scripts/visual/motor_finish.gd").finish(economy.paint_index(economy.active_id),true)
-	car_name.text = "%s   /   CAR LV %d" % [
-		str(entry.get("display_name","CAR")).to_upper(),economy.active_car_level()]
-	header_car_name.text = car_name.text
+func _current_config() -> VehicleConfig:
+	# Fitted live configuration is authoritative for the HUD, including
+	# a remotely accepted build. No cargo/temporary boosts enter ratings.
+	if is_instance_valid(vehicle) and vehicle.config!=null:return vehicle.config
+	var entry:=Catalog.find_by_id(str(economy.active_id))
 	var fitted:=Catalog.make_configuration(entry)
 	economy.apply_car_upgrades(fitted,str(entry.id))
-	current_performance.show_stats(PerformanceStats.measure(fitted),"FITTED")
-	for market_slot in Parts.BLACK_MARKET_SLOTS:
-		var market_button := frame.get_node_or_null("BlackMarket_"+str(market_slot)) as Button
-		if is_instance_valid(market_button):
-			_style_button(market_button,selected_slot==market_slot and picker.visible)
-	for slot in QUICK_SLOTS:
-		var part := _part_in_slot(slot)
-		var caption := "STOCK" if part.is_empty() else str(part.get("name","UPGRADE"))
-		var title := str(SLOT_NAMES[slot])
-		var button: Button = slot_buttons[slot]
-		var caption_label: Label = slot_captions[slot]
-		caption_label.text = caption
-		button.tooltip_text = "%s — %s\nClick to browse and swap owned parts." % [
-			title,caption]
-		_style_button(button,slot==selected_slot and overlay.visible)
-		var bar: ColorRect = slot_bars[slot]
-		bar.size.x = 0.0 if part.is_empty() else \
-			25.0+float(Parts.RARITIES.find(str(part.rarity)))*23.0
-		bar.color = Parts.rarity_color(str(part.get("rarity","Common")))
-	feedback.text = last_result if not last_result.is_empty() else \
-		"SELECT A SLOT  ·  EQUIP OWNED PARTS WITHOUT RETURNING TO THE GARAGE"
-	if picker.visible:
-		_refresh_picker()
+	return fitted
+
+func refresh() -> void:
+	if not is_instance_valid(economy) or not is_instance_valid(picker) or not overlay.visible:
+		return
+	var entry := Catalog.find_by_id(str(economy.active_id))
+	if entry.is_empty():return
+	var fitted:=_current_config()
+	last_car_id=str(economy.active_id)
+	_last_config_instance=fitted.get_instance_id()
+	_last_build_key=str(vehicle.get_meta("workshop_build","")) if is_instance_valid(vehicle) else ""
+	var name_text:=str(entry.get("display_name","CAR")).to_upper()
+	current_performance.show_stats(PerformanceStats.measure(fitted),"FITTED · "+name_text)
+	_refresh_picker()
 
 
 func _open_slot(slot: String) -> void:
@@ -1027,17 +891,8 @@ func _open_slot(slot: String) -> void:
 	rarity_filter.select(0)
 	picker.visible = true
 	refresh()
-
-
-func _controller_close_picker() -> void:
-	_close_picker()
-	var selected: Button=slot_buttons.get(selected_slot) as Button
-	if not is_instance_valid(selected):selected=frame.get_node_or_null("BlackMarket_"+selected_slot) as Button
+	var selected:=inventory_categories.get(selected_slot) as Button
 	if is_instance_valid(selected):selected.grab_focus()
-
-func _close_picker() -> void:
-	if is_instance_valid(picker):
-		picker.visible = false
 
 
 func _filter_rarity(_index: int) -> void:
@@ -1079,7 +934,7 @@ func _refresh_picker() -> void:
 	var market := selected_slot in Parts.BLACK_MARKET_SLOTS
 	var previous_uid := comparison_item_uid
 	picker_title.text = "STREETBOUND / "+("BLACK MARKET" if market else "INVENTORY")
-	locker_link.text="BUILDS  /  INBOX %d"%economy.inbox.count
+	locker_link.text="PRESETS / INBOX %d"%economy.inbox.count
 	inventory_summary.text="%d of 2500 parts"%economy.upgrade_inventory.size()
 	if not economy.reserve.is_empty():inventory_summary.text="FULL · %d / 256 held · sell parts"%economy.reserve.size()
 	catalog_toggle.visible=not market
@@ -1303,13 +1158,13 @@ func _change_equipment(uid: String,remove: bool,build:String="") -> void:
 
 func _build_locker()->void:
 	locker=Panel.new()
-	locker.name="BuildsAndInbox"
+	locker.name="PresetsAndInbox"
 	locker.size=DESIGN
 	locker.add_theme_stylebox_override("panel",_panel_style(Color("#0b0e15"),INVENTORY_ACCENT,1,6))
 	frame.add_child(locker)
 	locker.hide()
 	get_node("/root/MenuNavigation").register_scope(locker,20,_close_locker)
-	_label(locker,"EQUIPMENT  /  UNCLAIMED",24,INK,Vector2(30,22),Vector2(570,42))
+	_label(locker,"PRESETS  /  REWARD INBOX",24,INK,Vector2(30,22),Vector2(570,42))
 	_make_button(locker,"BACK",Vector2(1010,22),Vector2(140,38),_close_locker)
 	locker_items=ItemList.new()
 	locker_items.select_mode=ItemList.SELECT_MULTI

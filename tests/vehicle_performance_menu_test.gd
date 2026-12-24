@@ -125,7 +125,12 @@ func _run()->void:
 	game.pause_menu.resume_game()
 	game.quick_upgrades.open_menu()
 	await settle(12)
-	check("fitted_stats_available_in_upgrade_lab",game.quick_upgrades.overlay.visible and panel_matches(game.quick_upgrades.current_performance,tuned,"FITTED"))
+	check("fitted_stats_available_in_upgrade_lab",game.quick_upgrades.overlay.visible and game.quick_upgrades.current_performance.is_visible_in_tree() and panel_matches(game.quick_upgrades.current_performance,tuned,"FITTED"))
+	check("current_stats_are_not_hidden_under_picker",game.quick_upgrades.current_car_panel.get_global_rect().end.y<game.quick_upgrades.picker_parts.get_parent().get_global_rect().position.y and game.quick_upgrades.current_car_panel.get_global_rect().end.x<=game.quick_upgrades.comparison_panel.get_global_rect().position.x)
+	var physical:Label=game.quick_upgrades.current_performance.find_child("PhysicalNumbers",true,false)
+	check("current_fitted_real_spec_metrics",physical.is_visible_in_tree() and physical.text==Stats.numbers(tuned).replace("\n","    •    "))
+	check("fitted_strip_fits_panel_no_scroll",game.quick_upgrades.current_performance.get_global_rect().end.y<=game.quick_upgrades.current_car_panel.get_global_rect().end.y+1.0,[game.quick_upgrades.current_performance.get_global_rect(),game.quick_upgrades.current_car_panel.get_global_rect()])
+	await capture("07a_current_fitted_inventory")
 	var preview_button:Button=game.quick_upgrades.picker_parts.get_node_or_null("Part_up_qa_preview")
 	check("alternate_real_owned_part_has_preview",preview_button!=null)
 	if preview_button!=null:preview_button.pressed.emit()
@@ -233,5 +238,32 @@ func _run()->void:
 	game.quick_upgrades.picker_remove.pressed.emit()
 	await settle()
 	check("existing_unequip_refreshes_live_fitted_physics",economy.equipped_uid(economy.active_id,"engine").is_empty() and car.config.engine_power_kw<prior_power and not economy.get_upgrade_item("up-qa-compare").is_empty())
+	check("actual_visible_fitted_stats_refresh_after_unequip",panel_matches(game.quick_upgrades.current_performance,Stats.measure(car.config),"FITTED") and physical.text==Stats.numbers(Stats.measure(car.config)).replace("\n","    •    "))
+	await capture("15_current_fitted_inventory_after_unequip")
+	# Actual live resource metadata used by the online verified build apply
+	# path triggers a strip refresh even without changing selected car ID.
+	var saved_power:float=car.config.engine_power_kw
+	car.config.engine_power_kw+=10.0
+	car.set_meta("workshop_build","qa-host-confirmed-build")
+	await settle()
+	check("host_applied_config_key_refreshes_current_stats",panel_matches(game.quick_upgrades.current_performance,Stats.measure(car.config),"FITTED") and physical.text==Stats.numbers(Stats.measure(car.config)).replace("\n","    •    "))
+	car.config.engine_power_kw=saved_power
+	car.remove_meta("workshop_build")
 	game.quick_upgrades.close_menu()
+	# Open through the normal garage service and return via real controller B.
+	car.global_position=Vector2(garage_marker.x,garage_marker.y)*20
+	car.linear_velocity=Vector2.ZERO
+	game.pause_menu.open_garage()
+	await settle()
+	check("actual_garage_can_open_upgrade_submenu",game.pause_menu.menu_state=="garage")
+	game.pause_menu.open_garage_upgrades()
+	await settle()
+	check("garage_route_shows_only_current_inventory",game.quick_upgrades.overlay.visible and game.quick_upgrades.picker.is_visible_in_tree())
+	var back:=InputEventJoypadButton.new()
+	back.button_index=JOY_BUTTON_B;back.pressed=true
+	root.push_input(back)
+	back.pressed=false;root.push_input(back)
+	await settle(12)
+	check("controller_back_returns_to_originating_garage",not game.quick_upgrades.overlay.visible and game.pause_menu.menu_state=="garage" and paused)
+	game.pause_menu.resume_game()
 	quit(1 if failures else 0)
