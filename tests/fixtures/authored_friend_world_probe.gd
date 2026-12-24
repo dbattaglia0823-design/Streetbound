@@ -35,12 +35,14 @@ func _run() -> void:
 	var role: String = str(args[0])
 	var case: Dictionary=scenario()
 	var invite: String=str(case.invite)
+	var witness_path:=invite+".guest-result"
 	var race_id: String=str(case.id)
 	var expected_kind: String=str(case.kind)
 	var session: Node = root.get_node_or_null("OnlineSession")
 	check("map_builder_world_published_in_game",
 		bool(Publication.current().get("published",false)))
 	if role == "host":
+		if FileAccess.file_exists(witness_path):DirAccess.remove_absolute(ProjectSettings.globalize_path(witness_path))
 		check("host_can_open_published_world_private_lobby",
 			session.host_session("Published Host",int(case.port)))
 		var file := FileAccess.open(invite, FileAccess.WRITE)
@@ -134,7 +136,10 @@ func _run() -> void:
 						complete and race.results.is_empty() and
 						str(race.entries[id].get("status",""))=="dnf")
 					check("host_DNF_card_no_unearned_rewards",hud.panel.visible and hud.current.get("phase")=="final" and hud.current.get("outcome")=="DNF" and not hud.current.get("settled",true) and hud.current.get("cash",-1)==0 and hud.current.get("player_xp",-1)==0 and hud.current.get("car_xp",-1)==0 and hud.current.get("part",{})=={} and hud.loot_name.text=="NO PART EARNED" and wallet.balance==balance)
-			await create_timer(2.0).timeout
+			# Keep the real transport alive until the guest has observed the
+			# authoritative finish. A fixed two-second teardown can race a
+			# loaded client and discard queued reliable state packets.
+			check("guest_observed_real_result_before_host_leaves",await _poll(func()->bool:return FileAccess.file_exists(witness_path)))
 	else:
 		var local: VehicleController2D = game.get("vehicle")
 		Grid.teleport(local,Grid.pose(start + heading*3.0,heading))
@@ -143,23 +148,54 @@ func _run() -> void:
 			return race.state=="lobby" and race.event_id==race_id)
 		check("guest_receives_published_event_id",offered)
 		if offered:
+			var race_number:int=race.race_id
+			var own_id:=int(session.own_id())
+			var observed:Dictionary={}
+			var phases:Array[String]=[]
+			var stall:bool="--stall-client-countdown" in args
+			# Observe the actual applied reliable snapshots before READY.
+			# A slow frame can apply countdown and green in one deferred
+			# batch; checking only the current state after a timer yield
+			# loses real grid/input transitions.
+			race.authoritative_state_applied.connect(func(number:int,phase:String)->void:
+				if number!=race_number:return
+				if phase=="lobby" and stall and not observed.has("stall") and bool(race.entries.get(own_id,{}).get("ready",false)):
+					observed.stall=true
+					print("CLIENT COUNTDOWN DIAGNOSTIC: deliberately delay polling after host accepts READY")
+					OS.delay_msec(5100)
+				if phase not in ["countdown","running","results"] or observed.has(phase):return
+				phases.append(phase)
+				if phase=="countdown":
+					var ids:Array=race.entries.keys();ids.sort()
+					var pose:Dictionary=race.authored_grid_pose(race.active_grid,ids.find(own_id)) if ids.has(own_id) else {}
+					var error_m:=local.position.distance_to(Grid.point(pose)*20.0)/20.0 if not pose.is_empty() else INF
+					var yaw_error:=absf(angle_difference(local.rotation,Grid.angle(pose))) if not pose.is_empty() else INF
+					observed[phase]=local.external_input and race.input_locked(own_id) and error_m<.10 and yaw_error<.02
+					print("CLIENT APPLIED COUNTDOWN grid_error_m=",error_m," yaw_error_rad=",yaw_error," input_locked=",local.external_input and race.input_locked(own_id))
+				elif phase=="running":
+					observed[phase]=race.entries.has(own_id) and str(race.entries[own_id].get("status",""))=="racing" and not race.input_locked(own_id)
+				else:
+					observed[phase]=race.results.is_empty() and race.entries.size()==2 and str(race.entries.get(own_id,{}).get("status",""))=="dnf"
+					observed["dnf_card"]=hud.panel.visible and hud.current.get("phase")=="final" and hud.current.get("outcome")=="DNF" and not hud.current.get("settled",true) and hud.current.get("cash",-1)==0 and hud.current.get("player_xp",-1)==0 and hud.current.get("car_xp",-1)==0 and hud.current.get("part",{})=={} and hud.loot_name.text=="NO PART EARNED" and wallet.balance==balance
+			)
 			race._on_ready_pressed()
-			var staged: bool = await _poll(func()->bool:
-				return race.state=="countdown")
-			check("guest_sees_authored_grid_and_shared_countdown",
-				staged and local.external_input)
-			if staged:
-				var running: bool = await _poll(func()->bool:
-					return race.state=="running")
-				check("guest_receives_authoritative_start",running)
-				var done: bool = await _poll(func()->bool:
-					return race.state=="results")
-				check("guest_receives_host_validated_custom_results",done and
-					race.results.is_empty() and race.entries.size()==2)
-				check("guest_DNF_card_no_unearned_rewards",hud.panel.visible and hud.current.get("phase")=="final" and hud.current.get("outcome")=="DNF" and not hud.current.get("settled",true) and hud.current.get("cash",-1)==0 and hud.current.get("player_xp",-1)==0 and hud.current.get("car_xp",-1)==0 and hud.current.get("part",{})=={} and hud.loot_name.text=="NO PART EARNED" and wallet.balance==balance)
+			var all_received:=await _poll(func()->bool:return observed.has("results"))
+			check("guest_sees_authored_grid_and_shared_countdown",bool(observed.get("countdown",false)))
+			check("guest_receives_authoritative_start",bool(observed.get("running",false)))
+			check("guest_receives_host_validated_custom_results",all_received and bool(observed.get("results",false)))
+			check("guest_applied_countdown_green_results_in_order",phases==["countdown","running","results"])
+			check("guest_DNF_card_no_unearned_rewards",bool(observed.get("dnf_card",false)))
+			if stall:check("deliberate_delayed_client_exercised",bool(observed.get("stall",false)))
+			# The host still owns every result; this test-only file confirms
+			# transport observation, not a game request or payout authority.
+			if all_received:
+				var witness:=FileAccess.open(witness_path,FileAccess.WRITE)
+				if witness!=null:witness.store_string("observed");witness.close()
+
 	session.leave_session()
 	if role=="host" and FileAccess.file_exists(invite):
 		DirAccess.remove_absolute(ProjectSettings.globalize_path(invite))
+	if role=="host" and FileAccess.file_exists(witness_path):DirAccess.remove_absolute(ProjectSettings.globalize_path(witness_path))
 	paused=false
 	print("%s %s: %s" % [str(case.label),role.to_upper(),
 		"PASS" if failures.is_empty() else "FAIL "+str(failures)])

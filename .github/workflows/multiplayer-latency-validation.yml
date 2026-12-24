@@ -236,11 +236,13 @@ jobs:
         run: |
           set -euo pipefail
           for attempt in 1 2; do
-              echo "FRIEND RACE INTEGRATION ATTEMPT $attempt"
+            echo "FRIEND RACE INTEGRATION ATTEMPT $attempt"
+            guest_args=(guest)
+            if [ "$attempt" -eq 2 ]; then guest_args+=(--stall-client-countdown); fi
             timeout --signal=SIGINT --kill-after=5s 115s ./Godot_v4.6.3-stable_linux.x86_64 --headless --path . --script res://tests/online_friend_drag_world_probe.gd -- host >/tmp/friend-drag-host.log 2>&1 &
             host_pid=$!
             sleep 2
-            timeout --signal=SIGINT --kill-after=5s 115s ./Godot_v4.6.3-stable_linux.x86_64 --headless --path . --script res://tests/online_friend_drag_world_probe.gd -- guest >/tmp/friend-drag-guest.log 2>&1 &
+            timeout --signal=SIGINT --kill-after=5s 115s ./Godot_v4.6.3-stable_linux.x86_64 --headless --path . --script res://tests/online_friend_drag_world_probe.gd -- "${guest_args[@]}" >/tmp/friend-drag-guest.log 2>&1 &
             guest_pid=$!
             guest_code=0
             host_code=0

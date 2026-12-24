@@ -1,4 +1,8 @@
 extends Node2D
+## Notifies local presentation/observers only after a reliable host snapshot
+## has applied its actual grid, input state and result receipt. No wire or
+## authority change; deferred snapshots may be applied in the same frame.
+signal authoritative_state_applied(race_number:int,phase:String)
 const ObjectiveLayer=preload("res://scripts/world/objective_road_layer.gd")
 const MixedRoute=preload("res://scripts/world/mixed_grade_race.gd")
 ## Host-authoritative friend drag, circuit and street races. The host stages, times and
@@ -1381,6 +1385,7 @@ func _apply_race_state(payload: Dictionary) -> void:
 		online_world.local_vehicle.external_input = \
 			_client_car_was_external or get_tree().paused or session.reconnecting
 	_refresh_ui()
+	authoritative_state_applied.emit(race_id,state)
 
 ## Exactly one local, durable career prize for each host-verified finish.
 ## Results are replicated reliably and can be retried after a save failure.
