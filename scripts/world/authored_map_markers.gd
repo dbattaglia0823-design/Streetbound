@@ -86,6 +86,9 @@ func _ready() -> void:
 	prompt.visible=false
 	prompt.pressed.connect(activate)
 	canvas.add_child(prompt)
+	get_viewport().size_changed.connect(_layout_marker_prompt)
+	var results:=get_tree().get_first_node_in_group("streetbound_race_results")
+	if is_instance_valid(results):results.connect("card_shown",func():_layout_marker_prompt.call_deferred())
 	panel=PanelContainer.new()
 	panel.name="FastTravelMenu"
 	panel.set_anchors_preset(Control.PRESET_CENTER)
@@ -269,6 +272,37 @@ func _process(dt: float) -> void:
 		if kind=="garage" and not _enabled(_nearby):hint="GARAGE FOR SALE / INFO"
 		prompt.text=str(_nearby.get("name",kind)).to_upper()+"  /  "+hint+"  [ F ]"
 		prompt.disabled=not InteractionSpeed.allowed(player.linear_velocity.length())
+	_layout_marker_prompt()
+
+
+## A nearby interaction can still be available during a race receipt.
+## Preserve the usual prompt unless the actual receipt intersects it.
+func _layout_marker_prompt() -> void:
+	if not is_instance_valid(prompt):return
+	var normal:=Rect2(300,85,370,40)
+	var target:=normal
+	var results:=get_tree().get_first_node_in_group("streetbound_race_results")
+	if prompt.visible and is_instance_valid(results) and is_instance_valid(results.panel) and results.panel.visible:
+		var card:Rect2=results.panel.get_global_rect()
+		if normal.intersects(card):
+			var viewport:=get_viewport().get_visible_rect().size
+			var left:=16.0+320.0*minf(1.0,maxf(.35,(viewport.x-32.0)/750.0))+8.0
+			var right:=viewport.x-268.0-8.0
+			var w:=minf(370.0,maxf(120.0,right-left))
+			var y:=card.end.y+8.0
+			# A separate reward notice is placed immediately below the
+			# receipt by main; keep the interaction below it as well.
+			if get_parent().has_method("_keep_activity_notice_clear"):
+				var notice:Node=get_parent().get("_notice_layer")
+				if is_instance_valid(notice):
+					for child in notice.get_children():
+						if child is Control and child.is_visible_in_tree():y=maxf(y,child.get_global_rect().end.y+8.0)
+			target=Rect2(left+maxf(0.0,(right-left-w)*.5),y,w,40)
+	prompt.clip_text=target!=normal
+	if prompt.clip_text:prompt.tooltip_text=prompt.text
+	else:prompt.tooltip_text=""
+	if prompt.position!=target.position:prompt.position=target.position
+	if prompt.size!=target.size:prompt.size=target.size
 
 func _unhandled_input(event: InputEvent) -> void:
 	if event is InputEventKey and (not event.pressed or event.echo):return

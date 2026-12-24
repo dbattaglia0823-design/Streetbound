@@ -1,4 +1,5 @@
 extends CanvasLayer
+const DriveActionDock=preload("res://scripts/ui/drive_action_dock.gd")
 @onready var online_session: Node = get_node_or_null("/root/OnlineSession")
 ## Drive-in garage selection. In the game world the player must park inside
 ## Laurel Motor House; proving ground keeps unrestricted testing access.
@@ -42,10 +43,9 @@ func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	launch_button = Button.new()
 	launch_button.name = "OpenVehicleSelector"
-	launch_button.text = "GARAGE  [ G ]"
-	launch_button.position = Vector2(410.0, 24.0)
-	launch_button.custom_minimum_size = Vector2(330.0, 42.0)
-	RacingStyle.button(launch_button,true,16)
+	launch_button.text = "GARAGE [G]"
+	launch_button.tooltip_text="Open vehicle garage [G]"
+	RacingStyle.button(launch_button,true,14)
 	launch_button.pressed.connect(open_hub)
 	add_child(launch_button)
 	overlay = Control.new()
@@ -267,7 +267,7 @@ func _layout_grid() -> void:
 		button.custom_minimum_size=Vector2(minf(target_width,available),389.0+(scale_factor-1.0)*100.0)
 		item.performance.offset_bottom=button.custom_minimum_size.y-12.0
 		item.performance.set_readable_scale(scale_factor)
-	launch_button.position = Vector2(minf(410.0, maxf(12.0, viewport_size.x - 350.0)), 24.0)
+	DriveActionDock.place(launch_button,viewport_size,DriveActionDock.GARAGE)
 	if wide and not was_wide and overlay.visible:_apply_filter(search.text)
 
 
@@ -332,23 +332,32 @@ func _update_garage_access() -> void:
 		if not marker.is_empty():
 			launch_button.visible=bool(marker_source.call("_enabled",marker))
 			launch_button.disabled=not _can_open_garage()
-			launch_button.text="OPEN GARAGE  [ G ]"
+			launch_button.text="OPEN GARAGE [G]"
+			launch_button.tooltip_text="Open Garage [G]"
 			return
 	if remote_garage_allowed and not is_instance_valid(marker_source):
 		launch_button.visible=true
 		launch_button.disabled=false
-		launch_button.text="OPEN GARAGE  [ G ]"
+		launch_button.text="OPEN GARAGE [G]"
+		launch_button.tooltip_text="Open Garage [G]"
 		return
 	if not is_instance_valid(garage):
 		launch_button.visible = allow_unrestricted_selection
 		launch_button.disabled = not allow_unrestricted_selection
-		launch_button.text = "VEHICLES  [ G ]"
+		launch_button.text = "VEHICLES [G]"
+		launch_button.tooltip_text="Select vehicles [G]"
 		return
 	var prompt_text: String = garage.prompt()
 	launch_button.visible = not prompt_text.is_empty()
 	launch_button.disabled = not garage.can_switch()
 	if not prompt_text.is_empty():
-		launch_button.text = prompt_text
+		# Keep the same actionable/disabled state and full guidance in the
+		# tooltip, but show concise contextual copy within the compact dock.
+		launch_button.tooltip_text=prompt_text
+		if prompt_text.begins_with("OPEN GARAGE"):launch_button.text="OPEN GARAGE [G]"
+		elif prompt_text.begins_with("SLOW TO"):launch_button.text="SLOW TO 15 MPH"
+		elif prompt_text.begins_with("DRIVE INTO"):launch_button.text="GARAGE / "+prompt_text.get_slice("/",1).strip_edges()
+		else:launch_button.text=prompt_text
 
 
 func open_hub() -> void:

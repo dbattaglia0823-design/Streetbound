@@ -558,15 +558,22 @@ func _add_test_drive_return_button() -> void:
 	add_child(layer_node)
 	var button:=Button.new()
 	button.name="ReturnToMapEditor"
-	button.text="Return to Map Editor   F6"
-	# Keep the return control away from the active top-right minimap and
-	# from the left-side speed and upgrade HUD.
-	button.set_anchors_preset(Control.PRESET_CENTER_TOP)
-	button.position=Vector2(-125,12)
-	button.size=Vector2(250,38)
+	button.text="MAP BUILDER [F6]"
+	button.tooltip_text="Return to Map Builder [F6] — restore the saved draft"
 	button.pressed.connect(_return_from_test_drive)
 	layer_node.add_child(button)
+	preload("res://scripts/ui/racing_menu_style.gd").button(button,false,14)
+	get_viewport().size_changed.connect(_layout_test_drive_return)
+	_layout_test_drive_return()
+	# Like the other solo CanvasLayers, hide this shortcut when local
+	# split-screen takes over; the existing F6 input path remains available.
+	if is_instance_valid(local_split_screen):local_split_screen.hidden_layers.append(layer_node)
 
+
+func _layout_test_drive_return() -> void:
+	var button:=get_node_or_null("TestDriveReturn/ReturnToMapEditor") as Button
+	var dock=preload("res://scripts/ui/drive_action_dock.gd")
+	dock.place(button,get_viewport().get_visible_rect().size,dock.BUILDER)
 
 func _input(event: InputEvent) -> void:
 	# F6 normally opens tooling; while test driving it always returns to the

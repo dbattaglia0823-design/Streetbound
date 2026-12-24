@@ -1,4 +1,5 @@
 extends CanvasLayer
+const DriveActionDock=preload("res://scripts/ui/drive_action_dock.gd")
 ## In-game, anywhere-accessible six-slot quick swap overlay.
 ## This view uses real owned parts and changes live stats in place: no car
 ## respawn, lost momentum, gear reset or teleport during a hot swap.
@@ -103,9 +104,9 @@ func _ready() -> void:
 	layer = 18
 	launch_button = Button.new()
 	launch_button.name = "OpenQuickUpgrades"
-	launch_button.text = "UPGRADES  [ U ]"
+	launch_button.text = "UPGRADES [U]"
+	launch_button.tooltip_text="Open quick upgrades [U]"
 	launch_button.add_theme_font_size_override("font_size", 13)
-	launch_button.custom_minimum_size = Vector2(190.0, 36.0)
 	launch_button.pressed.connect(open_menu)
 	_style_button(launch_button, false)
 	add_child(launch_button)
@@ -824,10 +825,7 @@ func _resize() -> void:
 	zoom = clampf(zoom,0.30,1.12)
 	frame.scale = Vector2.ONE*zoom
 	frame.position = (viewport_size-DESIGN*zoom)*0.5
-	# Use the gap to the right of the garage shortcut on desktop; on
-	# small/mobile viewports put the action below the normal HUD row.
-	launch_button.position = Vector2(760,25) if viewport_size.x>=1180 else \
-		Vector2(maxf(12.0,viewport_size.x-207.0),85.0)
+	DriveActionDock.place(launch_button,viewport_size,DriveActionDock.UPGRADES)
 	launch_button.visible = not overlay.visible and is_instance_valid(economy)
 
 

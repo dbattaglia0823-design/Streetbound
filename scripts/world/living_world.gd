@@ -46,7 +46,9 @@ func _ready() -> void:
 	canvas=CanvasLayer.new();canvas.layer=7;add_child(canvas)
 	event_sign=Node2D.new();event_sign.name="RoadEventAdvisory";event_sign.z_index=12
 	world.add_child(event_sign)
-	event_sign.draw.connect(_draw_event)
+	# Keep the event marker for ambient traffic state only. The road itself
+	# stays clear of floating signs; the clock still reports the advisory.
+	event_sign.hide()
 	clock_label=Label.new()
 	canvas.add_child(clock_label)
 	clock_label.set_anchors_preset(Control.PRESET_CENTER_TOP)
@@ -223,13 +225,12 @@ func _update_event(shared: bool) -> void:
 	if not is_instance_valid(traffic) or not is_instance_valid(event_sign):return
 	if shared or _busy():
 		traffic.set("event_closed_road",-1)
-		if not event.is_empty():event={};event_sign.queue_redraw()
+		if not event.is_empty():event={}
 		event_slot=-1;return
 	var slot:=floori(seconds/7200.0)
 	if slot==event_slot:return
 	event_slot=slot
 	event={}
-	event_sign.queue_redraw()
 	traffic.set("event_closed_road",-1)
 	var rng:=RandomNumberGenerator.new();rng.seed=seed_value+slot*293
 	if rng.randf()>.45:return
@@ -252,13 +253,3 @@ func _update_event(shared: bool) -> void:
 	event={"road":road,"title":title+" / "+str(world.data.roads[road].name),"point":locations[road]}
 	traffic.set("event_closed_road",road)
 	event_sign.position=locations[road]
-	event_sign.queue_redraw()
-
-func _draw_event() -> void:
-	if event.is_empty():return
-	# Non-solid advisory sign above the streamed road, with no collision or
-	# unannounced geometry change. The ambient graph diversion is separate.
-	var rect:=Rect2(-96,-100,192,52)
-	event_sign.draw_rect(rect,Color("#2b3037"))
-	event_sign.draw_rect(rect,Color("#edab4d"),false,4)
-	event_sign.draw_string(ThemeDB.fallback_font,Vector2(-84,-70),"TRAFFIC DIVERSION",HORIZONTAL_ALIGNMENT_LEFT,170,15,Color("#ffcf73"))
