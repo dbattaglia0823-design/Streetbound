@@ -715,6 +715,16 @@ jobs:
           set -o pipefail
           python3 -B tests/map_asset_catalog_test.py
           python3 -B tests/project_asset_catalog_test.py
+      - name: Verify Crown Harbor original art through editor and production bake
+        if: ${{ !cancelled() && steps.cold_import.outcome == 'success' }}
+        run: |
+          set -eo pipefail
+          python3 -B tests/crown_harbor_art_test.py --output .runtime/crown-harbor-art.stream.json
+          qa="$(mktemp -d)"
+          export XDG_DATA_HOME="$qa" STREETBOUND_QA_PROFILE="$qa" STREETBOUND_EDITOR_RECOVERY_PATH="$qa/editor-recovery.json"
+          timeout --signal=SIGINT --kill-after=5s 120s ./Godot_v4.6.3-stable_linux.x86_64 --headless --audio-driver Dummy --path . --fixed-fps 120 --script res://tests/crown_harbor_art_native_test.gd -- res://.runtime/crown-harbor-art.stream.json 2>&1 | tee /tmp/crown-harbor-art.log
+          grep -q 'CROWN HARBOR ART NATIVE: PASS' /tmp/crown-harbor-art.log
+          ! grep -E 'SCRIPT ERROR:|Parse Error:|^FAIL ' /tmp/crown-harbor-art.log
       - name: Upload failed regression logs
         if: ${{ failure() && !cancelled() }}
         uses: actions/upload-artifact@v4

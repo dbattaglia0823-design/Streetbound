@@ -1,0 +1,126 @@
+{
+  "source": "OpenAI ImageGen - original fictional game asset artwork",
+  "atlasSha256": "f97c9f73f4bbffa608ff541bbd5700ec481a97c8a1e6fd63dd1bd2cc239c201a",
+  "sourceDimensions": [
+    1536,
+    1024
+  ],
+  "processing": "Lossless rectangular extraction of six distinct transparent alpha-connected components; all RGBA pixels verified unchanged. No third party image reference or Blender assets.",
+  "brief": "Original realistic gritty top-down orthographic coastal racing map props: granite ridge and outcrop, six-bay pit garages, white motor yacht, coastal cafe pavilion, blue quayside gantry crane. Transparent background, no labels or texture planes.",
+  "assets": [
+    {
+      "path": "Map Building Assets/Nature/Crown Harbor/Cliff Ridge.png",
+      "projectId": "project-502df5d01e34a338aedd8561",
+      "sha256": "511b8bfe08d392eef065ccb432d1d74bb1b3bfeab4d5122ceb0a6cb68a96b20e",
+      "pixelSize": [
+        494,
+        182
+      ],
+      "cropOrigin": [
+        15,
+        168
+      ],
+      "worldSize": [
+        42,
+        15.5
+      ],
+      "collision": "solid",
+      "type": "rock"
+    },
+    {
+      "path": "Map Building Assets/Nature/Crown Harbor/Cliff Outcrop.png",
+      "projectId": "project-37371762658b0d2ac7f176a9",
+      "sha256": "86e83ee5ed5a8b3115b94fdb572b3fabcd92f2c3d9327eb11cf042690c0fb074",
+      "pixelSize": [
+        442,
+        337
+      ],
+      "cropOrigin": [
+        539,
+        89
+      ],
+      "worldSize": [
+        30,
+        22.9
+      ],
+      "collision": "solid",
+      "type": "rock"
+    },
+    {
+      "path": "Map Building Assets/Racing/Crown Harbor/Pit Garages.png",
+      "projectId": "project-282a340c93d1f8dd409d3a0d",
+      "sha256": "74fe0873db929cf55b9303a38f1dd416343fe3c3ae1e87deb4c9605a6ba28810",
+      "pixelSize": [
+        502,
+        189
+      ],
+      "cropOrigin": [
+        1017,
+        172
+      ],
+      "worldSize": [
+        48,
+        18.1
+      ],
+      "collision": "solid",
+      "type": "building"
+    },
+    {
+      "path": "Map Building Assets/Harbor/Crown Harbor/Marina Yacht.png",
+      "projectId": "project-84d26bf9e31b820f1308cb5f",
+      "sha256": "76bd51e203e467aa80c59241f196704b276fa8b9a29465d4dfb6fc97c359aaa3",
+      "pixelSize": [
+        147,
+        477
+      ],
+      "cropOrigin": [
+        189,
+        525
+      ],
+      "worldSize": [
+        4,
+        13.0
+      ],
+      "collision": "none",
+      "type": "industrial_prop"
+    },
+    {
+      "path": "Map Building Assets/Harbor/Crown Harbor/Waterfront Pavilion.png",
+      "projectId": "project-82e74bd4626765f96b716ac6",
+      "sha256": "bea537ca7fdb5fba2509bb3069e7c00a8347c1cb79976503a1cf29b17f6afd5d",
+      "pixelSize": [
+        416,
+        382
+      ],
+      "cropOrigin": [
+        552,
+        580
+      ],
+      "worldSize": [
+        16,
+        14.7
+      ],
+      "collision": "solid",
+      "type": "building"
+    },
+    {
+      "path": "Map Building Assets/Harbor/Crown Harbor/Quayside Crane.png",
+      "projectId": "project-f63565d728e24fff3f166017",
+      "sha256": "9a7a49e3b2e9e0e1a8886c1f299dc10a5450915f0152260513fd133f2cff070d",
+      "pixelSize": [
+        482,
+        434
+      ],
+      "cropOrigin": [
+        1036,
+        555
+      ],
+      "worldSize": [
+        18,
+        16.2
+      ],
+      "collision": "solid",
+      "type": "industrial_prop"
+    }
+  ]
+}

@@ -1,0 +1,9 @@
+{
+  "name": "Quayside Crane",
+  "type": "industrial_prop",
+  "worldSize": [
+    18,
+    16.2
+  ],
+  "collision": "solid"
+}

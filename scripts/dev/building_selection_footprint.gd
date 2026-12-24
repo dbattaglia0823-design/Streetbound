@@ -72,7 +72,10 @@ static func hit_gap(point: Vector2, center: Vector2, angle: float,
 ## is already cropped and oriented by CoastArt, so fit that exact texture.
 static func uses_collision_fit(kind: String, path: String="") -> bool:
 	var lower:=path.to_lower()
-	return is_building_kind(kind) or kind in ["decorative_vehicle","parked_car","industrial_prop","shipping_container","container","trailer"] or lower.begins_with("vehicles/") or "container" in lower.get_file() or "trailer" in lower.get_file()
+	# Crown Harbor's large irregular cliff modules are original standalone
+	# cutouts. Fit their real opaque bounds; retain legacy rock hitboxes.
+	var crown_cliff:=lower in ["map building assets/nature/crown harbor/cliff ridge.png","map building assets/nature/crown harbor/cliff outcrop.png"]
+	return crown_cliff or is_building_kind(kind) or kind in ["decorative_vehicle","parked_car","industrial_prop","shipping_container","container","trailer"] or lower.begins_with("vehicles/") or "container" in lower.get_file() or "trailer" in lower.get_file()
 
 static func collision_rect(texture: Texture2D, full_size: Vector2, kind: String, path: String="") -> Rect2:
 	if not uses_collision_fit(kind,path):return Rect2(-full_size*.5,full_size)

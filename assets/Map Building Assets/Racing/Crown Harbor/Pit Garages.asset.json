@@ -1,0 +1,9 @@
+{
+  "name": "Pit Garages",
+  "type": "building",
+  "worldSize": [
+    48,
+    18.1
+  ],
+  "collision": "solid"
+}

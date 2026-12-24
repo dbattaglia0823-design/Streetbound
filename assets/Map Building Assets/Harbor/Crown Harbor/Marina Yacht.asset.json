@@ -1,0 +1,9 @@
+{
+  "name": "Marina Yacht",
+  "type": "industrial_prop",
+  "worldSize": [
+    4,
+    13.0
+  ],
+  "collision": "none"
+}

@@ -1,0 +1,9 @@
+{
+  "name": "Cliff Ridge",
+  "type": "rock",
+  "worldSize": [
+    42,
+    15.5
+  ],
+  "collision": "solid"
+}

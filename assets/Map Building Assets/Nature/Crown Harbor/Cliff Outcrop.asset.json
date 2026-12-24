@@ -1,0 +1,9 @@
+{
+  "name": "Cliff Outcrop",
+  "type": "rock",
+  "worldSize": [
+    30,
+    22.9
+  ],
+  "collision": "solid"
+}

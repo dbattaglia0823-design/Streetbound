@@ -1,0 +1,9 @@
+{
+  "name": "Waterfront Pavilion",
+  "type": "building",
+  "worldSize": [
+    16,
+    14.7
+  ],
+  "collision": "solid"
+}
