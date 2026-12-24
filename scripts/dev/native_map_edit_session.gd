@@ -1076,13 +1076,16 @@ func adopt_runtime_prop(runtime: Dictionary) -> String:
 		size_ratio = clampf((float(native_size[0])/base_size.x+
 			float(native_size[1])/base_size.y)*0.5,0.25,5.0)
 	var draft: Dictionary = doc.duplicate(true)
+	var appearance:=runtime.duplicate(true)
+	# Runtime parking clearance is derived from current neighboring geometry.
+	appearance.erase("stall_blockers")
 	draft.props.append({
 		"id":id,"name":original_kind.capitalize(),
 		"type":str(style[0]),"assetId":"",
 		"x":origin.x,"y":origin.y,
 		"rotation":clampf(rad_to_deg(float(runtime.get("angle",0.0))),-360.0,360.0),
 		"scale":1.0,"scaleX":1.0,"scaleY":1.0,
-		"assetSize":native_size.duplicate(),"sourceAppearance":runtime.duplicate(true),
+		"assetSize":native_size.duplicate(),"sourceAppearance":appearance,
 		"replaces":{"kind":original_kind,"seed":int(identity_seed),
 			"p":[origin.x,origin.y]},"hidden":false
 	})

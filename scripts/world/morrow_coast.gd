@@ -292,6 +292,8 @@ func _initialize_archive(parsed: Variant, testing: bool, published: bool, prepar
 							parking_road_openings[int(road.road_id)] = []
 						parking_road_openings[int(road.road_id)].append(access)
 					prop["road_access"] = access
+		if str(prop.kind)=="lot" and (prop.has("parking_outline") or bool(prop.get("editor_clip_pavement",false))):
+			prop["stall_blockers"]=ParkingAccess.archive_blockers(prop,data)
 		var radius := Vector2(float(prop.size[0]),float(prop.size[1])).length()*.5
 		# Include the driveway tongue in the same surface spatial index.
 		if prop.has("road_access"):

@@ -49,6 +49,29 @@ func _check_stall_layout() -> void:
 	for stall in stalls:
 		for corner in stall.corners:inside=inside and access.lot_contains(lot,corner)
 	check("irregular_lot_has_only_complete_stalls",inside)
+	var wide:Dictionary={"p":[0.0,0.0],"size":[42.0,28.0],"angle":0.0,"stall_width":3.2,"stall_direction":"vertical"}
+	var anchored:Array[Dictionary]=access.stall_layout(wide)
+	check("outer_banks_anchor_to_both_curb_edges",anchored.any(func(bay):return is_equal_approx(float(bay.head.y),-13.0)) and anchored.any(func(bay):return is_equal_approx(float(bay.head.y),13.0)))
+	var vehicle_catalog=preload("res://scripts/vehicle/player_vehicle_catalog.gd")
+	var truck_size:Vector2=vehicle_catalog.display_size_px(vehicle_catalog.find_by_id("ford-f150"))/20.0
+	check("commercial_bays_contain_scaled_truck_body",not anchored.is_empty() and anchored.all(func(bay):return bay.corners[0].distance_to(bay.corners[1])>=truck_size.y and bay.corners[1].distance_to(bay.corners[2])>=truck_size.x),truck_size)
+	var driveway:Dictionary={"size":[14,11],"stall_direction":"horizontal","stall_width":3.2,"road_access":{"side":2,"entry":[0,-5.5],"road":[0,-15.5],"outward":[0,-1]}}
+	var compact_size:Vector2=vehicle_catalog.display_size_px(vehicle_catalog.find_by_id("ford-fiesta"))/20.0
+	var small_drive:Array[Dictionary]=access.stall_layout(driveway)
+	check("private_single_aisle_keeps_two_compact_bays",small_drive.size()>=2 and small_drive.all(func(bay):return bay.corners[0].distance_to(bay.corners[1])>=compact_size.y and bay.corners[1].distance_to(bay.corners[2])>=compact_size.x),compact_size)
+	var narrow:Dictionary={"size":[56.58,12.94],"stall_direction":"vertical","road_access":{"side":2,"entry":[0,-6.47],"road":[0,-16],"outward":[0,-1]}}
+	var small:Array[Dictionary]=access.stall_layout(narrow)
+	check("narrow_single_bank_starts_at_far_curb_and_keeps_turn_aisle",small.size()>=4 and small.all(func(bay):return is_equal_approx(float(bay.head.y),5.97)))
+	# Block the bay and separately the maneuver envelope in front of it.
+	var one:Dictionary=anchored[0]
+	var lead:Vector2=one.open
+	var head:Vector2=one.head
+	wide.stall_blockers=[access.blocker_box(wide,head.lerp(lead,.5),Vector2(1,1),0.0)]
+	var removed:Array[Dictionary]=access.stall_layout(wide)
+	check("solid_footprint_excludes_real_bay",removed.size()<anchored.size() and not removed.any(func(bay):return bay.row==one.row and bay.column==one.column))
+	wide.stall_blockers=[access.blocker_box(wide,lead+(lead-head).normalized()*3.0,Vector2(1,1),0.0)]
+	removed=access.stall_layout(wide)
+	check("solid_in_aisle_excludes_unusable_bay",removed.size()<anchored.size() and not removed.any(func(bay):return bay.row==one.row and bay.column==one.column))
 	lot={"size":[6.0,6.0]}
 	check("small_lot_does_not_paint_impossible_bays",access.stall_layout(lot).is_empty())
 

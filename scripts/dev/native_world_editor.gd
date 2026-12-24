@@ -3371,7 +3371,7 @@ func _refresh_inspector() -> void:
 	if inspector_parking_panel.visible:
 		_select_road_option(inspector_parking_direction,str(record.item.get("stallDirection","auto")))
 		inspector_parking_direction.disabled=_editing_locked()
-		var access_review:=ParkingReview.review(ParkingReview.lot_instance(record.item),ParkingReview.road_paths(authoring.doc.get("roads",[])))
+		var access_review:=ParkingReview.review(ParkingReview.lot_instance(record.item),ParkingReview.road_paths(authoring.doc.get("roads",[])),authoring.doc.get("props",[]))
 		inspector_parking_access.text=str(access_review.text)
 		inspector_parking_access.add_theme_color_override("font_color",Color("#93e5bd") if str(access_review.status)=="candidate" else Color("#ffd080"))
 	point_picker.visible=exists and record.category in ["roads","races","regions"]
@@ -4467,7 +4467,7 @@ func _finish_shape() -> void:
 	# from Edit Race on any subsequently selected race.
 	if placed_race:race_editor.open_for(self,identity)
 	if placed_parking:
-		var access_review:=ParkingReview.review(ParkingReview.lot_instance(authoring.prop_at_id(identity)),ParkingReview.road_paths(authoring.doc.get("roads",[])))
+		var access_review:=ParkingReview.review(ParkingReview.lot_instance(authoring.prop_at_id(identity)),ParkingReview.road_paths(authoring.doc.get("roads",[])),authoring.doc.get("props",[]))
 		_notice("Parking lot created. "+str(access_review.text))
 
 func _cancel_gesture() -> void:

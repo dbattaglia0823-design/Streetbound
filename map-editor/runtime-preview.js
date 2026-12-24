@@ -3,6 +3,7 @@
  *
  * Source artwork and region bounds are shared with scripts/world/coast_art.gd.
  */
+import {drawParking} from './parking-layout.js';
 import {stringSeed} from './world-geometry.js';
 import {textureTerrain,textureTerrainRect} from './world-terrain-materials.js';
 
@@ -91,15 +92,8 @@ export function drawGameVectorProp(ctx,prop){
   const [w,h]=size,type=prop.type;
   ctx.save();
   if(type==='parking'){
-    ctx.fillStyle='#555e60';ctx.fillRect(-w/2,-h/2,w,h);
-    const stalls=Math.max(3,Math.floor(w*.84/(prop.stallWidth||3.2)));
-    ctx.strokeStyle='#dedbc8';ctx.lineWidth=.15;
-    for(const side of [-1,1])for(let i=0;i<=stalls;i++){
-      const x=-w*.42+w*.84*i/stalls;
-      ctx.beginPath();ctx.moveTo(x,side*h*.45);ctx.lineTo(x,side*h*.22);ctx.stroke();
-    }
-    ctx.fillStyle='#5b6466';ctx.fillRect(-w/2-.6,-(prop.entranceWidth||8)/2,
-      w*.17,prop.entranceWidth||8);
+    drawParking(ctx,{size:prop.assetSize??size,parking_outline:prop.parkingOutline,
+      stall_direction:prop.stallDirection,stall_width:prop.stallWidth,entrance_width:prop.entranceWidth});
   }else if(type==='bush'){
     ctx.fillStyle='#4e8154';ctx.beginPath();
     ctx.ellipse(0,0,w/2,h/2,0,0,Math.PI*2);ctx.fill();
@@ -218,17 +212,8 @@ export function drawNative(ctx,prop,scale){
     }ctx.restore();return;
   }
   if(kind==='lot'||kind==='forecourt'){
-    ctx.fillStyle=kind==='lot'?'#525959':'#7e8783';
-    ctx.fillRect(-w/2,-h/2,w,h);
-    if(kind==='lot'){
-      ctx.strokeStyle='#d0ceb0';ctx.lineWidth=.15;
-      const stalls=Math.max(3,Math.floor(w*.84/(prop.stall_width||3.2)));
-      for(const side of [-1,1])for(let i=0;i<=stalls;i++){
-        const x=-w*.42+w*.84*i/stalls;
-        ctx.beginPath();ctx.moveTo(x,side*h*.44);
-        ctx.lineTo(x,side*h*.22);ctx.stroke();
-      }
-    }
+    if(kind==='lot')drawParking(ctx,prop);
+    else{ctx.fillStyle='#7e8783';ctx.fillRect(-w/2,-h/2,w,h);}
   }else if(kind==='parked_car'){
     const slot=((seed%trafficFiles.length)+trafficFiles.length)%trafficFiles.length;
     const img=imageAt('/game-assets/Vehicles/Traffic%20Vehicles/'+encodeURIComponent(trafficFiles[slot]));

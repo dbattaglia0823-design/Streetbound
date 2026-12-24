@@ -207,6 +207,35 @@ func inspect_lots()->void:
 		else:blocked.append([prop.authoring_id,"not full grip or obstructed",road,entry])
 	var authored:int=source.props.filter(func(p):return str(p.type)=="parking").size()
 	check("every_authored_parking_lot_has_real_bays_and_clear_paved_entrance",total==authored and total>=15 and connected==total and clear==total and stalls>=60,[authored,total,connected,clear,stalls,blocked.slice(0,12)])
+## Real native vehicle art dimensions and actual capsule collider at marked
+## parking bays; representative commercial + private lots, not a claim that
+## every compact private driveway is designed for a full-size pickup.
+func inspect_vehicle_parking_fit()->void:
+	for spec in [["prop-ch-lot-convenience","ford-f150"],["prop-ch-drive-300-900-0","ford-fiesta"]]:
+		var lot:Dictionary={}
+		for prop in world.data.props:
+			if str(prop.get("authoring_id",""))==spec[0]:lot=prop;break
+		if not check("parking_fit_has_authored_lot_"+str(spec[1]),not lot.is_empty()):continue
+		var entry:Dictionary=Catalog.find_by_id(spec[1])
+		if not check("parking_fit_actual_car_"+str(spec[1]),Catalog.select(car,entry)):continue
+		var collider:CollisionShape2D=car.get_node("CollisionShape2D")
+		var body:Vector2=Catalog.display_size_px(entry)/PPM
+		var fit:=false
+		var fit_pos:=Vector2.ZERO
+		for stall in Access.stall_layout(lot):
+			var corners:PackedVector2Array=stall.corners
+			if corners[0].distance_to(corners[1])<body.y or corners[1].distance_to(corners[2])<body.x:continue
+			var center:=world_point(lot,(Vector2(stall.head)+Vector2(stall.open))*.5)
+			var forward:Vector2=(Vector2(stall.head)-Vector2(stall.open)).normalized().rotated(float(lot.angle))
+			if not await load_at(center):continue
+			var query:=PhysicsShapeQueryParameters2D.new()
+			query.shape=collider.shape
+			query.transform=Transform2D(Grid.angle(Grid.pose(center,forward)),center*PPM)
+			query.collision_mask=1
+			query.exclude=[car.get_rid()]
+			var clear:=not world.get_world_2d().direct_space_state.intersect_shape(query,32).any(func(hit):return hit.collider is StaticBody2D)
+			if clear and str(world.surface_at(center*PPM).name)=="ASPHALT":fit=true;fit_pos=center;break
+		check("actual_painted_bay_fits_visible_body_and_live_collider_"+str(spec[1]),fit,[body,fit_pos])
 func inspect_buildings()->void:
 	var bycell:Dictionary={};var total:=0
 	for prop in world.data.props:
@@ -337,6 +366,7 @@ func run()->void:
 	await exercise_real_race_start()
 	await inspect_markers()
 	await inspect_lots()
+	await inspect_vehicle_parking_fit()
 	await inspect_buildings()
 	await inspect_peak_cell()
 	await inspect_crown_landmarks()

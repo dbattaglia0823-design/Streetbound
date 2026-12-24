@@ -140,6 +140,7 @@ static func paints_access(prop: Dictionary) -> bool:
 ## Parking layout in local metres. Direction describes the long axis of a
 ## parked vehicle, not the aisle; it is independent of the lot's rotation.
 const STALL_DEPTH_M := 5.5
+const LARGE_STALL_DEPTH_M := 7.4
 const AISLE_WIDTH_M := 6.0
 const STALL_DIRECTIONS := ["auto","horizontal","vertical"]
 
@@ -159,8 +160,10 @@ static func _stall_inside(corners: PackedVector2Array,outline: PackedVector2Arra
 			if Geometry2D.segment_intersects_segment(outline[i],outline[(i+1)%outline.size()],corners[j],corners[(j+1)%corners.size()])!=null:return false
 	return true
 
-## Return three-sided bays, grouped into opposing banks with clear aisles.
-## No shared divider is painted twice, and no partial stall crosses the edge.
+## Return three-sided bays anchored to the real outer boundaries, with
+## an aisle on the opening side of every bank. Small single-bank lots keep
+## the ingress side open; excess depth becomes maneuvering pavement rather
+## than arbitrary margins behind floating center stripes.
 static func stall_layout(prop: Dictionary) -> Array[Dictionary]:
 	var outline:=lot_outline(prop)
 	var half:=v(prop.size)*.5
@@ -171,37 +174,101 @@ static func stall_layout(prop: Dictionary) -> Array[Dictionary]:
 	var breadth:=absf(across.x)*half.x*2.0+absf(across.y)*half.y*2.0
 	var width:=clampf(float(prop.get("stall_width",3.0)),2.6,5.2)
 	var result: Array[Dictionary]=[]
-	# End drive lanes connect all parking aisles. Very short lots keep only
-	# a small end margin instead of inventing undersized spaces.
 	var margin:=6.0 if length>=12.0+width*2.0 else 1.0
 	var columns:=clampi(floori((length-2.0*margin)/width),0,120)
-	var usable:=breadth-2.0
-	var module:=2.0*STALL_DEPTH_M+AISLE_WIDTH_M
+	var inset:=.5 if breadth<13.5 else 1.0
+	var usable:=breadth-2.0*inset
+	var depth:=LARGE_STALL_DEPTH_M if width>=3.2-.001 and usable>=LARGE_STALL_DEPTH_M+AISLE_WIDTH_M else STALL_DEPTH_M
+	var module:=2.0*depth+AISLE_WIDTH_M
 	var pairs:=clampi(floori(usable/module),0,30)
-	var single:=pairs==0 and usable>=STALL_DEPTH_M+AISLE_WIDTH_M
+	var single:=pairs==0 and usable>=depth+AISLE_WIDTH_M
 	if columns==0 or (pairs==0 and not single):return result
-	var span:=STALL_DEPTH_M+AISLE_WIDTH_M if single else float(pairs)*module
-	var y0: float=-span*.5
 	var access: Dictionary=prop.get("road_access",{})
 	var reserve_cross:=false
 	var entry_station:=0.0
+	var entry_across:=0.0
+	var entry_along:=0.0
 	if not access.is_empty():
 		var outward:=v(access.outward)
 		reserve_cross=absf(outward.dot(across))>=absf(outward.dot(along))
 		entry_station=v(access.entry).dot(along)
+		entry_across=outward.dot(across)
+		entry_along=outward.dot(along)
+	var first:=-breadth*.5+inset
+	var last:=breadth*.5-inset
+	var gap:=maxf(0.0,usable-float(pairs)*module)/maxf(1.0,float(pairs-1))
+	var blockers:Array=prop.get("stall_blockers",[])
 	for row in (1 if single else pairs*2):
 		var low_bank:=row%2==0
-		var base_y:=y0+float(floori(float(row)*.5))*module+(0.0 if low_bank else STALL_DEPTH_M+AISLE_WIDTH_M)
-		var head_y:=base_y if low_bank else base_y+STALL_DEPTH_M
-		var open_y:=base_y+STALL_DEPTH_M if low_bank else base_y
+		if single:low_bank=entry_across>=0.0
+		var bank:=floori(float(row)*.5)
+		var head_y:=first+float(bank)*(module+gap) if low_bank else first+float(bank)*(module+gap)+module
+		if single or pairs==1:head_y=first if low_bank else last
+		var direction:=1.0 if low_bank else -1.0
+		var open_y:=head_y+direction*depth
+		var aisle_y:=open_y+direction*AISLE_WIDTH_M
 		for column in columns:
 			var x: float=-float(columns)*width*.5+float(column)*width
+			# Reserve the actual transverse ingress column across all banks.
 			if reserve_cross and absf(x+width*.5-entry_station)<(width_m(prop)+width)*.5:continue
+			if not single and not reserve_cross and entry_along<-.5 and x< -length*.5+6.0:continue
+			if not single and not reserve_cross and entry_along>.5 and x+width>length*.5-6.0:continue
 			var a:=along*x+across*open_y
 			var b:=along*x+across*head_y
 			var c:=along*(x+width)+across*head_y
 			var d:=along*(x+width)+across*open_y
 			var corners:=PackedVector2Array([a,b,c,d])
-			if not _stall_inside(corners,outline):continue
+			var aisle:=PackedVector2Array([a,d,along*(x+width)+across*aisle_y,along*x+across*aisle_y])
+			if not _stall_inside(corners,outline) or not _stall_inside(aisle,outline):continue
+			var blocked:=false
+			for obstacle in blockers:
+				if not Geometry2D.intersect_polygons(corners,obstacle).is_empty() or not Geometry2D.intersect_polygons(aisle,obstacle).is_empty():
+					blocked=true;break
+			if blocked:continue
 			result.append({"corners":corners,"row":row,"column":column,"head":(b+c)*.5,"open":(a+d)*.5})
+	return result
+
+## Conservative solid bounds and surface road strips are local to a lot.
+## These are visual-only exclusions; no changes to existing collision/traction.
+static func blocker_box(lot: Dictionary, center: Vector2, size:Vector2,angle:float)->PackedVector2Array:
+	var half:=size*.5
+	var out:=PackedVector2Array()
+	for p in [-half,Vector2(half.x,-half.y),half,Vector2(-half.x,half.y)]:
+		out.append((center+Vector2(p).rotated(angle)-v(lot.p)).rotated(-float(lot.angle)))
+	return out
+
+static func archive_blockers(lot:Dictionary,data:Dictionary)->Array:
+	var result:Array=[]
+	var center:=v(lot.p)
+	var radius:=v(lot.size).length()*.5+2.0
+	var chunk:=float(data.chunk_size)
+	var first:=Vector2i(((center-Vector2.ONE*radius)/chunk).floor())
+	var last:=Vector2i(((center+Vector2.ONE*radius)/chunk).floor())
+	var props:Dictionary={}
+	var segments:Dictionary={}
+	for x in range(first.x,last.x+1):
+		for y in range(first.y,last.y+1):
+			var cell:Dictionary=data.chunks.get("%d,%d"%[x,y],{})
+			for index in cell.get("props",[]):props[int(index)]=true
+			for index in cell.get("segments",[]):segments[int(index)]=true
+	for index in props:
+		var obstacle:Dictionary=data.props[index]
+		if not bool(obstacle.get("editor_collision_enabled",obstacle.get("solid",false))) and str(obstacle.kind)!="guardrail":continue
+		if int(obstacle.get("editor_elevation",0))!=0:continue
+		var at:=v(obstacle.p)
+		var extent:=v(obstacle.size)
+		if str(obstacle.kind) in ["tree","pine","palm","island"]:
+			extent=Vector2.ONE*float(obstacle.get("radius",0.0))*2.0
+		if center.distance_to(at)>radius+extent.length()*.5:continue
+		result.append(blocker_box(lot,at,extent+Vector2.ONE*.3,float(obstacle.angle)))
+	for index in segments:
+		var segment:Dictionary=data.segments[index]
+		var road:Dictionary=data.roads[int(segment.road)]
+		if not road_can_connect(road):continue
+		var a:=v(segment.a)
+		var b:=v(segment.b)
+		var delta:=b-a
+		var width:=float(road.width)+.3
+		if delta.length()<.01 or center.distance_to(Geometry2D.get_closest_point_to_segment(center,a,b))>radius+width*.5:continue
+		result.append(blocker_box(lot,(a+b)*.5,Vector2(delta.length()+.3,width),delta.angle()))
 	return result

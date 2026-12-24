@@ -17,9 +17,41 @@ static func road_paths(roads: Array) -> Array[Dictionary]:
 
 static func lot_instance(prop: Dictionary) -> Dictionary:
 	var size:=Session.prop_base_size_m(prop)*float(prop.get("scale",1))*Vector2(float(prop.get("scaleX",1)),float(prop.get("scaleY",1)))
-	return {"p":[float(prop.x),float(prop.y)],"size":[size.x,size.y],"angle":deg_to_rad(float(prop.get("rotation",0))),"parking_outline":prop.get("parkingOutline",[]),"entrance_width":float(prop.get("entranceWidth",8))}
+	return {"p":[float(prop.x),float(prop.y)],"size":[size.x,size.y],"angle":deg_to_rad(float(prop.get("rotation",0))),"parking_outline":prop.get("parkingOutline",[]),"entrance_width":float(prop.get("entranceWidth",8)),"stall_width":float(prop.get("stallWidth",3.0)),"stall_direction":str(prop.get("stallDirection","auto"))}
 
-static func review(lot: Dictionary, roads: Array[Dictionary]) -> Dictionary:
+## Source-local conservative visual footprints. Runtime independently uses
+## exact baked chunk indices. Explicit noncollidable decor does not block.
+static func source_solids(lot:Dictionary,props:Array)->Array:
+	var result:Array=[]
+	var center:=Access.v(lot.p)
+	var radius:=Access.v(lot.size).length()*.5+Access.MAX_CONNECTION_M+10.0
+	for prop in props:
+		if bool(prop.get("hidden",false)) or prop.get("collisionEnabled",true)==false:continue
+		var solid:=str(prop.get("type","")) in ["house","building","warehouse","garage","gas_station","barrier","decorative_vehicle","parked_car","rock","boulder","island","guardrail"] or str(prop.get("assetCollision",""))=="solid" or bool(prop.get("collisionEnabled",false))
+		if not solid:continue
+		var pos:=Vector2(float(prop.x),float(prop.y))
+		var size:=Session.prop_base_size_m(prop)*float(prop.get("scale",1))*Vector2(float(prop.get("scaleX",1)),float(prop.get("scaleY",1)))
+		if center.distance_to(pos)>radius+size.length()*.5:continue
+		result.append(Access.blocker_box(lot,pos,size+Vector2.ONE*.3,deg_to_rad(float(prop.get("rotation",0)))))
+	return result
+
+static func source_road_blockers(lot:Dictionary,roads:Array[Dictionary])->Array:
+	var result:Array=[]
+	var center:=Access.v(lot.p)
+	var radius:=Access.v(lot.size).length()*.5+2.0
+	for road in roads:
+		var width:=float(road.width)+.3
+		if road.has("bounds") and not Rect2(road.bounds).grow(radius+width*.5).has_point(center):continue
+		var line:PackedVector2Array=road.line
+		for i in range(1,line.size()):
+			var a:=line[i-1]
+			var b:=line[i]
+			var delta:=b-a
+			if delta.length()<.01 or center.distance_to(Geometry2D.get_closest_point_to_segment(center,a,b))>radius+width*.5:continue
+			result.append(Access.blocker_box(lot,(a+b)*.5,Vector2(delta.length()+.3,width),delta.angle()))
+	return result
+
+static func review(lot: Dictionary, roads: Array[Dictionary],props:Array=[]) -> Dictionary:
 	var center:=Access.v(lot.p)
 	var radius:=minf(256.0,Access.v(lot.size).length()*.5+Access.MAX_CONNECTION_M)
 	var candidates: Array[Dictionary]=[]
@@ -53,13 +85,21 @@ static func review(lot: Dictionary, roads: Array[Dictionary]) -> Dictionary:
 	if ambiguous:cautions.append("another road also fits nearby")
 	if near_end:cautions.append("near a road end; check the join")
 	if overlap:cautions.append("road centerline crosses the lot")
+	var instance:=lot.duplicate(true)
+	instance.road_access=access
+	var blockers:=source_solids(lot,props)
+	var throat:=Access.polygon(instance)
+	for obstacle in blockers:
+		if not Geometry2D.intersect_polygons(throat,obstacle).is_empty():
+			cautions.append("solid scenery overlaps the entrance");break
+	instance.stall_blockers=blockers+source_road_blockers(lot,roads)
+	var count:=Access.stall_layout(instance).size()
+	if count==0:cautions.append("no full-size clear stall and aisle fit")
 	var status: String="review" if not cautions.is_empty() else "candidate"
 	var text: String="%s: %s · %.1f m to road centerline."%["Review entrance" if status=="review" else "Entrance preview",road.name,float(access.gap_m)]
 	if not cautions.is_empty():text+=" "+ "; ".join(cautions).capitalize()+"."
-	text+=" Check curb and obstacle clearance in Test Drive."
-	var instance:=lot.duplicate(true)
-	instance.road_access=access
+	text+=" %d full-size clear bays. Check driving clearance in Test Drive."%count
 	var polygon:=PackedVector2Array()
 	for p in Access.polygon(instance):
 		polygon.append((center+p.rotated(float(lot.angle)))*Access.PPM)
-	return {"status":status,"text":text,"access":access,"polygon":polygon,"road_id":road.id,"center":center*Access.PPM}
+	return {"status":status,"text":text,"access":access,"polygon":polygon,"road_id":road.id,"center":center*Access.PPM,"stall_blockers":instance.stall_blockers}

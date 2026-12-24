@@ -113,10 +113,10 @@ export function parkingRoadPlacement(doc,prop){
     const hit=pointSegment(prop,seg.a,seg.b);
     if(hit.distance>radius||best&&hit.distance>=best.distance)continue;
     const dx=hit.x-prop.x,dy=hit.y-prop.y,p={x:dx*cs-dy*sn,y:dx*sn+dy*cs};
-    let nearest=Infinity,entry=null;
+    let nearest=Infinity,entry=null,edgeIndex=0;
     for(let i=0;i<edges.length;i++){
       const q=pointSegment(p,edges[i],edges[(i+1)%edges.length]);
-      if(q.distance<nearest){nearest=q.distance;entry={x:q.x,y:q.y};}
+      if(q.distance<nearest){nearest=q.distance;entry={x:q.x,y:q.y};edgeIndex=i;}
     }
     if(!entry)continue;
     if(!outline){
@@ -125,7 +125,16 @@ export function parkingRoadPlacement(doc,prop){
       nearest=distance(p,entry);
     }
     if(nearest>26||!outline&&nearest<.01)continue;
-    best={roadId:road.id,distance:hit.distance,gap:nearest,x:hit.x,y:hit.y};
+    const e0=edges[edgeIndex],e1=edges[(edgeIndex+1)%edges.length];
+    const ex=e1.x-e0.x,ey=e1.y-e0.y,el=Math.hypot(ex,ey);
+    if(el<1e-6)continue;
+    const normal=[ey/el,-ex/el];
+    // Determine exterior side using polygon winding.
+    const area=edges.reduce((sum,a,i)=>{const b=edges[(i+1)%edges.length];return sum+a.x*b.y-b.x*a.y;},0);
+    if(area<0){normal[0]*=-1;normal[1]*=-1;}
+    const side=Math.abs(normal[1])>Math.abs(normal[0])?(normal[1]<0?2:3):(normal[0]<0?0:1);
+    best={roadId:road.id,distance:hit.distance,gap:nearest,x:hit.x,y:hit.y,
+      access:{entry:[entry.x,entry.y],road:[p.x,p.y],outward:normal,side}};
   }
   return best;
 }
@@ -230,4 +239,19 @@ export function repairRoadsideObjects(doc,{alignAll=false}={}){
   // Neither a road edit nor "Fix all overlaps" should silently move a marker.
   return {doc:moved||rotated?{...doc,props}:doc,
     moved,rotated,adjustedMarkers:0,failed};
+}
+
+/** Cached road grid yields conservative pavement exclusions for strips in a
+ * source parking preview. Runtime uses its exact baked segment widths. */
+export function parkingRoadBlockers(doc,prop,box){
+  const [w,h]=parkingSize(prop),radius=Math.hypot(w,h)/2+2;
+  const result=[];
+  for(const seg of nearby(doc,prop,radius+getIndex(doc).highest)){
+    const road=seg.road,profile=road.elevation;
+    if(road.roadClass==='railway'||profile&&(profile.start_layer||profile.end_layer||profile.point_layers?.some(Boolean)))continue;
+    if(pointSegment(prop,seg.a,seg.b).distance>radius+road.width/2+.3)continue;
+    const dx=seg.b.x-seg.a.x,dy=seg.b.y-seg.a.y;
+    result.push(box((seg.a.x+seg.b.x)/2,(seg.a.y+seg.b.y)/2,Math.hypot(dx,dy)+.3,road.width+.3,Math.atan2(dy,dx)));
+  }
+  return result;
 }

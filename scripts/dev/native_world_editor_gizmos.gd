@@ -312,7 +312,7 @@ func set_draft(source: Dictionary, baseline: Dictionary, preview: Dictionary = {
 	selected_parking_review={}
 	for prop in source.get("props",[]):
 		if str(prop.id)!=source_id or str(prop.get("type",""))!="parking":continue
-		selected_parking_review=ParkingReview.review(ParkingReview.lot_instance(prop),ParkingReview.road_paths(source_roads))
+		selected_parking_review=ParkingReview.review(ParkingReview.lot_instance(prop),ParkingReview.road_paths(source_roads),draft_doc.get("props",[]))
 		break
 	selected_anchor_index = point_index if not source_id.is_empty() else -1
 	if not is_instance_valid(mountain_preview):
@@ -453,9 +453,10 @@ func _refresh_preview_scenery() -> void:
 			if not parking_roads_ready:
 				parking_roads=ParkingReview.road_paths(draft_doc.get("roads",[]))
 				parking_roads_ready=true
-			var access_review:=ParkingReview.review(instance,parking_roads)
+			var access_review:=ParkingReview.review(instance,parking_roads,draft_doc.get("props",[]))
 			instance.erase("road_access")
 			if access_review.has("access"):instance["road_access"]=access_review.access
+			instance["stall_blockers"]=access_review.get("stall_blockers",ParkingReview.source_solids(instance,draft_doc.get("props",[])))
 		instance["editor_draw_order"]=int(prop.get("drawOrder",0))
 		instance["editor_source_id"]=str(prop.id)
 		next_records[id]=prop.duplicate(true);next_instances[id]=instance
@@ -499,8 +500,9 @@ func _refresh_parking_roads() -> void:
 		if str(instance.get("kind",""))!="lot":continue
 		if not initialized:paths=ParkingReview.road_paths(draft_doc.get("roads",[]));initialized=true
 		instance.erase("road_access")
-		var review:=ParkingReview.review(instance,paths)
+		var review:=ParkingReview.review(instance,paths,draft_doc.get("props",[]))
 		if review.has("access"):instance.road_access=review.access
+		instance["stall_blockers"]=review.get("stall_blockers",ParkingReview.source_solids(instance,draft_doc.get("props",[])))
 	if initialized:
 		preview_scenery.queue_redraw()
 		for art in preview_order_batches:art.queue_redraw()

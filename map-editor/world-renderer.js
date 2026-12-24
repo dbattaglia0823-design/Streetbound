@@ -11,6 +11,8 @@ import {BASE_SIZE,drawStandaloneArt,drawGameVectorProp,gameArtKind,drawRuntimeSc
 import {roadInsertCandidate,regionInsertCandidate} from './world-edit-tools.js';
 import {bridgesForDocument,drawBridge} from './world-road-bridges.js';
 import {isMountainBarrier,drawMountainRegion} from './world-mountain-barriers.js';
+import {drawParking} from './parking-layout.js';
+import {parkingRoadPlacement,parkingRoadBlockers} from './world-road-placement.js';
 import {drawJunctionFixtures} from './world-junction-fixtures.js';
 
 /** Original illustrated vector preview. The map data contains geometry, not artwork copies. */
@@ -503,7 +505,38 @@ function drawBuilding(ctx,kind,prop={}){
     rect(ctx,-w/2+8,-h/2+7,w-16,5,'#596772');
   }
 }
-export function drawProp(ctx,prop,assets=[],gameArt=false){
+const parkingCache=new WeakMap();
+function authoredParking(prop,doc){
+  const [bw,bh]=prop.assetSize??BASE_SIZE.parking,scale=prop.scale??1,
+    size=[bw*scale*(prop.scaleX??1),bh*scale*(prop.scaleY??1)],angle=(prop.rotation??0)*Math.PI/180;
+  const layout={kind:'lot',p:[prop.x,prop.y],size,angle,parking_outline:prop.parkingOutline,
+    stall_width:prop.stallWidth,stall_direction:prop.stallDirection,entrance_width:prop.entranceWidth};
+  if(!doc)return layout;
+  let cache=parkingCache.get(doc);
+  if(!cache){cache=new Map();parkingCache.set(doc,cache);}
+  if(cache.has(prop))return cache.get(prop);
+  const rotate=(x,y,a)=>[x*Math.cos(a)-y*Math.sin(a),x*Math.sin(a)+y*Math.cos(a)];
+  const box=(x,y,w,h,a)=>[[-w/2,-h/2],[w/2,-h/2],[w/2,h/2],[-w/2,h/2]].map(([dx,dy])=>{
+    const [rx,ry]=rotate(dx,dy,a);return rotate(x+rx-prop.x,y+ry-prop.y,-angle);
+  });
+  layout.road_access=parkingRoadPlacement(doc,prop)?.access;
+  const radius=Math.hypot(...size)/2+2;
+  layout.stall_blockers=parkingRoadBlockers(doc,prop,box);
+  const solidKinds=new Set(['house','building','warehouse','garage','gas_station','barrier','decorative_vehicle','parked_car','rock','boulder','island','guardrail']);
+  for(const p of doc.props){
+    if(p===prop||p.hidden||p.collisionEnabled===false||(!solidKinds.has(p.type)&&p.assetCollision!=='solid'&&p.collisionEnabled!==true))continue;
+    const artwork=projectArtwork(p),base=p.assetSize??artwork?.size??BASE_SIZE[p.type];
+    if(!base)continue;
+    const w=base[0]*(p.scale??1)*(p.scaleX??1),h=base[1]*(p.scale??1)*(p.scaleY??1);
+    if(Math.hypot(p.x-prop.x,p.y-prop.y)>radius+Math.hypot(w,h)/2)continue;
+    layout.stall_blockers.push(box(p.x,p.y,w+.3,h+.3,(p.rotation??0)*Math.PI/180));
+  }
+  cache.set(prop,layout);return layout;
+}
+export function drawProp(ctx,prop,assets=[],gameArt=false,doc=null){
+  if(prop.type==='parking'){
+    const layout=authoredParking(prop,doc);ctx.save();ctx.translate(...layout.p);ctx.rotate(layout.angle);drawParking(ctx,layout);ctx.restore();return;
+  }
   if(prop.type==='stunt_ramp'){
     ctx.save();ctx.translate(prop.x,prop.y);ctx.rotate(prop.rotation*Math.PI/180);ctx.scale(prop.scale*(prop.scaleX??1),prop.scale*(prop.scaleY??1));
     ctx.fillStyle='#78868a';ctx.fillRect(-2.5,-4,5,8);ctx.fillStyle='#f1ae5b';ctx.fillRect(-2.5,-4,5,.3);
@@ -677,14 +710,15 @@ export function drawWorld(ctx,doc,options={}){
     drawRoads(ctx,visibleRoads,bounds,{...options,doc});
   }
   if(options.showScenery!==false){
-    const ordered=doc.props.slice().sort((a,b)=>(a.drawOrder??0)-(b.drawOrder??0));
+    const ground=p=>p.type==="parking"||p.type==="forecourt"?0:1;
+    const ordered=doc.props.slice().sort((a,b)=>(a.drawOrder??0)-(b.drawOrder??0)||ground(a)-ground(b));
     const drawAuthored=prop=>{
 
       if(prop.hidden)return;
       const boundSize=prop.type==='guardrail'&&prop.assetSize
         ?Math.max(...prop.assetSize)*prop.scale*Math.max(prop.scaleX??1,prop.scaleY??1)*.5+10:200;
       if(visible({minX:prop.x-boundSize,minY:prop.y-boundSize,maxX:prop.x+boundSize,maxY:prop.y+boundSize},bounds))
-        drawProp(ctx,prop,doc.assets||[],Boolean(options.runtimePreview));
+        drawProp(ctx,prop,doc.assets||[],Boolean(options.runtimePreview),doc);
     };
     for(const prop of ordered)if((prop.drawOrder??0)<0)drawAuthored(prop);
     if(options.runtimePreview)drawRuntimeScenery(ctx,options.runtimePreview,bounds,doc,options.zoom||1);
