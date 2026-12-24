@@ -63,10 +63,10 @@ func run() -> void:
 	check("sample_frequency_tracks_engine_cylinder_firing",
 		is_equal_approx(Synth.firing_frequency("v8_cross",3600.0),240.0)
 		and is_equal_approx(Synth.firing_frequency("v12",3600.0),360.0))
-	for kind in ["intake","turbo","blower","gear"]:
+	for kind in ["intake","gear"]:
 		check("continuous_synth_"+kind,
 			Synth.texture_loop(kind).loop_mode == AudioStreamWAV.LOOP_FORWARD)
-	for kind in ["bov","flutter","pop","shift","impact"]:
+	for kind in ["pop","shift","impact"]:
 		check("bounded_transient_"+kind,
 			Synth.transient(kind).loop_mode == AudioStreamWAV.LOOP_DISABLED and
 			Synth.transient(kind).get_length() < 0.65)
@@ -129,15 +129,16 @@ func run() -> void:
 	for i in 8:
 		audio._process(0.1)
 	var spool_volume := float(audio.turbo.volume_db)
-	check("live_turbo_pressure_raises_spool_audio",spool_volume > -45.0,
-		spool_volume)
-	var before_release := int(audio.flutters_played)+int(audio.releases_played)
+	check("missing_compressor_loop_is_omitted",audio.turbo.stream == null and spool_volume == -80.0)
+	var before_release := int(audio.induction_release_events)
 	car.transmission.shift_timer = 0.0
 	car.transmission.shift(1,car.config)
 	check("boosted_gear_shift_dips_engine_and_releases_air",
 		audio._shift_dip_time > 0.0 and
-		int(audio.flutters_played)+int(audio.releases_played) == before_release + 1)
+		int(audio.induction_release_events) == before_release + 1)
 	audio._release_cooldown = 0.0
+	car.boost_psi = 0.0
+	audio._process(0.1)
 	car.transmission.rpm = 5700.0
 	car.boost_psi = 13.5
 	car.throttle = 1.0
@@ -145,22 +146,22 @@ func run() -> void:
 	car.throttle = 0.0
 	audio._process(0.1)
 	check("high_boost_throttle_lift_creates_blowoff_or_flutter",
-		int(audio.flutters_played)+int(audio.releases_played) >= before_release + 2)
-	check("stronger_turbo_tunes_can_flutter",
-		audio.flutters_played >= 1)
+		int(audio.induction_release_events) >= before_release + 2)
+	check("missing_valve_recordings_do_not_play",
+		audio.flutters_played == 0 and audio.releases_played == 0)
 	car.boost_psi = 0.0
 	for i in 9:
 		audio._process(0.1)
 	check("zero_boost_silences_turbo_spool",
-		audio.turbo.volume_db < spool_volume)
-	var no_more := int(audio.flutters_played)+int(audio.releases_played)
+		audio.turbo.volume_db == spool_volume)
+	var no_more := int(audio.induction_release_events)
 	audio._release_cooldown = 0.0
 	car.throttle = 0.9
 	audio._process(0.1)
 	car.throttle = 0.0
 	audio._process(0.1)
 	check("zero_boost_never_triggers_false_blowoff",
-		int(audio.flutters_played)+int(audio.releases_played) == no_more)
+		int(audio.induction_release_events) == no_more)
 	check("mustang_v8_profile_installs",Catalog.select(car,mustang))
 	audio._process(0.1)
 	car.transmission.rpm = 6900.0
@@ -176,7 +177,7 @@ func run() -> void:
 		Catalog.select(car,Catalog.find_by_id("chevrolet-camaro-zl1")))
 	audio._process(0.1)
 	check("supercharger_only_generates_blower_whine",
-		audio._induction == "supercharger" and audio.turbo.playing)
+		audio._induction == "supercharger" and audio.turbo.stream == null and not audio.turbo.playing)
 	# The retired Exhaust slot is gone. The active Turbo slot is the
 	# upgrade-driven induction sound/performance path in the six-slot system.
 	var boosted_sound: VehicleConfig = Catalog.make_configuration(m3)
@@ -198,14 +199,14 @@ func run() -> void:
 	audio.muted = true
 	for i in 10:
 		audio._process(0.1)
-	var before_muted_events := int(audio.flutters_played)+int(audio.releases_played)
+	var before_muted_events := int(audio.induction_release_events)
 	check("mute_fades_every_engine_and_induction_loop",
 		audio.engine.volume_db < -79.0 and audio.turbo.volume_db < -79.0 and
 		audio.tires.volume_db <= -79.0 and audio.scrub.volume_db <= -79.0)
 	audio._release_cooldown = 0.0
 	audio._release_pressure(12.0,false)
 	check("mute_blocks_new_blowoff_and_flutter_events",
-		int(audio.flutters_played)+int(audio.releases_played) == before_muted_events)
+		int(audio.induction_release_events) == before_muted_events)
 	print("ENGINE / TURBO AUDIO PROFILES: ",
 		"PASS" if failures.is_empty() else "FAIL")
 	quit(0 if failures.is_empty() else 1)

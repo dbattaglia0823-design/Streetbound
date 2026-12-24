@@ -22,6 +22,8 @@ const LooseTires = preload("res://assets/audio/tire_loose.wav")
 @export var tire_stream: AudioStream
 @export var loose_tire_stream: AudioStream
 @export var shift_stream: AudioStream
+@export var turbo_spool_stream: AudioStream # Optional cleared loop
+@export var supercharger_whine_stream: AudioStream # Separate cleared loop
 @export var blowoff_stream: AudioStream
 @export var flutter_stream: AudioStream
 @export var exhaust_pop_stream: AudioStream
@@ -91,6 +93,11 @@ var _last_curb_height := 0.0
 var _shift_dip_time := 0.0
 var _limiter_dip_time := 0.0
 var _release_cooldown := 0.0
+var _pressure_armed := false
+var _released_pressure := 0.0
+var _pressure_recovered := true
+var _induction_hidden := false
+var induction_release_events := 0
 var _pop_cooldown := 0.0
 var _limiter_cooldown := 0.0
 var _curb_cooldown := 0.0
@@ -135,8 +142,8 @@ func _ready() -> void:
 	tires.stream = tire_stream if tire_stream != null else looped(AsphaltTires)
 	scrub.stream = loose_tire_stream if loose_tire_stream != null else looped(LooseTires)
 	shift.stream = shift_stream if shift_stream != null else Synth.transient("shift")
-	blowoff.stream = blowoff_stream if blowoff_stream != null else Synth.transient("bov")
-	flutter.stream = flutter_stream if flutter_stream != null else Synth.transient("flutter")
+	blowoff.stream = blowoff_stream
+	flutter.stream = flutter_stream
 	pop.stream = exhaust_pop_stream if exhaust_pop_stream != null else Synth.transient("pop")
 	impact.stream = Synth.transient("impact")
 	ignition.stream = ignition_stream if ignition_stream != null else Synth.transient("ignition")
@@ -180,6 +187,23 @@ func _ensure_engine_bus() -> void:
 			break
 
 
+func _induction_kind(cfg: VehicleConfig) -> String:
+	var kind := str(cfg.audio_induction).to_lower()
+	# Explicit hardware wins after the forced-induction upgrade migration.
+	# Older preview resources have only positive pressure and an audio alias.
+	if kind == "electric":
+		return kind
+	if cfg.boost_max_psi <= 0.05:
+		return "naturally_aspirated"
+	if "boost_type" in cfg:
+		var hardware := str(cfg.get("boost_type"))
+		if hardware in ["turbo","supercharger"]:
+			return hardware
+	if kind in ["supercharger","roots","centrifugal_supercharger","twin_screw_supercharger"]:
+		return "supercharger"
+	return "turbo"
+
+
 func _configure_engine(force := false) -> void:
 	if not is_instance_valid(vehicle) or vehicle.config == null:
 		return
@@ -188,14 +212,7 @@ func _configure_engine(force := false) -> void:
 	var aggression := clampf(cfg.audio_aggression,0.0,1.4)
 	var roughness := clampf(cfg.audio_exhaust_roughness,0.0,1.0)
 	var tone := clampf(cfg.audio_tone,-1.0,1.0)
-	var induction := str(cfg.audio_induction).to_lower()
-	# Catalogs and Toolkit profiles use several names for the same hardware.
-	if induction in ["turbocharged","single_turbo","twin_turbo"]:
-		induction = "turbo"
-	if induction in ["roots","centrifugal_supercharger","twin_screw_supercharger"]:
-		induction = "supercharger"
-	if induction == "turbo" and cfg.boost_max_psi <= 0.05:
-		induction = "naturally_aspirated"
+	var induction := _induction_kind(cfg)
 	if not force and _config_id == cfg.get_instance_id() and \
 		_profile_family == family and \
 		is_equal_approx(_profile_aggression,aggression) and \
@@ -213,6 +230,7 @@ func _configure_engine(force := false) -> void:
 	_flutter_strength = clampf(cfg.audio_flutter,0.0,1.0)
 	_last_throttle = 0.0
 	_last_boost = 0.0
+	_reset_pressure()
 	_last_rpm_fraction = 0.0
 	_last_gear = vehicle.transmission.gear
 	_overrun_clock = 0.0
@@ -232,8 +250,12 @@ func _configure_engine(force := false) -> void:
 			"coast_"+band_names[i],explicit_coast[i],family,i,false,
 			aggression,roughness,tone))
 	streams.append(Synth.texture_loop("intake"))
-	streams.append(Synth.texture_loop(
-		"blower" if induction == "supercharger" else "turbo"))
+	var induction_sample: AudioStream = null
+	if induction == "turbo":
+		induction_sample = SampleBank.resolve(cfg.audio_sample_id,family,"turbo_spool",turbo_spool_stream)
+	elif induction == "supercharger":
+		induction_sample = SampleBank.resolve(cfg.audio_sample_id,family,"supercharger_whine",supercharger_whine_stream)
+	streams.append(_induction_loop(induction_sample))
 	streams.append(Synth.texture_loop("gear"))
 	streams.append(Synth.texture_loop("wind"))
 	streams.append(Synth.texture_loop("road"))
@@ -244,7 +266,8 @@ func _configure_engine(force := false) -> void:
 		player.stop()
 		player.stream = streams[i]
 		player.volume_db = -80.0
-		player.play()
+		if player.stream != null:
+			player.play()
 	# One-shots can also be replaced by a cleared model or family sample.
 	var fx_players: Array[AudioStreamPlayer] = [
 		shift,blowoff,flutter,pop,ignition,shutdown,downshift,limiter,curb]
@@ -277,7 +300,14 @@ func _configure_engine(force := false) -> void:
 	for i in fx_players.size():
 		var resolved: AudioStream = SampleBank.resolve(cfg.audio_sample_id,
 			family,fx_slots[i],fx_overrides[i])
-		if resolved == null:
+		if i in [1,2]:
+			# No compressor waveform synthesis or unrelated substitute.
+			if induction != "turbo":
+				resolved = null
+			else:
+				resolved = _induction_one_shot(resolved)
+			fx_players[i].stop()
+		elif resolved == null:
 			resolved = Synth.transient(fx_fallbacks[i])
 		if fx_players[i].stream != resolved:
 			fx_players[i].stop()
@@ -312,7 +342,8 @@ func _engine_recording_or_original(cfg: VehicleConfig, slot: String,
 
 
 func _on_shift(new_gear: int) -> void:
-	var downshifted := new_gear < _last_gear
+	var prior_gear := _last_gear
+	var downshifted := new_gear < prior_gear
 	_last_gear = new_gear
 	if _induction == "electric":
 		return # Single-speed EVs must not fake a combustion shift event.
@@ -330,12 +361,15 @@ func _on_shift(new_gear: int) -> void:
 			0.88,1.6)
 		downshift.play()
 		downshifts_played += 1
-	if _induction == "turbo" and is_instance_valid(vehicle) and \
-		vehicle.boost_psi >= 2.5 and _release_cooldown <= 0.0:
-		_release_pressure(vehicle.boost_psi,true)
+	_release_on_shift(prior_gear,new_gear)
 	if _profile_aggression >= 0.8 and _last_rpm_fraction >= 0.72 and \
 		_pop_cooldown <= 0.0 and not downshifted:
 		_play_pop(0.7)
+
+
+func _release_on_shift(prior_gear: int, new_gear: int) -> void:
+	if new_gear > prior_gear and prior_gear > 0 and is_instance_valid(vehicle) and not vehicle.reversing:
+		_release_pressure(maxf(vehicle.boost_psi,_last_boost),true)
 
 
 func _on_impact(strength: float) -> void:
@@ -344,26 +378,66 @@ func _on_impact(strength: float) -> void:
 		impact.play()
 
 
+func _induction_loop(source: AudioStream) -> AudioStream:
+	if source == null:
+		return null
+	# Duplicate imported resources before changing loop metadata.
+	if source is AudioStreamWAV:
+		return looped(source)
+	var stream := source.duplicate() as AudioStream
+	if stream is AudioStreamOggVorbis or stream is AudioStreamMP3:
+		stream.loop = true
+	return stream
+
+
+func _induction_one_shot(source: AudioStream) -> AudioStream:
+	if source == null:
+		return null
+	var stream := source.duplicate() as AudioStream
+	if stream is AudioStreamWAV:
+		stream.loop_mode = AudioStreamWAV.LOOP_DISABLED
+	elif stream is AudioStreamOggVorbis or stream is AudioStreamMP3:
+		stream.loop = false
+	return stream
+
+
+func _reset_pressure() -> void:
+	_pressure_armed = false
+	_released_pressure = 0.0
+	_pressure_recovered = true
+	_release_cooldown = 0.0
+	blowoff.stop()
+	flutter.stop()
+
+
 func _release_pressure(psi: float, during_shift := false) -> void:
-	if muted or _induction != "turbo" or _release_cooldown > 0.0 or \
-		not is_instance_valid(vehicle) or vehicle.config.boost_max_psi <= 0.05:
+	if muted or _induction_hidden or _induction != "turbo" or not _pressure_armed or \
+		_release_cooldown > 0.0 or not is_instance_valid(vehicle) or \
+		vehicle.config.boost_max_psi <= 0.05 or vehicle.reversing or vehicle.garage_ghost or \
+		vehicle.transmission.gear <= 0 or _induction_kind(vehicle.config) != "turbo":
 		return
 	var ratio := clampf(psi/maxf(vehicle.config.boost_max_psi,0.1),0.0,1.0)
-	if psi < 2.0 or ratio < 0.16:
+	if psi < 2.0 or ratio < 0.20:
 		return
-	_release_cooldown = 0.28
-	# Strong turbo tunes chatter, while mild recirculated valves produce
-	# shorter air discharge. Pressure and cooldown prevent fake releases.
-	var flutter_strength := _flutter_strength*(0.82 if during_shift else 1.0)
-	if flutter_strength >= 0.52 and ratio > 0.26:
-		flutter.pitch_scale = clampf(0.78+ratio*0.42,0.75,1.4)
-		flutter.volume_db = -32.0+ratio*8.0+_profile_aggression*2.0
-		flutter.play()
+	_pressure_armed = false
+	_pressure_recovered = false
+	_released_pressure = psi
+	_release_cooldown = 0.42
+	induction_release_events += 1
+	# Release qualification is separate from actual playback. Missing
+	# cleared recordings deliberately give silence, not a fake effect.
+	var use_flutter := _flutter_strength*(0.82 if during_shift else 1.0) >= 0.52 and ratio > 0.30
+	var player := flutter if use_flutter and flutter.stream != null else blowoff
+	if player.stream == null:
+		return
+	blowoff.stop()
+	flutter.stop()
+	player.pitch_scale = clampf(0.84+ratio*0.31,0.84,1.15)
+	player.volume_db = -29.0+ratio*11.0+_profile_aggression*1.5
+	player.play()
+	if player == flutter:
 		flutters_played += 1
 	else:
-		blowoff.pitch_scale = 0.84+ratio*0.32
-		blowoff.volume_db = -30.0+ratio*10.0+_profile_aggression*1.5
-		blowoff.play()
 		releases_played += 1
 
 
@@ -412,7 +486,9 @@ func _process(dt: float) -> void:
 	if not is_instance_valid(vehicle) or vehicle.config == null:
 		return
 	_configure_engine()
+	_induction_hidden = vehicle.garage_ghost
 	if vehicle.garage_ghost:
+		_reset_pressure()
 		for child in get_children():
 			if child is AudioStreamPlayer or child is AudioStreamPlayer2D:child.volume_db=-80.0
 		for voice in generic_recorded_engine.voices:voice.volume_db=-80.0
@@ -420,6 +496,7 @@ func _process(dt: float) -> void:
 	# Mute is a hard audio boundary, not a multi-frame fade. A quiet
 	# exponential tail is still audible and can leak across car changes.
 	if muted:
+		_reset_pressure()
 		for voice in _loop_players:
 			voice.volume_db = -80.0
 		for voice in [recorded_texture, intake, turbo, electric_drive,
@@ -442,9 +519,7 @@ func _process(dt: float) -> void:
 	var throttle := clampf(vehicle.brake if vehicle.reversing else vehicle.throttle,
 		0.0,1.0)
 	var boost := maxf(0.0,vehicle.boost_psi)
-	if _last_throttle-throttle > 0.27 and _last_throttle >= 0.47 and \
-		_last_boost >= 2.4:
-		_release_pressure(_last_boost,false)
+	_track_pressure(cfg,throttle,boost)
 	if _last_throttle-throttle > 0.35 and _last_throttle >= 0.58 and \
 		_last_rpm_fraction > 0.60 and _profile_aggression >= 0.68:
 		_play_pop(revs)
@@ -516,20 +591,7 @@ func _process(dt: float) -> void:
 	intake.volume_db = lerpf(intake.volume_db,
 		-80.0 if muted or _induction == "electric" else intake_volume,
 		1.0-exp(-9.0*delta))
-	var turbo_db := -80.0
-	if _induction == "turbo" and cfg.boost_max_psi > 0.05:
-		var pressure := clampf(boost/cfg.boost_max_psi,0.0,1.0)
-		# Spool should become distinctly audible under real boost without
-		# increasing the zero-pressure floor (M3 12 PSI regression).
-		turbo_db = -68.0+pressure*24.0+throttle*4.0+revs*3.0+ \
-			cfg.audio_turbo_presence*3.0
-		turbo.pitch_scale = 0.80+revs*0.48+pressure*0.32
-	elif _induction == "supercharger":
-		turbo_db = -61.0+revs*9.0+throttle*6.0+ \
-			cfg.audio_turbo_presence*2.0
-		turbo.pitch_scale = 0.85+revs*0.65
-	turbo.volume_db = lerpf(turbo.volume_db,
-		-80.0 if muted else turbo_db,1.0-exp(-13.0*delta))
+	_update_induction_mix(cfg,revs,normalized_boost,shift_gain,delta)
 	nitrous_rush.pitch_scale = .86+revs*.30
 	var nitrous_db := -35.0+throttle*5.0+revs*3.0 if vehicle.nitrous_active and _induction != "electric" else -80.0
 	nitrous_rush.volume_db = lerpf(nitrous_rush.volume_db,-80.0 if muted else nitrous_db,1.0 if muted else 1.0-exp(-18.0*delta))
@@ -622,6 +684,42 @@ func _process(dt: float) -> void:
 			shutdown,downshift,limiter,curb]:
 		player.stream_paused = muted
 
+
+func _track_pressure(cfg: VehicleConfig, throttle: float, boost: float) -> void:
+	if not muted and _induction == "turbo" and not vehicle.reversing and vehicle.transmission.gear > 0:
+		var boost_ratio := boost/maxf(cfg.boost_max_psi,0.1)
+		if not _pressure_recovered and boost <= _released_pressure*0.60:
+			_pressure_recovered = true
+		if _pressure_recovered and _release_cooldown <= 0.0 and throttle >= 0.55 and \
+			boost >= 2.0 and boost_ratio >= 0.20:
+			_pressure_armed = true
+		# A pedal closing edge, not repeated low-throttle samples; pressure
+		# from the previous frame survives the actual simulation's quick dump.
+		if throttle <= 0.28 and _last_throttle > 0.28:
+			_release_pressure(_last_boost,false)
+		if throttle <= 0.28 and boost < 1.0:
+			_pressure_armed = false
+	else:
+		_pressure_armed = false
+
+func _update_induction_mix(cfg: VehicleConfig, revs: float, normalized_boost: float, shift_gain: float, delta: float) -> void:
+	var turbo_db := -80.0
+	var target_induction_pitch := 1.0
+	var pressure := smoothstep(0.04,0.88,normalized_boost)
+	if _induction == "turbo" and cfg.boost_max_psi > 0.05:
+		# Audible only under actual measured pressure; spool decays with the
+		# real pressure rather than pedal position or artificial rev pulses.
+		var gain := pressure*(0.30+0.70*_filtered_load)*shift_gain
+		turbo_db = -26.0+clampf(cfg.audio_turbo_presence,0.0,1.4)*2.5+linear_to_db(maxf(gain,0.0001))
+		target_induction_pitch = 0.72+pressure*0.67+revs*0.16
+	elif _induction == "supercharger" and cfg.boost_max_psi > 0.05:
+		# Belt-driven whine follows shaft speed with load/boost shaping gain.
+		var gain := smoothstep(0.09,0.90,revs)*(0.18+0.50*_filtered_load+0.32*pressure)
+		turbo_db = -27.0+clampf(cfg.audio_turbo_presence,0.0,1.4)*2.0+linear_to_db(maxf(gain,0.0001))
+		target_induction_pitch = 0.65+revs*0.95
+	turbo.pitch_scale = lerpf(turbo.pitch_scale,target_induction_pitch,1.0-exp(-17.0*delta))
+	turbo.volume_db = -80.0 if muted or turbo.stream == null else lerpf(turbo.volume_db,
+		maxf(-80.0,turbo_db),1.0-exp(-(16.0 if turbo_db>turbo.volume_db else 12.0)*delta))
 
 func looped(source: AudioStreamWAV) -> AudioStreamWAV:
 	var stream := source.duplicate() as AudioStreamWAV

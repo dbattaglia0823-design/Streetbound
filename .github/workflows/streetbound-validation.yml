@@ -1347,6 +1347,8 @@ jobs:
         run: timeout --signal=SIGINT --kill-after=5s 110s ./Godot_v4.4.1-stable_linux.x86_64 --headless --path . --fixed-fps 60 --script res://tests/fleet_audio_mastering_test.gd
       - name: Verify engine audio profiles, loop blending, turbo spool, blowoff, flutter and installed turbo
         run: timeout --signal=SIGINT --kill-after=5s 100s ./Godot_v4.4.1-stable_linux.x86_64 --headless --path . --fixed-fps 60 --script res://tests/engine_turbo_audio_test.gd
+      - name: Verify source-aware turbo and supercharger playback controls
+        run: timeout --signal=SIGINT --kill-after=5s 60s ./Godot_v4.4.1-stable_linux.x86_64 --headless --path . --fixed-fps 60 --script res://tests/induction_routing_test.gd
       - name: Verify HUD, camera, input, sound and playable scene
         run: ./Godot_v4.4.1-stable_linux.x86_64 --headless --path . --fixed-fps 60 --script res://tests/runtime_test.gd
       - name: Verify camera speed feedback and bounded visual effects
