@@ -4,6 +4,8 @@ extends Node2D
 const PPM := 20.0
 const Art = preload("res://scripts/world/coast_art.gd")
 const EditSession=preload("res://scripts/dev/native_map_edit_session.gd")
+const ParkingReview=preload("res://scripts/dev/native_parking_review.gd")
+var selected_parking_review: Dictionary={}
 const MarkerRules=preload("res://scripts/world/authored_marker_rules.gd")
 const DealerPavement=preload("res://scripts/world/dealership_pavement.gd")
 const RoadJump=preload("res://scripts/world/road_jump.gd")
@@ -80,6 +82,7 @@ const HitboxGarage=preload("res://scripts/world/garage_geometry.gd")
 var preview_indices: Dictionary={}
 var scenery_rebuild_count:=0
 var _props_stamp:=-1
+var _parking_road_stamp:=-1
 var _auto_rail_stamp:=-1
 var _auto_rail_preview: Array[PackedVector2Array]=[]
 var _collision_stamp:=-1
@@ -135,7 +138,15 @@ func set_draft(source: Dictionary, baseline: Dictionary, preview: Dictionary = {
 	var props_stamp: int=hash([source.get("props",[]),baseline.get("props",[]),str(preview.get("id",""))])
 	if props_stamp!=_props_stamp:
 		_props_stamp=props_stamp;_refresh_preview_scenery()
+	elif _parking_road_stamp!=context_stamp:
+		_refresh_parking_roads()
+	_parking_road_stamp=context_stamp
 	selected_source_id = source_id
+	selected_parking_review={}
+	for prop in source.get("props",[]):
+		if str(prop.id)!=source_id or str(prop.get("type",""))!="parking":continue
+		selected_parking_review=ParkingReview.review(ParkingReview.lot_instance(prop),ParkingReview.road_paths(source_roads))
+		break
 	selected_anchor_index = point_index if not source_id.is_empty() else -1
 	if not is_instance_valid(mountain_preview):
 		mountain_preview=MountainPreview.new();add_child(mountain_preview)
@@ -211,6 +222,8 @@ func _refresh_preview_scenery() -> void:
 		add_child(preview_scenery)
 	var rendered: Array[Dictionary] = []
 	preview_indices.clear();scenery_rebuild_count+=1
+	var parking_roads: Array[Dictionary]=[]
+	var parking_roads_ready:=false
 	for prop in draft_doc.get("props",[]):
 		if bool(prop.get("hidden",false)) or (not _prop_modified(prop) and str(prop.id)!=str(drag_preview.get("id",""))):
 			continue
@@ -259,19 +272,13 @@ func _refresh_preview_scenery() -> void:
 			instance["stall_width"]=float(prop.get("stallWidth",3.0))
 			instance["stall_direction"]=str(prop.get("stallDirection","auto"))
 			instance["entrance_width"]=float(prop.get("entranceWidth",8.0))
-			if prop.has("parkingOutline"):
-				instance["parking_outline"]=prop.parkingOutline
-				var nearest:=INF
-				var road_at:=Vector2.ZERO
-				for road in draft_doc.get("roads",[]):
-					if str(road.get("roadClass",""))=="railway" or road.has("elevation"):continue
-					var line:=EditSession.road_path(road)
-					for i in range(1,line.size()):
-						var at:=Geometry2D.get_closest_point_to_segment(pos,line[i-1],line[i])
-						if at.distance_squared_to(pos)<nearest:nearest=at.distance_squared_to(pos);road_at=at
-				if nearest<INF:
-					var access:=preload("res://scripts/world/parking_access.gd").access_for(instance,road_at*PPM)
-					if not access.is_empty():instance["road_access"]=access
+			if prop.has("parkingOutline"):instance["parking_outline"]=prop.parkingOutline
+			if not parking_roads_ready:
+				parking_roads=ParkingReview.road_paths(draft_doc.get("roads",[]))
+				parking_roads_ready=true
+			var access_review:=ParkingReview.review(instance,parking_roads)
+			instance.erase("road_access")
+			if access_review.has("access"):instance["road_access"]=access_review.access
 		instance["editor_draw_order"]=int(prop.get("drawOrder",0))
 		instance["editor_source_id"]=str(prop.id)
 		preview_indices[str(prop.id)]=rendered.size();rendered.append(instance)
@@ -301,6 +308,23 @@ func _refresh_preview_scenery() -> void:
 	preview_scenery.visible=bool(layer_flags.get("scenery",true))
 	preview_scenery.queue_redraw()
 	_refresh_drag_canvases()
+
+# Road edits alter the throat independently of lot placement. Recalculate only
+# displayed draft lots, not all prop textures/collision bodies.
+func _refresh_parking_roads() -> void:
+	if not is_instance_valid(preview_scenery):return
+	var paths: Array[Dictionary]=[]
+	var initialized:=false
+	for instance in preview_scenery.prop_list:
+		if str(instance.get("kind",""))!="lot":continue
+		if not initialized:paths=ParkingReview.road_paths(draft_doc.get("roads",[]));initialized=true
+		instance.erase("road_access")
+		var review:=ParkingReview.review(instance,paths)
+		if review.has("access"):instance.road_access=review.access
+	if initialized:
+		preview_scenery.queue_redraw()
+		for art in preview_order_batches:art.queue_redraw()
+
 
 func _refresh_drag_canvases() -> void:
 	if not is_instance_valid(drag_scenery):
@@ -1091,6 +1115,18 @@ func _draw_hitbox_view() -> void:
 			_hitbox_rect(center,size,angle)
 
 
+func _draw_selected_parking_access() -> void:
+	if runtime_playtest or selected_parking_review.is_empty() or not bool(layer_flags.get("scenery",true)):return
+	if str(drag_preview.get("kind",""))=="prop":return
+	var polygon: PackedVector2Array=selected_parking_review.get("polygon",PackedVector2Array())
+	if polygon.is_empty():return
+	var color:=Color("#70f0ac") if str(selected_parking_review.status)=="candidate" else Color("#ffd080")
+	var fill:=color;fill.a=.28
+	draw_colored_polygon(polygon,fill)
+	polygon.append(polygon[0])
+	draw_polyline(polygon,color,2.5/maxf(.003,zoom_level),true)
+
+
 func _draw() -> void:
 	static_redraw_count+=1
 	if not is_instance_valid(world) or world.data.is_empty():
@@ -1106,6 +1142,7 @@ func _draw() -> void:
 	for canvas in preview_junction_canvases:canvas.queue_redraw()
 	for canvas in preview_alley_access.values():canvas.queue_redraw()
 	_draw_draft()
+	_draw_selected_parking_access()
 	if show_hitboxes and not runtime_playtest and layer_flags.get("scenery",true):_draw_hitbox_view()
 	if not runtime_playtest and layer_flags.get("roads",true):
 		for path in _auto_rail_preview:

@@ -532,6 +532,13 @@ jobs:
           grep -q 'INTEGRATED MAP EDITOR: PASS' /tmp/integrated-map-editor.log
           ! grep -E 'SCRIPT ERROR:|ERROR: Failed to load script|Parse Error:|^FAIL ' /tmp/integrated-map-editor.log
           ! grep -E 'SCRIPT ERROR:|ERROR: Failed to load script|Parse Error:|^FAIL ' /tmp/native-authoring-463.log
+      - name: Verify native parking entrance review and draft roundtrip (4.6.3)
+        if: ${{ !cancelled() && steps.cold_import.outcome == 'success' }}
+        run: |
+          set -o pipefail
+          timeout --signal=SIGINT --kill-after=5s 75s ./Godot_v4.6.3-stable_linux.x86_64 --headless --path . --fixed-fps 60 --script res://tests/native_parking_review_test.gd 2>&1 | tee /tmp/native-parking-review-463.log
+          grep -q 'NATIVE PARKING REVIEW: PASS' /tmp/native-parking-review-463.log
+          ! grep -E 'SCRIPT ERROR:|ERROR: Failed to load script|Parse Error:|^FAIL ' /tmp/native-parking-review-463.log
       - name: Verify waypoint shortest paths and legal junction routing
         if: ${{ !cancelled() && steps.cold_import.outcome == 'success' }}
         run: |

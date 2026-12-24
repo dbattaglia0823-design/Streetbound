@@ -231,6 +231,8 @@ var group_move_x: SpinBox
 var group_move_y: SpinBox
 var road_rotation_step: SpinBox
 var inspector_road_front: OptionButton
+const ParkingReview=preload("res://scripts/dev/native_parking_review.gd")
+var inspector_parking_access: Label
 var inspector_parking_panel: VBoxContainer
 var inspector_parking_direction: OptionButton
 var inspector_scale: SpinBox
@@ -3346,6 +3348,9 @@ func _refresh_inspector() -> void:
 	if inspector_parking_panel.visible:
 		_select_road_option(inspector_parking_direction,str(record.item.get("stallDirection","auto")))
 		inspector_parking_direction.disabled=_editing_locked()
+		var access_review:=ParkingReview.review(ParkingReview.lot_instance(record.item),ParkingReview.road_paths(authoring.doc.get("roads",[])))
+		inspector_parking_access.text=str(access_review.text)
+		inspector_parking_access.add_theme_color_override("font_color",Color("#93e5bd") if str(access_review.status)=="candidate" else Color("#ffd080"))
 	point_picker.visible=exists and record.category in ["roads","races","regions"]
 	remove_point_button.visible=point_picker.visible
 	# Race setup already owns the Add checkpoint on road action.
@@ -4429,13 +4434,17 @@ func _finish_shape() -> void:
 		_notice(authoring.last_error if not authoring.last_error.is_empty() else "Race route could not be saved. Check gate spacing and starting grid.")
 		return
 	source_id=identity;source_anchor=-1;draft_points.clear()
+	var placed_parking: bool=tool_name=="draw_terrain" and _option_value(terrain_biome)=="parking lot"
 	var placed_race: bool=tool_name=="draw_race"
-	if placed_race:tool_name="move_prop";mode_label.text="SELECT / EDIT";_update_active_tool_style()
+	if placed_race or placed_parking:tool_name="move_prop";mode_label.text="SELECT / EDIT";_update_active_tool_style()
 	_refresh_authoring()
 	_notice("Created "+identity+". Select/Edit to move it; Save to Game when ready.")
 	# Open the full setup immediately after placing a new race, as well as
 	# from Edit Race on any subsequently selected race.
 	if placed_race:race_editor.open_for(self,identity)
+	if placed_parking:
+		var access_review:=ParkingReview.review(ParkingReview.lot_instance(authoring.prop_at_id(identity)),ParkingReview.road_paths(authoring.doc.get("roads",[])))
+		_notice("Parking lot created. "+str(access_review.text))
 
 func _cancel_gesture() -> void:
 	if not event_placement.is_empty():_event_cancel();return

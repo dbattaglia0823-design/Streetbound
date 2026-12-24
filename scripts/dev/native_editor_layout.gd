@@ -373,7 +373,12 @@ static func build(e) -> void:
 	e.inspector_collision.toggled.connect(func(_enabled: bool)->void:e._commit_inspector("collisionEnabled"))
 	e.prop_transforms=VBoxContainer.new();inspector.add_child(e.prop_transforms)
 	e.inspector_parking_panel=column(e.prop_transforms)
-	heading(e.inspector_parking_panel,"PARKING SPOT DIRECTION")
+	heading(e.inspector_parking_panel,"PARKING & ROAD ACCESS")
+	e.inspector_parking_access=Label.new()
+	e.inspector_parking_access.name="ParkingAccessReview"
+	e.inspector_parking_access.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
+	e.inspector_parking_access.add_theme_font_size_override("font_size",12)
+	e.inspector_parking_panel.add_child(e.inspector_parking_access)
 	e.inspector_parking_direction=e._options(e.inspector_parking_panel,"Direction of parked cars relative to the lot",["auto","horizontal","vertical"])
 	e.inspector_parking_direction.name="ParkingSpotDirection"
 	e.inspector_parking_direction.item_selected.connect(e._change_parking_direction)
