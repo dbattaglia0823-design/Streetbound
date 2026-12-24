@@ -96,6 +96,11 @@ jobs:
           timeout --signal=SIGINT --kill-after=5s 100s "$engine" --headless --audio-driver Dummy --path . --script res://tests/haven_reach_city_collision_test.gd 2>&1 | tee /tmp/haven-city-collision.log
           grep -q 'HAVEN CITY COLLISION: PASS' /tmp/haven-city-collision.log
           ! grep -E 'SCRIPT ERROR:|Parse Error:|^FAIL ' /tmp/haven-city-collision.log
+          qa="$(mktemp -d)"
+          export XDG_DATA_HOME="$qa" STREETBOUND_QA_PROFILE="$qa"
+          timeout --signal=SIGINT --kill-after=5s 180s "$engine" --headless --audio-driver Dummy --path . --fixed-fps 60 --script res://tests/haven_reach_parking_test.gd 2>&1 | tee /tmp/haven-shared-parking.log
+          grep -q 'HAVEN SHARED PARKING: PASS' /tmp/haven-shared-parking.log
+          ! grep -E 'SCRIPT ERROR:|Parse Error:|^FAIL ' /tmp/haven-shared-parking.log
           timeout 220s python3 -B tests/run_dynamic_online_smoke.py "$engine" race
           timeout 220s python3 -B tests/run_dynamic_online_smoke.py "$engine" robbery
       - name: Verify original production artwork and explicit review routing
