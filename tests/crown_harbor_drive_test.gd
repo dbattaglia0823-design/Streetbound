@@ -1,4 +1,5 @@
 extends "res://tests/crown_harbor_map_test.gd"
+const VisibleRobbery=preload("res://tests/fixtures/robbery_visible_solver.gd")
 ## Physical native route probes. Starting placement is permitted per independent
 ## route; after that only real accelerator, brake and steer are written by
 ## RaceAIDriver. No coordinate corrections or hidden boosts during a drive.
@@ -131,15 +132,8 @@ func contract_test()->void:
 		check("physical_courier_arrival_pays_once",contracts.active.is_empty() and wallet.balance>before_balance,[wallet.balance-before_balance,contracts.notice]);return
 	if not check("actual_driven_arrival_opens_minigame",contracts.stage=="minigame" and is_instance_valid(contracts.robbery_popup) and wallet.balance==before_balance,result):return
 	var popup:CanvasLayer=contracts.robbery_popup
-	var interact:Button=popup.root_panel.find_child("Interact",true,false)
-	if not check("actual_visible_minigame_interaction",is_instance_valid(interact) and not interact.disabled):return
-	# Genuine click signals on the actual visible minigame actions. Some
-	# tiers require more than one hit before the first item is exposed.
-	for i in 12:
-		if interact.disabled:break
-		interact.pressed.emit();await frames(2)
-		var item:Button=popup.root_panel.find_child("Loot0_0",true,false)
-		if is_instance_valid(item) and not item.disabled:item.pressed.emit();await frames(2);break
+	if not check("actual_visible_minigame_challenge",await VisibleRobbery.solve_popup(popup,self)):return
+	if not check("actual_visible_minigame_loot",await VisibleRobbery.collect_popup(popup,self)):return
 	if not check("actual_minigame_collects_legal_cargo",popup.session.used()>0 and popup.session.fraction()>0.0):return
 	var fraction:float=popup.session.fraction();var expected:Dictionary=Rules.configured_reward("robbery",contracts.offer_settings)
 	popup.exit_button.pressed.emit();await frames(5)

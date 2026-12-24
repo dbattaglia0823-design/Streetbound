@@ -1,4 +1,5 @@
 extends SceneTree
+const ChallengeSolver=preload("res://tests/robbery_challenge_solver.gd")
 ## Fixed gameplay rewards, authored marker links and anti-duplicate payouts.
 const Contracts = preload("res://scripts/world/driving_contract_rules.gd")
 const MarkerRules = preload("res://scripts/world/authored_marker_rules.gd")
@@ -386,7 +387,7 @@ func run() -> void:
 	check("authored_robbery_opens_minigame_without_payout",is_instance_valid(legacy_popup) and economy.balance==balance_before_robbery and str(staged.get("stage"))=="minigame")
 	var legacy_earned:=0
 	if is_instance_valid(legacy_popup):
-		while legacy_popup.session.stations[0].hits>0:legacy_popup.session.interact()
+		check("legacy_generic_real_challenge_solved",ChallengeSolver.solve(legacy_popup.session))
 		legacy_popup.session.collect(str(legacy_popup.session.stations[0].items[0].id))
 		legacy_earned=legacy_popup.session.cash()
 		legacy_popup.call("_finish")
@@ -428,7 +429,7 @@ func run() -> void:
 	var earned: int=0
 	var collected_weight:int=0
 	if is_instance_valid(popup):
-		while popup.session.stations[0].hits>0:popup.session.interact()
+		check("risk_real_challenge_solved",ChallengeSolver.solve(popup.session))
 		popup.session.collect(str(popup.session.stations[0].items[0].id))
 		earned=popup.session.cash()
 		collected_weight=popup.session.used()

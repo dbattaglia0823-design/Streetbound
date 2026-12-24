@@ -38,8 +38,18 @@ var local_input_locked:=false
 var collector_id:=0
 var opened_job_id:=0
 var authority_game: RefCounted
-var action_count:=0
+var action_count:=0 # Last consecutive action accepted by the host.
+var local_action_sequence:=0
+var _finish_wait_until_ms:=0
+var _authority_clock_ms:=0
+var _action_clock_ms:=0
+var _action_tokens:=0.0
+var _rate_rejections:=0
 const MAX_ACTIONS:=1024
+# Deliberately accommodates normal fast input and a delayed reliable burst.
+# Malformed, duplicate, and unauthorized packets never advance a puzzle.
+const ACTION_BURST:=64.0
+const ACTION_RATE:=32.0
 var prior_external_input:=false
 var message := ""
 var consent_id := 0
@@ -457,8 +467,7 @@ func _physics_process(dt: float) -> void:
 		if not _police_clear() or not _near(_car(collector_id),_marker(str(offer.robbery_marker_id)),RALLY_RADIUS_M):
 			_finish(false,"ROBBERY INTERRUPTED")
 			return
-		if authority_game!=null and authority_game.tick(dt):
-			_settle_minigame()
+		if authority_game!=null:_sync_authority_clock()
 	elif state=="handoff":
 		var target:=_marker(str(offer.robbery_marker_id))
 		if not _police_clear():
@@ -496,6 +505,11 @@ func _open_minigame(offer: Dictionary,driver: int) -> void:
 		return
 	collector_id=driver
 	action_count=0
+	local_action_sequence=0
+	_authority_clock_ms=Time.get_ticks_msec()
+	_action_clock_ms=_authority_clock_ms
+	_action_tokens=ACTION_BURST
+	_rate_rejections=0
 	state="minigame"
 	var car:=_car(driver)
 	car.command=Vector4(0.0,0.0,0.0,1.0)
@@ -506,6 +520,7 @@ func _open_minigame(offer: Dictionary,driver: int) -> void:
 func _open_local_minigame() -> void:
 	if opened_job_id==job_id or collector_id!=int(session.own_id()):return
 	opened_job_id=job_id
+	local_action_sequence=0
 	var car:=_car(collector_id)
 	if not is_instance_valid(car):return
 	prior_external_input=car.external_input
@@ -523,6 +538,7 @@ func _open_local_minigame() -> void:
 		_cancel_action()
 
 func _close_minigame() -> void:
+	_finish_wait_until_ms=0
 	if is_instance_valid(robbery_popup):
 		robbery_popup.call("cancel")
 	robbery_popup=null
@@ -534,38 +550,94 @@ func _close_minigame() -> void:
 			car.nitrous_requested=false
 			car.external_input=prior_external_input
 
+## Only small canonical command primitives reach the deterministic model.
+## Legacy tapping/rotation/tool selection cannot unlock the new challenge.
+static func valid_action_packet(action:String,value:Variant)->bool:
+	match action:
+		"challenge":return value is int and int(value)>=0 and int(value)<64
+		"navigate":return value is int and int(value) in [-1,1]
+		"collect","discard":return value is String and not value.is_empty() and value.length()<=16
+	return false
+
+func _sync_authority_clock()->bool:
+	if state!="minigame" or authority_game==null:return false
+	# The server owns elapsed wall time, even if physics ticks are delayed.
+	# A packet arriving after the deadline cannot add items or solve a gate.
+	var now:=Time.get_ticks_msec()
+	var elapsed:=maxf(0.0,float(now-_authority_clock_ms)/1000.0)
+	_authority_clock_ms=now
+	if seconds_left<=0.0 or not _connected(collector_id) or not _police_clear() or not _near(_car(collector_id),_marker(str(_offer().robbery_marker_id)),RALLY_RADIUS_M):
+		_finish(false,"ROBBERY INTERRUPTED OR EXPIRED")
+		return false
+	if authority_game.tick(elapsed):
+		_settle_minigame()
+		return false
+	return true
+
+func _take_action_token()->bool:
+	var now:=Time.get_ticks_msec()
+	_action_tokens=minf(ACTION_BURST,_action_tokens+maxf(0.0,float(now-_action_clock_ms)/1000.0)*ACTION_RATE)
+	_action_clock_ms=now
+	if _action_tokens<1.0:
+		_rate_rejections+=1
+		return false
+	_action_tokens-=1.0
+	return true
+
 func _local_action(action: String,value: Variant) -> void:
+	if not valid_action_packet(action,value) or local_action_sequence>=MAX_ACTIONS:return
+	local_action_sequence+=1
 	if session.hosting:
-		_host_action_input(1,job_id,action,value)
+		_host_action_input(1,job_id,local_action_sequence,action,value)
 	else:
-		_request_action.rpc_id(1,job_id,action,value)
+		_request_action.rpc_id(1,job_id,local_action_sequence,action,value)
 
 @rpc("any_peer","reliable")
-func _request_action(requested: int,action: String,value: Variant) -> void:
+func _request_action(requested: int,sequence:int,action: String,value: Variant) -> void:
 	if session.hosting:
-		_host_action_input(multiplayer.get_remote_sender_id(),requested,action,value)
+		_host_action_input(multiplayer.get_remote_sender_id(),requested,sequence,action,value)
 
-func _host_action_input(sender: int,requested: int,action: String,value: Variant) -> void:
-	if state!="minigame" or requested!=job_id or sender!=collector_id or not _connected(sender) or authority_game==null or action_count>=MAX_ACTIONS:return
-	action_count+=1
-	authority_game.apply_action(action,value)
+func _host_action_input(sender: int,requested: int,sequence:int,action: String,value: Variant) -> bool:
+	if not session.hosting or state!="minigame" or requested!=job_id or sender!=collector_id or not _connected(sender) or authority_game==null:return false
+	if sequence!=action_count+1 or sequence<1 or sequence>MAX_ACTIONS or not valid_action_packet(action,value):return false
+	if not _sync_authority_clock() or not _take_action_token():return false
+	# A legal wrong puzzle choice is an accepted deterministic action in
+	# the model. A replay, malformed choice or out-of-order command is not.
+	if not authority_game.apply_action(action,value):return false
+	action_count=sequence
+	return true
 
 func _local_finished(_fraction: float,_elapsed: float) -> void:
-	# Never accept a client-calculated score. Replay validated actions on host.
+	# Never accept a client-calculated score or elapsed time. The final
+	# sequence only confirms the ordered command stream is complete.
 	robbery_popup=null
 	if session.hosting:
-		_host_finish_input(1,job_id)
+		if not _host_finish_input(1,job_id,local_action_sequence) and state=="minigame":_finish(false,"CHALLENGE INPUT OUT OF SYNC")
 	else:
-		_request_finish.rpc_id(1,job_id)
+		# A rejected/missing sequence cannot be skipped. If the finished
+		# local popup receives no authority handoff, cancel safely instead
+		# of leaving the driver's controls locked for an entire job.
+		_finish_wait_until_ms=Time.get_ticks_msec()+5000
+		_request_finish.rpc_id(1,job_id,local_action_sequence)
 
 @rpc("any_peer","reliable")
-func _request_finish(requested: int) -> void:
+func _request_finish(requested: int,sequence:int) -> void:
 	if session.hosting:
-		_host_finish_input(multiplayer.get_remote_sender_id(),requested)
+		_host_finish_input(multiplayer.get_remote_sender_id(),requested,sequence)
 
-func _host_finish_input(sender: int,requested: int) -> void:
-	if state=="minigame" and requested==job_id and sender==collector_id and _connected(sender):
-		_settle_minigame()
+@rpc("any_peer","reliable")
+func _request_abandon_unsettled(requested:int)->void:
+	# The client may be seeing an old minigame snapshot after the server
+	# already accepted a valid finish. Only the current collector and only
+	# the as-yet unsettled minigame may be cancelled by this watchdog.
+	var sender:=multiplayer.get_remote_sender_id()
+	if session.hosting and state=="minigame" and requested==job_id and sender==collector_id and _connected(sender):_finish(false,"CHALLENGE INPUT OUT OF SYNC")
+
+func _host_finish_input(sender: int,requested: int,sequence:int) -> bool:
+	if not session.hosting or state!="minigame" or requested!=job_id or sender!=collector_id or not _connected(sender) or sequence!=action_count:return false
+	if not _sync_authority_clock():return false
+	_settle_minigame()
+	return true
 
 func _settle_minigame() -> void:
 	if state!="minigame" or authority_game==null:return
@@ -710,6 +782,12 @@ func _route_local() -> void:
 func _process(dt: float) -> void:
 	if not is_instance_valid(panel) or not session.active:
 		return
+	if _finish_wait_until_ms>0 and Time.get_ticks_msec()>=_finish_wait_until_ms:
+		_finish_wait_until_ms=0
+		if state=="minigame" and collector_id==int(session.own_id()):
+			message="CHALLENGE INPUT OUT OF SYNC / CANCELLING"
+			if session.hosting:_finish(false,"CHALLENGE INPUT OUT OF SYNC")
+			else:_request_abandon_unsettled.rpc_id(1,job_id)
 	clock += dt
 	if clock<0.5:
 		return

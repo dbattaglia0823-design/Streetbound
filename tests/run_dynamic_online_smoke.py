@@ -63,11 +63,11 @@ def main():
     processes = {}
     logs = {}
     try:
-        for role in (("host", "guest", "spectator") if mode=="race" else ("host","guest")):
+        for role in ("host", "guest", "spectator"):
             if role=="spectator":
                 deadline=time.monotonic()+80
                 while not Path(invitation+".late").exists() and time.monotonic()<deadline and processes["host"].poll() is None:time.sleep(.1)
-                if not Path(invitation+".late").exists():raise RuntimeError("Host did not reach the frozen claimed race.")
+                if not Path(invitation+".late").exists():raise RuntimeError("Host did not reach the frozen claimed activity.")
             profile = folder / f"{role}-home"
             profile.mkdir()
             env = profile_env(profile)
@@ -100,7 +100,7 @@ def main():
                 process.wait()
         for log in logs.values():
             log.close()
-        for suffix in ("",".late",".replayed",".reconnected"):
+        for suffix in ("",".late",".replayed",".reconnected",".spoofed",".approved",".actions",".guest-settled",".spectator-pickup",".spectator-spoofed",".spectator-settled",".late-watchdog"):
             Path(invitation+suffix).unlink(missing_ok=True)
     passed = True
     for role, process in processes.items():

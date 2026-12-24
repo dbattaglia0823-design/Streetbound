@@ -156,6 +156,11 @@ jobs:
           ! grep -E 'SCRIPT ERROR:|Parse Error:|^FAIL ' /tmp/haven-minimap-grade.log
           timeout 220s python3 -B tests/run_dynamic_online_smoke.py "$engine" race
           timeout 220s python3 -B tests/run_dynamic_online_smoke.py "$engine" robbery
+          # Ordinary host-collected memory puzzle, server-only monotonic
+          # deadline, and rejected local stream watchdog on genuine ENet.
+          timeout 220s python3 -B tests/run_haven_robbery_smoke.py "$engine" host-pawn
+          timeout 220s python3 -B tests/run_haven_robbery_smoke.py "$engine" host-timeout
+          timeout 220s python3 -B tests/run_haven_robbery_smoke.py "$engine" guest-desync
       - name: Verify Crown Harbor native editable catalog, physical routes and real gameplay geometry
         if: ${{ !cancelled() && steps.cold_import.outcome == 'success' }}
         run: |

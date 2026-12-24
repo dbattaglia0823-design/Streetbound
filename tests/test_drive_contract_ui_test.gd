@@ -1,4 +1,5 @@
 extends SceneTree
+const VisibleRobbery=preload("res://tests/fixtures/robbery_visible_solver.gd")
 ## Real F6 custom-map launcher + actual native contract board UI event path.
 ## Isolated profile only. Never writes the real user's career or map source.
 const Library=preload("res://scripts/dev/native_map_library.gd")
@@ -147,12 +148,8 @@ func _run()->void:
 		Grid.teleport(driver,Grid.pose(Vector2(float(target.x),float(target.y)),Vector2.RIGHT))
 		if not check("test_drive_real_minigame_opens",await poll(func():return contracts.stage=="minigame" and is_instance_valid(contracts.robbery_popup))):finish();return
 		var popup:CanvasLayer=contracts.robbery_popup
-		var interact:Button=popup.root_panel.find_child("Interact",true,false)
-		if not check("test_drive_valid_minigame_interact",is_instance_valid(interact) and not interact.disabled):finish();return
-		interact.pressed.emit();await process_frame;await process_frame
-		var loot:Button=popup.root_panel.find_child("Loot0_0",true,false)
-		if not check("test_drive_valid_minigame_loot",is_instance_valid(loot) and not loot.disabled):finish();return
-		loot.pressed.emit();await process_frame;await process_frame
+		if not check("test_drive_valid_visible_challenge",await VisibleRobbery.solve_popup(popup,self)):finish();return
+		if not check("test_drive_valid_minigame_loot",await VisibleRobbery.collect_popup(popup,self)):finish();return
 		var fraction:float=popup.session.fraction()
 		var base_cash:int=int(Rules.configured_reward("robbery",contracts.offer_settings).cash)
 		if not check("test_drive_loot_collected",fraction>0 and popup.session.used()>0):finish();return

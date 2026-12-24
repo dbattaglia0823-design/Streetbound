@@ -1,4 +1,5 @@
 extends SceneTree
+const VisibleRobbery=preload("res://tests/fixtures/robbery_visible_solver.gd")
 ## Actual published opt-in map game, persistent isolation, real race gate/contract
 ## lifecycle, deterministic scheduler clock (no machine clock changes).
 ## The confirmed search-success callback stands in for the chase AI outcome so payout ordering
@@ -176,12 +177,8 @@ func run()->void:
 	park(contracts.robbery_target);await frames(3);contracts._physics_process(.1)
 	if not check("actual_minigame_starts_on_selected_site",contracts.stage=="minigame" and is_instance_valid(contracts.robbery_popup)):finish();return
 	var popup:CanvasLayer=contracts.robbery_popup
-	var interact:Button=popup.root_panel.find_child("Interact",true,false)
-	if not check("real_minigame_visible_action",is_instance_valid(interact) and not interact.disabled):finish();return
-	interact.pressed.emit();await frames(2)
-	var item:Button=popup.root_panel.find_child("Loot0_0",true,false)
-	if not check("visible_collect_action",is_instance_valid(item) and not item.disabled):finish();return
-	item.pressed.emit();await frames(2)
+	if not check("real_minigame_visible_challenge",await VisibleRobbery.solve_popup(popup,self)):finish();return
+	if not check("visible_collect_action",await VisibleRobbery.collect_popup(popup,self)):finish();return
 	if not check("minigame_actual_collection",popup.session.used()>0 and popup.session.fraction()>0.0):finish();return
 	var fraction:float=popup.session.fraction()
 	var actual_kg:int=popup.session.used()
