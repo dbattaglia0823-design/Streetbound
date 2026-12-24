@@ -11,6 +11,7 @@ sys.path.insert(0,str(ROOT/"tools"))
 from build_haven_reach import build,dist_segment
 from haven_street_frontage import eligible as is_urban_frontage
 from haven_attached_rows import connected as is_connected, fitted as attached_hull, FITS, asset
+from haven_shared_frontage import SHARED,points as sidewalk_points
 from haven_parking_layout import polygon_rectangle,poly_segment,poly_point,separated,closest,edges,sub,add,mul,norm,perp,dot
 from publish_custom_world import prepare
 from world_release_audit import structural_audit
@@ -102,7 +103,7 @@ class HavenReach(unittest.TestCase):
             self.assertLessEqual(len(archive["roads"]),180)
             self.assertGreaterEqual(len(archive["junctions"]),90)
             self.assertLess(audit["peak_cell_assignments"]["segments"],300)
-            self.assertLess(audit["peak_cell_assignments"]["props"],205)
+            self.assertLess(audit["peak_cell_assignments"]["props"],155)
             self.assertLess(len(self.archive_path.read_bytes()),3_500_000)
             # Authored visual relief is mild and not claimed as physical grade.
             self.assertTrue(all(road.get("grade",0)==0 and not road.get("elevation") for road in archive["roads"][:44]))
@@ -279,6 +280,9 @@ class HavenReach(unittest.TestCase):
         for key in ("roads","races","markers","world"):
             self.assertEqual(self.doc[key],prior[key],key)
         old={p["id"]:p for p in prior["props"]};new={p["id"]:p for p in self.doc["props"]}
+        link_source=json.loads((ROOT/"worlds/published/source-44f9e6378d4922072ad2.world.json").read_bytes())
+        before_links={p["id"]:p for p in link_source["props"]}
+        shared=[p for p in new.values() if p["id"].startswith(SHARED)]
         old_urban={k:p for k,p in old.items() if is_urban_frontage(p)}
         new_urban={k:p for k,p in new.items() if is_urban_frontage(p)}
         self.assertTrue(set(old_urban)<set(new_urban))
@@ -307,9 +311,15 @@ class HavenReach(unittest.TestCase):
             for other in structures:
                 if other is b or math.dist(pos,other["p"])>100:continue
                 self.assertTrue(separated(poly,hull(other),1.498) or attached_seam(b,other) is not None,(k,other["authoring_id"]))
-            walk=new[("prop-front-walk-" if p["type"]=="house" else "prop-city-walk-")+k]
-            self.assertFalse(baked[walk["id"]]["solid"])
-            s,t=[(walk["x"]+q[0],walk["y"]+q[1]) for q in walk["sidewalkPoints"]]
+            walk_id=("prop-front-walk-" if p["type"]=="house" else "prop-city-walk-")+k
+            walk=before_links[walk_id]
+            s,t=sidewalk_points(walk)
+            actual_walk=new.get(walk_id)
+            if actual_walk is None:
+                matches=[p for p in shared if max(dist_segment(z,*sidewalk_points(p)) for z in (s,t))<=p["sidewalkWidth"]*.56-.02]
+                self.assertEqual(len(matches),1,k)
+                actual_walk=matches[0]
+            self.assertFalse(baked[actual_walk["id"]]["solid"])
             angle=math.radians(p["rotation"]);front=(-math.sin(angle),math.cos(angle))
             direction=norm(sub(t,pos))
             self.assertGreater(dot(front,direction),.998,k)
@@ -354,7 +364,11 @@ class HavenReach(unittest.TestCase):
         for k in added:
             for center,radius in (((720,1250),15),((900,1250),18)):
                 self.assertGreaterEqual(poly_point(attached_hull(new[k]),center),radius-.001,k)
-        self.assertEqual(set(new)-set(old),added|{"prop-city-walk-"+k for k in added})
+        paths={p["id"] for p in new.values() if p["id"].startswith(SHARED)}
+        retained={k for k in {"prop-city-walk-"+x for x in added} if k in new}
+        self.assertEqual(len(paths),82)
+        self.assertEqual(len(retained),19)
+        self.assertEqual(set(new)-set(old),added|retained|paths)
         baked={p["authoring_id"]:p for p in self.archive["props"] if "authoring_id" in p}
         graph=defaultdict(set);seams=[]
         for i,k in enumerate(sorted(target)):
@@ -388,6 +402,37 @@ class HavenReach(unittest.TestCase):
             self.assertEqual(sum(len(graph[k]) for k in group),2*(len(group)-1))
             self.assertTrue(all(len(graph[k])<=2 for k in group))
         self.assertGreaterEqual(min(edge[1] for edge in seams),12)
+
+    def test_shared_storefront_sidewalks_cover_every_previous_door_and_curb(self):
+        prior=json.loads((ROOT/"worlds/published/source-44f9e6378d4922072ad2.world.json").read_bytes())
+        for key in ("roads","races","markers","regions","terrainHeight","world"):
+            self.assertEqual(self.doc.get(key),prior.get(key),key)
+        old={p["id"]:p for p in prior["props"]};new={p["id"]:p for p in self.doc["props"]}
+        removed=set(old)-set(new)
+        self.assertEqual(len(removed),340)
+        self.assertTrue(all(k.startswith("prop-city-walk-prop-city-infill-row-") and old[k]["type"]=="sidewalk" for k in removed))
+        self.assertTrue(all(new[k]==p for k,p in old.items() if k not in removed))
+        shared=[new[k] for k in set(new)-set(old)]
+        self.assertEqual(len(shared),82)
+        self.assertTrue(all(p["id"].startswith(SHARED) and p["type"]=="sidewalk" for p in shared))
+        count={p["id"]:0 for p in shared}
+        for key in removed:
+            endpoints=sidewalk_points(old[key])
+            matches=[p for p in shared if max(dist_segment(z,*sidewalk_points(p)) for z in endpoints)<=p["sidewalkWidth"]*.56-.02]
+            self.assertEqual(len(matches),1,key)
+            count[matches[0]["id"]]+=1
+        self.assertEqual(sum(count.values()),340)
+        self.assertGreaterEqual(min(count.values()),2)
+        self.assertEqual(max(count.values()),9)
+        roads=self.archive["roads"]
+        baked={p["authoring_id"]:p for p in self.archive["props"] if "authoring_id" in p}
+        for p in shared:
+            self.assertFalse(baked[p["id"]]["solid"])
+            s,t=sidewalk_points(p);mid=((s[0]+t[0])*.5,(s[1]+t[1])*.5)
+            g,i=min((dist_segment(mid,z["a"],z["b"]),z["road"]) for z in self.archive["segments"]
+                    if roads[z["road"]].get("sidewalk_width_m",0)>0 and not roads[z["road"]].get("elevation"))
+            # Actual painted width at 1.12×, not author nominal width.
+            self.assertGreaterEqual(g-p["sidewalkWidth"]*.56-roads[i]["width"]*.575,.10,p["id"])
 
     def test_connected_shared_parking_private_driveways_and_service_streets(self):
         # Check the actual baked centerline/warped width and exact native

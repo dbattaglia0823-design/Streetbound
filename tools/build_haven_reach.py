@@ -1235,7 +1235,7 @@ def build_prior_layout():
         region["drawOrder"]-=4
     return a.doc
 
-def build():
+def build_streetwalls():
     """Extend the exact previous immutable world; reconstruct its road and
     access reservations, not thousands of already-approved scenery props."""
     from haven_parking_layout import polygon_rectangle,closest,edges
@@ -1259,6 +1259,13 @@ def build():
         a.access_lanes.append((entry,q,p["entranceWidth"]*.5+1))
     attach_storefronts(a,EDITOR_PROP_STYLES,ROOT)
     return a.doc
+
+def build():
+    """Consolidate only new row paths from the exact proven streetwall map."""
+    from haven_shared_frontage import consolidate
+    doc=json.loads((ROOT/"worlds/published/source-44f9e6378d4922072ad2.world.json").read_bytes())
+    consolidate(doc)
+    return doc
 
 def main():
     parser=argparse.ArgumentParser(description=__doc__)
