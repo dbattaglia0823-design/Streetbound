@@ -6,8 +6,8 @@ const MIN_TRAVEL_SPEED_MPS := 6.7 # Approximately 15 mph.
 const MIN_CLOSING_SPEED_MPS := 2.2
 const MIN_SCRAPE_SPEED_MPS := 11.0
 const IMPACT_COOLDOWN_SECONDS := 0.20
-const MAX_PARTICLES := 160
-const MAX_FLASHES := 5
+const MAX_PARTICLES := 72
+const MAX_FLASHES := 3
 const PPM := 20.0
 
 var vehicle: VehicleController2D
@@ -28,19 +28,19 @@ static func impact_profile(travel_speed_mps: float, closing_speed_mps: float) ->
 	if closing_speed_mps < MIN_CLOSING_SPEED_MPS:
 		if travel_speed_mps < MIN_SCRAPE_SPEED_MPS:
 			return {}
-		return {"energy":0.12,"sparks":5,"debris":0,"dust":0,
-			"glass":0,"plastic":0,"flash_radius":5.0,"scrape":true}
+		return {"energy":0.12,"sparks":3,"debris":0,"dust":0,
+			"glass":0,"plastic":0,"flash_radius":3.5,"scrape":true}
 	var travel_weight := smoothstep(MIN_TRAVEL_SPEED_MPS, 32.0, travel_speed_mps)
 	var hit_weight := smoothstep(MIN_CLOSING_SPEED_MPS, 19.0, closing_speed_mps)
 	var energy := clampf(travel_weight * 0.48 + hit_weight * 0.52, 0.0, 1.0)
 	return {
 		"energy": energy,
-		"sparks": mini(36, roundi(3.0 + energy * 33.0)),
-		"debris": mini(14, roundi(1.0 + energy * 13.0)),
-		"dust": mini(8, roundi(1.0 + energy * 7.0)),
-		"glass": clampi(roundi((energy-.45)*9.0),0,6) if closing_speed_mps > 11.0 else 0,
-		"plastic": clampi(roundi((energy-.3)*8.0),0,6) if closing_speed_mps > 8.0 else 0,
-		"flash_radius": 9.0 + 27.0 * energy,
+		"sparks": mini(16, roundi(2.0 + energy * 14.0)),
+		"debris": mini(6, roundi(1.0 + energy * 5.0)),
+		"dust": mini(3, roundi(1.0 + energy * 2.0)),
+		"glass": clampi(roundi((energy-.45)*5.0),0,3) if closing_speed_mps > 11.0 else 0,
+		"plastic": clampi(roundi((energy-.3)*5.0),0,3) if closing_speed_mps > 8.0 else 0,
+		"flash_radius": 5.0 + 10.0 * energy,
 		"scrape":false
 	}
 
@@ -82,7 +82,7 @@ func _on_crash_contact(closing_speed_mps: float, contact_point: Vector2,
 	# Render a brief contact flash, a little grey body/dust debris, followed
 	# by high-velocity gold/white sparks spreading away from the struck wall.
 	flashes.append({"point":contact_point,"age":0.0,
-		"life":0.075 + 0.09 * energy,"radius":float(profile.flash_radius),
+		"life":0.05 + 0.05 * energy,"radius":float(profile.flash_radius),
 		"energy":energy})
 	while flashes.size() > MAX_FLASHES:
 		flashes.remove_at(0)
@@ -112,9 +112,9 @@ func _add_particle(kind: String,point: Vector2,normal: Vector2,
 	var width := 2.0
 	var tint := Color(1.0,0.65,0.22)
 	if kind == "spark":
-		speed = _rng.randf_range(110.0,260.0) * (0.6 + energy * 1.1)
-		life = _rng.randf_range(0.13,0.32) * (0.75 + energy * 0.45)
-		width = _rng.randf_range(1.0,2.4)
+		speed = _rng.randf_range(75.0,165.0) * (0.6 + energy * 1.1)
+		life = _rng.randf_range(0.10,0.23) * (0.75 + energy * 0.45)
+		width = _rng.randf_range(0.85,1.7)
 		tint = Color(1.0,_rng.randf_range(0.62,0.93),_rng.randf_range(0.20,0.51))
 	elif kind == "glass":
 		speed = _rng.randf_range(60.0,155.0) * (0.6 + energy)
@@ -182,7 +182,7 @@ func _draw() -> void:
 		var t: float = float(flash["age"])/float(flash["life"])
 		var point: Vector2 = flash["point"]
 		var radius: float = float(flash["radius"]) * (0.55 + t * 0.9)
-		var alpha: float = (1.0-t) * (0.16 + float(flash["energy"]) * 0.26)
+		var alpha: float = (1.0-t) * (0.07 + float(flash["energy"]) * 0.13)
 		draw_circle(point,radius,Color(1.0,0.60,0.18,alpha))
 		draw_circle(point,radius*.35,Color(1.0,0.95,0.76,alpha*.8))
 	for item in particles:
@@ -212,6 +212,6 @@ func _draw() -> void:
 		var color: Color = item["tint"]
 		color.a = (1.0-t)*(1.0-t)
 		draw_line(point-direction*length,point+direction*length*.15,
-			Color(1.0,.42,.09,color.a*.18),width*3.2,true)
+			Color(1.0,.42,.09,color.a*.18),width*2.0,true)
 		draw_line(point-direction*length,point+direction*length*.15,color,width,true)
 		draw_circle(point,maxf(.8,width*.53),Color(1.0,.97,.78,color.a))

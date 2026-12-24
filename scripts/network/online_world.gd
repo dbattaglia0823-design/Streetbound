@@ -1058,6 +1058,9 @@ func _receive_police_snapshot(payload: Dictionary, now_ms: int) -> void:
 				smoke.set_script(DamageSmoke)
 				smoke.set("vehicle", car)
 				car.add_child(smoke)
+				# The smoke script assigns its default name during _ready. Keep
+				# the replica-specific name used by authoritative HP snapshots.
+				smoke.name = "RemoteDamageSmoke"
 			police_replicas[id] = car
 		var smoke_node := car.get_node_or_null("RemoteDamageSmoke")
 		if is_instance_valid(smoke_node):

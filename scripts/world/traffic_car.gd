@@ -61,6 +61,10 @@ var recovery_velocity := Vector2.ZERO
 # Actual forward road speed (m/s); drafting never relies on a traffic
 # car's planned cruise speed when it's stopped in a queue or has crashed.
 var motion_speed_mps := 0.0
+var _motion_velocity_mps := Vector2.ZERO
+
+func collision_motion_velocity_mps() -> Vector2:
+	return _motion_velocity_mps
 var impact_count := 0
 var model_loaded := false
 var brake_lights_on := false
@@ -270,10 +274,10 @@ func patrol_disabled() -> bool:
 func patrol_drive_fraction() -> float:
 	return float(patrol_damage.call("drive_fraction")) if patrol_damage!=null else 1.0
 
-func damage_patrol(speed_mps: float) -> float:
+func damage_patrol(speed_mps: float, contact: Vector2 = Vector2.INF) -> float:
 	if patrol_damage==null:return 0.0
 	var applied: float=patrol_damage.call("register_impact",speed_mps,Time.get_ticks_msec()/1000.0)
-	if applied>0.0:DamageState.show_damage_number(self,applied,true)
+	if applied>0.0:DamageState.show_damage_number(self,applied,true,contact)
 	return applied
 
 func receive_impact(impulse_px_per_sec: Vector2) -> void:
@@ -333,16 +337,17 @@ func move_traffic(motion_px: Vector2, dt: float, routed: bool = false) -> Kinema
 	var before := global_position
 	var hit := move_and_collide(motion)
 	var forward := Vector2.UP.rotated(rotation)
-	motion_speed_mps = maxf(0.0,(global_position-before).dot(forward) /
-		(PPM * maxf(dt,.0001)))
+	_motion_velocity_mps = (global_position-before) / (PPM * maxf(dt,.0001))
+	motion_speed_mps = maxf(0.0,_motion_velocity_mps.dot(forward))
 	if hit:
 		var other: Object = hit.get_collider()
+		var closing := DamageState.closing_speed(motion/(PPM*maxf(dt,.0001)), DamageState.contact_velocity(other), hit.get_normal())
 		if patrol_damage!=null:
-			var other_velocity := Vector2.ZERO
-			if other is VehicleController2D:other_velocity=other.linear_velocity
-			elif other is CharacterBody2D and other.is_in_group("traffic_vehicle"):
-				other_velocity=Vector2.UP.rotated(other.rotation)*float(other.get("motion_speed_mps"))
-			damage_patrol(maxf(0.0,-(motion/(PPM*maxf(dt,.0001))-other_velocity).dot(hit.get_normal())))
+			damage_patrol(closing,hit.get_position())
+		# An incoming traffic car can hit a stationary player as well. Only
+		# actual contact and the shared damage cooldown can consume HP.
+		if other is VehicleController2D and not other.garage_ghost:
+			other.damage_contact.emit(closing,hit.get_position(),-hit.get_normal(),other.linear_velocity)
 		var dynamic_blocker := false
 		if other is Node:
 			dynamic_blocker = other.is_in_group("traffic_vehicle") or other is VehicleController2D

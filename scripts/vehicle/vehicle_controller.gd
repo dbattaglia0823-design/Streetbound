@@ -14,6 +14,7 @@ const POLICE_CRASH_THRESHOLD_MPS := 2.5
 signal vehicle_reset
 signal jump_finished(valid_landing: bool)
 const PIXELS_PER_METER := 20.0
+const DamageState = preload("res://scripts/vehicle/vehicle_damage.gd")
 const Induction=preload("res://scripts/vehicle/forced_induction.gd")
 const Powertrain = preload("res://scripts/vehicle/powertrain_dynamics.gd")
 const Drafting = preload("res://scripts/vehicle/drafting_aerodynamics.gd")
@@ -798,6 +799,9 @@ func _abort_jump() -> void:
 	jump_finished.emit(false)
 
 
+func collision_motion_velocity_mps() -> Vector2:
+	return linear_velocity
+
 func _step_jump(dt: float) -> void:
 	if dt <= 0.0:
 		return
@@ -817,7 +821,8 @@ func _step_jump(dt: float) -> void:
 	var collision := move_and_collide(motion)
 	if collision != null:
 		var closing := maxf(0.0,-linear_velocity.dot(collision.get_normal()))
-		damage_contact.emit(closing,collision.get_position(),collision.get_normal(),linear_velocity)
+		var damage_speed := DamageState.closing_speed(linear_velocity, DamageState.contact_velocity(collision.get_collider()), collision.get_normal())
+		damage_contact.emit(damage_speed,collision.get_position(),collision.get_normal(),linear_velocity)
 		if free_ramp:
 			# Contact with a solid obstacle ends the stunt at the collision,
 			# not back at an arbitrary author-defined approach checkpoint.
@@ -1362,10 +1367,9 @@ func step_vehicle(dt: float, controls: Vector4) -> void:
 							PIXELS_PER_METER * 1.25 * weight_factor)
 					impacted.emit(impact_speed)
 					crash_contact.emit(impact_speed,collision.get_position(),normal,pre_impact_velocity)
-					var damage_speed := impact_speed
+					var damage_speed := DamageState.closing_speed(pre_impact_velocity, DamageState.contact_velocity(other), normal)
 					if other is VehicleController2D:
 						var other_car := other as VehicleController2D
-						damage_speed = maxf(0.0, -(pre_impact_velocity - other_car.linear_velocity).dot(normal))
 						# Game-only PIT response requires an actual contact and an armed
 						# pursuit AI; the bounded yaw impulse cannot teleport either car.
 						if not other_car.garage_ghost and int(get_meta("police_pit_target", -1)) == other_car.get_instance_id():
@@ -1379,13 +1383,14 @@ func step_vehicle(dt: float, controls: Vector4) -> void:
 					# The normal component of our own motion must also be significant;
 					# merely being hit while stopped does not generate heat.
 					if other.is_in_group("police_patrol") or other.is_in_group("police_vehicle"):
+						var heat_speed := damage_speed
 						if other.is_in_group("police_patrol"):
 							var patrol_velocity := Vector2.UP.rotated((other as Node2D).rotation) * float(other.get("motion_speed_mps"))
-							damage_speed = maxf(0.0, -(pre_impact_velocity - patrol_velocity).dot(normal))
-							if other.has_method("damage_patrol"):other.call("damage_patrol",damage_speed)
-						if impact_speed >= POLICE_CRASH_THRESHOLD_MPS and damage_speed >= POLICE_CRASH_THRESHOLD_MPS:
-							police_collision.emit(damage_speed)
-							police_collision_target.emit(damage_speed,other.get_instance_id())
+							heat_speed = maxf(0.0, -(pre_impact_velocity - patrol_velocity).dot(normal))
+							if other.has_method("damage_patrol"):other.call("damage_patrol",damage_speed,collision.get_position())
+						if impact_speed >= POLICE_CRASH_THRESHOLD_MPS and heat_speed >= POLICE_CRASH_THRESHOLD_MPS:
+							police_collision.emit(heat_speed)
+							police_collision_target.emit(heat_speed,other.get_instance_id())
 					damage_contact.emit(damage_speed, collision.get_position(), normal, pre_impact_velocity)
 			else:
 				# Buildings and barriers stay hard, with the original response.

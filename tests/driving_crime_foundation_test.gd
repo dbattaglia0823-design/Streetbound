@@ -19,9 +19,20 @@ func check(label: String, passed: bool) -> void:
 
 func run() -> void:
 	var damage = Damage.new()
+	var mph_damage := [0.0,0.0,0.0,0.0,4.0,167.0,297.0,390.0]
+	var speeds := [5.0,20.0,29.9,30.0,35.0,60.0,75.0,120.0]
+	for index in speeds.size():
+		var target := Damage.new()
+		check("exact_damage_at_%s_mph"%str(speeds[index]),target.register_impact(speeds[index]*0.44704,1.0)==mph_damage[index])
+	var scrape := Damage.new()
+	for index in 100:
+		scrape.register_impact(29.99 * 0.44704,index*0.3)
+	check("repeated_parking_scrapes_no_damage_or_cooldown",scrape.integrity==100.0 and scrape.last_impact_at==-INF)
+	check("relative_normal_ignores_tangential_and_opening_motion",Damage.closing_speed(Vector2(4,30),Vector2(0,-30),Vector2.LEFT)==4.0 and Damage.closing_speed(Vector2.LEFT,Vector2.ZERO,Vector2.LEFT)==0.0)
+	check("relative_normal_adds_opposing_and_subtracts_same_direction",Damage.closing_speed(Vector2(12,0),Vector2(-12,0),Vector2.LEFT)==24.0 and Damage.closing_speed(Vector2(25,0),Vector2(20,0),Vector2.LEFT)==5.0)
 	check("harmless_touch", damage.register_impact(3.0, 1.0) == 0.0)
 	var strike: float = damage.register_impact(26.0, 2.0)
-	check("impact_causes_integrity_loss", strike == 216.0 and is_equal_approx(damage.integrity,89.2))
+	check("impact_causes_integrity_loss", strike == 148.0 and is_equal_approx(damage.integrity,92.6))
 	var remaining: float = damage.integrity
 	check("repeated_same_crash_debounced", damage.register_impact(26.0, 2.1) == 0.0
 		and is_equal_approx(damage.integrity, remaining))
@@ -38,7 +49,7 @@ func run() -> void:
 	damage.integrity = 1.0
 	check("damaged_engine_still_usable_near_zero", damage.drive_fraction() > 0.80)
 	damage.integrity = remaining
-	for i in range(5):damage.register_impact(60.0,3.0+float(i))
+	for i in range(6):damage.register_impact(60.0,3.0+float(i))
 	check("disabled_after_severe_crashes", damage.is_disabled() and damage.drive_fraction() == 0.0)
 	check("damage_cost_bounded", damage.repair_cost() == 3500)
 	damage.repair()
@@ -51,18 +62,18 @@ func run() -> void:
 	heavy.max_health_points = 3600
 	var light_loss: float = light.register_impact(26.0, 1.0)
 	var heavy_loss: float = heavy.register_impact(26.0, 1.0)
-	check("same_impact_loses_same_points", light_loss == heavy_loss and light_loss == 216.0)
-	check("larger_capacity_survives_more_damage", is_equal_approx(light.integrity, 88.0)
-		and is_equal_approx(heavy.integrity, 94.0))
-	check("health_points_track_normalized_save", is_equal_approx(heavy.current_health_points(), 3384.0))
+	check("same_impact_loses_same_points", light_loss == heavy_loss and light_loss == 148.0)
+	check("larger_capacity_survives_more_damage", is_equal_approx(light.integrity, 1652.0/18.0)
+		and is_equal_approx(heavy.integrity, 3452.0/36.0))
+	check("health_points_track_normalized_save", is_equal_approx(heavy.current_health_points(), 3452.0))
 	check("different_capacities_normalize_same_absolute_damage",
-		is_equal_approx(light.health_fraction(), 0.88) and is_equal_approx(heavy.health_fraction(), 0.94))
+		is_equal_approx(light.health_fraction(), 1652.0/1800.0) and is_equal_approx(heavy.health_fraction(), 3452.0/3600.0))
 	light.integrity=61.0;heavy.integrity=80.0
-	light.register_impact(11.0, 2.0)
-	heavy.register_impact(11.0, 2.0)
+	light.register_impact(20.0, 2.0)
+	heavy.register_impact(20.0, 2.0)
 	check("smaller_car_smokes_first_for_equal_points",
-		is_equal_approx(light.health_percentage(), 58.0)
-		and is_equal_approx(heavy.health_percentage(), 78.5)
+		is_equal_approx(light.health_percentage(), 61.0-38.0/18.0)
+		and is_equal_approx(heavy.health_percentage(), 80.0-38.0/36.0)
 		and DamageSmoke.smoke_strength(light.health_percentage()) > 0.0
 		and DamageSmoke.smoke_strength(heavy.health_percentage()) == 0.0)
 	light.integrity = 10.0
@@ -79,7 +90,7 @@ func run() -> void:
 	var upgraded = Damage.new()
 	upgraded.max_health_points = 3600
 	check("future_outgoing_upgrade_multiplier_scales_points",
-		upgraded.register_impact(26.0, 1.0, 1.5) == 324.0)
+		upgraded.register_impact(26.0, 1.0, 1.5) == 222.0)
 	check("upgrade_multiplier_rejects_nonfinite_values",
 		upgraded.register_impact(26.0, 2.0, INF) == 0.0)
 	check("large_stock_hit_has_bounded_damage",

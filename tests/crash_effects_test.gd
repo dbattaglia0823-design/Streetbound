@@ -3,6 +3,8 @@ extends SceneTree
 ## contact coordinates, bounded bursts, resets, and real wall collisions.
 const VehicleScene = preload("res://scenes/vehicle.tscn")
 const Fx = preload("res://scripts/visual/crash_effects.gd")
+const Damage = preload("res://scripts/vehicle/vehicle_damage.gd")
+const Traffic = preload("res://scripts/world/traffic_car.gd")
 var failures: Array[String] = []
 
 func _initialize() -> void:
@@ -28,8 +30,8 @@ func run() -> void:
 		int(soft.get("debris",0)) < int(heavy.get("debris",0)) and
 		float(soft.get("flash_radius",0)) < float(heavy.get("flash_radius",0)))
 	check("visual_particle_count_is_bounded",
-		int(heavy.get("sparks",999))<=36 and int(heavy.get("debris",999))<=14 and
-		int(heavy.get("dust",999))<=8 and Fx.MAX_PARTICLES<=160)
+		int(heavy.get("sparks",999))<=16 and int(heavy.get("debris",999))<=6 and
+		int(heavy.get("dust",999))<=3 and Fx.MAX_PARTICLES<=72)
 	var car: VehicleController2D=VehicleScene.instantiate()
 	car.position=Vector2(200,1000)
 	car.rotation=PI*.5
@@ -117,7 +119,74 @@ func run() -> void:
 	check("real_fast_barrier_collision_triggers_sparks",
 		int(fx.get("emitted_bursts"))>first_burst and
 		not fx.get("particles").is_empty())
+	# Real contact impulses remain active even while HP stays untouched.
+	for mph in [5.0,20.0,29.9,35.0,60.0]:
+		car.reset_vehicle()
+		car.position=Vector2(200,1000)
+		car.rotation=PI*.5
+		car.linear_velocity=Vector2.RIGHT*mph*Damage.MPS_PER_MPH
+		var state := Damage.new()
+		var delivered: Array[float]=[]
+		var handler:=func(speed: float,_p: Vector2,_n: Vector2,_v: Vector2):
+			delivered.append(speed)
+			state.register_impact(speed,1.0)
+		car.damage_contact.connect(handler)
+		for frame in 180:
+			await physics_frame
+			car.step_vehicle(1.0/120.0,Vector4.ZERO)
+			if not delivered.is_empty():break
+		check("wall_%s_mph_impulse_and_threshold"%mph, not delivered.is_empty() and car.linear_velocity.x<=0.0 and (state.integrity==100.0 if mph<30.0 else state.integrity<100.0),[delivered,state.integrity,car.linear_velocity])
+		car.damage_contact.disconnect(handler)
 	barrier.queue_free()
+	await physics_frame
+	# Compare actual traffic motion in the same direction vs incoming traffic.
+	for opposing in [false,true]:
+		car.position=Vector2(100,1800)
+		await physics_frame
+		var traffic:=Traffic.new()
+		traffic.position=Vector2(500,1400)
+		traffic.rotation=-PI*.5 if opposing else PI*.5
+		root.add_child(traffic)
+		await physics_frame
+		var traffic_velocity:=Vector2.LEFT*12.0 if opposing else Vector2.RIGHT*12.0
+		traffic.move_traffic(traffic_velocity*20.0*.1,.1)
+		check("traffic_measured_velocity_%s"%opposing,traffic.collision_motion_velocity_mps().is_equal_approx(traffic_velocity))
+		car.reset_vehicle()
+		car.position=traffic.position-Vector2(100,0)
+		car.rotation=PI*.5
+		car.linear_velocity=Vector2.RIGHT*17.0
+		var state := Damage.new()
+		var delivered: Array[float]=[]
+		var handler:=func(speed: float,_p: Vector2,_n: Vector2,_v: Vector2):
+			delivered.append(speed)
+			state.register_impact(speed,1.0)
+		car.damage_contact.connect(handler)
+		for frame in 30:
+			await physics_frame
+			car.step_vehicle(1.0/120.0,Vector4.ZERO)
+			if not delivered.is_empty():break
+		check("moving_traffic_%s_relative_damage"%("head_on" if opposing else "rear"),not delivered.is_empty() and (delivered[0]>25.0 and state.integrity<100.0 if opposing else delivered[0]<7.0 and state.integrity==100.0),[delivered,state.integrity])
+		car.damage_contact.disconnect(handler)
+		traffic.queue_free()
+		await physics_frame
+	# The other traffic actor initiates the collision against a stopped car.
+	var incoming:=Traffic.new()
+	incoming.position=Vector2(700,1600)
+	incoming.rotation=-PI*.5
+	root.add_child(incoming)
+	car.reset_vehicle()
+	car.position=Vector2(600,1600)
+	car.rotation=PI*.5
+	car.linear_velocity=Vector2.ZERO
+	await physics_frame
+	var state:=Damage.new()
+	var incoming_hits:Array[float]=[]
+	car.damage_contact.connect(func(speed:float,_p:Vector2,_n:Vector2,_v:Vector2):
+		incoming_hits.append(speed)
+		state.register_impact(speed,1.0))
+	var contact:=incoming.move_traffic(Vector2.LEFT*20.0*20.0*.1,.1)
+	check("incoming_traffic_can_damage_stopped_player",contact!=null and not incoming_hits.is_empty() and incoming_hits[0]>Damage.MIN_DAMAGING_IMPACT_MPS and state.integrity<100.0,[incoming_hits,state.integrity])
+	incoming.queue_free()
 	car.queue_free()
 	await process_frame
 	print("CRASH EFFECTS: ","PASS" if failures.is_empty() else "FAIL "+str(failures))

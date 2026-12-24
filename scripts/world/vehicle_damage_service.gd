@@ -169,7 +169,7 @@ func _on_impact(speed_mps: float, _position_px: Vector2,
 	integrity_by_car[current_car_id] = damage.integrity
 	_apply_drive_condition()
 	_update_gauges()
-	DamageState.show_damage_number(player, applied)
+	DamageState.show_damage_number(player, applied, false, _position_px)
 	_show_notice("IMPACT -%d" % maxi(1, roundi(applied)))
 
 func _apply_drive_condition() -> void:

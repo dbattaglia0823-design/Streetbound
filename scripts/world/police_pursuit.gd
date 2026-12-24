@@ -512,7 +512,7 @@ func _on_officer_impact(speed_mps: float, _contact: Vector2, _normal: Vector2,
 	car.damage_drive_fraction = float(health.call("drive_fraction"))
 	if is_instance_valid(smoke):
 		smoke.call("set_health_percentage", health.call("health_percentage"))
-	DamageState.show_damage_number(car, applied, true)
+	DamageState.show_damage_number(car, applied, true, _contact)
 
 ## A local approach is only allowed on the same elevation and through a
 ## car-width clear corridor. Buildings/traffic still collide normally.

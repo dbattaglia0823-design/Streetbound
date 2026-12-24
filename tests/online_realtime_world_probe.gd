@@ -2,6 +2,7 @@ extends SceneTree
 ## Two independent Godot processes run the full Testing Map gameplay world.
 ## Verifies that the host's new sequenced RPC actually arrives at the guest.
 const Police = preload("res://scripts/world/police_pursuit.gd")
+const Damage = preload("res://scripts/vehicle/vehicle_damage.gd")
 const PORT := 28283
 const GUEST_EQUIPMENT:=[
 	["up-1","engine-street-rare",2,7519],
@@ -120,6 +121,15 @@ func _run() -> void:
 					var entries: Array = police.get("units")
 					if not entries.is_empty():
 						entries[0]["driver"].set_physics_process(false)
+					var officer:VehicleController2D=entries[0]["car"]
+					officer.set_physics_process(false)
+					var condition:RefCounted=entries[0]["damage"]
+					var hp:float=condition.current_health_points()
+					officer.damage_contact.emit(29.9*Damage.MPS_PER_MPH,officer.global_position,Vector2.UP,Vector2.ZERO)
+					check("host_police_subthreshold_contact_no_damage",condition.current_health_points()==hp)
+					officer.damage_contact.emit(60.0*Damage.MPS_PER_MPH,officer.global_position,Vector2.UP,Vector2.ZERO)
+					check("host_police_fast_contact_applies_shared_damage",is_equal_approx(hp-condition.current_health_points(),167.0))
+					check("online_player_integrity_remains_disabled",current_scene.get("vehicle_damage_service")==null)
 				host_vehicle.external_input = true
 				host_vehicle.command = Vector4(0.6, 0.0, 0.0, 0.0)
 				await create_timer(2.5).timeout
@@ -161,6 +171,10 @@ func _run() -> void:
 						continue
 					var unit := world.police_replicas[id] as VehicleController2D
 					check("guest_police_is_render_only_with_emergency_effects", not unit.is_physics_processing() and unit.collision_layer == 0 and unit.has_node("EmergencyEffects"))
+					var synced:bool=await _poll_until(func()->bool:
+						var smoke:=unit.get_node_or_null("RemoteDamageSmoke")
+						return is_instance_valid(smoke) and float(smoke.get("engine_health"))<100.0)
+					check("guest_displays_host_authoritative_damage_percentage",synced)
 					break
 			var metrics_present: bool = await _poll_until(func() -> bool:
 				return int(session.network_stats().get("rtt_ms", 0)) > 0)
