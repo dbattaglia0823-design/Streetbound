@@ -840,6 +840,14 @@ jobs:
           XDG_DATA_HOME="$qa" STREETBOUND_QA_PROFILE="$qa" timeout --signal=SIGINT --kill-after=5s 120s ./Godot_v4.6.3-stable_linux.x86_64 --headless --path . --fixed-fps 60 --script res://tests/native_editor_minimap_dirty_test.gd 2>&1 | tee /tmp/native-editor-minimap-dirty.log
           grep -q 'NATIVE EDITOR MINIMAP DIRTY: PASS' /tmp/native-editor-minimap-dirty.log
           ! grep -E 'SCRIPT ERROR:|ERROR: Failed to load script|Parse Error:|^FAIL ' /tmp/native-editor-minimap-dirty.log
+      - name: Verify native editor road render cache invalidation and exact edit geometry
+        if: ${{ !cancelled() && steps.cold_import.outcome == 'success' }}
+        run: |
+          set -o pipefail
+          qa="$(mktemp -d)"
+          XDG_DATA_HOME="$qa" STREETBOUND_QA_PROFILE="$qa" timeout --signal=SIGINT --kill-after=5s 150s ./Godot_v4.6.3-stable_linux.x86_64 --headless --path . --fixed-fps 60 --script res://tests/native_editor_road_render_cache_test.gd 2>&1 | tee /tmp/native-editor-road-cache.log
+          grep -q 'NATIVE EDITOR ROAD RENDER CACHE: PASS' /tmp/native-editor-road-cache.log
+          ! grep -E 'SCRIPT ERROR:|ERROR: Failed to load script|Parse Error:|^FAIL ' /tmp/native-editor-road-cache.log
       - name: Verify browser-style native workspace, inspector and persistent full-map zoom
         if: ${{ !cancelled() && steps.cold_import.outcome == 'success' }}
         run: |
