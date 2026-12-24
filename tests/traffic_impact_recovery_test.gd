@@ -27,6 +27,45 @@ func check(label: String, valid: bool, detail: Variant = "") -> void:
 		failures.append(label)
 
 
+func check_commercial_crop_variants() -> void:
+	var variants:={8:[Vector2i(240,508),Vector2i(244,508)],9:[Vector2i(228,504),Vector2i(232,504)]}
+	var replacement_paths:={8:"res://assets/traffic-original/pickup.svg",9:"res://assets/traffic-original/box_truck.svg"}
+	for slot: int in [8,9]:
+		var source_path: String=CarScript.MODEL_PATHS[slot]
+		var saved_rect: Rect2i=CarScript.crop_cache[source_path]
+		for variant: Vector2i in variants[slot]:
+			CarScript.crop_cache[source_path]=Rect2i(saved_rect.position,variant)
+			CarScript.art_cache.erase(slot)
+			var car:=CharacterBody2D.new()
+			car.set_script(CarScript)
+			car.set("model_index",slot)
+			car.position=Vector2(2000,2000)
+			root.add_child(car)
+			await physics_frame
+			var art: Dictionary=CarScript.appearance_for(slot)
+			var sprite:=car.get_node_or_null("VehicleArtwork") as Sprite2D
+			var collider:=car.get_node_or_null("VehicleCollider") as CollisionShape2D
+			var original:=Vector2(variant)
+			var expected:=original*minf(41.8/original.x,83.6/original.y)*Vector2(1.32,1.20)
+			var label: String="%02d_%dx%d"%[slot,variant.x,variant.y]
+			check("commercial_import_art_"+label,not art.is_empty() and art.texture.resource_path==replacement_paths[slot] and art.source_aspect==original and art.aspect==original)
+			check("commercial_import_fit_"+label,sprite!=null and (sprite.region_rect.size*sprite.scale).is_equal_approx(expected) and Vector2(car.get("width_px"),car.get("length_px")).is_equal_approx(expected))
+			var shape:=collider.shape as CapsuleShape2D
+			var expected_radius:=clampf(expected.x*.44,8.0,expected.x*.45)
+			check("commercial_import_collision_"+label,shape!=null and is_equal_approx(shape.radius,expected_radius) and is_equal_approx(shape.height,maxf(expected_radius*2.1,expected.y*.95)))
+			var parked: Dictionary=preload("res://scripts/world/coast_scenery.gd").parked_art_for(slot)
+			check("commercial_import_parked_"+label,parked.texture==art.texture and parked.source_aspect==original and parked.region==art.region)
+			car.queue_free()
+			await physics_frame
+		# Incompatible proportions remain on original art rather than
+		# stretching a replacement to an unrelated body.
+		CarScript.crop_cache[source_path]=Rect2i(saved_rect.position,Vector2i(160,saved_rect.size.y))
+		CarScript.art_cache.erase(slot)
+		check("commercial_wrong_aspect_fallback_%02d"%slot,CarScript.appearance_for(slot).texture.resource_path==source_path)
+		CarScript.crop_cache[source_path]=saved_rect
+		CarScript.art_cache.erase(slot)
+
+
 func run() -> void:
 	check("all_supplied_traffic_models_registered",CarScript.model_count() == 10,CarScript.model_count())
 	var expected_paths := [
@@ -85,6 +124,13 @@ func run() -> void:
 			car.is_in_group("traffic_vehicle") and not collider.visible)
 		car.queue_free()
 		await physics_frame
+
+	# Deterministic cross-version reproduction of the observed imported
+	# alpha bounds. These variants must select the same refined artwork
+	# and still preserve the original geometry exactly. Test the actual
+	# moving sprite and collider as well as the shared parked draw cache.
+	if not preload("res://scripts/visual/skyline_assets.gd").preview_enabled():
+		await check_commercial_crop_variants()
 
 	# Patrols are a moving-traffic role, not a pursuit or a parked-car slot.
 	var patrols: Array[Dictionary] = CarScript.patrol_models()

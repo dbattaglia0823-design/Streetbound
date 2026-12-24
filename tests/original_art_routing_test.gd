@@ -40,7 +40,11 @@ func run() -> void:
 		traffic_shapes.append([index,Traffic.civilian_display_size_px(index),art.source_aspect])
 		if commercial.has(index) and not preview:
 			var pixels:Image=art.texture.get_image()
-			transparent=transparent and pixels.get_pixel(0,0).a==0.0 and pixels.get_pixel(pixels.get_width()-1,pixels.get_height()-1).a==0.0 and art.source_aspect==original_commercial_aspects[index] and art.region.size==Vector2i(original_commercial_aspects[index])
+			var source_texture:=load(original) as Texture2D
+			var source_crop:=Traffic._visible_alpha_bounds(source_texture.get_image())
+			# The replacement canvas is authored at fixed dimensions, but
+			# physics uses the original crop as imported by this engine.
+			transparent=transparent and pixels.get_pixel(0,0).a==0.0 and pixels.get_pixel(pixels.get_width()-1,pixels.get_height()-1).a==0.0 and art.source_aspect==Vector2(source_crop.size) and art.aspect==Vector2(source_crop.size) and art.region.size==Vector2i(original_commercial_aspects[index])
 			var box:=pixels.get_used_rect()
 			transparent=transparent and box.size.x>=pixels.get_width()-5 and box.size.y>=pixels.get_height()-5
 			transparent=transparent and preload("res://scripts/world/coast_scenery.gd").parked_art_for(index).texture==art.texture

@@ -170,11 +170,17 @@ static func appearance_for(index: int) -> Dictionary:
 	elif COMMERCIAL_ART.has(slot):
 		var replacement_path: String=COMMERCIAL_ART[slot]
 		var replacement:=load(replacement_path) as Texture2D if ResourceLoader.exists(replacement_path,"Texture2D") else null
-		# The authored vector canvas is the exact original imported crop
-		# aspect, so neither collider nor centered draw footprint changes.
-		if replacement!=null and is_zero_approx(degrees) and Vector2(rect.size).is_equal_approx(replacement.get_size()):
-			art.texture=replacement
-			art.region=Rect2i(Vector2i.ZERO,Vector2i(replacement.get_size()))
+		# Godot versions/importers can move the sampled alpha edge by a
+		# few pixels (4.4.1 pickup/box truck crops are 4 px wider than
+		# 4.6.3). Keep source_aspect and aspect from the real original
+		# crop. The moving and parked draw paths already fit a replacement
+		# region to that unchanged footprint. Reject genuinely different
+		# proportions or orientation, not a small import rounding change.
+		if replacement!=null and is_zero_approx(degrees) and replacement.get_height()>0 and replacement.get_width()>0:
+			var ratio: float=replacement.get_width()/float(replacement.get_height())
+			if absf(ratio/(aspect.x/aspect.y)-1.0)<=0.05:
+				art.texture=replacement
+				art.region=Rect2i(Vector2i.ZERO,Vector2i(replacement.get_size()))
 	art_cache[slot] = art
 	return art
 
