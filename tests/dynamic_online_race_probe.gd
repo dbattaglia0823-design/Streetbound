@@ -135,6 +135,7 @@ func _run()->void:
 		var forged:=event.duplicate(true)
 		forged.id="haven-dynamic:1:race:forged"
 		net._dynamic_snapshot.rpc_id(1,forged)
+		await create_timer(.4).timeout
 		var expired_race:int=race.race_id
 		var before_scene:=current_scene
 		session._on_server_disconnected()

@@ -74,6 +74,25 @@ jobs:
           ./Godot_v4.6.3-stable_linux.x86_64 --headless --path . --script res://tests/dynamic_event_bonus_test.gd 2>&1 | tee /tmp/dynamic-bonus.log
           grep -q 'DYNAMIC EVENT REWARDS: PASS' /tmp/dynamic-bonus.log
           ! grep -E 'SCRIPT ERROR:|Parse Error:|^ERROR:|^FAIL ' /tmp/dynamic-bonus.log
+      - name: Verify timed Haven activity gameplay and real multiplayer claims
+        if: ${{ !cancelled() && steps.cold_import.outcome == 'success' }}
+        run: |
+          set -eo pipefail
+          # Temporary selection only on this disposable CI checkout.
+          trap 'git show HEAD:worlds/active-world.json > worlds/active-world.json' EXIT
+          cp worlds/haven-reach.json worlds/active-world.json
+          engine=./Godot_v4.6.3-stable_linux.x86_64
+          for mode in success dispatch-failure; do
+            qa="$(mktemp -d)"
+            export XDG_DATA_HOME="$qa" STREETBOUND_QA_PROFILE="$qa"
+            args=()
+            if [[ "$mode" == dispatch-failure ]]; then args=(-- --dispatch-failure); fi
+            timeout --signal=SIGINT --kill-after=5s 120s "$engine" --headless --audio-driver Dummy --path . --fixed-fps 60 --script res://tests/dynamic_event_sp_test.gd "${args[@]}" 2>&1 | tee "/tmp/dynamic-sp-$mode.log"
+            grep -q 'DYNAMIC EVENT SP: PASS' "/tmp/dynamic-sp-$mode.log"
+            ! grep -E 'SCRIPT ERROR:|Parse Error:|^FAIL ' "/tmp/dynamic-sp-$mode.log"
+          done
+          timeout 220s python3 -B tests/run_dynamic_online_smoke.py "$engine" race
+          timeout 220s python3 -B tests/run_dynamic_online_smoke.py "$engine" robbery
       - name: Verify original production artwork and explicit review routing
         if: ${{ !cancelled() && steps.cold_import.outcome == 'success' }}
         run: |
