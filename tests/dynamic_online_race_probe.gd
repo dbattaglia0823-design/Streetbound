@@ -132,11 +132,15 @@ func _run()->void:
 		# Explicitly fixture the native clean escape signal, followed by its
 		# ordinary host police cleanup. No guest has any way to invoke it.
 		net.shared_police.clean_escape.emit(int(event.heat))
+		var before_race_cash:=wallet.balance
+		var before_race_xp:=wallet.player_xp
+		var before_race_car_xp:=int(wallet.car_xp.get(wallet.active_id,0))
+		check("independent_escape_credit_not_race_prize",before_race_cash-initial_balance==900*int(event.heat) and before_race_xp-initial_driver_xp==120*int(event.heat) and before_race_car_xp==initial_car_xp and wallet.workshop.escapes.has(str(event.heat)))
 		net.shared_police._escape()
 		if not check("clean_escape_settles_verified_finishes",race.state=="results" and race.results.size()==2 and wallet.balance>initial_balance):finish();return
 		var awarded:=wallet.balance
 		print("Host race HUD receipt (escape award independent): ",hud.current)
-		check("host_final_card_exact_earned_receipt",hud.panel.visible and hud.current.get("phase")=="final" and hud.current.get("settled",false) and hud.current.get("outcome")=="VICTORY" and hud.current.get("place")==1 and hud.current.get("cash")==wallet.balance-initial_balance-900*int(event.heat) and hud.current.get("player_xp")==wallet.player_xp-initial_driver_xp-120*int(event.heat) and hud.current.get("car_xp")==int(wallet.car_xp.get(wallet.active_id,0))-initial_car_xp and wallet.workshop.escapes.has(str(event.heat)))
+		check("host_final_card_exact_earned_receipt",hud.panel.visible and hud.current.get("phase")=="final" and hud.current.get("settled",false) and hud.current.get("outcome")=="VICTORY" and hud.current.get("place")==1 and hud.current.get("cash")==wallet.balance-before_race_cash and hud.current.get("player_xp")==wallet.player_xp-before_race_xp and hud.current.get("car_xp")==int(wallet.car_xp.get(wallet.active_id,0))-before_race_car_xp)
 		var deadline:int=hud._deadline
 		race._award_own_finish()
 		check("host_replay_does_not_duplicate",wallet.balance==awarded and hud._deadline==deadline)
