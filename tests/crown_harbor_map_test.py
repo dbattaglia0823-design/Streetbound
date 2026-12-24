@@ -1,5 +1,5 @@
 """Production-only geometry and immutable content regressions for Crown."""
-import hashlib,json,math,sys,unittest
+import hashlib,json,math,sys,tempfile,unittest
 from collections import Counter,defaultdict
 from pathlib import Path
 ROOT=Path(__file__).resolve().parents[1]
@@ -15,9 +15,11 @@ from world_release_audit import structural_audit
 class CrownHarbor(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        cls.path=ROOT/"map-editor/maps/crown-harbor.world.json"
+        # Keep all original V1 assertions against the immutable archive;
+        # the latest editable catalog entry now has its own V2 tests.
+        cls.path=ROOT/"worlds/published/source-a630942de573322b7b1c.world.json"
         cls.doc=json.loads(cls.path.read_bytes())
-        cls.manifest=json.loads((ROOT/"worlds/crown-harbor.json").read_bytes())
+        cls.manifest={"archive":"res://worlds/published/world-a630942de573322b7b1c.world.json","format":"streetbound.active-world","id":"crown-harbor.world.json","mode":"published","name":"Crown Harbor","source":"res://worlds/published/source-a630942de573322b7b1c.world.json","source_sha256":"14177732716a87e300c39b980e7762ba5356e8eeb62131088cc1bda8ed299aaa","version":1}
         cls.archive_path=ROOT/cls.manifest["archive"].removeprefix("res://")
         cls.archive=json.loads(cls.archive_path.read_bytes())
         cls.source_path=ROOT/cls.manifest["source"].removeprefix("res://")
@@ -37,8 +39,13 @@ class CrownHarbor(unittest.TestCase):
         self.assertEqual(self.manifest["id"],"crown-harbor.world.json")
         self.assertEqual(self.archive["editor_world_id"],self.manifest["id"])
         self.assertEqual(self.doc,build())
-        prepared=prepare(self.path,ROOT)
-        self.assertEqual(prepared["binary"],self.archive_path.read_bytes())
+        self.assertEqual(hashlib.sha256(self.archive_path.read_bytes()).hexdigest(),"a630942de573322b7b1c69341618192eaebf6fdad0b2098d4a0ccc2d239a5b50")
+        with tempfile.TemporaryDirectory() as temp:
+            # Compiler identity uses the original editor filename.
+            same_identity=Path(temp)/"crown-harbor.world.json"
+            same_identity.write_bytes(self.path.read_bytes())
+            prepared=prepare(same_identity,ROOT)
+            self.assertEqual(prepared["binary"],self.archive_path.read_bytes())
         catalog=json.loads((ROOT/"worlds/map-catalog.json").read_bytes())
         self.assertEqual(catalog["maps"],["res://worlds/testing-map.json","res://worlds/haven-reach.json","res://worlds/crown-harbor.json"])
         active=json.loads((ROOT/"worlds/active-world.json").read_bytes())
