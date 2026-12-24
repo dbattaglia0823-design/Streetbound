@@ -4,6 +4,7 @@ const Session=preload("res://scripts/dev/native_map_edit_session.gd")
 const Terrain=preload("res://scripts/dev/custom_map_terrain.gd")
 const WorldPublication=preload("res://scripts/world/world_publication.gd")
 const ReleaseComparison=preload("res://scripts/dev/map_release_comparison.gd")
+const Python=preload("res://scripts/dev/map_python.gd")
 const RELEASE="res://tools/world_release.py"
 const PUBLISHER="res://tools/publish_custom_world.py"
 var selector: OptionButton
@@ -37,6 +38,13 @@ var terrain: Node2D
 var revision:=-1
 var drag_revision:=""
 var recovery_revision:=-1
+var _publisher_thread:Thread
+var _publisher_started_ms:=0
+var _publisher_restore:=false
+var _publisher_notice_ms:=0
+var _publisher_file:=""
+var _publisher_source_hash:=""
+
 func build(e,parent: Node) -> void:
 	loaded_label=str(e.world.data.get("name","Current world"))
 	loaded_identity=str(e.world.data.get("editor_world_id",WorldPublication.current().id))
@@ -219,14 +227,11 @@ func _show_catalog_activation(e) -> void:
 		var args:=PackedStringArray([ProjectSettings.globalize_path(PUBLISHER),"--project",
 			ProjectSettings.globalize_path("res://"),"--backup-dir",
 			ProjectSettings.globalize_path(Library.folder().path_join("publish-backups")),"--select",identity])
-		var program: String="py" if OS.get_name()=="Windows" else "python3"
-		if OS.get_name()=="Windows":args.insert(0,"-3")
-		var output: Array=[]
-		var code:=OS.execute(program,args,output,true)
-		if code==0:
+		var result:=Python.run(args)
+		if int(result.code)==0:
 			e._notice("PLAY now loads "+str(WorldPublication.current().name)+". Return to the title screen to play.")
 			_refresh_publication_ui();reload_list()
-		else:e._notice("Map activation failed; previous PLAY selection kept: "+str(output).left(280))
+		else:e._notice("Map activation failed; previous PLAY selection kept: "+str(result.output).left(280))
 		dialog.queue_free())
 	dialog.canceled.connect(dialog.queue_free)
 	dialog.popup_centered()
@@ -252,6 +257,8 @@ func _can_publish(e) -> bool:
 	return true
 
 func _publish(e,restore_default: bool,source_already_saved: bool=false) -> bool:
+	if _publisher_thread!=null or e.bridge.phase!="":
+		e._notice("Wait for the current map rebuild to finish.");return false
 	if not restore_default:
 		if not _can_publish(e) or (not source_already_saved and not save_current(e)):return false
 	if not FileAccess.file_exists(PUBLISHER):
@@ -266,23 +273,53 @@ func _publish(e,restore_default: bool,source_already_saved: bool=false) -> bool:
 	else:
 		args.append_array(PackedStringArray([
 			"--source",ProjectSettings.globalize_path(Library.folder().path_join(current_file))]))
-	var program: String="py" if OS.get_name()=="Windows" else "python3"
-	if OS.get_name()=="Windows":args.insert(0,"-3")
-	var output: Array=[]
-	var result: int=OS.execute(program,args,output,true)
-	_refresh_publication_ui()
-	if result!=0:
-		e._notice("Draft saved; game world was NOT changed: "+str(output).left(280) if not restore_default else "Game world was NOT changed: "+str(output).left(280))
+	# Actual publisher remains transactional, but never block Godot's UI
+	# thread for a potentially slow compile or filesystem publication.
+	_publisher_thread=Thread.new()
+	_publisher_started_ms=Time.get_ticks_msec()
+	_publisher_notice_ms=0
+	_publisher_restore=restore_default
+	_publisher_file=current_file
+	_publisher_source_hash=FileAccess.get_sha256(Library.folder().path_join(current_file)) if not restore_default else ""
+	e.bridge.phase="publishing_custom"
+	args[0]=ProjectSettings.globalize_path("res://tools/map_python_process.py")
+	var error:=_publisher_thread.start(Python.run.bind(args))
+	if error!=OK:
+		_publisher_thread=null
+		e.bridge.phase=""
+		e._notice("Could not start map publisher. Saved draft kept.")
 		return false
-	var detail: Variant=JSON.parse_string(str(output[0]).strip_edges()) if not output.is_empty() else {}
-	if restore_default:
+	e._notice("Saved source. Validating and rebuilding PLAY in the background...")
+	return true
+
+func poll_publisher(e)->void:
+	if _publisher_thread==null:return
+	if _publisher_thread.is_alive():
+		var elapsed:=Time.get_ticks_msec()-_publisher_started_ms
+		if elapsed>=_publisher_notice_ms+1000:
+			_publisher_notice_ms=elapsed
+			e._notice("Validating and rebuilding PLAY... %.1f s. Saved draft retained."%(elapsed/1000.0))
+		return
+	var result:Dictionary=_publisher_thread.wait_to_finish()
+	_publisher_thread=null
+	e.bridge.phase=""
+	_refresh_publication_ui()
+	e._refresh_authoring()
+	if int(result.code)!=0:
+		e._notice(("Map selection was not confirmed: " if _publisher_restore else "Draft saved; PLAY publication not confirmed: ")+str(result.output).left(500))
+		return
+	var active_map:=WorldPublication.current()
+	if (_publisher_restore and str(active_map.archive)!=WorldPublication.DEFAULT_ARCHIVE) or (not _publisher_restore and (str(active_map.id)!=_publisher_file or str(active_map.source_sha256)!=_publisher_source_hash)):
+		e._notice("Publisher returned but PLAY does not match the saved source. Review the current PLAY map; draft retained.")
+		return
+	var detail:Variant=JSON.parse_string(str(result.output).strip_edges())
+	if _publisher_restore:
 		e._notice("Testing Map is the active game world. Published maps and backups were preserved.")
 	else:
-		var summary: Dictionary=detail if detail is Dictionary else {}
+		var summary:Dictionary=detail if detail is Dictionary else {}
 		e._notice("Published %s to PLAY: %d roads, %d junctions, %d races. Return to the title menu to play it."%[
 			str(summary.get("name",e.authoring.doc.name)),int(summary.get("roads",0)),
 			int(summary.get("junctions",0)),int(summary.get("races",0))])
-	return true
 
 func _change_weather(e,index: int) -> void:
 	if not custom or not e.source_ready or e._editing_locked():
@@ -541,6 +578,8 @@ static func needs_play_sync(active: Dictionary,file: String,saved_sha: String) -
 	return not published_source.is_empty() and FileAccess.get_sha256(published_source)!=saved_sha
 
 func save_current(e,sync_play: bool=false) -> bool:
+	if _publisher_thread!=null:
+		e._notice("Wait for the current map rebuild to finish.");return false
 	if not custom:return true
 	if not e.authoring._valid_source(e.authoring.doc):e._notice("Map validation failed; saved version was kept.");return false
 	# Validate the exact JSON representation the next editor/Test Drive will
@@ -597,21 +636,23 @@ func restore(e) -> void:
 	reload_list()
 
 func dispose() -> void:
+	if _publisher_thread!=null and _publisher_thread.is_started():
+		_publisher_thread.wait_to_finish()
+		_publisher_thread=null
 	if is_instance_valid(custom_world):custom_world.free();custom_world=null
 
 func _release_command(arguments: Array[String]) -> Dictionary:
 	if not FileAccess.file_exists(RELEASE):return {"result":"blocked","error":"Missing release tool; use the source project."}
 	var args:=PackedStringArray([ProjectSettings.globalize_path(RELEASE),"--project",ProjectSettings.globalize_path("res://")])
 	args.append_array(PackedStringArray(arguments))
-	var program: String="py" if OS.get_name()=="Windows" else "python3"
-	if OS.get_name()=="Windows":args.insert(0,"-3")
-	var output: Array=[]
-	var code:=OS.execute(program,args,output,true)
-	var parsed: Variant=JSON.parse_string(str(output[0]).strip_edges()) if not output.is_empty() else null
+	var result:=Python.run(args)
+	var code:=int(result.code)
+	var parsed:Variant=JSON.parse_string(str(result.output).strip_edges())
+
 	if parsed is Dictionary:
 		if code!=0:parsed.result="blocked"
 		return parsed
-	return {"result":"blocked","error":str(output).left(1000)}
+	return {"result":"blocked","error":str(result.output).left(1000)}
 
 func open_release_center(e) -> void:
 	if not e.active or not e.source_ready:return

@@ -177,6 +177,17 @@ canvases; switching maps does not rewrite the playable archive.
 
 **Save to Game / Ctrl+S** starts the local Python backend automatically if
 needed, checks for outside file changes, and runs the production world builder.
+A working Python 3.9+ with its standard library is required. On Windows a
+present `py.exe` does not guarantee a registered interpreter; the native
+editor and both CMD launchers probe actual Python and fall back to a working
+`python.exe` on PATH, ignoring Microsoft Store installation aliases.
+If startup fails, keep your draft open and run **Start Native Map Backend.cmd**
+from the same project to see the specific startup error. The status/source
+handshake and rebuild use wall-clock deadlines, not simulation time.
+Publishing a selected saved custom map compiles in the background with progress
+and locks changes, switching and closing until the transaction completes.
+The saved source is retained even if publication fails; after an unconfirmed
+timeout, check the current PLAY selection before retrying.
 The native header also includes a saved-map dropdown and **New map**. The dialog
 asks for a name, width/height (600–24,000 m), and base terrain. Custom maps are
 saved independently in Godot's `user://streetbound-maps/` folder; Ctrl+S saves
@@ -193,7 +204,7 @@ curved intersections, lane markings, stop/yield controls, active traffic,
 streamed world collision, driving HUD, minimap/atlas, vehicle selection,
 audio, effects, settings, and mapped races/eligible dealerships. Only
 Legacy stock races and default showroom locations are omitted when no
-matching content exists on the custom map. Python 3 is needed locally for
+matching content exists on the custom map. Python 3.9+ is needed locally for
 the same junction baker used by the regular world build. No source world
 or playable the published map archive is overwritten; the playtest uses a separate
 in-memory economy, so it does not update career balances, XP or ownership.

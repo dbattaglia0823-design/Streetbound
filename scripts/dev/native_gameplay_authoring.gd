@@ -1,4 +1,5 @@
 extends RefCounted
+const Python=preload("res://scripts/dev/map_python.gd")
 const Validation=preload("res://scripts/dev/world_validation.gd")
 const Analysis=preload("res://scripts/dev/gameplay_authoring_analysis.gd")
 const Planner=preload("res://scripts/world/road_route_planner.gd")
@@ -62,11 +63,10 @@ func _race_graph(e) -> Dictionary:
 	if stream==null:return {}
 	stream.store_string(JSON.stringify(doc));stream.close()
 	if FileAccess.file_exists(output):DirAccess.remove_absolute(output)
-	var python: String="py" if OS.get_name()=="Windows" else "python3"
 	var args:=PackedStringArray([ProjectSettings.globalize_path("res://tools/build_custom_test_world.py"),"--source",source,"--output",output,"--cache",root+".cache.json"])
-	if OS.get_name()=="Windows":args.insert(0,"-3")
-	var logs: Array=[]
-	var code:=OS.execute(python,args,logs,true)
+	var compiled:=Python.run(args)
+	var code:=int(compiled.code)
+	var logs:=str(compiled.output)
 	DirAccess.remove_absolute(source)
 	if code!=0 or not FileAccess.file_exists(output):
 		e._notice("Route compile failed: "+str(logs).left(240));return {}

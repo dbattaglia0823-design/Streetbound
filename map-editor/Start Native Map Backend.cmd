@@ -1,19 +1,32 @@
 @echo off
-setlocal
-title Streetbound Native Map Editor - Local Safe Rebuild Backend
-echo Starting the local-only map source and production rebuild backend.
-echo Open Streetbound in Godot debug mode and press F6 to edit the map.
-echo This window can be closed when you are finished.
-where py >nul 2>&1
-if not errorlevel 1 (
-  py -3 "%~dp0..\tools\map_editor_server.py" --no-browser
-  goto done
-)
-where python >nul 2>&1
-if not errorlevel 1 (
-  python "%~dp0..\tools\map_editor_server.py" --no-browser
-  goto done
-)
-echo Python 3 is required for safe rebuilding of the game map.
+setlocal EnableExtensions DisableDelayedExpansion
+title Streetbound Map Builder - Local Safe Rebuild Backend
+set "MAP_PYTHON="
+set "MAP_PYTHON_PREFIX="
+for /f "delims=" %%P in ('where.exe py.exe 2^>nul') do call :probe "%%P" -3
+for /f "delims=" %%P in ('where.exe python.exe 2^>nul') do call :probe "%%P"
+for /f "delims=" %%P in ('where.exe python3.exe 2^>nul') do call :probe "%%P"
+if not defined MAP_PYTHON goto missing
+echo Using "%MAP_PYTHON%" %MAP_PYTHON_PREFIX%
+"%MAP_PYTHON%" %MAP_PYTHON_PREFIX% "%~dp0..\tools\map_editor_server.py" --no-browser
+goto done
+:probe
+if defined MAP_PYTHON exit /b 0
+set "CANDIDATE=%~1"
+if /i not "%CANDIDATE:WindowsApps=%"=="%CANDIDATE%" exit /b 0
+"%CANDIDATE%" %~2 -I -c "import sys, json, hashlib, pathlib, http.server, threading, zipfile, xml.etree.ElementTree; sys.exit(1) if sys.version_info < (3, 9) else None" >nul 2>&1
+if errorlevel 1 exit /b 0
+set "MAP_PYTHON=%CANDIDATE%"
+set "MAP_PYTHON_PREFIX=%~2"
+exit /b 0
+:missing
+echo Working Python 3.9+ is required for safe game-map rebuilding.
+echo Install Python from python.org or add a working Python executable to PATH.
+echo Your saved map draft is retained.
+pause
+exit /b 1
 :done
-if errorlevel 1 pause
+if errorlevel 1 (
+  echo Could not launch the map editor. See map-editor\README.md.
+  pause
+)

@@ -4,6 +4,7 @@ extends Node2D
 ## traffic, streamed road markings, career UI, or vehicle features.
 const Library=preload("res://scripts/dev/native_map_library.gd")
 const Session=preload("res://scripts/dev/native_map_edit_session.gd")
+const Python=preload("res://scripts/dev/map_python.gd")
 const Builder="res://tools/build_custom_test_world.py"
 var build_thread: Thread
 var build_file: String
@@ -32,13 +33,11 @@ func _ready() -> void:
 	if not FileAccess.file_exists(Builder):
 		_fail(file,"The full Test Drive compiler is missing.")
 		return
-	var python: String="py" if OS.get_name()=="Windows" else "python3"
 	var args: PackedStringArray=PackedStringArray([
 		ProjectSettings.globalize_path(Builder),"--source",
 		ProjectSettings.globalize_path(input_path),"--output",
 		ProjectSettings.globalize_path(output_path),"--cache",
 		ProjectSettings.globalize_path(output_path+".cache.json")])
-	if OS.get_name()=="Windows":args.insert(0,"-3")
 	# Never start on an archive from a prior saved revision if Python fails.
 	if FileAccess.file_exists(output_path):
 		DirAccess.remove_absolute(ProjectSettings.globalize_path(output_path))
@@ -49,14 +48,13 @@ func _ready() -> void:
 	var center:=CenterContainer.new();center.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT);canvas.add_child(center)
 	loading_label=Label.new();loading_label.text="Preparing Test Drive…";center.add_child(loading_label)
 	build_thread=Thread.new()
-	var error:=build_thread.start(_run_compiler.bind(python,args))
+	var error:=build_thread.start(_run_compiler.bind(args))
 	if error!=OK:
 		build_thread=null;_fail(file,"Could not start Test Drive compiler.")
 
-static func _run_compiler(python: String,args: PackedStringArray) -> Dictionary:
-	var output: Array=[]
-	var code:=OS.execute(python,args,output,true)
-	return {"code":code,"output":str(output).right(1000)}
+static func _run_compiler(args:PackedStringArray)->Dictionary:
+	var result:=Python.run(args)
+	return {"code":result.code,"output":str(result.output).right(1000)}
 
 func _process(_dt: float) -> void:
 	if build_thread==null:return

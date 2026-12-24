@@ -765,6 +765,14 @@ jobs:
           grep -q 'ROAD-FACING BUILDINGS: PASS' /tmp/road-facing-buildings.log
           ! grep -E 'SCRIPT ERROR:|^ERROR:|^FAIL ' /tmp/road-facing-buildings.log
           python3 -B tests/road_facing_bake_test.py
+      - name: Verify native map Python fallback and expired publication safety
+        if: ${{ !cancelled() && steps.cold_import.outcome == 'success' }}
+        run: |
+          set -o pipefail
+          timeout --signal=SIGINT --kill-after=5s 30s ./Godot_v4.6.3-stable_linux.x86_64 --headless --path . --script res://tests/native_map_python_test.gd 2>&1 | tee /tmp/native-map-python.log
+          grep -q 'NATIVE MAP PYTHON: PASS' /tmp/native-map-python.log
+          ! grep -E 'SCRIPT ERROR:|Parse Error:|^FAIL ' /tmp/native-map-python.log
+          python3 -B tests/map_save_deadline_test.py
       - name: Verify independent map library and full-map terrain/water authoring
         if: ${{ !cancelled() && steps.cold_import.outcome == 'success' }}
         run: |

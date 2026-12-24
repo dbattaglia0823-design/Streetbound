@@ -1,6 +1,7 @@
 extends RefCounted
 ## Deterministic editable neighborhoods. All dimensions are metres. The
 ## existing City planner and Session own clearance and undo transactions.
+const Python=preload("res://scripts/dev/map_python.gd")
 const City=preload("res://scripts/dev/native_city_construction.gd")
 const Session=preload("res://scripts/dev/native_map_edit_session.gd")
 const PALETTES: Dictionary={
@@ -225,11 +226,10 @@ static func preflight(doc: Dictionary,plan: Dictionary) -> Dictionary:
 	if file==null:return {"ok":false,"message":"Unable to create scratch source."}
 	file.store_string(JSON.stringify(session.doc));file.close()
 	if FileAccess.file_exists(output):DirAccess.remove_absolute(output)
-	var python: String="py" if OS.get_name()=="Windows" else "python3"
 	var args:=PackedStringArray([ProjectSettings.globalize_path("res://tools/build_custom_test_world.py"),"--source",source,"--output",output])
-	if OS.get_name()=="Windows":args.insert(0,"-3")
-	var logs: Array=[]
-	var code:=OS.execute(python,args,logs,true)
+	var compiled:=Python.run(args)
+	var code:=int(compiled.code)
+	var logs:=str(compiled.output)
 	DirAccess.remove_absolute(source)
 	if code!=0 or not FileAccess.file_exists(output):
 		if FileAccess.file_exists(output):DirAccess.remove_absolute(output)

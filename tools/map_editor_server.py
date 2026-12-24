@@ -16,6 +16,7 @@ import secrets
 import sys
 import tempfile
 import threading
+import time
 import webbrowser
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import unquote, urlsplit
@@ -26,6 +27,9 @@ ROOT = Path(__file__).resolve().parents[1]
 EDITOR = ROOT / "map-editor"
 MANIFEST = ROOT / "worlds" / "active-world.json"
 MAX_EDIT_SIZE = 8_000_000
+# Leave margin before the native client's five-minute watchdog. A slow
+# compilation may complete its scratch work, but must not change PLAY late.
+MAX_REBUILD_SECONDS = 270
 TOKEN = secrets.token_urlsafe(32)
 REBUILD_LOCK = threading.Lock()
 
@@ -66,6 +70,7 @@ def allowed_file(route: str) -> Path | None:
 
 def transactional_rebuild(doc: object, expected_sha: str) -> dict:
     """Compile an authored revision, preserve history, change pointer last."""
+    deadline = time.monotonic() + MAX_REBUILD_SECONDS
     if not isinstance(doc,dict) or doc.get("format")!="gdt.racing-world" or doc.get("version")!=2 or doc.get("customMap") is not True:
         raise ValueError("Missing or unsupported authored map document.")
     manifest,archive_path,source_path=active_manifest(ROOT)
@@ -82,7 +87,7 @@ def transactional_rebuild(doc: object, expected_sha: str) -> dict:
         source=Path(scratch)/manifest["id"]
         source.write_bytes(encoded)
         prepared=prepare(source,ROOT)
-        result=publish_prepared(prepared,ROOT,ROOT/".runtime"/"map-publish-backups",expected_sha=expected_sha)
+        result=publish_prepared(prepared,ROOT,ROOT/".runtime"/"map-publish-backups",expected_sha=expected_sha,deadline=deadline)
     baked=prepared["archive"]
     warnings=baked.get("editor_warnings",[])
     return {"ok":True,"worldSha":digest(ROOT/result["archive"].removeprefix("res://")),

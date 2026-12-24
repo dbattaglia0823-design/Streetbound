@@ -1650,7 +1650,7 @@ func _on_apply_completed(ok: bool, message: String, new_sha: String) -> void:
 			call_deferred("_reload_world")
 	else:
 		_refresh_authoring()
-		_notice("APPLY FAILED (original files restored): "+message)
+		_notice("APPLY FAILED: "+message+" Draft retained.")
 	submitted_source.clear()
 
 func _reload_world() -> void:
@@ -2447,6 +2447,7 @@ func _toggle_junctions() -> void:
 	gizmos.queue_redraw()
 
 func _process(dt: float) -> void:
+	map_switcher.poll_publisher(self)
 	if not active or not is_instance_valid(editor_camera):
 		return
 	traffic_preview.poll()

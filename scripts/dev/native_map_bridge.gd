@@ -6,6 +6,7 @@ signal completed(ok: bool, message: String, new_sha: String)
 const PORT := 8765
 const BASE := "http://127.0.0.1:%d" % PORT
 const BUILDER := "res://tools/map_editor_server.py"
+const Python=preload("res://scripts/dev/map_python.gd")
 const Publication=preload("res://scripts/world/world_publication.gd")
 var http: HTTPRequest
 var phase := ""
@@ -19,15 +20,28 @@ var retry_count := 0
 var last_error := ""
 var request_started_ms := 0
 var request_deadline_ms := 0
+var backend_ready_deadline_ms := 0
+var backend_retry_ms := 0
+const BACKEND_STARTUP_MS:=30000
 
 func _process(_delta: float) -> void:
-	# Wall-clock watchdog: --headless --fixed-fps runs simulation much faster
-	# than real time. Godot HTTPRequest.timeout is driven by simulation time
-	# and can terminate a successful localhost rebuild in under a second.
-	if phase != "" and request_deadline_ms > 0 and \
-			Time.get_ticks_msec() >= request_deadline_ms:
+	# Real monotonic startup polling: engine simulation timers can advance
+	# faster than the child process when the editor is paused/headless.
+	var now:=Time.get_ticks_msec()
+	if phase=="starting_backend":
+		if now>=backend_ready_deadline_ms:
+			_fail("Local Python map backend did not become ready. Check Start Native Map Backend.cmd for its startup error.")
+		elif now>=backend_retry_ms:
+			phase="status"
+			_request(HTTPClient.METHOD_GET,"/api/editor-status")
+		return
+	if phase != "" and request_deadline_ms>0 and now>=request_deadline_ms:
 		http.cancel_request()
-		_fail("Local map backend did not respond within its wall-clock deadline.")
+		var stage:=phase
+		if stage=="apply":
+			_fail("Map rebuild did not respond within 5 minutes. The result is unconfirmed; reload the active map before retrying. Your draft is retained.")
+		else:
+			_fail("Local map backend timed out while checking "+stage+". Your draft is retained.")
 
 
 func _ready() -> void:
@@ -49,6 +63,8 @@ func _exit_tree() -> void:
 func _fail(message: String) -> void:
 	last_error = message
 	request_deadline_ms = 0
+	backend_ready_deadline_ms=0
+	backend_retry_ms=0
 	phase = ""
 	requested_doc.clear()
 	completed.emit(false,message,"")
@@ -133,6 +149,8 @@ func apply_source(draft: Dictionary, source_hash: String,
 	requested_doc = draft.duplicate(true)
 	expected_source_hash = source_hash
 	retry_count = 0
+	backend_ready_deadline_ms=0
+	backend_retry_ms=0
 	phase = "status"
 	return _request(HTTPClient.METHOD_GET,"/api/editor-status")
 
@@ -146,15 +164,18 @@ func start_backend() -> bool:
 	if not FileAccess.file_exists(path):
 		last_error = "Run from a local Streetbound source checkout."
 		return false
-	var python := "py" if OS.get_name()=="Windows" else "python3"
-	var arguments := PackedStringArray(["-3",path,"--no-browser"]) if \
-		OS.get_name()=="Windows" else PackedStringArray([path,"--no-browser"])
-	started_pid = OS.create_process(python,arguments)
-	if started_pid <= 0:
-		last_error = "Python 3 is needed. Run map-editor/Start Native Map Backend.cmd."
-		started_pid = -1
+	var selected:=Python.resolve()
+	if selected.is_empty():
+		last_error=Python.ERROR_MESSAGE
+		return false
+	var arguments:=Python.arguments_python(selected,PackedStringArray([path,"--no-browser","--port",str(PORT)]))
+	started_pid=OS.create_process(str(selected.program),arguments)
+	if started_pid<=0:
+		last_error="Could not start the detected Python map backend. Run Start Native Map Backend.cmd to see its startup error."
+		started_pid=-1
 		return false
 	return true
+
 
 func _received(result: int, response_code: int, _headers: PackedStringArray,
 		body: PackedByteArray) -> void:
@@ -166,15 +187,25 @@ func _received(result: int, response_code: int, _headers: PackedStringArray,
 	# when a platform reports an unsuccessful transport result. Read it
 	# before treating the service as unreachable.
 	if result != HTTPRequest.RESULT_SUCCESS and response_code < 400:
-		if stage=="status" and retry_count<10 and start_backend():
-			retry_count+=1
-			phase="starting_backend"
-			request_deadline_ms=0
-			get_tree().create_timer(.35,true).timeout.connect(func()->void:
-				if phase=="starting_backend":
-					phase="status"
-					_request(HTTPClient.METHOD_GET,"/api/editor-status"))
-			return
+		if stage=="status":
+			var now:=Time.get_ticks_msec()
+			if backend_ready_deadline_ms==0:
+				if not start_backend():
+					_fail(last_error)
+					return
+				backend_ready_deadline_ms=now+BACKEND_STARTUP_MS
+			if now<backend_ready_deadline_ms:
+				# Do not repeatedly launch a process that already failed to
+				# bind its port or import the backend.
+				if started_pid>0 and not OS.is_process_running(started_pid):
+					_fail("Python map backend exited during startup. Run Start Native Map Backend.cmd to see its error; draft retained.")
+					return
+				retry_count+=1
+				phase="starting_backend"
+				request_deadline_ms=0
+				backend_retry_ms=now+350
+				return
+
 		_fail("Local map backend is unavailable (transport %d, HTTP %d)." % [
 			result,response_code])
 		return
@@ -187,6 +218,8 @@ func _received(result: int, response_code: int, _headers: PackedStringArray,
 		return
 	match stage:
 		"status":
+			backend_ready_deadline_ms=0
+			backend_retry_ms=0
 			if not bool(parsed.get("live",false)) or \
 					str(parsed.get("worldSha","")) != local_baked_sha or \
 					not bool(parsed.get("sourceExists",false)):

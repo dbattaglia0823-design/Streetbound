@@ -21,6 +21,7 @@ import re
 import shutil
 import sys
 import tempfile
+import time
 
 from build_custom_test_world import make_archive
 from world_release_audit import dependencies as dependency_manifest, structural_audit, MAX_ARCHIVE
@@ -184,11 +185,18 @@ def _check_expected(root, expected_sha):
             raise ValueError("The active map changed during compilation; reload before saving")
 
 
-def _activate(root, manifest, backup_dir, expected_sha=None):
+def _require_publish_time(deadline):
+    if deadline is not None and time.monotonic() >= deadline:
+        raise ValueError("Map rebuild exceeded its publication deadline; PLAY selection was not changed")
+
+
+def _activate(root, manifest, backup_dir, expected_sha=None, deadline=None):
     current=root/MANIFEST
     with _publication_lock(root):
         _check_expected(root,expected_sha)
+        _require_publish_time(deadline)
         backup=_backup_manifest(root,backup_dir)
+        _require_publish_time(deadline)
         try:
             _atomic_write(current,_json_bytes(manifest))
         except BaseException:
@@ -243,7 +251,7 @@ def publish(source, root, backup_dir):
     return publish_prepared(prepare(source,root),root,backup_dir)
 
 
-def publish_prepared(prepared, root, backup_dir, expected_sha=None):
+def publish_prepared(prepared, root, backup_dir, expected_sha=None, deadline=None):
     root=Path(root).resolve()
     raw=prepared["raw"]
     binary=prepared["binary"]
@@ -255,6 +263,7 @@ def publish_prepared(prepared, root, backup_dir, expected_sha=None):
     archive_path = root/archive_rel
     source_path = root/source_rel
     _check_expected(root,expected_sha)
+    _require_publish_time(deadline)
     # Historical packages are immutable. Never overwrite a different map's
     # world data, and never change the active pointer before both are safe.
     for path, payload in ((archive_path,binary),(source_path,raw)):
@@ -262,7 +271,7 @@ def publish_prepared(prepared, root, backup_dir, expected_sha=None):
             raise ValueError("Existing immutable world package has conflicting bytes: "+path.name)
         if not path.exists():
             _atomic_write(path,payload)
-    previous = _activate(root,active,backup_dir,expected_sha=expected_sha)
+    previous = _activate(root,active,backup_dir,expected_sha=expected_sha,deadline=deadline)
     return {
         "result":"published","name":active["name"],"world_id":active["id"],
         "archive":active["archive"],"source":active["source"],
