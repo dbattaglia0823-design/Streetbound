@@ -832,6 +832,14 @@ jobs:
           timeout --signal=SIGINT --kill-after=5s 45s ./Godot_v4.6.3-stable_linux.x86_64 --headless --path . --script res://tests/track_kerbs_test.gd 2>&1 | tee /tmp/track-kerbs-463.log
           grep -q 'TRACK KERBS: 0 failures' /tmp/track-kerbs-463.log
           ! grep -E 'SCRIPT ERROR:|ERROR: Failed to load script|Parse Error:|^FAIL ' /tmp/track-kerbs-463.log
+      - name: Verify native editor minimap dirty redraw and actual navigation (4.6.3)
+        if: ${{ !cancelled() && steps.cold_import.outcome == 'success' }}
+        run: |
+          set -o pipefail
+          qa="$(mktemp -d)"
+          XDG_DATA_HOME="$qa" STREETBOUND_QA_PROFILE="$qa" timeout --signal=SIGINT --kill-after=5s 120s ./Godot_v4.6.3-stable_linux.x86_64 --headless --path . --fixed-fps 60 --script res://tests/native_editor_minimap_dirty_test.gd 2>&1 | tee /tmp/native-editor-minimap-dirty.log
+          grep -q 'NATIVE EDITOR MINIMAP DIRTY: PASS' /tmp/native-editor-minimap-dirty.log
+          ! grep -E 'SCRIPT ERROR:|ERROR: Failed to load script|Parse Error:|^FAIL ' /tmp/native-editor-minimap-dirty.log
       - name: Verify browser-style native workspace, inspector and persistent full-map zoom
         if: ${{ !cancelled() && steps.cold_import.outcome == 'success' }}
         run: |
