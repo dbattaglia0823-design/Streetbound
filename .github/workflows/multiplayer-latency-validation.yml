@@ -20,6 +20,11 @@ on:
       - "tests/run_mixed_grade_online_race_probe.py"
       - "tests/fixtures/mixed-grade-online-race.world.json"
       - "scripts/world/mixed_grade_race.gd*"
+      - "scripts/world/traffic_flow.gd*"
+      - "scripts/world/traffic_afk_bypass.gd*"
+      - "tests/traffic_afk_online_probe.gd*"
+      - "tests/run_traffic_afk_online_probe.py"
+      - "tests/fixtures/traffic-afk-bypass.world.json"
       - "scripts/world/driving_contract_rules.gd"
       - ".github/workflows/multiplayer-latency-validation.yml"
   pull_request:
@@ -39,6 +44,11 @@ on:
       - "tests/run_mixed_grade_online_race_probe.py"
       - "tests/fixtures/mixed-grade-online-race.world.json"
       - "scripts/world/mixed_grade_race.gd*"
+      - "scripts/world/traffic_flow.gd*"
+      - "scripts/world/traffic_afk_bypass.gd*"
+      - "tests/traffic_afk_online_probe.gd*"
+      - "tests/run_traffic_afk_online_probe.py"
+      - "tests/fixtures/traffic-afk-bypass.world.json"
       - "scripts/main.gd"
       - "scripts/world/world_publication.gd"
       - "tests/online_map_race_rules_test.gd"
@@ -291,6 +301,8 @@ jobs:
           python3 -B tests/run_elevated_online_race_probe.py --godot ./Godot_v4.6.3-stable_linux.x86_64
       - name: Trusted mixed-grade circuit and real ENet replay protection
         run: python3 -B tests/run_mixed_grade_online_race_probe.py --godot ./Godot_v4.6.3-stable_linux.x86_64
+      - name: Host authoritative AFK guest recognition and real ambient bypass
+        run: python3 -B tests/run_traffic_afk_online_probe.py --godot ./Godot_v4.6.3-stable_linux.x86_64
       - name: Canonical supercharger build admission and dual-induction rejection
         run: python3 -B tests/run_forced_induction_online.py ./Godot_v4.6.3-stable_linux.x86_64
       - name: Build production Map Builder fixture for network race validation

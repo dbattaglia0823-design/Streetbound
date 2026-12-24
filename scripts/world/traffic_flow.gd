@@ -3,6 +3,7 @@ extends Node2D
 ## directed lane routing and local post-collision path recovery.
 const Elevation = preload("res://scripts/world/road_elevation.gd")
 const Network = preload("res://scripts/world/traffic_network.gd")
+const Bypass = preload("res://scripts/world/traffic_afk_bypass.gd")
 const Car = preload("res://scripts/world/traffic_car.gd")
 const Gameplay=preload("res://scripts/world/authored_gameplay_controls.gd")
 const SignalDisplay=preload("res://scripts/world/authored_signal_display.gd")
@@ -262,7 +263,7 @@ func _spawn_one() -> bool:
 			if absf(float(sample.height_m)-_agent_height(other))<2.4 and p.distance_to(other.node.global_position)<PPM*35.0:
 				free=false
 				break
-		if not free:
+		if not free or Bypass.spawn_conflicts(self,p,float(sample.height_m)):
 			continue
 		var car := CharacterBody2D.new()
 		car.set_script(Car)
@@ -378,7 +379,7 @@ func _route_point(agent: Dictionary, distance_px: float) -> Dictionary:
 		edge = network.edges[id]
 		if progress > float(edge.length_px):
 			return {}
-	return network.point_on_edge(id, progress)
+	return Bypass.sample(network,id,progress,agent.bypass) if agent.has("bypass") else network.point_on_edge(id,progress)
 
 
 func _path_aware_speed(agent: Dictionary, desired_px: float) -> float:
@@ -395,6 +396,7 @@ func _path_aware_speed(agent: Dictionary, desired_px: float) -> float:
 	if not is_instance_valid(node):
 		return desired_px
 	var horizon := clampf(desired_px * 2.8, PPM * 15.0, PATH_SCAN_HORIZON_PX)
+	var candidate_distance_sq:=pow(horizon+PPM*15.0,2)
 	var candidates: Array[Dictionary] = []
 	for other in agents:
 		if int(other.uid) == int(agent.uid):
@@ -402,7 +404,7 @@ func _path_aware_speed(agent: Dictionary, desired_px: float) -> float:
 		var other_node: CharacterBody2D = other.node
 		if not is_instance_valid(other_node):
 			continue
-		if node.global_position.distance_to(other_node.global_position) > horizon + PPM * 15.0:
+		if node.global_position.distance_squared_to(other_node.global_position) > candidate_distance_sq:
 			continue
 		var velocity: Vector2 = Vector2.UP.rotated(other_node.rotation) * float(other.speed)
 		velocity += other_node.get("recovery_velocity") as Vector2
@@ -411,7 +413,7 @@ func _path_aware_speed(agent: Dictionary, desired_px: float) -> float:
 	# Player-controlled cars and independent racing rivals are also dynamic
 	# blockers; no ambient car may blindly drive through a street race.
 	for person in _player_vehicles():
-		if node.global_position.distance_to(person.global_position) <= horizon + PPM * 15.0:
+		if node.global_position.distance_squared_to(person.global_position) <= candidate_distance_sq:
 			candidates.append({"node": person,
 				"velocity": person.linear_velocity * PPM, "width_px": PPM * 2.2})
 	var racing_nodes: Array[Node] = []
@@ -422,7 +424,7 @@ func _path_aware_speed(agent: Dictionary, desired_px: float) -> float:
 	for other_racer in racing_nodes:
 		if other_racer is VehicleController2D:
 			var racer := other_racer as VehicleController2D
-			if node.global_position.distance_to(racer.global_position) <= horizon + PPM * 15.0:
+			if node.global_position.distance_squared_to(racer.global_position) <= candidate_distance_sq:
 				candidates.append({"node": racer,
 					"velocity": racer.linear_velocity * PPM, "width_px": PPM * 2.2})
 	if candidates.is_empty():
@@ -486,7 +488,7 @@ func _path_aware_speed(agent: Dictionary, desired_px: float) -> float:
 func _player_vehicles() -> Array[VehicleController2D]:
 	if _inside_agent_tick:return _tick_players
 	var people: Array[VehicleController2D] = []
-	if is_instance_valid(player):
+	if is_instance_valid(player) and not player.garage_ghost:
 		people.append(player)
 	# Recovery harnesses and editor previews may drive a TrafficFlow that
 	# has not entered the active SceneTree. The assigned player is still
@@ -494,8 +496,19 @@ func _player_vehicles() -> Array[VehicleController2D]:
 	if not is_inside_tree():
 		return people
 	for candidate in get_tree().get_nodes_in_group("player_vehicle"):
-		if candidate is VehicleController2D and not people.has(candidate):
+		if candidate is VehicleController2D and not candidate.garage_ghost and not people.has(candidate):
 			people.append(candidate as VehicleController2D)
+	# OnlineWorld's remote bodies are NOT in player_vehicle. Only the
+	# host-owned physical, admitted, currently connected counterparts are
+	# authoritative traffic obstacles (client interpolated replicas aren't).
+	if is_instance_valid(world) and is_instance_valid(world.get_parent()):
+		var online:=world.get_parent().get_node_or_null("OnlineWorld")
+		if is_instance_valid(online) and online.get("world")==world:
+			var session:Node=online.get("online_session")
+			if is_instance_valid(session) and session.active and session.hosting:
+				for id in online.peer_cars:
+					var remote:VehicleController2D=online.peer_cars[id]
+					if is_instance_valid(remote) and not remote.garage_ghost and not people.has(remote) and session.world_ready_peers.has(id) and not session.disconnected_since.has(id):people.append(remote)
 	return people
 
 
@@ -652,17 +665,26 @@ func _car_following(index: int, desired_px: float) -> float:
 	var agent: Dictionary = agents[index]
 	var heading := Vector2.UP.rotated((agent.node as Node2D).rotation)
 	var my_junction := _junction_for(agent)
+	var my_position:Vector2=agent.node.global_position
+	var my_height:=_agent_height(agent)
+	# Exact broad-phase upper bound: a zero-speed lead is the strongest
+	# following constraint; crossing prediction cannot act beyond 45m.
+	# A far actor outside both envelopes cannot change the returned cap.
+	var caution:=1.0-float(agent.get("road_factor",1.0))
+	var follow_limit:=PPM*(5.4+3.0*caution)+desired_px*(.48+caution)+desired_px*desired_px/(2.0*COMFORT_BRAKE)
+	var candidate_limit_sq:=pow(maxf(PPM*45.0,follow_limit+PPM*2.85),2)
 	for i in agents.size():
 		if i == index:
 			continue
 		var other: Dictionary = agents[i]
 		var other_node: CharacterBody2D = other.node
-		if not is_instance_valid(other_node) or absf(_body_height(other_node)-_agent_height(agent))>=2.4:
-			continue
+		if not is_instance_valid(other_node):continue
+		var distance_sq:=my_position.distance_squared_to(other_node.global_position)
+		if distance_sq>candidate_limit_sq or absf(_body_height(other_node)-my_height)>=2.4:continue
 		var other_direction := Vector2.UP.rotated(other_node.rotation)
 		var other_speed := float(other.speed) if not bool(other_node.get("recovering")) else 0.0
 		var other_velocity := other_direction * other_speed + (other_node.get("recovery_velocity") as Vector2)
-		var distance := (other_node.global_position - (agent.node as Node2D).global_position).length()
+		var distance := sqrt(distance_sq)
 		# Cars traveling together form a moving queue. At crossing angles
 		# only respect a *nearby physical blocker*; do not wait for an
 		# unrelated stopped car with its nose pointed across this lane.
@@ -741,7 +763,7 @@ func _world_obstacle_speed(agent: Dictionary, desired_px: float, dt: float) -> f
 				progress -= float(edge.length_px)
 				edge_id = next_id
 				edge = network.edges[edge_id]
-			var sample: Dictionary = network.point_on_edge(edge_id, progress)
+			var sample: Dictionary = Bypass.sample(network,edge_id,progress,agent.bypass) if agent.has("bypass") else network.point_on_edge(edge_id,progress)
 			var finish: Vector2 = sample.position
 			var mask := Elevation.collision_bits(1,float(sample.get("height_m",0.0)))
 			var query := PhysicsRayQueryParameters2D.create(start, finish, mask,
@@ -849,6 +871,7 @@ func _tick_agent(index: int,dt: float) -> bool:
 		node.set("brake_lights_on",true)
 		return true
 	if bool(node.get("recovering")):
+		agent.erase("bypass")
 		if node.has_method("refresh_grade_visibility"): node.call("refresh_grade_visibility")
 		node.set("brake_lights_on",true)
 		return _recover_agent(agent,dt)
@@ -877,6 +900,7 @@ func _tick_agent(index: int,dt: float) -> bool:
 	if remaining < maxf(PPM * 75.0, float(agent.speed) * 2.5):
 		next_id=_next_target(agent,edge)
 	agent.path_scan_clock = float(agent.get("path_scan_clock", 0.0)) - dt
+	desired=Bypass.update(self,agent,edge,desired,dt)
 	desired=_car_following(index,desired)
 	desired=_player_awareness(agent,desired)
 	desired=_path_aware_speed(agent,desired)
@@ -952,7 +976,7 @@ func _tick_agent(index: int,dt: float) -> bool:
 		agent.next=-2
 		agent.stop_wait=0.0
 		agent.stop_done=false
-	var sample: Dictionary=network.point_on_edge(int(agent.edge),float(agent.progress))
+	var sample: Dictionary=Bypass.sample(network,int(agent.edge),float(agent.progress),agent.bypass) if agent.has("bypass") else network.point_on_edge(int(agent.edge),float(agent.progress))
 	# Move through the physics server, not by teleporting a sprite. A
 	# collision marks the agent for local lane rejoining next tick.
 	var motion: Vector2 = sample.position - node.global_position
@@ -969,6 +993,7 @@ func _tick_agent(index: int,dt: float) -> bool:
 	var turn_rate := lerpf(CITY_TURN_RATE,MAX_TURN_RATE,smoothstep(PPM*8.0,PPM*25.0,float(agent.speed)))
 	node.rotation += clampf(eased, -turn_rate * dt, turn_rate * dt)
 	if collision != null or bool(node.get("recovering")):
+		agent.erase("bypass")
 		agent.edge=previous_edge
 		agent.progress=previous_progress
 		agent.speed=minf(float(agent.speed),PPM*3.0)

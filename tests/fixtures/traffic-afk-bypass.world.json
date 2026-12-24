@@ -1,0 +1,173 @@
+{
+  "format": "gdt.racing-world",
+  "version": 2,
+  "customMap": true,
+  "name": "Ambient AFK lane safety",
+  "world": {
+    "width": 1250,
+    "height": 1450,
+    "base": "grass",
+    "seed": 637
+  },
+  "roads": [
+    {
+      "id": "road-0",
+      "name": "Four lane",
+      "roadClass": "highway",
+      "surface": "asphalt",
+      "width": 24,
+      "lanes": 4,
+      "smooth": false,
+      "markings": true,
+      "points": [
+        {
+          "x": 100,
+          "y": 200
+        },
+        {
+          "x": 1100,
+          "y": 200
+        }
+      ]
+    },
+    {
+      "id": "road-1",
+      "name": "Dashed two lane",
+      "roadClass": "city",
+      "surface": "asphalt",
+      "width": 14,
+      "lanes": 2,
+      "smooth": false,
+      "markings": true,
+      "points": [
+        {
+          "x": 100,
+          "y": 400
+        },
+        {
+          "x": 1100,
+          "y": 400
+        }
+      ]
+    },
+    {
+      "id": "road-2",
+      "name": "Solid two lane",
+      "roadClass": "highway",
+      "surface": "asphalt",
+      "width": 14,
+      "lanes": 2,
+      "smooth": false,
+      "markings": true,
+      "points": [
+        {
+          "x": 100,
+          "y": 600
+        },
+        {
+          "x": 1100,
+          "y": 600
+        }
+      ]
+    },
+    {
+      "id": "road-3",
+      "name": "Narrow unmarked",
+      "roadClass": "city",
+      "surface": "asphalt",
+      "width": 6,
+      "lanes": 1,
+      "smooth": false,
+      "markings": false,
+      "points": [
+        {
+          "x": 100,
+          "y": 800
+        },
+        {
+          "x": 1100,
+          "y": 800
+        }
+      ]
+    },
+    {
+      "id": "road-4",
+      "name": "Protected grade",
+      "roadClass": "highway",
+      "surface": "asphalt",
+      "width": 24,
+      "lanes": 4,
+      "smooth": false,
+      "markings": true,
+      "points": [
+        {
+          "x": 100,
+          "y": 1000
+        },
+        {
+          "x": 1100,
+          "y": 1000
+        }
+      ],
+      "elevation": {
+        "start_layer": 1,
+        "end_layer": 1
+      }
+    },
+    {
+      "id": "road-5",
+      "name": "Local junction approach",
+      "roadClass": "city",
+      "surface": "asphalt",
+      "width": 14,
+      "lanes": 2,
+      "smooth": false,
+      "markings": true,
+      "points": [
+        {
+          "x": 100,
+          "y": 1200
+        },
+        {
+          "x": 1100,
+          "y": 1200
+        }
+      ]
+    },
+    {
+      "id": "road-6",
+      "name": "Local junction cross",
+      "roadClass": "city",
+      "surface": "asphalt",
+      "width": 14,
+      "lanes": 2,
+      "smooth": false,
+      "markings": true,
+      "points": [
+        {
+          "x": 550,
+          "y": 1100
+        },
+        {
+          "x": 550,
+          "y": 1350
+        }
+      ]
+    }
+  ],
+  "regions": [],
+  "props": [],
+  "markers": [
+    {
+      "id": "marker-spawn",
+      "name": "QA spawn",
+      "type": "player_spawn",
+      "x": 300,
+      "y": 200,
+      "rotation": 90,
+      "properties": {}
+    }
+  ],
+  "assets": [],
+  "races": []
+}
