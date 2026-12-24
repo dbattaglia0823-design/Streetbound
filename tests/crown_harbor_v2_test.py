@@ -11,6 +11,7 @@ from crown_harbor_ring import MAIN,FEEDERS,RING_WIDTH
 from publish_custom_world import prepare
 from world_release import _check_payloads
 from world_release_audit import structural_audit
+from compiler_archive_equivalence import assert_repeated_compile
 
 class CrownV2(unittest.TestCase):
     @classmethod
@@ -34,7 +35,15 @@ class CrownV2(unittest.TestCase):
         self.assertEqual(self.doc,build_v2())
         self.assertEqual(self.path.read_bytes(),self.source_path.read_bytes())
         _check_payloads(self.manifest,self.archive_path.read_bytes(),self.path.read_bytes())
-        self.assertEqual(prepare(self.path,ROOT)['binary'],self.archive_path.read_bytes())
+        prepared=prepare(self.path,ROOT)
+        repeat=prepare(self.path,ROOT)
+        _check_payloads(prepared["manifest"],prepared["binary"],prepared["raw"])
+        assert_repeated_compile(self,prepared,repeat,self.archive_path.read_bytes())
+        # Pin the historical V2 raw package independently of the current
+        # catalog pointer; later map revisions never rewrite this archive.
+        immutable_v2=ROOT/"worlds/published/world-abb4f54d0225dae55be7.world.json"
+        self.assertEqual(hashlib.sha256(immutable_v2.read_bytes()).hexdigest(),
+                         "abb4f54d0225dae55be784808ece974816804b491fbeaf42967fa724fcf59062")
         self.assertEqual(self.manifest['id'],'crown-harbor.world.json')
         self.assertNotEqual(self.source_path,BASE);self.assertEqual(hashlib.sha256(BASE.read_bytes()).hexdigest(),BASE_SHA)
         self.assertEqual(json.loads((ROOT/'worlds/map-catalog.json').read_bytes())['maps'],['res://worlds/testing-map.json','res://worlds/haven-reach.json','res://worlds/crown-harbor.json'])

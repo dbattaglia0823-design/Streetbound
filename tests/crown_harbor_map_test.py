@@ -11,6 +11,27 @@ from haven_commercial_access import gap
 from world_release import _check_payloads
 from publish_custom_world import prepare
 from world_release_audit import structural_audit
+from compiler_archive_equivalence import assert_archive_equivalent,assert_repeated_compile
+
+class CompilerArchiveEquivalence(unittest.TestCase):
+    def test_tiny_float_only_and_strict_schema_order_values(self):
+        good=b'{"id":7,"p":[286.4604810854804,1.0],"solid":true}'
+        linux=b'{"id":7,"p":[286.46048108548035,1.0],"solid":true}'
+        assert_archive_equivalent(self,linux,good)
+        for bad in (
+            b'{"id":8,"p":[286.4604810854804,1.0],"solid":true}',
+            b'{"id":7.0,"p":[286.4604810854804,1.0],"solid":true}',
+            b'{"id":7,"p":[286.4604810854804,1.0],"solid":1}',
+            b'{"id":7,"p":[286.46048108,1.0],"solid":true}',
+            b'{"id":7,"p":[286.4604810854804],"solid":true}',
+            b'{"id":7,"p":[1.0,286.4604810854804],"solid":true}',
+            b'{"id":7,"p":[286.4604810854804,NaN],"solid":true}',
+            b'{"id":7,"p":[286.4604810854804,1.0],"solid":true,"extra":0}',
+            b'{"p":[286.4604810854804,1.0],"id":7,"solid":true}',
+        ):
+            with self.subTest(bad=bad),self.assertRaises(AssertionError):
+                assert_archive_equivalent(self,bad,good)
+
 
 class CrownHarbor(unittest.TestCase):
     @classmethod
@@ -45,7 +66,9 @@ class CrownHarbor(unittest.TestCase):
             same_identity=Path(temp)/"crown-harbor.world.json"
             same_identity.write_bytes(self.path.read_bytes())
             prepared=prepare(same_identity,ROOT)
-            self.assertEqual(prepared["binary"],self.archive_path.read_bytes())
+            repeat=prepare(same_identity,ROOT)
+            _check_payloads(prepared["manifest"],prepared["binary"],prepared["raw"])
+            assert_repeated_compile(self,prepared,repeat,self.archive_path.read_bytes())
         catalog=json.loads((ROOT/"worlds/map-catalog.json").read_bytes())
         self.assertEqual(catalog["maps"],["res://worlds/testing-map.json","res://worlds/haven-reach.json","res://worlds/crown-harbor.json"])
         active=json.loads((ROOT/"worlds/active-world.json").read_bytes())
