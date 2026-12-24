@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
 import {createWorld,createEntity,normalizeWorld,serializeWorld} from '../world-model.js';
 import {auditWorld,selfCrossing} from '../world-audit.js';
+import {parkingRoadPlacement} from '../world-road-placement.js';
 import {findEndpointGaps,snapSafeEndpoints,smartRoadSnap,
   cleanDuplicateRoadPoints,largeDragDistance} from '../world-safe-edit.js';
 
@@ -188,4 +189,23 @@ test('headless audit UI renders issues, blocks errors and allows JSON recovery',
   }finally{
     globalThis.document=oldDoc;globalThis.localStorage=oldLocal;globalThis.window=oldWindow;
   }
+});
+
+
+test('parking audit measures the actual lot edge and rejects grade-separated roads',()=>{
+  const lot={id:'parking-lot-test',type:'parking',name:'Shared parking',x:500,y:500,
+    rotation:90,scale:1,assetId:'',assetSize:[40,28],parkingOutline:[[-.5,-.5],[.5,-.5],[.5,.5],[-.5,.5]]};
+  const make=(doc,prop=lot)=>normalizeWorld({...doc,props:[prop]});
+  const warned=doc=>auditWorld(doc).issues.some(i=>i.code==='disconnected_vehicle_access'&&i.entityId===lot.id);
+  let doc=addRoad(world(),coords([200,520],[800,520]),{name:'Tunnel',width:12,elevation:{start_layer:-1,end_layer:-1}});
+  assert.equal(parkingRoadPlacement(make(doc),lot),null);
+  assert.ok(warned(make(doc)));
+  doc=addRoad(doc,coords([200,545],[800,545]),{name:'Surface street',width:12});
+  const connected=make(doc);
+  assert.equal(parkingRoadPlacement(connected,lot).roadId,doc.roads.at(-1).id);
+  assert.ok(Math.abs(parkingRoadPlacement(connected,lot).gap-25)<1e-6);
+  assert.ok(!warned(connected));
+  assert.ok(warned(make(doc,{...lot,rotation:0})), 'rotating narrower dimension toward road breaks the 26m connection');
+  assert.ok(warned(make(world())),'no roads is not a connected lot');
+  assert.equal(auditWorld(connected).canExport,true);
 });

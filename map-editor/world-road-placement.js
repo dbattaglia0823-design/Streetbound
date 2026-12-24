@@ -27,6 +27,7 @@ const footprints={
 const inside=(doc,p,r=0)=>p.x>=r&&p.y>=r&&p.x<=doc.world.width-r&&p.y<=doc.world.height-r;
 export const normalizeAngle=angle=>((angle+180)%360+360)%360-180;
 export function placementFootprint(doc,prop){
+  if(prop.type==='parking')return Math.hypot(...parkingSize(prop))/2+1;
   const project=projectArtwork(prop);
   if(project)return Math.hypot(...project.size)*(prop.scale??1)/2+1;
   // Adopted production scenery uses metre-scale collision bounds. The older
@@ -89,6 +90,42 @@ export function nearestRoadPlacement(doc,p,maxDistance=500){
         width:seg.road.width,shoulder:seg.road.shoulder,
         tangent:{x:seg.tx,y:seg.ty},normal:{x:-seg.ty,y:seg.tx}};
     }
+  }
+  return best;
+}
+// Same authored dimensions and 26m maximum centre-line connection as native
+// ParkingAccess. Advisory geometry only: the editor still requires a clear
+// physical driveway, and the runtime bake remains authoritative.
+function parkingSize(prop){
+  const base=(prop.replaces||prop.parkingOutline)&&prop.assetSize?prop.assetSize:[38,28];
+  return [base[0]*(prop.scale??1)*(prop.scaleX??1),base[1]*(prop.scale??1)*(prop.scaleY??1)];
+}
+export function parkingRoadPlacement(doc,prop){
+  const [w,h]=parkingSize(prop),angle=-(prop.rotation??0)*Math.PI/180,cs=Math.cos(angle),sn=Math.sin(angle);
+  const [halfX,halfY]=[w/2,h/2];
+  const outline=prop.parkingOutline?.map(([x,y])=>({x:x*w,y:y*h}));
+  const edges=outline?.length>=3?outline:[{x:-halfX,y:-halfY},{x:halfX,y:-halfY},{x:halfX,y:halfY},{x:-halfX,y:halfY}];
+  const radius=Math.min(256,Math.max(90,Math.hypot(w,h)*.5+30));
+  let best=null;
+  for(const seg of nearby(doc,prop,radius)){
+    const road=seg.road,profile=road.elevation;
+    if(road.roadClass==='railway'||profile&&(profile.start_layer||profile.end_layer||profile.point_layers?.some(Boolean)))continue;
+    const hit=pointSegment(prop,seg.a,seg.b);
+    if(hit.distance>radius||best&&hit.distance>=best.distance)continue;
+    const dx=hit.x-prop.x,dy=hit.y-prop.y,p={x:dx*cs-dy*sn,y:dx*sn+dy*cs};
+    let nearest=Infinity,entry=null;
+    for(let i=0;i<edges.length;i++){
+      const q=pointSegment(p,edges[i],edges[(i+1)%edges.length]);
+      if(q.distance<nearest){nearest=q.distance;entry={x:q.x,y:q.y};}
+    }
+    if(!entry)continue;
+    if(!outline){
+      if(Math.abs(entry.x)>=halfX-1e-6)entry.y=clamp(p.y,-halfY*.55,halfY*.55);
+      else entry.x=clamp(p.x,-halfX*.55,halfX*.55);
+      nearest=distance(p,entry);
+    }
+    if(nearest>26||!outline&&nearest<.01)continue;
+    best={roadId:road.id,distance:hit.distance,gap:nearest,x:hit.x,y:hit.y};
   }
   return best;
 }

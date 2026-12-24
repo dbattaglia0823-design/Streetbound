@@ -7,7 +7,7 @@
  * nearby disconnected endpoints, invalid areas and obstructed sites.
  */
 import {distance,polygonArea,pointSegment,segmentIntersection,sampleRoad,roadIntersections} from './world-geometry.js';
-import {roadwayClearance,placementFootprint,nearestRoadPlacement} from './world-road-placement.js';
+import {roadwayClearance,placementFootprint,nearestRoadPlacement,parkingRoadPlacement} from './world-road-placement.js';
 import {buildRoadJunctions} from './world-junctions.js';
 import {normalizeRoadElevation,junctionLayer,previewHeightAt} from './world-road-elevation.js';
 import {findEndpointGaps} from './world-safe-edit.js';
@@ -177,7 +177,7 @@ export function auditWorld(doc,{maxIssues=180}={}){
     const radius=placementFootprint(doc,prop);
     // A generated parking entry intentionally reaches the lot curb cut.
     const accessIds=prop.type==='parking'?new Set(doc.roads
-      .filter(road=>road.name==='Parking access'&&road.roadClass==='service'&&
+      .filter(road=>road.name==='Parking access'&&['service','street','alley'].includes(road.roadClass)&&
         distance(road.points.at(-1),prop)<Math.max(30,32*prop.scale))
       .map(road=>road.id)):null;
     // Adopted native items use their real metre-based collision size, not
@@ -205,7 +205,12 @@ export function auditWorld(doc,{maxIssues=180}={}){
       add('warning','building_scale_outlier',prop,prop,
         'Building or parking scale is unusual for nearby vehicles.',
         'Compare the footprint to road width and neighboring buildings.');
-    if(vehicleSites.has(prop.type)&&doc.roads.length){
+    if(prop.type==='parking'){
+      if(!parkingRoadPlacement(doc,prop))
+        add('warning','disconnected_vehicle_access',prop,prop,
+          'Parking has no reachable ground-level road within its 26 m entrance reach.',
+          'Connect a paved access road, or move the lot. Verify the driveway is clear in Test Drive.');
+    }else if(vehicleSites.has(prop.type)&&doc.roads.length){
       const near=nearestRoadPlacement(doc,prop,260);
       const acceptable=Math.max(105,placementFootprint(doc,prop)*1.6);
       if(!near||near.distance>acceptable)
