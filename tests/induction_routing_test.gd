@@ -26,7 +26,10 @@ func run() -> void:
 	var boost := car.config.boost_max_psi * 0.9
 	audio._filtered_load = 0.95
 	audio._update_induction_mix(car.config,0.8,0.9,1.0,0.1)
-	check("missing recording is silent",audio.turbo.stream == null and audio.turbo.volume_db == -80.0)
+	check("missing turbo recording selects legacy path",audio._use_existing_turbo_fallback("turbo",null))
+	check("dedicated recording takes priority over legacy",not audio._use_existing_turbo_fallback("turbo",Fixture))
+	check("missing supercharger clip never uses turbo fallback",not audio._use_existing_turbo_fallback("supercharger",null))
+	check("unbound native player is silent",audio.turbo.stream == null and audio.turbo.volume_db == -80.0)
 	audio._track_pressure(car.config,0.9,boost)
 	audio._last_throttle = 0.9
 	audio._last_boost = boost

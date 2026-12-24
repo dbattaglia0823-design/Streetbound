@@ -129,7 +129,7 @@ func run() -> void:
 	for i in 8:
 		audio._process(0.1)
 	var spool_volume := float(audio.turbo.volume_db)
-	check("missing_compressor_loop_is_omitted",audio.turbo.stream == null and spool_volume == -80.0)
+	check("existing_turbo_loop_retained_without_replacement",audio._legacy_turbo_loop and audio.turbo.playing and spool_volume > -45.0)
 	var before_release := int(audio.induction_release_events)
 	car.transmission.shift_timer = 0.0
 	car.transmission.shift(1,car.config)
@@ -147,13 +147,13 @@ func run() -> void:
 	audio._process(0.1)
 	check("high_boost_throttle_lift_creates_blowoff_or_flutter",
 		int(audio.induction_release_events) >= before_release + 2)
-	check("missing_valve_recordings_do_not_play",
-		audio.flutters_played == 0 and audio.releases_played == 0)
+	check("existing_valve_sounds_remain_active",
+		audio.flutters_played + audio.releases_played >= 2)
 	car.boost_psi = 0.0
 	for i in 9:
 		audio._process(0.1)
 	check("zero_boost_silences_turbo_spool",
-		audio.turbo.volume_db == spool_volume)
+		audio.turbo.volume_db < spool_volume)
 	var no_more := int(audio.induction_release_events)
 	audio._release_cooldown = 0.0
 	car.throttle = 0.9

@@ -97,6 +97,8 @@ var _pressure_armed := false
 var _released_pressure := 0.0
 var _pressure_recovered := true
 var _induction_hidden := false
+var _legacy_turbo_loop := false
+var _legacy_valve_slots: Array[bool] = [false,false]
 var induction_release_events := 0
 var _pop_cooldown := 0.0
 var _limiter_cooldown := 0.0
@@ -255,7 +257,10 @@ func _configure_engine(force := false) -> void:
 		induction_sample = SampleBank.resolve(cfg.audio_sample_id,family,"turbo_spool",turbo_spool_stream)
 	elif induction == "supercharger":
 		induction_sample = SampleBank.resolve(cfg.audio_sample_id,family,"supercharger_whine",supercharger_whine_stream)
-	streams.append(_induction_loop(induction_sample))
+	_legacy_turbo_loop = _use_existing_turbo_fallback(induction,induction_sample)
+	# Preserve the preexisting turbo playback if no dedicated replacement
+	# recording exists. The existing source is not modified or regenerated.
+	streams.append(Synth.texture_loop("turbo") if _legacy_turbo_loop else _induction_loop(induction_sample))
 	streams.append(Synth.texture_loop("gear"))
 	streams.append(Synth.texture_loop("wind"))
 	streams.append(Synth.texture_loop("road"))
@@ -301,9 +306,13 @@ func _configure_engine(force := false) -> void:
 		var resolved: AudioStream = SampleBank.resolve(cfg.audio_sample_id,
 			family,fx_slots[i],fx_overrides[i])
 		if i in [1,2]:
-			# No compressor waveform synthesis or unrelated substitute.
+			# Preserve the original turbo valve source when a new recording
+			# is missing. Never route a turbo valve to a supercharger.
+			_legacy_valve_slots[i-1] = _use_existing_turbo_fallback(induction,resolved)
 			if induction != "turbo":
 				resolved = null
+			elif _legacy_valve_slots[i-1]:
+				resolved = Synth.transient(fx_fallbacks[i])
 			else:
 				resolved = _induction_one_shot(resolved)
 			fx_players[i].stop()
@@ -378,6 +387,10 @@ func _on_impact(strength: float) -> void:
 		impact.play()
 
 
+func _use_existing_turbo_fallback(kind: String, recording: AudioStream) -> bool:
+	return kind == "turbo" and recording == null
+
+
 func _induction_loop(source: AudioStream) -> AudioStream:
 	if source == null:
 		return null
@@ -432,8 +445,15 @@ func _release_pressure(psi: float, during_shift := false) -> void:
 		return
 	blowoff.stop()
 	flutter.stop()
-	player.pitch_scale = clampf(0.84+ratio*0.31,0.84,1.15)
-	player.volume_db = -29.0+ratio*11.0+_profile_aggression*1.5
+	if player == flutter and _legacy_valve_slots[1]:
+		player.pitch_scale = clampf(0.78+ratio*0.42,0.75,1.4)
+		player.volume_db = -32.0+ratio*8.0+_profile_aggression*2.0
+	elif player == blowoff and _legacy_valve_slots[0]:
+		player.pitch_scale = 0.84+ratio*0.32
+		player.volume_db = -30.0+ratio*10.0+_profile_aggression*1.5
+	else:
+		player.pitch_scale = clampf(0.84+ratio*0.31,0.84,1.15)
+		player.volume_db = -29.0+ratio*11.0+_profile_aggression*1.5
 	player.play()
 	if player == flutter:
 		flutters_played += 1
@@ -706,7 +726,11 @@ func _update_induction_mix(cfg: VehicleConfig, revs: float, normalized_boost: fl
 	var turbo_db := -80.0
 	var target_induction_pitch := 1.0
 	var pressure := smoothstep(0.04,0.88,normalized_boost)
-	if _induction == "turbo" and cfg.boost_max_psi > 0.05:
+	if _induction == "turbo" and cfg.boost_max_psi > 0.05 and _legacy_turbo_loop:
+		# Original turbo gain/pitch retained until a replacement is supplied.
+		turbo_db = -68.0+normalized_boost*24.0+_last_throttle*4.0+revs*3.0+cfg.audio_turbo_presence*3.0
+		target_induction_pitch = 0.80+revs*0.48+normalized_boost*0.32
+	elif _induction == "turbo" and cfg.boost_max_psi > 0.05:
 		# Audible only under actual measured pressure; spool decays with the
 		# real pressure rather than pedal position or artificial rev pulses.
 		var gain := pressure*(0.30+0.70*_filtered_load)*shift_gain
@@ -717,9 +741,10 @@ func _update_induction_mix(cfg: VehicleConfig, revs: float, normalized_boost: fl
 		var gain := smoothstep(0.09,0.90,revs)*(0.18+0.50*_filtered_load+0.32*pressure)
 		turbo_db = -27.0+clampf(cfg.audio_turbo_presence,0.0,1.4)*2.0+linear_to_db(maxf(gain,0.0001))
 		target_induction_pitch = 0.65+revs*0.95
-	turbo.pitch_scale = lerpf(turbo.pitch_scale,target_induction_pitch,1.0-exp(-17.0*delta))
+	turbo.pitch_scale = target_induction_pitch if _legacy_turbo_loop else lerpf(turbo.pitch_scale,target_induction_pitch,1.0-exp(-17.0*delta))
+	var mix_rate := 13.0 if _legacy_turbo_loop else (16.0 if turbo_db>turbo.volume_db else 12.0)
 	turbo.volume_db = -80.0 if muted or turbo.stream == null else lerpf(turbo.volume_db,
-		maxf(-80.0,turbo_db),1.0-exp(-(16.0 if turbo_db>turbo.volume_db else 12.0)*delta))
+		maxf(-80.0,turbo_db),1.0-exp(-mix_rate*delta))
 
 func looped(source: AudioStreamWAV) -> AudioStreamWAV:
 	var stream := source.duplicate() as AudioStreamWAV

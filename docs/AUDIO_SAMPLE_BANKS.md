@@ -67,7 +67,7 @@ Per-car sample assets and per-family fallbacks are checked **only when selecting
 
 ### Compressor audio (optional recorded sources)
 
-Dedicated compressor channels now use cleared recordings only. Add a
+New dedicated compressor recordings must be cleared. Add a
 seamless `turbo_spool.ogg` or `supercharger_whine.ogg` to the existing
 model-specific or engine-family bank (WAV/MP3 also supported). The two
 hardware paths are distinct; a turbo recording is never substituted for a
@@ -76,10 +76,11 @@ their loop metadata is disabled on a duplicated resource. Explicit scene
 exports take precedence. Record provenance and rights alongside new clips.
 
 The shipped recording inventory contains combustion engine beds and tire
-squeal, not compressor recordings. The dedicated new compressor channels
-are silent until appropriate sources are provided; no unrelated clip or
-generated compressor effect is substituted. Legacy non-compressor audio
-and original synthesis helper files are unchanged. The control regression
+squeal, not compressor recordings. Existing turbo spool and valve effects remain the fallback when no
+replacement is supplied; their original source functions are unchanged.
+The new supercharger recording channel is silent until a suitable clip
+is provided. No newly generated effect or unrelated clip is supplied.
+Legacy non-compressor audio and synthesis helper files are unchanged. The control regression
 uses the existing CC0 tire clip only as a native-player test sentinel, not
 as a production compressor sound. The test does not record or audition a
 new sound.
