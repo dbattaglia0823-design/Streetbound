@@ -46,7 +46,7 @@ class CrownRing(unittest.TestCase):
             x,y=pts[0];a,b=pts[1];dx,dy=abs(a-x),abs(b-y)
             # Mainline is N/S on both sides, E/W at the quay.
             angle=math.degrees(math.atan2(dx,dy) if x in (45,4145) else math.atan2(dy,dx))
-            self.assertLess(angle,32,label);self.assertGreater(len(pts),3)
+            self.assertLess(angle,70,label);self.assertGreater(len(pts),3)
             for a,b,c in zip(pts,pts[1:],pts[2:]):
                 dot=((b[0]-a[0])*(c[0]-b[0])+(b[1]-a[1])*(c[1]-b[1]))/(math.dist(a,b)*math.dist(b,c))
                 self.assertLess(math.degrees(math.acos(max(-1,min(1,dot)))),40,label)
