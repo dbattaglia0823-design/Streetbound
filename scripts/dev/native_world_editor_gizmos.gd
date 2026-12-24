@@ -4,6 +4,11 @@ extends Node2D
 const PPM := 20.0
 const Art = preload("res://scripts/world/coast_art.gd")
 const EditSession=preload("res://scripts/dev/native_map_edit_session.gd")
+const DraftSceneryCache=preload("res://scripts/dev/editor_draft_scenery_cache.gd")
+var scenery_cache:Node2D
+var _scenery_cache_rain:=-1.0
+var _walk_junction_stamp:=-1
+var _walk_junctions:Array[Dictionary]=[]
 const ParkingReview=preload("res://scripts/dev/native_parking_review.gd")
 var selected_parking_review: Dictionary={}
 const MarkerRules=preload("res://scripts/world/authored_marker_rules.gd")
@@ -209,6 +214,7 @@ func _source_seed(identity: String) -> int:
 
 
 func _refresh_preview_scenery() -> void:
+	if is_instance_valid(scenery_cache):scenery_cache.invalidate()
 	if not is_instance_valid(preview_scenery):
 		preview_scenery = Node2D.new()
 		preview_scenery.name = "LiveDraftSceneryArtwork"
@@ -312,6 +318,7 @@ func _refresh_preview_scenery() -> void:
 # Road edits alter the throat independently of lot placement. Recalculate only
 # displayed draft lots, not all prop textures/collision bodies.
 func _refresh_parking_roads() -> void:
+	if is_instance_valid(scenery_cache):scenery_cache.invalidate()
 	if not is_instance_valid(preview_scenery):return
 	var paths: Array[Dictionary]=[]
 	var initialized:=false
@@ -327,6 +334,7 @@ func _refresh_parking_roads() -> void:
 
 
 func _refresh_drag_canvases() -> void:
+	if is_instance_valid(scenery_cache) and is_instance_valid(preview_scenery) and preview_scenery.suppressed_preview_id!=str(drag_preview.get("id","") if drag_preview.get("kind","")=="prop" else ""):scenery_cache.invalidate()
 	if not is_instance_valid(drag_scenery):
 		drag_scenery=Node2D.new();drag_scenery.set_script(preload("res://scripts/world/coast_scenery.gd"))
 		drag_scenery.ignore_editor_mask=true;drag_scenery.z_index=7;add_child(drag_scenery)
@@ -890,7 +898,7 @@ func _draw_draft() -> void:
 	# Walkway branch anchors remain independent source props. Draw selectable
 	# path handles and a compact junction marker where two or more meet.
 	if layer_flags.get("scenery",true):
-		for node in Sidewalks.junctions(draft_doc.get("props",[])):
+		for node in _cached_walk_junctions():
 			if not source_anchor_mode and selected_source_id not in node.get("paths",[]):continue
 			var center: Vector2=Vector2(node.position)*PPM
 			if not _visible_point(center):continue
@@ -972,6 +980,34 @@ func set_view(center: Vector2, screen_size: Vector2, zoom_level: float) -> void:
 func set_selection(info: Dictionary) -> void:
 	selected = info.duplicate()
 	queue_redraw()
+
+func _cached_walk_junctions()->Array[Dictionary]:
+	if not source_anchor_mode and selected_source_id.is_empty():return []
+	if not source_anchor_mode and custom_terrain and is_instance_valid(preview_scenery) and preview_indices.has(selected_source_id):
+		var selected_prop:Dictionary=preview_scenery.prop_list[int(preview_indices[selected_source_id])]
+		if str(selected_prop.kind)!="sidewalk":return []
+	if _walk_junction_stamp!=_props_stamp:
+		_walk_junction_stamp=_props_stamp
+		_walk_junctions=Sidewalks.junctions(draft_doc.get("props",[]))
+	return _walk_junctions
+
+func _process(_dt:float)->void:
+	if not custom_terrain or runtime_playtest or not is_visible_in_tree() or not is_instance_valid(preview_scenery):
+		if is_instance_valid(scenery_cache):scenery_cache.invalidate()
+		return
+	if not is_instance_valid(scenery_cache):
+		scenery_cache=DraftSceneryCache.new()
+		add_child(scenery_cache)
+		move_child(scenery_cache,preview_scenery.get_index()+1)
+	var rain:=float(draft_doc.get("rain_intensity",0.0))
+	if rain!=_scenery_cache_rain:
+		_scenery_cache_rain=rain;scenery_cache.invalidate()
+	var viewport:=get_viewport();var inverse:=viewport.get_canvas_transform().affine_inverse()
+	var screen:=viewport.get_visible_rect()
+	var first:=inverse*screen.position;var last:=inverse*screen.end
+	var view:=Rect2(first,last-first).abs()
+	var scale_factor:=viewport.get_stretch_transform().get_scale()
+	scenery_cache.configure(preview_scenery,preview_order_batches,view,zoom_level,maxf(scale_factor.x,scale_factor.y),bool(layer_flags.get("scenery",true)))
 
 func _visible_path(points: PackedVector2Array, margin: float) -> bool:
 	if points.is_empty():return false

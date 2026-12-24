@@ -1,0 +1,127 @@
+extends Node2D
+## Camera-padded actual draft artwork raster. The authoritative shapes,
+## picking, draw-order layers and moving props remain on the editor's native
+## canvases. A dirty/undersampled/new region falls back to those live canvases
+## until every ordered static texture has actually rendered.
+const Artwork=preload("res://scripts/world/coast_scenery.gd")
+const MAX_DIMENSION:=4096
+const MAX_LAYERS:=6
+const MAX_TEXELS:=12*1024*1024
+const PAD_SCREEN_PX:=160.0
+const CAPTURE_IDLE_MSEC:=120
+var original:Node2D
+var original_mask:int=1
+var cache_region:=Rect2()
+var density:=0.0
+var entries:Array[Dictionary]=[]
+var generation:=0
+var pending:=false
+var cache_ready:=false
+var builds:=0
+var hits:=0
+var last_build_ms:=0.0
+var _build_started:=0
+var _request_view:=Rect2()
+var _request_zoom:=0.0
+var _request_since:=0
+
+func _ready()->void:
+	name="DraftSceneryRasterCache"
+	process_mode=Node.PROCESS_MODE_ALWAYS
+
+func invalidate()->void:
+	generation+=1;pending=false;cache_ready=false
+	if is_instance_valid(original):original.visibility_layer=original_mask
+	for entry in entries:
+		entry.sprite.hide()
+		entry.viewport.queue_free()
+		entry.sprite.queue_free()
+	entries.clear()
+	cache_region=Rect2();density=0.0
+	original=null
+
+func _exit_tree()->void:
+	if is_instance_valid(original):original.visibility_layer=original_mask
+
+func configure(source:Node2D,batches:Array[Node2D],view:Rect2,zoom:float,display_scale:float,enabled:bool)->void:
+	if not enabled or not is_instance_valid(source) or not source.is_visible_in_tree() or DisplayServer.get_name()=="headless":
+		if is_instance_valid(original) or not entries.is_empty():invalidate()
+		return
+	# Source may be hidden by a renderer visibility mask, not by the user's
+	# layer visibility property. Do not hide or alter the editable data.
+	var required:float=zoom*maxf(1.0,display_scale)
+	if original==source and cache_region.encloses(view) and density+0.000001>=required:
+		if cache_ready:
+			hits+=1
+			source.visibility_layer=0
+		return
+	invalidate()
+	# Only allocate after navigation settles when the previous padded view
+	# no longer covers the window. Pointer moves within a stable camera
+	# still reuse cached scenery, including while a prop is dragged.
+	if view!=_request_view or required!=_request_zoom:
+		_request_view=view;_request_zoom=required;_request_since=Time.get_ticks_msec()
+		return
+	if Time.get_ticks_msec()-_request_since<CAPTURE_IDLE_MSEC:return
+	var cameras:Array[Node2D]=[source]
+	for batch in batches:
+		if is_instance_valid(batch) and not batch.prop_list.is_empty():cameras.append(batch)
+	if cameras.size()>MAX_LAYERS or not view.has_area() or required<=.0:return
+	# Exact display-pixel alignment at the capture camera prevents a second
+	# resampling pass on thin rooftop edges. Reuse with interpolation only
+	# within the padding or when zooming out; never undersample zoom-in.
+	var view_pixels:=Vector2i((view.size*required).ceil())
+	var pad:=int(PAD_SCREEN_PX)
+	var raster:=Vector2i.ZERO
+	while pad>=0:
+		raster=view_pixels+Vector2i.ONE*2*pad
+		if raster.x<=MAX_DIMENSION and raster.y<=MAX_DIMENSION and raster.x*raster.y*cameras.size()<=MAX_TEXELS:break
+		if pad==0:return
+		pad=maxi(0,pad-32)
+	if raster.x<=0 or raster.y<=0:return
+	var region:=Rect2(view.position-Vector2.ONE*pad/required,Vector2(raster)/required)
+	cache_region=region
+	density=minf(float(raster.x)/region.size.x,float(raster.y)/region.size.y)
+	original=source;original_mask=source.visibility_layer
+	pending=true;builds+=1;_build_started=Time.get_ticks_usec()
+	var token:=generation
+	for live in cameras:
+		var viewport:=SubViewport.new()
+		viewport.disable_3d=true;viewport.transparent_bg=true;viewport.gui_disable_input=true
+		viewport.world_2d=World2D.new()
+		viewport.size=raster
+		viewport.render_target_clear_mode=SubViewport.CLEAR_MODE_ALWAYS
+		viewport.render_target_update_mode=SubViewport.UPDATE_ONCE
+		add_child(viewport)
+		var scale_factor:=Vector2(raster)/region.size
+		var tr:=Transform2D.IDENTITY.scaled(scale_factor)
+		tr.origin=-region.position*scale_factor
+		viewport.canvas_transform=tr
+		var copy:=Node2D.new();copy.set_script(Artwork)
+		copy.origin_m=live.origin_m;copy.prop_list=live.prop_list
+		copy.filter_default_draw_order=live.filter_default_draw_order
+		copy.ignore_editor_mask=live.ignore_editor_mask
+		copy.suppressed_preview_id=live.suppressed_preview_id
+		viewport.add_child(copy)
+		copy.material=live.material
+		var sprite:=Sprite2D.new()
+		sprite.centered=false;sprite.texture=viewport.get_texture();sprite.position=region.position
+		sprite.scale=region.size/Vector2(raster)
+		sprite.texture_filter=CanvasItem.TEXTURE_FILTER_LINEAR
+		sprite.z_as_relative=false;sprite.z_index=live.z_index
+		var mat:=CanvasItemMaterial.new();mat.blend_mode=CanvasItemMaterial.BLEND_MODE_PREMULT_ALPHA
+		sprite.material=mat
+		sprite.hide();add_child(sprite)
+		entries.append({"viewport":viewport,"sprite":sprite})
+	_finish_capture(token)
+
+func _finish_capture(token:int)->void:
+	await RenderingServer.frame_post_draw
+	if token!=generation or not is_instance_valid(original):return
+	if not original.is_visible_in_tree():invalidate();return
+	for entry in entries:
+		entry.viewport.render_target_update_mode=SubViewport.UPDATE_DISABLED
+		entry.sprite.show()
+	pending=false;cache_ready=true
+	last_build_ms=float(Time.get_ticks_usec()-_build_started)/1000.0
+	original.visibility_layer=0
