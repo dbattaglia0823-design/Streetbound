@@ -41,6 +41,8 @@ var car_level: Label
 var car_power: Label
 var car_drive: Label
 const PerformanceStats=preload("res://scripts/vehicle/vehicle_performance_stats.gd")
+const SelectionMeta=preload("res://scripts/vehicle/vehicle_selection_metadata.gd")
+const Filters=preload("res://scripts/ui/vehicle_selection_filters.gd")
 const StatPanel=preload("res://scripts/ui/vehicle_stat_panel.gd")
 var current_performance
 var car_grip: Label
@@ -59,6 +61,8 @@ var car_filtered: Array[Dictionary] = []
 var car_row_parent: VBoxContainer
 var car_load_more: Button
 var car_search: LineEdit
+var car_filters:HBoxContainer
+var car_empty_label:Label
 var car_scroller: ScrollContainer
 var car_count_label: Label
 # Small, lazily created previews avoid loading all vehicle art on pause.
@@ -368,6 +372,8 @@ func show_section(which: String) -> void:
 	car_rows.clear()
 	car_filtered.clear()
 	car_search = null
+	car_filters = null
+	car_empty_label=null
 	car_scroller = null
 	car_count_label = null
 	car_row_parent = null
@@ -1020,7 +1026,7 @@ func _show_cars() -> void:
 		"Stock ratings 1–10 (weight ↑ means lighter). Select a car for GPS directions to its dealer.")
 	car_search = LineEdit.new()
 	car_search.name = "CarSearch"
-	car_search.placeholder_text = "Search by car or dealership"
+	car_search.placeholder_text = "Search car, dealer, year or tag…"
 	car_search.position = Vector2(25, 150)
 	car_search.size = Vector2(521, 42)
 	RacingStyle.field(car_search)
@@ -1029,10 +1035,19 @@ func _show_cars() -> void:
 	car_count_label = _label(content, "CarCount", "",
 		Rect2(562, 153, 190, 34), 12, LIME)
 	car_count_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	car_filters=Filters.new()
+	car_filters.configure(car_search,"catalog")
+	car_filters.position=Vector2(25,195)
+	car_filters.size=Vector2(734,36)
+	content.add_child(car_filters)
+	car_filters.set_catalog(Catalog.all())
+	car_filters.changed.connect(func():_filter_cars(car_search.text))
+	car_empty_label=_label(content,"CarNoMatches","No matching cars. Clear filters to see the catalogue.",Rect2(25,250,710,32),15,MUTED)
+	car_empty_label.hide()
 	car_scroller = ScrollContainer.new()
 	car_scroller.name = "CarScroller"
-	car_scroller.position = Vector2(24, 207)
-	car_scroller.size = Vector2(735, 416)
+	car_scroller.position = Vector2(24, 242)
+	car_scroller.size = Vector2(735, 381)
 	car_scroller.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	car_scroller.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_AUTO
 	car_scroller.mouse_filter = Control.MOUSE_FILTER_STOP
@@ -1055,9 +1070,9 @@ func _show_cars() -> void:
 func _add_car_row(parent: VBoxContainer, entry: Dictionary) -> void:
 	var site := _car_dealership_site(entry)
 	var row := _button(parent, "Car_" + str(entry.get("id", "")).replace("-", "_"), "",
-		Rect2(Vector2.ZERO, Vector2(710, 116)),
+		Rect2(Vector2.ZERO, Vector2(710, 138)),
 		_route_to_car_dealership.bind(str(entry.get("id", ""))))
-	row.custom_minimum_size = Vector2(710, 116)
+	row.custom_minimum_size = Vector2(710, 138)
 	row.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	row.add_theme_stylebox_override("normal", _skin(RacingStyle.PANEL, Color("#48515c"), 11))
 	row.add_theme_stylebox_override("hover", _skin(Color("#343d47"), LIME, 11))
@@ -1077,16 +1092,20 @@ func _add_car_row(parent: VBoxContainer, entry: Dictionary) -> void:
 	row.add_child(picture)
 	_label(row, "CarName", str(entry.get("display_name", "Unknown vehicle")),
 		Rect2(122, 8, 375, 28), 18, WHITE)
+	var tag_row:=Filters.tag_row(entry)
+	tag_row.position=Vector2(122,35)
+	tag_row.size=Vector2(372,21)
+	row.add_child(tag_row)
 	var data:Dictionary=PerformanceStats.stock(entry)
 	_label(row, "CarSpecs", "%.0f HP  ·  %.0f Nm  ·  %.0f kg  ·  %.2f μ"%[
 		data.power_hp,data.torque_nm,data.mass_kg,data.tire_grip],
-		Rect2(122, 36, 372, 21), 12, MUTED)
+		Rect2(122, 61, 372, 21), 12, MUTED)
 	_label(row,"CarRatings",PerformanceStats.summary(data),
-		Rect2(122, 58, 372, 22), 11, WHITE)
+		Rect2(122, 83, 372, 22), 11, WHITE)
 	row.tooltip_text="STOCK 1–10  /  "+PerformanceStats.EXPLAIN
 	var dealer_name := str(site.get("name", "Dealership unavailable"))
 	_label(row, "CarDealer", dealer_name,
-		Rect2(122, 84, 372, 23), 13, TEAL if not site.is_empty() else MUTED)
+		Rect2(122, 109, 372, 23), 13, TEAL if not site.is_empty() else MUTED)
 	var price := _label(row, "CarPrice", "$" + _money(int(entry.get("price_usd", 0))),
 		Rect2(507, 8, 180, 30), 20, LIME)
 	price.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
@@ -1098,10 +1117,10 @@ func _add_car_row(parent: VBoxContainer, entry: Dictionary) -> void:
 			status = "UNLOCK AT LV %d" % economy.required_player_level(entry)
 		elif not economy.can_afford(entry):
 			status = "SAVE UP TO BUY"
-	var meta:=_label(row,"CarTypeHealth","%s · %s · H %d"%[str(entry.get("drivetrain","—")),str(entry.get("kind","car")).to_upper(),int(entry.get("max_health_points",2000))],
-		Rect2(501,90,186,18),11,MUTED)
+	var meta:=_label(row,"CarTypeHealth","%s · CLASS %s · H %d"%[str(entry.get("drivetrain","—")),SelectionMeta.stock_class(entry),int(entry.get("max_health_points",2000))],
+		Rect2(501,111,186,18),11,MUTED)
 	meta.horizontal_alignment=HORIZONTAL_ALIGNMENT_RIGHT
-	meta.tooltip_text="Drivetrain • vehicle type • structural health"
+	meta.tooltip_text="Drivetrain • stock class • structural health"
 	var status_label := _label(row, "CarStatus", status,
 		Rect2(501, 43, 186, 18), 12, MUTED)
 	status_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
@@ -1114,29 +1133,30 @@ func _add_car_row(parent: VBoxContainer, entry: Dictionary) -> void:
 	row.tooltip_text = "Route to %s to find %s" % [
 		dealer_name, str(entry.get("display_name", ""))] if not row.disabled else \
 		"No active dealership location for this car"
+	row.tooltip_text+="\n"+" · ".join(SelectionMeta.tags(entry))
 	car_rows.append({"row": row, "entry": entry, "site": site,
 		"photo": picture, "thumb_loaded": false})
 
 
 func _filter_cars(query: String) -> void:
-	if not is_instance_valid(car_count_label) or not is_instance_valid(car_row_parent):
-		return
-	var needle := query.strip_edges().to_lower()
+	if not is_instance_valid(car_count_label) or not is_instance_valid(car_row_parent):return
+	var chosen:Dictionary=car_filters.values() if is_instance_valid(car_filters) else {}
 	for item in car_rows:
-		var old_row: Button = item.row
+		var old_row:Button=item.row
 		car_row_parent.remove_child(old_row)
 		old_row.queue_free()
 	car_rows.clear()
 	car_filtered.clear()
 	for entry in _sorted_cars():
-		var site := _car_dealership_site(entry)
-		if needle.is_empty() or needle in str(entry.get("display_name", "")).to_lower() or \
-				needle in str(site.get("name", "")).to_lower():
+		var site:=_car_dealership_site(entry)
+		var owned:bool=is_instance_valid(economy) and economy.owns(str(entry.id))
+		var can_buy:bool=is_instance_valid(economy) and not owned and economy.can_buy_at_level(entry) and economy.can_afford(entry)
+		if SelectionMeta.matches(entry,SelectionMeta.stock_class(entry),query,chosen,owned,can_buy,str(site.get("name",""))):
 			car_filtered.append(entry)
-	car_count_label.text = "%d / %d CARS" % [car_filtered.size(), Catalog.all().size()]
-	car_scroller.scroll_vertical = 0
+	car_count_label.text="%d / %d CARS"%[car_filtered.size(),Catalog.all().size()]
+	if is_instance_valid(car_empty_label):car_empty_label.visible=car_filtered.is_empty()
+	car_scroller.scroll_vertical=0
 	_append_car_batch()
-
 
 func _append_car_batch() -> void:
 	if not is_instance_valid(car_row_parent) or not is_instance_valid(car_load_more):

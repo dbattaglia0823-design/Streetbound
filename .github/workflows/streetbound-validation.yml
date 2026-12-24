@@ -271,7 +271,9 @@ jobs:
           timeout --signal=SIGINT --kill-after=5s 90s ./Godot_v4.6.3-stable_linux.x86_64 --headless --path . --script res://tests/vehicle_performance_stats_test.gd 2>&1 | tee /tmp/vehicle-performance-stats.log
           timeout --signal=SIGINT --kill-after=5s 90s ./Godot_v4.6.3-stable_linux.x86_64 --headless --path . --fixed-fps 60 --script res://tests/vehicle_performance_menu_test.gd 2>&1 | tee /tmp/vehicle-performance-menu.log
           timeout --signal=SIGINT --kill-after=5s 90s ./Godot_v4.6.3-stable_linux.x86_64 --headless --path . --script res://tests/upgrade_preview_changed_stats_test.gd 2>&1 | tee /tmp/upgrade-preview-changes.log
-          ! grep -E 'SCRIPT ERROR:|ERROR: Failed to load script|Parse Error:|^FAIL ' /tmp/vehicle-performance-stats.log /tmp/vehicle-performance-menu.log /tmp/upgrade-preview-changes.log
+          timeout --signal=SIGINT --kill-after=5s 90s ./Godot_v4.6.3-stable_linux.x86_64 --headless --path . --script res://tests/vehicle_selection_filters_test.gd 2>&1 | tee /tmp/vehicle-selection-filters.log
+          grep -q 'VEHICLE SELECTION FILTERS: PASS' /tmp/vehicle-selection-filters.log
+          ! grep -E 'SCRIPT ERROR:|ERROR: Failed to load script|Parse Error:|^FAIL ' /tmp/vehicle-performance-stats.log /tmp/vehicle-performance-menu.log /tmp/upgrade-preview-changes.log /tmp/vehicle-selection-filters.log
       - name: Verify title screen, shared settings and pause navigation (4.6.3)
         if: ${{ !cancelled() && steps.cold_import.outcome == 'success' }}
         run: |

@@ -1,0 +1,1045 @@
+{
+  "version": 1,
+  "notes": "Selection-only taxonomy keyed by canonical vehicle ID. Body and segment curated from model/trim/reference and original artwork; never inferred from gameplay class or rarity. Hypercar/supercar are conventional editorial segments, not performance thresholds. Unresolved Tesla Plaid stays generic performance electric. Hybrid/electric match reference powertrain.",
+  "tags": {
+    "acura-integra": [
+      "Hatchback"
+    ],
+    "acura-integra-type-r": [
+      "Coupe",
+      "Sports Car"
+    ],
+    "acura-integra-types": [
+      "Hatchback",
+      "Hot Hatch"
+    ],
+    "acura-nsx": [
+      "Coupe",
+      "Supercar",
+      "Hybrid"
+    ],
+    "acura-tlx": [
+      "Sedan"
+    ],
+    "alfa-romeo-33-stradale": [
+      "Coupe",
+      "Supercar"
+    ],
+    "alfa-romeo-4c": [
+      "Coupe",
+      "Sports Car"
+    ],
+    "alfa-romeo-brera": [
+      "Coupe",
+      "Sports Car"
+    ],
+    "alfa-romeo-giulia": [
+      "Sedan"
+    ],
+    "alfa-romeo-giulietta": [
+      "Hatchback"
+    ],
+    "alfa-romeo-mito": [
+      "Hatchback",
+      "Hot Hatch"
+    ],
+    "alfa-romeo-stelvio": [
+      "SUV"
+    ],
+    "alfa-romeo-tonale": [
+      "SUV"
+    ],
+    "ariel-atom-500": [
+      "Open Wheel",
+      "Track Car",
+      "Sports Car"
+    ],
+    "ariel-nomad": [
+      "Buggy",
+      "Off-Road"
+    ],
+    "aston-martin-db11": [
+      "Coupe",
+      "Grand Tourer"
+    ],
+    "aston-martin-db12": [
+      "Coupe",
+      "Grand Tourer"
+    ],
+    "aston-martin-db5": [
+      "Coupe",
+      "Grand Tourer"
+    ],
+    "aston-martin-db9": [
+      "Coupe",
+      "Grand Tourer"
+    ],
+    "aston-martin-dbs": [
+      "Coupe",
+      "Grand Tourer"
+    ],
+    "aston-martin-dbx": [
+      "SUV",
+      "Luxury"
+    ],
+    "aston-martin-one-77": [
+      "Coupe",
+      "Supercar",
+      "Grand Tourer"
+    ],
+    "aston-martin-rapide": [
+      "Sedan",
+      "Grand Tourer"
+    ],
+    "aston-martin-valkyrie": [
+      "Coupe",
+      "Hypercar",
+      "Hybrid"
+    ],
+    "aston-martin-valyrie-amr-pro": [
+      "Coupe",
+      "Hypercar",
+      "Track Car"
+    ],
+    "aston-martin-vanquish": [
+      "Coupe",
+      "Grand Tourer"
+    ],
+    "aston-martin-vantage": [
+      "Coupe",
+      "Sports Car"
+    ],
+    "aston-martin-vulcan": [
+      "Coupe",
+      "Supercar",
+      "Track Car"
+    ],
+    "audi-r8": [
+      "Coupe",
+      "Supercar"
+    ],
+    "audi-r8-coupe-v10-plus": [
+      "Coupe",
+      "Supercar"
+    ],
+    "audi-r8-lms": [
+      "Race Car",
+      "Track Car"
+    ],
+    "audi-rs3": [
+      "Sedan",
+      "Performance Sedan"
+    ],
+    "audi-rs4": [
+      "Wagon",
+      "Performance Wagon"
+    ],
+    "audi-rs5": [
+      "Coupe",
+      "Sports Car"
+    ],
+    "audi-rs6": [
+      "Sedan",
+      "Performance Sedan"
+    ],
+    "audi-rs6-avante": [
+      "Wagon",
+      "Performance Wagon"
+    ],
+    "audi-rs7": [
+      "Liftback"
+    ],
+    "audi-rsq5": [
+      "SUV"
+    ],
+    "audi-rsq8": [
+      "SUV",
+      "Luxury"
+    ],
+    "audi-sport-quattro-s1": [
+      "Race Car",
+      "Rally",
+      "Track Car"
+    ],
+    "bac-mono": [
+      "Open Wheel",
+      "Track Car"
+    ],
+    "bentley-arnage": [
+      "Sedan",
+      "Luxury"
+    ],
+    "bentley-bacalar": [
+      "Roadster",
+      "Grand Tourer"
+    ],
+    "bentley-batur": [
+      "Coupe",
+      "Grand Tourer"
+    ],
+    "bentley-continental-gt": [
+      "Coupe",
+      "Grand Tourer",
+      "Hybrid"
+    ],
+    "bentley-mulsanne": [
+      "Sedan",
+      "Luxury"
+    ],
+    "bmw-i8": [
+      "Coupe",
+      "Sports Car",
+      "Hybrid"
+    ],
+    "bmw-m2": [
+      "Coupe",
+      "Sports Car"
+    ],
+    "bmw-m3": [
+      "Sedan",
+      "Performance Sedan"
+    ],
+    "bmw-m4": [
+      "Coupe",
+      "Sports Car"
+    ],
+    "bmw-m8": [
+      "Coupe",
+      "Sports Car",
+      "Grand Tourer"
+    ],
+    "bmw-x3": [
+      "SUV",
+      "Luxury"
+    ],
+    "bmw-x5": [
+      "SUV",
+      "Luxury"
+    ],
+    "bmw-z4": [
+      "Roadster",
+      "Sports Car"
+    ],
+    "bugatti-bolide": [
+      "Coupe",
+      "Hypercar",
+      "Track Car"
+    ],
+    "bugatti-centodieci": [
+      "Coupe",
+      "Hypercar"
+    ],
+    "bugatti-chiron": [
+      "Coupe",
+      "Hypercar"
+    ],
+    "bugatti-divo": [
+      "Coupe",
+      "Hypercar"
+    ],
+    "bugatti-mistral": [
+      "Roadster",
+      "Hypercar"
+    ],
+    "bugatti-tourbillon": [
+      "Coupe",
+      "Hypercar",
+      "Hybrid"
+    ],
+    "bugatti-veyron": [
+      "Coupe",
+      "Hypercar"
+    ],
+    "cadillac-celestiq": [
+      "Liftback",
+      "Luxury",
+      "Electric"
+    ],
+    "cadillac-ct5-v-blackwing": [
+      "Sedan",
+      "Performance Sedan"
+    ],
+    "cadillac-cts": [
+      "Sedan"
+    ],
+    "cadillac-escalade": [
+      "SUV",
+      "Luxury"
+    ],
+    "chevrolet-camaro-z28": [
+      "Coupe",
+      "Muscle Car"
+    ],
+    "chevrolet-camaro-zl1": [
+      "Coupe",
+      "Muscle Car"
+    ],
+    "chevrolet-corvette-c5": [
+      "Coupe",
+      "Sports Car"
+    ],
+    "chevrolet-corvette-c6": [
+      "Coupe",
+      "Sports Car"
+    ],
+    "chevrolet-corvette-c7": [
+      "Coupe",
+      "Sports Car"
+    ],
+    "chevrolet-corvette-c8": [
+      "Coupe",
+      "Sports Car"
+    ],
+    "chevrolet-corvette-z06": [
+      "Coupe",
+      "Supercar"
+    ],
+    "chevrolet-corvette-zr1": [
+      "Coupe",
+      "Supercar"
+    ],
+    "chevrolet-corvette-zr1x": [
+      "Coupe",
+      "Supercar",
+      "Hybrid"
+    ],
+    "dodge-challenger": [
+      "Coupe",
+      "Muscle Car"
+    ],
+    "dodge-challenger-hellcat-redeye": [
+      "Coupe",
+      "Muscle Car"
+    ],
+    "dodge-charger": [
+      "Sedan",
+      "Muscle Car"
+    ],
+    "dodge-charger-hellcat-redeye": [
+      "Sedan",
+      "Muscle Car"
+    ],
+    "dodge-dart": [
+      "Sedan"
+    ],
+    "dodge-durango": [
+      "SUV"
+    ],
+    "dodge-neon": [
+      "Sedan"
+    ],
+    "dodge-viper": [
+      "Coupe",
+      "Supercar"
+    ],
+    "ferrari-296-speciale": [
+      "Coupe",
+      "Supercar",
+      "Hybrid"
+    ],
+    "ferrari-488-gtb": [
+      "Coupe",
+      "Supercar"
+    ],
+    "ferrari-599xx": [
+      "Coupe",
+      "Track Car"
+    ],
+    "ferrari-812-superfast": [
+      "Coupe",
+      "Grand Tourer"
+    ],
+    "ferrari-enzo": [
+      "Coupe",
+      "Hypercar"
+    ],
+    "ferrari-f40": [
+      "Coupe",
+      "Hypercar"
+    ],
+    "ferrari-f50": [
+      "Coupe",
+      "Hypercar"
+    ],
+    "ferrari-f80": [
+      "Coupe",
+      "Hypercar",
+      "Hybrid"
+    ],
+    "ferrari-fxx": [
+      "Coupe",
+      "Hypercar",
+      "Track Car"
+    ],
+    "ferrari-fxx-k-evo": [
+      "Coupe",
+      "Hypercar",
+      "Track Car",
+      "Hybrid"
+    ],
+    "ferrari-purosangue": [
+      "SUV",
+      "Luxury"
+    ],
+    "ferrari-sf90-xx-stradale": [
+      "Coupe",
+      "Supercar",
+      "Hybrid"
+    ],
+    "ford-bronco": [
+      "SUV",
+      "Off-Road"
+    ],
+    "ford-explorer": [
+      "SUV"
+    ],
+    "ford-f150": [
+      "Truck",
+      "Off-Road"
+    ],
+    "ford-fiesta": [
+      "Hatchback"
+    ],
+    "ford-focus": [
+      "Hatchback"
+    ],
+    "ford-gt": [
+      "Coupe",
+      "Supercar"
+    ],
+    "ford-gt40-mk-ii": [
+      "Race Car",
+      "Track Car"
+    ],
+    "ford-mustang": [
+      "Coupe",
+      "Muscle Car"
+    ],
+    "ford-mustang-1965": [
+      "Coupe",
+      "Muscle Car"
+    ],
+    "ford-mustang-boss-302": [
+      "Coupe",
+      "Muscle Car"
+    ],
+    "ford-mustang-dark-horse": [
+      "Coupe",
+      "Muscle Car"
+    ],
+    "ford-mustang-gtd": [
+      "Coupe",
+      "Muscle Car",
+      "Track Focused"
+    ],
+    "ford-mustang-shelby-gt350": [
+      "Coupe",
+      "Muscle Car"
+    ],
+    "ford-mustang-svt-cobra-r": [
+      "Coupe",
+      "Muscle Car"
+    ],
+    "ford-taurus": [
+      "Sedan"
+    ],
+    "gmc-hummer-ev": [
+      "Truck",
+      "Off-Road",
+      "Electric"
+    ],
+    "gmc-jimmy": [
+      "SUV",
+      "Off-Road"
+    ],
+    "gmc-sierra": [
+      "Truck"
+    ],
+    "hennessey-venom-f5": [
+      "Coupe",
+      "Hypercar"
+    ],
+    "hennessey-venom-gt": [
+      "Coupe",
+      "Hypercar"
+    ],
+    "honda-accord": [
+      "Sedan"
+    ],
+    "honda-civic": [
+      "Hatchback"
+    ],
+    "honda-civic-type-r": [
+      "Hatchback",
+      "Hot Hatch"
+    ],
+    "honda-nsx": [
+      "Coupe",
+      "Supercar"
+    ],
+    "honda-prelude": [
+      "Coupe",
+      "Sports Car"
+    ],
+    "honda-s2000": [
+      "Roadster",
+      "Sports Car"
+    ],
+    "hyundai-elantra-n": [
+      "Sedan",
+      "Performance Sedan"
+    ],
+    "hyundai-ioniq-5": [
+      "SUV",
+      "Electric"
+    ],
+    "hyundai-ioniq-6": [
+      "Sedan",
+      "Electric"
+    ],
+    "hyundai-n-vision-74": [
+      "Coupe",
+      "Concept",
+      "Electric"
+    ],
+    "hyundai-veloster-n": [
+      "Hatchback",
+      "Hot Hatch"
+    ],
+    "infiniti-g35": [
+      "Coupe",
+      "Sports Car"
+    ],
+    "infiniti-q50": [
+      "Sedan"
+    ],
+    "jaguar-c-x75": [
+      "Coupe",
+      "Supercar",
+      "Concept",
+      "Hybrid"
+    ],
+    "jaguar-f-type": [
+      "Coupe",
+      "Sports Car"
+    ],
+    "jaguar-xe": [
+      "Sedan"
+    ],
+    "jaguar-xk": [
+      "Coupe",
+      "Grand Tourer"
+    ],
+    "jeep-gladiator": [
+      "Truck",
+      "Off-Road"
+    ],
+    "jeep-wrangler": [
+      "SUV",
+      "Off-Road"
+    ],
+    "koenigsegg-agera-rs": [
+      "Coupe",
+      "Hypercar"
+    ],
+    "koenigsegg-ccgt": [
+      "Race Car",
+      "Track Car"
+    ],
+    "koenigsegg-gemera": [
+      "Coupe",
+      "Hypercar",
+      "Hybrid"
+    ],
+    "koenigsegg-jesko": [
+      "Coupe",
+      "Hypercar"
+    ],
+    "koenigsegg-regera": [
+      "Coupe",
+      "Hypercar",
+      "Hybrid"
+    ],
+    "lamborghini-aventador-svj": [
+      "Coupe",
+      "Supercar"
+    ],
+    "lamborghini-centenario": [
+      "Coupe",
+      "Hypercar"
+    ],
+    "lamborghini-countach": [
+      "Coupe",
+      "Supercar"
+    ],
+    "lamborghini-diablo": [
+      "Coupe",
+      "Supercar"
+    ],
+    "lamborghini-essenza-scv12": [
+      "Coupe",
+      "Supercar",
+      "Track Car"
+    ],
+    "lamborghini-gallardo": [
+      "Coupe",
+      "Supercar"
+    ],
+    "lamborghini-huracan": [
+      "Coupe",
+      "Supercar"
+    ],
+    "lamborghini-miura": [
+      "Coupe",
+      "Supercar"
+    ],
+    "lamborghini-murcielago": [
+      "Coupe",
+      "Supercar"
+    ],
+    "lamborghini-revuelto": [
+      "Coupe",
+      "Supercar",
+      "Hybrid"
+    ],
+    "lamborghini-sesto-elemento": [
+      "Coupe",
+      "Supercar",
+      "Track Car"
+    ],
+    "lamborghini-temerario": [
+      "Coupe",
+      "Supercar",
+      "Hybrid"
+    ],
+    "lamborghini-urus": [
+      "SUV",
+      "Luxury"
+    ],
+    "lamborghini-veneno": [
+      "Coupe",
+      "Hypercar"
+    ],
+    "lexus-gx": [
+      "SUV",
+      "Off-Road",
+      "Luxury"
+    ],
+    "lexus-is": [
+      "Sedan"
+    ],
+    "lexus-lc": [
+      "Coupe",
+      "Grand Tourer"
+    ],
+    "lotus-3-eleven": [
+      "Roadster",
+      "Sports Car",
+      "Track Car"
+    ],
+    "lotus-emira": [
+      "Coupe",
+      "Sports Car"
+    ],
+    "lotus-europa": [
+      "Coupe",
+      "Sports Car"
+    ],
+    "lotus-evija": [
+      "Coupe",
+      "Hypercar",
+      "Electric"
+    ],
+    "lotus-evora": [
+      "Coupe",
+      "Sports Car"
+    ],
+    "lotus-exige": [
+      "Coupe",
+      "Sports Car"
+    ],
+    "maserati-mc20": [
+      "Coupe",
+      "Supercar"
+    ],
+    "mazda-mx-5-miata": [
+      "Roadster",
+      "Sports Car"
+    ],
+    "mazda-rx-7": [
+      "Coupe",
+      "Sports Car"
+    ],
+    "mazda-rx-8": [
+      "Coupe",
+      "Sports Car"
+    ],
+    "mclaren-12c": [
+      "Coupe",
+      "Supercar"
+    ],
+    "mclaren-570s": [
+      "Coupe",
+      "Supercar"
+    ],
+    "mclaren-650s": [
+      "Coupe",
+      "Supercar"
+    ],
+    "mclaren-720s": [
+      "Coupe",
+      "Supercar"
+    ],
+    "mclaren-750s": [
+      "Coupe",
+      "Supercar"
+    ],
+    "mclaren-f1": [
+      "Coupe",
+      "Hypercar"
+    ],
+    "mclaren-f1-gt": [
+      "Coupe",
+      "Hypercar"
+    ],
+    "mclaren-p1": [
+      "Coupe",
+      "Hypercar",
+      "Hybrid"
+    ],
+    "mclaren-senna": [
+      "Coupe",
+      "Hypercar"
+    ],
+    "mclaren-w1": [
+      "Coupe",
+      "Hypercar",
+      "Hybrid"
+    ],
+    "mercedes-benz-a-class": [
+      "Hatchback"
+    ],
+    "mercedes-benz-c-class": [
+      "Sedan",
+      "Luxury"
+    ],
+    "mercedes-benz-cla": [
+      "Sedan"
+    ],
+    "mercedes-benz-e-class": [
+      "Sedan",
+      "Luxury"
+    ],
+    "mercedes-benz-evolution-ii": [
+      "Sedan",
+      "Performance Sedan"
+    ],
+    "mercedes-benz-s-class": [
+      "Sedan",
+      "Luxury"
+    ],
+    "mitsubishi-3000gt": [
+      "Coupe",
+      "Sports Car"
+    ],
+    "mitsubishi-eclipse-gsx": [
+      "Coupe",
+      "Sports Car"
+    ],
+    "mitsubishi-galant": [
+      "Sedan"
+    ],
+    "mitsubishi-lancer-evolution-viii-mr": [
+      "Sedan",
+      "Performance Sedan",
+      "Rally"
+    ],
+    "mitsubishi-starion": [
+      "Coupe",
+      "Sports Car"
+    ],
+    "nissan-altima-sr": [
+      "Sedan"
+    ],
+    "nissan-fairlady-z-432": [
+      "Coupe",
+      "Sports Car"
+    ],
+    "nissan-frontier": [
+      "Truck"
+    ],
+    "nissan-gt-r": [
+      "Coupe",
+      "Sports Car"
+    ],
+    "nissan-gt-r-nismo": [
+      "Coupe",
+      "Sports Car"
+    ],
+    "nissan-maxima": [
+      "Sedan"
+    ],
+    "nissan-nismo-gt-r-lm": [
+      "Coupe",
+      "Sports Car"
+    ],
+    "nissan-silvia-spec-r": [
+      "Coupe",
+      "Sports Car"
+    ],
+    "nissan-skyline-gt-r": [
+      "Coupe",
+      "Sports Car"
+    ],
+    "nissan-skyline-gtr-v-spec": [
+      "Coupe",
+      "Sports Car"
+    ],
+    "nissan-z": [
+      "Coupe",
+      "Sports Car"
+    ],
+    "noble-m600": [
+      "Coupe",
+      "Supercar"
+    ],
+    "pagani-huayra-bc-coupe": [
+      "Coupe",
+      "Hypercar"
+    ],
+    "pagani-zonda-cinque-roadster": [
+      "Roadster",
+      "Hypercar"
+    ],
+    "pagani-zonda-r": [
+      "Coupe",
+      "Hypercar",
+      "Track Car"
+    ],
+    "plymouth-barracuda-formula-s": [
+      "Coupe",
+      "Muscle Car"
+    ],
+    "plymouth-cuda-426-hemi": [
+      "Coupe",
+      "Muscle Car"
+    ],
+    "pontiac-firebird-trans-am-gta": [
+      "Coupe",
+      "Muscle Car"
+    ],
+    "pontiac-pontiac-firebird-trans": [
+      "Coupe",
+      "Muscle Car"
+    ],
+    "porsche-356": [
+      "Coupe",
+      "Sports Car"
+    ],
+    "porsche-718-cayman": [
+      "Coupe",
+      "Sports Car"
+    ],
+    "porsche-911": [
+      "Coupe",
+      "Sports Car"
+    ],
+    "porsche-911-gt2-rs": [
+      "Coupe",
+      "Sports Car",
+      "Track Focused"
+    ],
+    "porsche-911-gt3": [
+      "Coupe",
+      "Sports Car",
+      "Track Focused"
+    ],
+    "porsche-911-gt3-rs": [
+      "Coupe",
+      "Sports Car",
+      "Track Focused"
+    ],
+    "porsche-918-spyder": [
+      "Roadster",
+      "Hypercar",
+      "Hybrid"
+    ],
+    "porsche-928": [
+      "Coupe",
+      "Grand Tourer"
+    ],
+    "porsche-935-motorsport": [
+      "Race Car",
+      "Track Car"
+    ],
+    "porsche-944": [
+      "Coupe",
+      "Sports Car"
+    ],
+    "porsche-cayenne": [
+      "SUV",
+      "Luxury"
+    ],
+    "porsche-macan": [
+      "SUV",
+      "Luxury"
+    ],
+    "porsche-panamera": [
+      "Liftback",
+      "Luxury"
+    ],
+    "porsche-taycan": [
+      "Sedan",
+      "Electric"
+    ],
+    "rolls-royce-cullinan": [
+      "SUV",
+      "Luxury"
+    ],
+    "rolls-royce-dawn": [
+      "Convertible",
+      "Grand Tourer",
+      "Luxury"
+    ],
+    "rolls-royce-ghost": [
+      "Sedan",
+      "Luxury"
+    ],
+    "rolls-royce-phantom": [
+      "Sedan",
+      "Luxury"
+    ],
+    "rolls-royce-spectre": [
+      "Coupe",
+      "Grand Tourer",
+      "Luxury",
+      "Electric"
+    ],
+    "rolls-royce-wraith": [
+      "Coupe",
+      "Grand Tourer",
+      "Luxury"
+    ],
+    "subaru-baja": [
+      "Truck"
+    ],
+    "subaru-brz": [
+      "Coupe",
+      "Sports Car"
+    ],
+    "subaru-impreza-wrx-sti": [
+      "Sedan",
+      "Performance Sedan",
+      "Rally"
+    ],
+    "subaru-wrx-sti-2013": [
+      "Sedan",
+      "Performance Sedan",
+      "Rally"
+    ],
+    "subaru-wrx-sti-2015": [
+      "Sedan",
+      "Performance Sedan",
+      "Rally"
+    ],
+    "tesla-cybertruck": [
+      "Truck",
+      "Electric"
+    ],
+    "tesla-model-3": [
+      "Sedan",
+      "Electric"
+    ],
+    "tesla-model-s": [
+      "Sedan",
+      "Electric"
+    ],
+    "tesla-model-x": [
+      "SUV",
+      "Electric"
+    ],
+    "tesla-model-y": [
+      "SUV",
+      "Electric"
+    ],
+    "tesla-plaid": [
+      "Performance Car",
+      "Electric"
+    ],
+    "tesla-roadster": [
+      "Roadster",
+      "Sports Car",
+      "Electric"
+    ],
+    "toyota-gr-corolla": [
+      "Hatchback",
+      "Hot Hatch"
+    ],
+    "toyota-gr-supra": [
+      "Coupe",
+      "Sports Car"
+    ],
+    "toyota-gr86": [
+      "Coupe",
+      "Sports Car"
+    ],
+    "toyota-highlander": [
+      "SUV"
+    ],
+    "toyota-land-cruiser": [
+      "SUV",
+      "Off-Road",
+      "Hybrid"
+    ],
+    "toyota-rav4": [
+      "SUV"
+    ],
+    "toyota-supra-mk4": [
+      "Coupe",
+      "Sports Car"
+    ],
+    "toyota-tacoma-trd-pro": [
+      "Truck",
+      "Off-Road"
+    ],
+    "toyota-tundra": [
+      "Truck"
+    ],
+    "volkswagen-arteon": [
+      "Liftback"
+    ],
+    "volkswagen-beetle": [
+      "Hatchback"
+    ],
+    "volkswagen-corrado-vr6": [
+      "Coupe",
+      "Sports Car"
+    ],
+    "volkswagen-golf-gti-16v-mk2": [
+      "Hatchback",
+      "Hot Hatch"
+    ],
+    "volkswagen-golf-r": [
+      "Hatchback",
+      "Hot Hatch"
+    ],
+    "volkswagen-jetta": [
+      "Sedan"
+    ],
+    "volkswagen-phaeton": [
+      "Sedan"
+    ],
+    "volkswagen-scirocco-r": [
+      "Coupe",
+      "Sports Car",
+      "Hot Hatch"
+    ],
+    "volkswagen-touareg": [
+      "SUV"
+    ],
+    "zenvo-tsr-s": [
+      "Coupe",
+      "Hypercar"
+    ]
+  }
+}

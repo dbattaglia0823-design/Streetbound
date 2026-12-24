@@ -10,6 +10,8 @@ const PPM := 20.0
 const SAFE_MARGIN := 28.0
 const CARD_WIDTH := 266.0
 const PerformanceStats=preload("res://scripts/vehicle/vehicle_performance_stats.gd")
+const SelectionMeta=preload("res://scripts/vehicle/vehicle_selection_metadata.gd")
+const Filters=preload("res://scripts/ui/vehicle_selection_filters.gd")
 const StatPanel=preload("res://scripts/ui/vehicle_stat_panel.gd")
 const GRID_GAP := 12.0
 const SCROLL_RESERVE := 24.0
@@ -24,12 +26,14 @@ var wallet: Label
 var driver_level: Label
 var finance_panel: PanelContainer
 var search: LineEdit
+var vehicle_filters:HBoxContainer
 var count_label: Label
 var feedback: Label
 var grid: GridContainer
 var scroll: ScrollContainer
 var spotlight: Dictionary={}
 var gallery: HBoxContainer
+var main_column:VBoxContainer
 var cards: Array[Dictionary] = []
 var _thumb_cache: Dictionary = {}
 var _clock := 0.0
@@ -66,6 +70,7 @@ func _ready() -> void:
 		margins.add_theme_constant_override("margin_" + side, int(SAFE_MARGIN))
 	overlay.add_child(margins)
 	var vertical := VBoxContainer.new()
+	main_column=vertical
 	vertical.add_theme_constant_override("separation",12)
 	margins.add_child(vertical)
 	var top := HBoxContainer.new()
@@ -130,12 +135,16 @@ func _ready() -> void:
 	finance.add_child(count_label)
 
 	search = LineEdit.new()
-	search.placeholder_text = "Model, AWD, class:B, owned, unowned, <50000"
-	search.tooltip_text="Combine filters, e.g. unowned AWD class:B <50000. Class uses stock rating."
+	search.placeholder_text = "Search make, model, year or tag…"
+	search.tooltip_text="Combine filters, e.g. Ford truck or unowned AWD class:B <50000. Class uses stock rating."
 	search.custom_minimum_size.y = 42
 	RacingStyle.field(search)
 	search.text_changed.connect(_filter)
 	vertical.add_child(search)
+	vehicle_filters=Filters.new()
+	vehicle_filters.configure(search,"dealer")
+	vehicle_filters.changed.connect(func():_filter(search.text))
+	vertical.add_child(vehicle_filters)
 	feedback = Label.new()
 	feedback.name = "PurchaseFeedback"
 	feedback.text = "Select a vehicle to purchase."
@@ -195,7 +204,9 @@ func _layout() -> void:
 	var pixels:=Vector2(get_window().size)
 	var wide:=viewport.x>=1200.0 and viewport.y>=680.0 and pixels.x>=1200.0 and pixels.y>=680.0
 	var panel: PanelContainer=spotlight.panel
+	var was_wide:=panel.visible
 	panel.visible=wide
+	if is_instance_valid(main_column):main_column.add_theme_constant_override("separation",12 if wide else 8)
 	var rail_width:=panel.get_combined_minimum_size().x+14.0 if wide else 0.0
 	var available := maxf(1.0,viewport.x-rail_width-SAFE_MARGIN*2.0-SCROLL_RESERVE)
 	var target_width:=CARD_WIDTH/maxf(.66,minf(1.0,pixels.x/maxf(1.0,viewport.x)))
@@ -203,8 +214,10 @@ func _layout() -> void:
 	for item in cards:
 		var stock_panel: Control=item.panel
 		stock_panel.custom_minimum_size.x=minf(target_width,available)
+		(item.picture as TextureRect).custom_minimum_size.y=100.0 if wide else 76.0
 		item.performance.set_readable_scale(clampf(viewport.x/maxf(1.0,pixels.x),1.0,1.30))
 	launch_button.position = Vector2(minf(410.0,maxf(12.0,viewport.x-360.0)),72.0)
+	if wide and not was_wide and overlay.visible:_filter(search.text)
 
 
 func _update_access() -> void:
@@ -246,8 +259,8 @@ func _show_shop(site: Dictionary) -> void:
 	get_tree().paused = true
 	overlay.visible = true
 	launch_button.visible = false
-	search.clear()
 	_rebuild_cards()
+	vehicle_filters.reset()
 	_refresh_cards()
 	if not cards.is_empty():_preview_stock(cards[0].entry)
 	search.grab_focus()
@@ -294,6 +307,7 @@ func _rebuild_cards() -> void:
 	stock.sort_custom(_stock_price_less)
 	for entry in stock:
 		_add_card(entry)
+	vehicle_filters.set_catalog(stock)
 	_layout()
 	_filter(search.text)
 
@@ -301,7 +315,7 @@ func _rebuild_cards() -> void:
 func _add_card(entry: Dictionary) -> void:
 	var panel := PanelContainer.new()
 	panel.name = "Stock_" + str(entry.id).replace("-","_")
-	panel.custom_minimum_size = Vector2(CARD_WIDTH,430)
+	panel.custom_minimum_size = Vector2(CARD_WIDTH,454)
 	panel.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	var style := RacingStyle.surface(RacingStyle.PANEL,RacingStyle.EDGE,6)
 	style.set_content_margin_all(10)
@@ -325,6 +339,7 @@ func _add_card(entry: Dictionary) -> void:
 	name.text_overrun_behavior=TextServer.OVERRUN_TRIM_ELLIPSIS
 	name.add_theme_color_override("font_color",RacingStyle.TEXT)
 	column.add_child(name)
+	column.add_child(Filters.tag_row(entry))
 	var reference := Label.new()
 	reference.name = "ReferenceTrim"
 	reference.text = Catalog.reference_label(entry)
@@ -379,6 +394,7 @@ func _add_card(entry: Dictionary) -> void:
 		"Factory source: "+str(entry.get("source_spec_url","")) if
 			not str(entry.get("source_spec_url","")).is_empty() else
 			"Representative trim figures pending individual source check"]
+	panel.tooltip_text += "\nTags: " + " · ".join(SelectionMeta.tags(entry))
 	panel.tooltip_text += "\nReference value: " + OwnershipModel.dollars(int(entry.reference_price_usd)) + "\nGame purchase price: " + OwnershipModel.dollars(int(entry.price_usd))
 	if not str(entry.get("source_price_url","")).is_empty():
 		panel.tooltip_text += "\nPricing reference: " + str(entry.source_price_url)
@@ -420,6 +436,7 @@ func _refresh_cards() -> void:
 		else:
 			action.text = "INSUFFICIENT FUNDS"
 			action.disabled = true
+	if overlay.visible:_filter(search.text)
 
 
 func _preview_stock(entry: Dictionary) -> void:
@@ -453,31 +470,26 @@ func _purchase(id: String) -> void:
 
 
 func _filter(query: String) -> void:
-	var needle := query.strip_edges().to_lower()
-	var shown := 0
+	var chosen:Dictionary=vehicle_filters.values() if is_instance_valid(vehicle_filters) else {}
+	var shown:=0
+	var first:Dictionary={}
+	var preview_visible:=false
 	for item in cards:
-		var entry: Dictionary = item.entry
-		var matches:=true
-		for term in needle.split(" ",false):
-			if term in ["owned","unowned"]:matches=economy.owns(entry.id)==(term=="owned")
-			elif term.begins_with("class:"):matches=term.substr(6)==str(item.stock["class"]).to_lower()
-			elif term.begins_with("<") and term.substr(1).is_valid_int():matches=entry.price_usd<int(term.substr(1))
-			else:matches=term in (str(entry.display_name)+" "+str(entry.drivetrain)).to_lower()
-			if not matches:break
-		(item.panel as Control).visible = matches
+		var entry:Dictionary=item.entry
+		var owned:=economy.owns(str(entry.id)) if is_instance_valid(economy) else false
+		var can_buy:bool=is_instance_valid(economy) and not owned and economy.can_buy_at_level(entry) and economy.can_afford(entry)
+		var matches:=SelectionMeta.matches(entry,str(item.stock["class"]),query,chosen,owned,can_buy)
+		(item.panel as Control).visible=matches
 		if matches:
-			shown += 1
-	count_label.text = "%d VEHICLES  /  %s" % [shown,str(_active_shop.get("region",""))]
-	scroll.scroll_vertical = 0
-	if not spotlight.is_empty() and spotlight.panel.visible:
-		var first: Dictionary={}
-		for item in cards:
-			if item.panel.visible:
-				first=item.entry;break
-		if first.is_empty():RacingStyle.show_vehicle(spotlight,{},null,"Try another search.")
+			shown+=1
+			if first.is_empty():first=entry
+			if str(spotlight.get("id",""))==str(entry.id):preview_visible=true
+	count_label.text="%d / %d VEHICLES  /  %s"%[shown,cards.size(),str(_active_shop.get("region",""))] if shown>0 else "NO MATCHES  /  CLEAR FILTERS"
+	scroll.scroll_vertical=0
+	if not spotlight.is_empty() and spotlight.panel.visible and not preview_visible:
+		if first.is_empty():RacingStyle.show_vehicle(spotlight,{},null,"No matches. Clear filters.")
 		else:_preview_stock(first)
-	_clock = 1.0
-
+	_clock=1.0
 
 func _unhandled_input(event: InputEvent) -> void:
 	if event is InputEventKey and (not event.pressed or event.echo):return

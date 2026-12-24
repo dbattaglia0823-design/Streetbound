@@ -7,6 +7,8 @@ const OwnershipModel = preload("res://scripts/vehicle/vehicle_ownership.gd")
 const Catalog = preload("res://scripts/vehicle/player_vehicle_catalog.gd")
 const RacingStyle = preload("res://scripts/ui/racing_menu_style.gd")
 const PerformanceStats=preload("res://scripts/vehicle/vehicle_performance_stats.gd")
+const SelectionMeta=preload("res://scripts/vehicle/vehicle_selection_metadata.gd")
+const Filters=preload("res://scripts/ui/vehicle_selection_filters.gd")
 const StatPanel=preload("res://scripts/ui/vehicle_stat_panel.gd")
 const InteractionSpeed=preload("res://scripts/world/interaction_speed.gd")
 var player: VehicleController2D
@@ -20,6 +22,7 @@ var launch_button: Button
 var scroll: ScrollContainer
 var grid: GridContainer
 var search: LineEdit
+var vehicle_filters:HBoxContainer
 var title_label: Label
 var spotlight: Dictionary={}
 var gallery: HBoxContainer
@@ -93,11 +96,16 @@ func _ready() -> void:
 	column.add_child(help)
 	search = LineEdit.new()
 	search.name = "VehicleSearch"
-	search.placeholder_text = "Search manufacturer or model"
+	search.placeholder_text = "Search make, model, year or tag…"
+	search.tooltip_text="Combine words, e.g. Ford muscle. Road class reflects the fitted car."
 	search.custom_minimum_size.y = 39
 	RacingStyle.field(search)
 	search.text_changed.connect(_apply_filter)
 	column.add_child(search)
+	vehicle_filters=Filters.new()
+	vehicle_filters.configure(search,"garage")
+	vehicle_filters.changed.connect(func():_apply_filter(search.text))
+	column.add_child(vehicle_filters)
 	title_label = Label.new()
 	title_label.add_theme_font_size_override("font_size", 13)
 	column.add_child(title_label)
@@ -147,13 +155,14 @@ func _ensure_owned_cards() -> void:
 	for entry in available:
 		_create_card(entry)
 	_rendered_ids = current_ids
+	vehicle_filters.set_catalog(available)
 	_layout_grid()
 
 
 func _create_card(entry: Dictionary) -> void:
 	var button := Button.new()
 	button.name = "Car_" + str(entry.id).replace("-", "_")
-	button.custom_minimum_size = Vector2(210, 365)
+	button.custom_minimum_size = Vector2(210, 389)
 	RacingStyle.button(button,false,15)
 	button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	button.tooltip_text = "%s  |  %.0f kg  |  %.0f HP  |  %s\n%s  |  %s  |  HEALTH %d" % [
@@ -194,21 +203,32 @@ func _create_card(entry: Dictionary) -> void:
 	label.offset_left = 12
 	label.offset_right = -12
 	label.offset_top = 123
-	label.offset_bottom = 155
+	label.offset_bottom = 150
 	label.clip_text = true
 	label.add_theme_font_size_override("font_size", 15)
 	label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	button.add_child(label)
+	var tag_row:=Filters.tag_row(entry)
+	tag_row.set_anchors_and_offsets_preset(Control.PRESET_TOP_WIDE)
+	tag_row.offset_left=12
+	tag_row.offset_right=-12
+	tag_row.offset_top=150
+	tag_row.offset_bottom=173
+	button.add_child(tag_row)
+	var cfg:=Catalog.make_configuration(entry)
+	if is_instance_valid(inventory):inventory.apply_car_upgrades(cfg,str(entry.id))
+	var road_class:String=str(UpgradeParts.rating(cfg)["class"])
 	var note := Label.new()
-	note.text = "LV %d/50  /  %s" % [
-		inventory.level_for_car(str(entry.id)) if is_instance_valid(inventory) else 1,
-		inventory.highest_upgrade_rarity(str(entry.id)).to_upper() if \
-			is_instance_valid(inventory) else "UPGRADES LOCKED"]
+	note.text="LV %d/50  ·  CLASS %s  ·  %s"%[
+		inventory.level_for_car(str(entry.id)) if is_instance_valid(inventory) else 1,road_class,
+		inventory.highest_upgrade_rarity(str(entry.id)).to_upper() if is_instance_valid(inventory) else "STOCK"]
 	note.set_anchors_and_offsets_preset(Control.PRESET_TOP_WIDE)
 	note.offset_left = 12
 	note.offset_right = -12
-	note.offset_top = 155
-	note.offset_bottom = 181
+	note.offset_top = 176
+	note.offset_bottom = 202
+	note.clip_text=true
+	note.text_overrun_behavior=TextServer.OVERRUN_TRIM_ELLIPSIS
 	note.add_theme_font_size_override("font_size", 11)
 	note.add_theme_color_override("font_color", RacingStyle.MUTED)
 	note.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -218,14 +238,14 @@ func _create_card(entry: Dictionary) -> void:
 	ratings.set_anchors_and_offsets_preset(Control.PRESET_TOP_WIDE)
 	ratings.offset_left=12
 	ratings.offset_right=-12
-	ratings.offset_top=185
-	ratings.offset_bottom=352
+	ratings.offset_top=207
+	ratings.offset_bottom=376
 	button.add_child(ratings)
 	var data:=PerformanceStats.fitted(entry,inventory)
 	ratings.show_stats(data,"FITTED" if is_instance_valid(inventory) else "STOCK")
-	button.tooltip_text=str(entry.display_name)+"\n"+PerformanceStats.numbers(data)+"\n"+str(entry.drivetrain)+" · "+Catalog.reference_label(entry)+"\n"+Catalog.capacity_label(entry)+"\n"+PerformanceStats.EXPLAIN
+	button.tooltip_text=str(entry.display_name)+"\n"+ " · ".join(SelectionMeta.tags(entry))+"\n"+PerformanceStats.numbers(data)+"\n"+str(entry.drivetrain)+" · "+Catalog.reference_label(entry)+"\n"+Catalog.capacity_label(entry)+"\n"+PerformanceStats.EXPLAIN
 	cards.append({"button": button, "preview": photo, "entry": entry,
-		"level_note":note,"performance":ratings})
+		"level_note":note,"performance":ratings,"road_class":road_class})
 
 
 func _layout_grid() -> void:
@@ -233,6 +253,7 @@ func _layout_grid() -> void:
 	var pixels:=Vector2(get_window().size)
 	var wide:=viewport_size.x>=1120.0 and viewport_size.y>=610.0 and pixels.x>=1120.0 and pixels.y>=610.0
 	var panel: PanelContainer=spotlight.panel
+	var was_wide:=panel.visible
 	panel.visible=wide
 	var rail_width:=panel.get_combined_minimum_size().x+14.0 if wide else 0.0
 	var target_width:=210.0/maxf(.66,minf(1.0,pixels.x/maxf(1.0,viewport_size.x)))
@@ -241,46 +262,52 @@ func _layout_grid() -> void:
 	var scale_factor:=clampf(viewport_size.x/maxf(1.0,pixels.x),1.0,1.30)
 	for item in cards:
 		var button:Button=item.button
-		button.custom_minimum_size=Vector2(minf(target_width,available),365.0+(scale_factor-1.0)*100.0)
+		button.custom_minimum_size=Vector2(minf(target_width,available),389.0+(scale_factor-1.0)*100.0)
 		item.performance.offset_bottom=button.custom_minimum_size.y-12.0
 		item.performance.set_readable_scale(scale_factor)
 	launch_button.position = Vector2(minf(410.0, maxf(12.0, viewport_size.x - 350.0)), 24.0)
+	if wide and not was_wide and overlay.visible:_apply_filter(search.text)
 
 
 func _apply_filter(query: String) -> void:
-	var needle := query.strip_edges().to_lower()
-	var visible_count := 0
+	var chosen:Dictionary=vehicle_filters.values() if is_instance_valid(vehicle_filters) else {}
+	var visible_count:=0
+	var first:Dictionary={}
+	var preview_visible:=false
 	for item in cards:
-		var entry: Dictionary = item.entry
-		var keep := (needle.is_empty() or needle in str(entry.display_name).to_lower()) and \
-			(not is_instance_valid(inventory) or inventory.owns(str(entry.id)))
-		(item.button as Button).visible = keep
+		var entry:Dictionary=item.entry
+		var owned:bool=not is_instance_valid(inventory) or inventory.owns(str(entry.id))
+		var keep:=owned and SelectionMeta.matches(entry,str(item.road_class),query,chosen,owned,false)
+		(item.button as Button).visible=keep
 		if keep:
-			visible_count += 1
-	title_label.text = "%d OWNED VEHICLES   /   CLICK TO DRIVE" % visible_count if \
-		is_instance_valid(inventory) else "%d VEHICLES   /   CLICK TO DRIVE" % visible_count
-	scroll.scroll_vertical = 0
-	_thumb_clock = 10.0
-
+			visible_count+=1
+			if first.is_empty():first=entry
+			if str(spotlight.get("id",""))==str(entry.id):preview_visible=true
+	title_label.text=("%d / %d OWNED VEHICLES   /   CLICK TO DRIVE"%[visible_count,cards.size()] if is_instance_valid(inventory) else "%d / %d VEHICLES   /   CLICK TO DRIVE"%[visible_count,cards.size()]) if visible_count>0 else "NO MATCHING VEHICLES   /   CLEAR FILTERS TO SEE YOUR COLLECTION"
+	scroll.scroll_vertical=0
+	if not spotlight.is_empty() and spotlight.panel.visible and not preview_visible:
+		if first.is_empty():RacingStyle.show_vehicle(spotlight,{},null,"No matches. Clear filters.")
+		else:_preview_vehicle(first)
+	_thumb_clock=10.0
 
 func _refresh_owned_cars() -> void:
-	if not is_instance_valid(overlay) or not overlay.visible:
-		return
+	if not is_instance_valid(overlay) or not overlay.visible:return
 	_ensure_owned_cards()
-	if search != null:
-		_apply_filter(search.text)
 	if is_instance_valid(inventory):
 		for item in cards:
-			var entry: Dictionary = item.entry
-			(item.level_note as Label).text = "LV %d/50  /  %s" % [
-				inventory.level_for_car(str(entry.id)),
-				inventory.highest_upgrade_rarity(str(entry.id)).to_upper()]
+			var entry:Dictionary=item.entry
+			var cfg:=Catalog.make_configuration(entry)
+			inventory.apply_car_upgrades(cfg,str(entry.id))
+			item.road_class=str(UpgradeParts.rating(cfg)["class"])
+			(item.level_note as Label).text="LV %d/50  ·  CLASS %s  ·  %s"%[
+				inventory.level_for_car(str(entry.id)),item.road_class,inventory.highest_upgrade_rarity(str(entry.id)).to_upper()]
 			var data:=PerformanceStats.fitted(entry,inventory)
 			item.performance.show_stats(data,"FITTED")
-			item.button.tooltip_text=str(entry.display_name)+"\n"+PerformanceStats.numbers(data)+"\n"+str(entry.drivetrain)+" · "+Catalog.reference_label(entry)+"\n"+Catalog.capacity_label(entry)+"\n"+PerformanceStats.EXPLAIN
-	if is_instance_valid(inventory) and not str(spotlight.get("id","")).is_empty():
-		_preview_vehicle(Catalog.find_by_id(str(spotlight.id)))
-
+			item.button.tooltip_text=str(entry.display_name)+"\n"+" · ".join(SelectionMeta.tags(entry))+"\n"+PerformanceStats.numbers(data)+"\n"+str(entry.drivetrain)+" · "+Catalog.reference_label(entry)+"\n"+Catalog.capacity_label(entry)+"\n"+PerformanceStats.EXPLAIN
+	if search!=null:_apply_filter(search.text)
+	if not str(spotlight.get("id","")).is_empty():
+		for item in cards:
+			if item.button.visible and str(item.entry.id)==str(spotlight.id):_preview_vehicle(item.entry);break
 
 var remote_garage_allowed:=false
 var marker_source: Node
@@ -341,8 +368,8 @@ func open_menu() -> void:
 		get_tree().paused = true
 	overlay.visible = true
 	launch_button.visible = false
-	search.clear()
 	_ensure_owned_cards()
+	vehicle_filters.reset()
 	_refresh_owned_cars()
 	if is_instance_valid(inventory):_preview_vehicle(Catalog.find_by_id(inventory.active_id))
 	elif not cards.is_empty():_preview_vehicle(cards[0].entry)
