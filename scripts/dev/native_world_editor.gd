@@ -433,6 +433,7 @@ func _scan_asset_library() -> void:
 	if signature==_asset_catalog_signature and not asset_entries.is_empty():
 		return
 	_asset_catalog_signature=signature
+	if is_instance_valid(gizmos):gizmos.invalidate_scenery_raster()
 	preload("res://scripts/world/asset_locator.gd").invalidate_index()
 	asset_entries.clear()
 	# Same folder hierarchy and project-id hashing used by the browser
@@ -4320,6 +4321,7 @@ func _set_layer(enabled: bool,key: String) -> void:
 		if is_instance_valid(render_tiles):render_tiles.set_layers(layer_flags)
 	if is_instance_valid(gizmos):
 		gizmos.layer_flags=layer_flags.duplicate()
+		if key=="scenery":gizmos.invalidate_scenery_raster()
 		if is_instance_valid(gizmos.preview_scenery):gizmos.preview_scenery.visible=bool(layer_flags.scenery)
 		if is_instance_valid(gizmos.mountain_preview):gizmos.mountain_preview.visible=bool(layer_flags.terrain)
 		gizmos.queue_redraw()

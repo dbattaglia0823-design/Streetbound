@@ -9,6 +9,7 @@ const MAX_LAYERS:=6
 const MAX_TEXELS:=12*1024*1024
 const PAD_SCREEN_PX:=160.0
 const CAPTURE_IDLE_MSEC:=120
+const SPARE_ZOOM_DENSITY:=1.2
 var original:Node2D
 var original_mask:int=1
 var cache_region:=Rect2()
@@ -43,6 +44,30 @@ func invalidate()->void:
 func _exit_tree()->void:
 	if is_instance_valid(original):original.visibility_layer=original_mask
 
+static func plan_capture(view:Rect2,required:float,layer_count:int)->Dictionary:
+	if layer_count<1 or layer_count>MAX_LAYERS or not view.has_area() or required<=0.0:return {}
+	# Anchor the capture at the current display region and keep enough
+	# density for the next typical zoom step. Display-density fallback
+	# remains sharp; never undersample the active zoom.
+	var target:=required*SPARE_ZOOM_DENSITY
+	var raster:=Vector2i.ZERO
+	var region:=Rect2()
+	# First try sufficient extra density for a common 1.13× scroll step.
+	# Budget overflow falls back to the current true display density.
+	for candidate in [target,required]:
+		var view_pixels:=Vector2i((view.size*candidate).ceil())
+		var pad:=int(PAD_SCREEN_PX)
+		while pad>=0:
+			raster=view_pixels+Vector2i.ONE*2*pad
+			if raster.x<=MAX_DIMENSION and raster.y<=MAX_DIMENSION and raster.x*raster.y*layer_count<=MAX_TEXELS:
+				region=Rect2(view.position-Vector2.ONE*pad/candidate,Vector2(raster)/candidate)
+				break
+			if pad==0:break
+			pad=maxi(0,pad-32)
+		if region.has_area():break
+	if not region.has_area():return {}
+	return {"region":region,"raster":raster,"density":minf(float(raster.x)/region.size.x,float(raster.y)/region.size.y)}
+
 func configure(source:Node2D,batches:Array[Node2D],view:Rect2,zoom:float,display_scale:float,enabled:bool)->void:
 	if not enabled or not is_instance_valid(source) or not source.is_visible_in_tree() or DisplayServer.get_name()=="headless":
 		if is_instance_valid(original) or not entries.is_empty():invalidate()
@@ -67,19 +92,10 @@ func configure(source:Node2D,batches:Array[Node2D],view:Rect2,zoom:float,display
 	for batch in batches:
 		if is_instance_valid(batch) and not batch.prop_list.is_empty():cameras.append(batch)
 	if cameras.size()>MAX_LAYERS or not view.has_area() or required<=.0:return
-	# Exact display-pixel alignment at the capture camera prevents a second
-	# resampling pass on thin rooftop edges. Reuse with interpolation only
-	# within the padding or when zooming out; never undersample zoom-in.
-	var view_pixels:=Vector2i((view.size*required).ceil())
-	var pad:=int(PAD_SCREEN_PX)
-	var raster:=Vector2i.ZERO
-	while pad>=0:
-		raster=view_pixels+Vector2i.ONE*2*pad
-		if raster.x<=MAX_DIMENSION and raster.y<=MAX_DIMENSION and raster.x*raster.y*cameras.size()<=MAX_TEXELS:break
-		if pad==0:return
-		pad=maxi(0,pad-32)
-	if raster.x<=0 or raster.y<=0:return
-	var region:=Rect2(view.position-Vector2.ONE*pad/required,Vector2(raster)/required)
+	var planned:=plan_capture(view,required,cameras.size())
+	if planned.is_empty():return
+	var region:Rect2=planned.region
+	var raster:Vector2i=planned.raster
 	cache_region=region
 	density=minf(float(raster.x)/region.size.x,float(raster.y)/region.size.y)
 	original=source;original_mask=source.visibility_layer
