@@ -75,37 +75,7 @@ static func plan_capture(view:Rect2,required:float,layer_count:int)->Dictionary:
 ## This only reduces the offscreen raster capture list, never source selection,
 ## visible geometry or collision registration.
 static func prop_may_render_in(prop:Dictionary,region:Rect2,origin_m:Vector2=Vector2.ZERO)->bool:
-	var raw:Array=prop.get("p",[])
-	if raw.size()!=2:return true
-	var center:Vector2=(Vector2(float(raw[0]),float(raw[1]))-origin_m)*20.0
-	var kind:String=str(prop.get("kind",""))
-	if kind in ["tree","pine","palm","lamp"] and not prop.has("asset_path") and not prop.has("poi") and not prop.has("downtown_pilot_style"):
-		var size:Array=prop.get("size",[])
-		if size.size()!=2:return true
-		# Nominal sprite quad or original procedural canopy/light. More than
-		# the full diagonal plus 64px covers all branches, shadows and fixed
-		# lamp fixtures even at tiny authored asset sizes.
-		var reach:=Vector2(float(size[0]),float(size[1])).length()*20.0+64.0
-		return region.grow(reach).has_point(center)
-	if kind in ["sidewalk","guardrail"]:
-		var key:String="sidewalk" if kind=="sidewalk" else "guardrail"
-		var raw_points:Array=prop.get(key+"_points",[])
-		var axes:Array=prop.get(key+"_scale",[1.0,1.0])
-		if raw_points.size()<2 or axes.size()!=2:return true
-		var scale_axes:=Vector2(float(axes[0]),float(axes[1]))
-		var angle:=float(prop.get("angle",0.0))
-		var bounds:=Rect2(center,Vector2.ZERO)
-		for raw_point in raw_points:
-			if not raw_point is Array or raw_point.size()!=2:return true
-			var point:Vector2=(Vector2(float(raw_point[0]),float(raw_point[1]))*20.0*scale_axes).rotated(angle)+center
-			bounds=bounds.expand(point)
-		# Actual path stroke/radii, including scaled rounded pavement tips,
-		# guardrail posts, edge line and antialiasing. Full width (not half)
-		# plus margin is intentionally conservative.
-		var width:float=float(prop.get(key+"_width",3.0 if key=="sidewalk" else .65))
-		var margin:float=(absf(width)*20.0*1.12+32.0)*maxf(1.0,maxf(absf(scale_axes.x),absf(scale_axes.y)))
-		return region.intersects(bounds.grow(margin),true)
-	return true
+	return Artwork.editor_prop_may_render_in(prop,region,origin_m)
 
 static func capture_props(props:Array[Dictionary],region:Rect2,origin_m:Vector2)->Array[Dictionary]:
 	var captured:Array[Dictionary]=[]

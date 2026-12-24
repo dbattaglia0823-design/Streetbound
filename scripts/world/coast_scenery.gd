@@ -33,6 +33,51 @@ var suppressed_preview_id:=""
 ## Only the editor uses this filter; runtime batches already contain one layer.
 var filter_default_draw_order:=false
 var origin_m := Vector2.ZERO
+# Editor-only render subset; authoritative prop_list and runtime chunks
+# remain untouched. Culling is opt-in and overdraws a conservative margin.
+var editor_cull_region:=Rect2()
+var editor_cull_enabled:=false
+var editor_draw_prop_count:=0
+func set_editor_cull(view:Rect2,enabled:bool)->void:
+	if editor_cull_enabled==enabled and (not enabled or editor_cull_region==view):return
+	editor_cull_enabled=enabled;editor_cull_region=view;queue_redraw()
+
+static func editor_prop_may_render_in(prop:Dictionary,region:Rect2,origin:Vector2=Vector2.ZERO)->bool:
+	var raw:Array=prop.get("p",[])
+	if raw.size()!=2:return true
+	var center:Vector2=(Vector2(float(raw[0]),float(raw[1]))-origin)*PPM
+	var kind:String=str(prop.get("kind",""))
+	var size:Array=prop.get("size",[])
+	if size.size()!=2 and kind not in ["sidewalk","guardrail"]:return true
+	var reach:=Vector2(float(size[0]),float(size[1])).length()*PPM+64.0 if size.size()==2 else 0.0
+	if prop.has("asset_path") and (str(prop.asset_path).begins_with("Map Building Assets/") or str(prop.asset_path).begins_with("Vehicles/")) and not prop.has("facade_path") and not Art.Skyline.preview_enabled() and Art.Skyline.display_route(str(prop.asset_path)).is_empty():
+		# Original artwork draw_rect is exactly the nominal authored rectangle.
+		return region.grow(reach).has_point(center)
+	if kind in ["tree","pine","palm","lamp"] and not prop.has("asset_path") and not prop.has("poi") and not prop.has("downtown_pilot_style"):
+		return region.grow(reach).has_point(center)
+	if kind in ["lot","forecourt"] and not prop.has("asset_path"):
+		# Include the actual native parking throat as well as rotated apron.
+		var bounds:=Rect2(center-Vector2.ONE*reach,Vector2.ONE*reach*2.0)
+		var angle:=float(prop.get("angle",0.0))
+		for p in ParkingAccess.lot_outline(prop):bounds=bounds.expand(center+(p*PPM).rotated(angle))
+		for p in ParkingAccess.polygon(prop):bounds=bounds.expand(center+(p*PPM).rotated(angle))
+		return region.intersects(bounds.grow(64.0),true)
+	if kind in ["sidewalk","guardrail"]:
+		var raw_points:Array=prop.get(kind+"_points",[])
+		var axes:Array=prop.get(kind+"_scale",[1.0,1.0])
+		if raw_points.size()<2 or axes.size()!=2:return true
+		var scale_axes:=Vector2(float(axes[0]),float(axes[1]))
+		var angle:=float(prop.get("angle",0.0))
+		var bounds:=Rect2(center,Vector2.ZERO)
+		for raw_point in raw_points:
+			if not raw_point is Array or raw_point.size()!=2:return true
+			bounds=bounds.expand((Vector2(float(raw_point[0]),float(raw_point[1]))*PPM*scale_axes).rotated(angle)+center)
+		var width:float=float(prop.get(kind+"_width",3.0 if kind=="sidewalk" else .65))
+		var margin:float=(absf(width)*PPM*1.12+32.0)*maxf(1.0,maxf(absf(scale_axes.x),absf(scale_axes.y)))
+		return region.intersects(bounds.grow(margin),true)
+	# Unknown/pilot or substituted art can have arbitrary visual overhang.
+	return true
+
 func _ready() -> void:
 	texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 	material = preload("res://scripts/world/scenery_cutout.tres")
@@ -42,15 +87,21 @@ func _draw() -> void:
 	# One pass per material layer across every authored sidewalk. Rendering
 	# each branch's dark border AFTER its neighbor's pale paving would leave
 	# an artificial stripe across T and X junctions.
+	var visible_props:=prop_list
+	if editor_cull_enabled:
+		visible_props=[]
+		for prop in prop_list:
+			if editor_prop_may_render_in(prop,editor_cull_region,origin_m):visible_props.append(prop)
+	editor_draw_prop_count=visible_props.size()
 	var walks: Array[Dictionary]=[]
-	for prop in prop_list:
+	for prop in visible_props:
 		if filter_default_draw_order and (int(prop.get("editor_draw_order",0))!=0 or str(prop.kind) in ["lot","forecourt"] or (str(prop.kind)=="guardrail" and Rails.artwork_layer(prop)>0)):continue
 		if str(prop.get("kind",""))=="sidewalk":
 			walks.append(prop)
 	for layer_index in 4:
 		for prop in walks:
 			_draw_sidewalk_layer(prop,layer_index)
-	for prop in prop_list:
+	for prop in visible_props:
 		if filter_default_draw_order and (int(prop.get("editor_draw_order",0))!=0 or str(prop.kind) in ["lot","forecourt"] or (str(prop.kind)=="guardrail" and Rails.artwork_layer(prop)>0)):continue
 		if str(prop.get("kind",""))=="guardrail":
 			_draw_guardrail(prop)
