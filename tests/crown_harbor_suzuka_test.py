@@ -60,6 +60,13 @@ class EastCircuit(unittest.TestCase):
         for z in race['points']+[race['player_start']]+race['enemy_starts']:
             lay=z.get('road_layer',0);self.assertIn(lay,[0,1]);eligible={97,101} if lay==0 else {99}
             self.assertLess(min(ds(center(z),s['a'],s['b']) for s in self.segments if s['road'] in eligible),.02,z)
+        # Baked—not merely control-point—grade mouths must be parallel.
+        # Native elevation contact clips by both tangent halfplanes.
+        for i,j in ((99,100),(100,101)):
+            a=b['roads'][i]['points'];c=b['roads'][j]['points']
+            u=(a[-1][0]-a[-2][0],a[-1][1]-a[-2][1]);v=(c[1][0]-c[0][0],c[1][1]-c[0][1])
+            cross=(u[0]*v[1]-u[1]*v[0])/(math.hypot(*u)*math.hypot(*v))
+            self.assertEqual(a[-1],c[0]);self.assertLess(abs(cross),.001);self.assertGreater(u[0]*v[0]+u[1]*v[1],0)
         self.assertEqual(sum(p.get('road_layer',0)==1 for p in race['points']),4)
         authored=next(r for r in self.doc['races'] if r['id']==RACE_ID);self.assertTrue(all('road_layer' in p for p in authored['points']+[authored['player_start']]+authored['enemy_starts']))
         self.assertTrue(all(math.dist(center(p),center(q))<=210 for p,q in zip(race['points'],race['points'][1:]+race['points'][:1])))
