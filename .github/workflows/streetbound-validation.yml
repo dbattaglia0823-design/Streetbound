@@ -1517,9 +1517,17 @@ jobs:
       - name: Verify active streamed world geometry and collision clearance
         run: ./Godot_v4.4.1-stable_linux.x86_64 --headless --path . --fixed-fps 60 --script res://tests/open_world_test.gd
       - name: Drive the real vehicle from the starting garage to the coast
-        run: ./Godot_v4.4.1-stable_linux.x86_64 --headless --path . --fixed-fps 60 --script res://tests/open_world_drive.gd
-      - name: Drive linked mountain switchbacks to Pinecrest
-        run: ./Godot_v4.4.1-stable_linux.x86_64 --headless --path . --fixed-fps 60 --script res://tests/mountain_drive.gd
+        run: |
+          set -o pipefail
+          timeout --signal=SIGINT --kill-after=5s 180s ./Godot_v4.4.1-stable_linux.x86_64 --headless --path . --fixed-fps 60 --script res://tests/open_world_drive.gd 2>&1 | tee /tmp/open-world-drive.log
+          grep -q 'WORLD DRIVE: arrived=true' /tmp/open-world-drive.log
+          ! grep -E 'SCRIPT ERROR:|Parse Error:|^FAIL ' /tmp/open-world-drive.log
+      - name: Drive linked baked mountain switchbacks
+        run: |
+          set -o pipefail
+          timeout --signal=SIGINT --kill-after=5s 180s ./Godot_v4.4.1-stable_linux.x86_64 --headless --path . --fixed-fps 60 --script res://tests/mountain_drive.gd 2>&1 | tee /tmp/mountain-drive.log
+          grep -q 'MOUNTAIN DRIVE: arrived=true' /tmp/mountain-drive.log
+          ! grep -E 'SCRIPT ERROR:|Parse Error:|^FAIL ' /tmp/mountain-drive.log
       - name: Verify junction coverage, stop priority and lane-paint clipping
         run: ./Godot_v4.4.1-stable_linux.x86_64 --headless --path . --script res://tests/junction_test.gd
       - name: Upload failed regression logs
@@ -1531,6 +1539,8 @@ jobs:
           if-no-files-found: ignore
           path: |
             /tmp/godot441-import.log
+            /tmp/open-world-drive.log
+            /tmp/mountain-drive.log
             /tmp/offscreen-vehicle-awareness-441.log
             /tmp/streetbound-new-vehicles-441.log
             /tmp/vehicle-spec-audit-441.log

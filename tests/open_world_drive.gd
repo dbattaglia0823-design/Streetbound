@@ -1,6 +1,6 @@
 extends SceneTree
-## A conservative test driver uses the actual controller to cross the city and
-## reach the marina. It is a regression harness, not an AI traffic system.
+## A conservative test driver uses the actual controller across the active
+## immutable Testing Map: loop arterial, east connector, return curve.
 var world: MorrowCoast
 var car: VehicleController2D
 var route := PackedVector2Array()
@@ -14,6 +14,7 @@ func vec(raw: Array) -> Vector2:
 func run() -> void:
 	var main: Node = load("res://scenes/main.tscn").instantiate()
 	root.add_child(main)
+	for i in 8:await process_frame
 	world = main.ground
 	car = main.vehicle
 	# These legacy deterministic world-drive scripts test ROAD geometry.
@@ -25,20 +26,63 @@ func run() -> void:
 		traffic.set("enabled",false)
 		traffic.call("clear_traffic")
 	car.set_physics_process(false)
-	route.append(car.position/20)
-	var hops := ["start","wm","dw","dc","de","em","he","tw","tc","te","marina","tse","saltair_entry","ts"]
-	for i in hops.size()-1:
-		for road in world.data.roads:
-			if road.start==hops[i] and road.end==hops[i+1]:
-				for raw in road.points: route.append(vec(raw))
-				break
-			elif road.end==hops[i] and road.start==hops[i+1]:
-				var points: Array = road.points.duplicate()
-				points.reverse()
-				for raw in points: route.append(vec(raw))
-				break
+	# Current authored route: follow the southern loop east, pass the real
+	# linked junction into the long east connector, then turn north/west onto
+	# the return route. Use immutable baked geometry rather than retired IDs.
+	var paths:Dictionary={}
+	for road in world.data.roads:
+		if int(road.id) in [0,20,21]:paths[int(road.id)]=road.points
+	var linked_a:=false
+	var linked_b:=false
+	for link in world.data.road_connections:
+		var a:=int(link[0])
+		var b:=int(link[1])
+		if mini(a,b)==0 and maxi(a,b)==20:linked_a=true
+		if mini(a,b)==20 and maxi(a,b)==21:linked_b=true
+	if paths.size()!=3 or not linked_a or not linked_b:
+		printerr("FAIL Testing Map connected route absent")
+		quit(1)
+		return
+	var first:int=0
+	var gap:=INF
+	for i in paths[0].size():
+		var d:=vec(paths[0][i]).distance_to(vec(paths[20][0]))
+		if d<gap:gap=d;first=i
+	var second:int=0
+	var end_gap:=INF
+	for i in paths[21].size():
+		var d:=vec(paths[21][i]).distance_to(vec(paths[20][-1]))
+		if d<end_gap:end_gap=d;second=i
+	if first<30 or second+80>=paths[21].size() or gap>3.0 or end_gap>3.0:
+		printerr("FAIL Authored route does not meet at junctions: ",[first,second,gap,end_gap])
+		quit(1)
+		return
+	for i in range(first+1):route.append(vec(paths[0][i]))
+	for raw in paths[20]:
+		var p:=vec(raw)
+		if route[-1].distance_to(p)>.001:route.append(p)
+	for i in range(second,second+81):
+		var p:=vec(paths[21][i])
+		if route[-1].distance_to(p)>.001:route.append(p)
+	var route_length:=0.0
+	for i in range(1,route.size()):route_length+=route[i-1].distance_to(route[i])
+	if route.size()<100 or route_length<1000.0:
+		printerr("FAIL Empty or trivially short world drive route")
+		quit(1)
+		return
+	print("WORLD DRIVE ROUTE: ",route_length," m, 3 connected roads")
+	car.position=route[0]*20
+	car.rotation=(route[1]-route[0]).angle()+PI/2
+	car.linear_velocity=Vector2.ZERO
+	world.stream_at(car.position)
+	while not world.pending.is_empty():world._build_chunk(world.pending.pop_front())
+	car.reset_physics_interpolation()
+	await physics_frame
 	var progress := 0
 	var grass_frames := 0
+	var asphalt_frames:=0
+	var travelled:=0.0
+	var prior_position:=car.position/20.0
 	var impacts := [0]
 	car.impacted.connect(func(strength: float):
 		if strength>1.0:
@@ -46,10 +90,12 @@ func run() -> void:
 			print("DRIVE IMPACT: position=",car.position/20," strength=",strength))
 	var finished := false
 	var ticks := 0
-	for frame in 54000:
+	for frame in 30000:
 		await physics_frame
 		ticks = frame+1
 		var p := car.position/20
+		travelled+=p.distance_to(prior_position)
+		prior_position=p
 		var closest := INF
 		for i in range(maxi(0,progress-2),mini(route.size(),progress+24)):
 			var d := p.distance_squared_to(route[i])
@@ -84,8 +130,14 @@ func run() -> void:
 		var brake := clampf((speed-desired_speed)*.3,0,.75)
 		car.step_vehicle(1.0/120,Vector4(throttle,brake,steer,0))
 		if car.surface=="GRASS": grass_frames+=1
-		if progress>=route.size()-5 and p.distance_to(route[-1])<15:
+		if car.surface=="ASPHALT":asphalt_frames+=1
+		if progress>=route.size()-3 and p.distance_to(route[-1])<6:
 			finished=true
 			break
 	print("WORLD DRIVE: arrived=%s time=%.1fs impacts=%d grass=%.2f%% progress=%d/%d" % [finished,ticks/120.0,impacts[0],100.0*grass_frames/maxi(1,ticks),progress,route.size()])
-	quit(0 if finished and impacts[0]==0 and float(grass_frames)/ticks<.05 else 1)
+	print("PHYSICAL DISTANCE: %.2f / route %.2f m ; asphalt %.2f%%"%[travelled,route_length,100.0*asphalt_frames/maxi(1,ticks)])
+	var passed:bool=finished and impacts[0]==0 and float(grass_frames)/ticks<.05 and float(asphalt_frames)/ticks>.95 and travelled>=route_length*.90
+	main.queue_free()
+	await process_frame
+	await process_frame
+	quit(0 if passed else 1)
