@@ -996,7 +996,7 @@ func step_vehicle(dt: float, controls: Vector4) -> void:
 		(1.0 - rear_sliding) * (1.0 - smoothstep(deg_to_rad(18.0),
 		deg_to_rad(40.0), absf(slip_angle))), 0.0, 1.0)
 	var brake_turn := 1.0 + (config.brake_turn_boost + 0.20) * stopping_input * brake_authority
-	var ratio := transmission.update(dt, longitudinal_speed * (1.0 + wheel_spin * 0.18), drive_input, reversing, config)
+	var ratio := transmission.update(dt, longitudinal_speed * (1.0 + wheel_spin * 0.18), drive_input, reversing, config, speed)
 	# Nitrous is temporary additional wheel torque, limited by the same
 	# traction/wheelspin model as ordinary engine power. It has a finite tank
 	# and refills outside of use; no kit means no nitrous advantage.

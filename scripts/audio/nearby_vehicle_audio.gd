@@ -102,7 +102,7 @@ func _process(dt: float) -> void:
 				_silence(i)
 				continue
 			family = car.config.audio_family
-			rpm = car.transmission.rpm
+			rpm = car.transmission.running_rpm()
 			load_value = car.throttle
 			aggression = car.config.audio_aggression
 			roughness = car.config.audio_exhaust_roughness

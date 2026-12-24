@@ -232,7 +232,7 @@ func _process(delta: float) -> void:
 	var cfg: VehicleConfig = car.config
 	var fraction := float(rpm_slider.value)/100.0
 	var rpm := lerpf(cfg.idle_rpm,cfg.redline_rpm,fraction)
-	car.transmission.rpm = rpm
+	car.transmission.set_rendered_rpm(rpm)
 	car.throttle = float(throttle_slider.value)/100.0
 	car.boost_psi = float(boost_slider.value)
 	car.linear_velocity = Vector2.UP*float(speed_slider.value)

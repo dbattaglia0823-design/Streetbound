@@ -233,7 +233,7 @@ func _update_readouts(dt: float) -> void:
 	var speed_mph := Imperial.speed_mph(vehicle.linear_velocity.length())
 	var max_rpm := maxf(1.0,vehicle.config.redline_rpm)
 	var target_speed := clampf(speed_mph/_speed_max_mph,0.0,1.0)
-	var target_rpm := clampf(vehicle.transmission.rpm/max_rpm,0.0,1.0)
+	var target_rpm := clampf(vehicle.transmission.running_rpm()/max_rpm,0.0,1.0)
 	var smoothing := 1.0 - exp(-14.0*maxf(0.0,dt))
 	if dt <= 0.0:
 		smoothing = 1.0
@@ -249,7 +249,7 @@ func _update_readouts(dt: float) -> void:
 	_last_speed_mps = vehicle.longitudinal_speed
 	speed_label.text = "%03d" % maxi(0,roundi(speed_mph))
 	speed_unit_label.text = "MPH"
-	rpm_label.text = "%04d" % roundi(vehicle.transmission.rpm)
+	rpm_label.text = "%04d" % roundi(vehicle.transmission.running_rpm())
 	gear_label.text = "R" if vehicle.reversing else str(vehicle.transmission.gear)
 	mode_label.text = "AUTO" if vehicle.transmission.automatic else "MAN"
 	rpm_bar.value = target_rpm * 100.0
