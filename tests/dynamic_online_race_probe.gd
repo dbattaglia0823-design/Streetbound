@@ -135,7 +135,8 @@ func _run()->void:
 		net.shared_police._escape()
 		if not check("clean_escape_settles_verified_finishes",race.state=="results" and race.results.size()==2 and wallet.balance>initial_balance):finish();return
 		var awarded:=wallet.balance
-		check("host_final_card_exact_earned_receipt",hud.panel.visible and hud.current.get("phase")=="final" and hud.current.get("settled",false) and hud.current.get("outcome")=="VICTORY" and hud.current.get("place")==1 and hud.current.get("cash")==wallet.balance-initial_balance and hud.current.get("player_xp")==wallet.player_xp-initial_driver_xp and hud.current.get("car_xp")==int(wallet.car_xp.get(wallet.active_id,0))-initial_car_xp)
+		print("Host race HUD receipt (escape award independent): ",hud.current)
+		check("host_final_card_exact_earned_receipt",hud.panel.visible and hud.current.get("phase")=="final" and hud.current.get("settled",false) and hud.current.get("outcome")=="VICTORY" and hud.current.get("place")==1 and hud.current.get("cash")==wallet.balance-initial_balance-900*int(event.heat) and hud.current.get("player_xp")==wallet.player_xp-initial_driver_xp-120*int(event.heat) and hud.current.get("car_xp")==int(wallet.car_xp.get(wallet.active_id,0))-initial_car_xp and wallet.workshop.escapes.has(str(event.heat)))
 		var deadline:int=hud._deadline
 		race._award_own_finish()
 		check("host_replay_does_not_duplicate",wallet.balance==awarded and hud._deadline==deadline)
@@ -184,7 +185,7 @@ func _run()->void:
 		var pending_file:=FileAccess.open(invite+".hud-pending",FileAccess.WRITE);pending_file.store_string("observed");pending_file.close()
 		if not check("guest_sees_verified_results",await poll(func():return race.state=="results" and race.results.size()==2 and wallet.balance>initial_balance)):finish();return
 		var awarded:=wallet.balance
-		check("guest_final_card_exact_earned_receipt",hud.panel.visible and hud.current.get("phase")=="final" and hud.current.get("settled",false) and hud.current.get("outcome")=="DEFEAT" and hud.current.get("place")==2 and hud.current.get("cash")==wallet.balance-initial_balance and hud.current.get("player_xp")==wallet.player_xp-initial_driver_xp and hud.current.get("car_xp")==int(wallet.car_xp.get(wallet.active_id,0))-initial_car_xp)
+		check("guest_final_card_exact_earned_receipt",hud.panel.visible and hud.current.get("phase")=="final" and hud.current.get("settled",false) and hud.current.get("outcome")=="DEFEAT" and hud.title.get_theme_color("font_color")==Color("#ffad8a") and hud.current.get("place")==2 and hud.current.get("cash")==wallet.balance-initial_balance and hud.current.get("player_xp")==wallet.player_xp-initial_driver_xp and hud.current.get("car_xp")==int(wallet.car_xp.get(wallet.active_id,0))-initial_car_xp)
 		var deadline:int=hud._deadline
 		race._award_own_finish()
 		check("guest_replay_does_not_duplicate",wallet.balance==awarded and hud._deadline==deadline)

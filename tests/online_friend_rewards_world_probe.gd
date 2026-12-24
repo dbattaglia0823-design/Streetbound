@@ -149,7 +149,7 @@ func _run() -> void:
 					check("winning_host_earns_car_xp_and_upgrade_item",
 						int(economy.car_xp.get(economy.active_id,0))>prior_car_xp and
 						economy.upgrade_inventory.size()==prior_parts+1)
-					check("host_paid_card_matches_exact_wallet_and_item",hud.panel.visible and hud.current.get("phase")=="final" and hud.current.get("settled",false) and hud.current.get("outcome")=="VICTORY" and hud.current.get("place")==1 and hud.current.get("cash")==economy.balance-prior_cash and hud.current.get("player_xp")==economy.player_xp-prior_driver_xp and hud.current.get("car_xp")==int(economy.car_xp.get(economy.active_id,0))-prior_car_xp and hud.current.get("part",{}).get("uid","")==economy.upgrade_inventory.back().get("uid",""))
+					check("host_paid_card_matches_exact_wallet_and_item",hud.panel.visible and hud.current.get("phase")=="final" and hud.current.get("settled",false) and hud.current.get("outcome")=="VICTORY" and hud.current.get("place")==1 and hud.current.get("cash")==economy.balance-prior_cash and hud.current.get("player_xp")==economy.player_xp-prior_driver_xp and hud.current.get("car_xp")==int(economy.car_xp.get(economy.active_id,0))-prior_car_xp and hud.current.get("part",{}).get("item_uid","")==economy.upgrade_inventory.back().get("uid",""))
 					var deadline:int=hud._deadline
 					var credited_cash: int = economy.balance
 					race._award_own_finish()
@@ -206,7 +206,7 @@ func _run() -> void:
 					check("guest_receives_exact_single_part_only_for_valid_finish",economy.upgrade_inventory.size()==prior_parts+(0 if drive else 1))
 					check("guest_receives_correct_raced_car_xp",
 						int(economy.car_xp.get(economy.active_id,0))>prior_car_xp)
-					check("guest_paid_card_matches_exact_wallet_and_earned_part",hud.panel.visible and hud.current.get("phase")=="final" and hud.current.get("settled",false) and hud.current.get("outcome")== ("ELIMINATED" if drive else "DEFEAT") and hud.current.get("place")==2 and hud.current.get("cash")==economy.balance-prior_cash and hud.current.get("player_xp")==economy.player_xp-prior_driver_xp and hud.current.get("car_xp")==int(economy.car_xp.get(economy.active_id,0))-prior_car_xp and (hud.current.get("part",{}).is_empty() if drive else hud.current.get("part",{}).get("uid","")==economy.upgrade_inventory.back().get("uid","")))
+					check("guest_paid_card_matches_exact_wallet_and_earned_part",hud.panel.visible and hud.current.get("phase")=="final" and hud.current.get("settled",false) and hud.current.get("outcome")== ("ELIMINATED" if drive else "DEFEAT") and hud.title.get_theme_color("font_color")==Color("#ffad8a") and hud.current.get("place")==2 and hud.current.get("cash")==economy.balance-prior_cash and hud.current.get("player_xp")==economy.player_xp-prior_driver_xp and hud.current.get("car_xp")==int(economy.car_xp.get(economy.active_id,0))-prior_car_xp and ((hud.current.get("part",{}).is_empty() and hud.loot_name.text=="NO PART EARNED") if drive else hud.current.get("part",{}).get("item_uid","")==economy.upgrade_inventory.back().get("uid","")))
 					var deadline:int=hud._deadline
 					var now_cash := economy.balance
 					race._award_own_finish()
