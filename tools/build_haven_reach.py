@@ -14,6 +14,7 @@ from build_custom_test_world import path_of
 from authored_map_import import EDITOR_PROP_STYLES
 from project_asset_catalog import catalog
 from haven_parking_layout import plan as parking_access_layout
+from haven_street_frontage import plan as align_urban_frontage
 
 ROOT=Path(__file__).resolve().parents[1]
 W,H=2900,2000
@@ -1219,7 +1220,7 @@ def city_infill(a):
 def build():
     a=Author()
     road_layout(a);blackline_roads(a);terrain(a);races(a);blackline_races(a);landmarks(a);streetscape(a);blackline_scenery(a);relief(a)
-    frontage(a);container_drift_yard(a);parking_access_layout(a,EDITOR_PROP_STYLES);city_infill(a)
+    frontage(a);container_drift_yard(a);parking_access_layout(a,EDITOR_PROP_STYLES);city_infill(a);align_urban_frontage(a,EDITOR_PROP_STYLES)
     # The native Map Builder maps source IDs to baked road indices. Keep
     # human-readable symbolic keys private to the generator and emit the
     # exact sequential road IDs expected by editor picking and topology.

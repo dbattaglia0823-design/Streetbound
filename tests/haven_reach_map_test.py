@@ -9,6 +9,7 @@ import unittest
 ROOT=Path(__file__).resolve().parents[1]
 sys.path.insert(0,str(ROOT/"tools"))
 from build_haven_reach import build,dist_segment
+from haven_street_frontage import eligible as is_urban_frontage
 from haven_parking_layout import polygon_rectangle,poly_segment,poly_point,separated,closest,edges,sub,add,mul,norm,perp,dot
 from publish_custom_world import prepare
 from world_release_audit import structural_audit
@@ -170,6 +171,7 @@ class HavenReach(unittest.TestCase):
             a,b=s["a"],s["b"]
             mid=((a[0]+b[0])*.5,(a[1]+b[1])*.5)
             grid[(math.floor(mid[0]/64),math.floor(mid[1]/64))].append(s)
+        frontage_ids={p["id"] for p in self.doc["props"] if is_urban_frontage(p)}
         for p in archive["props"]:
             if not p.get("solid"):continue
             pos=p["p"];radius=math.hypot(*p["size"])*.5
@@ -181,12 +183,14 @@ class HavenReach(unittest.TestCase):
                         # Covered tunnels are below the ground scenery. The
                         # open cuts and all ground roads must remain clear.
                         if profile and max(profile["start_layer"],profile["end_layer"])<0:continue
-                        if s["road"]<61:
+                        if s["road"]<61 and p.get("authoring_id") not in frontage_ids:
                             clear=dist_segment(pos,s["a"],s["b"])-radius-float(road["width"])*ratio*.5
                         else:
                             rect=polygon_rectangle(pos,p["size"],math.degrees(p["angle"]))
                             clear=poly_segment(rect,s["a"],s["b"])-float(road["width"])*ratio*.5
-                        self.assertGreaterEqual(clear,1.5,(p.get("editor_name"),road["name"],clear))
+                        if p.get("authoring_id") in frontage_ids:
+                            self.assertGreaterEqual(clear,road.get("sidewalk_width_m",0)+.395,(p.get("editor_name"),road["name"],clear))
+                        else:self.assertGreaterEqual(clear,1.5,(p.get("editor_name"),road["name"],clear))
         # Forecourts are real paved regions and no authored solid collision
         # footprint consumes the marker's access circle.
         for marker in archive["editor_game_markers"]:
@@ -194,7 +198,9 @@ class HavenReach(unittest.TestCase):
             pos=(marker["x"],marker["y"])
             for p in archive["props"]:
                 if not p.get("solid"):continue
-                self.assertGreaterEqual(math.dist(pos,p["p"])-math.hypot(*p["size"])*.5,10,(marker["name"],p.get("editor_name")))
+                gap=(poly_point(polygon_rectangle(p["p"],p["size"],math.degrees(p["angle"])),pos)
+                     if p.get("authoring_id") in frontage_ids else math.dist(pos,p["p"])-math.hypot(*p["size"])*.5)
+                self.assertGreaterEqual(gap,10,(marker["name"],p.get("editor_name")))
 
     def test_residential_frontage_and_runtime_street_scale(self):
         import statistics
@@ -233,90 +239,70 @@ class HavenReach(unittest.TestCase):
             self.assertLess(math.hypot(*porch),house["assetSize"][1]*.5+.01)
             for other in self.archive["props"]:
                 if not other.get("solid") or other.get("authoring_id")==house["id"]:continue
-                clear=dist_segment(other["p"],s,e)-math.hypot(*other["size"])*.5
+                clear=poly_segment(polygon_rectangle(other["p"],other["size"],math.degrees(other["angle"])),s,e)
                 self.assertGreaterEqual(clear,.8,(walk["id"],other.get("editor_name")))
         self.assertLessEqual(statistics.median(lengths),6.0)
         self.assertLessEqual(max(lengths),30.0)
 
     def test_city_infill_preserves_geometry_and_close_facades(self):
         import statistics
-        baseline=json.loads((ROOT/"worlds/published/source-e2fb1845b1acb5c6e2dd.world.json").read_bytes())
-        prior=json.loads((ROOT/"worlds/published/source-fd481dd3db9f9d16873b.world.json").read_bytes())
-        self.assertEqual(self.doc["roads"][:61],prior["roads"])
-        for key in ("races","markers","world"):
+        prior=json.loads((ROOT/"worlds/published/source-14ec96f2e72cd710052c.world.json").read_bytes())
+        for key in ("roads","races","markers","world"):
             self.assertEqual(self.doc[key],prior[key],key)
-        old={p["id"]:p for p in baseline["props"]}
-        new={p["id"]:p for p in self.doc["props"]}
-        self.assertTrue(all(new[k]==v for k,v in old.items() if k in new and v["type"]!="parking"))
-        self.assertTrue(all(p["type"] in ("oak","pine","planter","bush","garden")
-                            for k,p in old.items() if k not in new))
-        # Keep every previous cosmetic ID that remains in the source exact;
-        # conflicting new city parcels may be removed, never reused.
-        previous={p["id"]:p for p in prior["props"] if p["id"].startswith("prop-city-")}
-        self.assertTrue(all(new[k]==v for k,v in previous.items() if k in new))
-        self.assertGreaterEqual(sum(k.startswith("prop-city-infill-") and k in new for k in previous),85)
-        self.assertGreaterEqual(sum(k.startswith("prop-city-walk-") and k in new for k in previous),65)
-        infill=[p for p in new.values() if p["id"].startswith("prop-city-infill-")]
-        self.assertGreaterEqual(len(infill),125)
-        def downtown(p):
-            return p["type"]=="building" and 340<p["x"]<1140 and 650<p["y"]<1250
-        before=[p for p in old.values() if downtown(p)]
-        after=[p for p in new.values() if downtown(p)]
-        self.assertGreaterEqual(len(after),len(before)*2)
-        def center(p):return (p["x"],p["y"])
-        def nearest_median(rows):
-            return statistics.median(min(math.dist(center(p),center(q)) for q in rows if p is not q) for p in rows)
-        self.assertLess(nearest_median(after),nearest_median(before)*.85)
-        # Separating-axis clearance against *all* authored structure bounds;
-        # use visual footprints rather than smaller fitted colliders.
-        def corners(p):
-            w,h=p["assetSize"];scale=p.get("scale",1)
-            ang=math.radians(p.get("rotation",0));c,s=math.cos(ang),math.sin(ang)
-            return [(p["x"]+scale*(x*c-y*s),p["y"]+scale*(x*s+y*c))
-                    for x,y in ((-w/2,-h/2),(w/2,-h/2),(w/2,h/2),(-w/2,h/2))]
-        def separated(a,b):
-            for shape in (a,b):
-                for i in (0,1):
-                    x=shape[i+1][0]-shape[i][0];y=shape[i+1][1]-shape[i][1]
-                    length=math.hypot(x,y)
-                    axis=(-y/length,x/length)
-                    pa=[x*axis[0]+y*axis[1] for x,y in a]
-                    pb=[x*axis[0]+y*axis[1] for x,y in b]
-                    if max(min(pa)-max(pb),min(pb)-max(pa))>=1.498:return True
-            return False
-        structures=[p for p in self.doc["props"] if p["type"] in ("building","house","warehouse","garage") and "assetSize" in p]
+        old={p["id"]:p for p in prior["props"]};new={p["id"]:p for p in self.doc["props"]}
+        old_urban={k:p for k,p in old.items() if is_urban_frontage(p)}
+        new_urban={k:p for k,p in new.items() if is_urban_frontage(p)}
+        self.assertEqual(set(old_urban),set(new_urban))
+        self.assertEqual(len(new_urban),343)
+        for k,p in old_urban.items():
+            self.assertEqual({a:b for a,b in p.items() if a not in {"x","y","rotation"}},
+                             {a:b for a,b in new_urban[k].items() if a not in {"x","y","rotation"}})
+        protected=lambda p:not is_urban_frontage(p) and p["type"] not in ("oak","pine","planter","bush","garden","streetlight","sidewalk")
+        self.assertTrue(all(new[k]==p for k,p in old.items() if protected(p)))
+        self.assertEqual([p for p in self.doc["props"] if p["type"]=="parking"],
+                         [p for p in prior["props"] if p["type"]=="parking"])
+        roads=self.archive["roads"]
+        road_segments=[(s["a"],s["b"],roads[s["road"]]["width"]*.575+roads[s["road"]].get("sidewalk_width_m",0))
+                       for s in self.archive["segments"] if not roads[s["road"]].get("elevation")
+                       and roads[s["road"]].get("sidewalk_width_m",0)>0]
         baked={p["authoring_id"]:p for p in self.archive["props"] if "authoring_id" in p}
-        connected=0
-        for building in infill:
-            self.assertTrue(baked[building["id"]]["solid"])
-            self.assertTrue(building["assetPath"].endswith(".png"))
-            for p in structures:
-                if p is building or math.dist(center(p),center(building))>100:continue
-                self.assertTrue(separated(corners(p),corners(building)),(p["id"],building["id"]))
-            walk=new.get("prop-city-walk-"+building["id"])
-            if walk is None:continue # within separated mixed-use courtyard
-            connected+=1
+        structures=[p for p in self.archive["props"] if p.get("solid")]
+        def hull(p):return polygon_rectangle(p["p"],p["size"],math.degrees(p["angle"]))
+        actual=[]
+        for k,p in new_urban.items():
+            b=baked[k];poly=hull(b);pos=b["p"]
+            near=[(s,t,e) for s,t,e in road_segments if min(s[0],t[0])-80<pos[0]<max(s[0],t[0])+80 and min(s[1],t[1])-80<pos[1]<max(s[1],t[1])+80]
+            gap=min(poly_segment(poly,s,t)-e for s,t,e in near);actual.append(gap)
+            self.assertGreaterEqual(gap,.49,k);self.assertLessEqual(gap,2.51,k)
+            for other in structures:
+                if other is b or math.dist(pos,other["p"])>100:continue
+                self.assertTrue(separated(poly,hull(other),1.498),(k,other["authoring_id"]))
+            walk=new[("prop-front-walk-" if p["type"]=="house" else "prop-city-walk-")+k]
             self.assertFalse(baked[walk["id"]]["solid"])
-            s,e=[(walk["x"]+p[0],walk["y"]+p[1]) for p in walk["sidewalkPoints"]]
-            gap,index=min((dist_segment(s,g["a"],g["b"]),g["road"])
-                for g in self.archive["segments"] if not self.archive["roads"][g["road"]].get("elevation")
-                and self.archive["roads"][g["road"]].get("sidewalk_width_m",0)>0)
-            road=self.archive["roads"][index];half=road["width"]*.5
-            for edge in (half,half*1.15):
-                self.assertGreaterEqual(gap+walk["sidewalkWidth"]*.5,edge-.01,walk["id"])
-                self.assertLessEqual(gap-walk["sidewalkWidth"]*.5,edge+road["sidewalk_width_m"]+.01,walk["id"])
-            for p in self.archive["props"]:
-                if not p.get("solid") or p.get("authoring_id")==building["id"]:continue
-                clear=dist_segment(p["p"],s,e)-math.hypot(*p["size"])*.5
-                self.assertGreaterEqual(clear,.8,(walk["id"],p.get("authoring_id")))
-        self.assertEqual(connected,99)
-        old_regions={r["id"]:r for r in baseline["regions"]}
+            s,t=[(walk["x"]+q[0],walk["y"]+q[1]) for q in walk["sidewalkPoints"]]
+            angle=math.radians(p["rotation"]);front=(-math.sin(angle),math.cos(angle))
+            direction=norm(sub(t,pos))
+            self.assertGreater(dot(front,direction),.998,k)
+            self.assertLess(math.dist(s,t),10,k)
+            for other in structures:
+                if other is b or math.dist(pos,other["p"])>100:continue
+                self.assertGreaterEqual(poly_segment(hull(other),s,t),.8,(k,other["authoring_id"]))
+        self.assertLessEqual(statistics.median(actual),1.1)
+        self.assertLessEqual(sorted(actual)[int(.9*len(actual))-1],2.1)
+        homes=[hull(baked[k]) for k,p in new_urban.items() if p["type"]=="house"]
+        private=[p for p in self.archive["props"] if p["kind"]=="lot" and "driveway parking" in p.get("editor_name","")]
+        self.assertEqual(len(private),30)
+        for p in private:
+            gap=min(poly_segment(h,s,t) for h in homes for s,t in edges(hull(p)))
+            self.assertLessEqual(gap,8.0,p["authoring_id"])
+        for key in ("world","roads","races","markers"):self.assertEqual(self.doc[key],prior[key])
+        old_regions={r["id"]:r for r in prior["regions"]}
         for r in self.doc["regions"]:
-            prior=old_regions[r["id"]]
-            if r!=prior:
+            before=old_regions[r["id"]]
+            if r!=before:
                 self.assertTrue(r["id"].startswith("region-central-yard-"))
-                self.assertEqual((prior["biome"],r["biome"]),("grass","city"))
-                self.assertEqual(prior["points"],r["points"])
+                self.assertEqual((before["biome"],r["biome"]),("city","grass"))
+                self.assertEqual(before["points"],r["points"])
 
     def test_connected_shared_parking_private_driveways_and_service_streets(self):
         # Check the actual baked centerline/warped width and exact native
