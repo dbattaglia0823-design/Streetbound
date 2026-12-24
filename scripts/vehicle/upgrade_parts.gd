@@ -5,6 +5,7 @@ extends RefCounted
 const PATH := "res://data/upgrade_parts.json"
 const Progress = preload("res://scripts/vehicle/race_progression.gd")
 const Powertrain = preload("res://scripts/vehicle/powertrain_dynamics.gd")
+const Induction=preload("res://scripts/vehicle/forced_induction.gd")
 const SLOTS := ["engine","turbo","transmission","tires","suspension","nitrous"]
 # Separate purchase-only slots remain separate from the race loot catalog.
 const BLACK_MARKET_SLOTS := ["chassis","bumpers","protection","cargo"]
@@ -156,7 +157,7 @@ const FIELD_LABELS := {
 	"handbrake_rotation_boost":"HANDBRAKE ROTATION",
 	"shift_duration":"SHIFT TIME","auto_shift_duration":"AUTO SHIFT",
 	"final_drive":"FINAL DRIVE",
-	"boost_max_psi":"TURBO BOOST (PSI)","boost_spool_seconds":"SPOOL TIME",
+	"boost_max_psi":"BOOST (PSI)","boost_spool_seconds":"BOOST RESPONSE",
 	"nitrous_torque_fraction":"NITROUS TORQUE","nitrous_capacity_seconds":"NITROUS (SEC)",
 	"nitrous_recharge_seconds":"REFILL (SEC)"
 }
@@ -288,7 +289,16 @@ static func in_slot(slot: String) -> Array[Dictionary]:
 
 
 static func slot_name(slot: String) -> String:
-	return slot.capitalize()
+	return "Induction" if slot=="turbo" else slot.capitalize()
+
+## Legacy turbo templates retain IDs and their old numeric modifiers.
+static func induction_type(part:Dictionary)->String:
+	return "supercharger" if str(part.get("induction_type",""))=="supercharger" else "turbo"
+
+static func compatible_with_vehicle(part:Dictionary,entry:Dictionary)->bool:
+	# Do not invalidate historical electric turbo loadouts. New belt-driven
+	# superchargers require a combustion engine, including combustion hybrids.
+	return not (str(part.get("slot",""))=="turbo" and induction_type(part)=="supercharger" and str(entry.get("reference_powertrain",""))=="electric")
 
 
 static func rarity_color(rarity: String) -> Color:
@@ -304,6 +314,7 @@ static func summary(template: Dictionary) -> String:
 	if template.is_empty():
 		return "STOCK"
 	var pieces: PackedStringArray = []
+	if str(template.get("slot",""))=="turbo" and induction_type(template)=="supercharger":pieces.append("CRANK-DRIVEN BLOWER")
 	var mods: Dictionary = template.get("modifiers",{})
 	for key in mods:
 		var fraction := float(mods[key])
@@ -338,8 +349,23 @@ static func apply_to_config(config: VehicleConfig, parts: Array[Dictionary]) -> 
 	# config. Repeated UI refreshes and equip actions must not stack bonuses.
 	config.tire_tread_style="street"
 	config.tire_braking_bonus=0.0
+	var induction_applied:=false
 	for part in parts:
-		if str(part.get("slot",""))=="tires":
+		var slot:=str(part.get("slot",""))
+		if slot=="turbo":
+			if induction_applied:continue # defense in depth beyond one-slot save/RPC
+			var mode:=induction_type(part)
+			if mode=="supercharger" and config.audio_induction=="electric":continue
+			induction_applied=true
+			var stock_mode:=Induction.kind(config)
+			if stock_mode!=mode:
+				# Replacing a different forced-induction device cannot add
+				# its pressure to a second compressor's target. Preserve
+				# old template power/torque modifiers, not compound boost.
+				config.boost_max_psi=0.0
+				config.boost_spool_seconds=.16 if mode=="supercharger" else .65
+			config.boost_type=mode
+		if slot=="tires":
 			config.tire_braking_bonus=tire_braking_bonus(part)
 			match str(part.get("specialty","")).to_lower():
 				"drag":config.tire_tread_style="drag"
@@ -406,16 +432,16 @@ static func apply_to_config(config: VehicleConfig, parts: Array[Dictionary]) -> 
 				config.set(key,roundi(value))
 			else:
 				config.set(key,value)
-		if str(part.get("slot","")) == "turbo" and config.boost_max_psi > 0.05:
-			# A turbo kit on an N/A car gets true spool and induction audio.
-			# Stock turbo and supercharged cars retain their authored profile.
-			var extra_psi := maxf(0.0,float(mods.get("boost_max_psi",0.0)))
-			config.audio_turbo_presence = clampf(
-				config.audio_turbo_presence+extra_psi/20.0,0.0,1.5)
-			config.audio_flutter = clampf(
-				config.audio_flutter+extra_psi/40.0,0.0,1.0)
-			if config.audio_induction == "naturally_aspirated":
-				config.audio_induction = "turbo"
+		if slot=="turbo" and config.boost_max_psi>.05:
+			var extra_psi:=maxf(0.0,float(mods.get("boost_max_psi",0.0)))
+			config.audio_turbo_presence=clampf(config.audio_turbo_presence+extra_psi/20.0,0.0,1.5)
+			if config.boost_type=="supercharger":
+				config.audio_induction="supercharger"
+				config.audio_flutter=0.0
+			else:
+				config.audio_flutter=clampf(config.audio_flutter+extra_psi/40.0,0.0,1.0)
+				# Legacy electric tuning does not create combustion audio.
+				if config.audio_induction!="electric":config.audio_induction="turbo"
 
 
 ## A dyno preview samples the same crank torque function used by driving.
@@ -533,6 +559,12 @@ static func valid_lobby(items:Array)->bool:
 		if (item[2]==0 and item[3]!=0) or (is_black_market(template) and item[2]!=0):return false
 		slots[template.slot]=true
 		names[uid]=true
+	return true
+
+static func valid_lobby_for_vehicle(items:Array,entry:Dictionary)->bool:
+	if entry.is_empty() or not valid_lobby(items):return false
+	for row in items:
+		if not compatible_with_vehicle(get_part(str(row[1])),entry):return false
 	return true
 
 static func spec_parts(items:Array)->Array[Dictionary]:

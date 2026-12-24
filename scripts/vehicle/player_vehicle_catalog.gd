@@ -282,6 +282,14 @@ static func make_configuration(entry: Dictionary) -> VehicleConfig:
 	config.audio_family = str(entry.get("audio_family","v8_cross"))
 	config.audio_aggression = clampf(float(entry.get("audio_aggression",0.7)),0.0,1.4)
 	config.audio_induction = str(entry.get("audio_induction","naturally_aspirated"))
+	# Modeled stock blowers have immediate crank-driven response. Two
+	# source trims previously omitted a pressure calibration; 8 psi is a
+	# gameplay setpoint, not an OEM measurement or extra rated horsepower.
+	if config.audio_induction=="supercharger":
+		config.boost_type="supercharger"
+		if config.boost_max_psi<=.05:config.boost_max_psi=8.0
+		config.boost_spool_seconds=.16
+	elif config.boost_max_psi>.05:config.boost_type="turbo"
 	config.audio_flutter = clampf(float(entry.get("audio_flutter",0.0)),0.0,1.0)
 	config.audio_exhaust_roughness = clampf(
 		float(entry.get("audio_exhaust_roughness",0.4)),0.0,1.0)

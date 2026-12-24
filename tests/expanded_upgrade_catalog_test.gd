@@ -38,7 +38,7 @@ func _run() -> void:
 	check("comparison_unchanged_neutral",Parts.comparison_direction("engine_power_kw",100,100)==0)
 	check("comparison_gearing_tradeoff_neutral",Parts.comparison_direction("final_drive",3,4)==0)
 	var all_parts: Dictionary = Parts.all()
-	check("catalog_has_150_unique_templates",all_parts.size()==150)
+	check("catalog_has_155_unique_templates",all_parts.size()==155)
 	check("only_six_live_upgrade_slots",Parts.SLOTS == ["engine","turbo","transmission","tires","suspension","nitrous"])
 	var complete := true
 	for slot in Parts.SLOTS:
@@ -50,7 +50,7 @@ func _run() -> void:
 					continue
 				count += 1
 				specialties[str(part.specialty)] = true
-			var expected:=7 if slot in ["tires","suspension"] else 4
+			var expected:=7 if slot in ["tires","suspension"] else 5 if slot=="turbo" else 4
 			complete = complete and count==expected and specialties.size()==expected
 	check("all_specializations_in_each_of_five_rarities",complete)
 	var legacy := 0
@@ -75,7 +75,7 @@ func _run() -> void:
 		for field in mods:
 			modifiers_valid = modifiers_valid and Parts.FIELD_LABELS.has(str(field)) and \
 				(typeof(mods[field]) == TYPE_FLOAT or typeof(mods[field]) == TYPE_INT)
-	check("all_150_specialist_templates_can_drop",legacy==150 and future==0,
+	check("all_155_specialist_templates_can_drop",legacy==155 and future==0,
 		[legacy,future])
 	check("new_modifier_fields_all_supported_by_physics",modifiers_valid)
 	check("all_parts_tagged_for_active_reward_pools",event_metadata_valid)

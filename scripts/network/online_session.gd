@@ -12,7 +12,7 @@ signal peer_id_rebound(previous_id: int, current_id: int)
 
 const DEFAULT_PORT := 28163
 const MAX_PLAYERS := 4
-const PROTOCOL_VERSION := 24  # Canonical host-authorized garage travel; no manual reset RPC.
+const PROTOCOL_VERSION := 25  # Matching induction template catalog and canonical build validation.
 const Spec=preload("res://scripts/vehicle/upgrade_parts.gd")
 const RECONNECT_GRACE_MS := 35000
 const CLIENT_RECONNECT_WINDOW_MS := 30000
@@ -518,7 +518,7 @@ func _request_car(car_id:String,spec:Array,color:int) -> void:
 func _accept_build(id:int,car_id:String,spec:Array,color:int) -> void:
 	if not hosting or not players.has(id) or disconnected_since.has(id):return
 	if car_id.length()>100 or color<0 or color>7 or not Spec.valid_lobby(spec):return
-	if Catalog.find_by_id(car_id).is_empty():return
+	if not Spec.valid_lobby_for_vehicle(spec,Catalog.find_by_id(car_id)):return
 	var row:Dictionary=players[id]
 	# Admission is the first choice. Later changes must be made while parked.
 	if not str(row.get("car_id","")).is_empty():

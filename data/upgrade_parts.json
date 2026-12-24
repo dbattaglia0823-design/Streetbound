@@ -1,6 +1,6 @@
 {
   "version": 4,
-  "notes": "150 specialist templates for compatible race rewards. Names are independent of rarity. New inventory copies roll each existing modifier within a provisional range; legacy copies retain fixed stats.",
+  "notes": "155 specialist templates for compatible race rewards. Names are independent of rarity. New inventory copies roll each existing modifier within a provisional range; legacy copies retain fixed stats.",
   "slots": [
     "engine",
     "turbo",
@@ -2816,6 +2816,116 @@
       ],
       "role": "Soft long-travel suspension helps maintain contact on deep sand.",
       "race_drop_enabled": true
+    },
+    {
+      "id": "supercharger-roots-common",
+      "slot": "turbo",
+      "rarity": "Common",
+      "specialty": "Blower",
+      "name": "Roots Supercharger",
+      "induction_type": "supercharger",
+      "modifiers": {
+        "boost_max_psi": 2.8,
+        "boost_spool_seconds": -0.06,
+        "engine_power_kw": 0.018,
+        "engine_torque_nm": 0.046,
+        "mass_kg": 0.012
+      },
+      "race_drop_enabled": true,
+      "reward_sources": [
+        "drag",
+        "street",
+        "technical"
+      ],
+      "role": "Immediate low-RPM charge and strong net midrange torque; heavier, less peak output than a high-boost turbo."
+    },
+    {
+      "id": "supercharger-roots-uncommon",
+      "slot": "turbo",
+      "rarity": "Uncommon",
+      "specialty": "Blower",
+      "name": "Roots Supercharger",
+      "induction_type": "supercharger",
+      "modifiers": {
+        "boost_max_psi": 3.6,
+        "boost_spool_seconds": -0.1,
+        "engine_power_kw": 0.034,
+        "engine_torque_nm": 0.086,
+        "mass_kg": 0.013
+      },
+      "race_drop_enabled": true,
+      "reward_sources": [
+        "drag",
+        "street",
+        "technical"
+      ],
+      "role": "Immediate low-RPM charge and strong net midrange torque; heavier, less peak output than a high-boost turbo."
+    },
+    {
+      "id": "supercharger-roots-rare",
+      "slot": "turbo",
+      "rarity": "Rare",
+      "specialty": "Blower",
+      "name": "Roots Supercharger",
+      "induction_type": "supercharger",
+      "modifiers": {
+        "boost_max_psi": 4.5,
+        "boost_spool_seconds": -0.16,
+        "engine_power_kw": 0.055,
+        "engine_torque_nm": 0.144,
+        "mass_kg": 0.014
+      },
+      "race_drop_enabled": true,
+      "reward_sources": [
+        "drag",
+        "street",
+        "technical"
+      ],
+      "role": "Immediate low-RPM charge and strong net midrange torque; heavier, less peak output than a high-boost turbo."
+    },
+    {
+      "id": "supercharger-roots-epic",
+      "slot": "turbo",
+      "rarity": "Epic",
+      "specialty": "Blower",
+      "name": "Roots Supercharger",
+      "induction_type": "supercharger",
+      "modifiers": {
+        "boost_max_psi": 5.8,
+        "boost_spool_seconds": -0.22,
+        "engine_power_kw": 0.088,
+        "engine_torque_nm": 0.23,
+        "mass_kg": 0.016
+      },
+      "race_drop_enabled": true,
+      "reward_sources": [
+        "drag",
+        "street",
+        "technical"
+      ],
+      "role": "Immediate low-RPM charge and strong net midrange torque; heavier, less peak output than a high-boost turbo."
+    },
+    {
+      "id": "supercharger-roots-legendary",
+      "slot": "turbo",
+      "rarity": "Legendary",
+      "specialty": "Blower",
+      "name": "Roots Supercharger",
+      "induction_type": "supercharger",
+      "modifiers": {
+        "boost_max_psi": 7.2,
+        "boost_spool_seconds": -0.28,
+        "engine_power_kw": 0.132,
+        "engine_torque_nm": 0.345,
+        "mass_kg": 0.018
+      },
+      "race_drop_enabled": true,
+      "reward_sources": [
+        "drag",
+        "street",
+        "technical"
+      ],
+      "role": "Immediate low-RPM charge and strong net midrange torque; heavier, less peak output than a high-boost turbo."
     }
   ]
 }

@@ -204,11 +204,12 @@ func _fit_build(car:VehicleController2D,record:Dictionary) -> void:
 	Paint.coat(car,int(record.get("paint",0)))
 	if str(car.get_meta("workshop_build",""))==build:return
 	var entry:=Catalog.find_by_id(model)
-	if entry.is_empty():return
+	if not Spec.valid_lobby_for_vehicle(spec,entry):return
 	var tuned:=Catalog.make_configuration(entry)
 	Spec.apply_to_config(tuned,Spec.spec_parts(spec))
 	var capacity:=car.config.nitrous_capacity_seconds
-	for field in Spec.FIELD_LABELS.keys()+["tire_tread_style","tire_braking_bonus","audio_turbo_presence","audio_induction","audio_flutter"]:
+	if car.config.boost_type!=tuned.boost_type:car.boost_psi=0.0
+	for field in Spec.FIELD_LABELS.keys()+["tire_tread_style","tire_braking_bonus","audio_turbo_presence","audio_induction","audio_flutter","boost_type"]:
 		car.config.set(field,tuned.get(field))
 	car.on_upgrade_config_changed(capacity)
 	var wheels:=car.get_node_or_null("Art/Wheels")

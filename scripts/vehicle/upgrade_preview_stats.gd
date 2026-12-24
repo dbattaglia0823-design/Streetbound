@@ -3,6 +3,7 @@ extends RefCounted
 ## elsewhere. Compare real resulting configs, not template-only modifiers
 ## (replacement, caps and rounded 1–10 ratings can all change the result).
 const Parts=preload("res://scripts/vehicle/upgrade_parts.gd")
+const Induction=preload("res://scripts/vehicle/forced_induction.gd")
 const Ratings=preload("res://scripts/vehicle/vehicle_performance_stats.gd")
 const SHORT_RAW={
 	"engine_power_kw":"POWER (HP)","engine_torque_nm":"TORQUE (Nm)","mass_kg":"MASS (kg)",
@@ -10,7 +11,7 @@ const SHORT_RAW={
 	"max_health_points":"HEALTH","impact_damage_factor":"IMPACT DAMAGE",
 	"critical_power_loss_factor":"CRITICAL POWER LOSS","mission_cargo_mass_factor":"CARGO WEIGHT",
 	"cargo_capacity_kg":"CARGO (kg)","tire_grip":"TIRE GRIP (μ)",
-	"boost_max_psi":"BOOST (psi)","boost_spool_seconds":"SPOOL (s)","shift_duration":"SHIFT (s)",
+	"boost_max_psi":"BOOST (psi)","boost_spool_seconds":"RESPONSE (s)","shift_duration":"SHIFT (s)",
 	"auto_shift_duration":"AUTO SHIFT (s)","nitrous_torque_fraction":"NITROUS TORQUE",
 	"nitrous_capacity_seconds":"NITROUS (s)","nitrous_recharge_seconds":"REFILL (s)",
 	"max_steer_degrees":"STEERING (°)","handbrake_rotation_boost":"BRAKE ROTATION",
@@ -51,6 +52,17 @@ static func changed_rows(current:VehicleConfig,candidate:VehicleConfig)->Array[D
 		if not is_equal_approx(a,b):
 			rows.append({"key":key,"label":("LIGHTNESS" if key=="weight" else Ratings.SHORT[key])+" / 10","before":"%.1f"%a,"after":"%.1f"%b,
 				"direction":1 if b>a else -1,"rating":true})
+	var old_mode:=Induction.kind(current)
+	var new_mode:=Induction.kind(candidate)
+	if old_mode!=new_mode:
+		rows.append({"key":"boost_type","label":"INDUCTION","before":old_mode.capitalize(),"after":new_mode.capitalize(),"direction":0,"rating":false})
+	var old_low:=Induction.target_psi(current,2000.0,1.0)
+	var new_low:=Induction.target_psi(candidate,2000.0,1.0)
+	if absf(old_low-new_low)>.01:
+		var row:=_raw_row("boost_max_psi",old_low,new_low)
+		row.key="boost_2000rpm"
+		row.label="BOOST @ 2K rpm"
+		rows.append(row)
 	var fields:=Parts.FIELD_LABELS.keys()
 	fields.append("tire_braking_bonus") # separately derived from tire compound
 	for key in fields:

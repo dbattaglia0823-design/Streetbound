@@ -1,4 +1,4 @@
-# Streetbound upgrade architecture — 150 specialized parts
+# Streetbound upgrade architecture — 155 specialized parts
 
 ## Live equipment system
 
@@ -7,7 +7,7 @@ Tires, Suspension and Nitrous. The only equipment menu is the pause-accessible
 Quick Upgrades overlay (`scripts/ui/quick_upgrades_overlay.gd`).
 
 The canonical catalog (`data/upgrade_parts.json`, schema version 4) has
-**150 templates** with bounded per-item rolls. Each rarity includes seven tire and suspension options apiece and four for every other slot. Rarities are
+**155 templates** with bounded per-item rolls. Each rarity includes seven tire and suspension options apiece and five induction choices and four for every other slot. Rarities are
 Common, Uncommon, Rare, Epic and Legendary. The car-level gates remain
 10 / 20 / 30 / 40 / 50. Existing part IDs are preserved; equipped old parts
 use the rebalanced stats the next time their car configuration is rebuilt.
@@ -50,7 +50,7 @@ time-trial balance should be measured using multiple vehicle classes.
 
 ## Reward source tags and future rotating races
 
-All 150 regular templates can drop in the general pool. Authored circuits and sprints use matching reward tags. Getaway contracts draw street parts. A source tag does not guarantee a dedicated race mode. See [Workshop](WORKSHOP.md) for rates, acquisition metadata, sale safeguards and the spec lobby.
+All 155 regular templates can drop in the general pool. Authored circuits and sprints use matching reward tags. Getaway contracts draw street parts. A source tag does not guarantee a dedicated race mode. See [Workshop](WORKSHOP.md) for rates, acquisition metadata, sale safeguards and the spec lobby.
 
 **Later race-rotation feature (not yet active):**
 1. Give authored races a stable event family, unique race ID, and rotation
@@ -81,7 +81,7 @@ by the existing Godot test scripts and GitHub workflows.
 
 ## Black market (robbery phase 5)
 
-The normal six race slots and 150 loot templates are unchanged. Four purchase-only slots (chassis, bumpers, protection, cargo) have basic (60 rep) and advanced (250 rep) parts. Purchases use canonical cash prices and unique saved inventory UIDs; installation uses reputation instead of vehicle XP and normal single-item-per-car ownership rules. Black-market UI buttons are in the existing upgrade overlay and purchases/swaps require a stationary vehicle in free roam without heat, an active race or a contract. Chassis increases max HP with a mass penalty; bumpers reduce incoming impact damage with a mass penalty; engine shielding reduces critical-health running power loss but cannot drive at zero HP; cargo storage reduces simulated cargo mass and increases cargo capacity. Normalized damage percentage is preserved when chassis changes. No tire durability, cargo damage or impact-source attribution system is introduced, so reinforced tires, cargo armor and outgoing damage bonuses are deferred. All figures are gameplay tuning, not real specifications. Tests cover purchases, rep gates, slot separation, health/mass modifiers and insufficient funds. Godot CI and live UI/handling verification pending.
+The normal six race slots remain, with 155 regular loot templates. Four purchase-only slots (chassis, bumpers, protection, cargo) have basic (60 rep) and advanced (250 rep) parts. Purchases use canonical cash prices and unique saved inventory UIDs; installation uses reputation instead of vehicle XP and normal single-item-per-car ownership rules. Black-market UI buttons are in the existing upgrade overlay and purchases/swaps require a stationary vehicle in free roam without heat, an active race or a contract. Chassis increases max HP with a mass penalty; bumpers reduce incoming impact damage with a mass penalty; engine shielding reduces critical-health running power loss but cannot drive at zero HP; cargo storage reduces simulated cargo mass and increases cargo capacity. Normalized damage percentage is preserved when chassis changes. No tire durability, cargo damage or impact-source attribution system is introduced, so reinforced tires, cargo armor and outgoing damage bonuses are deferred. All figures are gameplay tuning, not real specifications. Tests cover purchases, rep gates, slot separation, health/mass modifiers and insufficient funds. Godot CI and live UI/handling verification pending.
 
 ## Developer Mode (offline sandbox)
 Enable **Settings → General → Developer Mode** and start a new offline drive (return to the title menu first if already driving). The ordinary career is loaded as a baseline, then an in-memory sandbox grants at least $100,000,000, all catalog vehicles, driver level 100, car level 50 for every vehicle, maximum underground reputation and two extra copies of every regular and black-market upgrade. The existing garage, part installation and safety rules still apply. The sandbox never writes the career ownership file or legacy car selection; all sandbox progress resets on the next launch. Disable the setting and start a new drive to resume the unchanged career. Online sessions ignore the preference. Existing non-progression settings continue to save normally. CI exercises catalog completeness, eligibility, idempotence, save isolation and the settings toggle; interactive runtime verification remains pending.
@@ -105,3 +105,7 @@ The native Map Editor's Events > Garages list names and focuses authored garage 
 ### Garage tiers and preferred spawn
 
 Authored garages have five tiers (Starter, Street, Performance, Underground, Headquarters), giving 0/5/10/15/20% crew hiring discounts at accessible properties. Existing services, crew capacity, vehicle storage and upgrade rules remain intact; no new gates on previously available features. Players can choose an accessible authored garage as their preferred launch location in the workshop. Preferences persist by world ID. Offline normal career launches try the preferred garage, or the explicit starter if no preference is accessible; conservative nearby ground-road placement checks reject unsafe candidates and fall back to the compiled original spawn. Online lobby spawning stays host-authoritative and unchanged; preferences may be saved online but only affect solo launch. Test Drive cursor and editor launch are unaffected. Tier and preference tests added; runtime validation pending.
+
+## Forced induction
+
+The existing persisted turbo slot is now displayed as Induction. All historical turbo template IDs and roll semantics remain. Five new Roots Supercharger templates (one at each rarity) share that exact slot and cannot stack with a turbo. They gain low-RPM response from an engine-driven positive displacement blower, with heavier installation and lower net peak output than a comparable high-boost turbo; configured crank figures already include the mechanical drive cost. Swapping from a different induction type replaces its pressure target rather than adding two compressors. Stock boosted superchargers now use the blower response and two originally zero-psi blower profiles (Camaro ZL1 and CT5-V Blackwing) use a modeled 8 psi target without changing rated crank output. Historical turbo loadouts on EVs are retained, but new superchargers cannot be installed on a battery-electric car either locally or via host validation. Dyno shows net full-charge rated output; affected-only preview also shows induction mode, response, and equilibrium pressure at 2,000 rpm to distinguish transient behavior. Multiplayer rebuilds from canonical part IDs and roll seeds, rejects multiple induction parts or incompatible new blower specs, and copies the actual boost type.

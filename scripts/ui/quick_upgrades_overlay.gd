@@ -13,7 +13,7 @@ const RacingStyle = preload("res://scripts/ui/racing_menu_style.gd")
 const DESIGN := Vector2(1180.0, 660.0)
 const QUICK_SLOTS := ["engine","turbo","transmission","tires","suspension","nitrous"]
 const SLOT_NAMES := {
-	"engine":"ENGINE", "turbo":"TURBO", "transmission":"TRANSMISSION",
+	"engine":"ENGINE", "turbo":"INDUCTION", "transmission":"TRANSMISSION",
 	"tires":"TIRES", "suspension":"SUSPENSION", "nitrous":"NITROUS"
 }
 const SLOT_ICONS := {
@@ -229,6 +229,7 @@ func _part_icon(slot: String) -> Texture2D:
 	var shapes: Dictionary = {
 		"engine": '<path d="M9 38l17-16 38 2 15 14-7 30-42 10L9 63z" fill="url(#dark)"/><path d="M23 22l13-10 35 8 6 14-40 6z" fill="url(#steel)"/><path d="M13 34l24 6-5 31-19-8z" fill="url(#metal)"/><path d="M38 41l37-8-6 28-35 10z" fill="url(#steel)"/><path d="M28 24l11-8 25 7-9 9z" fill="#29343c"/><path d="M41 18l-6 9m14-7l-6 9m14-7l-6 9" stroke="#a6bdc7" stroke-width="3"/><path d="M42 46l27-6m-29 13l27-6m-29 13l27-6" stroke="#465864" stroke-width="3"/><circle cx="23" cy="56" r="9" fill="url(#steel)"/><circle cx="23" cy="56" r="4" fill="#28333d"/><path d="M12 40l-5 2v14l6 2M71 27l8 1 4 10" fill="none" stroke="#bccbd1" stroke-width="4"/>',
 		"turbo": '<path d="M46 12q24 0 30 18l-2 15-14-4q2 22-18 31Q12 79 7 50 3 23 28 15z" fill="url(#steel)"/><path d="M60 16h19v20H62z" fill="url(#metal)"/><ellipse cx="80" cy="26" rx="5" ry="10" fill="#2a3842"/><circle cx="36" cy="44" r="25" fill="url(#dark)"/><circle cx="36" cy="44" r="20" fill="url(#steel)"/><g fill="#405360"><path d="M36 26q9 9 2 17l-2 1-4-15z" transform="rotate(0 36 44)"/><path d="M36 26q9 9 2 17l-2 1-4-15z" transform="rotate(40 36 44)"/><path d="M36 26q9 9 2 17l-2 1-4-15z" transform="rotate(80 36 44)"/><path d="M36 26q9 9 2 17l-2 1-4-15z" transform="rotate(120 36 44)"/><path d="M36 26q9 9 2 17l-2 1-4-15z" transform="rotate(160 36 44)"/><path d="M36 26q9 9 2 17l-2 1-4-15z" transform="rotate(200 36 44)"/><path d="M36 26q9 9 2 17l-2 1-4-15z" transform="rotate(240 36 44)"/><path d="M36 26q9 9 2 17l-2 1-4-15z" transform="rotate(280 36 44)"/><path d="M36 26q9 9 2 17l-2 1-4-15z" transform="rotate(320 36 44)"/></g><circle cx="36" cy="44" r="5" fill="url(#metal)"/><path d="M16 62q11 10 24 6" stroke="#e5edf2" fill="none" stroke-width="2"/>',
+		"supercharger": '<path d="M8 31l15-13 44 4 13 14-3 25-17 13-41-9L8 54z" fill="url(#steel)"/><rect x="20" y="25" width="43" height="32" rx="5" fill="url(#metal)"/><path d="M23 30h35v23H23z" fill="#26343e"/><g fill="url(#steel)"><path d="M26 32q11-6 14 3t-4 16q-9 3-10-7z"/><path d="M43 32q11-6 14 3t-4 16q-9 3-10-7z"/></g><path d="M23 57h40M18 63h40" stroke="#d2dde3" stroke-width="3"/><path d="M63 32h10v21H63" fill="#506775"/><circle cx="73" cy="43" r="13" fill="url(#dark)"/><circle cx="73" cy="43" r="9" fill="url(#steel)"/><circle cx="73" cy="43" r="3" fill="#26343e"/><path d="M12 35h8v12h-8z" fill="url(#metal)"/>',
 		"transmission": '<path d="M8 27l18-10 22 8 12 12 19 5v9l-19 8-13 12-22 1L8 62z" fill="url(#metal)"/><ellipse cx="17" cy="44" rx="12" ry="22" fill="url(#steel)"/><ellipse cx="16" cy="44" rx="8" ry="15" fill="#25343f"/><path d="M29 22l-4 45m15-42l-4 41m14-33l-4 27m13-21l-3 17" fill="none" stroke="#d6e0e6" stroke-width="4"/><path d="M27 34l20 5 8 9-10 10-19 3" fill="none" stroke="#485865" stroke-width="3"/><rect x="76" y="43" width="8" height="7" rx="1" fill="url(#steel)"/>',
 		"tires": '<ellipse cx="49" cy="44" rx="30" ry="34" fill="url(#dark)"/><path d="M48 10L35 12Q6 18 7 46q0 27 28 31l14 1z" fill="url(#dark)"/><ellipse cx="49" cy="44" rx="25" ry="29" fill="#151e26"/><ellipse cx="49" cy="44" rx="19" ry="22" fill="url(#steel)"/><ellipse cx="49" cy="44" rx="15" ry="18" fill="#26343e"/><g stroke="#b6c6ce" stroke-width="4"><path d="M49 44l-2-18m2 18 5-17" transform="rotate(0 49 44)"/><path d="M49 44l-2-18m2 18 5-17" transform="rotate(72 49 44)"/><path d="M49 44l-2-18m2 18 5-17" transform="rotate(144 49 44)"/><path d="M49 44l-2-18m2 18 5-17" transform="rotate(216 49 44)"/><path d="M49 44l-2-18m2 18 5-17" transform="rotate(288 49 44)"/></g><ellipse cx="49" cy="44" rx="5" ry="6" fill="url(#metal)"/><path d="M18 23l9 4M12 35l11 3M12 48l10 3M16 61l9 2M24 70l7 1" stroke="#70818a" stroke-width="3"/>',
 		"suspension": '<g transform="rotate(23 44 44)"><path d="M36 8h16v12H36zm-3 62h22v10H33z" fill="url(#steel)"/><path d="M44 15v59" stroke="#cbd6da" stroke-width="10"/><rect x="35" y="40" width="18" height="34" rx="3" fill="url(#metal)"/><path d="M28 22q16-8 32 0L28 31q16 5 32 0L28 41q16 5 32 0L28 51q16 5 32 0L28 61q16 5 32 0" fill="none" stroke="#751c26" stroke-width="8"/><path d="M28 22q16-8 32 0L28 31q16 5 32 0L28 41q16 5 32 0L28 51q16 5 32 0L28 61q16 5 32 0" fill="none" stroke="url(#gold)" stroke-width="5" stroke-linecap="round"/></g>',
@@ -246,6 +247,9 @@ func _part_icon(slot: String) -> Texture2D:
 	_icon_cache[slot] = texture
 	return texture
 
+
+func _part_art_slot(template:Dictionary)->String:
+	return "supercharger" if str(template.get("slot",""))=="turbo" and Parts.induction_type(template)=="supercharger" else str(template.get("slot",selected_slot))
 
 func _tile_icon(parent: Control, slot: String, at: Vector2, extent: float) -> void:
 	var art := TextureRect.new()
@@ -341,7 +345,7 @@ func _part_tile(button: Button, template: Dictionary, state: String, _detail: St
 		elif template.has("acquired") and int(str(template.item_uid).trim_prefix("up-"))>=economy.next_part_uid-10:rarity_text+="  NEW"
 	var rarity_label := _tile_label(button,rarity_text,12,tint,Rect2(7,29,196,18))
 	rarity_label.name="PartRarity"
-	_tile_icon(button,str(template.get("slot",selected_slot)),Vector2(5,49),76)
+	_tile_icon(button,_part_art_slot(template),Vector2(5,49),76)
 	if template.has("finish"):
 		var finishes := [Color.WHITE,Color("#ffe4c4"),Color("#c8eaff"),Color("#edd2ff")]
 		var icon := button.get_node("PartIcon") as TextureRect
@@ -684,6 +688,13 @@ func _present_changed_stats(rows:Array[Dictionary],has_part:bool)->void:
 		caption.name="ChangedCaption_"+str(row.key)
 		var color:=Color("#43c98c") if row.direction>0 else Color("#ff626b") if row.direction<0 else INK
 		var field:=_label(comparison_changes,"%s → %s"%[row.before,row.after],15 if height>=40 else 13 if height>=31 else 11,color,Vector2(x+2,y+height*.42),Vector2(width-7,height*.58))
+		if row.key=="boost_type":
+			# Long categorical values must remain legible in the compact two-column grid.
+			var size:=field.get_theme_font_size("font_size")
+			var font:=field.get_theme_font("font")
+			while size>10 and font.get_string_size(field.text,HORIZONTAL_ALIGNMENT_LEFT,-1,size).x>width-7:
+				size-=1
+			field.add_theme_font_size_override("font_size",size)
 		field.name="ChangedValue_"+str(row.key)
 		field.tooltip_text="%s: %s → %s"%[row.label,row.before,row.after]
 		comparison_change_labels[row.key]=field
@@ -707,7 +718,8 @@ func _show_comparison(template: Dictionary) -> void:
 	var car_id := str(economy.active_id)
 	var current := Catalog.make_configuration(Catalog.find_by_id(car_id))
 	economy.apply_car_upgrades(current,car_id)
-	var candidate := _candidate_config(template)
+	var compatible:=Parts.compatible_with_vehicle(template,Catalog.find_by_id(car_id))
+	var candidate := _candidate_config(template) if compatible else current
 	comparison_template_id=str(template.get("id",""))
 	comparison_item_uid=str(template.get("item_uid",""))
 	favorite_button.disabled=comparison_item_uid.is_empty()
@@ -722,7 +734,7 @@ func _show_comparison(template: Dictionary) -> void:
 	comparison_rarity.text=rarity.to_upper()+"  ·  "+str(template.get("item_uid","CATALOG")) if not template.is_empty() else ""
 	comparison_rarity.add_theme_color_override("font_color",tint)
 	comparison_panel.add_theme_stylebox_override("panel",_panel_style(UPGRADE_PANEL,tint,1,7))
-	comparison_art.texture=_part_icon(str(template.get("slot",selected_slot))) if not template.is_empty() else null
+	comparison_art.texture=_part_icon(_part_art_slot(template)) if not template.is_empty() else null
 	comparison_role.text=str(template.get("role","Choose an owned part to compare it against your current vehicle."))
 	var online: bool=is_instance_valid(online_session) and bool(online_session.active)
 	inventory_equip.disabled=(online and not vehicle.garage_ghost) or comparison_item_uid.is_empty() or economy.can_install_part(car_id,comparison_item_uid)!="ready" or economy.equipped_uid(car_id,selected_slot)==comparison_item_uid or (selected_slot in Parts.BLACK_MARKET_SLOTS and not _market_service_allowed())
@@ -742,6 +754,8 @@ func _show_comparison(template: Dictionary) -> void:
 		comparison_role.text="%s  •  %s\n%s   /   %s"%[str(template.get("source","legacy")).capitalize(),date,Ownership.dollars(Parts.value(template)) if not Parts.is_black_market(template) else "No sale","LV %d"%int(template.get("earned_level",1))]
 		if a.score!=b.score or a["class"]!=b["class"]:comparison_role.text+="\nRoad   %s %d → %s %d"%[a["class"],a.score,b["class"],b.score]
 		comparison_role.tooltip_text=comparison_title.tooltip_text
+	if not compatible:
+		comparison_role.text="INCOMPATIBLE: engine-driven superchargers require a combustion engine."
 	var affected:Array[Dictionary]=[]
 	if not template.is_empty():affected=UpgradePreview.changed_rows(current,candidate)
 	_present_changed_stats(affected,not template.is_empty())
@@ -1257,6 +1271,9 @@ func _change_equipment(uid: String,remove: bool,build:String="") -> void:
 	# Audio induction is a string, not a numeric modifier. Switch to turbo
 	# sound on a newly boosted N/A car and back to its authored stock voice
 	# when removing the turbo. Other engine-specific profiles remain intact.
+	if before.boost_type!=after.boost_type:
+		vehicle.boost_psi=0.0
+		vehicle.config.boost_type=after.boost_type
 	if before.audio_induction != after.audio_induction and \
 			vehicle.config.audio_induction == before.audio_induction:
 		vehicle.config.audio_induction = after.audio_induction
@@ -1330,7 +1347,7 @@ func _turn_page(delta:int)->void:
 	locker_items.clear()
 	for raw in box.read_page(page_key):
 		var part:=Parts.resolve_item(raw)
-		var index:=locker_items.add_item("%s    %s    Lv %d    %s"%[part.name,part.rarity,raw.get("earned_level",1),raw.uid],_part_icon(part.slot))
+		var index:=locker_items.add_item("%s    %s    Lv %d    %s"%[part.name,part.rarity,raw.get("earned_level",1),raw.uid],_part_icon(_part_art_slot(part)))
 		locker_items.set_item_custom_fg_color(index,Parts.rarity_color(part.rarity))
 		locker_items.set_item_metadata(index,part)
 	locker_info.text="%d pending    /    %d spaces including reserve    /    Page %d of %d"%[box.count,2756-economy.upgrade_inventory.size()-economy.reserve.size(),inbox_page+1,maxi(1,box.pages.size())]

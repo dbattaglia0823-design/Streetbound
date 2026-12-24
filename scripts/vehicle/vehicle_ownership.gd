@@ -667,6 +667,8 @@ func can_install_part(car_id: String, uid: String) -> String:
 	var template := Parts.get_part(str(item.template))
 	if template.is_empty():
 		return "unknown_part"
+	if not Parts.compatible_with_vehicle(template,Catalog.find_by_id(car_id)):
+		return "incompatible"
 	if not _part_access(car_id,template):
 		return "rep_locked" if Parts.is_black_market(template) else "level_locked"
 	var in_car := equipped_by(uid)

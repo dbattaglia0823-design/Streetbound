@@ -47,6 +47,7 @@ func _run()->void:
 	# Create disposable owned-car examples in the isolated in-memory profile.
 	for id in ["ford-fiesta","audi-rs3","mazda-rx-8","bugatti-chiron","ford-f150"]:
 		economy.owned[id]=true
+	economy.upgrade_inventory.append(Parts.make_item("supercharger-roots-common","up-qa-blower"))
 	economy.upgrade_inventory.append(Parts.make_item("engine-street-common","up-qa-compare"))
 	economy.upgrade_inventory.append(Parts.make_item("engine-high-rpm-legendary","up-qa-preview"))
 	economy.upgrade_inventory.append(Parts.make_item("tires-grip-common","up-qa-tires-current"))
@@ -183,6 +184,20 @@ func _run()->void:
 	for label in game.quick_upgrades.comparison_change_labels.values():fits=fits and label.is_visible_in_tree() and label.get_rect().end.y<=game.quick_upgrades.comparison_changes.size.y+1.0
 	check("actual_suspension_multiple_effects_visible_without_scroll",fits and game.quick_upgrades.comparison_change_rows.size()>=6,game.quick_upgrades.comparison_change_rows.size())
 	await capture("11_upgrade_suspension_tradeoffs")
+	game.quick_upgrades.inventory_categories["turbo"].pressed.emit()
+	await settle()
+	var blower:Button=game.quick_upgrades.picker_parts.get_node_or_null("Part_up_qa_blower")
+	check("owned_supercharger_visible_in_induction",blower!=null and Parts.slot_name("turbo")=="Induction")
+	if blower!=null:blower.pressed.emit()
+	await settle()
+	var induction_rows:Dictionary=game.quick_upgrades.comparison_change_labels
+	check("supercharger_preview_displays_mode_and_low_rpm_charge",induction_rows.has("boost_type") and induction_rows.has("boost_2000rpm") and induction_rows.has("engine_power_kw") and induction_rows.has("mass_kg"))
+	check("preview_does_not_install_induction",economy.equipped_uid(economy.active_id,"turbo").is_empty())
+	await capture("12_upgrade_supercharger")
+	root.size=Vector2i(960,600)
+	await settle(8)
+	check("compact_induction_preview_affected_only",game.quick_upgrades.comparison_changes.visible and induction_rows.has("boost_type"))
+	await capture("13_upgrade_supercharger_compact")
 	game.quick_upgrades.inventory_categories["nitrous"].pressed.emit()
 	await settle()
 	check("empty_category_reports_select_part_not_fake_delta",game.quick_upgrades.comparison_change_rows.is_empty() and game.quick_upgrades.comparison_empty.text=="SELECT A PART TO COMPARE")

@@ -25,8 +25,10 @@ enum Drivetrain { FWD, RWD, AWD }
 @export var wheel_radius_m: float = 0.34
 @export var idle_rpm: float = 950.0
 @export var redline_rpm: float = 8500.0
-## Positive only for explicitly modeled turbocharged configurations.
-## Rated power/torque figures already include full boost.
+## One mechanical induction mode. Legacy resources may leave none while
+## specifying a positive boost pressure; the helper preserves turbo behavior.
+@export_enum("none","turbo","supercharger") var boost_type:String="none"
+## Rated power/torque already include net full boost; pressure is transient.
 @export var boost_max_psi: float = 0.0
 @export var boost_spool_seconds: float = 0.65
 ## Nitrous is a temporary, driver-triggered torque increase, not a permanent

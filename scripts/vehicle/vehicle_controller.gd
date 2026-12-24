@@ -14,6 +14,7 @@ const POLICE_CRASH_THRESHOLD_MPS := 2.5
 signal vehicle_reset
 signal jump_finished(valid_landing: bool)
 const PIXELS_PER_METER := 20.0
+const Induction=preload("res://scripts/vehicle/forced_induction.gd")
 const Powertrain = preload("res://scripts/vehicle/powertrain_dynamics.gd")
 const Drafting = preload("res://scripts/vehicle/drafting_aerodynamics.gd")
 const Elevation = preload("res://scripts/world/road_elevation.gd")
@@ -984,21 +985,9 @@ func step_vehicle(dt: float, controls: Vector4) -> void:
 		nitrous_fuel_seconds = minf(nitrous_capacity,
 			nitrous_fuel_seconds+dt*nitrous_capacity / \
 			maxf(1.0,config.nitrous_recharge_seconds))
-	# Pressure is simulated only for a configured turbo engine. Power and
-	# torque stats already represent boosted peak output; spool temporarily
-	# reduces available torque rather than applying a fictitious extra gain.
-	if config.boost_max_psi > 0.05:
-		var pressure_start := config.idle_rpm + 300.0
-		var pressure_full := maxf(pressure_start + 500.0,config.redline_rpm * 0.65)
-		var spool := smoothstep(pressure_start,pressure_full,transmission.rpm)
-		var target_boost := config.boost_max_psi * drive_input * spool
-		if reversing or transmission.shift_timer > 0.0:
-			target_boost = 0.0
-		var response := 7.0 if target_boost < boost_psi else \
-			1.0 / maxf(config.boost_spool_seconds,0.1)
-		boost_psi = lerpf(boost_psi,target_boost,1.0-exp(-response*dt))
-	else:
-		boost_psi = 0.0
+	# Rated output already includes charge. Mechanical superchargers
+	# respond at low loaded RPM; turbos keep the exhaust-flow lag model.
+	boost_psi=Induction.step_pressure(config,boost_psi,transmission.rpm,drive_input,dt,reversing or transmission.shift_timer>0.0)
 	var city_turn := 1.0-smoothstep(8.0,25.0,speed)
 	var highway_turn := highway_turn_bonus(speed,surface_grip,config.arcade_steering_assist,settled_tires*(1.0-rear_sliding)*(1.0-wheel_spin),surface!="ASPHALT" and surface!="CONCRETE")
 	var max_steer:=steering_lock_radians(config,speed,surface_grip,handbrake,slip_angle,race_stability,city_turn,highway_turn,brake_turn)
@@ -1048,13 +1037,7 @@ func step_vehicle(dt: float, controls: Vector4) -> void:
 	# Compute shaft torque from actual crank RPM and the requested horsepower.
 	# Rated horsepower is not a soft vehicle-speed cap; the crank torque
 	# curve still governs acceleration at the selected RPM.
-	var boost_factor := 1.0
-	if config.boost_max_psi > 0.05:
-		# Rated power already includes full boost. Increasing manifold
-		# pressure changes how much of that power depends on spool.
-		var charge_share:=clampf(.15+(config.boost_max_psi-17.0)*.005,.065,.20)
-		boost_factor = lerpf(1.0-charge_share,1.0,
-			clampf(boost_psi / config.boost_max_psi,0.0,1.0))
+	var boost_factor:=Induction.torque_fraction(config,boost_psi)
 	var engine_force := Powertrain.wheel_force_n(config,transmission.rpm,
 		ratio,curve_factor,boost_factor)
 	engine_wheel_force_n = engine_force

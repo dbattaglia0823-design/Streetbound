@@ -75,7 +75,7 @@ func run() -> void:
 	var normal:=Ownership.new(false)
 	check("normal_career_stays_unmodified",not normal.developer_mode and normal.balance==Ownership.STARTING_CASH and normal.owned_count()==1 and normal.upgrade_inventory.is_empty())
 	check("only_six_current_upgrade_types",Parts.SLOTS.size() == 6)
-	check("one_hundred_fifty_part_variants_loaded",Parts.all().size() == 150)
+	check("all_155_part_variants_loaded",Parts.all().size() == 155)
 	var complete := true
 	for slot in Parts.SLOTS:
 		for rarity in Parts.RARITIES:
@@ -83,11 +83,11 @@ func run() -> void:
 			for part in Parts.in_slot(slot):
 				if str(part.rarity) == rarity:
 					variants += 1
-			complete = complete and variants == (7 if slot in ["tires","suspension"] else 4)
+			complete = complete and variants == (7 if slot in ["tires","suspension"] else 5 if slot=="turbo" else 4)
 	check("each_part_type_has_expected_variants_per_rarity",complete)
 	var market := Ownership.new(false)
 	market.balance=200000
-	check("black_market_is_purchase_only",Parts.BLACK_MARKET.size()==8 and Parts.all().size()==150 and Parts.get_part("bm-chassis-reinforced").get("race_drop_enabled")==false)
+	check("black_market_is_purchase_only",Parts.BLACK_MARKET.size()==8 and Parts.all().size()==155 and Parts.get_part("bm-chassis-reinforced").get("race_drop_enabled")==false)
 	check("market_reputation_gate",market.purchase_black_market("bm-chassis-reinforced")=="rep_locked")
 	market.underground_reputation=60
 	check("advanced_market_gate",market.purchase_black_market("bm-chassis-heavy")=="rep_locked")
