@@ -9,6 +9,7 @@ const RaceRules=preload("res://scripts/world/authored_event_rules.gd")
 const ContractRules=preload("res://scripts/world/driving_contract_rules.gd")
 const ObjectiveLayer=preload("res://scripts/world/objective_road_layer.gd")
 const EnemyMarkers=preload("res://scripts/world/map_enemy_overlay.gd")
+const RacingStyle=preload("res://scripts/ui/racing_menu_style.gd")
 const CircularMask=preload("res://assets/ui/minimap_circle_mask.gdshader")
 const MINIMAP_LOGICAL_SIZE:=Vector2i(244,244)
 const MINIMAP_MIN_DENSITY:=2
@@ -26,6 +27,21 @@ var atlas_focus:=OptionButton.new()
 var atlas_detail:Label
 var atlas_destinations: VBoxContainer
 var atlas_rows: Array[Dictionary]=[]
+var garage_popup:PanelContainer
+var garage_popup_title:Label
+var garage_popup_status:Label
+var garage_popup_reason:Label
+var garage_travel_button:Button
+var garage_popup_identity:=""
+var _garage_popup_entry:Dictionary={}
+var _garage_popup_pinned:=false
+var _garage_popup_hover_inside:=false
+var _garage_popup_hide_at:=-1
+var _garage_status_clock:=0.0
+var _garage_pending_id:=""
+var _garage_request_error:=""
+var _garage_request_error_until:=0
+var _connected_marker_source:Node
 var _atlas_was_open:=false
 var vehicle: VehicleController2D
 var races: Array[Node2D] = []
@@ -270,10 +286,14 @@ func _ready() -> void:
 	full_view=map_view(right,Vector2(1040,704),false)
 	full_view.destination_requested.connect(_map_destination)
 	full_view.clear_destination_requested.connect(waypoints.clear_destination)
+	full_view.clear_destination_requested.connect(_hide_garage_popup)
+	full_view.gui_input.connect(_atlas_map_input)
+	full_view.mouse_exited.connect(_schedule_garage_popup_hide)
+	_build_garage_popup()
 	full_cursor=full_view.cursor
 	atlas_scale_label=text(right,"N ↑  NORTH UP  /  Wheel to zoom · Drag to pan",12)
 	full_view.view_changed.connect(_update_scale)
-	text(body,"TAB close · Click to set waypoint · Click a race flag to navigate · Right-click clears · Drag to pan · Wheel to zoom",12,Color("c5d0ba"))
+	text(body,"TAB close · Hover G for garage travel · Click destinations for GPS · Right-click clears · Drag to pan · Wheel to zoom",12,Color("c5d0ba"))
 	full.visible=false
 	get_node("/root/MenuNavigation").register_scope(full,17,_controller_close_atlas)
 	set_minimap_shape(minimap_shape)
@@ -287,9 +307,18 @@ func _select_race(race: Node2D) -> void:
 
 func _map_destination(point_m: Vector2, local_point: Vector2) -> void:
 	if bool(full_view.activity_overlay.get("atlas_mode")):
-		var entry: Dictionary=full_view.activity_overlay.atlas_entry_at(local_point)
-		if not entry.is_empty():_select_atlas_entry(entry)
-		else:waypoints.set_destination(point_m)
+		var entry: Dictionary=_garage_entry_at(local_point)
+		if entry.is_empty():entry=full_view.activity_overlay.atlas_entry_at(local_point)
+		if not entry.is_empty():
+			if not str(entry.get("marker_id","")).is_empty() and str(entry.category)=="Garages":
+				# Map icon click pins the card without changing pan or zoom.
+				waypoints.set_destination(entry.point,str(entry.title),int(entry.layer))
+				atlas_detail.text=str(entry.state).capitalize()+" · "+str(entry.detail)
+				_show_garage_popup(entry,true,true)
+			else:_select_atlas_entry(entry)
+		else:
+			_hide_garage_popup()
+			waypoints.set_destination(point_m)
 		return
 	var race: Node2D=full_view.activity_overlay.race_at(local_point)
 	if race!=null:
@@ -349,9 +378,10 @@ func _refresh_atlas() -> void:
 		var state: String="available" if MarkerRules.unlocked(marker,economy,world_id) else "locked"
 		if kind=="garage":
 			var status: String=economy.garage_status(world_id,marker) if is_instance_valid(economy) else "unavailable"
-			if state=="available":status="owned"
 			var detail: String="%s | %s | Level %d | %s"%[str(info.get("garage_tier","starter")).capitalize(),VehicleOwnership.dollars(int(info.get("garage_price",0))),int(info.get("garage_required_level",1)),status.replace("_"," ")]
-			atlas_rows.append(_atlas_row(name,"Garages","available" if status=="owned" else "locked",point,layer,detail))
+			var row:=_atlas_row(name,"Garages","available" if status=="owned" else "locked",point,layer,detail)
+			row.marker_id=str(marker.get("id",""))
+			atlas_rows.append(row)
 		elif kind=="contract_contact":
 			for offer in info.get("offers",[]):
 				var job_state:=state
@@ -454,12 +484,171 @@ func _filter_atlas() -> void:
 	full_view.activity_overlay.atlas_mode=true
 	full_view.activity_overlay.atlas_entries=filtered
 	full_view.activity_overlay.queue_redraw()
+	if is_instance_valid(garage_popup) and garage_popup.visible and not filtered.any(func(row):return str(row.get("marker_id",""))==garage_popup_identity):
+		_hide_garage_popup()
 
 func _select_atlas_entry(entry: Dictionary) -> void:
 	waypoints.set_destination(entry.point,str(entry.title),int(entry.layer))
 	full_view.focus_on(entry.point,full_view.fit_scale*5)
 	waypoint_label.tooltip_text=str(entry.detail)
 	atlas_detail.text=str(entry.state).capitalize()+" · "+str(entry.detail)
+	if str(entry.category)=="Garages" and not str(entry.get("marker_id","")).is_empty():
+		_show_garage_popup(entry,true,true)
+	else:_hide_garage_popup()
+
+## Interactive card above the map ink; unlike a native tooltip it stays
+## available when the mouse enters the card or focuses its real button.
+func _build_garage_popup() -> void:
+	garage_popup=PanelContainer.new()
+	garage_popup.name="AtlasGaragePopup"
+	garage_popup.z_index=35
+	garage_popup.mouse_filter=Control.MOUSE_FILTER_STOP
+	garage_popup.custom_minimum_size.x=280
+	var skin:=RacingStyle.surface(RacingStyle.INK,RacingStyle.EDGE,6)
+	skin.set_content_margin_all(12)
+	skin.border_width_top=3
+	skin.border_color=RacingStyle.ACCENT
+	garage_popup.add_theme_stylebox_override("panel",skin)
+	full_view.add_child(garage_popup)
+	var box:=VBoxContainer.new()
+	box.add_theme_constant_override("separation",6)
+	box.mouse_filter=Control.MOUSE_FILTER_IGNORE
+	garage_popup.add_child(box)
+	garage_popup_title=Label.new()
+	garage_popup_title.name="GarageName"
+	garage_popup_title.custom_minimum_size.x=256
+	garage_popup_title.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
+	garage_popup_title.add_theme_font_size_override("font_size",18)
+	garage_popup_title.add_theme_color_override("font_color",RacingStyle.TEXT)
+	box.add_child(garage_popup_title)
+	garage_popup_status=Label.new()
+	garage_popup_status.name="GarageOwnership"
+	garage_popup_status.add_theme_font_size_override("font_size",14)
+	box.add_child(garage_popup_status)
+	garage_popup_reason=Label.new()
+	garage_popup_reason.name="GarageTravelReason"
+	garage_popup_reason.custom_minimum_size.x=256
+	garage_popup_reason.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
+	garage_popup_reason.add_theme_color_override("font_color",RacingStyle.MUTED)
+	garage_popup_reason.add_theme_font_size_override("font_size",13)
+	box.add_child(garage_popup_reason)
+	garage_travel_button=Button.new()
+	garage_travel_button.name="AtlasGarageFastTravel"
+	garage_travel_button.text="FAST TRAVEL"
+	garage_travel_button.custom_minimum_size=Vector2(256,43)
+	RacingStyle.button(garage_travel_button,true,15)
+	garage_travel_button.pressed.connect(_atlas_fast_travel)
+	box.add_child(garage_travel_button)
+	garage_popup.mouse_entered.connect(func():_garage_popup_hover_inside=true;_garage_popup_hide_at=-1)
+	garage_popup.mouse_exited.connect(func():_garage_popup_hover_inside=false;_schedule_garage_popup_hide())
+	# The child button must also cancel a delayed icon-to-card hide.
+	garage_travel_button.mouse_entered.connect(func():_garage_popup_hover_inside=true;_garage_popup_hide_at=-1)
+	garage_travel_button.mouse_exited.connect(func():_garage_popup_hover_inside=false;_schedule_garage_popup_hide())
+	garage_popup.hide()
+
+func _garage_entry_at(at:Vector2) -> Dictionary:
+	var nearest:Dictionary={}
+	var gap:=15.0
+	for row in full_view.activity_overlay.atlas_entries:
+		if str(row.get("category",""))!="Garages" or str(row.get("marker_id","")).is_empty():continue
+		var distance:float=(full_view.activity_overlay.mapped(row.point) as Vector2).distance_to(at)
+		if distance<gap:nearest=row;gap=distance
+	return nearest
+
+func _atlas_map_input(event:InputEvent) -> void:
+	if not full.visible or not _garage_pending_id.is_empty():return
+	if event is InputEventMouseMotion:
+		if full_view.dragging:
+			_hide_garage_popup()
+			return
+		var entry:=_garage_entry_at((event as InputEventMouseMotion).position)
+		if not entry.is_empty():
+			if not _garage_popup_pinned or str(entry.marker_id)!=garage_popup_identity:_show_garage_popup(entry,false,false)
+		elif garage_popup.visible and not Rect2(garage_popup.position,garage_popup.size).grow(4).has_point(event.position):
+			_schedule_garage_popup_hide()
+
+func _schedule_garage_popup_hide() -> void:
+	if not _garage_popup_pinned and _garage_pending_id.is_empty() and _garage_popup_hide_at<0:
+		_garage_popup_hide_at=Time.get_ticks_msec()+280
+
+func _hide_garage_popup() -> void:
+	if not is_instance_valid(garage_popup):return
+	garage_popup.hide()
+	garage_popup_identity=""
+	_garage_popup_entry={}
+	_garage_popup_pinned=false
+	_garage_popup_hover_inside=false
+	_garage_popup_hide_at=-1
+	_garage_request_error=""
+
+func _show_garage_popup(entry:Dictionary,pinned:bool,focus_action:bool) -> void:
+	var identity:=str(entry.get("marker_id",""))
+	if identity.is_empty() or not is_instance_valid(marker_source):return
+	if not _garage_pending_id.is_empty() and identity!=_garage_pending_id:return
+	if identity!=garage_popup_identity:
+		_garage_request_error=""
+		_garage_request_error_until=0
+	garage_popup_identity=identity
+	_garage_popup_entry=entry
+	_garage_popup_pinned=pinned
+	_garage_popup_hide_at=-1
+	garage_popup.show()
+	_refresh_garage_popup()
+	_position_garage_popup()
+	if focus_action and garage_travel_button.visible and not garage_travel_button.disabled:
+		garage_travel_button.grab_focus()
+
+func _position_garage_popup() -> void:
+	if not is_instance_valid(garage_popup) or not garage_popup.visible or _garage_popup_entry.is_empty():return
+	var at:Vector2=full_view.activity_overlay.mapped(_garage_popup_entry.point)
+	var bounds:Vector2=full_view.size
+	if not Rect2(Vector2.ZERO,bounds).has_point(at):
+		_hide_garage_popup();return
+	var wanted:Vector2=garage_popup.get_combined_minimum_size()
+	garage_popup.size=wanted
+	var x:=at.x+12.0
+	if x+wanted.x>bounds.x:x=at.x-wanted.x-12.0
+	garage_popup.position=Vector2(clampf(x,0,maxf(0.0,bounds.x-wanted.x)),clampf(at.y-20.0,0,maxf(0.0,bounds.y-wanted.y)))
+
+func _refresh_garage_popup() -> void:
+	if not is_instance_valid(garage_popup) or not garage_popup.visible or not is_instance_valid(marker_source):return
+	var status:Dictionary=marker_source.call("owned_travel_status",garage_popup_identity)
+	garage_popup_title.text=str(_garage_popup_entry.get("title","Garage"))
+	garage_popup_status.text=str(status.get("status","Unavailable")).to_upper()
+	var eligible:=bool(status.get("eligible",false))
+	garage_popup_status.add_theme_color_override("font_color",RacingStyle.POSITIVE if str(status.get("status",""))=="Owned" else RacingStyle.ACCENT)
+	var pending:=_garage_pending_id==garage_popup_identity
+	garage_popup_reason.text=str(status.get("reason","")) if not eligible or pending else "Arrive parked at this garage."
+	if not _garage_request_error.is_empty() and Time.get_ticks_msec()<_garage_request_error_until:
+		garage_popup_reason.text=_garage_request_error
+	garage_travel_button.visible=eligible or pending
+	garage_travel_button.disabled=not eligible or pending
+	garage_travel_button.text="CHECKING WITH HOST..." if pending else "FAST TRAVEL"
+
+func _atlas_fast_travel() -> void:
+	if not full.visible or garage_popup_identity.is_empty() or not _garage_pending_id.is_empty() or not is_instance_valid(marker_source):return
+	var identity:=garage_popup_identity
+	var result:Dictionary=marker_source.call("request_owned_garage_travel",identity)
+	match str(result.get("status","rejected")):
+		"accepted":_controller_close_atlas()
+		"pending":
+			_garage_pending_id=identity
+			_garage_popup_pinned=true
+			_refresh_garage_popup()
+		_:
+			_garage_request_error=str(result.get("reason","Travel unavailable."))
+			_garage_request_error_until=Time.get_ticks_msec()+4000
+			_refresh_garage_popup()
+
+func _atlas_travel_completed(identity:String,accepted:bool,reason:String) -> void:
+	if identity!=_garage_pending_id:return
+	_garage_pending_id=""
+	if accepted:
+		if large:_controller_close_atlas()
+	elif garage_popup_identity==identity:
+		_garage_request_error=reason
+		_garage_request_error_until=Time.get_ticks_msec()+4000
+		_refresh_garage_popup()
 
 func _update_waypoint_label() -> void:
 	if not is_instance_valid(waypoint_label):return
@@ -514,6 +703,7 @@ func _update_scale() -> void:
 	atlas_scale_label.text="NORTH UP    ·    %.1f× detail    ·    Scroll to zoom / drag to pan"%[full_view.pixels_per_m/full_view.fit_scale]
 
 func _controller_close_atlas() -> void:
+	_hide_garage_popup()
 	large=false
 	full.hide()
 	get_viewport().gui_release_focus()
@@ -543,7 +733,20 @@ var _mini_last_limit:=-1
 func _process(_dt: float) -> void:
 	mini.visible=not large and not get_tree().paused
 	full.visible=large and not get_tree().paused
+	if is_instance_valid(marker_source) and marker_source!=_connected_marker_source:
+		_connected_marker_source=marker_source
+		marker_source.owned_travel_completed.connect(_atlas_travel_completed)
 	if full.visible and not _atlas_was_open:_refresh_atlas()
+	if not full.visible and garage_popup.visible:_hide_garage_popup()
+	if full.visible and garage_popup.visible:
+		if _garage_popup_hide_at>=0 and Time.get_ticks_msec()>=_garage_popup_hide_at and not _garage_popup_hover_inside and not _garage_popup_pinned:
+			_hide_garage_popup()
+		else:
+			_garage_status_clock+=_dt
+			if _garage_status_clock>=.16:
+				_garage_status_clock=0.0
+				_refresh_garage_popup()
+			_position_garage_popup()
 	_atlas_was_open=full.visible
 	# UPDATE_ALWAYS still uses GPU time for a hidden SubViewport.
 	if not mini.visible:

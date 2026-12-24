@@ -1,4 +1,5 @@
 extends Node2D
+signal owned_travel_completed(identity:String,accepted:bool,reason:String)
 const ObjectiveLayer=preload("res://scripts/world/objective_road_layer.gd")
 ## In-world triggers for saved World Builder markers. Uses the actual car,
 ## garage selector, race coordinator, dealerships, and streamed road network.
@@ -19,6 +20,7 @@ var travel_button:Button
 var travel_scroll:ScrollContainer
 var _owned_travel_open:=false
 var _travel_pending:=false
+var _travel_pending_identity:=''
 var _travel_pending_at:=0
 var _travel_last_at:=-TRAVEL_COOLDOWN_MS
 var world: Node2D
@@ -255,9 +257,18 @@ func _process(dt: float) -> void:
 	travel_button.visible=not _dialog_open and not get_tree().paused and not menu_busy and not (is_instance_valid(split) and bool(split.get("active")))
 	travel_button.disabled=not travel_available(player) or Time.get_ticks_msec()-_travel_last_at<TRAVEL_COOLDOWN_MS
 	travel_button.tooltip_text="Stop outside active events or pursuit to travel to an owned garage."
-	if _travel_pending and Time.get_ticks_msec()-_travel_pending_at>6000:
-		_travel_pending=false
-		message.text="Travel response timed out. Close and reopen to try again."
+	if _travel_pending:
+		if not is_instance_valid(_online) or not _online.active or _online.reconnecting:
+			var expired:=_travel_pending_identity
+			_travel_pending=false
+			_travel_pending_identity=""
+			var reason:="Connection changed; travel was not confirmed."
+			if _owned_travel_open:message.text=reason
+			owned_travel_completed.emit(expired,false,reason)
+		elif _owned_travel_open and Time.get_ticks_msec()-_travel_pending_at>6000:
+			# A reliable request can still arrive late. Keep its identity
+			# and block duplicate authorizations until reply/disconnect.
+			message.text="Still waiting for the host. You may close this menu while waiting."
 	if _dialog_open or (is_instance_valid(contact_screen) and bool(contact_screen.get("is_open"))):
 		prompt.visible=false
 		return
@@ -546,7 +557,7 @@ func apply_owned_travel(car:VehicleController2D,pose:Dictionary) -> void:
 			camera.call("_on_vehicle_reset")
 
 func open_owned_travel() -> void:
-	if _dialog_open or get_tree().paused or get_node("/root/MenuNavigation").blocks_driving():return
+	if _dialog_open or _travel_pending or get_tree().paused or get_node("/root/MenuNavigation").blocks_driving():return
 	if not travel_available(player) or Time.get_ticks_msec()-_travel_last_at<TRAVEL_COOLDOWN_MS:return
 	var guest:bool=is_instance_valid(_online) and _online.active and not _online.hosting
 	dialog_title.text="OWNED GARAGES  /  FAST TRAVEL"
@@ -583,40 +594,74 @@ Online guests can travel only to verified free garages."
 	panel.visible=true
 	if total>0:destinations.get_child(0).grab_focus()
 
-func _travel_to(identity:String) -> void:
-	if not _owned_travel_open or not _dialog_open or _travel_pending:return
-	if not travel_available(player) or Time.get_ticks_msec()-_travel_last_at<TRAVEL_COOLDOWN_MS:
-		message.text="Travel requires a stopped vehicle outside active events and a clear arrival.";return
+## Cheap, shared UI eligibility; actual destination footprint is checked only
+## when requesting travel. A guest gets no client-controlled ownership claim.
+func owned_travel_status(identity:String) -> Dictionary:
+	var marker:=travel_marker(identity)
+	if marker.is_empty():return {"eligible":false,"status":"Unavailable","reason":"Unknown garage."}
+	var guest:bool=is_instance_valid(_online) and _online.active and not _online.hosting
+	var entitled:=travel_entitled(marker,guest)
+	var local_status:String=str(economy.call("garage_status",world_id,marker)) if is_instance_valid(economy) else "unavailable"
+	var label:="Owned" if entitled else local_status.replace("_"," ").capitalize()
+	var reason:=""
+	if not entitled:
+		if guest and bool(marker.get("properties",{}).get("garage_requires_purchase",false)):
+			reason="Online guests may travel only to verified free garages."
+		elif local_status=="owned":reason="Garage is not a supported ground-level destination."
+		elif local_status=="level_locked":reason="Requires driver level %d."%int(marker.get("properties",{}).get("garage_required_level",1))
+		elif local_status in ["available","insufficient_funds"]:reason="Visit this garage to purchase for "+VehicleOwnership.dollars(int(marker.get("properties",{}).get("garage_price",0)))+"."
+		elif local_status=="locked":reason="Complete the required event before purchasing."
+		else:reason="Garage not owned. Visit it to unlock or purchase."
+	elif is_instance_valid(_online) and _online.active and _online.reconnecting:reason="Reconnecting to the host."
+	elif _dialog_open and not _owned_travel_open:reason="Close the current interaction first."
+	elif _travel_pending:reason="Still waiting for the host. You may close the map." if Time.get_ticks_msec()-_travel_pending_at>6000 else "Checking arrival with the host..."
+	elif not travel_available(player):
+		reason="Stop on the ground, outside active events and pursuit."
+	elif Time.get_ticks_msec()-_travel_last_at<TRAVEL_COOLDOWN_MS:
+		reason="Garage travel is cooling down."
+	return {"eligible":reason.is_empty(),"status":label,"reason":reason}
+
+## Both the picker and atlas call this canonical entry point. Neither passes
+## a coordinate; guest success is reported only by the authoritative host.
+func request_owned_garage_travel(identity:String) -> Dictionary:
+	var status:=owned_travel_status(identity)
+	if not bool(status.eligible):return {"status":"rejected","reason":str(status.reason)}
 	if is_instance_valid(_online) and _online.active:
 		var network:=get_parent().get_node_or_null("OnlineWorld")
-		if not is_instance_valid(network):return
+		if not is_instance_valid(network):return {"status":"rejected","reason":"Session unavailable."}
 		if not _online.hosting:
-			if not travel_entitled(travel_marker(identity),true):return
 			_travel_pending=bool(network.call("request_guest_garage_travel",identity))
+			_travel_pending_identity=identity if _travel_pending else ""
 			_travel_pending_at=Time.get_ticks_msec()
-			message.text="Checking arrival with the host..." if _travel_pending else "Travel unavailable. Try again."
-			return
+			return {"status":"pending" if _travel_pending else "rejected","reason":"Checking arrival with the host..." if _travel_pending else "Travel unavailable. Try again."}
 		var result:Dictionary=network.call("host_garage_travel",1,identity)
 		if not bool(result.get("accepted",false)):
-			message.text=str(result.get("reason","Arrival unavailable."));return
+			return {"status":"rejected","reason":str(result.get("reason","Arrival unavailable."))}
 	else:
 		var pose:=travel_pose(identity,player)
-		if pose.is_empty():
-			message.text="No safe clear paved parking spot at that garage. Choose another.";return
+		if pose.is_empty():return {"status":"rejected","reason":"No safe clear paved parking spot at that garage."}
 		apply_owned_travel(player,pose)
 	_travel_last_at=Time.get_ticks_msec()
-	_close_travel()
+	return {"status":"accepted","reason":""}
+
+func _travel_to(identity:String) -> void:
+	if not _owned_travel_open or not _dialog_open:return
+	var result:=request_owned_garage_travel(identity)
+	if str(result.status)=="accepted":_close_travel()
+	else:message.text=str(result.reason)
 
 func guest_travel_result(accepted:bool,reason:String) -> void:
+	var identity:=_travel_pending_identity
+	_travel_pending_identity=""
 	_travel_pending=false
 	if accepted:
 		_travel_last_at=Time.get_ticks_msec()
 		if _owned_travel_open:_close_travel()
 	elif _owned_travel_open:message.text=reason
+	if not identity.is_empty():owned_travel_completed.emit(identity,accepted,reason)
 
 func _close_travel() -> void:
 	if not _dialog_open:return
-	if _owned_travel_open and _travel_pending:return
 	panel.visible=false
 	_dialog_open=false
 	if (_garage_purchase_open or _owned_travel_open) and _garage_dialog_online:
