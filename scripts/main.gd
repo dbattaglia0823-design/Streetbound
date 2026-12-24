@@ -102,6 +102,7 @@ func _ready() -> void:
 			call_deferred("_return_from_test_drive")
 			return
 		ground.set_performance_debug(true)
+		_loading().finish()
 		return
 	if not proving_ground:
 		# Read the player's real owned car, tuning and progression for parity,
@@ -467,7 +468,15 @@ func _ready() -> void:
 	print("STREETBOUND STARTUP MS: ",startup_ms)
 	if not pending_launch_mode.is_empty():
 		call_deferred("_apply_title_launch_mode")
+	else:
+		if online_session.active and not online_session.hosting:
+			_loading().set_stage("Synchronizing your vehicle with the host…")
+			_loading().set_cancel(_cancel_initial_sync,30000)
+		else:_loading().scene_ready("res://scenes/main.tscn")
 
+
+func _cancel_initial_sync()->void:
+	online_session.leave_session("Vehicle synchronization cancelled or timed out.")
 
 func _apply_title_launch_mode() -> void:
 	var mode := pending_launch_mode
@@ -483,6 +492,7 @@ func _apply_title_launch_mode() -> void:
 					"Local split-screen is unavailable.")
 		"map_editor":
 			_begin_native_map_editor()
+	_loading().scene_ready("res://scenes/main.tscn")
 
 
 func _open_native_map_editor() -> void:
@@ -492,7 +502,7 @@ func _open_native_map_editor() -> void:
 	# The pause-menu editor uses the same isolated authoring scene as title.
 	# Do not leave simulation objects running behind the editor interface.
 	pause_menu.resume_game()
-	get_tree().call_deferred("change_scene_to_file","res://scenes/world_editor.tscn")
+	_loading().change_scene("res://scenes/world_editor.tscn","Map Builder","Opening the authoring workspace…")
 
 
 func _begin_native_map_editor() -> void:
@@ -512,7 +522,7 @@ func _return_to_main_menu() -> void:
 	pending_launch_mode = ""
 	if online_session.active or online_session.joining:
 		online_session.leave_session()
-	get_tree().change_scene_to_file("res://scenes/title_menu.tscn")
+	_loading().change_scene("res://scenes/title_menu.tscn","Returning to menu","Opening the main menu…")
 
 
 func _toggle_local_split_screen() -> void:
@@ -554,7 +564,7 @@ func _add_test_drive_return_button() -> void:
 func _input(event: InputEvent) -> void:
 	# F6 normally opens tooling; while test driving it always returns to the
 	# authoring session. Escape retains the normal pause/settings behavior.
-	if not map_test_drive or not event is InputEventKey:return
+	if not map_test_drive or not event is InputEventKey or _loading().busy():return
 	var key: InputEventKey=event
 	if key.pressed and not key.echo and (key.keycode==KEY_F6 or key.physical_keycode==KEY_F6):
 		get_viewport().set_input_as_handled()
@@ -579,7 +589,7 @@ func _return_from_test_drive() -> void:
 	# Never write the temporary world into the production source archive.
 	for marker in ["streetbound_test_drive_archive","streetbound_test_drive_map","streetbound_editor_test_drive","streetbound_test_drive_cursor","streetbound_test_drive_source_hash"]:
 		if get_tree().has_meta(marker):get_tree().remove_meta(marker)
-	get_tree().change_scene_to_file("res://scenes/world_editor.tscn")
+	_loading().change_scene("res://scenes/world_editor.tscn","Returning to Map Builder","Restoring the saved draft and editor view…")
 
 
 ## Conservative ground-road spawn. A bad/deleted property cannot strand a
@@ -695,3 +705,7 @@ func _preferred_garage_spawn() -> Dictionary:
 			if prop_point.distance_to(point)<radius+3.5:clear=false;break
 		if clear:return {"position":at,"rotation":tangent.angle()+PI*.5}
 	return {}
+
+const LoadingScreen=preload("res://scripts/ui/loading_overlay.gd")
+func _loading()->LoadingScreen:
+	return get_node("/root/LoadingOverlay") as LoadingScreen

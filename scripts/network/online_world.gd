@@ -277,12 +277,16 @@ func _rebind_peer_car(previous_id: int, current_id: int) -> void:
 func _reconnect_started() -> void:
 	if online_session.hosting:
 		return
+	_loading().begin("Reconnecting online","Restoring your previous driver slot…",_cancel_reconnect)
 	if is_instance_valid(local_vehicle):
 		local_vehicle.command = Vector4.ZERO
 		local_vehicle.nitrous_requested = false
 		local_vehicle.external_input = true
 	if is_instance_valid(quality_label):
 		quality_label.text = "CONNECTION LOST - trying to rejoin (30 seconds)"
+
+func _cancel_reconnect()->void:
+	online_session.leave_session("Reconnection cancelled.")
 
 func _reconnect_finished() -> void:
 	if online_session.hosting:
@@ -310,6 +314,8 @@ func _reconnect_finished() -> void:
 		local_vehicle.external_input = get_tree().paused
 	if is_instance_valid(quality_label):
 		quality_label.text = "RECONNECTED - syncing vehicle position..."
+	_loading().set_stage("Synchronizing your vehicle with the host…")
+	_loading().set_cancel(_cancel_reconnect,30000)
 	online_session.mark_world_ready()
 
 func _add_remote(id: int) -> void:
@@ -866,6 +872,8 @@ func _receive_states(sequence: int, states: Dictionary) -> void:
 		local_vehicle.linear_velocity = my_state[2]
 		_reconcile_local_road()
 		local_vehicle.reset_physics_interpolation()
+		if _loading().operation=="Reconnecting online":_loading().finish()
+		else:_loading().scene_ready("res://scenes/main.tscn")
 
 func _reconcile_local_road() -> void:
 	if _host_road_contact.size() == 2:
@@ -1091,5 +1099,10 @@ func _render_police_replicas(now_ms: int) -> void:
 		car.apply_remote_grade_visual(RemoteBuffer.sample_grade_height(police_histories.get(id, []),now_ms,_interpolation_delay_ms))
 
 func _session_closed(reason: String) -> void:
+	if _loading().operation in ["Reconnecting online","Joining online","Entering Streetbound"]:_loading().finish()
 	if reason != "Left online session." and get_parent().has_method("_return_to_main_menu"):
 		get_parent().call_deferred("_return_to_main_menu")
+
+const LoadingScreen=preload("res://scripts/ui/loading_overlay.gd")
+func _loading()->LoadingScreen:
+	return get_node("/root/LoadingOverlay") as LoadingScreen

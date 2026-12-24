@@ -6,6 +6,10 @@ on:
     paths:
       - "tests/online_realtime_world_probe.gd"
       - "scripts/network/**"
+      - "scripts/ui/loading_overlay.gd*"
+      - "scripts/ui/title_menu.gd*"
+      - "tests/loading_overlay_online_probe.gd*"
+      - "tests/run_loading_overlay_online.py"
       - "tests/forced_induction_online_probe.gd*"
       - "tests/run_forced_induction_online.py"
       - "tests/elevated_online_race*.*"
@@ -17,6 +21,10 @@ on:
   pull_request:
     paths:
       - "scripts/network/**"
+      - "scripts/ui/loading_overlay.gd*"
+      - "scripts/ui/title_menu.gd*"
+      - "tests/loading_overlay_online_probe.gd*"
+      - "tests/run_loading_overlay_online.py"
       - "tests/forced_induction_online_probe.gd*"
       - "tests/run_forced_induction_online.py"
       - "tests/elevated_online_race*.*"
@@ -183,6 +191,9 @@ jobs:
           grep -q 'LOW LATENCY WORLD HOST: PASS' /tmp/realtime-host.log
           grep -q 'LOW LATENCY WORLD GUEST: PASS' /tmp/realtime-guest.log
           ! grep -E 'SCRIPT ERROR:|ERROR: Failed to load script|Parse Error:|^FAIL ' /tmp/realtime-host.log /tmp/realtime-guest.log
+
+      - name: Actual title admission and first host snapshot dismiss loading, then reconnect
+        run: timeout 200s python3 -B tests/run_loading_overlay_online.py ./Godot_v4.6.3-stable_linux.x86_64
 
       - name: Two full gameplay clients recover the original locked-lobby car after an ENet interruption
         run: |

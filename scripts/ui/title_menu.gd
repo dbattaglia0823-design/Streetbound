@@ -51,6 +51,10 @@ var _scene_request_pending:=false
 var _launch_mode: String=""
 var _loading_label: Label
 var _launch_started:=0
+var _load_token:=0
+var _join_token:=0
+var _scene_entering:=false
+var _online_launch_error:=""
 var featured: TextureRect
 var weather_art: Control
 var launch_fade: ColorRect
@@ -81,6 +85,8 @@ func _ready() -> void:
 		lan_discovery.scan_finished.connect(_on_lan_scan_finished)
 	get_node("/root/MenuNavigation").register_scope(shell,0,_controller_back)
 	actions["single_player"].grab_focus()
+	online_session.session_closed.connect(_join_closed)
+	_loading().scene_ready("res://scenes/title_menu.tscn")
 
 func _panel_style(color: Color, border: Color, radius: int = 14) -> StyleBoxFlat:
 	var skin := StyleBoxFlat.new()
@@ -379,11 +385,12 @@ func _join_selected_lan_game() -> void:
 		lan_message.text = "That LAN game is full."
 		return
 	lan_discovery.cancel_scan()
-	online_session.join_invite(str(record.invite), lan_name.text)
+	if online_session.join_invite(str(record.invite), lan_name.text):_show_join_loading()
 
 func _online_status(status: String) -> void:
 	if is_instance_valid(friend_message):
 		friend_message.text = status
+	if _join_token!=0 and online_session.joining:_loading().set_stage("Waiting for host admission…",_join_token)
 	if is_instance_valid(lan_message):
 		lan_message.text = status
 
@@ -400,7 +407,22 @@ func _start_friends(host: bool) -> void:
 		if online_session.host_session(friend_name.text, port, friend_address.text):
 			_start_game("online")
 	else:
-		online_session.join_invite(friend_code.text, friend_name.text)
+		if online_session.join_invite(friend_code.text, friend_name.text):_show_join_loading()
+
+func _show_join_loading()->void:
+	_join_token=_loading().begin("Connecting online", "Waiting for host admission…",_cancel_join,30000)
+
+func _cancel_join()->void:
+	online_session.leave_session("Connection cancelled or timed out.")
+	_join_closed("Connection cancelled or timed out.")
+
+func _join_closed(reason:String)->void:
+	if _join_token==0:
+		if _launch_mode=="online" and (_launch_thread!=null or _scene_entering):_online_launch_error=reason
+		return
+	_loading().finish(_join_token);_join_token=0
+	if is_instance_valid(friend_message):friend_message.text=reason
+	if is_instance_valid(lan_message):lan_message.text=reason
 
 func _add_action(parent: VBoxContainer, id: String, title: String,
 		symbol: String, primary: bool = false, unavailable: bool = false) -> void:
@@ -474,7 +496,7 @@ func _show_lan() -> void:
 	actions["scan_lan_games"].grab_focus()
 
 func _controller_back() -> void:
-	if _launch_thread!=null:return
+	if _launch_thread!=null or _scene_entering or _loading().busy():return
 	if friends_page.visible or lan_page.visible:
 		lan_discovery.cancel_scan()
 		online_session.leave_session()
@@ -483,7 +505,7 @@ func _controller_back() -> void:
 		_show_main_menu()
 
 func _unhandled_input(event: InputEvent) -> void:
-	if _launch_thread!=null:return
+	if _launch_thread!=null or _scene_entering or _loading().busy():return
 	if not get_tree().paused and event.is_action_pressed("ui_cancel"):
 		if friends_page.visible or lan_page.visible:
 			lan_discovery.cancel_scan()
@@ -495,7 +517,7 @@ func _unhandled_input(event: InputEvent) -> void:
 			get_viewport().set_input_as_handled()
 
 func _activate(mode: String) -> void:
-	if _launch_thread!=null:return
+	if _launch_thread!=null or _scene_entering or _loading().busy():return
 	match mode:
 		"settings":
 			settings_adapter.settings_back_to_title = true
@@ -537,16 +559,21 @@ func _activate(mode: String) -> void:
 				message.text = "Map Builder requires a Godot development build."
 				return
 			get_tree().paused = false
-			var outcome := get_tree().change_scene_to_file(
-				"res://scenes/world_editor.tscn")
+			_scene_entering=true
+			var outcome := await _loading().change_scene("res://scenes/world_editor.tscn","Map Builder","Opening the authoring workspace…")
+			_scene_entering=false
 			if outcome != OK:
 				message.text = "Could not open the standalone Map Builder."
 		"single_player":
 			_start_game(mode)
 
 func _start_game(mode: String) -> void:
-	if _launch_thread!=null:return
+	if _launch_thread!=null or _scene_entering:return
+	if _join_token!=0:
+		_load_token=_loading().begin("Joining online", "Preparing the shared world…")
+		_join_token=0
 	_launch_mode=mode
+	_online_launch_error=""
 	_launch_started=Time.get_ticks_msec()
 	launch_fade=ColorRect.new()
 	launch_fade.name="LaunchFade"
@@ -605,12 +632,15 @@ func _process(_dt: float) -> void:
 	var elapsed:=float(Time.get_ticks_msec()-_launch_started)/1000.0
 	_update_launch_art(elapsed/LAUNCH_SECONDS)
 	_loading_label.text="Preparing world geometry… %.1f s"%elapsed
+	if elapsed>=LAUNCH_SECONDS*.72 and _load_token==0:
+		_load_token=_loading().begin("Entering Streetbound", "Preparing world geometry…")
 	if elapsed<LAUNCH_SECONDS:return
 	if _launch_thread.is_alive():return
 	var progress:Array=[]
 	var state:=ResourceLoader.load_threaded_get_status("res://scenes/main.tscn",progress) if _scene_request_pending else ResourceLoader.THREAD_LOAD_INVALID_RESOURCE
 	if state==ResourceLoader.THREAD_LOAD_IN_PROGRESS:
 		_loading_label.text="Loading game resources…"
+		_loading().set_stage("Loading game resources…",_load_token)
 		return
 	var prepared: Dictionary=_launch_thread.wait_to_finish()
 	_launch_thread=null
@@ -620,6 +650,9 @@ func _process(_dt: float) -> void:
 	var scene: PackedScene
 	if state==ResourceLoader.THREAD_LOAD_LOADED:scene=ResourceLoader.load_threaded_get("res://scenes/main.tscn") as PackedScene
 	_scene_request_pending=false
+	if _launch_mode=="online" and not online_session.active:
+		_restore_failed_launch(_launch_mode,_online_launch_error if not _online_launch_error.is_empty() else "Online session ended before the game opened.")
+		return
 	_enter_game(_launch_mode,scene)
 
 func _exit_tree() -> void:
@@ -632,18 +665,31 @@ func _exit_tree() -> void:
 func _enter_game(mode: String, scene: PackedScene=null) -> void:
 	get_tree().set_meta("streetbound_title_launch_mode",mode if mode=="multiplayer" else "")
 	get_tree().paused = false
-	var outcome := get_tree().change_scene_to_packed(scene) if scene!=null else get_tree().change_scene_to_file("res://scenes/main.tscn")
-	if outcome != OK:
-		get_tree().remove_meta("streetbound_title_launch_mode")
-		if get_tree().has_meta("streetbound_prepared_archive"):get_tree().remove_meta("streetbound_prepared_archive")
-		_update_launch_art(0.0)
-		if is_instance_valid(launch_fade):launch_fade.queue_free()
-		if is_instance_valid(_loading_label):_loading_label.queue_free()
-		for button in actions.values():button.disabled=false
-		_refresh_buttons()
-		if mode == "online":
-			online_session.leave_session()
-		var feedback := (lan_message if mode == "online" and lan_page.visible else
-			friend_message if mode == "online" else
-			multiplayer_message if mode == "multiplayer" else message)
-		feedback.text = "Could not open the gameplay scene."
+	_scene_entering=true
+	if _load_token==0:_load_token=_loading().begin("Entering Streetbound", "Initializing world and driver…")
+	var guard:=func()->bool:return mode!="online" or online_session.active
+	var outcome := await _loading().change_scene("res://scenes/main.tscn","Entering Streetbound","Initializing world and driver…",scene,_load_token,guard)
+	_scene_entering=false
+	_load_token=0
+	if outcome != OK:_restore_failed_launch(mode,_online_launch_error if not _online_launch_error.is_empty() else "Could not open the gameplay scene.")
+
+func _restore_failed_launch(mode:String,reason:String)->void:
+	_loading().finish(_load_token);_load_token=0
+	if get_tree().has_meta("streetbound_title_launch_mode"):get_tree().remove_meta("streetbound_title_launch_mode")
+	if get_tree().has_meta("streetbound_prepared_archive"):get_tree().remove_meta("streetbound_prepared_archive")
+	_update_launch_art(0.0)
+	if is_instance_valid(launch_fade):launch_fade.queue_free()
+	if is_instance_valid(_loading_label):_loading_label.queue_free()
+	for button in actions.values():button.disabled=false
+	_refresh_buttons()
+	if mode=="single_player":actions["single_player"].grab_focus()
+	if mode == "online":
+		online_session.leave_session()
+	var feedback := (lan_message if mode == "online" and lan_page.visible else
+		friend_message if mode == "online" else
+		multiplayer_message if mode == "multiplayer" else message)
+	feedback.text=reason
+
+const LoadingScreen=preload("res://scripts/ui/loading_overlay.gd")
+func _loading()->LoadingScreen:
+	return get_node("/root/LoadingOverlay") as LoadingScreen

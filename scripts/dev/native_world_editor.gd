@@ -58,6 +58,7 @@ var drag_preview_count := 0
 var full_refresh_count := 0
 var last_refresh_ms := 0.0
 var last_drag_ms := 0.0
+var _loading_save_token:=0
 var editor_open_ms := 0.0
 var _last_preview_request: Array = []
 var _asset_scan_interval := 12.0
@@ -1615,10 +1616,16 @@ func _start_backend() -> void:
 		_notice(bridge.last_error)
 
 func _apply_draft() -> void:
+	if _loading().busy():return
 	if not event_placement.is_empty():_notice("Finish or cancel event placement before saving.");return
 	if map_switcher.custom:
 		if not draft_points.is_empty() or not pending_drag.is_empty():_notice("Finish or cancel the current shape before saving.");return
-		map_switcher.save_current(self,true);return
+		_loading_save_token=_loading().begin("Saving map", "Validating and saving the editable source…")
+		if not await _loading().present(_loading_save_token):return
+		map_switcher.save_current(self,true)
+		if bridge.phase=="publishing_custom":_loading().set_stage("Validating and rebuilding PLAY…",_loading_save_token)
+		elif _loading_save_token!=0:_loading().finish(_loading_save_token)
+		return
 	if _editing_locked():
 		return
 	if not draft_points.is_empty() or not pending_drag.is_empty():
@@ -1630,11 +1637,14 @@ func _apply_draft() -> void:
 	if not authoring._valid_source(authoring.doc):
 		_notice("Source validation failed; changes were not saved.")
 		return
+	_loading_save_token=_loading().begin("Saving to game", "Verifying the map revision and source…")
+	if not await _loading().present(_loading_save_token):return
 	if bridge.apply_source(authoring.doc,authoring.baseline_hash,loaded_world_sha):
 		submitted_source = authoring.doc.duplicate(true)
 		_notice("Verifying map revision and source, then rebuilding the active map...")
 		_refresh_authoring()
 	else:
+		_loading().finish(_loading_save_token)
 		_notice(bridge.last_error)
 
 func _on_apply_completed(ok: bool, message: String, new_sha: String) -> void:
@@ -1648,7 +1658,9 @@ func _on_apply_completed(ok: bool, message: String, new_sha: String) -> void:
 		_notice(message)
 		if standalone_mode and get_tree().current_scene==get_parent():
 			call_deferred("_reload_world")
+		else:_loading().finish(_loading_save_token)
 	else:
+		if _loading_save_token!=0:_loading().finish(_loading_save_token)
 		_refresh_authoring()
 		_notice("APPLY FAILED: "+message+" Draft retained.")
 	submitted_source.clear()
@@ -1665,7 +1677,7 @@ func _reload_world() -> void:
 	# The actual scene/world and traffic must reload from the freshly baked
 	# archive. Never reuse the old runtime's road geometry after saving.
 	get_tree().paused = false
-	get_tree().call_deferred("reload_current_scene")
+	_loading().reload_scene("Reloading map","Opening the verified rebuilt world…",_loading_save_token if _loading().busy() else 0)
 
 func _ensure_editable_runtime_prop(item: Dictionary) -> String:
 	var known: String = authoring.index_of_runtime_prop(item)
@@ -2344,7 +2356,7 @@ func close_editor() -> void:
 			get_tree().remove_meta("streetbound_editor_return_position")
 		if get_tree().has_meta("streetbound_editor_test_drive"):
 			get_tree().remove_meta("streetbound_editor_test_drive")
-		get_tree().change_scene_to_file("res://scenes/title_menu.tscn")
+		_loading().change_scene("res://scenes/title_menu.tscn","Returning to menu","Opening the main menu…")
 		return
 	driving_camera.enabled = _player_camera_enabled
 	driving_camera.set_physics_process(_player_camera_physics)
@@ -2380,6 +2392,7 @@ func _test_drive_from_cursor() -> void:
 	_test_drive({"position":at*PPM,"layer":layer})
 
 func _test_drive(cursor_spawn: Dictionary={}) -> void:
+	if _loading().busy():return
 	if not event_placement.is_empty():_notice("Finish or cancel event placement before Test Drive.");return
 	if not active:
 		return
@@ -2392,15 +2405,17 @@ func _test_drive(cursor_spawn: Dictionary={}) -> void:
 	if map_switcher.custom:
 		# A custom drive is isolated from the active world and career progression.
 		# Saving first guarantees the test and return both use this revision.
+		var token:=_loading().begin("Preparing Test Drive","Validating and saving the editable source…")
+		if not await _loading().present(token):return
 		if not map_switcher.save_current(self):
-			return
+			_loading().finish(token);return
 		get_tree().set_meta("streetbound_test_drive_source_hash",authoring._fingerprint(authoring.doc))
 		get_tree().set_meta("streetbound_test_drive_map",map_switcher.current_file)
 		get_tree().set_meta("streetbound_test_drive_cursor",cursor_spawn)
 		get_tree().set_meta("streetbound_editor_return_position",
 			editor_camera.global_position)
 		get_tree().paused = false
-		var outcome := get_tree().change_scene_to_file("res://scenes/custom_map_test_drive.tscn")
+		var outcome := await _loading().change_scene("res://scenes/custom_map_test_drive.tscn","Preparing Test Drive","Preparing the custom world compiler…",null,token)
 		if outcome != OK:
 			get_tree().remove_meta("streetbound_test_drive_map")
 			get_tree().remove_meta("streetbound_test_drive_cursor")
@@ -2421,7 +2436,7 @@ func _test_drive(cursor_spawn: Dictionary={}) -> void:
 		_clear_editor_preview()
 		_restore_gameplay_render()
 	get_tree().paused = false
-	var result:=get_tree().change_scene_to_file("res://scenes/main.tscn")
+	var result:=await _loading().change_scene("res://scenes/main.tscn","Preparing Test Drive","Initializing the playable world…")
 	if result!=OK:
 		get_tree().remove_meta("streetbound_editor_test_drive")
 		get_tree().remove_meta("streetbound_test_drive_cursor")
@@ -2448,6 +2463,11 @@ func _toggle_junctions() -> void:
 
 func _process(dt: float) -> void:
 	map_switcher.poll_publisher(self)
+	if _loading_save_token!=0 and _loading().busy() and _loading().generation==_loading_save_token:
+		match bridge.phase:
+			"starting_backend":_loading().set_stage("Starting the local map compiler…",_loading_save_token)
+			"status","source":_loading().set_stage("Verifying the active map revision…",_loading_save_token)
+			"apply","publishing_custom":_loading().set_stage("Validating and rebuilding PLAY…",_loading_save_token)
 	if not active or not is_instance_valid(editor_camera):
 		return
 	traffic_preview.poll()
@@ -2468,7 +2488,7 @@ func _process(dt: float) -> void:
 		direction.y -= 1.0
 	if Input.is_physical_key_pressed(KEY_S) or (source_id.is_empty() and Input.is_physical_key_pressed(KEY_DOWN)):
 		direction.y += 1.0
-	if direction != Vector2.ZERO and not typing and not Input.is_key_pressed(KEY_CTRL) and not Input.is_key_pressed(KEY_ALT):
+	if direction != Vector2.ZERO and not _loading().busy() and not typing and not Input.is_key_pressed(KEY_CTRL) and not Input.is_key_pressed(KEY_ALT):
 		editor_camera.global_position += direction.normalized() * dt * \
 			950.0 / maxf(0.008,editor_camera.zoom.x)
 	_refresh_elapsed += dt
@@ -2524,6 +2544,7 @@ func _update_view(force: bool = false) -> void:
 			traffic_network.edges.size() if is_instance_valid(traffic_network) else 0]
 
 func _unhandled_input(event: InputEvent) -> void:
+	if _loading().busy():return
 	if event is InputEventKey:
 		var key := event as InputEventKey
 		if key.pressed and not key.echo:
@@ -2535,7 +2556,7 @@ func _unhandled_input(event: InputEvent) -> void:
 				elif bool(get_tree().get_meta("streetbound_editor_test_drive",false)):
 					get_tree().remove_meta("streetbound_editor_test_drive")
 					get_tree().paused = false
-					get_tree().change_scene_to_file("res://scenes/world_editor.tscn")
+					_loading().change_scene("res://scenes/world_editor.tscn","Map Builder","Restoring the authoring workspace…")
 				else:
 					open_editor()
 				_consume_input()
@@ -4874,3 +4895,7 @@ func _snap_building_transform(prop: Dictionary,at: Vector2) -> Dictionary:
 func _consume_input() -> void:
 	var viewport:=get_viewport()
 	if is_instance_valid(viewport):viewport.set_input_as_handled()
+
+const LoadingScreen=preload("res://scripts/ui/loading_overlay.gd")
+func _loading()->LoadingScreen:
+	return get_node("/root/LoadingOverlay") as LoadingScreen

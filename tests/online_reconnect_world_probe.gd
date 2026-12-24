@@ -151,6 +151,8 @@ func _run() -> void:
 		check("guest_roadside_swap_rejected",str(held.get("car_id",""))==local_car_id and int(held.get("paint",0))==3)
 		var original_vehicle: VehicleController2D = car
 		session._on_server_disconnected()
+		var loading:Node=root.get_node("LoadingOverlay")
+		check("reconnect_loading_shield_and_explicit_cancel",loading.busy() and loading.operation=="Reconnecting online" and loading.cancel_button.visible)
 		check("brief_network_loss_starts_recovery_not_title_transition",
 			session.reconnecting and not session.active and \
 			world.local_vehicle.external_input)
@@ -163,6 +165,7 @@ func _run() -> void:
 			resumed and game == current_scene and \
 			world.local_vehicle == original_vehicle)
 		if resumed:
+			check("reconnect_loading_clears_after_authoritative_snapshot",not loading.busy() and not world._first_authoritative_state)
 			check("guest_regains_original_car_selection",
 				str(session.players[session.own_id()].get("car_id", "")) == \
 				local_car_id)

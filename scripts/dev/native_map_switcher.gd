@@ -47,13 +47,14 @@ var _publisher_restore:=false
 var _publisher_notice_ms:=0
 var _publisher_file:=""
 var _publisher_source_hash:=""
+var _publisher_loading_token:=0
 
 func build(e,parent: Node) -> void:
 	loaded_label=str(e.world.data.get("name","Current world"))
 	loaded_identity=str(e.world.data.get("editor_world_id",WorldPublication.current().id))
 	var row:=HBoxContainer.new();parent.add_child(row)
 	selector=OptionButton.new();selector.custom_minimum_size=Vector2(150,28);selector.fit_to_longest_item=false;row.add_child(selector)
-	selector.item_selected.connect(func(index):select(e,index))
+	selector.item_selected.connect(func(index):_select_with_loading(e,index))
 	e._btn("New map",row,func():show_create(e)).custom_minimum_size.y=26
 	fresh_copy_button=e._btn("Fresh copy…",row,func():show_fresh_copy(e))
 	fresh_copy_button.custom_minimum_size.y=26
@@ -107,7 +108,7 @@ func build_publish_ui(e,parent: Node) -> void:
 	publish_button.tooltip_text="Package the selected saved custom map as the main playable world. Test Drive remains a sandbox."
 	var activate_button=e._btn("Activate bundled PLAY map...",parent,func():_show_catalog_activation(e))
 	activate_button.tooltip_text="Choose the exact verified bundled publication, without overwriting local drafts."
-	import_published_button=e._btn("Open Published Source...",parent,func():_open_published_source(e))
+	import_published_button=e._btn("Open Published Source...",parent,func():_open_published_with_loading(e))
 	import_published_button.tooltip_text="Restore the compiled game's editable source snapshot into your map library without overwriting different local edits."
 	restore_button=e._btn("Restore Testing Map...",parent,func():_show_restore(e))
 	restore_button.tooltip_text="Set Testing Map as the active game without deleting your published map or editing source."
@@ -116,14 +117,14 @@ func build_publish_ui(e,parent: Node) -> void:
 	publish_dialog.ok_button_text="Validate & Publish"
 	publish_dialog.min_size=Vector2i(550,275)
 	publish_dialog.process_mode=Node.PROCESS_MODE_ALWAYS
-	publish_dialog.confirmed.connect(func():_publish(e,false))
+	publish_dialog.confirmed.connect(func():_publish_with_loading(e,false))
 	e.add_child(publish_dialog)
 	restore_dialog=ConfirmationDialog.new()
 	restore_dialog.title="Restore original Testing Map game world?"
 	restore_dialog.dialog_text="Set Testing Map as the active PLAY world. Your published map, source copy, and backups remain intact."
 	restore_dialog.ok_button_text="Restore Testing Map"
 	restore_dialog.process_mode=Node.PROCESS_MODE_ALWAYS
-	restore_dialog.confirmed.connect(func():_publish(e,true))
+	restore_dialog.confirmed.connect(func():_publish_with_loading(e,true))
 	e.add_child(restore_dialog)
 	_refresh_publication_ui()
 
@@ -230,10 +231,14 @@ func _show_catalog_activation(e) -> void:
 	dialog.confirmed.connect(func():
 		if choices.selected<0:dialog.queue_free();return
 		var identity:=str(choices.get_item_metadata(choices.selected))
-		var args:=PackedStringArray([ProjectSettings.globalize_path(PUBLISHER),"--project",
+		var args:=PackedStringArray([ProjectSettings.globalize_path("res://tools/map_python_process.py"),"--project",
 			ProjectSettings.globalize_path("res://"),"--backup-dir",
 			ProjectSettings.globalize_path(Library.folder().path_join("publish-backups")),"--select",identity])
+		if _loading(e).busy():dialog.queue_free();return
+		var token:=_loading(e).begin("Activating map","Verifying the selected bundled publication…")
+		if not await _loading(e).present(token):dialog.queue_free();return
 		var result:=Python.run(args)
+		_loading(e).finish(token)
 		if int(result.code)==0:
 			e._notice("PLAY now loads "+str(WorldPublication.current().name)+". Return to the title screen to play.")
 			_refresh_publication_ui();reload_list()
@@ -261,6 +266,12 @@ func _can_publish(e) -> bool:
 		e._notice("Map has invalid race dependencies, markers, or geometry. Fix them before publishing.")
 		return false
 	return true
+
+func _publish_with_loading(e,restore_default:bool)->void:
+	if _loading(e).busy():return
+	var token:=_loading(e).begin("Publishing map","Validating the saved map…")
+	if not await _loading(e).present(token):return
+	if not _publish(e,restore_default):_loading(e).finish(token)
 
 func _publish(e,restore_default: bool,source_already_saved: bool=false) -> bool:
 	if _publisher_thread!=null or e.bridge.phase!="":
@@ -295,6 +306,8 @@ func _publish(e,restore_default: bool,source_already_saved: bool=false) -> bool:
 		e.bridge.phase=""
 		e._notice("Could not start map publisher. Saved draft kept.")
 		return false
+	_publisher_loading_token=_loading(e).generation if _loading(e).busy() else 0
+	if _publisher_loading_token!=0:_loading(e).set_stage("Validating and rebuilding PLAY…",_publisher_loading_token)
 	e._notice("Saved source. Validating and rebuilding PLAY in the background...")
 	return true
 
@@ -311,6 +324,7 @@ func poll_publisher(e)->void:
 	e.bridge.phase=""
 	_refresh_publication_ui()
 	e._refresh_authoring()
+	if _publisher_loading_token!=0:_loading(e).finish(_publisher_loading_token);_publisher_loading_token=0
 	if int(result.code)!=0:
 		e._notice(("Map selection was not confirmed: " if _publisher_restore else "Draft saved; PLAY publication not confirmed: ")+str(result.output).left(500))
 		return
@@ -403,9 +417,9 @@ func show_fresh_copy(e) -> void:
 	e.add_child(fresh_copy_dialog)
 	fresh_copy_dialog.get_ok_button().disabled=fresh_copy_choices.item_count==0
 	fresh_copy_dialog.confirmed.connect(func():
-		if fresh_copy_choices.selected>=0:
-			import_fresh_copy(e,str(fresh_copy_choices.get_item_metadata(fresh_copy_choices.selected)))
-		fresh_copy_dialog.queue_free())
+		var identity:=str(fresh_copy_choices.get_item_metadata(fresh_copy_choices.selected)) if fresh_copy_choices.selected>=0 else ""
+		fresh_copy_dialog.queue_free()
+		if not identity.is_empty():_fresh_copy_with_loading(e,identity))
 	fresh_copy_dialog.canceled.connect(fresh_copy_dialog.queue_free)
 	fresh_copy_dialog.popup_centered()
 
@@ -480,6 +494,26 @@ func create_map(e) -> void:
 	var file:=Library.save(doc)
 	if file.is_empty():e._notice("Map could not be written. Check the saved-map folder.");return
 	activate(e,doc,file);reload_list();e._notice("New blank map created. Choose terrain, roads or scenery; Ctrl+S saves this map separately.")
+func _select_with_loading(e,index:int)->void:
+	if _loading(e).busy():reload_list();return
+	if str(selector.get_item_metadata(index))==current_file:return
+	if not ready_to_switch(e):reload_list();return
+	var token:=_loading(e).begin("Opening map","Loading the selected draft and building editor geometry…")
+	if not await _loading(e).present(token):return
+	select(e,index);_loading(e).finish(token)
+
+func _fresh_copy_with_loading(e,identity:String)->void:
+	if _loading(e).busy():return
+	var token:=_loading(e).begin("Importing map","Validating the bundled source and creating an editable copy…")
+	if not await _loading(e).present(token):return
+	import_fresh_copy(e,identity);_loading(e).finish(token)
+
+func _open_published_with_loading(e)->void:
+	if _loading(e).busy():return
+	var token:=_loading(e).begin("Opening published map","Validating the immutable source snapshot…")
+	if not await _loading(e).present(token):return
+	_open_published_source(e);_loading(e).finish(token)
+
 func select(e,index: int) -> void:
 	var file:=str(selector.get_item_metadata(index))
 	if file==current_file:return
@@ -812,3 +846,7 @@ func open_release_center(e) -> void:
 		status.text=JSON.stringify(WorldPublication.network_identity(),"  ")+"\nFriends must use the same game build and exact compiled map. Package checksums are not a live server or automatic download.")
 	window.confirmed.connect(window.queue_free);window.canceled.connect(window.queue_free)
 	window.popup_centered()
+
+const LoadingScreen=preload("res://scripts/ui/loading_overlay.gd")
+func _loading(e)->LoadingScreen:
+	return e.get_node("/root/LoadingOverlay") as LoadingScreen

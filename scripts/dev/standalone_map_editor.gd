@@ -25,6 +25,7 @@ func _ready() -> void:
 	ground.editor_render_only = true
 	add_child(ground)
 	if not ground.initialization_complete:
+		_loading().finish()
 		push_error("Standalone map failed to load baked world data.")
 		return
 	editor_dealerships = Node2D.new()
@@ -66,9 +67,15 @@ func _ready() -> void:
 		var file := str(get_tree().get_meta("streetbound_editor_resume_map"))
 		get_tree().remove_meta("streetbound_editor_resume_map")
 		call_deferred("_resume_custom_map",file)
+	else:call_deferred("_editor_ready")
 
+
+func _editor_ready()->void:
+	_loading().scene_ready("res://scenes/world_editor.tscn")
 
 func _resume_custom_map(file: String) -> void:
+	# Leave the shield up until the actual saved map and camera are restored.
+	call_deferred("_editor_ready")
 	if not is_instance_valid(native_world_editor) or not native_world_editor.active:
 		return
 	var where: Vector2 = native_world_editor.editor_camera.global_position
@@ -91,3 +98,7 @@ func _resume_custom_map(file: String) -> void:
 		native_world_editor._notice("Test Drive could not start: "+reason)
 	else:
 		native_world_editor._notice("Returned from full-game Test Drive. Continue editing "+str(doc.name)+".")
+
+const LoadingScreen=preload("res://scripts/ui/loading_overlay.gd")
+func _loading()->LoadingScreen:
+	return get_node("/root/LoadingOverlay") as LoadingScreen
