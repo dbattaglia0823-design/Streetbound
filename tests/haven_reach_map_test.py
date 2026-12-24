@@ -294,8 +294,10 @@ class HavenReach(unittest.TestCase):
     def test_city_infill_preserves_geometry_and_close_facades(self):
         import statistics
         prior=self._previous
-        for key in ("races","markers","world","regions","terrainHeight"):
+        for key in ("races","world","terrainHeight"):
             self.assertEqual(self.doc.get(key),prior.get(key),key)
+        for key,exclude in (("markers","marker-robbery-pawn"),("regions","region-approach-robbery-pawn")):
+            self.assertEqual([p for p in self.doc[key] if p["id"]!=exclude],[p for p in prior[key] if p["id"]!=exclude],key)
         self.assertEqual(self.doc["roads"][:69],prior["roads"])
         old=self._previous_props;new={p["id"]:p for p in self.doc["props"]}
         old_urban={k:p for k,p in old.items() if is_urban_frontage(p)}
@@ -543,12 +545,16 @@ class HavenReach(unittest.TestCase):
                 self.assertEqual({a:b for a,b in p.items() if a not in {"x","y"}},{a:b for a,b in new[k].items() if a not in {"x","y"}})
             elif k in ("prop-hr-0168","prop-front-walk-prop-hr-0168"):
                 self.assertEqual(dict(p,y=round(p["y"]-.1,3)),new[k])
+            elif k=="prop-hr-0022":
+                self.assertEqual({a:b for a,b in p.items() if a not in {"x","y","rotation"}},{a:b for a,b in new[k].items() if a not in {"x","y","rotation"}})
             else:self.assertEqual(p,new[k],k)
         added=set(new)-set(prev)
         added_lots={k for k in added if k.startswith("prop-shop-parking-")}
         added_walks={k for k in added if k.startswith("prop-shop-walk-")}
         self.assertEqual(len(added_lots),24);self.assertEqual(len(added_walks),29);self.assertEqual(added,added_lots|added_walks)
-        for key in ("markers","races","regions","world","terrainHeight"):self.assertEqual(self.doc.get(key),normalized.get(key),key)
+        for key in ("races","world","terrainHeight"):self.assertEqual(self.doc.get(key),normalized.get(key),key)
+        for key,exclude in (("markers","marker-robbery-pawn"),("regions","region-approach-robbery-pawn")):
+            self.assertEqual([p for p in self.doc[key] if p["id"]!=exclude],[p for p in normalized[key] if p["id"]!=exclude],key)
         self.assertEqual(self.doc["roads"][:69],normalized["roads"])
         roads=self.archive["roads"]
         expected=[("Blackline Workshop Access",12.),("Blackline Surface Cross Street",12.),("Marina Hotel Driveway",8.)]
@@ -577,6 +583,39 @@ class HavenReach(unittest.TestCase):
                 for solid in self.archive["props"]:
                     if not solid.get("solid") or solid["authoring_id"]==site["id"] or math.dist(solid["p"],a)>80:continue
                     self.assertGreaterEqual(poly_segment(real_hull(solid),a,b),.8,(key,solid["authoring_id"]))
+
+    def test_market_pawn_parcel_is_entirely_outside_park_and_exactly_scoped(self):
+        from haven_pawn_relocation import SHOP,LOT,WALK,MARKER,APPROACH
+        prior=json.loads((ROOT/"worlds/published/source-cf1b9c5595966991bbe7.world.json").read_bytes())
+        a={p["id"]:p for p in prior["props"]};b={p["id"]:p for p in self.doc["props"]}
+        self.assertEqual(set(a),set(b))
+        self.assertEqual({k for k in a if a[k]!=b[k]},{SHOP,LOT,WALK})
+        for k in (SHOP,LOT):
+            self.assertEqual({i:v for i,v in a[k].items() if i not in {"x","y","rotation"}},
+                             {i:v for i,v in b[k].items() if i not in {"x","y","rotation"}})
+        for key in ("world","roads","races","terrainHeight"):self.assertEqual(self.doc.get(key),prior.get(key),key)
+        for key,allowed in (("markers",MARKER),("regions",APPROACH)):
+            old={p["id"]:p for p in prior[key]};new={p["id"]:p for p in self.doc[key]}
+            self.assertEqual(set(old),set(new))
+            self.assertEqual({k for k in old if old[k]!=new[k]},{allowed})
+            omit={"x","y"} if key=="markers" else {"points"}
+            self.assertEqual({k:v for k,v in old[allowed].items() if k not in omit},{k:v for k,v in new[allowed].items() if k not in omit})
+        park=next(r for r in self.doc["regions"] if r["id"]=="region-park-residential")
+        region=next(r for r in self.doc["regions"] if r["id"]==APPROACH)
+        marker=next(m for m in self.doc["markers"] if m["id"]==MARKER)
+        park_poly=tuple((p["x"],p["y"]) for p in park["points"])
+        approach_poly=tuple((p["x"],p["y"]) for p in region["points"])
+        self.assertEqual(park["biome"],"grass")
+        self.assertTrue(separated(actual_building_hull(b[SHOP]),park_poly,1.0))
+        self.assertTrue(separated(actual_building_hull(b[LOT]),park_poly,1.0))
+        self.assertTrue(separated(approach_poly,park_poly,1.0))
+        self.assertGreater(poly_point(park_poly,(marker["x"],marker["y"])),10)
+        s,t=sidewalk_points(b[WALK]);self.assertGreater(poly_segment(park_poly,s,t),1)
+        self.assertAlmostEqual(polygon_gap(actual_building_hull(b[SHOP]),actual_building_hull(b[LOT])),2.345,places=2)
+        _,road=self.nearest((marker["x"],marker["y"]))
+        self.assertEqual(road["id"],41)
+        self.assertEqual(marker["type"],"robbery_target")
+        self.assertEqual(len([p for p in b.values() if p["type"]=="parking"]),85)
 
     def test_bluewater_container_drift_yard(self):
         roads=self.archive["roads"]

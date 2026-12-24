@@ -1271,10 +1271,12 @@ def build():
     """Normalize same-sprite structures and connect functional frontage parking."""
     from haven_uniform_buildings import normalize,BASE
     from haven_commercial_access import compose
+    from haven_pawn_relocation import relocate
     doc=json.loads((ROOT/f"worlds/published/source-{BASE}.world.json").read_bytes())
     archive=json.loads((ROOT/f"worlds/published/world-{BASE}.world.json").read_bytes())
     normalized=normalize(doc,archive)
-    return compose(normalized,json.loads((ROOT/"worlds/published/world-e6bea7fb661375ce9602.world.json").read_bytes()))
+    commercial=compose(normalized,json.loads((ROOT/"worlds/published/world-e6bea7fb661375ce9602.world.json").read_bytes()))
+    return relocate(commercial,json.loads((ROOT/"worlds/published/world-cf1b9c5595966991bbe7.world.json").read_bytes()))
 
 def main():
     parser=argparse.ArgumentParser(description=__doc__)
