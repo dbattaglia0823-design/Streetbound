@@ -694,7 +694,7 @@ func _process(dt: float) -> void:
 					car.nitrous_active=bool(exhaust_state[0])
 					car.boost_psi=float(exhaust_state[1])
 					car.throttle=float(exhaust_state[2])
-					car.transmission.rpm=float(exhaust_state[3])
+					car.transmission.set_rendered_rpm(float(exhaust_state[3]))
 					var rendered_gear: int=int(exhaust_state[4])
 					if rendered_gear != car.transmission.gear:
 						car.transmission.gear=rendered_gear
@@ -754,7 +754,7 @@ static func _lamp_state(car: VehicleController2D) -> Array:
 
 static func _exhaust_state(car: VehicleController2D) -> Array:
 	return [car.nitrous_active,car.boost_psi,car.throttle,
-		car.transmission.rpm,car.transmission.gear]
+		car.transmission.running_rpm(),car.transmission.gear]
 
 static func valid_exhaust_state(value: Variant) -> bool:
 	if not value is Array or value.size()!=5 or typeof(value[0])!=TYPE_BOOL:

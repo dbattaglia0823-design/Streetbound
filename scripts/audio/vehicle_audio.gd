@@ -533,7 +533,7 @@ func _process(dt: float) -> void:
 	_limiter_cooldown = maxf(0.0,_limiter_cooldown-delta)
 	_curb_cooldown = maxf(0.0,_curb_cooldown-delta)
 	var cfg: VehicleConfig = vehicle.config
-	var rpm := clampf(vehicle.transmission.rpm,cfg.idle_rpm,cfg.redline_rpm)
+	var rpm := clampf(vehicle.transmission.running_rpm(),0.0,cfg.redline_rpm)
 	var revs := clampf((rpm-cfg.idle_rpm)/maxf(1.0,cfg.redline_rpm-cfg.idle_rpm),
 		0.0,1.0)
 	var throttle := clampf(vehicle.brake if vehicle.reversing else vehicle.throttle,
@@ -581,13 +581,14 @@ func _process(dt: float) -> void:
 	var load_gains: Vector2 = RpmMix.load_weights(_filtered_load, normalized_boost, revs)
 	var weight: PackedFloat32Array = RpmMix.rpm_weights(rpm, Synth.REFERENCE_RPM)
 	var smoothing := 1.0-exp(-11.0*delta)
+	# All idle pitch/level changes derive from actual running RPM rather
+	# than an independent per-audio-clock pulse; use the existing streams.
 	var idle_pulse := 1.0
-	if revs <= 0.13 and throttle < 0.2:
-		idle_pulse += cfg.audio_lope*0.085*sin(_clock*9.1)
+	if _induction!="electric" and throttle<.16 and road_speed<1.4 and absf(rpm-cfg.idle_rpm)<110.0:
+		idle_pulse=clampf(rpm/maxf(1.0,cfg.idle_rpm),.89,1.11)
 	for i in 4:
 		var reference_rpm := float(Synth.REFERENCE_RPM[i])
-		var target_pitch := clampf(rpm/reference_rpm,0.42,2.0)* \
-			(1.0+cfg.audio_lope*0.002*sin(_clock*6.1))
+		var target_pitch := clampf(rpm/reference_rpm,0.42,2.0)
 		for side in 2:
 			var player: AudioStreamPlayer = _loop_players[i+side*4]
 			player.pitch_scale = lerpf(player.pitch_scale,target_pitch,
@@ -668,18 +669,18 @@ func _process(dt: float) -> void:
 	# Pitch follows its real RPM, but a single recording is NOT treated as a
 	# multi-RPM OEM pack. Its restrained level preserves tonal identity.
 	if recorded_texture.stream != null:
-		var texture_pitch := clampf(0.72+revs*0.78,0.72,1.50)
+		var texture_pitch := clampf((0.72+revs*0.78)*idle_pulse,0.64,1.50)
 		recorded_texture.pitch_scale = lerpf(recorded_texture.pitch_scale,
 			texture_pitch,1.0-exp(-8.0*delta))
 		var recorded_db := -34.0+throttle*6.0+revs*1.5+ \
 			cfg.audio_aggression*1.0+ \
-			linear_to_db(maxf(combustion_gain,0.001))
+			linear_to_db(maxf(combustion_gain*idle_pulse,0.001))
 		recorded_texture.volume_db = lerpf(recorded_texture.volume_db,
 			-80.0 if muted else recorded_db,1.0 if muted else 1.0-exp(-9.0*delta))
 	# Recorded six-band generic CC0 bed for combustion engines lacking their
 	# own recordings. Family-specific samples remain the preferred source.
 	if is_instance_valid(generic_recorded_engine):
-		generic_recorded_engine.update_mix(rpm,_filtered_load,normalized_boost,muted,delta)
+		generic_recorded_engine.update_mix(rpm,_filtered_load,normalized_boost,muted,delta,idle_pulse)
 	_mix_tire_audio(vehicle.tire_feedback_strength(),vehicle.surface,speed,vehicle.is_airborne(),delta)
 	for player in [shift,blowoff,flutter,pop,impact,ignition,
 			shutdown,downshift,limiter,curb]:
