@@ -1187,7 +1187,7 @@ func _show_page(page: String) -> void:
 	var focused: Control
 	match page:
 		"paused","garage":
-			focused = dashboard.nav_buttons.get("resume") if is_instance_valid(dashboard) else pause_screen.controls.get("resume")
+			focused = dashboard.nav_buttons.get("garage" if page=="garage" else "resume") if is_instance_valid(dashboard) else pause_screen.controls.get("resume")
 		"settings":
 			focused = settings_screen.controls.get("sfx_toggle")
 		"multiplayer":
@@ -1255,7 +1255,7 @@ func open_garage_collection() -> void:
 	if menu_state!="garage" or not garage_access_allowed():return
 	_garage_submenu=true
 	resume_game()
-	garage_selector.open_menu()
+	garage_selector.open_menu(true)
 	if not garage_selector.overlay.visible:return_from_garage_submenu()
 
 func open_garage_upgrades() -> void:

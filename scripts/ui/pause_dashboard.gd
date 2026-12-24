@@ -162,7 +162,7 @@ func _build_frame() -> void:
 	_label(rail, "BrowseCaption", "EXPLORE", Rect2(18, 16, 177, 23), 12, LIME)
 	var definitions := [
 		["resume", "RESUME"], ["map", "WORLD MAP"],
-		["events", "EVENTS"], ["career", "CAREER"], ["cars", "CARS"],
+		["events", "EVENTS"], ["career", "CAREER"], ["cars", "FIND CARS"],
 		["upgrades", "UPGRADES"], ["settings", "SETTINGS"],
 		["main_menu", "MAIN MENU"], ["quit", "EXIT GAME"]
 	]
@@ -331,7 +331,7 @@ func _style_navigation() -> void:
 		var button: Button = nav_buttons[key]
 		var selected: bool = key == section
 		RacingStyle.button(button,selected or key=="resume",17 if key!="more" else 15)
-		if key=="quit":
+		if key=="quit" or (key=="resume" and garage_mode):
 			var normal := RacingStyle.surface(Color("#b51e30"),Color("#ff293e"),3)
 			normal.set_content_margin_all(6)
 			var hover := normal.duplicate() as StyleBoxFlat
@@ -403,11 +403,19 @@ func show_section(which: String) -> void:
 
 func set_garage_mode(enabled: bool) -> void:
 	garage_mode=enabled
-	var keys: Array=["resume","garage","collection","upgrades","crew","career","cars"] if enabled else ["resume","map","events","career","garage","settings","main_menu","quit","more"]
+	var keys: Array=["garage","collection","upgrades","crew","career","cars","resume"] if enabled else ["resume","map","events","career","garage","settings","main_menu","quit","more"]
 	for key in nav_buttons:
 		var button: Button=nav_buttons[key]
 		button.visible=keys.has(key)
-		if button.visible:button.position.y=47+keys.find(key)*58
+		if button.visible:
+			button.position.y=47+keys.find(key)*58
+			# Keep Tab order consistent with the visible vertical order.
+			var i:int=keys.find(key)
+			button.focus_neighbor_top=button.get_path_to(nav_buttons[keys[i-1]]) if i>0 else NodePath("")
+			button.focus_neighbor_bottom=button.get_path_to(nav_buttons[keys[i+1]]) if i+1<keys.size() else NodePath("")
+	for i in keys.size():
+		var button:Button=nav_buttons[keys[i]]
+		button.get_parent().move_child(button,i+1)
 	nav_buttons.resume.text="LEAVE GARAGE" if enabled else "RESUME"
 	nav_buttons.garage.text="WORKSHOP" if enabled else "FIND GARAGE"
 	get_node("PauseHeader/Brand").text="STREETBOUND   /   GARAGE" if enabled else "STREETBOUND   /   PAUSED"
@@ -502,10 +510,6 @@ func _show_garage() -> void:
 		var stripe:=ColorRect.new()
 		stripe.color=Color("#d6aa51");stripe.position=Vector2(218+side*294,58);stripe.size=Vector2(4,252)
 		stripe.mouse_filter=Control.MOUSE_FILTER_IGNORE;bay.add_child(stripe)
-	_panel(bay,"ToolCabinet",Rect2(29,65,125,95),Color("#53252a"),Color("#85868a"))
-	_label(bay,"Tools","TOOLS",Rect2(42,79,98,35),15)
-	_panel(bay,"PartsCabinet",Rect2(566,65,126,95),Color("#171d23"),Color("#85868a"))
-	_label(bay,"Parts","PARTS",Rect2(580,79,98,35),15)
 	_label(bay,"BayNumber","SERVICE BAY  /  01",Rect2(20,5,690,35),16,LIME)
 	var preview:=TextureRect.new()
 	preview.name="WorkshopVehicle"
@@ -1022,7 +1026,7 @@ func _car_dealership_site(entry: Dictionary) -> Dictionary:
 
 
 func _show_cars() -> void:
-	_heading("CARS", "Browse Every Car",
+	_heading("FIND CARS", "Browse Every Car",
 		"Stock ratings 1–10 (weight ↑ means lighter). Select a car for GPS directions to its dealer.")
 	car_search = LineEdit.new()
 	car_search.name = "CarSearch"
