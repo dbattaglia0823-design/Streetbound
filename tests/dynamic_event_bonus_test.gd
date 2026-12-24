@@ -32,6 +32,15 @@ func _run()->void:
 	var profile:=OS.get_environment("STREETBOUND_QA_PROFILE").simplify_path().to_lower()
 	if profile.is_empty() or not OS.get_user_data_dir().simplify_path().to_lower().begins_with(profile+"/") or FileAccess.file_exists(Wallet.SAVE_PATH):
 		printerr("FAIL fresh isolated QA profile required");quit(1);return
+	var haven_policy:=Bonus.policy(Bonus.WORLD_ID)
+	check("historical_haven_policy_still_valid",Bonus.validate_policy(Bonus.WORLD_ID,haven_policy) and Bonus.valid_world(Bonus.WORLD_ID))
+	haven_policy.race_ids.clear()
+	check("policy_accessor_cannot_mutate_cached_rules",Bonus.policy(Bonus.WORLD_ID).race_ids.size()==3)
+	var proposed:Dictionary={"version":1,"world_id":Bonus.CROWN_WORLD_ID,"slot_seconds":360,"minimum_window_seconds":180,"maximum_window_seconds":300,"race_ids":["race-fixture"],"robbery_contact_ids":["marker-contact"],"robbery_target_keys":["marker-contact/offer/marker-site"]}
+	check("explicit_map_policy_shape_valid",Bonus.validate_policy(Bonus.CROWN_WORLD_ID,proposed))
+	for invalid in [null,[],{},proposed.merged({"world_id":Bonus.WORLD_ID},true),proposed.merged({"slot_seconds":240},true),proposed.merged({"minimum_window_seconds":"180"},true),proposed.merged({"maximum_window_seconds":100},true),proposed.merged({"race_ids":["race-fixture","race-fixture"]},true),proposed.merged({"race_ids":[1]},true),proposed.merged({"robbery_target_keys":["marker-forged/offer/marker-site"]},true),proposed.merged({"robbery_target_keys":["marker-contact/offer/marker-site/extra"]},true),proposed.merged({"robbery_target_keys":[]},true)]:
+		check("malformed_or_cross_map_policy_fails_closed",not Bonus.validate_policy(Bonus.CROWN_WORLD_ID,invalid),invalid)
+	check("unconfigured_arbitrary_world_disabled",not Bonus.valid_world("other.world.json") and not Bonus.validate_policy("other.world.json",proposed))
 	check("bounded_heat_policy",Bonus.heat(0)==2 and Bonus.heat(1)==3 and Bonus.heat(3)==5 and Bonus.heat(5)==5 and Bonus.heat(Wallet.MAX_FUNDS)==5)
 	check("exact_integer_bonus_no_overflow",Bonus.payout_bonus(0,100)==0 and Bonus.payout_bonus(5,100)==8 and Bonus.payout_bonus(6,100)==9 and Bonus.payout_bonus(Wallet.MAX_FUNDS,Wallet.MAX_FUNDS)==Wallet.MAX_FUNDS and Bonus.payout_bonus(MP.MAX_EXACT_REWARD-1,MP.MAX_EXACT_REWARD)==MP.MAX_EXACT_REWARD)
 	var original_weights:=Loot.WEIGHTS.duplicate(true)

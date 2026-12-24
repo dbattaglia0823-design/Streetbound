@@ -12,15 +12,59 @@ const POLICIES={
 static func claim_prefix(world_id:String)->String:
 	return str(POLICIES.get(world_id,{}).get("prefix",""))
 
+# Game-authored, read-only resources. Cache both valid and rejected policy
+# lookups; frequent HUD/receipt checks never reparse JSON. Return copies from
+# the public accessor so callers cannot mutate the shared accepted policy.
+static var _policy_cache:Dictionary={}
+
+static func _whole_number(value:Variant,lo:int,hi:int)->bool:
+	return (value is int or value is float) and is_finite(float(value)) and float(value)==floorf(float(value)) and float(value)>=lo and float(value)<=hi
+
+static func _safe_id(value:Variant)->bool:
+	if not value is String or value.is_empty() or value.length()>96:return false
+	for c in value:
+		if not "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789-_.".contains(c):return false
+	return true
+
+static func _id_list(value:Variant,prefix:String,limit:int)->bool:
+	if not value is Array or value.size()>limit:return false
+	var seen:Dictionary={}
+	for id in value:
+		if not _safe_id(id) or not str(id).begins_with(prefix) or seen.has(id):return false
+		seen[id]=true
+	return true
+
+static func validate_policy(world_id:String,parsed:Variant)->bool:
+	if not POLICIES.has(world_id) or not parsed is Dictionary or parsed.get("version",0)!=1 or parsed.get("world_id","")!=world_id:return false
+	# Cross-map anti-farming relies on one global UTC slot length.
+	if not _whole_number(parsed.get("slot_seconds"),360,360):return false
+	var shortest:Variant=parsed.get("minimum_window_seconds")
+	var longest:Variant=parsed.get("maximum_window_seconds")
+	if not _whole_number(shortest,60,300) or not _whole_number(longest,60,300) or float(longest)<float(shortest):return false
+	var races:Variant=parsed.get("race_ids")
+	var contacts:Variant=parsed.get("robbery_contact_ids")
+	if not _id_list(races,"race-",32) or not _id_list(contacts,"marker-",16) or (races.is_empty() and contacts.is_empty()):return false
+	if world_id==WORLD_ID:return true # Original Haven contact-based policy.
+	var targets:Variant=parsed.get("robbery_target_keys")
+	if not targets is Array or targets.is_empty() or targets.size()>64:return false
+	var seen:Dictionary={}
+	for target in targets:
+		if not target is String or target.length()>130 or seen.has(target):return false
+		var parts:PackedStringArray=target.split("/",true)
+		if parts.size()!=3 or not _safe_id(parts[0]) or not _safe_id(parts[1]) or not _safe_id(parts[2]) or parts[0] not in contacts or not parts[2].begins_with("marker-"):return false
+		seen[target]=true
+	return true
+
+static func _policy(world_id:String)->Dictionary:
+	if not POLICIES.has(world_id):return {}
+	if _policy_cache.has(world_id):return _policy_cache[world_id]
+	var path:=str(POLICIES[world_id].config)
+	var parsed:Variant=JSON.parse_string(FileAccess.get_file_as_string(path)) if FileAccess.file_exists(path) else null
+	_policy_cache[world_id]=parsed if validate_policy(world_id,parsed) else {}
+	return _policy_cache[world_id]
+
 static func policy(world_id:String)->Dictionary:
-	var path:=str(POLICIES.get(world_id,{}).get("config",""))
-	if path.is_empty() or not FileAccess.file_exists(path):return {}
-	var parsed:Variant=JSON.parse_string(FileAccess.get_file_as_string(path))
-	if not parsed is Dictionary or parsed.get("version",0)!=1 or parsed.get("world_id","")!=world_id:return {}
-	# All opted-in maps share the same slot length / global anti-farming
-	# high-water, so switching maps cannot create a second bonus.
-	if parsed.get("slot_seconds",0)!=360:return {}
-	return parsed
+	return _policy(world_id).duplicate(true)
 const CASH_MULTIPLIER:=1.5
 const DRIVER_XP_MULTIPLIER:=1.5
 const CAR_XP_MULTIPLIER:=1.5
@@ -57,7 +101,7 @@ static func summary()->String:
 	return "1.5× CASH / DRIVER XP / CAR XP / REP   •   BETTER PART ODDS   •   +2 HEAT (MAX 5)"
 
 static func valid_world(world_id:String)->bool:
-	return POLICIES.has(world_id) and FileAccess.file_exists(str(POLICIES[world_id].config))
+	return not _policy(world_id).is_empty()
 
 static func valid_event_key(key:String)->bool:
 	var world_id:=key.get_slice("::",0)
