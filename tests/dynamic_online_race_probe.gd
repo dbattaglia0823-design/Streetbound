@@ -1,0 +1,156 @@
+extends SceneTree
+## Real ENet host/guest, actual Haven main scene and reward saves. Only the
+## isolated host fixture supplies gate-crossing poses and the clean-escape
+## callback; this isn't a full human-driven road race or police chase.
+const Publication=preload("res://scripts/world/world_publication.gd")
+const Grid=preload("res://scripts/world/race_start_grid.gd")
+const EVENT="race-hr-rookie"
+var failures:Array[String]=[]
+var unix_ms:int=0
+var mono_offset:int=0
+func _initialize()->void:call_deferred("_run")
+func check(label:String,ok:bool)->bool:
+	print("%s %s"%["PASS" if ok else "FAIL",label])
+	if not ok:failures.append(label)
+	return ok
+func poll(predicate:Callable,limit:=500)->bool:
+	for i in limit:
+		if predicate.call():return true
+		await create_timer(.05).timeout
+	return predicate.call()
+func finish()->void:
+	print("DYNAMIC ONLINE RACE: ","PASS" if failures.is_empty() else str(failures))
+	quit(0 if failures.is_empty() else 1)
+func _run()->void:
+	var args:=OS.get_cmdline_user_args()
+	var profile:=OS.get_environment("STREETBOUND_QA_PROFILE").simplify_path().to_lower()
+	if args.size()!=3 or profile.is_empty() or not OS.get_user_data_dir().simplify_path().to_lower().begins_with(profile+"/") or Publication.current().id!="haven-reach.world.json":
+		quit(1);return
+	var host:=args[0]=="host"
+	var spectator:=args[0]=="spectator"
+	var invite:=args[1]
+	var session:=root.get_node("OnlineSession")
+	if host:
+		if not check("host_session",session.host_session("Dynamic Host",int(args[2]))):finish();return
+		var f:=FileAccess.open(invite,FileAccess.WRITE);f.store_string(session.get_invite_code());f.close()
+	else:
+		if not check("invite",await poll(func():return FileAccess.file_exists(invite))):finish();return
+		if not check("join",session.join_invite(FileAccess.get_file_as_string(invite),"Dynamic Guest")):finish();return
+	if not check("admitted",await poll(func():return session.active and session.players.size()>=(3 if spectator else 2))):finish();return
+	change_scene_to_file("res://scenes/main.tscn")
+	if not check("real_world",await poll(func():return current_scene!=null and current_scene.get("online_world")!=null)):finish();return
+	var game:=current_scene
+	var net:Node=game.online_world
+	var race:Node=net.friend_race
+	var events:Node=get_first_node_in_group("dynamic_events")
+	var wallet:VehicleOwnership=game.vehicle_ownership
+	if not check("canonical_dynamic_race_catalog",race.dynamic_race_events.has(EVENT) and events.enabled):finish();return
+	var initial_balance:=wallet.balance
+	if host:
+		var slot:=7000000
+		while events._candidate_for_slot(slot).get("target_id","")!=EVENT:slot+=2
+		unix_ms=slot*events.slot_seconds*1000
+		if not check("isolated_fixture_clock",events.set_test_clock(func()->Array:return [unix_ms,Time.get_ticks_msec()+mono_offset])):finish();return
+		var event:Dictionary=events.snapshot()
+		var key:=str(event.id)
+		check("no_wrong_kind_or_target_claim",not net.dynamic_claim(key,"robbery",EVENT) and not net.dynamic_claim(key,"race","wrong"))
+		if not check("remote_authoritative_car",await poll(func():return net.peer_cars.size()==1 and session.world_ready_peers.size()==1)):finish();return
+		var peer:=int(net.peer_cars.keys()[0])
+		var record:Dictionary=race.dynamic_race_events[EVENT]
+		Grid.teleport(net.local_vehicle,race.authored_grid_pose(record.grid,0))
+		Grid.teleport(net.peer_cars[peer],race.authored_grid_pose(record.grid,1))
+		await create_timer(.7).timeout
+		race._host_offer()
+		if not check("real_offer_binds_canonical_event",race.state=="lobby" and race.dynamic_offer_id==key):finish();return
+		# Expire an unstarted offer; the next canonical rotation can open a
+		# new lobby, but no stale ID or payout survives the first.
+		if not check("guest_reconnects_active_rotation",await poll(func():return FileAccess.file_exists(invite+".reconnected") and net.peer_cars.size()==1 and session.world_ready_peers.size()==1)):finish();return
+		peer=int(net.peer_cars.keys()[0])
+		check("forged_guest_snapshot_did_not_replace_host",events.snapshot().get("id")==key)
+		await create_timer(.3).timeout
+		mono_offset+=events.slot_seconds*1000
+		if not check("unstarted_lobby_expires",await poll(func():return race.state=="aborted")):finish();return
+		check("expired_claim_rejected",not net.dynamic_claim(key,"race",EVENT) and wallet.balance==initial_balance)
+		var next_slot:=slot+2
+		while events._candidate_for_slot(next_slot).get("target_id","")!=EVENT:next_slot+=2
+		unix_ms=next_slot*events.slot_seconds*1000
+		mono_offset=0
+		await create_timer(1.2).timeout
+		event=events.snapshot()
+		key=str(event.id)
+		race._host_offer()
+		if not check("fresh_offer_after_expiry",race.state=="lobby" and race.dynamic_offer_id==key):finish();return
+		if not check("guest_ready_via_rpc",await poll(func():return race.entries.has(peer))):finish();return
+		race._host_start()
+		if not check("green_claim_and_real_heat",await poll(func():return race.state=="running" and race.dynamic_run_id==key and net.shared_police.wanted_level==2)):finish();return
+		check("host_target_only",net.police_target_peer==1)
+		# This is a fixture for gate/escape authorization, not chase AI.
+		net.shared_police.set_physics_process(false)
+		check("reservation_not_repeatable",not net.dynamic_claim(key,"race",EVENT))
+		unix_ms+=events.slot_seconds*1000
+		mono_offset+=events.slot_seconds*1000
+		check("claimed_survives_advertised_expiry",events.snapshot().get("state")=="claimed" and events.snapshot().get("remaining_ms")==0)
+		var signal_file:=FileAccess.open(invite+".late",FileAccess.WRITE)
+		signal_file.store_string("ready")
+		signal_file.close()
+		if not check("late_spectator_ready",await poll(func():return session.players.size()==3 and session.world_ready_peers.size()==2)):finish();return
+		await create_timer(2.5).timeout
+		check("late_spectator_not_in_frozen_race",race.entries.size()==2)
+		# Host-owned legal gate-crossing fixture, not remote progress claims.
+		race.started_ms=Time.get_ticks_msec()-race._minimum_finish_ms()-100
+		for gate in race.street_gates:
+			for id in [1,peer]:
+				var car:VehicleController2D=net.local_vehicle if id==1 else net.peer_cars[id]
+				var before:Vector2=gate.position-gate.forward*1.5
+				var after:Vector2=gate.position+gate.forward*1.5
+				race.entries[id].prev_position=before*20.0
+				race.entries[id].prev_level_ok=true
+				Grid.teleport(car,Grid.pose(after,gate.forward))
+			race._host_evaluate_street(.15)
+		if not check("host_verified_both_finishers",race.entries[1].status=="finished" and race.entries[peer].status=="finished"):finish();return
+		check("no_payout_before_clean_escape",race.state=="running" and wallet.balance==initial_balance)
+		# Explicitly fixture the native clean escape signal, followed by its
+		# ordinary host police cleanup. No guest has any way to invoke it.
+		net.shared_police.clean_escape.emit(2)
+		net.shared_police._escape()
+		if not check("clean_escape_settles_verified_finishes",race.state=="results" and race.results.size()==2 and wallet.balance>initial_balance):finish();return
+		var awarded:=wallet.balance
+		race._award_own_finish()
+		check("host_replay_does_not_duplicate",wallet.balance==awarded)
+		check("claim_consumed",wallet.has_dynamic_event_claim(key) and not net.dynamic_claim(key,"race",EVENT))
+		await create_timer(3.0).timeout
+	elif spectator:
+		if not check("late_peer_receives_expired_claim_snapshot",await poll(func():return events.snapshot().get("state")=="claimed" and events.snapshot().get("remaining_ms")==0)):finish();return
+		if not check("late_peer_receives_running_state",await poll(func():return race.state=="running" and not race.dynamic_run_id.is_empty())):finish();return
+		race._request_ready.rpc_id(1,race.race_id,true)
+		if not check("late_peer_spectates_without_reward",await poll(func():return race.state=="results") and not race.entries.has(int(session.own_id())) and wallet.balance==initial_balance):finish();return
+		session.leave_session()
+	else:
+		if not check("host_snapshot_visible",await poll(func():return events.snapshot().get("target_id") == EVENT)):finish();return
+		var event:Dictionary=events.snapshot()
+		check("guest_director_cannot_claim",not events.claim(str(event.id),"race",EVENT))
+		if not check("dynamic_lobby_received",await poll(func():return race.state=="lobby" and race.dynamic_offer_id==event.id)):finish();return
+		# Deliberately attempt an authority-only snapshot with a forged ID.
+		# ENet rejects this guest RPC; the host keeps its canonical slot.
+		var forged:=event.duplicate(true)
+		forged.id="haven-dynamic:1:race:forged"
+		net._dynamic_snapshot.rpc_id(1,forged)
+		var expired_race:int=race.race_id
+		var before_scene:=current_scene
+		session._on_server_disconnected()
+		if not check("actual_enet_reconnect_same_scene",await poll(func():return session.active and not session.reconnecting and current_scene==before_scene)):finish();return
+		if not check("rejoined_guest_sees_active_rotation",await poll(func():return events.snapshot().get("id")==event.id and race.state=="lobby")):finish();return
+		var f:=FileAccess.open(invite+".reconnected",FileAccess.WRITE)
+		f.store_string("ready");f.close()
+		if not check("guest_sees_stale_lobby_abort",await poll(func():return race.state=="aborted")):finish();return
+		if not check("guest_receives_fresh_rotation",await poll(func():return race.state=="lobby" and race.race_id>expired_race)):finish();return
+		race._request_ready.rpc_id(1,expired_race,true)
+		await create_timer(.25).timeout
+		check("stale_ready_rpc_cannot_join_new_event",not race.entries.has(int(session.own_id())))
+		race._request_ready.rpc_id(1,race.race_id,true)
+		if not check("guest_sees_verified_results",await poll(func():return race.state=="results" and race.results.size()==2 and wallet.balance>initial_balance)):finish();return
+		var awarded:=wallet.balance
+		race._award_own_finish()
+		check("guest_replay_does_not_duplicate",wallet.balance==awarded)
+		session.leave_session()
+	finish()

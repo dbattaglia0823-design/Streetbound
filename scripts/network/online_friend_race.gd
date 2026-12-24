@@ -54,6 +54,13 @@ var active_grid: Dictionary = {}
 var active_road_layer := 0
 var _view_layer := 0
 var active_reward_settings: Dictionary = {}
+var dynamic_race_events: Dictionary = {}
+var dynamic_offer_id := ""
+var dynamic_run_id := ""
+var dynamic_clean_escape := false
+var dynamic_escape_deadline := 0
+const DYNAMIC_ESCAPE_GRACE_MS := 180000
+const DynamicBonus = preload("res://scripts/world/dynamic_event_bonus.gd")
 var active_stage_radius_m := STAGE_RADIUS_M
 var active_gate_radius_m := STREET_GATE_RADIUS_M
 var active_time_limit_ms := TIME_LIMIT_MS
@@ -119,6 +126,11 @@ func _ready() -> void:
 			var record: Dictionary = authored_event_spec(definition, route, online_world.world)
 			if not record.is_empty() and not race_events.has(str(definition.id)):
 				race_events[str(definition.id)] = record
+				if str(session.world_identity.get("id",""))==DynamicBonus.WORLD_ID and str(definition.id) in ["race-hr-rookie","race-hr-central","race-hr-marina"]:
+					var directed := Navigation.new()
+					directed.setup(race_node.call("preview_course"),str(definition.get("mode",""))=="circuit")
+					var dynamic_spec:=dynamic_event_spec(definition,directed,online_world.world)
+					if not dynamic_spec.is_empty():dynamic_race_events[str(definition.id)]=dynamic_spec
 	available = not race_events.is_empty()
 	if not available:
 		push_warning("Friend race unavailable: supported routes not present")
@@ -128,6 +140,10 @@ func _ready() -> void:
 	session.peer_id_rebound.connect(_on_peer_rebound)
 	session.reconnect_finished.connect(_on_reconnect_finished)
 	session.session_closed.connect(_on_session_closed)
+	if session.hosting and is_instance_valid(online_world.shared_police):
+		online_world.shared_police.clean_escape.connect(_dynamic_clean_escape)
+		online_world.shared_police.escaped.connect(_dynamic_pursuit_ended)
+		online_world.shared_police.busted.connect(_dynamic_busted)
 	var overlay := CanvasLayer.new()
 	overlay.name = "FriendRaceOverlay"
 	overlay.layer = 5
@@ -393,6 +409,40 @@ static func authored_event_spec(definition: Dictionary, nav: RefCounted, world: 
 		"off_route_limit":maxf(STREET_OFF_ROUTE_LIMIT_M, checkpoint_radius * 1.35),
 		"limit_ms":allowed_limit_ms}
 
+# Dynamic ground races must have actual flat paved route and separated
+# grid footprints on the same surface, not merely a checkpoint preview.
+static func dynamic_ground_paved(world:Node2D,point:Vector2)->bool:
+	if not point.is_finite() or not is_instance_valid(world) or not world.has_method("surface_at"):
+		return false
+	var surface:Dictionary=world.surface_at(point*PPM)
+	return str(surface.get("name",""))=="ASPHALT" and float(surface.get("grip",0))>=0.99
+
+static func dynamic_event_spec(definition:Dictionary,nav:RefCounted,world:Node2D)->Dictionary:
+	var record:=authored_event_spec(definition,nav,world)
+	if record.is_empty() or int(record.road_layer)!=0 or int(record.race_heat)>1 or str(definition.get("competition","standard"))!="standard":
+		return {}
+	var path:PackedVector2Array=nav.get("points_m")
+	for i in range(1,path.size()):
+		var a:=path[i-1]
+		var b:=path[i]
+		var samples:=maxi(1,ceili(a.distance_to(b)/ROUTE_CHECK_SPACING_M))
+		for k in samples:
+			if not dynamic_ground_paved(world,a.lerp(b,float(k)/samples)):return {}
+	if not dynamic_ground_paved(world,path[-1]):return {}
+	var poses:Array[Dictionary]=[]
+	for i in 4:
+		var pose:=authored_grid_pose(definition,i)
+		if pose.is_empty():return {}
+		for prior in poses:
+			if not Grid.separated(prior,pose):return {}
+		var center:=Grid.point(pose)
+		var forward:=Vector2.UP.rotated(Grid.angle(pose))
+		for longitudinal in [-2.5,0.0,2.5]:
+			for lateral in [-1.2,0.0,1.2]:
+				if not dynamic_ground_paved(world,center+forward*longitudinal+forward.orthogonal()*lateral):return {}
+		poses.append(pose)
+	return record
+
 ## Prefer player/enemy start poses authored in the map. Fill absent AI
 ## positions with the editor's formation rules for time-trial friend races.
 static func authored_grid_pose(definition: Dictionary, index: int) -> Dictionary:
@@ -460,10 +510,11 @@ func _nearest_available_event(car: VehicleController2D) -> String:
 			distance = gap
 	return nearest
 
-func _configure_event(key: String) -> bool:
+func _configure_event(key: String, dynamic:=false) -> bool:
 	if not race_events.has(key):
 		return false
-	var record: Dictionary = race_events[key]
+	var record: Dictionary = dynamic_race_events.get(key,{}) if dynamic else race_events[key]
+	if record.is_empty():return false
 	event_id = key
 	event_kind = str(record["kind"])
 	active_title = str(record["title"])
@@ -599,9 +650,14 @@ func _host_offer() -> void:
 			state not in ["idle", "results", "aborted"]:
 		return
 	var chosen := _nearest_available_event(_car_for(1))
-	if chosen.is_empty() or not _eligible_model(1,chosen) or not _configure_event(chosen) or \
+	var offered:Dictionary=online_world.dynamic_active("race",chosen) if dynamic_race_events.has(chosen) else {}
+	if chosen.is_empty() or not _eligible_model(1,chosen) or not _configure_event(chosen,not offered.is_empty()) or \
 			not _near_start(_car_for(1)):
 		return
+	dynamic_offer_id = str(offered.get("id",""))
+	dynamic_run_id = ""
+	dynamic_clean_escape = false
+	dynamic_escape_deadline = 0
 	race_id += 1
 	state = "lobby"
 	entries = {1: {"name": str(session.players[1].get("name", "Host")),
@@ -656,6 +712,9 @@ func _host_start() -> void:
 			_status = "All racers must be parked at the event start, ready, and connected."
 			_publish()
 			return
+	if not dynamic_offer_id.is_empty() and (str(online_world.dynamic_active("race", event_id).get("id","")) != dynamic_offer_id or not online_world.dynamic_police_clear()):
+		_host_cancel()
+		return
 	var ids: Array = entries.keys()
 	ids.sort()
 	_countdown_slots.clear()
@@ -712,6 +771,11 @@ func _host_green() -> void:
 		if str(entries[id].get("status", "")) == "staged" and not _layer_eligible(_car_for(int(id)), active_road_layer):
 			_host_cancel()
 			return
+	if not dynamic_offer_id.is_empty():
+		if not online_world.dynamic_police_clear() or not online_world.dynamic_claim(dynamic_offer_id,"race",event_id):
+			_host_cancel()
+			return
+		dynamic_run_id = dynamic_offer_id
 	state = "running"
 	started_ms = Time.get_ticks_msec()
 	cut_at_ms=started_ms+1000*int(active_reward_settings.get("cut_seconds",30))
@@ -726,13 +790,35 @@ func _host_green() -> void:
 		entries[id]["prev_position"] = car.global_position
 		entries[id]["prev_level_ok"] = _layer_eligible(car, active_road_layer)
 		entries[id]["prev_progress"] = 0.0
-	if session.hosting and online_world.has_method("on_illegal_race_started"):
+	if not dynamic_run_id.is_empty():
+		var base_heat := int(race_events[event_id].get("race_heat",0))
+		if not online_world.call("_start_verified_police_pursuit",1,DynamicBonus.heat(base_heat)):
+			_host_cancel()
+			return
+	elif session.hosting and online_world.has_method("on_illegal_race_started"):
 		online_world.call("on_illegal_race_started")
 	match event_kind:
 		"circuit": _status = "GREEN! Complete every circuit checkpoint!"
 		"street": _status = "GREEN! Follow the streets and cross every checkpoint!"
 		_: _status = "GREEN! Quarter-mile sprint to the finish."
+	if not dynamic_run_id.is_empty():
+		_status += " TEAM PURSUIT: host must finish and escape."
 	_publish()
+
+func _dynamic_clean_escape(_heat: int) -> void:
+	if state == "running" and not dynamic_run_id.is_empty() and int(online_world.police_target_peer)==1:
+		dynamic_clean_escape = true
+
+func _dynamic_pursuit_ended() -> void:
+	if state == "running" and not dynamic_run_id.is_empty():
+		if not dynamic_clean_escape:
+			_host_cancel()
+		else:
+			_host_check_done()
+
+func _dynamic_busted(_reason: String) -> void:
+	if state == "running" and not dynamic_run_id.is_empty() and not dynamic_clean_escape:
+		_host_cancel()
 
 func _host_forfeit(id: int, reason: String) -> void:
 	if state not in ["countdown", "running"] or not entries.has(id):
@@ -757,6 +843,17 @@ func _host_check_done() -> void:
 	for id in entries:
 		if str(entries[id].get("status", "")) not in ["finished", "dnf"]:
 			return
+	if not dynamic_run_id.is_empty():
+		if str(entries.get(1,{}).get("status","")) != "finished":
+			_host_cancel()
+			return
+		if not dynamic_clean_escape:
+			if dynamic_escape_deadline==0:
+				dynamic_escape_deadline=Time.get_ticks_msec()+DYNAMIC_ESCAPE_GRACE_MS
+				_status="FINISH VERIFIED / Host must escape police for team payout."
+				_publish()
+			return
+		online_world.dynamic_finish(dynamic_run_id,true)
 	state = "results"
 	results = sorted_finishers(entries,_contest()=="drift")
 	var world_id: String = str(session.world_identity.get("id","unknown"))
@@ -773,6 +870,8 @@ func _host_cancel() -> void:
 		return
 	if state == "countdown":
 		online_world.local_vehicle.external_input = _host_car_was_external
+	if not dynamic_run_id.is_empty():
+		online_world.dynamic_finish(dynamic_run_id,false)
 	state = "aborted"
 	_status = "Friend race cancelled. No rewards were granted."
 	results_until_ms = Time.get_ticks_msec() + 6000
@@ -1038,6 +1137,9 @@ func _physics_process(dt: float) -> void:
 		return
 	if session.hosting:
 		match state:
+			"lobby":
+				if not dynamic_offer_id.is_empty() and str(online_world.dynamic_active("race",event_id).get("id","")) != dynamic_offer_id:
+					_host_cancel()
 			"countdown":
 				for id in entries:
 					var car := _car_for(int(id))
@@ -1056,6 +1158,8 @@ func _physics_process(dt: float) -> void:
 					_host_green()
 			"running":
 				_host_evaluate(dt)
+				if dynamic_escape_deadline>0 and not dynamic_clean_escape and Time.get_ticks_msec()>=dynamic_escape_deadline:
+					_host_cancel()
 				if state == "running" and Time.get_ticks_msec() - started_ms >= \
 						_time_limit_ms():
 					for id in entries.keys():
@@ -1075,7 +1179,7 @@ func _physics_process(dt: float) -> void:
 		if state == "running" and _progress_elapsed >= (0.16 if _contest() in ["drift","elimination"] else 0.5):
 			_progress_elapsed = 0.0
 			_send_progress()
-		if state in ["lobby", "countdown", "running", "results"] and \
+		if state in ["lobby", "countdown", "running", "results", "aborted"] and \
 				_sync_elapsed >= 2.0:
 			_sync_elapsed = 0.0
 			_publish()
@@ -1145,6 +1249,8 @@ func _publish() -> void:
 	var payload := {
 		"race": race_id,
 		"event": event_id,
+		"dynamic_offer": dynamic_offer_id,
+		"dynamic_run": dynamic_run_id,
 		"state": state,
 		"entries": _public_entries(),
 		"results": results.duplicate(true),
@@ -1161,7 +1267,7 @@ func _publish() -> void:
 
 @rpc("authority", "reliable")
 func _race_state(payload: Dictionary) -> void:
-	if session.hosting or not session.active or payload.size() > 12:
+	if session.hosting or not session.active or payload.size() > 14:
 		return
 	# Applying a grid teleport, input mode and HUD during ENet's RPC poll
 	# can re-enter physics/scene updates. Defer all mutations to the main
@@ -1179,11 +1285,18 @@ func _apply_race_state(payload: Dictionary) -> void:
 			"results", "aborted"]:
 		return
 	var incoming_event := str(payload.get("event", ""))
-	if not _configure_event(incoming_event):
+	var incoming_offer:=str(payload.get("dynamic_offer",""))
+	var incoming_run:=str(payload.get("dynamic_run",""))
+	if not incoming_offer.is_empty() and not online_world.valid_dynamic_id(incoming_offer,"race",incoming_event):return
+	if not incoming_run.is_empty() and incoming_run!=incoming_offer:return
+	if new_race==race_id and not dynamic_run_id.is_empty() and incoming_run!=dynamic_run_id:return
+	if not _configure_event(incoming_event,not incoming_offer.is_empty()):
 		return
 	var previous := state
 	var old_race := race_id
 	race_id = new_race
+	dynamic_offer_id = str(payload.get("dynamic_offer","")).left(128)
+	dynamic_run_id = str(payload.get("dynamic_run","")).left(128)
 	state = next_state
 	var cut:=clampi(int(payload.get("cut",0)),0,300000)
 	next_cut_ms=Time.get_ticks_msec()+cut if cut>0 else 0
@@ -1243,7 +1356,7 @@ func _award_own_finish() -> void:
 		return
 	var receipt: Dictionary = owned.record_multiplayer_race(
 		session.reward_session_id,race_id,int(finisher.place),int(finisher.ms),
-		event_kind,str(finisher.car_id),active_reward_settings,int(entries[personal_id].get("score",0)),str(session.world_identity.get("id","unknown")),bool(finisher.get("cut",false)))
+		event_kind,str(finisher.car_id),active_reward_settings,int(entries[personal_id].get("score",0)),str(session.world_identity.get("id","unknown")),bool(finisher.get("cut",false)),not dynamic_run_id.is_empty())
 	_last_reward_race_id = race_id
 	match str(receipt.get("result","")):
 		"completed":
@@ -1303,6 +1416,8 @@ func _on_session_closed(_reason: String) -> void:
 		online_world.local_vehicle.external_input = false
 	_return_view()
 	state = "idle"
+	dynamic_offer_id=""
+	dynamic_run_id=""
 	entries.clear()
 
 ## Show the prizes actually active on this route, including authored
@@ -1359,6 +1474,8 @@ func _refresh_ui() -> void:
 	cancel_button.text = "CANCEL" if session.hosting else "FORFEIT"
 	var header := "%s / %d-%d FRIENDS" % [
 		_event_title(nearby_event), 2, session.MAX_PLAYERS]
+	if (state=="idle" and dynamic_race_events.has(nearby_event) and not online_world.dynamic_active("race",nearby_event).is_empty()) or not dynamic_offer_id.is_empty() and state!="idle":
+		header = "LIMITED EVENT / "+header+"\n"+DynamicBonus.summary()+" / Host is pursuit target."
 	if state in ["idle","lobby"] and not _eligible_model(me,nearby_event):
 		host_button.disabled=true
 		ready_button.disabled=true
@@ -1395,6 +1512,7 @@ func _refresh_ui() -> void:
 				("\nAll circuit checkpoints required." if event_kind in \
 				["circuit", "street"] else "\nHost validates each finish.")
 			var mine:Dictionary=entries.get(me,{})
+			if dynamic_escape_deadline>0 or not dynamic_run_id.is_empty():status_label.text+="\n"+_status
 			if watching!=0:status_label.text+="\nWatching "+str(entries.get(watching,{}).get("name","rival"))+"   /   Throttle to return"
 			if _contest()=="drift":
 				var wallet:=online_world.get_parent().get("vehicle_ownership") as VehicleOwnership

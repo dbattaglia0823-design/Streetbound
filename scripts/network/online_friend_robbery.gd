@@ -21,6 +21,11 @@ var locations: Dictionary = {}
 var participants: Dictionary = {}
 var state := "idle"
 var job_id := 0
+var dynamic_offer_id := ""
+var dynamic_run_id := ""
+var dynamic_target_key := ""
+var dynamic_clean_escape := false
+const DynamicBonus = preload("res://scripts/world/dynamic_event_bonus.gd")
 var tier := ""
 var risk := "standard"
 var seconds_left := 0.0
@@ -97,9 +102,11 @@ func _ready() -> void:
 	join_button = _button(actions,"JOIN / READY",_join_action)
 	cancel_button = _button(actions,"CANCEL",_cancel_action)
 	session.peer_connection_suspended.connect(_peer_lost)
+	session.peer_id_rebound.connect(_peer_rebound)
 	session.session_closed.connect(_session_closed)
 	if session.hosting and is_instance_valid(network.get("shared_police")):
 		network.shared_police.escaped.connect(_police_escaped)
+		network.shared_police.clean_escape.connect(_dynamic_escaped)
 		network.shared_police.busted.connect(_police_busted)
 	_refresh()
 
@@ -201,7 +208,22 @@ func _host_action() -> void:
 	contact=offer_contacts.get(tier,{})
 	if not _near(_car(1),contact,READY_RADIUS_M):return
 	selected_target_id=""
+	dynamic_offer_id=""
+	dynamic_run_id=""
+	dynamic_target_key=""
+	dynamic_clean_escape=false
+	# The current host event chooses exactly one authored location; ordinary
+	# offers retain their normal randomized selection.
+	for site in Rules.robbery_target_ids(offers.get(tier,{})):
+		var key:=tier+"/"+str(site)
+		var active:Dictionary=network.dynamic_active("robbery",key)
+		if not active.is_empty():
+			dynamic_offer_id=str(active.id)
+			dynamic_target_key=key
+			selected_target_id=str(site)
+			break
 	risk="standard" if Rules.robbery_profile(offers.get(tier,{})).is_empty() else Rules.ROBBERY_RISKS[risk_picker.selected]
+	if not dynamic_offer_id.is_empty():risk="standard"
 	var offer := _offer()
 	if not _eligible(offer):
 		message = "REPUTATION REQUIREMENT NOT MET"
@@ -231,6 +253,7 @@ func _host_action() -> void:
 	authority_game=null
 	_last_routed_stage = ""
 	message = "Friends must park nearby and explicitly join."
+	if not dynamic_offer_id.is_empty():message+=" LIMITED EVENT / "+DynamicBonus.summary()+" / Host must escape."
 	_publish()
 
 func _join_action() -> void:
@@ -287,7 +310,14 @@ func _start() -> void:
 		message="ROUTE UNAVAILABLE"
 		return
 	var ids:=Rules.robbery_target_ids(offer)
-	ids.shuffle()
+	if not dynamic_offer_id.is_empty():
+		if str(network.dynamic_active("robbery",dynamic_target_key).get("id",""))!=dynamic_offer_id:
+			_finish(false,"LIMITED EVENT EXPIRED")
+			return
+		ids.clear()
+		ids.append(selected_target_id)
+	else:
+		ids.shuffle()
 	var selected: Dictionary={}
 	for id in ids:
 		var target:=_marker(id)
@@ -304,8 +334,15 @@ func _start() -> void:
 	if selected.is_empty():
 		message="NO AVAILABLE CONNECTED ROBBERY LOCATION"
 		return
+	# Host claims only after real route and site availability validation.
+	if not dynamic_offer_id.is_empty():
+		if not network.dynamic_claim(dynamic_offer_id,"robbery",dynamic_target_key):
+			_finish(false,"LIMITED EVENT EXPIRED OR CLAIMED")
+			return
+		dynamic_run_id=dynamic_offer_id
 	if economy.reserve_robbery_location(_world_id(),selected)!="ready":
 		message="LOCATION UNAVAILABLE"
+		if not dynamic_run_id.is_empty():_finish(false,message)
 		return
 	selected_target_id=str(selected.robbery_marker_id)
 	offer=selected
@@ -333,9 +370,16 @@ func _clear_callbacks() -> void:
 			car.vehicle_reset.disconnect(_reset_callbacks[id])
 	_reset_callbacks.clear()
 
+func _dynamic_escaped(_heat:int) -> void:
+	if state=="delivery" and police_started and not dynamic_run_id.is_empty() and int(network.police_target_peer)==1:
+		dynamic_clean_escape=true
+
 func _police_escaped() -> void:
 	if state=="delivery" and police_started:
-		escaped = true
+		if not dynamic_run_id.is_empty() and not dynamic_clean_escape:
+			_finish(false,"NO VERIFIED POLICE ESCAPE")
+		else:
+			escaped = true
 
 func _police_busted(_reason: String) -> void:
 	if state=="delivery" and police_started:
@@ -345,12 +389,23 @@ func _peer_lost(id: int) -> void:
 	if session.hosting and busy() and participants.has(id):
 		_finish(false,"PARTICIPANT DISCONNECTED")
 
+func _peer_rebound(previous_id:int,new_id:int)->void:
+	# Active co-op work is cancelled on loss; a completed, consented run can
+	# replay only its original receipt to a reclaimed authenticated seat.
+	if session.hosting and state in ["results","aborted"] and participants.has(previous_id):
+		participants[new_id]=participants[previous_id]
+		participants.erase(previous_id)
+		if collector_id==previous_id:collector_id=new_id
+		_publish()
+
 func _session_closed(_reason: String) -> void:
 	_close_minigame()
 	if is_instance_valid(network.get("local_vehicle")):
 		network.local_vehicle.clear_mission_payload()
 	_clear_callbacks()
 	state = "idle"
+	dynamic_offer_id=""
+	dynamic_run_id=""
 	consent_id = 0
 	if is_instance_valid(panel):
 		panel.hide()
@@ -370,6 +425,9 @@ func _physics_process(dt: float) -> void:
 	if not is_instance_valid(panel) or not session.active or not session.hosting or not busy():
 		return
 	if state=="lobby":
+		if not dynamic_offer_id.is_empty() and str(network.dynamic_active("robbery",dynamic_target_key).get("id",""))!=dynamic_offer_id:
+			_finish(false,"LIMITED EVENT EXPIRED")
+			return
 		seconds_left -= dt
 		if seconds_left<=0.0:
 			_finish(false,"LOBBY EXPIRED")
@@ -530,6 +588,7 @@ func _begin_getaway() -> void:
 	var offer:=_offer()
 	var payload:=Rules.robbery_payload(offer)
 	var heat:=Rules.configured_wanted("robbery",offer)
+	if not dynamic_run_id.is_empty():heat=DynamicBonus.heat(heat)
 	var host:=_car(1)
 	if not is_instance_valid(host) or collected_kg<=0 or collected_kg>_collection_limit(collector_id) or not host.load_mission_payload(payload.x,host.mission_cargo_kg+float(collected_kg)) or (heat>0 and not network.call("_start_verified_police_pursuit",1,heat)):
 		_finish(false,"HANDOFF FAILED")
@@ -545,6 +604,7 @@ func _finish(success: bool, reason: String) -> void:
 		return
 	_close_minigame()
 	authority_game=null
+	if not dynamic_run_id.is_empty():network.dynamic_finish(dynamic_run_id,success)
 	state = "results" if success else "aborted"
 	result_until_ms = Time.get_ticks_msec()+5000
 	message = reason
@@ -558,7 +618,7 @@ func _finish(success: bool, reason: String) -> void:
 func _publish() -> void:
 	if not session.hosting:
 		return
-	var payload := {"id":job_id,"state":state,"tier":tier,"risk":risk,"participants":participants.duplicate(true),"seconds":maxf(0.0,seconds_left),"progress":progress,"loot_fraction":loot_fraction,"collector_id":collector_id,"collection_capacity_kg":collection_capacity_kg,"collected_kg":collected_kg,"target_id":selected_target_id,"message":message}
+	var payload := {"id":job_id,"state":state,"tier":tier,"risk":risk,"participants":participants.duplicate(true),"seconds":maxf(0.0,seconds_left),"progress":progress,"loot_fraction":loot_fraction,"collector_id":collector_id,"collection_capacity_kg":collection_capacity_kg,"collected_kg":collected_kg,"target_id":selected_target_id,"dynamic_offer":dynamic_offer_id,"dynamic_run":dynamic_run_id,"message":message}
 	if multiplayer.has_multiplayer_peer():
 		_receive.rpc(payload)
 	_apply(payload)
@@ -582,6 +642,11 @@ func _apply(payload: Dictionary) -> void:
 	var next_target:=str(payload.get("target_id",""))
 	if next_state in ["pickup","minigame","handoff","delivery","results"] and not Rules.robbery_target_ids(offers[next_tier]).has(next_target):return
 	if not next_target.is_empty() and not Rules.robbery_target_ids(offers[next_tier]).has(next_target):return
+	var incoming_offer:=str(payload.get("dynamic_offer",""))
+	var incoming_run:=str(payload.get("dynamic_run",""))
+	if not incoming_offer.is_empty() and not network.valid_dynamic_id(incoming_offer,"robbery",next_tier+"/"+next_target):return
+	if not incoming_run.is_empty() and incoming_run!=incoming_offer:return
+	if next_id==job_id and not dynamic_run_id.is_empty() and incoming_run!=dynamic_run_id:return
 	var next_capacity:Variant=payload.get("collection_capacity_kg",0)
 	var next_collected:Variant=payload.get("collected_kg",0)
 	if not next_capacity is int or not next_collected is int or next_capacity<0 or next_capacity>2000 or next_collected<0 or next_collected>next_capacity:return
@@ -599,6 +664,8 @@ func _apply(payload: Dictionary) -> void:
 	if next_state in ["results","aborted"] and (state!=next_state or next_id!=job_id or result_until_ms==0):
 		result_until_ms = Time.get_ticks_msec()+5000
 	job_id = next_id
+	dynamic_offer_id=str(payload.get("dynamic_offer","")).left(256)
+	dynamic_run_id=str(payload.get("dynamic_run","")).left(256)
 	state = next_state
 	tier = next_tier
 	contact=offer_contacts[tier]
@@ -620,10 +687,10 @@ func _apply(payload: Dictionary) -> void:
 		if state=="results" and participants.size()>=2 and participants[me] is Dictionary:
 			var receipt: Dictionary={}
 			var offer:=_offer()
-			if str(contact.id)=="marker-campaign-robbery-contact":
+			if str(contact.id)=="marker-campaign-robbery-contact" and dynamic_run_id.is_empty():
 				receipt=economy.record_coop_robbery(str(session.reward_session_id),job_id,str(offer.get("robbery_tier","")),risk,participants.size(),str(participants[me].get("car_id","")),loot_fraction)
 			else:
-				receipt=economy.record_coop_authored_robbery(str(session.reward_session_id),job_id,_world_id(),str(contact.id),offer,participants.size(),str(participants[me].get("car_id","")),loot_fraction)
+				receipt=economy.record_coop_authored_robbery(str(session.reward_session_id),job_id,_world_id(),str(contact.id),offer,participants.size(),str(participants[me].get("car_id","")),loot_fraction,not dynamic_run_id.is_empty())
 			if str(receipt.result)=="completed":
 				message += " / +"+VehicleOwnership.dollars(int(receipt.cash))+" / +%d REP" % int(receipt.underground_rep)
 				consent_id = 0
@@ -647,7 +714,7 @@ func _process(dt: float) -> void:
 	if clock<0.5:
 		return
 	clock = 0.0
-	if session.hosting and busy():
+	if session.hosting and (busy() or state in ["results","aborted"] and Time.get_ticks_msec()<result_until_ms):
 		_publish()
 	_refresh()
 
@@ -672,6 +739,14 @@ func _refresh() -> void:
 	if not offer.is_empty():
 		title += " / "+str(offer.title)
 	var detail := "Park at a robbery contact. Host chooses a contract."
+	if not busy() and session.hosting and tier_picker.selected>=0:
+		var selected_key:=str(tier_picker.get_selected_metadata())
+		for site in Rules.robbery_target_ids(offers.get(selected_key,{})):
+			if not network.dynamic_active("robbery",selected_key+"/"+site).is_empty():
+				detail="LIMITED EVENT / "+DynamicBonus.summary()+" / Host must escape."
+				break
+	elif not dynamic_offer_id.is_empty() and busy():
+		title="LIMITED EVENT / "+title
 	if busy():
 		detail = "%s / %d DRIVERS / %ds LEFT" % [state.to_upper(),participants.size(),ceili(seconds_left)]
 		if state=="pickup":

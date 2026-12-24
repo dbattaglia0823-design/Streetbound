@@ -60,6 +60,7 @@ var quality_label: Label
 var invitation_toolbar: HBoxContainer
 var lock_lobby_button: Button
 var friend_race: Node2D
+var _dynamic_sync_elapsed := 1.0
 var friend_robbery: Node2D
 var shared_police: Node2D
 var police_target_peer := 0
@@ -523,9 +524,55 @@ func _garage_travel_reply(accepted:bool,reason:String,pose:Dictionary,sequence:i
 		markers.call("apply_owned_travel",local_vehicle,pose)
 	markers.call("guest_travel_result",accepted,reason)
 
+func _dynamic_director() -> Node:
+	return get_tree().get_first_node_in_group("dynamic_events")
+
+func valid_dynamic_id(id: String, kind: String, target: String) -> bool:
+	if not preload("res://scripts/world/dynamic_event_bonus.gd").valid_claim_id(id) or str(online_session.world_identity.get("id",""))!="haven-reach.world.json" or target.is_empty():return false
+	var pieces:=id.split(":")
+	return pieces.size()==4 and pieces[0]=="haven-dynamic" and pieces[1].is_valid_int() and int(pieces[1])>0 and str(int(pieces[1]))==pieces[1] and pieces[2]==kind and pieces[3]==target
+
+func dynamic_active(kind: String, target: String) -> Dictionary:
+	var director := _dynamic_director()
+	return director.call("active_for",kind,target) if is_instance_valid(director) else {}
+
+func dynamic_claim(id: String, kind: String, target: String) -> bool:
+	var director := _dynamic_director()
+	return online_session.hosting and is_instance_valid(director) and bool(director.call("claim",id,kind,target))
+
+func dynamic_finish(id: String, success: bool) -> void:
+	var director := _dynamic_director()
+	if online_session.hosting and is_instance_valid(director):
+		director.call("complete" if success else "cancel",id)
+
+func dynamic_police_clear() -> bool:
+	return online_session.hosting and is_instance_valid(shared_police) and int(shared_police.get("wanted_level")) == 0 and float(shared_police.get("bust_timer"))<=0.0
+
+func _sync_dynamic_events(dt: float) -> void:
+	if not online_session.hosting or str(online_session.world_identity.get("id",""))!="haven-reach.world.json":
+		return
+	_dynamic_sync_elapsed += dt
+	if _dynamic_sync_elapsed < 1.0:
+		return
+	_dynamic_sync_elapsed=0.0
+	var director := _dynamic_director()
+	var payload: Dictionary=director.call("snapshot") if is_instance_valid(director) else {}
+	for id in online_session.world_ready_peers:
+		if not online_session.disconnected_since.has(id):
+			_dynamic_snapshot.rpc_id(int(id),payload)
+
+@rpc("authority","reliable")
+func _dynamic_snapshot(payload: Dictionary) -> void:
+	if online_session.hosting or not online_session.active or payload.size()>20:
+		return
+	var director := _dynamic_director()
+	if is_instance_valid(director):
+		director.call_deferred("apply_snapshot",payload.duplicate(true))
+
 func _physics_process(dt: float) -> void:
 	if not online_session.active:
 		return
+	_sync_dynamic_events(dt)
 	_update_sky(dt)
 	if online_session.hosting:
 		for id in peer_cars:
