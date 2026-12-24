@@ -397,11 +397,11 @@ func _clear_arcade_drift() -> void:
 
 
 ## Road-biased RWD assistance is strong during ordinary steering and fades
-## for intentional handbrake entry, drift sustain or full-power cornering.
+## for intentional handbrake entry, drift sustain or a drift-tire power corner.
 ## It never activates off pavement, in reverse, or while stationary.
-static func rwd_corner_support(speed: float, intent: float, pedal: float, rear_lock: float, intentional: bool, slip: float, strength: float) -> float:
+static func rwd_corner_support(speed: float, intent: float, pedal: float, rear_lock: float, intentional: bool, slip: float, strength: float, allow_power_drift:bool=true) -> float:
 	if intentional:return 0.0
-	var power_entry:=smoothstep(.82,1.0,pedal)*smoothstep(.72,1.0,absf(intent))
+	var power_entry:=smoothstep(.82,1.0,pedal)*smoothstep(.72,1.0,absf(intent)) if allow_power_drift else 0.0
 	var spin_fade:=1.0-smoothstep(deg_to_rad(38.0),deg_to_rad(65.0),absf(slip))
 	return clampf(strength,0.0,1.0)*smoothstep(4.0,10.0,speed)*(1.0-smoothstep(.04,.20,rear_lock))*(1.0-.75*power_entry)*spin_fade
 
@@ -423,7 +423,13 @@ func _update_awd_power_slide(dt: float,speed: float,intent: float,pedal: float,s
 	var angle:=absf(slip_angle)
 	var entry_speed:=smoothstep(7.0,12.0,speed)*(1.0-smoothstep(30.0,43.0,speed))
 	var existing_slip:=angle>deg_to_rad(7.0) or handbrake_grip_loss>.12
-	var entry:=pedal>.68 and entry_speed>.15 and (absf(intent)>.72 or (existing_slip and absf(intent)>.25))
+	# Full normalized gas + lock on ordinary road tires is a grip corner,
+	# not an explicit drift command. Do not manufacture rear grip loss from
+	# digital input. Keep the exact drift-tire and deliberate rear-lock
+	# paths; analog/partial input fades continuously, with no client flags.
+	var explicit_drift:=config.tire_tread_style=="drift" or arcade_drift_phase!=DriftPhase.GRIP or handbrake_grip_loss>.04
+	var auto_permission:=1.0 if explicit_drift else 1.0-smoothstep(.82,1.0,pedal)*smoothstep(.72,1.0,absf(intent))
+	var entry:=pedal>.68 and entry_speed>.15 and auto_permission>.001 and (absf(intent)>.72 or (existing_slip and absf(intent)>.25))
 	if entry:
 		_awd_slide_entry_seconds+=dt
 	else:
@@ -436,7 +442,7 @@ func _update_awd_power_slide(dt: float,speed: float,intent: float,pedal: float,s
 		# Deep spins must recover instead of receiving more slide support.
 		var spin_limit:=1.0-smoothstep(deg_to_rad(42.0),deg_to_rad(68.0),angle)
 		var demand:=smoothstep(.28,.88,pedal)
-		target=strength*entry_speed*spin_limit*demand
+		target=strength*entry_speed*spin_limit*demand*auto_permission
 	awd_power_slide=move_toward(awd_power_slide,target,(3.5 if target>awd_power_slide else 1.15 if pedal>.32 else 1.8)*dt)
 	if awd_power_slide<.001 and target<=0.0:
 		awd_power_slide=0.0
@@ -947,7 +953,7 @@ func step_vehicle(dt: float, controls: Vector4) -> void:
 	_update_awd_power_slide(dt,speed,steer_input,drive_input,stopping_input)
 	var rwd_support:=0.0
 	if config.drivetrain==VehicleConfig.Drivetrain.RWD and surface in ["ASPHALT","CONCRETE"] and not reversing and longitudinal_speed>0.0 and stopping_input<.10:
-		rwd_support=rwd_corner_support(speed,steer_input,drive_input,rear_sliding,arcade_drift_phase!=DriftPhase.GRIP,slip_angle,config.arcade_steering_assist*surface_grip)
+		rwd_support=rwd_corner_support(speed,steer_input,drive_input,rear_sliding,arcade_drift_phase!=DriftPhase.GRIP,slip_angle,config.arcade_steering_assist*surface_grip,config.tire_tread_style=="drift" or rear_sliding>.04)
 	# Steering aids only help settled tires. Releasing Space must not instantly
 	# redirect momentum while the rear is still sliding or spinning under power.
 	var settled_tires := (1.0 - smoothstep(deg_to_rad(6.0), deg_to_rad(18.0), absf(slip_angle)))*(1.0-awd_power_slide)
