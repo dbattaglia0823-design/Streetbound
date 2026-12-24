@@ -92,9 +92,13 @@ func _layout()->void:
 	panel.size=Vector2(width,0.0)
 	if is_instance_valid(earnings):earnings.add_theme_font_size_override("font_size",14 if width<440 else 15)
 
-func _show_part(part:Dictionary,count:int,inbox_count:int)->void:
-	loot.visible=not part.is_empty();artwork.texture=null
-	if part.is_empty():return
+func _show_part(part:Dictionary,count:int,inbox_count:int,final:bool)->void:
+	loot.visible=true;artwork.texture=null
+	if part.is_empty():
+		artwork.hide();loot_stat.hide();loot_name.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
+		loot_name.text="NO PART EARNED" if final else "PART: —"
+		loot_name.add_theme_color_override("font_color",Color("#b7cad5"));return
+	loot_name.horizontal_alignment=HORIZONTAL_ALIGNMENT_LEFT
 	if is_instance_valid(art_provider):
 		artwork.texture=art_provider._part_icon(art_provider._part_art_slot(part))
 		artwork.modulate=art_provider._part_finish(part)
@@ -112,14 +116,14 @@ func _show_part(part:Dictionary,count:int,inbox_count:int)->void:
 	loot_stat.visible=not stat.is_empty()
 
 func present(run_key:String,phase:String,race_title:String,outcome:String,place:int,receipt:Dictionary={},note:String="",metadata:Dictionary={})->bool:
-	if run_key.is_empty() or phase not in ["pending","saving","final"] or not is_instance_valid(panel):return false
+	if run_key.is_empty() or phase not in ["awaiting","pending","saving","final"] or not is_instance_valid(panel):return false
 	var dedupe:=run_key+"/"+phase
 	if _seen.has(dedupe) or (phase!="final" and _seen.has(run_key+"/final")):return false
 	_seen[dedupe]=true
 	while _seen.size()>MAX_SEEN:_seen.erase(_seen.keys()[0])
 	var settled:=phase=="final" and str(receipt.get("result",""))=="completed"
 	current={"run":run_key,"phase":phase,"outcome":outcome,"place":place,"settled":settled,"cash":int(receipt.get("cash",0)) if settled else 0,"player_xp":int(receipt.get("player_xp",0)) if settled else 0,"car_xp":int(receipt.get("car_xp",0)) if settled else 0,"part":receipt.get("part",{}).duplicate(true) if settled else {},"note":note}
-	var positive:=settled or outcome in ["VICTORY","TIME TRIAL COMPLETE","DRIFT COMPLETE","FINISHED"]
+	var positive:=outcome in ["VICTORY","TIME TRIAL COMPLETE","DRIFT COMPLETE"] and settled
 	var color:=Color("#90f0ba") if positive else Color("#ffad8a")
 	if phase!="final":color=Color("#ffe088")
 	title.text=("P%d  •  "%place if place>0 else "")+outcome.to_upper()
@@ -136,7 +140,7 @@ func present(run_key:String,phase:String,race_title:String,outcome:String,place:
 	elif info.is_empty():info="NO REWARDS EARNED" if phase=="final" else "NO REWARDS YET"
 	detail.text=info;detail.visible=not info.is_empty()
 	var item_count:int=receipt.get("parts",[]).size() if settled and receipt.get("parts",[]) is Array else 0
-	_show_part(current.part,item_count,int(metadata.get("inbox_count",0)))
+	_show_part(current.part,item_count,int(metadata.get("inbox_count",0)),phase=="final")
 	_layout();panel.show();_deadline=Time.get_ticks_msec()+DISPLAY_MS;set_process(true);return true
 
 func _update_visibility(now_ms:int)->void:

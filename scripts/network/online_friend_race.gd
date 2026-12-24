@@ -1399,8 +1399,10 @@ func _report_result_state()->void:
 	if state in ["countdown","running"]:_hud_participation_key=key
 	if state=="aborted" and not key.is_empty() and _hud_participation_key==key:
 		_show_race_result("final","RACE CANCELLED",0,{},"NO REWARDS")
-	elif state=="running" and not dynamic_run_id.is_empty() and str(entries[me].get("status",""))=="finished" and str(entries.get(1,{}).get("status",""))=="finished" and entries.values().all(func(row:Variant):return row is Dictionary and str(row.get("status","")) in ["finished","dnf"]):
-		_show_race_result("pending","FINISH VERIFIED",0,{},"HOST MUST ESCAPE POLICE · NO REWARDS YET")
+	elif state=="running" and str(entries[me].get("status",""))=="finished":
+		if not dynamic_run_id.is_empty() and str(entries.get(1,{}).get("status",""))=="finished" and entries.values().all(func(row:Variant):return row is Dictionary and str(row.get("status","")) in ["finished","dnf"]):
+			_show_race_result("pending","FINISH VERIFIED",0,{},"HOST MUST ESCAPE POLICE · NO REWARDS YET")
+		else:_show_race_result("awaiting","FINISH VERIFIED",0,{},"AWAITING RESULTS · NO REWARDS YET")
 
 func _award_own_finish() -> void:
 	if state != "results" or session == null or not session.active or \
