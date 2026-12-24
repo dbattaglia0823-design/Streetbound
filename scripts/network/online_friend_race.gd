@@ -105,6 +105,7 @@ func _ready() -> void:
 		return
 	# The selected immutable publication owns the event catalog. Legacy
 	# named road probes must not register phantom events in authored maps.
+	var dynamic_director:Node=online_world.call("_dynamic_director")
 	var authored: Variant = online_world.get_parent().get("extra_races")
 	if authored is Array:
 		for race_node in authored:
@@ -126,7 +127,7 @@ func _ready() -> void:
 			var record: Dictionary = authored_event_spec(definition, route, online_world.world)
 			if not record.is_empty() and not race_events.has(str(definition.id)):
 				race_events[str(definition.id)] = record
-				if str(session.world_identity.get("id",""))==DynamicBonus.WORLD_ID and str(definition.id) in ["race-hr-rookie","race-hr-central","race-hr-marina"]:
+				if is_instance_valid(dynamic_director) and str(dynamic_director.get("world_id"))==str(session.world_identity.get("id","")) and bool(dynamic_director.call("eligible_target","race",str(definition.id))):
 					var directed := Navigation.new()
 					directed.setup(race_node.call("preview_course"),str(definition.get("mode",""))=="circuit")
 					var dynamic_spec:=dynamic_event_spec(definition,directed,online_world.world)

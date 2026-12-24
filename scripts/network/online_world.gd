@@ -534,9 +534,8 @@ func _dynamic_director() -> Node:
 	return get_tree().get_first_node_in_group("dynamic_events")
 
 func valid_dynamic_id(id: String, kind: String, target: String) -> bool:
-	if not preload("res://scripts/world/dynamic_event_bonus.gd").valid_claim_id(id) or str(online_session.world_identity.get("id",""))!="haven-reach.world.json" or target.is_empty():return false
-	var pieces:=id.split(":")
-	return pieces.size()==4 and pieces[0]=="haven-dynamic" and pieces[1].is_valid_int() and int(pieces[1])>0 and str(int(pieces[1]))==pieces[1] and pieces[2]==kind and pieces[3]==target
+	var director:=_dynamic_director()
+	return is_instance_valid(director) and str(director.get("world_id"))==str(online_session.world_identity.get("id","")) and bool(director.call("valid_token",id,kind,target))
 
 func dynamic_active(kind: String, target: String) -> Dictionary:
 	var director := _dynamic_director()
@@ -555,14 +554,14 @@ func dynamic_police_clear() -> bool:
 	return online_session.hosting and is_instance_valid(shared_police) and int(shared_police.get("wanted_level")) == 0 and float(shared_police.get("bust_timer"))<=0.0
 
 func _sync_dynamic_events(dt: float) -> void:
-	if not online_session.hosting or str(online_session.world_identity.get("id",""))!="haven-reach.world.json":
-		return
+	if not online_session.hosting:return
+	var director := _dynamic_director()
+	if not is_instance_valid(director) or not bool(director.get("enabled")) or str(director.get("world_id"))!=str(online_session.world_identity.get("id","")):return
 	_dynamic_sync_elapsed += dt
 	if _dynamic_sync_elapsed < 1.0:
 		return
 	_dynamic_sync_elapsed=0.0
-	var director := _dynamic_director()
-	var payload: Dictionary=director.call("snapshot") if is_instance_valid(director) else {}
+	var payload: Dictionary=director.call("snapshot")
 	for id in online_session.world_ready_peers:
 		if not online_session.disconnected_since.has(id):
 			_dynamic_snapshot.rpc_id(int(id),payload)

@@ -73,7 +73,7 @@ func run()->void:
 		if str(m.get("id",""))=="marker-campaign-robbery-contact":contact=m;break
 	var point:=Vector2(float(race.points[0].x),float(race.points[0].y))
 	var fixture:=RotationFixture.new()
-	fixture.row={"id":"fixture-race-1","kind":"race","target_id":race.id,"name":race.name,"position_m":point,"layer":0,"remaining_ms":272000,"heat":4,"state":"available"}
+	fixture.row={"id":"haven-dynamic:12345:race:"+str(race.id),"kind":"race","target_id":race.id,"name":race.name,"position_m":point,"layer":0,"remaining_ms":272000,"heat":4,"state":"available"}
 	root.add_child(fixture);fixture.add_to_group("dynamic_events")
 	var game:Node=load("res://scenes/main.tscn").instantiate()
 	root.add_child(game)
@@ -115,7 +115,7 @@ func run()->void:
 	fixture.row.remaining_ms=0;hud._poll_dynamic_event()
 	check("expired event removes both map glyph and only its GPS",hud.dynamic_event.is_empty() and hud.mini_view.activity_overlay.dynamic_event.is_empty() and not hud.waypoints.active and hud.atlas_rows.all(func(row):return not row.has("dynamic_event_id")))
 	hud.large=false;await frames()
-	fixture.row={"id":"fixture-robbery-1","kind":"robbery","target_id":"fixture-site","offer_id":"job_convenience","contact_id":contact.id,"name":"Convenience Store Robbery","position_m":Vector2(float(contact.x),float(contact.y)),"layer":0,"remaining_ms":272000,"heat":4,"state":"available"}
+	fixture.row={"id":"haven-dynamic:12346:robbery:"+str(contact.id)+"/job_convenience/fixture-site","kind":"robbery","target_id":str(contact.id)+"/job_convenience/fixture-site","offer_id":"job_convenience","contact_id":contact.id,"name":"Convenience Store Robbery","position_m":Vector2(float(contact.x),float(contact.y)),"layer":0,"remaining_ms":272000,"heat":4,"state":"available"}
 	hud._poll_dynamic_event()
 	check("robbery marker routes contact not unspecified site",hud.dynamic_event.position_m==Vector2(float(contact.x),float(contact.y)))
 	var contracts:=ContactFixture.new();contracts.row=fixture.row.duplicate(true);root.add_child(contracts)
@@ -129,7 +129,7 @@ func run()->void:
 	board._select_job(0)
 	contracts.row={}
 	board.dynamic_bonus_button.pressed.emit()
-	check("stale displayed bonus token submitted, no silent normal fallback",contracts.last_token=="fixture-robbery-1" and "expired" in board.feedback_label.text.to_lower() and not board.dynamic_bonus_button.visible)
+	check("stale displayed bonus token submitted, no silent normal fallback",contracts.last_token==fixture.row.id and "expired" in board.feedback_label.text.to_lower() and not board.dynamic_bonus_button.visible)
 	contracts.row=fixture.row.duplicate(true);contracts.lock="LOCKED"
 	board._select_job(0)
 	check("locked offer never promotes actionable bonus",not board.dynamic_bonus_button.visible and board.accept_button.disabled)

@@ -3,7 +3,7 @@ extends Node
 ## the actual activity. Only host/offline authority may claim a rotation;
 ## clients can render validated snapshots but cannot select or claim one.
 const WORLD_ID:="haven-reach.world.json"
-const CONFIG_PATH:="res://data/dynamic_events.json"
+
 const Bonus=preload("res://scripts/world/dynamic_event_bonus.gd")
 const EventRules=preload("res://scripts/world/authored_event_rules.gd")
 const ContractRules=preload("res://scripts/world/driving_contract_rules.gd")
@@ -13,6 +13,7 @@ const RobberySession=preload("res://scripts/robbery/robbery_session.gd")
 const Loot=preload("res://scripts/vehicle/activity_loot.gd")
 signal rotation_changed
 var enabled:=false
+var world_id:=""
 var authoritative:=true
 var slot_seconds:=360
 var minimum_window_seconds:=180
@@ -41,12 +42,23 @@ static func _integer(value:Variant,lo:int,hi:int)->bool:
 static func _marker_position(marker:Dictionary)->Vector2:
 	return Vector2(float(marker.get("x",INF)),float(marker.get("y",INF)))
 
-static func _rotation_id(slot:int,kind:String,target_id:String)->String:
-	return "haven-dynamic:%d:%s:%s"%[slot,kind,target_id]
+func _rotation_id(slot:int,kind:String,target_id:String)->String:
+	return "%s:%d:%s:%s"%[Bonus.claim_prefix(world_id),slot,kind,target_id]
+
+func eligible_target(kind:String,target_id:String)->bool:
+	return enabled and catalog.has(_key(kind,target_id))
+
+# Online presentation may arrive after a newer snapshot or after expiry;
+# the token must still be canonical for that immutable world and slot.
+func valid_token(id:String,kind:String,target_id:String)->bool:
+	if not eligible_target(kind,target_id) or not Bonus.matches_claim(id,world_id,kind,target_id):return false
+	var canonical:=_candidate_for_slot(Bonus.claim_slot(id))
+	return canonical.get("kind","")==kind and canonical.get("target_id","")==target_id
 
 func configure(data:Dictionary,economy: Object,is_authority:bool)->void:
 	_economy=economy
 	authoritative=is_authority
+	world_id=str(data.get("editor_world_id",""))
 	enabled=false
 	catalog.clear()
 	_race_keys.clear()
@@ -56,10 +68,9 @@ func configure(data:Dictionary,economy: Object,is_authority:bool)->void:
 	_last_slot=-1
 	_consumed_slot=-1
 	_deadline_ms=0
-	if str(data.get("editor_world_id",""))!=WORLD_ID or not bool(data.get("editor_published_world",false)):
-		return
-	var config: Variant=JSON.parse_string(FileAccess.get_file_as_string(CONFIG_PATH))
-	if not config is Dictionary or config.get("version",0)!=1 or config.get("world_id","")!=WORLD_ID:return
+	if not Bonus.valid_world(world_id) or not bool(data.get("editor_published_world",false)):return
+	var config:Dictionary=Bonus.policy(world_id)
+	if config.is_empty():return
 	if not _integer(config.get("slot_seconds"),240,900) or not _integer(config.get("minimum_window_seconds"),60,300) or not _integer(config.get("maximum_window_seconds"),60,300):return
 	slot_seconds=int(config.slot_seconds)
 	minimum_window_seconds=int(config.minimum_window_seconds)
@@ -68,6 +79,10 @@ func configure(data:Dictionary,economy: Object,is_authority:bool)->void:
 	var race_ids: Variant=config.get("race_ids",[])
 	var contact_ids: Variant=config.get("robbery_contact_ids",[])
 	if not race_ids is Array or not contact_ids is Array or race_ids.size()>32 or contact_ids.size()>16:return
+	var robbery_target_keys:Variant=config.get("robbery_target_keys",[])
+	# Haven retains its exact historic contact-based policy. Every new map
+	# must explicitly name each validated contact/offer/site combination.
+	if world_id!=WORLD_ID and (not robbery_target_keys is Array or robbery_target_keys.is_empty() or robbery_target_keys.size()>64):return
 	for race in data.get("editor_races",[]):
 		if not race is Dictionary:continue
 		var id:=str(race.get("id",""))
@@ -108,6 +123,7 @@ func configure(data:Dictionary,economy: Object,is_authority:bool)->void:
 				var selected:=ContractRules.with_robbery_target(offer,site_id)
 				if selected.is_empty() or int(selected.get("loot_max",1))==0:continue
 				var id:=robbery_key(str(contact_id),str(offer.get("id","")),str(site_id))
+				if world_id!=WORLD_ID and id not in robbery_target_keys:continue
 				var key:=_key("robbery",id)
 				var base_heat:=ContractRules.configured_wanted("robbery",ContractRules.with_robbery_risk(selected,"standard"))
 				catalog[key]={"kind":"robbery","target_id":id,"name":str(site.get("name",offer.get("title","Robbery"))),"position_m":_marker_position(contact),"target_position_m":_marker_position(site),"layer":0,"heat":Bonus.heat(base_heat),"base_heat":base_heat,"contact_id":str(contact_id),"offer_id":str(offer.get("id","")),"site_id":str(site_id),"contact_name":str(contact.get("name","Contact"))}
@@ -139,7 +155,7 @@ func set_test_clock(clock:Callable)->bool:
 	return true
 
 func _digest(slot:int,salt:String)->int:
-	return ("%s|%d|%s|dynamic-v1"%[WORLD_ID,slot,salt]).sha256_text().left(12).hex_to_int()
+	return ("%s|%d|%s|dynamic-v1"%[world_id,slot,salt]).sha256_text().left(12).hex_to_int()
 
 func _candidate_for_slot(slot:int)->Dictionary:
 	if not enabled:return {}

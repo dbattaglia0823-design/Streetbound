@@ -4,8 +4,17 @@ extends SceneTree
 const Grid=preload("res://scripts/world/race_start_grid.gd")
 const Publication=preload("res://scripts/world/world_publication.gd")
 const Rules=preload("res://scripts/world/driving_contract_rules.gd")
-const CONTACT="marker-campaign-robbery-contact"
-const OFFER=CONTACT+"/job_convenience"
+const Bonus=preload("res://scripts/world/dynamic_event_bonus.gd")
+var contact_id:="marker-campaign-robbery-contact"
+var offer_id:="job_convenience"
+var offer_key:=contact_id+"/"+offer_id
+var world_id:=Bonus.WORLD_ID
+func chosen_slot(rotation:Node,start:int)->int:
+	for offset in 512:
+		var slot:=start+offset*2
+		var candidate:Dictionary=rotation._candidate_for_slot(slot)
+		if candidate.get("contact_id","")==contact_id and candidate.get("offer_id","")==offer_id:return slot
+	return -1
 var failures:Array[String]=[]
 var unix_ms:int=0
 var mono_offset:int=0
@@ -41,7 +50,14 @@ func _run()->void:
 		fixture.owned["mazda-mx-5-miata"]=true
 		fixture.active_id="mazda-mx-5-miata"
 		if not check("guest_fixture_vehicle",fixture.save()):finish();return
-	if not check("candidate_identity",Publication.current().id=="haven-reach.world.json"):finish();return
+	var requested_world:=OS.get_environment("STREETBOUND_DYNAMIC_WORLD_ID")
+	if not requested_world.is_empty():world_id=requested_world
+	var requested_contact:=OS.get_environment("STREETBOUND_DYNAMIC_CONTACT_ID")
+	if not requested_contact.is_empty():contact_id=requested_contact
+	var requested_offer:=OS.get_environment("STREETBOUND_DYNAMIC_OFFER_ID")
+	if not requested_offer.is_empty():offer_id=requested_offer
+	offer_key=contact_id+"/"+offer_id
+	if not check("candidate_identity",Publication.current().id==world_id and Bonus.valid_world(world_id)):finish();return
 	if host:
 		if not check("host_session",session.host_session("Haven Host",port)):finish();return
 		var stream=FileAccess.open(invite,FileAccess.WRITE)
@@ -61,14 +77,14 @@ func _run()->void:
 	# Simulated progression for fixture only. No persisted user state.
 	economy.underground_reputation=10
 	var completion_before:Dictionary=economy.completed_driving_contracts.duplicate(true)
-	if not check("five_real_blackline_offers",director.offers.keys().filter(func(k):return str(k).begins_with(CONTACT+"/")).size()==5 and director.offers.has(OFFER)):finish();return
-	var contact:Dictionary=director.locations[CONTACT]
-	var offer:Dictionary=director.offers[OFFER]
+	if not check("five_real_blackline_offers",director.offers.keys().filter(func(k):return str(k).begins_with(contact_id+"/")).size()==5 and director.offers.has(offer_key)):finish();return
+	var contact:Dictionary=director.locations[contact_id]
+	var offer:Dictionary=director.offers[offer_key]
 	check("convenience_offer_correct_tier_and_targets",offer.robbery_tier=="convenience" and Rules.robbery_target_ids(offer).size()==2 and Rules.required_rep(offer)==5)
 	var rotation:Node=get_first_node_in_group("dynamic_events")
 	if host:
-		var slot:=7000001
-		while rotation._candidate_for_slot(slot).get("offer_id","")!="job_convenience":slot+=2
+		var slot:=chosen_slot(rotation,7000001)
+		if not check("configured_convenience_reaches_rotation",slot>0):finish();return
 		unix_ms=slot*rotation.slot_seconds*1000
 		if not check("fixture_clock",rotation.set_test_clock(func()->Array:return [unix_ms,Time.get_ticks_msec()+mono_offset])):finish();return
 		var limited:Dictionary=rotation.snapshot()
@@ -85,16 +101,18 @@ func _run()->void:
 		director._refresh_picker()
 		var found:bool=false
 		for i in director.tier_picker.item_count:
-			if director.tier_picker.get_item_metadata(i)==OFFER:
+			if director.tier_picker.get_item_metadata(i)==offer_key:
 				director.tier_picker.select(i)
 				found=true
 		if not check("actual_fixer_picker_lists_convenience",found):finish();return
 		director._host_action()
-		if not check("host_opens_correct_lobby",director.state=="lobby" and director.tier==OFFER and director.dynamic_offer_id==claim_id,director.message):finish();return
+		if not check("host_opens_correct_lobby",director.state=="lobby" and director.tier==offer_key and director.dynamic_offer_id==claim_id,director.message):finish();return
 		if not check("guest_explicitly_joined",await poll(func():return director.participants.has(peer)),director.message):finish();return
 		director._host_action()
 		if not check("host_reserves_connected_real_target",director.state=="pickup" and director.selected_target_id==limited.site_id and director.dynamic_run_id==claim_id,director.message):finish();return
 		check("canonical_claim_once",not net.dynamic_claim(claim_id,"robbery",str(limited.target_id)))
+		var wrong_world:=("crown-dynamic" if world_id==Bonus.WORLD_ID else "haven-dynamic")+":"+claim_id.get_slice(":",1)+":robbery:"+str(limited.target_id)
+		check("cross_map_robbery_token_denied",not net.valid_dynamic_id(wrong_world,"robbery",str(limited.target_id)))
 		unix_ms+=rotation.slot_seconds*1000
 		mono_offset+=rotation.slot_seconds*1000
 		check("robbery_claim_survives_expiry",rotation.snapshot().get("state")=="claimed" and rotation.snapshot().get("remaining_ms")==0)
@@ -127,10 +145,10 @@ func _run()->void:
 		await create_timer(2.0).timeout
 	else:
 		park(local,contact,Vector2(-4,0))
-		if not check("canonical_host_snapshot",await poll(func():return rotation.snapshot().get("offer_id","")=="job_convenience")):finish();return
+		if not check("canonical_host_snapshot",await poll(func():return rotation.snapshot().get("offer_id","")==offer_id and rotation.snapshot().get("contact_id","")==contact_id)):finish();return
 		var visible:Dictionary=rotation.snapshot()
 		check("guest_cannot_claim",not rotation.claim(str(visible.id),"robbery",str(visible.target_id)))
-		if not check("guest_receives_correct_lobby",await poll(func():return director.state=="lobby" and director.tier==OFFER)):finish();return
+		if not check("guest_receives_correct_lobby",await poll(func():return director.state=="lobby" and director.tier==offer_key)):finish();return
 		director._join_action()
 		if not check("guest_observes_validated_join",await poll(func():return director.participants.has(int(session.own_id())))):finish();return
 		if not check("guest_receives_selected_target_and_minigame",await poll(func():return director.state=="minigame" and director.collector_id==int(session.own_id()) and is_instance_valid(director.robbery_popup))):finish();return

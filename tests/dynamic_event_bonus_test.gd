@@ -130,6 +130,9 @@ func _run()->void:
 	var event_id:="haven-dynamic:12345:race:race-fixture"
 	check("durable_first_slot_reservation",career.reserve_dynamic_event(event_id))
 	check("same_slot_other_kind_and_target_rejected",career.has_dynamic_event_claim("haven-dynamic:12345:robbery:other") and not career.reserve_dynamic_event("haven-dynamic:12345:robbery:other"))
+	check("global_slot_consumed_across_map_namespaces",Bonus.claim_slot("crown-dynamic:12345:race:race-fixture")==12345 and career.has_dynamic_event_claim("crown-dynamic:12345:race:race-fixture") and not career.reserve_dynamic_event("crown-dynamic:12345:race:race-fixture"))
+	check("unknown_namespace_and_cross_world_token_rejected",not Bonus.valid_claim_id("other-dynamic:12346:race:fixture") and not Bonus.matches_claim("crown-dynamic:12346:race:fixture",Bonus.WORLD_ID,"race","fixture"))
+
 	check("bad_claim_id_fail_closed",career.has_dynamic_event_claim("haven-dynamic:012346:race:fixture") and not career.reserve_dynamic_event("haven-dynamic:12346:bad:fixture") and not career.reserve_dynamic_event("haven-dynamic:12346:race:has space"))
 	career=Wallet.new()
 	check("reservation_survives_reload_even_without_reward",career.has_dynamic_event_claim(event_id) and not career.reserve_dynamic_event(event_id))
@@ -139,7 +142,11 @@ func _run()->void:
 	career=Wallet.new()
 	check("reload_keeps_exact_part_cash_and_receipt",career.balance==snapshot and career.upgrade_inventory.size()==1 and Parts.resolve_item(career.upgrade_inventory[0])==paid.part and career.record_authored_race("durable-dynamic-race-run",60.0,race,key,true,0,1,true).result!="completed")
 	for i in 67:check("bounded_slot_reservation_%d"%i,career.reserve_dynamic_event("haven-dynamic:%d:race:fixture"%(12346+i)))
+	# New Crown claims persist in the same global monotonic history, including
+	# old-world restarts; no duplicate slot or rollback advantage.
+	check("future_crown_claim_persists_in_global_history",career.reserve_dynamic_event("crown-dynamic:12413:race:fixture"))
 	career=Wallet.new()
+	check("reload_retains_cross_map_slot_and_rejects_haven_reuse",career.dynamic_event_claims.has("crown-dynamic:12413:race:fixture") and career.has_dynamic_event_claim("haven-dynamic:12413:race:other") and not career.reserve_dynamic_event("haven-dynamic:12413:race:other"))
 	check("bounded_history_and_rollback_protection",career.dynamic_event_claims.size()==64 and career.has_dynamic_event_claim(event_id) and not career.reserve_dynamic_event("haven-dynamic:12345:robbery:new"))
 	var denied:=Denied.new(false)
 	check("failed_reservation_is_atomic",not denied.reserve_dynamic_event("haven-dynamic:100:race:fixture") and denied.dynamic_event_claims.is_empty() and denied.dynamic_event_latest_slot==0)

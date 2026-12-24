@@ -2,14 +2,15 @@ extends RefCounted
 ## Presentation-only normalization of the authoritative director snapshot.
 ## Map and HUD never create/claim a rotation or derive settlement values.
 const Layer=preload("res://scripts/world/objective_road_layer.gd")
-const WORLD_ID:="haven-reach.world.json"
+const Bonus=preload("res://scripts/world/dynamic_event_bonus.gd")
+const WORLD_ID:=Bonus.WORLD_ID
 const BONUS_COLOR:=Color("#ffad54")
 const BONUS_TEXT:="+50% cash / driver XP / car XP / rep • Better parts"
 
 static func normalized(value:Variant,world_id:String,extent:Vector2)->Dictionary:
-	if world_id!=WORLD_ID or not value is Dictionary:return {}
+	if not Bonus.valid_world(world_id) or not value is Dictionary:return {}
 	var row:Dictionary=value
-	if str(row.get("id","")).is_empty() or str(row.get("kind","")) not in ["race","robbery"]:return {}
+	if not Bonus.matches_claim(str(row.get("id","")),world_id,str(row.get("kind","")),str(row.get("target_id",""))):return {}
 	if str(row.get("state","")) not in ["available","claimed"]:return {}
 	var remaining:Variant=row.get("remaining_ms",0)
 	var point:Variant=row.get("position_m")

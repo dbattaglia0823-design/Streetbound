@@ -1,5 +1,5 @@
 extends SceneTree
-## Actual published Haven game, persistent isolation, real race gate/contract
+## Actual published opt-in map game, persistent isolation, real race gate/contract
 ## lifecycle, deterministic scheduler clock (no machine clock changes).
 ## The confirmed search-success callback stands in for the chase AI outcome so payout ordering
 ## is deterministic; no claims about successfully evading real pursuit here.
@@ -16,6 +16,10 @@ var director:Node
 var wallet:Economy
 var police:Node
 var player:VehicleController2D
+var test_world:=Bonus.WORLD_ID
+var race_id:="race-hr-rookie"
+var contact_id:="marker-campaign-robbery-contact"
+var offer_id:="job_convenience"
 func _initialize()->void:call_deferred("run")
 func check(label:String,ok:bool,detail:Variant="")->bool:
 	print("%s %s %s"%["PASS" if ok else "FAIL",label,detail])
@@ -55,7 +59,12 @@ func parts()->int:
 func run()->void:
 	var profile:=OS.get_environment("STREETBOUND_QA_PROFILE").simplify_path().to_lower()
 	if not check("isolated_profile",not profile.is_empty() and OS.get_user_data_dir().simplify_path().to_lower().begins_with(profile+"/")):finish();return
-	if not check("immutable_published_haven",Publication.current().id==Bonus.WORLD_ID):finish();return
+	if "--crown" in OS.get_cmdline_user_args():
+		test_world=Bonus.CROWN_WORLD_ID
+		race_id="race-ch-harbor-sprint"
+		contact_id="marker-crown-market-contact"
+		offer_id="crown-convenience"
+	if not check("immutable_published_dynamic_map",Publication.current().id==test_world and Bonus.valid_world(test_world)):finish();return
 	game=load("res://scenes/main.tscn").instantiate();root.add_child(game);await frames(30)
 	director=game.dynamic_events;wallet=game.vehicle_ownership;police=game.police_pursuit;player=game.vehicle
 	if not check("actual_authoritative_director_and_services",is_instance_valid(director) and director.enabled and director.authoritative and is_instance_valid(police) and is_instance_valid(game.driving_contracts),director.catalog.keys()):finish();return
@@ -69,8 +78,8 @@ func run()->void:
 	if not check("isolated_test_clock",director.set_test_clock(func():return clock)):finish();return
 	var race:Node=null
 	for candidate in game.extra_races:
-		if candidate.definition.id=="race-hr-rookie":race=candidate;break
-	if not check("actual_founders_street_race",is_instance_valid(race)):finish();return
+		if candidate.definition.id==race_id:race=candidate;break
+	if not check("actual_authored_street_race",is_instance_valid(race)):finish();return
 	race.set_physics_process(false)
 	stage(race);await frames(5)
 	var old:=choose("race",str(race.definition.id))
@@ -79,6 +88,8 @@ func run()->void:
 	var cash0:=wallet.balance
 	check("expired_explicit_token_not_downgraded_or_charged",not race.start_race(old.id) and race.state=="idle" and wallet.balance==cash0 and not wallet.has_dynamic_event_claim(old.id))
 	var row:=choose("race",str(race.definition.id))
+	var foreign_claim:=("crown-dynamic" if test_world==Bonus.WORLD_ID else "haven-dynamic")+":"+str(row.get("id","")).get_slice(":",1)+":race:"+race_id
+	check("foreign_map_explicit_token_no_start_or_reservation",not race.start_race(foreign_claim) and race.state=="idle" and not wallet.has_dynamic_event_claim(foreign_claim))
 	if not check("new_actual_live_race_stages",not row.is_empty() and race.start_race(row.id) and race.state=="countdown",row):finish();return
 	check("claim_reserved_once",director.snapshot().state=="claimed" and wallet.has_dynamic_event_claim(row.id) and not race.start_race(row.id) and race.dynamic_claim_id==row.id)
 	var race_def:Dictionary=race.definition.duplicate(true)
@@ -91,7 +102,7 @@ func run()->void:
 	var before_car:=int(wallet.car_xp.get(wallet.active_id,0))
 	var before_rep:=wallet.underground_reputation
 	var before_parts:=parts()
-	# Straight actual 770 m authored course. No transform writes after start;
+	# Straight actual long authored course. No transform writes after start;
 	# real player torque/steering and ordered checkpoints credit the finish.
 	var real_distance:=0.0
 	var first_pos:=player.position
@@ -104,13 +115,13 @@ func run()->void:
 		real_distance+=player.position.distance_to(prior)/20.0
 		race._physics_process(1.0/60.0)
 		if race.awaiting_escape or race.state!="running":break
-	if not check("physical_founders_course_finishes_and_waits_for_escape",race.state=="running" and race.awaiting_escape and real_distance>700.0,[race.state,race.result,real_distance,player.position.distance_to(first_pos)/20.0,race.next_checkpoint]):finish();return
+	if not check("physical_authored_course_finishes_and_waits_for_escape",race.state=="running" and race.awaiting_escape and real_distance>700.0,[race.state,race.result,real_distance,player.position.distance_to(first_pos)/20.0,race.next_checkpoint]):finish();return
 	check("no_race_reward_before_escape",wallet.balance==before_balance and wallet.player_xp==before_xp and parts()==before_parts)
 	police._confirm_clean_escape()
 	check("real_search_success_remains_separate_career_escape_award",wallet.balance-before_balance==1800 and wallet.player_xp-before_xp==240 and race._dynamic_clean_escape)
 	before_balance=wallet.balance;before_xp=wallet.player_xp
 	race._physics_process(.1)
-	check("real_race_settlement_one_boosted_part_after_escape",race.state=="results" and wallet.balance-before_balance==Bonus.payout_bonus(int(race_def.reward_cash)+int(race_def.first_win_reward_cash),3000000) and wallet.player_xp-before_xp==450 and int(wallet.car_xp.get(wallet.active_id,0))-before_car==450 and wallet.underground_reputation-before_rep==8 and parts()==before_parts+1,[race.result,wallet.balance-before_balance,wallet.player_xp-before_xp,parts()-before_parts])
+	check("real_race_settlement_one_boosted_part_after_escape",race.state=="results" and wallet.balance-before_balance==Bonus.payout_bonus(int(race_def.reward_cash)+int(race_def.first_win_reward_cash),3000000) and wallet.player_xp-before_xp==Bonus.payout_bonus(int(race_def.get("reward_player_xp",0))+int(race_def.get("first_win_reward_player_xp",0)),300000) and int(wallet.car_xp.get(wallet.active_id,0))-before_car==Bonus.payout_bonus(int(race_def.get("reward_car_xp",0))+int(race_def.get("first_win_reward_car_xp",0)),300000) and wallet.underground_reputation-before_rep==Bonus.payout_bonus(maxi(Rules.RACE_REPUTATION,int(race_def.get("underground_rep_reward",0))),45) and parts()==before_parts+1,[race.result,wallet.balance-before_balance,wallet.player_xp-before_xp,parts()-before_parts])
 	check("race_definition_not_mutated",race.definition==race_def and race.dynamic_claim_id.is_empty())
 	race._physics_process(10.0);stage(race);await frames(5)
 	check("claimed_expired_race_reentry_rejected",not race.start_race(row.id) and race.state=="idle")
@@ -132,19 +143,19 @@ func run()->void:
 	race._physics_process(10.0)
 	var contracts:Node=game.driving_contracts
 	contracts.set_physics_process(false)
-	var contact:=marker("marker-campaign-robbery-contact")
+	var contact:=marker(contact_id)
 	var offer:Dictionary={}
 	for opt in contact.properties.offers:
-		if opt.id=="job_convenience":offer=opt;break
+		if opt.id==offer_id:offer=opt;break
 	if not check("actual_blackline_offer",not offer.is_empty() and wallet.underground_reputation>=Rules.required_rep(offer)):finish();return
 	park(contact);await frames(5)
-	var rob:=choose("robbery","","job_convenience")
+	var rob:=choose("robbery","",offer_id)
 	if not check("real_contact_offer_matches_exact_site",not rob.is_empty() and contracts.dynamic_offer(contact,offer).id==rob.id and not contracts.dynamic_offer_notice(contact,offer).is_empty(),rob):finish();return
 	var cooldowns:Dictionary=wallet.robbery_cooldowns.duplicate(true)
 	expire()
 	var rejected:Dictionary=contracts.try_start_offer(contact,offer,"standard",false,rob.id)
 	check("expired_robbery_token_rejected_without_consuming_location",rejected.result=="dynamic_unavailable" and contracts.active.is_empty() and wallet.robbery_cooldowns==cooldowns,rejected)
-	rob=choose("robbery","","job_convenience")
+	rob=choose("robbery","",offer_id)
 	park({"x":100,"y":100});await frames(3)
 	var unqualified:Dictionary=contracts.try_start_offer(contact,offer,"standard",false,rob.id)
 	check("out_of_range_does_not_consume_claim_or_location",unqualified.result!="started" and not wallet.has_dynamic_event_claim(rob.id) and wallet.robbery_cooldowns==cooldowns,unqualified)

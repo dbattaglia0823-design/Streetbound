@@ -4,7 +4,14 @@ extends SceneTree
 ## callback; this isn't a full human-driven road race or police chase.
 const Publication=preload("res://scripts/world/world_publication.gd")
 const Grid=preload("res://scripts/world/race_start_grid.gd")
-const EVENT="race-hr-rookie"
+const Bonus=preload("res://scripts/world/dynamic_event_bonus.gd")
+var event_id:="race-hr-rookie"
+var world_id:=Bonus.WORLD_ID
+func next_slot(events:Node,start:int)->int:
+	for offset in 512:
+		var slot:=start+offset*2
+		if events._candidate_for_slot(slot).get("target_id","")==event_id:return slot
+	return -1
 var failures:Array[String]=[]
 var unix_ms:int=0
 var mono_offset:int=0
@@ -24,7 +31,11 @@ func finish()->void:
 func _run()->void:
 	var args:=OS.get_cmdline_user_args()
 	var profile:=OS.get_environment("STREETBOUND_QA_PROFILE").simplify_path().to_lower()
-	if args.size()!=3 or profile.is_empty() or not OS.get_user_data_dir().simplify_path().to_lower().begins_with(profile+"/") or Publication.current().id!="haven-reach.world.json":
+	world_id=OS.get_environment("STREETBOUND_DYNAMIC_WORLD_ID")
+	if world_id.is_empty():world_id=Bonus.WORLD_ID
+	var requested_event:=OS.get_environment("STREETBOUND_DYNAMIC_RACE_ID")
+	if not requested_event.is_empty():event_id=requested_event
+	if args.size()!=3 or profile.is_empty() or not OS.get_user_data_dir().simplify_path().to_lower().begins_with(profile+"/") or Publication.current().id!=world_id or not Bonus.valid_world(world_id):
 		quit(1);return
 	var host:=args[0]=="host"
 	var spectator:=args[0]=="spectator"
@@ -44,19 +55,22 @@ func _run()->void:
 	var race:Node=net.friend_race
 	var events:Node=get_first_node_in_group("dynamic_events")
 	var wallet:VehicleOwnership=game.vehicle_ownership
-	if not check("canonical_dynamic_race_catalog",race.dynamic_race_events.has(EVENT) and events.enabled):finish();return
+	if not check("canonical_dynamic_race_catalog",race.dynamic_race_events.has(event_id) and events.enabled):finish();return
 	var initial_balance:=wallet.balance
 	if host:
-		var slot:=7000000
-		while events._candidate_for_slot(slot).get("target_id","")!=EVENT:slot+=2
+		var slot:=next_slot(events,7000000)
+		if not check("configured_race_reaches_rotation",slot>0):finish();return
 		unix_ms=slot*events.slot_seconds*1000
 		if not check("isolated_fixture_clock",events.set_test_clock(func()->Array:return [unix_ms,Time.get_ticks_msec()+mono_offset])):finish();return
 		var event:Dictionary=events.snapshot()
 		var key:=str(event.id)
-		check("no_wrong_kind_or_target_claim",not net.dynamic_claim(key,"robbery",EVENT) and not net.dynamic_claim(key,"race","wrong"))
+		check("no_wrong_kind_or_target_claim",not net.dynamic_claim(key,"robbery",event_id) and not net.dynamic_claim(key,"race","wrong"))
+		var opposite_prefix:="crown-dynamic" if world_id==Bonus.WORLD_ID else "haven-dynamic"
+		var forged_world:=opposite_prefix+":"+key.get_slice(":",1)+":race:"+event_id
+		check("cross_map_claim_and_token_denied",not net.dynamic_claim(forged_world,"race",event_id) and not net.valid_dynamic_id(forged_world,"race",event_id))
 		if not check("remote_authoritative_car",await poll(func():return net.peer_cars.size()==1 and session.world_ready_peers.size()==1)):finish();return
 		var peer:=int(net.peer_cars.keys()[0])
-		var record:Dictionary=race.dynamic_race_events[EVENT]
+		var record:Dictionary=race.dynamic_race_events[event_id]
 		Grid.teleport(net.local_vehicle,race.authored_grid_pose(record.grid,0))
 		Grid.teleport(net.peer_cars[peer],race.authored_grid_pose(record.grid,1))
 		await create_timer(.7).timeout
@@ -70,10 +84,10 @@ func _run()->void:
 		await create_timer(.3).timeout
 		mono_offset+=events.slot_seconds*1000
 		if not check("unstarted_lobby_expires",await poll(func():return race.state=="aborted")):finish();return
-		check("expired_claim_rejected",not net.dynamic_claim(key,"race",EVENT) and wallet.balance==initial_balance)
-		var next_slot:=slot+2
-		while events._candidate_for_slot(next_slot).get("target_id","")!=EVENT:next_slot+=2
-		unix_ms=next_slot*events.slot_seconds*1000
+		check("expired_claim_rejected",not net.dynamic_claim(key,"race",event_id) and wallet.balance==initial_balance)
+		var next_rotation:=next_slot(events,slot+2)
+		if not check("next_configured_rotation",next_rotation>0):finish();return
+		unix_ms=next_rotation*events.slot_seconds*1000
 		mono_offset=0
 		await create_timer(1.2).timeout
 		event=events.snapshot()
@@ -82,11 +96,11 @@ func _run()->void:
 		if not check("fresh_offer_after_expiry",race.state=="lobby" and race.dynamic_offer_id==key):finish();return
 		if not check("guest_ready_via_rpc",await poll(func():return race.entries.has(peer))):finish();return
 		race._host_start()
-		if not check("green_claim_and_real_heat",await poll(func():return race.state=="running" and race.dynamic_run_id==key and net.shared_police.wanted_level==2)):finish();return
+		if not check("green_claim_and_real_heat",await poll(func():return race.state=="running" and race.dynamic_run_id==key and net.shared_police.wanted_level==int(event.heat))):finish();return
 		check("host_target_only",net.police_target_peer==1)
 		# This is a fixture for gate/escape authorization, not chase AI.
 		net.shared_police.set_physics_process(false)
-		check("reservation_not_repeatable",not net.dynamic_claim(key,"race",EVENT))
+		check("reservation_not_repeatable",not net.dynamic_claim(key,"race",event_id))
 		unix_ms+=events.slot_seconds*1000
 		mono_offset+=events.slot_seconds*1000
 		check("claimed_survives_advertised_expiry",events.snapshot().get("state")=="claimed" and events.snapshot().get("remaining_ms")==0)
@@ -111,13 +125,13 @@ func _run()->void:
 		check("no_payout_before_clean_escape",race.state=="running" and wallet.balance==initial_balance)
 		# Explicitly fixture the native clean escape signal, followed by its
 		# ordinary host police cleanup. No guest has any way to invoke it.
-		net.shared_police.clean_escape.emit(2)
+		net.shared_police.clean_escape.emit(int(event.heat))
 		net.shared_police._escape()
 		if not check("clean_escape_settles_verified_finishes",race.state=="results" and race.results.size()==2 and wallet.balance>initial_balance):finish();return
 		var awarded:=wallet.balance
 		race._award_own_finish()
 		check("host_replay_does_not_duplicate",wallet.balance==awarded)
-		check("claim_consumed",wallet.has_dynamic_event_claim(key) and not net.dynamic_claim(key,"race",EVENT))
+		check("claim_consumed",wallet.has_dynamic_event_claim(key) and not net.dynamic_claim(key,"race",event_id))
 		await create_timer(3.0).timeout
 	elif spectator:
 		if not check("late_peer_receives_expired_claim_snapshot",await poll(func():return events.snapshot().get("state")=="claimed" and events.snapshot().get("remaining_ms")==0)):finish();return
@@ -126,14 +140,14 @@ func _run()->void:
 		if not check("late_peer_spectates_without_reward",await poll(func():return race.state=="results") and not race.entries.has(int(session.own_id())) and wallet.balance==initial_balance):finish();return
 		session.leave_session()
 	else:
-		if not check("host_snapshot_visible",await poll(func():return events.snapshot().get("target_id") == EVENT)):finish();return
+		if not check("host_snapshot_visible",await poll(func():return events.snapshot().get("target_id") == event_id)):finish();return
 		var event:Dictionary=events.snapshot()
-		check("guest_director_cannot_claim",not events.claim(str(event.id),"race",EVENT))
+		check("guest_director_cannot_claim",not events.claim(str(event.id),"race",event_id))
 		if not check("dynamic_lobby_received",await poll(func():return race.state=="lobby" and race.dynamic_offer_id==event.id)):finish();return
 		# Deliberately attempt an authority-only snapshot with a forged ID.
 		# ENet rejects this guest RPC; the host keeps its canonical slot.
 		var forged:=event.duplicate(true)
-		forged.id="haven-dynamic:1:race:forged"
+		forged.id=("crown-dynamic" if world_id==Bonus.WORLD_ID else "haven-dynamic")+":"+str(event.id).get_slice(":",1)+":race:"+event_id
 		net._dynamic_snapshot.rpc_id(1,forged)
 		await create_timer(.4).timeout
 		var expired_race:int=race.race_id
