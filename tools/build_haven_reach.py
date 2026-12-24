@@ -1218,7 +1218,7 @@ def city_infill(a):
             yard.update(name="Mixed-use paved courtyard",biome="city")
     a.doc["props"]=[p for p in props if p["id"] not in removed]
 
-def build():
+def build_prior_layout():
     a=Author()
     road_layout(a);blackline_roads(a);terrain(a);races(a);blackline_races(a);landmarks(a);streetscape(a);blackline_scenery(a);relief(a)
     frontage(a);container_drift_yard(a);parking_access_layout(a,EDITOR_PROP_STYLES);city_infill(a);align_urban_frontage(a,EDITOR_PROP_STYLES);attach_storefronts(a,EDITOR_PROP_STYLES,ROOT)
@@ -1233,6 +1233,31 @@ def build():
     # exact order between base, district, parcel, forecourt and coast.
     for region in a.doc["regions"]:
         region["drawOrder"]-=4
+    return a.doc
+
+def build():
+    """Extend the exact previous immutable world; reconstruct its road and
+    access reservations, not thousands of already-approved scenery props."""
+    from haven_parking_layout import polygon_rectangle,closest,edges
+    a=Author()
+    road_layout(a);blackline_roads(a);landmarks(a)
+    a.doc=json.loads((ROOT/"worlds/published/source-285660d1210811a058f9.world.json").read_bytes())
+    a.paths={}
+    for r in a.doc["roads"]:
+        a.paths[r["id"]]=path_of([(p["x"],p["y"]) for p in r["points"]])
+    flat=[]
+    for r,path in zip(a.doc["roads"],a.paths.values()):
+        if r.get("elevation") or r["roadClass"] in ("railway","track") or r["surface"] not in ("asphalt","concrete"):continue
+        flat.extend(zip(path,path[1:]))
+    for p in a.doc["props"]:
+        if p["type"]!="parking":continue
+        center=(p["x"],p["y"])
+        q=min((closest(center,s,t) for s,t in flat),key=lambda z:math.dist(center,z))
+        w,h=p["assetSize"];scale=p.get("scale",1)
+        hull=polygon_rectangle(center,(w*scale,h*scale),p["rotation"])
+        entry=min((closest(q,s,t) for s,t in edges(hull)),key=lambda z:math.dist(q,z))
+        a.access_lanes.append((entry,q,p["entranceWidth"]*.5+1))
+    attach_storefronts(a,EDITOR_PROP_STYLES,ROOT)
     return a.doc
 
 def main():

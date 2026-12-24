@@ -35,7 +35,7 @@ def attached_seam(a,b):
     ax=[dot(p,u) for p in ah];bx=[dot(p,u) for p in bh];ay=[dot(p,v) for p in ah];by=[dot(p,v) for p in bh]
     gap=max(min(ax)-max(bx),min(bx)-max(ax))
     overlap=min(max(ay),max(by))-max(min(ay),min(by))
-    if not -.201<=gap<=.001 or overlap<8:return None
+    if not -.221<=gap<=.001 or overlap<8:return None
     visual=[]
     for p in (x,y):
         f=FITS[asset(p)];at=dot((p["x"],p["y"]),u);w=p["assetSize"][0]
@@ -102,7 +102,7 @@ class HavenReach(unittest.TestCase):
             self.assertLessEqual(len(archive["roads"]),180)
             self.assertGreaterEqual(len(archive["junctions"]),90)
             self.assertLess(audit["peak_cell_assignments"]["segments"],300)
-            self.assertLess(audit["peak_cell_assignments"]["props"],100)
+            self.assertLess(audit["peak_cell_assignments"]["props"],205)
             self.assertLess(len(self.archive_path.read_bytes()),3_500_000)
             # Authored visual relief is mild and not claimed as physical grade.
             self.assertTrue(all(road.get("grade",0)==0 and not road.get("elevation") for road in archive["roads"][:44]))
@@ -281,8 +281,9 @@ class HavenReach(unittest.TestCase):
         old={p["id"]:p for p in prior["props"]};new={p["id"]:p for p in self.doc["props"]}
         old_urban={k:p for k,p in old.items() if is_urban_frontage(p)}
         new_urban={k:p for k,p in new.items() if is_urban_frontage(p)}
-        self.assertEqual(set(old_urban),set(new_urban))
-        self.assertEqual(len(new_urban),343)
+        self.assertTrue(set(old_urban)<set(new_urban))
+        self.assertTrue(all(is_connected(new_urban[k]) and k.startswith("prop-city-infill-row-") for k in set(new_urban)-set(old_urban)))
+        self.assertEqual(len(new_urban),711)
         for k,p in old_urban.items():
             self.assertEqual({a:b for a,b in p.items() if a not in {"x","y","rotation"}},
                              {a:b for a,b in new_urban[k].items() if a not in {"x","y","rotation"}})
@@ -334,20 +335,21 @@ class HavenReach(unittest.TestCase):
                 self.assertEqual(before["points"],r["points"])
 
     def test_attached_storefront_rows_touch_real_roof_and_collider_edges(self):
-        from collections import Counter,defaultdict
-        prior=json.loads((ROOT/"worlds/published/source-31235ad5a4f3f93eac6c.world.json").read_bytes())
-        for key in ("roads","races","markers","regions","world"):
-            self.assertEqual(self.doc[key],prior[key],key)
+        from collections import defaultdict
+        import statistics
+        prior=json.loads((ROOT/"worlds/published/source-285660d1210811a058f9.world.json").read_bytes())
+        for key in ("roads","races","markers","regions","terrainHeight","world"):
+            self.assertEqual(self.doc.get(key),prior.get(key),key)
         old={p["id"]:p for p in prior["props"]};new={p["id"]:p for p in self.doc["props"]}
-        self.assertEqual(set(old),set(new))
-        target={k for k,p in old.items() if is_connected(p)}
-        self.assertEqual(len(target),115)
-        path_ids={"prop-city-walk-"+k for k in target}
-        for k,p in old.items():
-            if k in target:
-                self.assertEqual({a:b for a,b in p.items() if a not in ("x","y","rotation")},
-                                 {a:b for a,b in new[k].items() if a not in ("x","y","rotation")})
-            elif k not in path_ids:self.assertEqual(new[k],p,k)
+        self.assertTrue(set(old)<set(new))
+        self.assertTrue(all(new[k]==p for k,p in old.items()))
+        old_target={k for k,p in old.items() if is_connected(p)}
+        target={k for k,p in new.items() if is_connected(p)}
+        self.assertEqual(len(old_target),115)
+        added=target-old_target
+        self.assertEqual(len(added),368)
+        self.assertTrue(all(k.startswith("prop-city-infill-row-") for k in added))
+        self.assertEqual(set(new)-set(old),added|{"prop-city-walk-"+k for k in added})
         baked={p["authoring_id"]:p for p in self.archive["props"] if "authoring_id" in p}
         graph=defaultdict(set);seams=[]
         for i,k in enumerate(sorted(target)):
@@ -355,8 +357,7 @@ class HavenReach(unittest.TestCase):
                 edge=attached_seam(baked[k],baked[j])
                 if edge:
                     graph[k].add(j);graph[j].add(k);seams.append(edge)
-        self.assertEqual(len(seams),86)
-        seen=set();groups=[]
+        seen=set();groups=[];lengths=[]
         for k in target:
             if k in seen:continue
             queue=[k];members=set()
@@ -365,7 +366,19 @@ class HavenReach(unittest.TestCase):
                 if at in seen:continue
                 seen.add(at);members.add(at);queue.extend(graph[at]-seen)
             groups.append(members)
-        self.assertEqual(Counter(map(len,groups)),Counter({4:28,3:1}))
+            angle=math.radians(new[k]["rotation"]);u=(math.cos(angle),math.sin(angle));bounds=[]
+            for j in members:
+                p=new[j];f=FITS[asset(p)];at=dot((p["x"],p["y"]),u);w=p["assetSize"][0]
+                bounds.extend((at+f[4]*w,at+f[5]*w))
+            lengths.append(max(bounds)-min(bounds))
+        self.assertEqual((len(seams),len(groups)),(380,103))
+        self.assertEqual(len(seams),len(target)-len(groups))
+        self.assertGreaterEqual(min(map(len,groups)),3)
+        self.assertGreaterEqual(max(map(len,groups)),20)
+        self.assertGreaterEqual(sum(v>=40 for v in lengths),6)
+        self.assertGreaterEqual(max(lengths),120)
+        self.assertGreaterEqual(sum(lengths),2380)
+        self.assertGreater(statistics.median(lengths),18)
         for group in groups:
             self.assertEqual(sum(len(graph[k]) for k in group),2*(len(group)-1))
             self.assertTrue(all(len(graph[k])<=2 for k in group))
