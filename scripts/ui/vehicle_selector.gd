@@ -19,6 +19,7 @@ var inventory: OwnershipModel
 var _access_clock := 0.0
 var overlay: Control
 var launch_button: Button
+var close_button: Button
 var scroll: ScrollContainer
 var grid: GridContainer
 var search: LineEdit
@@ -77,8 +78,9 @@ func _ready() -> void:
 	name_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	heading.add_child(name_label)
 	var close := Button.new()
+	close_button=close
 	close.name = "CloseVehicleSelector"
-	close.text = "BACK TO DRIVING   [ ESC ]"
+	close.text = "RETURN TO DRIVING   [ ESC ]"
 	close.custom_minimum_size=Vector2(225,42)
 	RacingStyle.button(close,false,15)
 	close.pressed.connect(close_menu)
@@ -353,7 +355,7 @@ func open_hub() -> void:
 	if allow_unrestricted_selection or not is_instance_valid(pause_menu):open_menu()
 	else:pause_menu.call("open_garage")
 
-func open_menu() -> void:
+func open_menu(from_garage: bool=false) -> void:
 	if overlay.visible or get_tree().paused or not _can_open_garage():
 		return
 	if get_node("/root/MenuNavigation").blocks_driving():return
@@ -366,6 +368,7 @@ func open_menu() -> void:
 	else:
 		_paused_by_selector = true
 		get_tree().paused = true
+	close_button.text="RETURN TO GARAGE   [ ESC ]" if from_garage else "RETURN TO DRIVING   [ ESC ]"
 	overlay.visible = true
 	launch_button.visible = false
 	_ensure_owned_cards()
@@ -449,6 +452,20 @@ func restore_selection() -> void:
 			player.on_upgrade_config_changed(0.0)
 		if is_instance_valid(driving_hud) and driving_hud.has_method("on_vehicle_selected"):
 			driving_hud.on_vehicle_selected(entry)
+
+
+func _input(event: InputEvent) -> void:
+	# Search editors may consume Escape before _unhandled_input. Treat it
+	# as the visible Return action without stealing Escape from a popup.
+	if not is_instance_valid(overlay) or not overlay.visible or not event is InputEventKey:return
+	var key:=event as InputEventKey
+	if not key.pressed or key.echo or (key.keycode!=KEY_ESCAPE and key.physical_keycode!=KEY_ESCAPE):return
+	var scope:Dictionary=get_node("/root/MenuNavigation").active_scope()
+	if scope.is_empty() or scope.root.get_ref()!=overlay:return
+	var focused:=get_viewport().gui_get_focus_owner()
+	if focused is OptionButton and focused.get_popup().visible:return
+	get_viewport().set_input_as_handled()
+	close_menu()
 
 
 func _unhandled_input(event: InputEvent) -> void:
