@@ -107,6 +107,21 @@ static func valid_event_key(key:String)->bool:
 	var world_id:=key.get_slice("::",0)
 	return valid_world(world_id) and key.begins_with(world_id+"::") and key.length()>world_id.length()+2
 
+# Haven's established internal receipt contract is preserved. New-world
+# receipt entry points must also recognize the exact authored event/site.
+static func valid_race_receipt(world_id:String,event_id:String)->bool:
+	if not valid_world(world_id):return false
+	return world_id==WORLD_ID or event_id in _policy(world_id).get("race_ids",[])
+
+static func valid_robbery_receipt(event_key:String,offer:Dictionary)->bool:
+	if not valid_event_key(event_key):return false
+	var world_id:=event_key.get_slice("::",0)
+	if world_id==WORLD_ID:return true
+	for target in _policy(world_id).get("robbery_target_keys",[]):
+		var fields:PackedStringArray=str(target).split("/")
+		if event_key==world_id+"::"+fields[0]+"_"+fields[1] and str(offer.get("id",""))==fields[1] and str(offer.get("robbery_marker_id",""))==fields[2]:return true
+	return false
+
 static func valid_claim_id(id:String)->bool:
 	if id.length()>150:return false
 	var fields:=id.split(":",true)

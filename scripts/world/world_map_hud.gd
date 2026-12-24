@@ -347,7 +347,7 @@ func _build_dynamic_notice()->void:
 
 func _current_dynamic_snapshot()->Dictionary:
 	var world_id:=str(world.data.get("editor_world_id",""))
-	if world_id!=DynamicView.WORLD_ID:return {}
+	if not DynamicView.supports_world(world_id):return {}
 	var director:=get_tree().get_first_node_in_group("dynamic_events")
 	if not is_instance_valid(director) or not director.has_method("snapshot"):return {}
 	return DynamicView.normalized(director.call("snapshot"),world_id,Vector2(world.data.size[0],world.data.size[1]))

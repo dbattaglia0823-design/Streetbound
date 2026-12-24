@@ -7,8 +7,11 @@ const WORLD_ID:=Bonus.WORLD_ID
 const BONUS_COLOR:=Color("#ffad54")
 const BONUS_TEXT:="+50% cash / driver XP / car XP / rep • Better parts"
 
+static func supports_world(world_id:String)->bool:
+	return Bonus.valid_world(world_id)
+
 static func normalized(value:Variant,world_id:String,extent:Vector2)->Dictionary:
-	if not Bonus.valid_world(world_id) or not value is Dictionary:return {}
+	if not supports_world(world_id) or not value is Dictionary:return {}
 	var row:Dictionary=value
 	if not Bonus.matches_claim(str(row.get("id","")),world_id,str(row.get("kind","")),str(row.get("target_id",""))):return {}
 	if str(row.get("state","")) not in ["available","claimed"]:return {}

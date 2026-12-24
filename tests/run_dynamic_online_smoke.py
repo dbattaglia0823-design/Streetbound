@@ -25,7 +25,7 @@ def main():
     map_name, race_id, contact_id, offer_id = (
         ("haven-reach", "race-hr-rookie", "marker-campaign-robbery-contact", "job_convenience")
         if map_tag == "haven" else
-        ("crown-harbor", "race-ch-harbor-sprint", "marker-crown-market-contact", "crown-convenience")
+        ("crown-harbor", "race-ch-harbor-sprint", "marker-crown-market-contact", "crown_convenience")
     )
     world_id=map_name+".world.json"
     manifest = json.loads((ROOT / "worlds/active-world.json").read_text())

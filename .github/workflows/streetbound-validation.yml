@@ -142,6 +142,30 @@ jobs:
           ! grep -E 'SCRIPT ERROR:|Parse Error:|^FAIL ' /tmp/haven-minimap-grade.log
           timeout 220s python3 -B tests/run_dynamic_online_smoke.py "$engine" race
           timeout 220s python3 -B tests/run_dynamic_online_smoke.py "$engine" robbery
+      - name: Verify Crown Harbor opted-in dynamic activity and cross-map claim isolation
+        if: ${{ !cancelled() && steps.cold_import.outcome == 'success' }}
+        run: |
+          set -eo pipefail
+          # Disposable checkout only. Testing Map remains the repository default.
+          trap 'git show HEAD:worlds/active-world.json > worlds/active-world.json' EXIT
+          cp worlds/crown-harbor.json worlds/active-world.json
+          engine=./Godot_v4.6.3-stable_linux.x86_64
+          qa="$(mktemp -d)"
+          export XDG_DATA_HOME="$qa" STREETBOUND_QA_PROFILE="$qa"
+          timeout --signal=SIGINT --kill-after=5s 180s "$engine" --headless --audio-driver Dummy --path . --fixed-fps 60 --script res://tests/crown_dynamic_catalog_test.gd 2>&1 | tee /tmp/crown-dynamic-catalog.log
+          grep -q 'CROWN DYNAMIC CATALOG: PASS' /tmp/crown-dynamic-catalog.log
+          ! grep -E 'SCRIPT ERROR:|Parse Error:|^FAIL ' /tmp/crown-dynamic-catalog.log
+          for mode in success dispatch-failure; do
+            qa="$(mktemp -d)"
+            export XDG_DATA_HOME="$qa" STREETBOUND_QA_PROFILE="$qa"
+            args=(-- --crown)
+            if [[ "$mode" == dispatch-failure ]]; then args+=(--dispatch-failure); fi
+            timeout --signal=SIGINT --kill-after=5s 180s "$engine" --headless --audio-driver Dummy --path . --fixed-fps 60 --script res://tests/dynamic_event_sp_test.gd "${args[@]}" 2>&1 | tee "/tmp/crown-dynamic-sp-$mode.log"
+            grep -q 'DYNAMIC EVENT SP: PASS' "/tmp/crown-dynamic-sp-$mode.log"
+            ! grep -E 'SCRIPT ERROR:|Parse Error:|^FAIL ' "/tmp/crown-dynamic-sp-$mode.log"
+          done
+          timeout 240s python3 -B tests/run_dynamic_online_smoke.py "$engine" race crown
+          timeout 240s python3 -B tests/run_dynamic_online_smoke.py "$engine" robbery crown
       - name: Verify original production artwork and explicit review routing
         if: ${{ !cancelled() && steps.cold_import.outcome == 'success' }}
         run: |

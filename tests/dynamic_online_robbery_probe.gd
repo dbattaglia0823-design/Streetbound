@@ -77,7 +77,7 @@ func _run()->void:
 	# Simulated progression for fixture only. No persisted user state.
 	economy.underground_reputation=10
 	var completion_before:Dictionary=economy.completed_driving_contracts.duplicate(true)
-	if not check("five_real_blackline_offers",director.offers.keys().filter(func(k):return str(k).begins_with(contact_id+"/")).size()==5 and director.offers.has(offer_key)):finish();return
+	if not check("five_real_authored_robbery_offers",director.offers.keys().filter(func(k):return str(k).begins_with(contact_id+"/")).size()==5 and director.offers.has(offer_key)):finish();return
 	var contact:Dictionary=director.locations[contact_id]
 	var offer:Dictionary=director.offers[offer_key]
 	check("convenience_offer_correct_tier_and_targets",offer.robbery_tier=="convenience" and Rules.robbery_target_ids(offer).size()==2 and Rules.required_rep(offer)==5)

@@ -63,7 +63,7 @@ func run()->void:
 		test_world=Bonus.CROWN_WORLD_ID
 		race_id="race-ch-harbor-sprint"
 		contact_id="marker-crown-market-contact"
-		offer_id="crown-convenience"
+		offer_id="crown_convenience"
 	if not check("immutable_published_dynamic_map",Publication.current().id==test_world and Bonus.valid_world(test_world)):finish();return
 	game=load("res://scenes/main.tscn").instantiate();root.add_child(game);await frames(30)
 	director=game.dynamic_events;wallet=game.vehicle_ownership;police=game.police_pursuit;player=game.vehicle
@@ -147,7 +147,7 @@ func run()->void:
 	var offer:Dictionary={}
 	for opt in contact.properties.offers:
 		if opt.id==offer_id:offer=opt;break
-	if not check("actual_blackline_offer",not offer.is_empty() and wallet.underground_reputation>=Rules.required_rep(offer)):finish();return
+	if not check("actual_authored_convenience_offer",not offer.is_empty() and wallet.underground_reputation>=Rules.required_rep(offer)):finish();return
 	park(contact);await frames(5)
 	var rob:=choose("robbery","",offer_id)
 	if not check("real_contact_offer_matches_exact_site",not rob.is_empty() and contracts.dynamic_offer(contact,offer).id==rob.id and not contracts.dynamic_offer_notice(contact,offer).is_empty(),rob):finish();return

@@ -1164,7 +1164,9 @@ func record_authored_race(run_id: String,elapsed_seconds: float,awards: Dictiona
 	if _claimed_races.size()>=MAX_SOLO_CLAIMS:return {"result":"claim_history_full"}
 	if not EventRules.valid_event(awards) or not Loot.valid(awards):
 		return {"result":"invalid_event"}
-	if dynamic and not DynamicBonus.valid_event_key(event_key):return {"result":"invalid_dynamic"}
+	if dynamic:
+		var dynamic_world:=event_key.get_slice("::",0)
+		if not DynamicBonus.valid_event_key(event_key) or not DynamicBonus.valid_race_receipt(dynamic_world,str(awards.get("id",""))) or (dynamic_world!=DynamicBonus.WORLD_ID and event_key!=dynamic_world+"::"+str(awards.get("id",""))):return {"result":"invalid_dynamic"}
 	var placed:=place>1
 	if place<1 or (placed and (awards.get("competition")!="elimination" or place>1+awards.get("enemy_starts",[]).size())):
 		return {"result":"invalid_placement"}
@@ -1273,7 +1275,7 @@ func record_multiplayer_race(session_id: String, race_id: int, place: int,
 			race_id > 1000000000 or elapsed_ms < 1200 or elapsed_ms > 7200000 or \
 			not owns(car_id) or Catalog.find_by_id(car_id).is_empty():
 		return {"result":"invalid"}
-	if dynamic and not DynamicBonus.valid_world(world_key):return {"result":"invalid_dynamic"}
+	if dynamic and not DynamicBonus.valid_race_receipt(world_key,str(race_settings.get("id",""))):return {"result":"invalid_dynamic"}
 	if race_settings.get("competition")=="drift" and drift_points<int(race_settings.get("drift_goal",500)):
 		return {"result":"target_missed"}
 	if cut and (race_settings.get("competition")!="elimination" or place<2 or elapsed_ms<1000*int(race_settings.get("cut_seconds",30))):
@@ -1343,7 +1345,7 @@ func record_multiplayer_race(session_id: String, race_id: int, place: int,
 ## Called only for a host-confirmed participant by the online robbery director.
 ## Recompute bounded rewards locally; never accept arbitrary cash from RPCs.
 func record_coop_robbery(session_id: String, job_id: int, tier: String, risk: String, team_size: int, car_id: String, loot_fraction: float=1.0,world_id:String="morrow-coast",dynamic:bool=false) -> Dictionary:
-	if dynamic and not DynamicBonus.valid_world(world_id):return {"result":"invalid_dynamic"}
+	if dynamic and (world_id!=DynamicBonus.WORLD_ID or not DynamicBonus.valid_world(world_id)):return {"result":"invalid_dynamic"}
 	if not is_finite(loot_fraction) or loot_fraction<=0.0 or loot_fraction>1.0:
 		return {"result":"invalid_reward"}
 	if not _valid_multiplayer_session_id(session_id) or job_id<1 or job_id>1000000000 or team_size<2 or team_size>4 or car_id!=active_id or not owns(car_id):
@@ -1365,7 +1367,7 @@ func record_coop_authored_robbery(session_id: String,job_id: int,world_id: Strin
 	return record_driving_contract("coop-"+session_id+"-"+str(job_id),world_id+"::"+contact_id+"_"+str(offer.get("id","")),"robbery",offer,[],team_size,loot_fraction,dynamic)
 
 func record_driving_contract(run_id: String, event_key: String, kind: String, offer: Dictionary = {}, crew_ids: Array = [], team_size: int = 1, loot_fraction: float = 1.0,dynamic:bool=false) -> Dictionary:
-	if dynamic and (kind!="robbery" or not DynamicBonus.valid_event_key(event_key)):return {"result":"invalid_dynamic"}
+	if dynamic and (kind!="robbery" or not DynamicBonus.valid_robbery_receipt(event_key,offer)):return {"result":"invalid_dynamic"}
 	if not is_finite(loot_fraction) or loot_fraction<=0.0 or loot_fraction>1.0 or (kind!="robbery" and loot_fraction!=1.0):
 		return {"result":"invalid_reward"}
 	if run_id.length() < 12 or run_id.length() > 150:

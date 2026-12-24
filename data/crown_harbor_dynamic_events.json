@@ -1,0 +1,18 @@
+{
+  "version": 1,
+  "world_id": "crown-harbor.world.json",
+  "slot_seconds": 360,
+  "minimum_window_seconds": 180,
+  "maximum_window_seconds": 300,
+  "race_ids": ["race-ch-coastal-sprint", "race-ch-harbor-sprint"],
+  "robbery_contact_ids": ["marker-crown-market-contact"],
+  "robbery_target_keys": [
+    "marker-crown-market-contact/crown_bank/marker-crown-bank",
+    "marker-crown-market-contact/crown_convenience/marker-crown-coast-convenience",
+    "marker-crown-market-contact/crown_convenience/marker-crown-convenience",
+    "marker-crown-market-contact/crown_jewelry/marker-crown-jewelry",
+    "marker-crown-market-contact/crown_pawn/marker-crown-pawn",
+    "marker-crown-market-contact/crown_warehouse/marker-crown-port-warehouse",
+    "marker-crown-market-contact/crown_warehouse/marker-crown-south-warehouse"
+  ]
+}
