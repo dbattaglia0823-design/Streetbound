@@ -7,7 +7,7 @@ const SampleBank = preload("res://scripts/audio/vehicle_audio_sample_bank.gd")
 const RpmMix = preload("res://scripts/audio/toolkit_rpm_mix.gd")
 const GenericRecordedEngine = preload("res://scripts/audio/generic_recorded_engine.gd")
 const ENGINE_BUS := "Streetbound Engine"
-const AsphaltTires = preload("res://assets/audio/tire_screech_recorded_cc0.wav")
+const AsphaltTires = preload("res://assets/audio/tire_screech_sustain_cc0.wav")
 # An original synthetic tire bed remains in the repository for fallback/reference.
 const LooseTires = preload("res://assets/audio/tire_loose.wav")
 
@@ -141,8 +141,8 @@ func _ready() -> void:
 		player.name = names[i]
 		add_child(player)
 		player.volume_db = -80.0
-	tires.stream = tire_stream if tire_stream != null else looped(AsphaltTires)
-	scrub.stream = loose_tire_stream if loose_tire_stream != null else looped(LooseTires)
+	tires.stream = _tire_loop(tire_stream if tire_stream != null else AsphaltTires)
+	scrub.stream = _tire_loop(loose_tire_stream if loose_tire_stream != null else LooseTires)
 	shift.stream = shift_stream if shift_stream != null else Synth.transient("shift")
 	blowoff.stream = blowoff_stream
 	flutter.stream = flutter_stream
@@ -680,18 +680,24 @@ func _process(dt: float) -> void:
 	# own recordings. Family-specific samples remain the preferred source.
 	if is_instance_valid(generic_recorded_engine):
 		generic_recorded_engine.update_mix(rpm,_filtered_load,normalized_boost,muted,delta)
+	_mix_tire_audio(vehicle.tire_feedback_strength(),vehicle.surface,speed,vehicle.is_airborne(),delta)
+	for player in [shift,blowoff,flutter,pop,impact,ignition,
+			shutdown,downshift,limiter,curb]:
+		player.stream_paused = muted
+
+
+func _mix_tire_audio(skid:float,surface:String,speed:float,airborne:bool,delta:float)->void:
 	# Surface-reactive tyres remain quiet unless actual loss of grip occurs.
-	var skid := vehicle.tire_feedback_strength()
 	var envelope_rate := 14.0 if skid > tire_intensity else 4.5
 	tire_intensity = lerpf(tire_intensity,skid,
 		1.0-exp(-envelope_rate*delta))
 	asphalt_mix = lerpf(asphalt_mix,
-		1.0 if vehicle.surface in ["ASPHALT", "CONCRETE"] else 0.0,
+		1.0 if surface in ["ASPHALT", "CONCRETE"] else 0.0,
 		1.0-exp(-10.0*delta))
 	var tire_gain := db_to_linear(tire_volume_db)*pow(tire_intensity,1.4)*asphalt_mix
 	var loose_gain := db_to_linear(tire_volume_db-3.0)*maxf(tire_intensity*0.6,
 		smoothstep(3.0,30.0,speed)*0.35)*(1.0-asphalt_mix)
-	if vehicle.is_airborne():
+	if airborne:
 		tire_gain = 0.0
 		loose_gain = 0.0
 	tires.volume_db = -80.0 if muted else linear_to_db(maxf(tire_gain,0.0001))
@@ -700,9 +706,16 @@ func _process(dt: float) -> void:
 		0.035*tire_intensity
 	tires.pitch_scale = lerpf(tires.pitch_scale,tire_pitch,
 		1.0-exp(-5.0*delta))
-	for player in [shift,blowoff,flutter,pop,impact,ignition,
-			shutdown,downshift,limiter,curb]:
-		player.stream_paused = muted
+
+func _tire_loop(source:AudioStream)->AudioStream:
+	# The existing player stays running at inaudible gain when there is no
+	# slip. Never restart the sample on contact or during the mixing tick.
+	var stream:=_induction_loop(source)
+	if stream is AudioStreamWAV:
+		# Round the length to the exact PCM frame count instead of truncating
+		# a float at the final frame. The original resource is untouched.
+		stream.loop_end=roundi(stream.get_length()*stream.mix_rate)
+	return stream
 
 
 func _track_pressure(cfg: VehicleConfig, throttle: float, boost: float) -> void:
