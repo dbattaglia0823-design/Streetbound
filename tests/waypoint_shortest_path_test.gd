@@ -102,5 +102,51 @@ func _run() -> void:
 	var unreachable: Dictionary=remote_planner.plan(Vector2(0,0),Vector2(215,100))
 	check("no_remote_offroad_finish_disguised_as_a_short_route",unreachable.is_empty())
 
+	# Player GPS includes actual partial junction links rather than snapping
+	# from the middle of an intersection back to its approach or across it.
+	var junction:=FakeNetwork.new()
+	add_edge(junction,0,[Vector2(0,0),Vector2(20,0)],[1])
+	add_edge(junction,0,[Vector2(20,0),Vector2(30,0)],[2])
+	junction.edges[1].connector=true
+	add_edge(junction,1,[Vector2(30,0),Vector2(100,0)])
+	var junction_planner:Variant=make_planner(junction,["Approach","Exit"])
+	var from_junction:Dictionary=junction_planner.plan_waypoint(Vector2(25,0),Vector2(80,0),Vector2.RIGHT,0,0,0,1)
+	check("starts_at_actual_partial_junction_link",from_junction.get("edges",[])==[1,2] and absf(float(from_junction.get("distance_cost_m",0))-55.0)<.01,from_junction)
+	var to_junction:Dictionary=junction_planner.plan_waypoint(Vector2(5,0),Vector2(25,0),Vector2.RIGHT)
+	check("ends_at_actual_partial_junction_link",to_junction.get("edges",[])==[0,1] and is_equal_approx(float(to_junction.get("distance_cost_m",0)),20.0),to_junction)
+
+	var ramp:=FakeNetwork.new()
+	add_edge(ramp,0,[Vector2(0,0),Vector2(100,0)])
+	ramp.edges[0].start_height_m=0.0;ramp.edges[0].end_height_m=6.0
+	var ramps:Variant=make_planner(ramp,["Ramp"])
+	var ascending:Dictionary=ramps.plan_waypoint(Vector2(65,0),Vector2(90,0),Vector2.RIGHT,0,1)
+	check("ramp_projection_searches_nearest_valid_layer_not_only_nearest_xy",not ascending.is_empty() and absf(float(ascending.start_access_distance_m)-15.0)<.01 and absf(float(ascending.spans[0].begin)/20.0-50.0)<.01,ascending)
+	var height:=preload("res://scripts/world/road_elevation.gd")
+	check("ramp_partial_start_stays_in_requested_ground_layer",not ascending.is_empty() and height.layer_for_height(height.edge_height_at(ramp.edges[0],ascending.spans[0].begin))==0)
+	ramp.edges[0].start_height_m=6.0;ramp.edges[0].end_height_m=0.0
+	var descending:Dictionary=ramps.plan_waypoint(Vector2(35,0),Vector2(80,0),Vector2.RIGHT,0,0)
+	check("descending_ramp_projection_preserves_layer",not descending.is_empty() and absf(float(descending.start_access_distance_m)-15.0)<.01 and height.layer_for_height(height.edge_height_at(ramp.edges[0],descending.spans[0].begin))==0,descending)
+
+	var directional:=FakeNetwork.new()
+	add_edge(directional,0,[Vector2(0,0),Vector2(100,0)])
+	add_edge(directional,0,[Vector2(100,1),Vector2(0,1)])
+	var directed:Variant=make_planner(directional,["Same road"])
+	check("moving_on_contact_road_does_not_initially_snap_backwards",directed.plan_waypoint(Vector2(90,0),Vector2(10,1),Vector2.RIGHT,0,0,0,0,true).is_empty())
+	var stopped:Dictionary=directed.plan_waypoint(Vector2(90,0),Vector2(10,1),Vector2.ZERO,0,0,0,0,false)
+	check("stopped_driver_can_choose_shortest_directed_lane",not stopped.is_empty() and stopped.edges==[1],stopped)
+	var access_only:Dictionary=single.plan_waypoint(Vector2(30,0),Vector2(30,18))
+	check("zero_road_length_preserves_explicit_access_anchor",not access_only.is_empty() and access_only.points_m.size()==1 and is_equal_approx(float(access_only.distance_cost_m),18.0),access_only)
+	check("waypoint_preserves_no_remote_offroad_finish",remote_planner.plan_waypoint(Vector2(0,0),Vector2(215,100)).is_empty())
+
+	var contacted:=FakeNetwork.new()
+	add_edge(contacted,0,[Vector2(0,0),Vector2(20,0)],[1])
+	add_edge(contacted,1,[Vector2(20,0),Vector2(20,80),Vector2(80,80),Vector2(80,0)],[2])
+	add_edge(contacted,2,[Vector2(80,0),Vector2(100,0)])
+	add_edge(contacted,3,[Vector2(5,4),Vector2(80,0)],[2])
+	var contact_planner:Variant=make_planner(contacted,["Contact","Detour","Goal","Other road"])
+	var actual_contact:Dictionary=contact_planner.plan_waypoint(Vector2(5,0),Vector2(95,0),Vector2.RIGHT,0,0,0,2)
+	var free_access:Dictionary=contact_planner.plan_waypoint(Vector2(5,0),Vector2(95,0),Vector2.RIGHT)
+	check("actual_contact_is_not_replaced_by_parallel_road_shortcut",actual_contact.get("edges",[])==[0,1,2] and free_access.get("edges",[])==[3,2] and float(actual_contact.distance_cost_m)>float(free_access.distance_cost_m),[actual_contact.get("edges",[]),free_access.get("edges",[])])
+
 	print("WAYPOINT SHORTEST PATHS: ","PASS" if failures.is_empty() else "FAIL "+str(failures))
 	quit(0 if failures.is_empty() else 1)

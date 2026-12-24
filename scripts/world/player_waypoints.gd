@@ -38,8 +38,21 @@ func clear_destination() -> void:
 	active=false;navigation=null;remaining_m=0;destination_access_m=0;status="";route_revision+=1;suspended=false;_last_station=0
 	changed.emit()
 
+func _contact_road(at_px:Vector2,layer:int,known:int=-1)->int:
+	if known>=0 and known<world.data.roads.size():return known
+	if layer!=0 or not world.has_method("nearest_road_at"):return -1
+	var nearest:Dictionary=world.nearest_road_at(at_px,16.0)
+	if nearest.is_empty() or float(nearest.get("distance_to_road_edge_m",INF))>0.0:return -1
+	var id:=int(nearest.get("road_id",-1))
+	if id<0 or id>=world.data.roads.size() or world.data.roads[id].has("elevation"):return -1
+	return id
+
 func _reroute() -> void:
-	var result:=planner.plan(player.global_position/20,destination_m,Vector2.UP.rotated(player.rotation),"","",player.road_layer,destination_layer)
+	var start_road:=_contact_road(player.global_position,player.road_layer,player.road_contact_id())
+	var goal_road:=_contact_road(destination_m*20,destination_layer)
+	var moving:=player.linear_velocity.length()>2.0
+	var heading:=player.linear_velocity.normalized() if moving else Vector2.UP.rotated(player.rotation)
+	var result:=planner.plan_waypoint(player.global_position/20,destination_m,heading,player.road_layer,destination_layer,start_road,goal_road,moving)
 	navigation=null;_last_station=0;destination_access_m=0;route_revision+=1;_retry_clock=2.0
 	if result.is_empty():
 		remaining_m=player.global_position.distance_to(destination_m*20)/20
@@ -48,10 +61,20 @@ func _reroute() -> void:
 			status="No connected road route · direct distance to destination"
 	else:
 		navigation=Navigation.new();navigation.setup(result.points_m,false)
+		if navigation.points_m.is_empty():
+			# Valid zero-length road route: the pin may be just beyond the
+			# road at this nearest legal access point. Keep the anchor and
+			# explicit final access distance; never draw a fake road leg.
+			navigation.points_m=PackedVector2Array([result.points_m[0]])
+			navigation.stations_m=PackedFloat64Array([0.0])
 		destination_access_m=float(result.access_distance_m)
 		remaining_m=float(navigation.length_m)+destination_access_m+float(result.start_access_distance_m)
-		status="Reach highlighted road, then follow route" if float(result.start_access_distance_m)>=20 else (
-			"Follow shortest road route" if destination_access_m<20 else "Follow roads; destination is off-road")
+		var start_access:=float(result.start_access_distance_m)
+		if destination_access_m>=20.0:
+			status="Reach highlighted road; finish off-road" if start_access>=20.0 else "Follow roads; finish off-road"
+		elif start_access>=20.0 or str(result.get("access_policy",""))=="alternate_access":
+			status="Reach highlighted road, then follow route"
+		else:status="Follow shortest road route"
 	changed.emit()
 
 func _process(dt: float) -> void:
