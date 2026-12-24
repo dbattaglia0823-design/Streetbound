@@ -31,6 +31,8 @@ jobs:
           python3 -B tests/crown_harbor_ring_test.py -v
           python3 -B tests/crown_harbor_commercial_test.py -v
           python3 -B tests/crown_harbor_v2_test.py -v
+          python3 -B tests/crown_harbor_ring_guardrails_test.py -v
+          python3 -B tests/crown_harbor_guarded_release_test.py -v
       - name: Verify persistent Godot resource IDs before import
         run: python3 tests/resource_uid_test.py
       - name: Cache Godot 4.6.3 executable

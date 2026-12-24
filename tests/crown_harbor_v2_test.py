@@ -1,5 +1,5 @@
-"""Current bundled Crown V2: integration, retained V1 and actual bake validation."""
-import hashlib,json,math,sys,unittest
+"""Retained immutable Crown V2: integration, V1 and actual bake validation."""
+import hashlib,json,math,sys,tempfile,unittest
 from collections import Counter,defaultdict
 from pathlib import Path
 ROOT=Path(__file__).resolve().parents[1];sys.path.insert(0,str(ROOT/'tools'))
@@ -16,9 +16,9 @@ from compiler_archive_equivalence import assert_repeated_compile
 class CrownV2(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        cls.path=ROOT/'map-editor/maps/crown-harbor.world.json';cls.doc=json.loads(cls.path.read_bytes())
+        cls.path=ROOT/'worlds/published/source-abb4f54d0225dae55be7.world.json';cls.doc=json.loads(cls.path.read_bytes())
         cls.old=json.loads(BASE.read_bytes())
-        cls.manifest=json.loads((ROOT/'worlds/crown-harbor.json').read_bytes())
+        cls.manifest={'archive':'res://worlds/published/world-abb4f54d0225dae55be7.world.json','format':'streetbound.active-world','id':'crown-harbor.world.json','mode':'published','name':'Crown Harbor','source':'res://worlds/published/source-abb4f54d0225dae55be7.world.json','source_sha256':'386c6d65cf6a3ce82f0733c44fddc1650135098becc225d38c37baa5004f8f0e','version':1}
         cls.archive_path=ROOT/cls.manifest['archive'].removeprefix('res://')
         cls.archive=json.loads(cls.archive_path.read_bytes())
         cls.source_path=ROOT/cls.manifest['source'].removeprefix('res://')
@@ -35,10 +35,13 @@ class CrownV2(unittest.TestCase):
         self.assertEqual(self.doc,build_v2())
         self.assertEqual(self.path.read_bytes(),self.source_path.read_bytes())
         _check_payloads(self.manifest,self.archive_path.read_bytes(),self.path.read_bytes())
-        prepared=prepare(self.path,ROOT)
-        repeat=prepare(self.path,ROOT)
-        _check_payloads(prepared["manifest"],prepared["binary"],prepared["raw"])
-        assert_repeated_compile(self,prepared,repeat,self.archive_path.read_bytes())
+        with tempfile.TemporaryDirectory() as temp:
+            same_identity=Path(temp)/'crown-harbor.world.json'
+            same_identity.write_bytes(self.path.read_bytes())
+            prepared=prepare(same_identity,ROOT)
+            repeat=prepare(same_identity,ROOT)
+            _check_payloads(prepared["manifest"],prepared["binary"],prepared["raw"])
+            assert_repeated_compile(self,prepared,repeat,self.archive_path.read_bytes())
         # Pin the historical V2 raw package independently of the current
         # catalog pointer; later map revisions never rewrite this archive.
         immutable_v2=ROOT/"worlds/published/world-abb4f54d0225dae55be7.world.json"
