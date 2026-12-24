@@ -6,6 +6,8 @@ on:
     paths:
       - "tests/online_realtime_world_probe.gd"
       - "scripts/network/**"
+      - "tests/forced_induction_online_probe.gd*"
+      - "tests/run_forced_induction_online.py"
       - "tests/elevated_online_race*.*"
       - "tests/online_host_disconnect_probe.gd*"
       - "tests/run_elevated_online_race_probe.py"
@@ -15,6 +17,8 @@ on:
   pull_request:
     paths:
       - "scripts/network/**"
+      - "tests/forced_induction_online_probe.gd*"
+      - "tests/run_forced_induction_online.py"
       - "tests/elevated_online_race*.*"
       - "tests/online_host_disconnect_probe.gd*"
       - "tests/run_elevated_online_race_probe.py"
@@ -266,6 +270,8 @@ jobs:
           trap 'rm -f override.cfg' EXIT
           printf '[application]\nconfig/use_custom_user_dir=true\nconfig/custom_user_dir_name="Streetbound_Elevated_CI"\n' > override.cfg
           python3 -B tests/run_elevated_online_race_probe.py --godot ./Godot_v4.6.3-stable_linux.x86_64
+      - name: Canonical supercharger build admission and dual-induction rejection
+        run: python3 -B tests/run_forced_induction_online.py ./Godot_v4.6.3-stable_linux.x86_64
       - name: Build production Map Builder fixture for network race validation
         run: python3 tests/published_world_runtime_fixture.py
       - name: Two-process published Map Builder world and friend sprint with validated results
