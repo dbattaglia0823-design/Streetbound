@@ -57,6 +57,10 @@ func _run()->void:
 	var wallet:VehicleOwnership=game.vehicle_ownership
 	if not check("canonical_dynamic_race_catalog",race.dynamic_race_events.has(event_id) and events.enabled):finish();return
 	var initial_balance:=wallet.balance
+	var initial_driver_xp:=wallet.player_xp
+	var initial_car_xp:=int(wallet.car_xp.get(wallet.active_id,0))
+	var hud:Node=game.race_results_hud
+	check("result_card_initially_hidden",is_instance_valid(hud) and not hud.panel.visible and hud.current.is_empty())
 	if host:
 		var slot:=next_slot(events,7000000)
 		if not check("configured_race_reaches_rotation",slot>0):finish();return
@@ -123,21 +127,34 @@ func _run()->void:
 			race._host_evaluate_street(.15)
 		if not check("host_verified_both_finishers",race.entries[1].status=="finished" and race.entries[peer].status=="finished"):finish();return
 		check("no_payout_before_clean_escape",race.state=="running" and wallet.balance==initial_balance)
+		check("host_verifies_pending_card_without_prize",hud.panel.visible and hud.current.get("phase")=="pending" and not hud.current.get("settled",true) and hud.current.get("cash",-1)==0 and hud.current.get("player_xp",-1)==0 and hud.current.get("car_xp",-1)==0 and hud.current.get("part",{})=={})
+		if not check("guest_sees_pending_card_before_escape",await poll(func():return FileAccess.file_exists(invite+".hud-pending"))):finish();return
 		# Explicitly fixture the native clean escape signal, followed by its
 		# ordinary host police cleanup. No guest has any way to invoke it.
 		net.shared_police.clean_escape.emit(int(event.heat))
 		net.shared_police._escape()
 		if not check("clean_escape_settles_verified_finishes",race.state=="results" and race.results.size()==2 and wallet.balance>initial_balance):finish();return
 		var awarded:=wallet.balance
+		check("host_final_card_exact_earned_receipt",hud.panel.visible and hud.current.get("phase")=="final" and hud.current.get("settled",false) and hud.current.get("outcome")=="VICTORY" and hud.current.get("place")==1 and hud.current.get("cash")==wallet.balance-initial_balance and hud.current.get("player_xp")==wallet.player_xp-initial_driver_xp and hud.current.get("car_xp")==int(wallet.car_xp.get(wallet.active_id,0))-initial_car_xp)
+		var deadline:int=hud._deadline
 		race._award_own_finish()
-		check("host_replay_does_not_duplicate",wallet.balance==awarded)
+		check("host_replay_does_not_duplicate",wallet.balance==awarded and hud._deadline==deadline)
 		check("claim_consumed",wallet.has_dynamic_event_claim(key) and not net.dynamic_claim(key,"race",event_id))
-		await create_timer(3.0).timeout
+		check("host_five_second_monotonic_deadline",deadline-Time.get_ticks_msec() in range(4600,5001))
+		await create_timer(4.2).timeout
+		check("host_result_still_visible_before_deadline",hud.panel.visible)
+		await create_timer(1.1).timeout
+		check("host_card_expires_and_replay_does_not_reshow",not hud.panel.visible and not hud.is_processing() and hud._deadline==deadline)
+		race._award_own_finish()
+		check("host_replay_after_timeout_inert",not hud.panel.visible and wallet.balance==awarded)
+		await poll(func():return FileAccess.file_exists(invite+".hud-final"))
 	elif spectator:
 		if not check("late_peer_receives_expired_claim_snapshot",await poll(func():return events.snapshot().get("state")=="claimed" and events.snapshot().get("remaining_ms")==0)):finish();return
 		if not check("late_peer_receives_running_state",await poll(func():return race.state=="running" and not race.dynamic_run_id.is_empty())):finish();return
 		race._request_ready.rpc_id(1,race.race_id,true)
+		check("spectator_has_no_race_card",hud.current.is_empty() and not hud.panel.visible)
 		if not check("late_peer_spectates_without_reward",await poll(func():return race.state=="results") and not race.entries.has(int(session.own_id())) and wallet.balance==initial_balance):finish();return
+		check("spectator_no_final_card",hud.current.is_empty() and not hud.panel.visible)
 		session.leave_session()
 	else:
 		if not check("host_snapshot_visible",await poll(func():return events.snapshot().get("target_id") == event_id)):finish();return
@@ -163,9 +180,21 @@ func _run()->void:
 		await create_timer(.25).timeout
 		check("stale_ready_rpc_cannot_join_new_event",not race.entries.has(int(session.own_id())))
 		race._request_ready.rpc_id(1,race.race_id,true)
+		if not check("guest_receives_pending_unpaid_card",await poll(func():return hud.panel.visible and hud.current.get("phase")=="pending") and wallet.balance==initial_balance and not hud.current.get("settled",true) and hud.current.get("cash",-1)==0 and hud.current.get("player_xp",-1)==0 and hud.current.get("car_xp",-1)==0 and hud.current.get("part",{})=={}):finish();return
+		var pending_file:=FileAccess.open(invite+".hud-pending",FileAccess.WRITE);pending_file.store_string("observed");pending_file.close()
 		if not check("guest_sees_verified_results",await poll(func():return race.state=="results" and race.results.size()==2 and wallet.balance>initial_balance)):finish();return
 		var awarded:=wallet.balance
+		check("guest_final_card_exact_earned_receipt",hud.panel.visible and hud.current.get("phase")=="final" and hud.current.get("settled",false) and hud.current.get("outcome")=="DEFEAT" and hud.current.get("place")==2 and hud.current.get("cash")==wallet.balance-initial_balance and hud.current.get("player_xp")==wallet.player_xp-initial_driver_xp and hud.current.get("car_xp")==int(wallet.car_xp.get(wallet.active_id,0))-initial_car_xp)
+		var deadline:int=hud._deadline
 		race._award_own_finish()
-		check("guest_replay_does_not_duplicate",wallet.balance==awarded)
+		check("guest_replay_does_not_duplicate",wallet.balance==awarded and hud._deadline==deadline)
+		check("guest_five_second_monotonic_deadline",deadline-Time.get_ticks_msec() in range(4600,5001))
+		await create_timer(4.2).timeout
+		check("guest_result_still_visible_before_deadline",hud.panel.visible)
+		await create_timer(1.1).timeout
+		check("guest_card_expires_after_five_seconds",not hud.panel.visible and not hud.is_processing() and hud._deadline==deadline)
+		race._award_own_finish()
+		check("guest_replay_after_timeout_inert",not hud.panel.visible and wallet.balance==awarded)
+		var final_file:=FileAccess.open(invite+".hud-final",FileAccess.WRITE);final_file.store_string("observed");final_file.close()
 		session.leave_session()
 	finish()

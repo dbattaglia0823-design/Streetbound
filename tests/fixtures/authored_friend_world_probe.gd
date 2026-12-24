@@ -75,6 +75,10 @@ func _run() -> void:
 		quit(1)
 		return
 	var game: Node = current_scene
+	var hud:Node=game.race_results_hud
+	var wallet:VehicleOwnership=game.vehicle_ownership
+	var balance:=wallet.balance
+	check("initial_result_card_hidden",is_instance_valid(hud) and not hud.panel.visible and hud.current.is_empty())
 	var net = game.get("online_world")
 	var race = net.get("friend_race")
 	var authored: Array = game.get("extra_races")
@@ -129,6 +133,7 @@ func _run() -> void:
 					check("custom_finish_requires_checkpoint_chain",
 						complete and race.results.is_empty() and
 						str(race.entries[id].get("status",""))=="dnf")
+					check("host_DNF_card_no_unearned_rewards",hud.panel.visible and hud.current.get("phase")=="final" and hud.current.get("outcome")=="DNF" and not hud.current.get("settled",true) and hud.current.get("cash",-1)==0 and hud.current.get("player_xp",-1)==0 and hud.current.get("car_xp",-1)==0 and hud.current.get("part",{})=={} and wallet.balance==balance)
 			await create_timer(2.0).timeout
 	else:
 		var local: VehicleController2D = game.get("vehicle")
@@ -151,6 +156,7 @@ func _run() -> void:
 					return race.state=="results")
 				check("guest_receives_host_validated_custom_results",done and
 					race.results.is_empty() and race.entries.size()==2)
+				check("guest_DNF_card_no_unearned_rewards",hud.panel.visible and hud.current.get("phase")=="final" and hud.current.get("outcome")=="DNF" and not hud.current.get("settled",true) and hud.current.get("cash",-1)==0 and hud.current.get("player_xp",-1)==0 and hud.current.get("car_xp",-1)==0 and hud.current.get("part",{})=={} and wallet.balance==balance)
 	session.leave_session()
 	if role=="host" and FileAccess.file_exists(invite):
 		DirAccess.remove_absolute(ProjectSettings.globalize_path(invite))

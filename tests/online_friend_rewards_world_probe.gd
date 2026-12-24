@@ -95,6 +95,8 @@ func _run() -> void:
 	var prior_driver_xp: int = economy.player_xp
 	var prior_car_xp: int = int(economy.car_xp.get(economy.active_id,0))
 	var prior_parts: int = economy.upgrade_inventory.size()
+	var hud:Node=game.race_results_hud
+	check("initial_result_card_hidden",is_instance_valid(hud) and not hud.panel.visible and hud.current.is_empty())
 	if role=="host":
 		var ready: bool = await _poll(func()->bool:
 			return session.world_ready_peers.size()==1 and network.peer_cars.size()==1)
@@ -147,10 +149,12 @@ func _run() -> void:
 					check("winning_host_earns_car_xp_and_upgrade_item",
 						int(economy.car_xp.get(economy.active_id,0))>prior_car_xp and
 						economy.upgrade_inventory.size()==prior_parts+1)
+					check("host_paid_card_matches_exact_wallet_and_item",hud.panel.visible and hud.current.get("phase")=="final" and hud.current.get("settled",false) and hud.current.get("outcome")=="VICTORY" and hud.current.get("place")==1 and hud.current.get("cash")==economy.balance-prior_cash and hud.current.get("player_xp")==economy.player_xp-prior_driver_xp and hud.current.get("car_xp")==int(economy.car_xp.get(economy.active_id,0))-prior_car_xp and hud.current.get("part",{}).get("uid","")==economy.upgrade_inventory.back().get("uid",""))
+					var deadline:int=hud._deadline
 					var credited_cash: int = economy.balance
 					race._award_own_finish()
 					check("replayed_final_result_does_not_pay_host_twice",
-						economy.balance==credited_cash)
+						economy.balance==credited_cash and hud._deadline==deadline)
 					var persisted: VehicleOwnership = Ownership.new()
 					check("host_career_rewards_survive_reload",
 						persisted.balance==economy.balance and
@@ -202,10 +206,12 @@ func _run() -> void:
 					check("guest_receives_exact_single_part_only_for_valid_finish",economy.upgrade_inventory.size()==prior_parts+(0 if drive else 1))
 					check("guest_receives_correct_raced_car_xp",
 						int(economy.car_xp.get(economy.active_id,0))>prior_car_xp)
+					check("guest_paid_card_matches_exact_wallet_and_earned_part",hud.panel.visible and hud.current.get("phase")=="final" and hud.current.get("settled",false) and hud.current.get("outcome")== ("ELIMINATED" if drive else "DEFEAT") and hud.current.get("place")==2 and hud.current.get("cash")==economy.balance-prior_cash and hud.current.get("player_xp")==economy.player_xp-prior_driver_xp and hud.current.get("car_xp")==int(economy.car_xp.get(economy.active_id,0))-prior_car_xp and (hud.current.get("part",{}).is_empty() if drive else hud.current.get("part",{}).get("uid","")==economy.upgrade_inventory.back().get("uid","")))
+					var deadline:int=hud._deadline
 					var now_cash := economy.balance
 					race._award_own_finish()
 					check("guest_cannot_collect_duplicate_result",
-						economy.balance==now_cash and economy.upgrade_inventory.size()==prior_parts+(0 if drive else 1))
+						economy.balance==now_cash and economy.upgrade_inventory.size()==prior_parts+(0 if drive else 1) and hud._deadline==deadline)
 					var persisted: VehicleOwnership = Ownership.new()
 					if drive:check("cut_is_not_a_course_record",persisted.tour.times.is_empty() and persisted.tour.victories==0 and persisted.workshop.races==0)
 					check("guest_career_save_reloads_after_network_payout",
