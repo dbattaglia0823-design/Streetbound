@@ -85,8 +85,32 @@ func _run()->void:
 		fit=fit and item.panel.get_global_rect().end.x<=dealer.scroll.get_global_rect().end.x+1.0
 	check("compact_dealership_cards_visible_without_spotlight",fit and not dealer.spotlight.panel.visible,[root.size,dealer.get_viewport().get_visible_rect().size,dealer.spotlight.panel.visible,dealer.grid.columns])
 	await capture("02_dealership_compact")
+	# Reopening the identical actual showroom must retain controls but not
+	# stale ownership, balance, level or tuned card status.
+	var reuse_index:=0
+	for index in dealer.cards.size():
+		if not economy.owns(str(dealer.cards[index].entry.id)):reuse_index=index;break
+	var reusable:Dictionary=dealer.cards[reuse_index]
+	var panel_id:int=reusable.panel.get_instance_id()
+	var id:=str(reusable.entry.id)
+	var original_owned:bool=economy.owns(id)
+	var original_balance:int=economy.balance
 	dealer.close_menu()
+	economy.owned[id]=true
+	economy.changed.emit()
 	root.size=Vector2i(1440,900)
+	await settle()
+	marker_source.activate()
+	await settle(8)
+	check("same_showroom_retains_card_identity_but_refreshes_owned",dealer.overlay.visible and dealer.cards[reuse_index].panel.get_instance_id()==panel_id and dealer.cards[reuse_index].action.disabled and dealer.cards[reuse_index].action.text.contains("OWNED"))
+	if not original_owned:
+		economy.owned.erase(id)
+		economy.balance=0
+		economy.changed.emit()
+		check("retained_card_rechecks_wallet_and_ownership",dealer.cards[reuse_index].action.disabled and not dealer.cards[reuse_index].action.text.contains("OWNED"))
+	economy.balance=original_balance
+	economy.changed.emit()
+	dealer.close_menu()
 	await settle()
 	car.global_position=Vector2(garage_marker.x,garage_marker.y)*20
 	car.linear_velocity=Vector2.ZERO
@@ -102,6 +126,17 @@ func _run()->void:
 	var stock:=Stats.stock(Catalog.find_by_id(economy.active_id))
 	check("real_part_affects_rated_crank_values",tuned.power_hp>stock.power_hp)
 	check("garage_spotlight_reads_fitted_not_factory",panel_matches(selector.spotlight.ratings,tuned,"FITTED"))
+	var active_card:Dictionary={}
+	for item in selector.cards:
+		if str(item.entry.id)==economy.active_id:active_card=item;break
+	var old_signature:Array=active_card.get("build_signature",[]).duplicate(true)
+	economy.upgrade_loadouts[economy.active_id].engine="up-qa-preview"
+	economy.changed.emit()
+	var changed_stats:=Stats.fitted(Catalog.find_by_id(economy.active_id),economy)
+	check("garage_cache_invalidates_actual_installed_build",not active_card.is_empty() and active_card.build_signature!=old_signature and panel_matches(active_card.performance,changed_stats,"FITTED"))
+	economy.upgrade_loadouts[economy.active_id].engine="up-qa-compare"
+	economy.changed.emit()
+	check("garage_cache_restores_exact_previous_fitted_ratings",panel_matches(active_card.performance,tuned,"FITTED"))
 	await capture("03_garage")
 	root.size=Vector2i(960,600)
 	await settle(12)

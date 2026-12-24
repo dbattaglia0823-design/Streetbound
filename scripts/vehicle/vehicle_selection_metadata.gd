@@ -4,7 +4,7 @@ extends RefCounted
 const PATH="res://data/vehicle_selection_tags.json"
 static var _tags:Dictionary={}
 static var _loaded:=false
-static var _stock_class:Dictionary={}
+static var _stock_rating:Dictionary={}
 const Catalog=preload("res://scripts/vehicle/player_vehicle_catalog.gd")
 const Parts=preload("res://scripts/vehicle/upgrade_parts.gd")
 
@@ -22,11 +22,20 @@ static func tags(entry:Dictionary)->Array[String]:
 		if label is String and not str(label).is_empty() and label not in result:result.append(label)
 	return result
 
-static func stock_class(entry:Dictionary)->String:
+static func stock_rating(entry:Dictionary)->Dictionary:
 	var id:=str(entry.get("id",""))
-	if id.is_empty():return ""
-	if not _stock_class.has(id):_stock_class[id]=str(Parts.rating(Catalog.make_configuration(entry))["class"])
-	return str(_stock_class[id])
+	if id.is_empty():return {}
+	if not _stock_rating.has(id):_stock_rating[id]=Parts.rating(Catalog.make_configuration(entry))
+	return _stock_rating[id]
+
+static func stock_class(entry:Dictionary)->String:
+	return str(stock_rating(entry).get("class",""))
+
+static func requires_class(query:String,filters:Dictionary)->bool:
+	if not str(filters.get("class","")).is_empty():return true
+	for raw in query.strip_edges().to_lower().split(" ",false):
+		if str(raw).begins_with("class:"):return true
+	return false
 
 ## Small body + segment pills, with the complete tag list searchable.
 static func primary_tags(entry:Dictionary)->Array[String]:
@@ -49,10 +58,10 @@ static func matches(entry:Dictionary,shown_class:String,query:String,filters:Dic
 		"Owned":if not owned:return false
 		"Unowned":if owned:return false
 		"Can buy","Eligible to buy":if owned or not can_buy:return false
-	var haystack:=normalized("%s %s %s %s %s %s %s %s"%[
-		entry.get("display_name",""),entry.get("brand",""),entry.get("model",""),
-		entry.get("reference_year",""),entry.get("reference_trim",""),entry.get("drivetrain",""),
-		" ".join(tags(entry)),extra])
+	# Most opens have an empty query; ownership/class/price-only queries do
+	# not need the searchable name at all. Construct it only for text terms.
+	var haystack:=""
+	var haystack_ready:=false
 	# Preserve existing dealership shortcuts while supporting the same normal
 	# AND search everywhere. Use exact whole query tokens; punctuation folds.
 	for raw in query.strip_edges().to_lower().split(" ",false):
@@ -65,5 +74,12 @@ static func matches(entry:Dictionary,shown_class:String,query:String,filters:Dic
 			if int(entry.get("price_usd",0))>=token.substr(1).replace(",","").to_int():return false
 		else:
 			var part:=normalized(token)
-			if not part.is_empty() and part not in haystack:return false
+			if part.is_empty():continue
+			if not haystack_ready:
+				haystack=normalized("%s %s %s %s %s %s %s %s"%[
+					entry.get("display_name",""),entry.get("brand",""),entry.get("model",""),
+					entry.get("reference_year",""),entry.get("reference_trim",""),entry.get("drivetrain",""),
+					" ".join(tags(entry)),extra])
+				haystack_ready=true
+			if part not in haystack:return false
 	return true

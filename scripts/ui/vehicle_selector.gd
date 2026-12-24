@@ -5,6 +5,7 @@ const DriveActionDock=preload("res://scripts/ui/drive_action_dock.gd")
 ## Laurel Motor House; proving ground keeps unrestricted testing access.
 # Explicit script dependency: class_name lookups are not reliable before Godot imports.
 const OwnershipModel = preload("res://scripts/vehicle/vehicle_ownership.gd")
+const VehicleThumbnail=preload("res://scripts/ui/vehicle_thumbnail.gd")
 const Catalog = preload("res://scripts/vehicle/player_vehicle_catalog.gd")
 const RacingStyle = preload("res://scripts/ui/racing_menu_style.gd")
 const PerformanceStats=preload("res://scripts/vehicle/vehicle_performance_stats.gd")
@@ -217,13 +218,7 @@ func _create_card(entry: Dictionary) -> void:
 	tag_row.offset_top=150
 	tag_row.offset_bottom=173
 	button.add_child(tag_row)
-	var cfg:=Catalog.make_configuration(entry)
-	if is_instance_valid(inventory):inventory.apply_car_upgrades(cfg,str(entry.id))
-	var road_class:String=str(UpgradeParts.rating(cfg)["class"])
 	var note := Label.new()
-	note.text="LV %d/50  ·  CLASS %s  ·  %s"%[
-		inventory.level_for_car(str(entry.id)) if is_instance_valid(inventory) else 1,road_class,
-		inventory.highest_upgrade_rarity(str(entry.id)).to_upper() if is_instance_valid(inventory) else "STOCK"]
 	note.set_anchors_and_offsets_preset(Control.PRESET_TOP_WIDE)
 	note.offset_left = 12
 	note.offset_right = -12
@@ -243,11 +238,10 @@ func _create_card(entry: Dictionary) -> void:
 	ratings.offset_top=207
 	ratings.offset_bottom=376
 	button.add_child(ratings)
-	var data:=PerformanceStats.fitted(entry,inventory)
-	ratings.show_stats(data,"FITTED" if is_instance_valid(inventory) else "STOCK")
-	button.tooltip_text=str(entry.display_name)+"\n"+ " · ".join(SelectionMeta.tags(entry))+"\n"+PerformanceStats.numbers(data)+"\n"+str(entry.drivetrain)+" · "+Catalog.reference_label(entry)+"\n"+Catalog.capacity_label(entry)+"\n"+PerformanceStats.EXPLAIN
-	cards.append({"button": button, "preview": photo, "entry": entry,
-		"level_note":note,"performance":ratings,"road_class":road_class})
+	var item:Dictionary={"button":button,"preview":photo,"entry":entry,
+		"level_note":note,"performance":ratings}
+	_refresh_card_build(item)
+	cards.append(item)
 
 
 func _layout_grid() -> void:
@@ -292,20 +286,32 @@ func _apply_filter(query: String) -> void:
 		else:_preview_vehicle(first)
 	_thumb_clock=10.0
 
+## Reuse stats only when the full resolved installed build and current
+## level/rarity are unchanged; never cache a fitted configuration by ID
+## alone. A new rolled item or mutable modifier invalidates the receipt.
+func _refresh_card_build(item:Dictionary)->void:
+	var entry:Dictionary=item.entry
+	var id:=str(entry.id)
+	var fitted:=is_instance_valid(inventory)
+	var templates:Array[Dictionary]=inventory.installed_templates(id) if fitted else []
+	var level:=inventory.level_for_car(id) if fitted else 1
+	var rarity:=inventory.highest_upgrade_rarity(id).to_upper() if fitted else "STOCK"
+	var signature:Array=[fitted,level,rarity,templates]
+	if item.get("build_signature",[])==signature:return
+	item.build_signature=signature.duplicate(true)
+	var cfg:=Catalog.make_configuration(entry)
+	if fitted:UpgradeParts.apply_to_config(cfg,templates)
+	item.road_class=str(UpgradeParts.rating(cfg)["class"])
+	(item.level_note as Label).text="LV %d/50  ·  CLASS %s  ·  %s"%[level,item.road_class,rarity]
+	var data:=PerformanceStats.stock(entry) if templates.is_empty() else PerformanceStats.measure(cfg)
+	item.performance.show_stats(data,"FITTED" if fitted else "STOCK")
+	item.button.tooltip_text=str(entry.display_name)+"\n"+" · ".join(SelectionMeta.tags(entry))+"\n"+PerformanceStats.numbers(data)+"\n"+str(entry.drivetrain)+" · "+Catalog.reference_label(entry)+"\n"+Catalog.capacity_label(entry)+"\n"+PerformanceStats.EXPLAIN
+
+
 func _refresh_owned_cars() -> void:
 	if not is_instance_valid(overlay) or not overlay.visible:return
 	_ensure_owned_cards()
-	if is_instance_valid(inventory):
-		for item in cards:
-			var entry:Dictionary=item.entry
-			var cfg:=Catalog.make_configuration(entry)
-			inventory.apply_car_upgrades(cfg,str(entry.id))
-			item.road_class=str(UpgradeParts.rating(cfg)["class"])
-			(item.level_note as Label).text="LV %d/50  ·  CLASS %s  ·  %s"%[
-				inventory.level_for_car(str(entry.id)),item.road_class,inventory.highest_upgrade_rarity(str(entry.id)).to_upper()]
-			var data:=PerformanceStats.fitted(entry,inventory)
-			item.performance.show_stats(data,"FITTED")
-			item.button.tooltip_text=str(entry.display_name)+"\n"+" · ".join(SelectionMeta.tags(entry))+"\n"+PerformanceStats.numbers(data)+"\n"+str(entry.drivetrain)+" · "+Catalog.reference_label(entry)+"\n"+Catalog.capacity_label(entry)+"\n"+PerformanceStats.EXPLAIN
+	for item in cards:_refresh_card_build(item)
 	if search!=null:_apply_filter(search.text)
 	if not str(spotlight.get("id","")).is_empty():
 		for item in cards:
@@ -504,7 +510,8 @@ func _process(dt: float) -> void:
 		return
 	_thumb_clock = 0.0
 	var viewport_rect := scroll.get_global_rect().grow(250.0)
-	var budget := 3
+	var created:=false
+	var pending:=false
 	for item in cards:
 		var button: Button = item.button
 		var preview: TextureRect = item.preview
@@ -514,21 +521,18 @@ func _process(dt: float) -> void:
 		if not viewport_rect.intersects(button.get_global_rect()):
 			preview.texture = null
 			continue
-		if preview.texture != null or budget <= 0:
+		if preview.texture != null:
 			continue
 		var path := str((item.entry as Dictionary).texture)
 		if not _thumb_cache.has(path):
-			var source := load(path) as Texture2D if ResourceLoader.exists(path,"Texture2D") else null
-			if source == null:
+			if created:
+				pending=true
 				continue
-			var pixels := source.get_image()
-			var rect := Catalog.alpha_bounds(pixels)
-			if rect.size.x <= 4 or rect.size.y <= 4:
-				continue
-			var cropped := pixels.get_region(rect)
-			var ratio := minf(200.0 / cropped.get_width(), 137.0 / cropped.get_height())
-			cropped.resize(maxi(1, roundi(cropped.get_width() * ratio)),
-				maxi(1, roundi(cropped.get_height() * ratio)), Image.INTERPOLATE_LANCZOS)
-			_thumb_cache[path] = ImageTexture.create_from_image(cropped)
+			var thumbnail:=VehicleThumbnail.texture(path,Vector2(200,137))
+			if thumbnail==null:continue
+			created=true
+			_thumb_cache[path]=thumbnail
 		preview.texture = _thumb_cache[path]
-		budget -= 1
+	# Continue on the next rendered frame while new visible art is pending.
+	# Cached textures can be reassigned immediately without a readback.
+	if pending:_thumb_clock=1.0

@@ -1,6 +1,7 @@
 extends Control
 ## Native, pause-safe Streetbound hub. Display values are drawn from the live
 ## vehicle, saved progression, map and actual race nodes; no invented payouts.
+const VehicleThumbnail=preload("res://scripts/ui/vehicle_thumbnail.gd")
 const Catalog = preload("res://scripts/vehicle/player_vehicle_catalog.gd")
 const Progression = preload("res://scripts/vehicle/race_progression.gd")
 const EventRules=preload("res://scripts/world/authored_event_rules.gd")
@@ -69,6 +70,10 @@ var car_scroller: ScrollContainer
 var car_count_label: Label
 # Small, lazily created previews avoid loading all vehicle art on pause.
 var car_thumbnail_cache: Dictionary = {}
+var _sorted_car_entries:Array[Dictionary]=[]
+var _car_thumbs_dirty:=true
+var _last_thumb_rect:=Rect2()
+var _last_thumb_scroll:=-1
 
 func _ready() -> void:
 	name = "StreetboundPauseHub"
@@ -1008,11 +1013,10 @@ static func _car_price_less(a: Dictionary, b: Dictionary) -> bool:
 
 
 func _sorted_cars() -> Array[Dictionary]:
-	var entries: Array[Dictionary] = []
-	for entry in Catalog.all():
-		entries.append(entry)
-	entries.sort_custom(_car_price_less)
-	return entries
+	if _sorted_car_entries.is_empty():
+		for entry in Catalog.all():_sorted_car_entries.append(entry)
+		_sorted_car_entries.sort_custom(_car_price_less)
+	return _sorted_car_entries
 
 
 func _car_dealership_site(entry: Dictionary) -> Dictionary:
@@ -1158,11 +1162,12 @@ func _filter_cars(query: String) -> void:
 		old_row.queue_free()
 	car_rows.clear()
 	car_filtered.clear()
+	var needs_class:=SelectionMeta.requires_class(query,chosen)
 	for entry in _sorted_cars():
 		var site:=_car_dealership_site(entry)
 		var owned:bool=is_instance_valid(economy) and economy.owns(str(entry.id))
 		var can_buy:bool=is_instance_valid(economy) and not owned and economy.can_buy_at_level(entry) and economy.can_afford(entry)
-		if SelectionMeta.matches(entry,SelectionMeta.stock_class(entry),query,chosen,owned,can_buy,str(site.get("name",""))):
+		if SelectionMeta.matches(entry,SelectionMeta.stock_class(entry) if needs_class else "",query,chosen,owned,can_buy,str(site.get("name",""))):
 			car_filtered.append(entry)
 	car_count_label.text="%d / %d CARS"%[car_filtered.size(),Catalog.all().size()]
 	if is_instance_valid(car_empty_label):car_empty_label.visible=car_filtered.is_empty()
@@ -1174,6 +1179,7 @@ func _append_car_batch() -> void:
 		return
 	var start := car_rows.size()
 	var finish := mini(start + CAR_BATCH_SIZE, car_filtered.size())
+	_car_thumbs_dirty=true
 	for index in range(start, finish):
 		_add_car_row(car_row_parent, car_filtered[index])
 	car_row_parent.move_child(car_load_more, car_row_parent.get_child_count() - 1)
@@ -1215,36 +1221,34 @@ func _process(_dt: float) -> void:
 		if bar.value + bar.page >= bar.max_value - 100.0:
 			_append_car_batch()
 	var visible_area := car_scroller.get_global_rect().grow(45.0)
-	var budget := 2
+	var offset:=car_scroller.scroll_vertical
+	if not _car_thumbs_dirty and visible_area==_last_thumb_rect and offset==_last_thumb_scroll:return
+	_last_thumb_rect=visible_area
+	_last_thumb_scroll=offset
+	_car_thumbs_dirty=false
+	var created:=false
 	for item in car_rows:
-		if budget <= 0:
-			break
 		var row: Button = item.row
 		if not row.visible or not visible_area.intersects(row.get_global_rect()) or \
 				bool(item.get("thumb_loaded", false)):
 			continue
-		item["thumb_loaded"] = true
 		var entry: Dictionary = item.entry
 		var path := str(entry.get("texture", ""))
 		if path.is_empty() or not FileAccess.file_exists(path) or \
 				not ResourceLoader.exists(path, "Texture2D"):
+			item["thumb_loaded"]=true
 			continue
 		if not car_thumbnail_cache.has(path):
-			var source: Texture2D = load(path) as Texture2D
-			if source == null:
+			if created:
+				_car_thumbs_dirty=true
 				continue
-			var image: Image = source.get_image()
-			var bounds := Catalog.alpha_bounds(image)
-			if bounds.size.x < 4 or bounds.size.y < 4:
-				continue
-			var cropped := image.get_region(bounds)
-			var factor := minf(96.0 / float(cropped.get_width()),
-				72.0 / float(cropped.get_height()))
-			cropped.resize(maxi(1, roundi(cropped.get_width() * factor)),
-				maxi(1, roundi(cropped.get_height() * factor)), Image.INTERPOLATE_LANCZOS)
-			car_thumbnail_cache[path] = ImageTexture.create_from_image(cropped)
+			created=true
+			item["thumb_loaded"]=true
+			var thumbnail:=VehicleThumbnail.texture(path,Vector2(96,72),4)
+			if thumbnail==null:continue
+			car_thumbnail_cache[path]=thumbnail
 		(item.photo as TextureRect).texture = car_thumbnail_cache.get(path) as Texture2D
-		budget -= 1
+		item["thumb_loaded"]=true
 
 
 func _show_upgrades() -> void:

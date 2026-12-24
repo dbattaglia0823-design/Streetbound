@@ -3,6 +3,7 @@ extends CanvasLayer
 ## relevant real shop; purchases unlock vehicles in the Laurel garage.
 # Explicit script dependency: class_name lookups are not reliable before Godot imports.
 const OwnershipModel = preload("res://scripts/vehicle/vehicle_ownership.gd")
+const VehicleThumbnail=preload("res://scripts/ui/vehicle_thumbnail.gd")
 const Catalog = preload("res://scripts/vehicle/player_vehicle_catalog.gd")
 const DealerConfig = preload("res://scripts/world/dealership_config.gd")
 const RacingStyle = preload("res://scripts/ui/racing_menu_style.gd")
@@ -36,7 +37,10 @@ var gallery: HBoxContainer
 var main_column:VBoxContainer
 var cards: Array[Dictionary] = []
 var _thumb_cache: Dictionary = {}
+var _rendered_stock: Array[String] = []
 var _clock := 0.0
+var _last_thumbnail_scroll:=-1
+var _thumbnail_scroll_cooldown:=0.0
 var _active_shop: Dictionary = {}
 var _paused_here := false
 var _marker_access: Callable
@@ -263,6 +267,8 @@ func _show_shop(site: Dictionary) -> void:
 	vehicle_filters.reset()
 	_refresh_cards()
 	if not cards.is_empty():_preview_stock(cards[0].entry)
+	_last_thumbnail_scroll=scroll.scroll_vertical
+	_thumbnail_scroll_cooldown=0.0
 	search.grab_focus()
 
 
@@ -295,6 +301,16 @@ static func _stock_price_less(a: Dictionary, b: Dictionary) -> bool:
 
 
 func _rebuild_cards() -> void:
+	var stock: Array[Dictionary] = DealerConfig.available_inventory(_active_shop)
+	stock.sort_custom(_stock_price_less)
+	var identity:Array[String]=[]
+	for entry in stock:identity.append(str(entry.id))
+	# Same immutable roster: retain existing controls, art and keyboard focus
+	# targets. Purchases/level/wallet remain live in _refresh_cards below.
+	if identity==_rendered_stock:
+		_filter(search.text)
+		return
+	_rendered_stock=identity
 	for item in cards:
 		var previous_panel: Control = item.panel
 		# Remove immediately so a close/reopen in one frame cannot leave
@@ -303,8 +319,6 @@ func _rebuild_cards() -> void:
 			grid.remove_child(previous_panel)
 		previous_panel.queue_free()
 	cards.clear()
-	var stock: Array[Dictionary] = DealerConfig.available_inventory(_active_shop)
-	stock.sort_custom(_stock_price_less)
 	for entry in stock:
 		_add_card(entry)
 	vehicle_filters.set_catalog(stock)
@@ -400,8 +414,7 @@ func _add_card(entry: Dictionary) -> void:
 		panel.tooltip_text += "\nPricing reference: " + str(entry.source_price_url)
 	if bool(entry.source_model_unverified):
 		panel.tooltip_text += "\nArtwork association remains provisional"
-	var cfg:=Catalog.make_configuration(entry)
-	var rating:=preload("res://scripts/vehicle/upgrade_parts.gd").rating(cfg)
+	var rating:=SelectionMeta.stock_rating(entry)
 	var class_label:=Label.new()
 	class_label.name="PerformanceClass"
 	class_label.add_theme_font_size_override("font_size",12)
@@ -413,13 +426,15 @@ func _add_card(entry: Dictionary) -> void:
 
 
 func _refresh_cards() -> void:
-	if not is_instance_valid(economy) or wallet == null:
+	if not is_instance_valid(economy) or wallet == null or not overlay.visible:
 		return
 	wallet.text=OwnershipModel.dollars(economy.balance)
 	driver_level.text="%d / 100" % economy.player_level()
 	for item in cards:
 		var entry: Dictionary = item.entry
 		var action: Button = item.action
+		if not economy.owns(str(entry.id)):
+			item.class_label.text="STOCK %s %d  ·  %s"%[item.stock["class"],item.stock.score,entry.drivetrain]
 		if economy.owns(str(entry.id)):
 			var current:=Catalog.make_configuration(entry)
 			economy.apply_car_upgrades(current,entry.id)
@@ -513,33 +528,37 @@ func _process(dt: float) -> void:
 			_clock = 0.0
 			_update_access()
 		return
+	var offset:=scroll.scroll_vertical
+	if offset!=_last_thumbnail_scroll:
+		_last_thumbnail_scroll=offset
+		_thumbnail_scroll_cooldown=.10
+	else:_thumbnail_scroll_cooldown=maxf(0.0,_thumbnail_scroll_cooldown-dt)
 	if _clock < 0.1:
 		return
 	_clock = 0.0
 	var viewport_rect := scroll.get_global_rect().grow(160.0)
-	var budget := 2
+	var created:=false
+	var pending:=false
 	for item in cards:
 		var panel: Control = item.panel
 		var picture: TextureRect = item.picture
 		if not panel.visible or not viewport_rect.intersects(panel.get_global_rect()):
 			picture.texture = null
 			continue
-		if picture.texture != null or budget <= 0:
+		if picture.texture != null:
 			continue
 		var path := str((item.entry as Dictionary).texture)
 		if not _thumb_cache.has(path):
-			var source := load(path) as Texture2D
-			if source == null:
+			if created:
+				pending=true
 				continue
-			var pixels := source.get_image()
-			var bounds := Catalog.alpha_bounds(pixels)
-			if bounds.size.x <= 4 or bounds.size.y <= 4:
-				continue
-			var cropped := pixels.get_region(bounds)
-			var ratio := minf(235.0 / cropped.get_width(),124.0 / cropped.get_height())
-			cropped.resize(maxi(1, roundi(cropped.get_width()*ratio)),
-				maxi(1, roundi(cropped.get_height()*ratio)),
-				Image.INTERPOLATE_LANCZOS)
-			_thumb_cache[path] = ImageTexture.create_from_image(cropped)
+			var thumbnail:=VehicleThumbnail.texture(path,Vector2(235,124))
+			if thumbnail==null:continue
+			created=true
+			_thumb_cache[path]=thumbnail
 		picture.texture = _thumb_cache[path]
-		budget -= 1
+	# Continue on the next rendered frame while new visible art is pending.
+	# Cached textures can be reassigned immediately without a readback.
+	# During rapid scrolling service at most one new readback per ~50ms,
+	# giving cheap frames space; immediately complete visible cards at rest.
+	if pending:_clock=.05 if _thumbnail_scroll_cooldown>0.0 else 1.0
