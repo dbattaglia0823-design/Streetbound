@@ -24,7 +24,7 @@ class Commercial(unittest.TestCase):
         self.assertEqual(d['markers'],original['markers']);self.assertEqual(d['races'],original['races']);self.assertEqual(d['roads'],original['roads'])
         for key in result['site_ids']:
             stem=key.removeprefix('prop-ch-site-');lot='prop-ch-lot-'+stem
-            self.assertEqual(o[lot],p[lot]);self.assertNotIn('prop-ch-walk-site-'+stem,p)
+            self.assertEqual({x:v for x,v in o[lot].items() if x!='stallDirection'},{x:v for x,v in p[lot].items() if x!='stallDirection'});self.assertEqual(p[lot]['stallDirection'],'vertical');self.assertNotIn('prop-ch-walk-site-'+stem,p)
             # Real collider separated from paint by a narrow safe clearance.
             self.assertAlmostEqual(gap(shape(p[key]),shape(p[lot])),.85,delta=.002)
             self.assertTrue(separated(shape(p[key]),shape(p[lot]),.8))
@@ -34,6 +34,6 @@ class Commercial(unittest.TestCase):
             poly=[(v['x'],v['y']) for v in region['points']]
             for corner in (*shape(p[key]),*shape(p[lot])):self.assertTrue(inside(poly,corner),(key,corner))
         for key in o.keys() & p.keys():
-            if key not in result['site_ids']:self.assertEqual(o[key],p[key])
+            if key not in result['site_ids'] and not key.startswith('prop-ch-lot-'):self.assertEqual(o[key],p[key])
 
 if __name__=='__main__':unittest.main()

@@ -30,6 +30,11 @@ def commercial_parcels(world):
         if not key.startswith(prefix):continue
         name=key.removeprefix(prefix)
         lot=props['prop-ch-lot-'+name]
+        # Long rows parallel to the facade, with only two curb-side banks
+        # on the 28m short dimension, a wide central aisle and a reserved
+        # drive-in opening. Do not generate interior rows across the wide
+        # 42–52m dimension of these specific commercial properties.
+        lot['stallDirection']='vertical'
         walk=props['prop-ch-walk-site-'+name]
         lh=shape(lot);bh=shape(p);n=norm(sub(center(p),center(lot)));u=perp(n)
         lot_back=max(dot(z,n) for z in lh)

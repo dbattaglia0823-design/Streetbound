@@ -49,6 +49,9 @@ class CrownV2(unittest.TestCase):
         for k in old_by.keys() & self.props.keys():
             if k.startswith('prop-ch-site-'):
                 self.assertEqual({x:v for x,v in old_by[k].items() if x not in ('x','y')},{x:v for x,v in self.props[k].items() if x not in ('x','y')})
+            elif k.startswith('prop-ch-lot-'):
+                self.assertEqual({x:v for x,v in old_by[k].items() if x!='stallDirection'},{x:v for x,v in self.props[k].items() if x!='stallDirection'},k)
+                self.assertEqual(self.props[k]['stallDirection'],'vertical')
             else:self.assertEqual(old_by[k],self.props[k],k)
         self.assertGreater(sum(p['type'] in ('building','house') for p in self.doc['props']),sum(p['type'] in ('building','house') for p in self.old['props'])+200)
         self.assertGreaterEqual(sum(p['type']=='parking' for p in self.doc['props']),109)
