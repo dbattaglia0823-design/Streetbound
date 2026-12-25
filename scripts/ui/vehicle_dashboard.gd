@@ -190,15 +190,15 @@ func _build_labels() -> void:
 	_detail_style=Style.surface(Color(0.045,0.057,0.071,0.94),Style.EDGE,6)
 	diagnostics_panel=Panel.new()
 	diagnostics_panel.name="OptionalVehicleTelemetry"
-	diagnostics_panel.position=Vector2(0,-210)
-	diagnostics_panel.size=Vector2(250,161)
+	diagnostics_panel.position=Vector2(0,-260)
+	diagnostics_panel.size=Vector2(350,210)
 	diagnostics_panel.mouse_filter=Control.MOUSE_FILTER_IGNORE
 	diagnostics_panel.add_theme_stylebox_override("panel",_detail_style)
 	add_child(diagnostics_panel)
 	diagnostics_text=Label.new()
 	diagnostics_text.position=Vector2(10,7)
-	diagnostics_text.size=Vector2(230,147)
-	diagnostics_text.add_theme_font_size_override("font_size",12)
+	diagnostics_text.size=Vector2(330,196)
+	diagnostics_text.add_theme_font_size_override("font_size",16)
 	diagnostics_text.add_theme_color_override("font_color",LIGHT)
 	diagnostics_text.mouse_filter=Control.MOUSE_FILTER_IGNORE
 	diagnostics_panel.add_child(diagnostics_text)
@@ -218,7 +218,10 @@ func _unhandled_key_input(event: InputEvent) -> void:
 
 func _layout_factor_for(viewport_size: Vector2) -> float:
 	# Reference proportions are maintained in smaller/wider viewport halves.
-	return maxf(0.05,minf(clampf(viewport_size.x/1150.0,0.69,1.0),minf((viewport_size.x-36.0)/size.x,(viewport_size.y-32.0)/size.y)))
+	# A resource-less cluster is already only 250px wide; do not shrink
+	# it again merely because it occupies one half of split screen.
+	var preferred:=clampf(viewport_size.x/1150.0,0.69,1.0) if resources_available else 1.0
+	return maxf(0.05,minf(preferred,minf((viewport_size.x-36.0)/size.x,(viewport_size.y-32.0)/size.y)))
 
 func _layout() -> void:
 	var viewport_size := get_viewport_rect().size
@@ -227,7 +230,7 @@ func _layout() -> void:
 	var inset := 24.0 if viewport_size.x>=1000.0 else 16.0
 	position = Vector2(inset,maxf(8.0,viewport_size.y-size.y*factor-18.0))
 	if is_instance_valid(diagnostics_panel):
-		diagnostics_panel.visible=diagnostics_requested and position.y+diagnostics_panel.position.y*factor>=122.0
+		diagnostics_panel.visible=diagnostics_requested and position.y+diagnostics_panel.position.y*factor>=122.0 and position.x+diagnostics_panel.size.x*factor<=viewport_size.x-8.0
 	_refresh_meters_if_changed()
 
 ## Resource readings come exclusively from the single-player condition service.

@@ -84,6 +84,7 @@ func _run() -> void:
 		var fits:=true
 		for dash in manager.player_dashboards:fits=fits and dash.get_viewport().get_visible_rect().encloses(dash.get_global_rect())
 		check("split_clusters_fit_"+str(sample),fits)
+		check("split_uses_full_legible_width_when_room_available_"+str(sample),manager.player_dashboards.all(func(dash):return dash.get_viewport().get_visible_rect().size.x<286.0 or is_equal_approx(dash.scale.x,1.0)))
 	check("one_pad_assigns_keyboard_p1_and_controller_p2",
 		manager.player_one_controller==-1 and manager.player_two_controller==7)
 	check("streamer_tracks_both_cars",
