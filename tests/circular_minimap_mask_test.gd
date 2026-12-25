@@ -177,5 +177,48 @@ func _run() -> void:
 		opaque_square)
 	check("atlas_shape_never_changes",
 		not atlas.miniature and atlas.minimap_shape=="square")
+	if DisplayServer.get_name()!="headless":
+		await _native_crop_pixels(scene,hud)
 	print("CIRCULAR MINIMAP MASK: ","PASS" if failures.is_empty() else "FAIL")
 	quit(0 if failures.is_empty() else 1)
+
+## The optimization changes only the render target rectangle. Compare the
+## same-frame full native raster to its real pixel-aligned animated crop.
+func _native_crop_pixels(scene:Node,hud:Node)->void:
+	var ink:Node2D=hud.mini_view.ink
+	var offscreen:SubViewport=hud.mini_render
+	var base:SubViewport=ink._surface
+	var patch:SubViewport=ink._patch_surface
+	check("animated_crop_shares_exact_native_canvas",is_instance_valid(patch) and patch.find_world_2d()==base.find_world_2d() and ink._patch_sheet.texture==patch.get_texture() and ink._patch_sheet.z_index==ink._sheet.z_index and hud.mini_view.cursor.get_viewport()!=patch)
+	# Stop automatic follow while taking two same-frame texture readbacks;
+	# the actual map and shader resources remain unchanged.
+	hud.set_process(false)
+	ink.set_process(false)
+	scene.vehicle.set_physics_process(false)
+	scene.living_world.set_process(false)
+	offscreen.render_target_update_mode=SubViewport.UPDATE_ALWAYS
+	for density in [2,4]:
+		offscreen.size=Vector2i(244,244)*density
+		ink._resize_surface()
+		scene.ground.set_rain_intensity(.85 if density==4 else 0.0)
+		for frame in 12:await process_frame
+		ink.position=Vector2(17,-12)
+		ink._request_patch_repaint()
+		base.render_target_update_mode=SubViewport.UPDATE_ONCE
+		await RenderingServer.frame_post_draw
+		var full_image:Image=base.get_texture().get_image()
+		var patch_image:Image=patch.get_texture().get_image()
+		var expected:Image=full_image.get_region(Rect2i(Vector2i(ink._patch_rect.position*density),patch_image.get_size()))
+		var a:PackedByteArray=expected.get_data()
+		var b:PackedByteArray=patch_image.get_data()
+		check("crop_covers_live_cursor_and_preserves_density_"+str(density),ink._patch_rect.encloses(ink._visible_padded_crop().grow(1.0)) and patch.size.x<base.size.x and patch.size==patch.size_2d_override*density and a.size()==b.size() and a.size()>0)
+		if a.size()!=b.size() or a.is_empty():continue
+		var max_delta:=0;var changed:=0;var total:=0
+		for i in a.size():
+			var delta:=absi(a[i]-b[i])
+			max_delta=maxi(max_delta,delta);total+=delta
+			if delta>2:changed+=1
+		# Different viewport dimensions can round anti-aliased edge pixels
+		# slightly differently. Strict sparse byte tolerance catches any
+		# projection, material, coverage, or render-order inconsistency.
+		check("same_frame_native_crop_matches_full_pixels_"+str(density),max_delta<=16 and float(changed)/a.size()<=.001 and float(total)/a.size()<=.02,[max_delta,changed,total,a.size()])

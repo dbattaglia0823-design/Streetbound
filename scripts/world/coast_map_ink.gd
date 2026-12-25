@@ -35,6 +35,15 @@ var mirror_enabled := false
 var _surface: SubViewport
 var _sheet: Sprite2D
 var _field: ColorRect
+# A smaller same-world viewport repaints changing weather/water pixels in
+# the active crop. It is not a flattened map or second geometry renderer.
+# The base padded sheet remains exact and valid for static translation.
+const PATCH_MARGIN_PX:=24
+var _patch_surface:SubViewport
+var _patch_sheet:Sprite2D
+var _patch_rect:=Rect2()
+var patch_refreshes:=0
+var full_refreshes:=0
 var _painted_chunks := -1
 # A raster is identified by its *projection*, not just its chunk contents.
 # Two origins using the same resident cells produce different pixels.
@@ -45,6 +54,7 @@ var _painted_surface_size := Vector2i.ZERO
 var _painted_grade := -1
 var _sample_time := 0.0
 var _last_ground_sample:=PackedFloat32Array()
+var _base_ground_sample:=PackedFloat32Array()
 var surface_refreshes:=0
 const GroundFinish=preload("res://scripts/visual/motor_finish.gd")
 const GroundRoad=preload("res://scripts/world/road_surface.tres")
@@ -87,6 +97,21 @@ func _ready() -> void:
 	_sheet.texture_filter=CanvasItem.TEXTURE_FILTER_LINEAR
 	_sheet.texture=_surface.get_texture()
 	add_child(_sheet)
+	_patch_surface=SubViewport.new()
+	_patch_surface.name="MinimapAnimatedCrop"
+	_patch_surface.disable_3d=true
+	_patch_surface.gui_disable_input=true
+	_patch_surface.world_2d=_surface.find_world_2d()
+	_patch_surface.render_target_update_mode=SubViewport.UPDATE_DISABLED
+	add_child(_patch_surface)
+	_patch_sheet=Sprite2D.new()
+	_patch_sheet.centered=false
+	_patch_sheet.z_as_relative=false
+	_patch_sheet.z_index=_sheet.z_index
+	_patch_sheet.texture_filter=CanvasItem.TEXTURE_FILTER_LINEAR
+	_patch_sheet.texture=_patch_surface.get_texture()
+	_patch_sheet.hide()
+	add_child(_patch_sheet)
 	get_viewport().size_changed.connect(_resize_surface)
 
 func _resize_surface() -> void:
@@ -105,6 +130,33 @@ func _resize_surface() -> void:
 		_field.size = Vector2(padded)
 		_surface.render_target_update_mode = SubViewport.UPDATE_ONCE
 		_painted_chunks = -1
+		_patch_sheet.hide()
+		_patch_rect=Rect2()
+	var patch_size:=Vector2i(viewport_size.ceil())+Vector2i.ONE*PATCH_MARGIN_PX*2
+	if _patch_surface.size_2d_override!=patch_size or _patch_surface.size!=patch_size*density:
+		_patch_surface.size_2d_override=patch_size
+		_patch_surface.size_2d_override_stretch=true
+		_patch_surface.size=patch_size*density
+		_patch_sheet.scale=Vector2.ONE/density
+		_patch_sheet.hide()
+		_patch_rect=Rect2()
+
+func _visible_padded_crop()->Rect2:
+	return Rect2(Vector2.ONE*Mirror.CACHE_PADDING_PX-position,viewport_size)
+
+func _request_patch_repaint()->void:
+	# Snap the new viewport origin to the exact same logical pixel grid as
+	# the full padded texture. Same CanvasItems + world_2d + density;
+	# only the canvas crop differs, including native signed grade/z layers.
+	var patch_size:=Vector2(_patch_surface.size_2d_override)
+	var padded_size:=Vector2(_surface.size_2d_override)
+	var top:=(_visible_padded_crop().position-Vector2.ONE*PATCH_MARGIN_PX).floor().clamp(Vector2.ZERO,padded_size-patch_size)
+	_patch_rect=Rect2(top,patch_size)
+	_patch_surface.canvas_transform=Transform2D(0.0,Vector2.ONE*Mirror.CACHE_PADDING_PX-top)
+	_patch_sheet.position=top-Vector2.ONE*Mirror.CACHE_PADDING_PX
+	_patch_sheet.show()
+	_patch_surface.render_target_update_mode=SubViewport.UPDATE_ONCE
+	patch_refreshes+=1
 
 static func ground_requires_repaint(previous:PackedFloat32Array,current:PackedFloat32Array,animated:bool)->bool:
 	if animated or previous.size()!=current.size():return true
@@ -143,13 +195,32 @@ func _process(dt:float)->void:
 	var water_now:bool=mirror.animated_water_visible(visible_terrain_area())
 	var water_entered:bool=water_now and not mirror.contains_animated_water
 	mirror.contains_animated_water=water_now
-	if not geometry_changed and not water_entered and _sample_time<.5:return
+	# A previously painted dynamic crop must continue covering every
+	# displayed pixel. Fast movement can consume its margin before the
+	# ordinary .5s weather sample; request a new exact crop immediately.
+	var crop_escape:bool=_patch_sheet.visible and not _patch_rect.encloses(_visible_padded_crop().grow(1.0))
+	if not geometry_changed and not water_entered and not crop_escape and _sample_time<.5:return
 	if get_viewport() is SubViewport and get_viewport().render_target_update_mode==SubViewport.UPDATE_DISABLED:return
 	var current:=_ground_sample()
 	var animated:bool=mirror.contains_animated_water or (current[4]>.005 and current[5]>0.0)
 	_sample_time=0.0
-	if not geometry_changed and not ground_requires_repaint(_last_ground_sample,current,animated):return
-	_surface.render_target_update_mode=SubViewport.UPDATE_ONCE
+	# If animation has left the visible view and the padded base still
+	# matches the material inputs, it already contains every dry pixel.
+	if not geometry_changed and not animated and _patch_sheet.visible and not ground_requires_repaint(_base_ground_sample,current,false):
+		_patch_sheet.hide()
+		_patch_rect=Rect2()
+		_last_ground_sample=current
+		return
+	if not geometry_changed and not crop_escape and not ground_requires_repaint(_last_ground_sample,current,animated):return
+	if geometry_changed:
+		# New geometry/projection/grade has to repaint the whole padded base.
+		_patch_sheet.hide()
+		_patch_rect=Rect2()
+		_surface.render_target_update_mode=SubViewport.UPDATE_ONCE
+		full_refreshes+=1
+		_base_ground_sample=current
+	else:
+		_request_patch_repaint()
 	_painted_chunks=mirror.built_count
 	_painted_center=center
 	_painted_ppm=ppm
@@ -179,6 +250,8 @@ func configure(next_center: Vector2, scale_value: float, dimensions: Vector2) ->
 	mirror_enabled=mirror.configure(center,ppm,viewport_size,model.extent)
 	if _surface!=null:
 		_sheet.visible=mirror_enabled
+		_patch_sheet.hide()
+		_patch_rect=Rect2()
 		_resize_surface()
 		# The nested viewport texture is a render dependency of the parent
 		# map texture. Explicitly request its repaint when the new origin is
