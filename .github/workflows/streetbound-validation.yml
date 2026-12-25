@@ -1393,6 +1393,14 @@ jobs:
           ./Godot_v4.6.3-stable_linux.x86_64 --headless --path . --fixed-fps 60 --script res://tests/race_guidance_test.gd 2>&1 | tee /tmp/godot463-race-guidance.log
           grep -q 'RACE ROUTE AND BRAKING GUIDE: PASS' /tmp/godot463-race-guidance.log
           ! grep -E 'SCRIPT ERROR:|ERROR: Failed to load script|Parse Error:|^FAIL ' /tmp/godot463-race-guidance.log
+      - name: Verify physically measured player-only braking advice and smooth station tracking
+        if: ${{ !cancelled() && steps.cold_import.outcome == 'success' }}
+        run: |
+          set -eo pipefail
+          qa="$(mktemp -d)"
+          XDG_DATA_HOME="$qa" timeout --signal=SIGINT --kill-after=5s 100s ./Godot_v4.6.3-stable_linux.x86_64 --headless --path . --fixed-fps 120 --script res://tests/race_player_advice_test.gd 2>&1 | tee /tmp/godot463-race-player-advice.log
+          grep -q 'PLAYER RACE ADVISORY: PASS' /tmp/godot463-race-player-advice.log
+          ! grep -E 'SCRIPT ERROR:|ERROR: Failed to load script|Parse Error:|^FAIL ' /tmp/godot463-race-player-advice.log
       - name: Verify head-to-head Ashford AI obeys player physics and race progression
         if: ${{ !cancelled() && steps.cold_import.outcome == 'success' }}
         run: |

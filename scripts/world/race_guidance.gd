@@ -2,6 +2,7 @@ extends Node2D
 ## Dynamic race route overlay; paints metres in world or map-local space.
 ## Does not create physics or mutate steering/brakes.
 const PPM := 20.0
+const Advice=preload("res://scripts/world/race_player_advice.gd")
 const SAFE := Color(0.11, 0.90, 0.63, 0.93)
 const PREPARE := Color(1.0, 0.76, 0.18, 0.95)
 const BRAKE := Color(1.0, 0.25, 0.17, 0.98)
@@ -12,6 +13,14 @@ var map_view: Control
 var on_map := false
 var enabled := false
 var _clock := 0.0
+var _advice:=Advice.new()
+var _station:=INF
+var _previous_position_m:=Vector2.INF
+var _last_draw_station:=INF
+var _last_draw_speed:=INF
+var _last_draw_planted:=-1.0
+var _last_draw_revision:=-1
+var _last_draw_airborne:=false
 var _draw_center:=Vector2.INF
 var _draw_ppm:=-1.0
 
@@ -41,6 +50,11 @@ func set_guidance(course: RefCounted, driver: VehicleController2D, show := true)
 		navigation = course
 		player = driver
 		enabled = show
+		_station=INF
+		_previous_position_m=Vector2.INF
+		_last_draw_station=INF;_last_draw_speed=INF;_last_draw_planted=-1.0;_last_draw_revision=-1
+		_clock=0.0
+		_advice.reset(course)
 		visible = enabled and navigation != null and is_instance_valid(player)
 		queue_redraw()
 
@@ -49,10 +63,36 @@ func _process(dt: float) -> void:
 	if not enabled or navigation == null or not is_instance_valid(player):
 		return
 	_clock -= dt
-	if _clock <= 0.0:
-		_clock = 0.09
-		navigation.call("update_envelope", player)
+	if on_map:
+		if _clock<=0.0:
+			_clock=0.09
+			navigation.call("update_envelope",player)
+			_project_player()
+			queue_redraw()
+		return
+	# Clip at the live physical pose each render frame. Only the bounded
+	# visible span is redrawn; geometry and advice are separately cached.
+	_project_player()
+	if _clock<=0.0:
+		_clock=0.10
+		if not player.is_airborne():
+			navigation.call("update_envelope",player)
+			_advice.update(player)
+	var speed:=player.linear_velocity.length()
+	var planted:=Advice.planted_fraction(player)
+	var airborne:=player.is_airborne()
+	if _station!=_last_draw_station or absf(speed-_last_draw_speed)>.005 or absf(planted-_last_draw_planted)>.005 or _advice.revision!=_last_draw_revision or airborne!=_last_draw_airborne:
+		_last_draw_station=_station;_last_draw_speed=speed;_last_draw_planted=planted
+		_last_draw_revision=_advice.revision;_last_draw_airborne=airborne
 		queue_redraw()
+
+func _project_player()->void:
+	var at:=player.global_position/PPM
+	if at==_previous_position_m and is_finite(_station):return
+	var travel:=at.distance_to(_previous_position_m) if _previous_position_m.is_finite() else 0.0
+	if travel>20.0:_station=INF
+	_station=navigation.station_near(at,_station,travel)
+	_previous_position_m=at
 
 
 func _on_map(point_m: Vector2) -> Vector2:
@@ -74,7 +114,8 @@ func _draw() -> void:
 		var size: Vector2 = map_view.custom_minimum_size
 		var density: float = maxf(1.0, float(map_view.get_meta("pause_render_density", 1.0)))
 		var clip := Rect2(Vector2.ZERO, size).grow(12.0 * density+20.0)
-		var player_station: float = navigation.call("station_at", player.global_position / PPM)
+		if not is_finite(_station):_project_player()
+		var player_station:float=_station
 		# Batch continuous visible runs instead of two draw commands per
 		# one-metre sample. Keep all original visual knots and progress colors.
 		var mini: bool=bool(map_view.get("miniature"))
@@ -107,7 +148,8 @@ func _draw() -> void:
 			draw_circle(start, 5.0 * density, Color(0.02, 0.15, 0.19))
 			draw_circle(start, 3.0 * density, Color(1.0, 0.92, 0.67))
 		return
-	var station: float = navigation.call("station_at", player.global_position / PPM)
+	if not is_finite(_station):_project_player()
+	var station:float=_station
 	var length: float = navigation.get("length_m")
 	var closed: bool = navigation.get("closed")
 	var speed := player.linear_velocity.length()
@@ -122,30 +164,23 @@ func _draw() -> void:
 		_append_world_span(route,stations,0.0,stop-length,length,points,progress)
 	if points.size()<2:return
 	draw_polyline(points,Color(0.02,0.12,0.14,.70),12.0,true)
-	# Group adjacent segments with the same braking state. The dense rounded
-	# path stays intact; draw commands now scale with color transitions.
-	var run:=PackedVector2Array([points[0]])
-	var stage: int=navigation.call("braking_state",progress[1],speed)
-	for i in range(1,points.size()):
-		var next_stage: int=navigation.call("braking_state",progress[i],speed)
-		if next_stage!=stage:
-			_draw_world_run(run,stage)
-			run=PackedVector2Array([points[i-1]])
-			stage=next_stage
-		run.append(points[i])
-	_draw_world_run(run,stage)
+	# Continuous per-vertex color gradient, one bounded native draw rather
+	# than hard stage breaks and multiple endcap circles at every transition.
+	var colors:=PackedColorArray()
+	if player.is_airborne():
+		colors.resize(points.size());colors.fill(ROUTE)
+	else:
+		var urgency:=_advice.urgencies(progress,station,speed,Advice.planted_fraction(player))
+		for value in urgency:
+			colors.append(SAFE.lerp(PREPARE,value) if value<=1.0 else PREPARE.lerp(BRAKE,value-1.0))
+	draw_polyline_colors(points,colors,6.0,true)
+	draw_circle(points[0],3.0,colors[0])
+	draw_circle(points[-1],3.0,colors[-1])
 
 func _draw_map_run(run: PackedVector2Array,traveled: bool,outer_width: float,inner_width: float) -> void:
 	if run.size()<2:return
 	draw_polyline(run,Color(0.02,0.16,0.23,0.98),outer_width,true)
 	draw_polyline(run,Color(0.15,0.48,0.53,0.52) if traveled else ROUTE,inner_width,true)
-
-func _draw_world_run(run: PackedVector2Array,stage: int) -> void:
-	if run.size()<2:return
-	var color:=SAFE if stage==0 else (PREPARE if stage==1 else BRAKE)
-	draw_polyline(run,color,6.0,true)
-	draw_circle(run[0],3.0,color)
-	draw_circle(run[-1],3.0,color)
 
 func _span_index(stations: PackedFloat64Array, at: float) -> int:
 	var low:=0

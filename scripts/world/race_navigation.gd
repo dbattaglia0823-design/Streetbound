@@ -209,6 +209,47 @@ func station_at(position_m: Vector2) -> float:
 	return closest
 
 
+## Guidance-only exact local projection. On crossing/loop routes keep the
+## current branch instead of globally jumping to an overlapping future lap.
+## A displaced car always regains its actual nearest route station.
+func station_near(position_m:Vector2,reference:float,travel_m:float=0.0)->float:
+	if not is_finite(reference) or points_m.size()<2 or length_m<=0.0:return station_at(position_m)
+	var center:=fposmod(reference,length_m) if closed else clampf(reference,0.0,length_m)
+	# The car cannot legitimately cross an entire self-intersection branch
+	# in one frame. Use its actual displacement to bound the local window.
+	var window:=clampf(4.0+maxf(0.0,travel_m)*3.0,4.0,60.0)
+	var low:=center-window;var high:=center+window
+	if closed and length_m<=2.0*window:return station_at(position_m)
+	var ranges:Array=[Vector2(maxf(0.0,low),minf(length_m,high))]
+	if closed and low<0.0:ranges.append(Vector2(length_m+low,length_m))
+	if closed and high>length_m:ranges.append(Vector2(0.0,high-length_m))
+	var closest:=center
+	var best:=INF
+	for interval in ranges:
+		var first:=maxi(1,_station_lower_bound(interval.x))
+		var last:=mini(points_m.size()-1,_station_lower_bound(interval.y)+1)
+		for i in range(first,last+1):
+			var a:=points_m[i-1];var b:=points_m[i]
+			var segment:=b-a
+			var begin:=stations_m[i-1];var end:=stations_m[i]
+			if end<interval.x or begin>interval.y:continue
+			var span:=maxf(.00001,end-begin)
+			var before:=clampf((interval.x-begin)/span,0.0,1.0)
+			var after:=clampf((interval.y-begin)/span,0.0,1.0)
+			var t:=clampf((position_m-a).dot(segment)/maxf(segment.length_squared(),.0001),before,after)
+			var error:=position_m.distance_squared_to(a+segment*t)
+			if error<best:
+				best=error;closest=lerpf(begin,end,t)
+	return closest if best<=16.0*16.0 else station_at(position_m)
+
+func _station_lower_bound(at:float)->int:
+	var lo:=0;var hi:=stations_m.size()
+	while lo<hi:
+		var mid:int=(lo+hi)/2
+		if stations_m[mid]<at:lo=mid+1
+		else:hi=mid
+	return lo
+
 func point_at(station: float) -> Vector2:
 	if points_m.is_empty():
 		return Vector2.ZERO
