@@ -450,6 +450,7 @@ func _refresh_auto_rail_art()->void:
 			serial+=1
 	auto_rail_scenery.guardrail_art_post_phases=Guardrails.auto_art_post_phases(props)
 	auto_rail_scenery.prop_list=props
+	_refresh_guardrail_terminals()
 	_update_auto_rail_view()
 	_sync_auto_rail_visibility()
 	auto_rail_scenery.queue_redraw()
@@ -631,10 +632,35 @@ func _refresh_preview_scenery() -> void:
 		art.prop_list=ordered[order]
 		preview_scenery.add_child(art)
 		preview_order_batches.append(art)
+	_refresh_guardrail_terminals()
 	preview_scenery.visible=bool(layer_flags.get("scenery",true))
 	_live_scenery_cull(_actual_scenery_view(),custom_terrain and not runtime_playtest)
 	preview_scenery.queue_redraw()
 	_refresh_drag_canvases()
+
+
+## Derive the same terminal flags for all source rails and current road-
+## linked preview pieces, even when a nearby manual rail remains baked.
+## Called only when preview topology or the authored prop set changes.
+func _refresh_guardrail_terminals()->void:
+	var rails:Array[Dictionary]=[]
+	for prop in _source_walk_props:
+		if str(prop.get("type",""))!="guardrail" or bool(prop.get("hidden",false)):continue
+		var scale_value:=float(prop.get("scale",1.0))
+		var row:Dictionary={"kind":"guardrail","authoring_id":str(prop.id),"p":[float(prop.x),float(prop.y)],"angle":deg_to_rad(float(prop.get("rotation",0))),"guardrail_points":prop.guardrailPoints,"guardrail_width":prop.guardrailWidth,"guardrail_scale":[scale_value*float(prop.get("scaleX",1)),scale_value*float(prop.get("scaleY",1))]}
+		if prop.has("guardrailLayers"):row.guardrail_layers=prop.guardrailLayers
+		if prop.has("guardrailArtLayer"):row.guardrail_art_layer=prop.guardrailArtLayer
+		rails.append(row)
+	if is_instance_valid(auto_rail_scenery):rails.append_array(auto_rail_scenery.prop_list)
+	var flags:Dictionary={}
+	Guardrails.auto_art_post_phases(rails,flags)
+	if is_instance_valid(preview_scenery):
+		preview_scenery.guardrail_art_terminal_ends=flags
+		preview_scenery.queue_redraw()
+	for batch in preview_order_batches:
+		batch.guardrail_art_terminal_ends=flags;batch.queue_redraw()
+	if is_instance_valid(auto_rail_scenery):
+		auto_rail_scenery.guardrail_art_terminal_ends=flags;auto_rail_scenery.queue_redraw()
 
 # Road edits alter the throat independently of lot placement. Recalculate only
 # displayed draft lots, not all prop textures/collision bodies.

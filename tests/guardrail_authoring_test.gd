@@ -43,11 +43,36 @@ func _art_post_fixture()->void:
 		{"kind":"guardrail","authoring_id":"prop-auto-rail-1-left-0","p":[7.5,0],"guardrail_points":[[0,0],[8,0]]},
 		{"kind":"guardrail","authoring_id":"manual-rail","p":[7.5,0],"guardrail_points":[[0,0],[8,0]]}]
 	var original:=JSON.stringify(props)
-	var phases:=Guardrail.auto_art_post_phases(props)
+	var terminal_ends:Dictionary={}
+	var phases:=Guardrail.auto_art_post_phases(props,terminal_ends)
 	check("art_split_phase_continues_only_for_exact_touching_owner_side",phases.get("prop-auto-rail-1-right-0")==0.0 and is_equal_approx(float(phases.get("prop-auto-rail-1-right-1",-1)),50.0) and phases.get("prop-auto-rail-1-right-2")==0.0 and phases.get("prop-auto-rail-1-left-0")==0.0 and not phases.has("manual-rail"),phases)
 	var continuation:=Guardrail.art_post_segments(PackedVector2Array([Vector2.ZERO,Vector2(160,0)]),13.0,float(phases.get("prop-auto-rail-1-right-1",0)))
 	check("art_split_has_no_duplicate_or_crowded_seam_post",continuation.size()==4 and continuation[0].lerp(continuation[1],.5).is_equal_approx(Vector2(50,0)) and continuation[2].lerp(continuation[3],.5).is_equal_approx(Vector2(150,0)))
 	check("art_phase_index_does_not_mutate_source_or_runtime_props",JSON.stringify(props)==original)
+	check("real_opening_gets_terminals_and_compiler_split_does_not",terminal_ends.get("prop-auto-rail-1-right-0")==Vector2i(1,0) and terminal_ends.get("prop-auto-rail-1-right-1")==Vector2i(0,1) and terminal_ends.get("prop-auto-rail-1-right-2")==Vector2i.ONE and terminal_ends.get("prop-auto-rail-1-left-0")==Vector2i(0,1) and terminal_ends.get("manual-rail")==Vector2i(0,1),terminal_ends)
+	var both:=Guardrail.art_terminal_segments(straight,13.0,Vector2i.ONE)
+	var first:=Guardrail.art_terminal_segments(straight,13.0,Vector2i(1,0))
+	var none:=Guardrail.art_terminal_segments(straight,13.0,Vector2i.ZERO)
+	check("blunt_plates_are_inset_and_within_actual_collision_width",both.size()==4 and first.size()==2 and none.is_empty() and both[0].x>0 and both[2].x<1500 and both[0].distance_to(both[1])<13.0 and both[2].distance_to(both[3])<13.0,both)
+	var closed:Array=[
+		{"kind":"guardrail","authoring_id":"prop-auto-rail-loop-left-0","p":[0,0],"guardrail_points":[[0,0],[12,0],[12,12]]},
+		{"kind":"guardrail","authoring_id":"prop-auto-rail-loop-left-1","p":[12,12],"guardrail_points":[[0,0],[-12,0],[-12,-12]]}]
+	var closed_ends:Dictionary={}
+	Guardrail.auto_art_post_phases(closed,closed_ends)
+	check("closed_split_run_has_no_fake_terminals",closed_ends.size()==2 and closed_ends.values().all(func(flags):return flags==Vector2i.ZERO),closed_ends)
+	check("closed_manual_path_has_no_terminal",Guardrail.art_terminal_segments(PackedVector2Array([Vector2.ZERO,Vector2(100,0),Vector2(100,100),Vector2.ZERO]),13.0,Vector2i.ONE).is_empty())
+	var touching:Array=[
+		{"kind":"guardrail","authoring_id":"ground","p":[0,0],"guardrail_points":[[0,0],[10,0]],"guardrail_layers":[0]},
+		{"kind":"guardrail","authoring_id":"ramp","p":[10,0],"guardrail_points":[[0,0],[10,0]],"guardrail_layers":[0,1]},
+		{"kind":"guardrail","authoring_id":"upper","p":[20,0],"guardrail_points":[[0,0],[10,0]],"guardrail_layers":[1]},
+		{"kind":"guardrail","authoring_id":"other_grade","p":[30,0],"guardrail_points":[[0,0],[10,0]],"guardrail_layers":[0]},
+		{"kind":"guardrail","authoring_id":"real_gap","p":[30.08,0],"guardrail_points":[[0,0],[0,10]],"guardrail_layers":[1]}]
+	var touching_flags:Dictionary={}
+	Guardrail.auto_art_post_phases(touching,touching_flags)
+	check("real_authored_grade_continuations_get_no_fake_plate",touching_flags.ground==Vector2i(1,0) and touching_flags.ramp==Vector2i.ZERO and touching_flags.upper==Vector2i(0,1),touching_flags)
+	check("same_xy_other_grade_and_actual_opening_keep_real_terminals",touching_flags.other_grade==Vector2i.ONE and touching_flags.real_gap==Vector2i.ONE,touching_flags)
+	Guardrail.auto_art_post_phases([],terminal_ends)
+	check("clears_derived_terminal_index_after_rail_removal",terminal_ends.is_empty())
 
 func _corner_fixture() -> void:
 	var rail:=Session.AutoRails

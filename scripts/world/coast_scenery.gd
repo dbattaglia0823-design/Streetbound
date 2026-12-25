@@ -29,6 +29,7 @@ static func is_tree_canopy(prop: Dictionary) -> bool:
 
 var prop_list: Array[Dictionary] = []
 var guardrail_art_post_phases:Dictionary={}
+var guardrail_art_terminal_ends:Dictionary={}
 var ignore_editor_mask:=false
 var suppressed_preview_id:=""
 ## Only the editor uses this filter; runtime batches already contain one layer.
@@ -142,13 +143,28 @@ func _draw_guardrail(prop: Dictionary) -> void:
 	var sy := float(axes[1])
 	draw_set_transform(center,float(prop.get("angle",0.0)),Vector2(sx,sy))
 	var width_px := float(prop.get("guardrail_width",.65))*PPM
-	# Rails read clearly over dark asphalt without looking like new roads.
-	draw_polyline(points,Color("#242d33"),width_px+7.0,true)
-	draw_polyline(points,Color("#a9b9bf"),width_px,true)
-	draw_polyline(points,Color("#e6ebeb"),maxf(2.0,width_px*.22),true)
+	# Overhead galvanized W-beam: dark folded edge/contact shadow, two
+	# silver ridges and recessed middle groove. Retain the three cached
+	# polyline passes, with a single low-cost support/splice batch.
 	var posts:=Rails.art_post_segments(points,width_px,float(guardrail_art_post_phases.get(str(prop.get("authoring_id","")),0.0)),Vector2(sx,sy))
+	var supports:=PackedVector2Array()
 	for i in range(0,posts.size(),2):
-		draw_line(posts[i],posts[i+1],Color("#4d656d"),4.0,true)
+		var at:=posts[i].lerp(posts[i+1],.5)
+		var cross:Vector2=(posts[i+1]-posts[i])*.38
+		supports.append(at-cross);supports.append(at+cross)
+	draw_polyline(points,Color("#535c5c"),width_px+1.0,true)
+	draw_polyline(points,Color("#a8b2b1"),width_px*.74,true)
+	draw_polyline(points,Color("#697778"),width_px*.32,true)
+	# One splice/support at the exact five-metre station; no per-post
+	# antialiased double-bolt meshes, which proved costly in dense scenes.
+	if not supports.is_empty():draw_multiline(supports,Color("#596766"),maxf(1.0,width_px*.14),false)
+	# Treat generated compiler splits as a continuous section, not a pair
+	# of terminal plates at each storage seam. Unindexed auto previews
+	# deliberately omit terminals rather than guessing a false ending.
+	var id:=Rails.art_id(prop)
+	var flags:Vector2i=guardrail_art_terminal_ends.get(id,Vector2i.ZERO if id.begins_with("prop-auto-rail-") else Vector2i.ONE)
+	var terminals:=Rails.art_terminal_segments(points,width_px,flags)
+	if not terminals.is_empty():draw_multiline(terminals,Color("#bac1bd"),maxf(1.0,width_px*.23),false)
 	draw_set_transform(Vector2.ZERO)
 
 

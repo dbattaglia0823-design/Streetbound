@@ -27,6 +27,7 @@ const PPM := 20.0
 var data: Dictionary
 ## Artwork-only post phases, indexed once; never part of canonical archive props.
 var guardrail_art_post_phases:Dictionary={}
+var guardrail_art_terminal_ends:Dictionary={}
 # Override is set before add_child(): either an isolated Test Drive in
 # user:// or the checked-in published custom world in res://.
 var archive_override_path: String=""
@@ -346,7 +347,7 @@ func _initialize_archive(parsed: Variant, testing: bool, published: bool, prepar
 	# Above asphalt and lane paint, below roadside props and player cars.
 	tire_marks.z_index = 4
 	add_child(tire_marks)
-	guardrail_art_post_phases=Guardrails.auto_art_post_phases(data.props)
+	guardrail_art_post_phases=Guardrails.auto_art_post_phases(data.props,guardrail_art_terminal_ends)
 	initialization_complete=true
 	# Standalone map editing uses render-only tiles managed by the camera.
 	if editor_render_only:

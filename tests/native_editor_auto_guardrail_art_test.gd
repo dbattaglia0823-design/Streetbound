@@ -5,6 +5,7 @@ const Pub=preload("res://scripts/world/world_publication.gd")
 const Library=preload("res://scripts/dev/native_map_library.gd")
 const Rails=preload("res://scripts/world/guardrail_geometry.gd")
 const Scenery=preload("res://scripts/world/coast_scenery.gd")
+const Weather=preload("res://scripts/world/living_world_rules.gd")
 var editor:Node
 var gpu:=DisplayServer.get_name()!="headless"
 var failures:=0
@@ -39,6 +40,12 @@ func post_stations(props:Array,phases:Dictionary)->Array[float]:
 		var posts:=Rails.art_post_segments(points,float(prop.guardrail_width)*20.0,float(phases.get(str(prop.get("authoring_id","")),0.0)))
 		for i in range(0,posts.size(),2):result.append(float(prop.p[0])+posts[i].lerp(posts[i+1],.5).x/20.0)
 	result.sort();return result
+func terminal_count(props:Array,flags:Dictionary)->int:
+	var total:=0
+	for prop:Dictionary in props:
+		var ends:Vector2i=flags.get(Rails.art_id(prop),Vector2i.ZERO)
+		total+=ends.x+ends.y
+	return total
 func equal_stations(a:Array[float],b:Array[float])->bool:
 	if a.size()!=b.size():return false
 	for i in a.size():
@@ -92,6 +99,7 @@ func run()->void:
 		for i in all_points.size():precise=precise and all_points[i].distance_to(path[i])<.001
 	check("art_batches_follow_original_preview_path_without_new_source_props",precise and editor.authoring.doc.props.size()==1)
 	check("editor_manual_and_auto_equal_continuous_post_stations",equal_stations(post_stations(generated_art.prop_list,generated_art.guardrail_art_post_phases),post_stations([manual_art],{})))
+	check("only_real_editor_run_ends_receive_terminal_plates",terminal_count(generated_art.prop_list,generated_art.guardrail_art_terminal_ends)==2 and generated_art.guardrail_art_terminal_ends.get(manual)==Vector2i.ONE,generated_art.guardrail_art_terminal_ends)
 	var original_id:=generated_art.get_instance_id()
 	editor._set_layer(false,"roads");await frames(3)
 	check("road_layer_hides_linked_art_but_not_manual_scenery",not generated_art.visible and gizmos.preview_scenery.visible)
@@ -107,6 +115,10 @@ func run()->void:
 	await capture("editor-close-auto-bottom-manual-top")
 	editor.editor_camera.zoom=Vector2.ONE*.40;editor._position_camera_canvas();editor._update_view(true);await frames(12)
 	await capture("editor-medium-auto-bottom-manual-top")
+	if gpu:
+		editor.editor_camera.zoom=Vector2.ONE*.95;editor.editor_camera.global_position=Vector2(path[0].x+14.0,400)*20.0
+		editor._position_camera_canvas();editor._update_view(true);await frames(20)
+		await capture("editor-terminal-auto-bottom-manual-top")
 	var source_file:String=switch.current_file
 	var fp:String=editor.authoring._fingerprint(editor.authoring.doc)
 	check("save_real_private_source",switch.save_current(editor,false))
@@ -124,7 +136,20 @@ func run()->void:
 	check("runtime_auto_manual_same_width_and_ground_grade",not auto.is_empty() and not authored.is_empty() and auto.kind==authored.kind and float(auto.guardrail_width)==float(authored.guardrail_width) and Rails.layers_for(auto)==Rails.layers_for(authored),[total_auto,auto.get("authoring_id"),authored.get("authoring_id")])
 	check("runtime_posts_match_equal_manual_and_auto_paths_across_art_splits",equal_stations(post_stations(auto_props,game.ground.guardrail_art_post_phases),post_stations([authored],{})),[post_stations(auto_props,game.ground.guardrail_art_post_phases).size(),post_stations([authored],{}).size()])
 	check("runtime_visual_phase_is_not_stored_in_archive_props",not auto.has("guardrail_art_post_phase_px") and game.ground.guardrail_art_post_phases.has(str(auto.authoring_id)))
+	check("runtime_only_true_auto_run_ends_have_plates",terminal_count(auto_props,game.ground.guardrail_art_terminal_ends)==2 and game.ground.guardrail_art_terminal_ends.get(manual)==Vector2i.ONE and not auto.has("guardrail_art_terminal_ends"),game.ground.guardrail_art_terminal_ends)
+	# Custom fixture map IDs are random. Fix the actual weather front
+	# deterministically before matched day captures, without altering play.
+	var dry_seed:=-1
+	for candidate_seed in range(1,512):
+		var a:=Weather.atmosphere(43200.0,Vector2(500,400),candidate_seed)
+		var b:=Weather.atmosphere(43200.0,Vector2(path[0].x+14.0,400),candidate_seed)
+		if maxf(float(a.wetness),float(b.wetness))<.02 and maxf(float(a.cloud),float(b.cloud))<.05:
+			dry_seed=candidate_seed;break
+	check("actual_weather_fixture_has_dry_noon_seed",dry_seed>0,dry_seed)
+	game.living_world.seed_value=maxi(1,dry_seed)
+	game.ground.set_rain_intensity(0.0);game.living_world.seconds=43200.0;game.living_world.set_process(false)
 	game.vehicle.set_physics_process(false);game.vehicle.global_position=Vector2(500,400)*20
+	game.living_world._refresh()
 	game.ground.stream_at(game.vehicle.global_position)
 	var camera:Camera2D
 	for child in game.get_children():
@@ -139,11 +164,20 @@ func run()->void:
 		for holder in chunk.get_children():
 			if str(holder.name)!="GuardrailClip":continue
 			for art in holder.get_children():
-				if art.get_script()==Scenery and art.prop_list.any(func(p):return str(p.get("authoring_id",""))==str(auto.authoring_id)) and art.guardrail_art_post_phases==game.ground.guardrail_art_post_phases:handed_off=true
+				if art.get_script()==Scenery and art.prop_list.any(func(p):return str(p.get("authoring_id",""))==str(auto.authoring_id)) and art.guardrail_art_post_phases==game.ground.guardrail_art_post_phases and art.guardrail_art_terminal_ends==game.ground.guardrail_art_terminal_ends:handed_off=true
 	check("live_native_chunk_draw_canvas_receives_same_post_phase_index",handed_off)
 	await capture("f6-close-auto-bottom-manual-top")
 	if is_instance_valid(camera):camera.zoom=Vector2.ONE*.40
 	await frames(10);await capture("f6-medium-auto-bottom-manual-top")
+	if gpu and is_instance_valid(camera):
+		game.vehicle.global_position=Vector2(path[0].x+14.0,400)*20
+		game.ground.stream_at(game.vehicle.global_position)
+		camera.global_position=game.vehicle.global_position;camera.zoom=Vector2.ONE*.95;camera.reset_smoothing()
+		await frames(45)
+		await capture("f6-terminal-auto-bottom-manual-top")
+		game.ground.set_rain_intensity(.8);game.living_world.seconds=23.0*3600.0;game.living_world._refresh()
+		await frames(25)
+		await capture("f6-wet-night-terminal")
 	await f6()
 	check("actual_f6_return",await wait_for(func():return current_scene!=null and current_scene.scene_file_path=="res://scenes/world_editor.tscn" and current_scene.get("native_world_editor")!=null and current_scene.native_world_editor.source_ready and current_scene.native_world_editor.map_switcher.current_file==source_file))
 	if current_scene.scene_file_path=="res://scenes/world_editor.tscn":
