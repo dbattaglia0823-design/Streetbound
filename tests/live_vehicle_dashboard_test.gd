@@ -64,15 +64,20 @@ func run() -> void:
 		dash.position.x + dash.size.x * dash.scale.x <= viewport_size.x + 1.0 and \
 		dash.position.y + dash.size.y * dash.scale.y <= viewport_size.y + 1.0)
 	check("dashboard_is_substantially_smaller", dash.size.x <= 438.0 and
-		dash.size.y <= 197.0, dash.size)
+		dash.size.y <= 116.0, dash.size)
 	check("resource_gauges_integrated_into_dashboard",dash.resources_available and dash.engine_label.visible and dash.fuel_label.visible and game.vehicle_damage_service.gauges==dash)
 	check("no_idle_status_cards",not game.police_pursuit.pursuit_panel.visible and not game.driving_contracts.contract_panel.visible)
 	var service: CanvasLayer = game.vehicle_damage_service
 	var health_before: float = service.damage.integrity
 	service.damage.integrity = 20.0
 	service._update_gauges()
-	check("dashboard_health_reads_real_condition",is_equal_approx(float(dash.engine_fraction),0.2) and dash.engine_label.text.contains("HP"))
+	check("dashboard_health_reads_real_condition",is_equal_approx(float(dash.engine_fraction),0.2) and dash.engine_label.text=="20%" and dash.diagnostic_resources.contains("HP"))
 	service.damage.integrity = health_before
+	var fuel_before:float=service.fuel.remaining
+	service.fuel.remaining=service.fuel.capacity*.78
+	service._update_gauges()
+	check("fuel_ring_uses_real_service_fraction",dash.fuel_label.text=="78%" and is_equal_approx(float(dash.fuel_fraction),.78))
+	service.fuel.remaining=fuel_before
 	service._update_gauges()
 	var police: Node2D = game.police_pursuit
 	police.wanted_level=3
@@ -116,22 +121,20 @@ func run() -> void:
 				label.vertical_alignment == VERTICAL_ALIGNMENT_TOP
 	check("oversized_headless_font_controls_keep_text_in_its_row",
 		inflated_font_rows_top_aligned)
-	var meter_size: Vector2 = DashboardScript.METER_SIZE
-	var vertical := meter_size.y > meter_size.x * 3.0 and meter_size.y < 70.0
-	var tracks: Array[Rect2] = [
-		Rect2(DashboardScript.LOAD_METER_AT,meter_size),
-		Rect2(DashboardScript.THROTTLE_METER_AT,meter_size),
-		Rect2(DashboardScript.BRAKE_METER_AT,meter_size)
-	]
-	var clear_tracks := true
-	for track in tracks:
-		clear_tracks = clear_tracks and Rect2(Vector2.ZERO,dash.size).encloses(track)
-		for item in labels:
-			clear_tracks = clear_tracks and not _text_ink_rect(item).intersects(track)
-	check("three_small_vertical_bars_avoid_all_text",
-		vertical and clear_tracks,[tracks,clear_tracks])
+	var tracks:Array[Rect2]=[DashboardScript.RPM_STRIP]
+	var clear_tracks:=Rect2(Vector2.ZERO,dash.size).encloses(tracks[0])
+	for item in labels:
+		if item==dash.speed_label:continue # slanted speed glyph box ends at y76, bar y80
+		clear_tracks=clear_tracks and not _text_ink_rect(item).intersects(tracks[0])
+	check("segmented_rpm_strip_below_speed_avoids_other_text",clear_tracks,tracks)
+	check("primary_dashboard_omits_nonessential_telemetry",not dash.diagnostics_panel.visible and not dash.model_label.visible and not dash.throttle_value.visible and not dash.brake_value.visible and not dash.tire_value.visible and not dash.boost_flash.visible)
+	var evt:=InputEventKey.new();evt.physical_keycode=KEY_F8;evt.pressed=true
+	dash._unhandled_key_input(evt)
+	check("F8_restores_optional_telemetry",dash.diagnostics_requested and dash.diagnostics_panel.visible)
+	dash._unhandled_key_input(evt)
+	check("F8_closes_optional_telemetry",not dash.diagnostics_requested and not dash.diagnostics_panel.visible)
 	var smaller_windows_fit := true
-	for sample in [Vector2(1280,800),Vector2(960,540),Vector2(640,360),Vector2(360,240)]:
+	for sample in [Vector2(2048,1113),Vector2(1440,900),Vector2(1280,800),Vector2(960,540),Vector2(640,360),Vector2(360,240)]:
 		var scale_factor: float = dash._layout_factor_for(sample)
 		smaller_windows_fit = smaller_windows_fit and \
 			16.0+dash.size.x*scale_factor <= sample.x and \
@@ -152,29 +155,43 @@ func run() -> void:
 	for _repeat in 120:hud._process(0.0)
 	check("unchanged_instrument_meter_geometry_never_requeues_redraw",
 		dash.meter_redraw_requests==initial_draws)
-	car.throttle=.43
+	car.transmission.rpm=3000.0
 	hud._process(0.0)
 	check("changed_instrument_meter_geometry_requeues_without_latency",
 		dash.meter_redraw_requests==initial_draws+1)
-	car.throttle=.72
+	car.transmission.rpm=6700.0
 	hud._process(0.0)
 	check("dash_reads_actual_mph",
-		dash.speed_label.text == "%03d" % roundi(Imperial.speed_mph(30.0)))
+		dash.speed_label.text == str(roundi(Imperial.speed_mph(30.0))))
 	check("dash_reads_actual_rpm_and_shift_lights",
-		dash.rpm_label.text == "6700" and \
+		dash.rpm_label.text == "6700 RPM" and \
 		absf(dash.rpm_bar.value - 6700.0 / car.config.redline_rpm * 100.0) < 0.1)
 	var stock_capacity: float=car.config.nitrous_capacity_seconds
 	var stock_fuel: float=car.nitrous_fuel_seconds
 	car.config.nitrous_capacity_seconds=10.0
 	car.nitrous_fuel_seconds=4.0
+	car.nitrous_requested=true
 	hud._process(0.0)
-	check("digital_nitrous_meter_reads_actual_remaining_tank",dash.nitrous_label.visible and is_equal_approx(float(dash.nitrous_fraction),.4))
+	check("digital_nitrous_meter_reads_actual_remaining_tank",dash.boost_flash.visible and dash.boost_flash.text.contains("N2O 40%") and is_equal_approx(float(dash.nitrous_fraction),.4))
 	car.config.nitrous_capacity_seconds=0.0
 	hud._process(0.0)
-	check("digital_nitrous_meter_hidden_without_installed_tank",not dash.nitrous_label.visible)
+	check("digital_nitrous_meter_hidden_without_installed_tank",not dash.boost_flash.text.contains("N2O"))
 	car.config.nitrous_capacity_seconds=stock_capacity
 	car.nitrous_fuel_seconds=stock_fuel
+	car.nitrous_requested=false
 	hud._process(0.0)
+	# Three-digit speed has independent label bounds and no overlaps.
+	car.linear_velocity=Vector2.UP*55.0;hud._process(0.0)
+	check("three_digit_speed_and_unit_do_not_overlap",dash.speed_label.text==str(roundi(Imperial.speed_mph(55.0))) and dash.speed_label.get_rect().end.x<=dash.speed_unit_label.position.x and dash.speed_unit_label.get_rect().end.x<=dash.gear_label.position.x)
+	car.linear_velocity=Vector2.UP*30.0;hud._process(0.0)
+	var prev_id:String=service.current_car_id
+	var ev:Dictionary=Catalog.find_by_id("porsche-taycan")
+	check("real_electric_reference_equips",Catalog.select(car,ev))
+	service.current_car_id=str(ev.id);service._configure_active_car();service.fuel.remaining=service.fuel.capacity*.64;service._update_gauges();hud._process(0.0)
+	check("electric_charge_ring_reads_actual_service",service.fuel.electric and dash.electric and dash.fuel_label.text=="64%" and dash.diagnostic_resources.contains("CHARGE 64%"))
+	service.current_car_id=prev_id
+	Catalog.select(car,Catalog.find_by_id(prev_id));service._configure_active_car();service._update_gauges()
+	car.transmission.gear=3;car.transmission.automatic=false;car.throttle=.72;car.brake=.25;car.wheel_spin=.24;car.slip_angle=deg_to_rad(15.0);hud._process(0.0)
 	check("dash_reads_manual_gear",
 		dash.gear_label.text == "3" and dash.mode_label.text == "MAN")
 	check("dash_reads_throttle_and_brake",
@@ -227,7 +244,7 @@ func run() -> void:
 	hud._process(0.0)
 	check("turbo_instruments_enabled_after_car_swap",
 		dash.boost_visible and dash.boost_label.text == "BOOST" and \
-		dash.boost_value.text == "9.2 PSI")
+		dash.boost_value.text == "9.2 PSI" and dash.boost_flash.visible and dash.boost_flash.text.contains("9.2 PSI"))
 	check("boost_follows_physical_charge_pressure",
 		absf(dash.boost_fraction - 9.2 / car.config.boost_max_psi) < 0.001)
 	check("switching_back_clears_optional_turbo_gauge",
@@ -235,7 +252,7 @@ func run() -> void:
 	hud.on_vehicle_selected(na)
 	hud._process(0.0)
 	check("non_turbo_does_not_retain_old_boost",
-		not dash.boost_visible and car.boost_psi == 0.0 and \
+		not dash.boost_visible and not dash.boost_flash.visible and car.boost_psi == 0.0 and \
 		dash.boost_label.text == "LOAD")
 	car.reversing = true
 	car.transmission.automatic = true
@@ -253,13 +270,13 @@ func run() -> void:
 	race.progress_m = 184.0
 	hud._process(0.0)
 	check("dashboard_timing_reads_real_quarter_mile_state",
-		dash.race_value.text.contains("9.50 s") and \
+		dash.timing_flash.visible and dash.race_value.text.contains("9.50 s") and \
 		dash.race_value.text.contains("184 m"))
 	race.state = "results"
 	race.elapsed = 12.345
 	hud._process(0.0)
 	check("finished_race_stays_on_instrument_cluster",
-		dash.race_value.text.contains("FINISH") and \
+		dash.timing_flash.visible and dash.race_value.text.contains("FINISH") and \
 		dash.race_value.text.contains("12.35"))
 	print("LIVE DRIVING DASHBOARD: ","PASS" if failures.is_empty() else "FAIL")
 	quit(0 if failures.is_empty() else 1)

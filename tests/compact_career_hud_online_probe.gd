@@ -51,6 +51,15 @@ func run()->void:
 	else:
 		check("matching_host_world_connected",session.active and session.players.size()==2)
 	check("no_private_wallet_or_xp_in_shared_roster",session.players.values().all(func(row):return not row.has("balance") and not row.has("player_xp") and not row.has("car_xp")))
+	var dash:Control=hud.dashboard
+	check("online_cluster_is_local_and_not_remote",dash.vehicle==game.vehicle and dash.get_viewport()==root and game.online_world.peer_cars.values().all(func(remote):return dash.vehicle!=remote))
+	check("online_unsupported_resources_not_invented",not dash.resources_available and not dash.engine_label.visible and not dash.fuel_label.visible and game.vehicle_damage_service==null)
+	var physical_speed:Vector2=game.vehicle.linear_velocity
+	game.vehicle.linear_velocity=Vector2.UP*(20.0 if host else 30.0)
+	game.vehicle.transmission.gear=2 if host else 3
+	hud._process(0.0)
+	check("distinct_peer_instruments_read_local_controller",dash.speed_label.text==str(roundi(game.vehicle.linear_velocity.length()*2.2369362920544)) and dash.gear_label.text==str(game.vehicle.transmission.gear))
+	game.vehicle.linear_velocity=physical_speed
 	var signal_count:int=panel.refresh_count
 	var settlement:Dictionary=wallet.record_completed_race("hud-online-local-refresh-"+str(args[0]),14.0)
 	check("local_economy_signal_updates_only_own_HUD",settlement.result=="completed" and panel.refresh_count>signal_count and panel.cash_label.text==Ownership.dollars(wallet.balance))

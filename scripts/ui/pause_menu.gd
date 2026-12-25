@@ -333,6 +333,7 @@ func _build_settings_tabs() -> void:
 	reset_bindings_button.pressed.connect(_restore_binding_defaults)
 	_settings_button(reset_bindings_button)
 	controls_page.add_child(reset_bindings_button)
+	_settings_label(controls_page,"F8  /  LIVE TELEMETRY (while driving)",Vector2(420,431),Vector2(315,40),11)
 	# Available on both title screen and gameplay via the shared Settings UI.
 	display_mode_label = _settings_label(settings_screen,
 		"Display mode",Vector2(204,337),Vector2(160,44),13)

@@ -5,6 +5,7 @@ const VehicleScene = preload("res://scenes/vehicle.tscn")
 const Catalog = preload("res://scripts/vehicle/player_vehicle_catalog.gd")
 const SplitCamera = preload("res://scripts/camera/local_split_camera.gd")
 const VehicleAwarenessScript = preload("res://scripts/ui/offscreen_vehicle_awareness.gd")
+const DashboardScript=preload("res://scripts/ui/vehicle_dashboard.gd")
 const CareerHUD=preload("res://scripts/ui/driver_car_progress_hud.gd")
 const MOVEMENT := ["throttle","brake","left","right","handbrake","nitrous"]
 const COMMANDS := ["reset","shift_up","shift_down","transmission"]
@@ -25,7 +26,7 @@ var screen_root: Control
 var split_row: HBoxContainer
 var split_views: Array[SubViewport] = []
 var split_cameras: Array[Camera2D] = []
-var player_stats: Array[Label] = []
+var player_dashboards: Array[Control] = []
 var player_hints: Array[Label] = []
 var held: Array[Dictionary] = [{},{}]
 var previous_layer_state: Dictionary = {}
@@ -182,7 +183,7 @@ func _build_views() -> void:
 		old.queue_free()
 	split_views.clear()
 	split_cameras.clear()
-	player_stats.clear()
+	player_dashboards.clear()
 	player_hints.clear()
 	var players: Array[VehicleController2D] = [player_one,player_two]
 	for i in 2:
@@ -246,11 +247,13 @@ func _build_views() -> void:
 			"CONTROLLER %d" % (player_one_controller+1 if i==0 else player_two_controller+1)]
 		name_label.add_theme_font_size_override("font_size",14)
 		box.add_child(name_label)
-		var speed_label := Label.new()
-		speed_label.name = "SpeedAndGear"
-		speed_label.add_theme_font_size_override("font_size",21)
-		box.add_child(speed_label)
-		player_stats.append(speed_label)
+		# Same live reference cluster as single player, anchored to this
+		# independent viewport. Split has no per-player resource service.
+		var dash:=Control.new()
+		dash.set_script(DashboardScript)
+		dash.set("vehicle",players[i])
+		hud_layer.add_child(dash)
+		player_dashboards.append(dash)
 		var note := Label.new()
 		note.name = "InputStatus"
 		note.add_theme_font_size_override("font_size",11)
@@ -356,14 +359,7 @@ func _process(dt: float) -> void:
 		_refresh_stats()
 
 func _refresh_stats() -> void:
-	for i in mini(2,player_stats.size()):
-		var p: VehicleController2D = player_one if i==0 else player_two
-		if not is_instance_valid(p):
-			continue
-		var mph := int(roundf(p.linear_velocity.length()*2.236936))
-		var gear := "R" if p.reversing else \
-			"AUTO" if p.transmission.automatic else "MANUAL"
-		player_stats[i].text = "%d MPH  •  %s" % [mph,gear]
+	for i in mini(2,player_hints.size()):
 		var pad_id := player_one_controller if i==0 else player_two_controller
 		var disconnected := pad_id >= 0 and not Input.get_connected_joypads().has(pad_id)
 		player_hints[i].text = "CONTROLLER DISCONNECTED" if disconnected else \
@@ -389,7 +385,7 @@ func stop_split() -> void:
 			viewport.get_parent().queue_free()
 	split_views.clear()
 	split_cameras.clear()
-	player_stats.clear()
+	player_dashboards.clear()
 	player_hints.clear()
 	if is_instance_valid(player_two):
 		player_two.queue_free()

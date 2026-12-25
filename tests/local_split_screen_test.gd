@@ -76,6 +76,14 @@ func _run() -> void:
 	check("split_hides_only_single_player_hud_and_camera",
 		not original_camera.enabled and not game.quick_upgrades.visible and
 		not game.get_node("DrivingHUD").visible and game.pause_menu.visible)
+	check("independent_bottom_left_clusters_use_real_local_cars",manager.player_dashboards.size()==2 and manager.player_dashboards[0].vehicle==p1 and manager.player_dashboards[1].vehicle==p2 and manager.player_dashboards[0].get_viewport()==manager.split_views[0] and manager.player_dashboards[1].get_viewport()==manager.split_views[1])
+	check("no_fabricated_split_resources",manager.player_dashboards.all(func(dash):return not dash.resources_available and not dash.engine_label.visible and not dash.fuel_label.visible))
+	for sample in [Vector2i(1440,900),Vector2i(960,540)]:
+		root.size=sample
+		for i in 5:await process_frame
+		var fits:=true
+		for dash in manager.player_dashboards:fits=fits and dash.get_viewport().get_visible_rect().encloses(dash.get_global_rect())
+		check("split_clusters_fit_"+str(sample),fits)
 	check("one_pad_assigns_keyboard_p1_and_controller_p2",
 		manager.player_one_controller==-1 and manager.player_two_controller==7)
 	check("streamer_tracks_both_cars",

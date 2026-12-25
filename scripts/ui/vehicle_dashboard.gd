@@ -4,20 +4,20 @@ extends Control
 ## the controller's modeled charge pressure.
 const Imperial=preload("res://scripts/ui/imperial_units.gd")
 const Style=preload("res://scripts/ui/racing_menu_style.gd")
-# Compact digital cluster. Reserve the right corner for race entry/results.
-const BASE_SIZE:=Vector2(438,157)
-const SIZE:=Vector2(438,197)
-const METER_SIZE:=Vector2(11,47)
-const LOAD_METER_AT:=Vector2(308,57)
-const THROTTLE_METER_AT:=Vector2(356,57)
-const BRAKE_METER_AT:=Vector2(406,57)
-const BACK:=Style.INK
-const LIGHT:=Style.TEXT
-const MUTED:=Style.MUTED
+# The primary cluster is deliberately fixed-height at desktop scale, with
+# responsive per-viewport scaling and a separately requested telemetry panel.
+const BASE_SIZE:=Vector2(250,116)
+const SIZE:=Vector2(438,116)
+const RPM_STRIP:=Rect2(12,80,231,11)
+const FUEL_CENTER:=Vector2(310,61)
+const CONDITION_CENTER:=Vector2(397,61)
+const RING_RADIUS:=36.0
+const LIGHT:=Color("#fff5df")
+const MUTED:=Color("#b9c1c7")
 const CYAN:=Style.NITROUS
-const MINT:=Style.POSITIVE
-const GOLD:=Style.ACCENT
+const GOLD:=Color("#ff8722")
 const ALERT:=Style.DANGER
+const TRACK:=Color("#444e58")
 
 var vehicle: VehicleController2D
 var race: Node2D
@@ -37,7 +37,17 @@ var race_value: Label
 var rpm_bar: ProgressBar
 var nitrous_label: Label
 var nitrous_fraction:=0.0
-var _frame_style: StyleBoxFlat
+var _backing: GradientTexture2D
+var _detail_style: StyleBoxFlat
+var diagnostics_panel: Panel
+var diagnostics_text: Label
+var diagnostic_resources: String = "RESOURCES UNAVAILABLE"
+var diagnostics_requested:=false
+var boost_flash: Label
+var timing_flash: Label
+var _italic_font: FontVariation
+var _bold_font: FontVariation
+var _speed_digits:=0
 var engine_label: Label
 var fuel_label: Label
 var engine_fraction := 1.0
@@ -46,34 +56,23 @@ var resources_available := false
 var electric := false
 var boost_visible := false
 var boost_fraction := 0.0
-var _speed_fraction := 0.0
 var _rpm_fraction := 0.0
-var _throttle_fraction := 0.0
-var _brake_fraction := 0.0
-var _tire_fraction := 0.0
-var _speed_max_mph := 200.0
 var _longitudinal_g := 0.0
 var _last_speed_mps := 0.0
 var _last_car_config: VehicleConfig
-var _last_race_state := ""
-var _animation_clock := 0.0
 # Never invalidate theme/layout or submit an unchanged vector cluster at
 # uncapped render rates. Actual telemetry, labels and smoothing stay live.
 var _last_grip_color:=LIGHT
-var _last_engine_color:=MINT
-var _last_fuel_color:=MINT
 var _last_meter_state:=PackedFloat64Array()
 var meter_redraw_requests:=0
 
 func _refresh_meters_if_changed()->void:
-	var active_segments:=0
-	for i in 18:
-		if _rpm_fraction>float(i)/18.0:active_segments+=1
-	var state:=PackedFloat64Array([size.x,size.y,active_segments,boost_fraction,
-		1.0 if boost_visible else 0.0,_throttle_fraction,_brake_fraction,
-		1.0 if nitrous_label.visible else 0.0,nitrous_fraction if nitrous_label.visible else 0.0,
-		1.0 if resources_available else 0.0,engine_fraction if resources_available else 0.0,
-		fuel_fraction if resources_available else 0.0])
+	var active_segments:=ceili(_rpm_fraction*12.0)
+	var state:=PackedFloat64Array([size.x,size.y,active_segments,
+		1.0 if resources_available else 0.0,
+		roundi(engine_fraction*100.0) if resources_available else 0.0,
+		roundi(fuel_fraction*100.0) if resources_available else 0.0,
+		1.0 if electric else 0.0])
 	if state==_last_meter_state:return
 	_last_meter_state=state
 	meter_redraw_requests+=1
@@ -102,6 +101,8 @@ func _label(value: String, at: Vector2, dimensions: Vector2,
 	# Keep explicit per-label font size, but avoid forcing fallback metrics.
 	node.add_theme_font_size_override("font_size",font_size)
 	node.add_theme_color_override("font_color",color)
+	node.add_theme_color_override("font_outline_color",Color(0.02,0.025,0.032,0.88))
+	node.add_theme_constant_override("outline_size",2)
 	node.autowrap_mode = TextServer.AUTOWRAP_OFF
 	node.text = value
 	node.horizontal_alignment = alignment
@@ -124,33 +125,50 @@ func _label(value: String, at: Vector2, dimensions: Vector2,
 
 
 func _build_labels() -> void:
-	_label("DRIVE",Vector2(14,5),Vector2(95,20),11,GOLD)
-	model_label=_label("VEHICLE",Vector2(140,5),Vector2(284,20),10,LIGHT,HORIZONTAL_ALIGNMENT_RIGHT)
-	speed_label=_label("000",Vector2(12,45),Vector2(106,48),37,LIGHT,HORIZONTAL_ALIGNMENT_CENTER)
-	speed_unit_label=_label("MPH",Vector2(12,99),Vector2(106,17),11,MUTED,HORIZONTAL_ALIGNMENT_CENTER)
-	rpm_label=_label("0950",Vector2(126,50),Vector2(90,32),23,LIGHT,HORIZONTAL_ALIGNMENT_CENTER)
-	_label("RPM",Vector2(126,85),Vector2(90,14),10,MUTED,HORIZONTAL_ALIGNMENT_CENTER)
-	gear_label=_label("1",Vector2(222,45),Vector2(53,43),34,GOLD,HORIZONTAL_ALIGNMENT_CENTER)
-	mode_label=_label("AUTO",Vector2(222,96),Vector2(53,15),10,MUTED,HORIZONTAL_ALIGNMENT_CENTER)
-	boost_label=_label("LOAD",Vector2(285,39),Vector2(52,15),10,MUTED,HORIZONTAL_ALIGNMENT_CENTER)
-	boost_value=_label("0%",Vector2(285,108),Vector2(52,17),10,LIGHT,HORIZONTAL_ALIGNMENT_CENTER)
-	_label("THR",Vector2(340,39),Vector2(43,15),10,MUTED,HORIZONTAL_ALIGNMENT_CENTER)
-	throttle_value=_label("0%",Vector2(340,108),Vector2(43,17),10,LIGHT,HORIZONTAL_ALIGNMENT_CENTER)
-	_label("BRK",Vector2(387,39),Vector2(44,15),10,MUTED,HORIZONTAL_ALIGNMENT_CENTER)
-	brake_value=_label("0%",Vector2(387,108),Vector2(44,17),10,LIGHT,HORIZONTAL_ALIGNMENT_CENTER)
-	nitrous_label=_label("N2O",Vector2(126,105),Vector2(36,15),10,CYAN)
-	nitrous_label.hide()
-	surface_value=_label("GRIP 1.00",Vector2(12,135),Vector2(125,18),10,MUTED)
-	tire_value=_label("SPIN 0% / SLIP 0°",Vector2(140,135),Vector2(132,18),10,LIGHT)
-	race_value=_label("0.00 G",Vector2(276,135),Vector2(150,18),10,GOLD,HORIZONTAL_ALIGNMENT_RIGHT)
-	engine_label=_label("ENGINE",Vector2(12,160),Vector2(204,19),11,MINT)
-	engine_label.name="EngineHealth"
-	fuel_label=_label("FUEL",Vector2(225,160),Vector2(201,19),11,MINT)
+	# Theme default is bundled with the engine, not an OS-specific font.
+	# FontVariation supplies the reference's bold oblique racing type.
+	_italic_font=FontVariation.new()
+	_italic_font.base_font=ThemeDB.fallback_font
+	_italic_font.variation_embolden=0.8
+	_italic_font.variation_transform=Transform2D(Vector2(1.0,0.0),Vector2(0.22,1.0),Vector2.ZERO)
+	_bold_font=FontVariation.new()
+	_bold_font.base_font=ThemeDB.fallback_font
+	_bold_font.variation_embolden=0.7
+	speed_label=_label("0",Vector2(12,1),Vector2(158,75),64,LIGHT)
+	speed_label.add_theme_font_override("font",_italic_font)
+	speed_unit_label=_label("MPH",Vector2(65,44),Vector2(58,26),20,LIGHT)
+	speed_unit_label.add_theme_font_override("font",_italic_font)
+	gear_label=_label("1",Vector2(195,18),Vector2(52,49),43,GOLD,HORIZONTAL_ALIGNMENT_CENTER)
+	gear_label.add_theme_font_override("font",_bold_font)
+	rpm_label=_label("0 RPM",Vector2(12,92),Vector2(160,22),14,LIGHT)
+	rpm_label.add_theme_font_override("font",_bold_font)
+	fuel_label=_label("—",FUEL_CENTER+Vector2(-35,4),Vector2(70,25),17,LIGHT,HORIZONTAL_ALIGNMENT_CENTER)
 	fuel_label.name="FuelLevel"
+	fuel_label.add_theme_font_override("font",_bold_font)
+	engine_label=_label("—",CONDITION_CENTER+Vector2(-35,4),Vector2(70,25),17,LIGHT,HORIZONTAL_ALIGNMENT_CENTER)
+	engine_label.name="EngineHealth"
+	engine_label.add_theme_font_override("font",_bold_font)
 	engine_label.hide()
 	fuel_label.hide()
-	# Compatibility readout retains the exact telemetry; visible segmented
-	# rev strip is painted directly, avoiding duplicate controls.
+	# Optional pressure/nitrous and live legacy race timing occupy only a
+	# single narrow row above the primary cluster while actively relevant.
+	boost_flash=_label("",Vector2(12,-23),Vector2(250,23),13,CYAN)
+	boost_flash.hide()
+	timing_flash=_label("",Vector2(12,-46),Vector2(250,23),13,LIGHT)
+	timing_flash.hide()
+	# Detailed instrumentation still updates from real physics, but remains
+	# outside the everyday HUD; the explicit F8 request displays a compact card.
+	model_label=_label("",Vector2.ZERO,Vector2(1,1),10,LIGHT)
+	mode_label=_label("",Vector2.ZERO,Vector2(1,1),10,LIGHT)
+	boost_label=_label("",Vector2.ZERO,Vector2(1,1),10,LIGHT)
+	boost_value=_label("",Vector2.ZERO,Vector2(1,1),10,LIGHT)
+	throttle_value=_label("",Vector2.ZERO,Vector2(1,1),10,LIGHT)
+	brake_value=_label("",Vector2.ZERO,Vector2(1,1),10,LIGHT)
+	tire_value=_label("",Vector2.ZERO,Vector2(1,1),10,LIGHT)
+	surface_value=_label("",Vector2.ZERO,Vector2(1,1),10,LIGHT)
+	race_value=_label("",Vector2.ZERO,Vector2(1,1),10,LIGHT)
+	nitrous_label=_label("N2O",Vector2.ZERO,Vector2(1,1),10,CYAN)
+	for detail in [model_label,mode_label,boost_label,boost_value,throttle_value,brake_value,tire_value,surface_value,race_value,nitrous_label]:detail.hide()
 	rpm_bar=ProgressBar.new()
 	rpm_bar.name="RPMBar"
 	rpm_bar.max_value=100.0
@@ -158,21 +176,59 @@ func _build_labels() -> void:
 	rpm_bar.visible=false
 	rpm_bar.mouse_filter=Control.MOUSE_FILTER_IGNORE
 	add_child(rpm_bar)
-	_frame_style=Style.surface(Style.INSTRUMENT,Style.EDGE,4)
+	# A soft, transparent local contrast wash, rather than a card outline.
+	var gradient:=Gradient.new()
+	gradient.offsets=PackedFloat32Array([0.0,.54,.82,1.0])
+	gradient.colors=PackedColorArray([Color(.02,.025,.03,.58),Color(.02,.025,.03,.45),Color(.02,.025,.03,.16),Color.TRANSPARENT])
+	_backing=GradientTexture2D.new()
+	_backing.gradient=gradient
+	_backing.width=128
+	_backing.height=48
+	_backing.fill=GradientTexture2D.FILL_RADIAL
+	_backing.fill_from=Vector2(.5,.52)
+	_backing.fill_to=Vector2(1.0,.52)
+	_detail_style=Style.surface(Color(0.045,0.057,0.071,0.94),Style.EDGE,6)
+	diagnostics_panel=Panel.new()
+	diagnostics_panel.name="OptionalVehicleTelemetry"
+	diagnostics_panel.position=Vector2(0,-210)
+	diagnostics_panel.size=Vector2(250,161)
+	diagnostics_panel.mouse_filter=Control.MOUSE_FILTER_IGNORE
+	diagnostics_panel.add_theme_stylebox_override("panel",_detail_style)
+	add_child(diagnostics_panel)
+	diagnostics_text=Label.new()
+	diagnostics_text.position=Vector2(10,7)
+	diagnostics_text.size=Vector2(230,147)
+	diagnostics_text.add_theme_font_size_override("font_size",12)
+	diagnostics_text.add_theme_color_override("font_color",LIGHT)
+	diagnostics_text.mouse_filter=Control.MOUSE_FILTER_IGNORE
+	diagnostics_panel.add_child(diagnostics_text)
+	diagnostics_panel.hide()
 
+func set_diagnostics_requested(value: bool) -> void:
+	diagnostics_requested=value
+	_layout()
+
+func _unhandled_key_input(event: InputEvent) -> void:
+	if not is_visible_in_tree() or not event is InputEventKey:return
+	var key:=event as InputEventKey
+	if key.pressed and not key.echo and (key.keycode==KEY_F8 or key.physical_keycode==KEY_F8):
+		set_diagnostics_requested(not diagnostics_requested)
+		get_viewport().set_input_as_handled()
 
 
 func _layout_factor_for(viewport_size: Vector2) -> float:
-	return maxf(0.05, minf(1.0, minf(
-		(viewport_size.x - 32.0) / size.x,
-		(viewport_size.y - 28.0) / size.y)))
-
+	# Reference proportions are maintained in smaller/wider viewport halves.
+	return maxf(0.05,minf(clampf(viewport_size.x/1150.0,0.69,1.0),minf((viewport_size.x-36.0)/size.x,(viewport_size.y-32.0)/size.y)))
 
 func _layout() -> void:
 	var viewport_size := get_viewport_rect().size
 	var factor := _layout_factor_for(viewport_size)
 	scale = Vector2.ONE * factor
-	position = Vector2(16.0, maxf(8.0, viewport_size.y - size.y * factor - 12.0))
+	var inset := 24.0 if viewport_size.x>=1000.0 else 16.0
+	position = Vector2(inset,maxf(8.0,viewport_size.y-size.y*factor-18.0))
+	if is_instance_valid(diagnostics_panel):
+		diagnostics_panel.visible=diagnostics_requested and position.y+diagnostics_panel.position.y*factor>=122.0
+	_refresh_meters_if_changed()
 
 ## Resource readings come exclusively from the single-player condition service.
 func update_levels(engine: float, fuel: float, is_electric: bool = false, current_hp: int = 0, max_hp: int = 0) -> void:
@@ -185,34 +241,19 @@ func update_levels(engine: float, fuel: float, is_electric: bool = false, curren
 		engine_label.show()
 		fuel_label.show()
 		_layout()
-	engine_label.text = "ENGINE  %d / %d HP" % [current_hp,max_hp] if max_hp>0 else "ENGINE  %d%%" % roundi(engine_fraction*100.0)
-	fuel_label.text = "%s  %d%%" % ["CHARGE" if electric else "FUEL",roundi(fuel_fraction*100.0)]
-	var engine_color:=_condition_color(engine_fraction)
-	var fuel_color:=_condition_color(fuel_fraction)
-	if engine_color!=_last_engine_color:
-		_last_engine_color=engine_color
-		engine_label.add_theme_color_override("font_color",engine_color)
-	if fuel_color!=_last_fuel_color:
-		_last_fuel_color=fuel_color
-		fuel_label.add_theme_color_override("font_color",fuel_color)
+	engine_label.text="%d%%"%roundi(engine_fraction*100.0)
+	fuel_label.text="%d%%"%roundi(fuel_fraction*100.0)
+	diagnostic_resources=("ENGINE %d / %d HP"%[current_hp,max_hp] if max_hp>0 else "ENGINE %s"%engine_label.text)+"  /  "+("CHARGE " if electric else "FUEL ")+fuel_label.text
 	_refresh_meters_if_changed()
 
 func _condition_color(fraction: float) -> Color:
-	return ALERT if fraction<=0.2 else (GOLD if fraction<=0.5 else MINT)
-
-func _resource_meter(at: Vector2, fraction: float) -> void:
-	var bounds := Rect2(at,Vector2(201,6))
-	draw_rect(bounds,Style.TRACK)
-	draw_rect(Rect2(at,Vector2(bounds.size.x*fraction,bounds.size.y)),_condition_color(fraction))
+	return ALERT if fraction<=0.2 else GOLD
 
 func _refresh_vehicle_configuration() -> void:
 	if not is_instance_valid(vehicle) or vehicle.config == null:
 		return
 	_last_car_config = vehicle.config
 	boost_visible = vehicle.config.boost_max_psi > 0.05
-	# Scale the speed dial with the rated vehicle power, not current speed.
-	_speed_max_mph = clampf(ceilf(sqrt(vehicle.config.engine_power_kw/130.0)*4.5)*20.0,
-		140.0,360.0)
 	boost_label.text = "BOOST" if boost_visible else "LOAD"
 	_last_speed_mps = vehicle.longitudinal_speed
 	_longitudinal_g = 0.0
@@ -229,31 +270,36 @@ func _process(dt: float) -> void:
 func _update_readouts(dt: float) -> void:
 	if not is_instance_valid(vehicle) or vehicle.config == null:
 		return
-	_animation_clock += maxf(0.0,dt)
 	var speed_mph := Imperial.speed_mph(vehicle.linear_velocity.length())
 	var max_rpm := maxf(1.0,vehicle.config.redline_rpm)
-	var target_speed := clampf(speed_mph/_speed_max_mph,0.0,1.0)
 	var target_rpm := clampf(vehicle.transmission.running_rpm()/max_rpm,0.0,1.0)
 	var smoothing := 1.0 - exp(-14.0*maxf(0.0,dt))
 	if dt <= 0.0:
 		smoothing = 1.0
-	_speed_fraction = lerpf(_speed_fraction,target_speed,smoothing)
 	_rpm_fraction = lerpf(_rpm_fraction,target_rpm,smoothing)
-	_throttle_fraction = lerpf(_throttle_fraction,clampf(vehicle.throttle,0,1),smoothing)
-	_brake_fraction = lerpf(_brake_fraction,clampf(vehicle.brake,0,1),smoothing)
-	_tire_fraction = lerpf(_tire_fraction,clampf(vehicle.wheel_spin,0,1),smoothing)
 	if dt > 0.001 and dt < 0.25:
 		var sampled_g := (vehicle.longitudinal_speed-_last_speed_mps)/dt/9.80665
 		_longitudinal_g = lerpf(_longitudinal_g,clampf(sampled_g,-3.0,3.0),
 			1.0-exp(-5.0*dt))
 	_last_speed_mps = vehicle.longitudinal_speed
-	speed_label.text = "%03d" % maxi(0,roundi(speed_mph))
+	speed_label.text = str(maxi(0,roundi(speed_mph)))
+	var digits:=speed_label.text.length()
+	if digits!=_speed_digits:
+		_speed_digits=digits
+		var font_size:=64 if digits<=3 else maxi(24,roundi(192.0/digits))
+		speed_label.add_theme_font_size_override("font_size",font_size)
+		var digit_width:=minf(120.0,39.0*digits+3.0)
+		speed_label.custom_minimum_size.x=digit_width
+		speed_label.size.x=digit_width
+		speed_unit_label.position.x=speed_label.position.x+digit_width+4.0
+		speed_unit_label.custom_minimum_size.x=50.0
+		speed_unit_label.size.x=50.0
 	speed_unit_label.text = "MPH"
-	rpm_label.text = "%04d" % roundi(vehicle.transmission.running_rpm())
+	rpm_label.text = "%d RPM" % roundi(vehicle.transmission.running_rpm())
 	gear_label.text = "R" if vehicle.reversing else str(vehicle.transmission.gear)
 	mode_label.text = "AUTO" if vehicle.transmission.automatic else "MAN"
 	rpm_bar.value = target_rpm * 100.0
-	nitrous_label.visible=vehicle.config.nitrous_capacity_seconds>0.0
+	var has_nitrous:=vehicle.config.nitrous_capacity_seconds>0.0
 	nitrous_fraction=clampf(vehicle.nitrous_fuel_seconds/maxf(.001,vehicle.config.nitrous_capacity_seconds),0.0,1.0)
 	var grip_color := LIGHT
 	if vehicle.wheel_spin >= 0.18 or absf(rad_to_deg(vehicle.slip_angle)) >= 12.0:
@@ -299,38 +345,61 @@ func _update_readouts(dt: float) -> void:
 		"%d HP  /  %d LB-FT" % [
 			roundi(vehicle.config.engine_power_kw*1.34102),
 			roundi(vehicle.config.engine_torque_nm*0.73756)]
+	var flashes:PackedStringArray=[]
+	if boost_visible and vehicle.boost_psi>maxf(1.0,vehicle.config.boost_max_psi*.1):flashes.append("BOOST %.1f PSI"%vehicle.boost_psi)
+	if has_nitrous and (vehicle.nitrous_requested or vehicle.nitrous_active):flashes.append("N2O %d%%"%roundi(nitrous_fraction*100.0))
+	boost_flash.text="   /   ".join(flashes)
+	boost_flash.visible=not flashes.is_empty()
+	timing_flash.text=race_value.text
+	timing_flash.visible=race_state in ["running","countdown","results","aborted"]
+	if diagnostics_panel.visible:
+		diagnostics_text.text="TELEMETRY   /   F8 CLOSE\n%s  •  %s\n%s  /  %s\nTHR %s   BRK %s\n%s\n%s\n%s\n%s"%[model_label.text,mode_label.text,boost_label.text,boost_value.text,throttle_value.text,brake_value.text,surface_value.text,tire_value.text,diagnostic_resources,race_value.text]
 	_refresh_meters_if_changed()
 
 
 func _draw() -> void:
-	if _frame_style==null:return
-	draw_style_box(_frame_style,Rect2(Vector2.ZERO,size))
-	draw_rect(Rect2(Vector2(0,0),Vector2(3,26)),GOLD)
-	draw_line(Vector2(12,129),Vector2(426,129),Style.EDGE,1.0,true)
-	# Segmented tachometer with a progressive redline band, native vector
-	# drawing at every display scale. No per-frame StyleBox allocation.
-	for i in 18:
-		var lit:=_rpm_fraction>float(i)/18.0
-		var tint:=ALERT if i>=16 else GOLD
-		draw_rect(Rect2(Vector2(12+i*14.7,29),Vector2(11.7,8)),tint if lit else Style.TRACK)
-	_vertical_meter(LOAD_METER_AT,boost_fraction,CYAN if boost_visible else MINT)
-	_vertical_meter(THROTTLE_METER_AT,_throttle_fraction,MINT)
-	_vertical_meter(BRAKE_METER_AT,_brake_fraction,GOLD)
-	if nitrous_label.visible:
-		draw_rect(Rect2(164,111,53,5),Style.TRACK)
-		draw_rect(Rect2(164,111,53*nitrous_fraction,5),CYAN)
+	if _backing==null:return
+	draw_texture_rect(_backing,Rect2(Vector2.ZERO,size).grow(22.0),false)
+	# Narrow separators and a slanted twelve-segment rev strip, no large dial.
+	draw_line(Vector2(187,29),Vector2(187,65),Color(0.8,0.82,0.82,.70),1.4,true)
+	var active:=ceili(_rpm_fraction*12.0)
+	for i in 12:
+		var x:=RPM_STRIP.position.x+i*18.55+3.0
+		var y:=RPM_STRIP.position.y
+		var tint:=ALERT if i>=11 else GOLD
+		var color:=tint if i<active else TRACK
+		if i==0:draw_circle(Vector2(x+2.5,y+5.5),5.5,color,true,-1.0,true)
+		if i==11:draw_circle(Vector2(x+19.0,y+5.5),5.5,color,true,-1.0,true)
+		draw_colored_polygon(PackedVector2Array([Vector2(x+4.9,y),Vector2(x+23.0,y),Vector2(x+18.1,y+11),Vector2(x,y+11)]),color)
 	if resources_available:
-		draw_line(Vector2(12,156),Vector2(426,156),Style.EDGE,1.0,true)
-		_resource_meter(Vector2(12,183),engine_fraction)
-		_resource_meter(Vector2(225,183),fuel_fraction)
+		draw_line(Vector2(261,26),Vector2(261,94),Color(0.72,0.75,0.76,.54),1.2,true)
+		_ring(FUEL_CENTER,fuel_fraction)
+		_ring(CONDITION_CENTER,engine_fraction)
+		if electric:_battery_icon(FUEL_CENTER+Vector2(0,-13))
+		else:_pump_icon(FUEL_CENTER+Vector2(0,-13))
+		_car_icon(CONDITION_CENTER+Vector2(0,-13))
 
+func _ring(center:Vector2,fraction:float)->void:
+	draw_arc(center,RING_RADIUS,-PI*.5,PI*1.5,64,TRACK,4.5,true)
+	var displayed:=roundi(fraction*100.0)/100.0
+	if displayed>0.0:
+		draw_arc(center,RING_RADIUS,-PI*.5,-PI*.5+TAU*displayed,maxi(2,ceili(64*displayed)),_condition_color(displayed),4.5,true)
 
+func _pump_icon(c:Vector2)->void:
+	draw_rect(Rect2(c+Vector2(-10,-10),Vector2(13,17)),LIGHT,false,1.8)
+	draw_rect(Rect2(c+Vector2(-8,-8),Vector2(9,6)),LIGHT,true)
+	draw_line(c+Vector2(-12,8),c+Vector2(5,8),LIGHT,2.0,true)
+	draw_polyline(PackedVector2Array([c+Vector2(3,-1),c+Vector2(7,-1),c+Vector2(7,5),c+Vector2(11,5),c+Vector2(11,-5),c+Vector2(7,-9)]),LIGHT,2.0,true)
 
-func _vertical_meter(at: Vector2, fraction: float, color: Color) -> void:
-	draw_rect(Rect2(at,METER_SIZE),Style.TRACK,true)
-	var fill_height := METER_SIZE.y * clampf(fraction,0.0,1.0)
-	if fill_height > 0.01:
-		draw_rect(Rect2(Vector2(at.x,at.y+METER_SIZE.y-fill_height),
-			Vector2(METER_SIZE.x,fill_height)),color,true)
-	draw_rect(Rect2(at,METER_SIZE),Style.EDGE,false,1.0)
+func _battery_icon(c:Vector2)->void:
+	draw_rect(Rect2(c+Vector2(-11,-7),Vector2(21,14)),LIGHT,false,2.0)
+	draw_rect(Rect2(c+Vector2(10,-3),Vector2(3,6)),LIGHT)
+	draw_colored_polygon(PackedVector2Array([c+Vector2(1,-5),c+Vector2(-5,1),c+Vector2(0,1),c+Vector2(-2,5),c+Vector2(6,-1),c+Vector2(1,-1)]),LIGHT)
 
+func _car_icon(c:Vector2)->void:
+	draw_polyline(PackedVector2Array([c+Vector2(-12,0),c+Vector2(-8,-7),c+Vector2(-5,-9),c+Vector2(5,-9),c+Vector2(8,-7),c+Vector2(12,0)]),LIGHT,2.0,true)
+	draw_colored_polygon(PackedVector2Array([c+Vector2(-13,-1),c+Vector2(13,-1),c+Vector2(13,7),c+Vector2(-13,7)]),LIGHT)
+	for side in [-1.0,1.0]:
+		draw_rect(Rect2(c+Vector2(side*9-2,4),Vector2(4,6)),LIGHT)
+		draw_rect(Rect2(c+Vector2(side*8-2,1),Vector2(4,2)),Color("#151a20"))
+	draw_line(c+Vector2(-4,4),c+Vector2(4,4),Color("#151a20"),1.5,true)
