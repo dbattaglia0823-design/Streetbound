@@ -54,6 +54,7 @@ static func build(e) -> void:
 		button.size_flags_horizontal=Control.SIZE_EXPAND_FILL;e.mode_buttons[item[1]]=button
 	e.mode_buttons["anchor"]=e._btn("Road points",tools,e._choose_tool.bind("anchor"))
 	e._btn("Draw Parking Lot",tools,e._parking_tool)
+	var events_button:Button=e._btn("Events",tools,e.open_event_browser);events_button.name="OpenEventsHub";events_button.custom_minimum_size.x=70
 	e.settings_panel=e._panel(Vector2.ZERO,Vector2.ZERO);e.settings_panel.name="ToolSettings"
 	var left_tabs:=TabContainer.new();left_tabs.name="ToolAndWorldTabs";e.settings_tabs=left_tabs
 	e.settings_panel.add_child(left_tabs)
@@ -503,6 +504,7 @@ static func build(e) -> void:
 	e.authoring_notice.add_theme_color_override("font_color",e.ACCENT)
 	e.minimap=Control.new();e.minimap.set_script(MiniMap);e.minimap.editor=e
 	e.minimap.custom_minimum_size=Vector2(190,130);e.root_ui.add_child(e.minimap)
+	e.event_guide.build(e)
 	e.get_viewport().size_changed.connect(e._layout_workspace)
 	resize(e)
 
@@ -517,6 +519,14 @@ static func resize(e) -> void:
 	var canvas_width: float=maxf(1.0,size.x-left-right-40.0)
 	e.settings_panel.position=Vector2(10,139);e.settings_panel.size=Vector2(left,size.y-200)
 	e.inspector_panel.position=Vector2(size.x-right-10,139);e.inspector_panel.size=Vector2(right,size.y-200)
-	e.canvas_bar.position=Vector2(left+20,139);e.canvas_bar.size=Vector2(canvas_width,58)
-	e.canvas_rect=Rect2(Vector2(left+20,205),Vector2(canvas_width,size.y-266))
+	var bar_height:float=maxf(58.0,e.canvas_bar.get_combined_minimum_size().y)
+	e.canvas_bar.position=Vector2(left+20,139);e.canvas_bar.size=Vector2(canvas_width,bar_height)
+	var canvas_top:=139.0+bar_height+8.0
+	e.canvas_rect=Rect2(Vector2(left+20,canvas_top),Vector2(canvas_width,maxf(1.0,size.y-canvas_top-61.0)))
+	if is_instance_valid(e.event_guide.panel) and e.event_guide.panel.visible:
+		var guide_height:=128.0 if size.x>=1150 else 140.0
+		e.event_guide.panel.position=e.canvas_rect.position
+		e.event_guide.panel.size=Vector2(canvas_width,guide_height)
+		e.canvas_rect.position.y+=guide_height+5
+		e.canvas_rect.size.y=maxf(1.0,e.canvas_rect.size.y-guide_height-5)
 	e.minimap.position=e.canvas_rect.end-Vector2(200,140);e.minimap.size=Vector2(190,130)

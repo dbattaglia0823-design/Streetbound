@@ -1762,7 +1762,7 @@ func _draw() -> void:
 		for item in pending_shape:
 			path.append(item*PPM)
 			draw_circle(item*PPM,7,Color("#ffb653"))
-		if path.size() >= 2:
+		if path.size() >= 2 and pending_tool!="event_contract":
 			if pending_tool=="draw_road" and pending_road_class=="railway":
 				Roads.paint_railway(self,path,pending_road_width*road_width_scale*PPM,0.0,true,zoom_level<.10)
 				Roads.paint_railway(self,path,pending_road_width*road_width_scale*PPM,0.0,false)
@@ -1774,12 +1774,12 @@ func _draw() -> void:
 				Roads.draw_loose_shoulder(self,path,pending_road_width*road_width_scale*PPM,pending_road_surface)
 				Roads.draw_loose_top(self,path,pending_road_width*road_width_scale*PPM,pending_road_surface)
 			draw_polyline(path,Color("#c4d8e5") if pending_tool=="draw_guardrail" else Color("#ffb653"),4,true)
-		if pending_tool=="draw_race":
+		if pending_tool in ["draw_race","event_contract"]:
 			for i in path.size():
 				draw_set_transform(path[i],0,Vector2.ONE/maxf(.003,zoom_level))
 				draw_circle(Vector2.ZERO,7,Color("#163537"))
 				draw_arc(Vector2.ZERO,8,0,TAU,24,Color("#4ee8dc"),2,true)
-				if zoom_level>=RACE_DETAIL_ZOOM:draw_string(ThemeDB.fallback_font,Vector2(10,4),"START" if i==0 else str(i),HORIZONTAL_ALIGNMENT_LEFT,-1,RACE_LABEL_FONT,Color("#defdf5"))
+				if zoom_level>=RACE_DETAIL_ZOOM:draw_string(ThemeDB.fallback_font,Vector2(10,4),("CONTACT" if i==0 else "TARGET %d"%i) if pending_tool=="event_contract" else ("START" if i==0 else str(i)),HORIZONTAL_ALIGNMENT_LEFT,-1,RACE_LABEL_FONT,Color("#defdf5"))
 				draw_set_transform(Vector2.ZERO)
 		if pending_tool == "draw_terrain" and path.size() >= 3:
 			draw_line(path[path.size()-1],path[0],Color("#ffb653"),2,true)

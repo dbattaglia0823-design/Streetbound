@@ -197,7 +197,9 @@ func minimum_points(e) -> int:return 3 if e._option_value(mode)=="circuit" else 
 func begin_route(e,id: String="") -> void:
 	if e._editing_locked() or not e.source_ready:return
 	placing_finish=false
+	if is_instance_valid(e.event_tabs):e.event_tabs.current_tab=0
 	e._choose_tool("draw_race");editing_id=id
+	e.open_event_browser()
 	# New routes start unlocked; redrawing a saved race retains its gate.
 	var prior: Dictionary=e.authoring.race_at_id(id) if not id.is_empty() else {}
 	required_level.set_value_no_signal(float(prior.get("required_player_level",1)))
@@ -220,7 +222,7 @@ func select_finish_gate(e) -> void:
 
 func update_gate_controls(e) -> void:
 	var drawing: bool=e.tool_name=="draw_race"
-	gate_controls.visible=drawing
+	gate_controls.visible=drawing and not e.event_guide.active(e)
 	if not drawing:return
 	var count: int=e.draft_points.size()
 	var circuit: bool=e._option_value(mode)=="circuit"
@@ -240,10 +242,11 @@ func begin_checkpoint(e) -> void:
 	if e.authoring.race_at_id(identity).is_empty():
 		e._notice("Select a saved street race before adding checkpoints.")
 		return
+	if is_instance_valid(e.event_tabs):e.event_tabs.current_tab=0
 	e._choose_tool("race_checkpoint")
 	e.source_id=identity
 	e.source_anchor=after_gate
-	e._refresh_authoring()
+	e._refresh_authoring();e.open_event_browser()
 	e._notice("Click a road to insert the next checkpoint after the selected gate. Press Esc when finished.")
 
 func shift_checkpoint(e,direction: int) -> void:
@@ -270,9 +273,10 @@ func begin_grid(e) -> void:
 		e._notice("Select a saved race before editing its starting grid.")
 		return
 	grid_race_id=id
+	if is_instance_valid(e.event_tabs):e.event_tabs.current_tab=0
 	e._choose_tool("race_grid")
 	e.source_id=id;e.source_anchor=-1
-	e._refresh_authoring()
+	e._refresh_authoring();e.open_event_browser()
 	e._notice("Click to place %s. Drag its existing marker to adjust; Esc returns to Select/Edit."%("PLAYER" if selected_slot()==-1 else "AI %d"%(selected_slot()+1)))
 func place_grid_slot(e,at_m: Vector2) -> bool:
 	var id: String=grid_race_id if e.tool_name=="race_grid" else e.source_id
@@ -399,10 +403,12 @@ func update(e) -> void:
 	panel.visible=e.tool_name in ["draw_race","race_grid","race_checkpoint"] or not selected.is_empty()
 	update_gate_controls(e)
 	edit_button.disabled=selected.is_empty() or e._editing_locked()
-	edit_button.visible=not selected.is_empty() and e.tool_name!="draw_race"
-	direct_shape_button.visible=edit_button.visible
+	var in_events:bool=is_instance_valid(e.event_race_settings) and e.race_settings.get_parent()==e.event_race_settings
+	race_list.visible=not in_events
+	edit_button.visible=not selected.is_empty() and e.tool_name!="draw_race" and not in_events
+	direct_shape_button.visible=not selected.is_empty() and e.tool_name!="draw_race"
 	direct_shape_button.disabled=edit_button.disabled
-	objective_index.visible=edit_button.visible
+	objective_index.visible=direct_shape_button.visible
 	grid_edit_fields.visible=not selected.is_empty() and e.tool_name!="draw_race"
 	route_edit_fields.visible=not selected.is_empty() and e.tool_name!="draw_race"
 	updating=true

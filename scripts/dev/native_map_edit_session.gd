@@ -2206,9 +2206,11 @@ func _append_event_marker(draft: Dictionary,kind: String,point: Vector2,label: S
 	draft.markers.append({"id":id,"name":label,"type":kind,"x":point.x,"y":point.y,"rotation":0.0,"properties":{}})
 	return id
 
-func create_event_contract(kind: String,contact_pos: Vector2,dropoff_pos: Vector2,robbery_pos: Vector2=Vector2.INF,contact_id: String="") -> Dictionary:
+func create_event_contract(kind: String,contact_pos: Vector2,dropoff_pos: Vector2,robbery_pos: Vector2=Vector2.INF,contact_id: String="",extra_targets:Array[Vector2]=[]) -> Dictionary:
 	if not ContractRules.valid_kind(kind) or not _in_bounds(contact_pos) or not _in_bounds(dropoff_pos) or (kind=="robbery" and not _in_bounds(robbery_pos)):
 		last_error="Place each contract objective inside the map.";return {}
+	if (kind!="robbery" and not extra_targets.is_empty()) or extra_targets.size()>=ContractRules.MAX_ROBBERY_TARGETS or extra_targets.any(func(point:Vector2)->bool:return not _in_bounds(point)):
+		last_error="Invalid additional robbery locations.";return {}
 	var draft:=doc.duplicate(true)
 	if contact_id.is_empty():contact_id=_append_event_marker(draft,"contract_contact",contact_pos,"Contract Contact")
 	var contact: Dictionary={}
@@ -2227,7 +2229,12 @@ func create_event_contract(kind: String,contact_pos: Vector2,dropoff_pos: Vector
 	var offer:=ContractRules.configured_reward(kind,{})
 	offer.merge({"id":"job_%d"%number,"title":kind.capitalize()+" Contract","kind":kind,"difficulty":"rookie","repeatable":true,"time_limit_seconds":int(ContractRules.TIME_LIMIT_SECONDS[kind]),"wanted_level":int(ContractRules.WANTED[kind]),"arrival_radius_m":12},true)
 	offer.destination_marker_id=_append_event_marker(draft,"contract_dropoff",dropoff_pos,"Contract Drop-off")
-	if kind=="robbery":offer.robbery_marker_id=_append_event_marker(draft,"robbery_target",robbery_pos,"Robbery Location")
+	if kind=="robbery":
+		offer.robbery_marker_id=_append_event_marker(draft,"robbery_target",robbery_pos,"Robbery Location")
+		if not extra_targets.is_empty():
+			var ids:Array[String]=[str(offer.robbery_marker_id)]
+			for target in extra_targets:ids.append(_append_event_marker(draft,"robbery_target",target,"Robbery Location"))
+			offer.robbery_marker_ids=ids
 	offers.append(offer)
 	info.offers=offers
 	contact.properties=info
