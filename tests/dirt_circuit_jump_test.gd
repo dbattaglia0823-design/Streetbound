@@ -4,6 +4,7 @@ extends SceneTree
 ## Optional -- alfa-romeo-giulia full drives every ordered gate of one lap.
 const Race=preload("res://scripts/network/online_friend_race.gd")
 const Navigation=preload("res://scripts/world/race_navigation.gd")
+const Grid=preload("res://scripts/world/race_start_grid.gd")
 const RoadJump=preload("res://scripts/world/road_jump.gd")
 var failures:Array[String]=[]
 var landed:Array[bool]=[]
@@ -25,8 +26,15 @@ func run()->void:
 		if r.definition.id=="race-2":race=r
 	if not check("actual_testing_dirt_circuit",is_instance_valid(race) and race.definition.name=="Dirt Circuit"):finish();return
 	main.ground.get_node("AmbientTraffic").enabled=false
-	main.vehicle.set_physics_process(false)
-	main.vehicle.global_position=Vector2(220,980)*20
+	main.vehicle_ownership.persist_enabled=false
+	main.vehicle_damage_service.persist_enabled=false
+	main.vehicle_ownership.player_xp=10000000
+	main.vehicle_ownership.car_xp[main.vehicle_ownership.active_id]=10000000
+	Grid.teleport(main.vehicle,Grid.player_slot(race.definition))
+	main.vehicle.reconcile_road_contact(-1,0.0)
+	main.vehicle.external_input=true
+	main.vehicle.command=Vector4(0,1,0,1)
+	main.ground.stream_at(main.vehicle.global_position)
 	race.definition=race.definition.duplicate(true)
 	race.definition.enemy_starts=[race.definition.enemy_starts[0]]
 	var args:=OS.get_cmdline_user_args()
@@ -40,7 +48,8 @@ func run()->void:
 	check("host_authored_human_circuit_uses_same_shortened_route",not mp.is_empty() and absf(float(mp.get("length",0))-2868.0)<5.0,preview.length_m)
 	check("no_arbitrary_offroad_or_crosswise_ramp_shortcut",not RoadJump.race_jump_bridge(main.ground,Vector2(450,580),Vector2(500,581)) and not RoadJump.race_jump_bridge(main.ground,Vector2(536,930),Vector2(536,978)))
 	if not check("actual_authored_jump_route_prepared",race._prepare_guidance() and race._course_has_jump_bridge and absf(race.navigation.length_m-2868.0)<5.0,race.navigation.length_m):finish();return
-	if not check("stock_rival_spawns_from_real_grid",race._spawn_rivals() and race.rivals.size()==1):finish();return
+	# Only the real countdown may release a staged racer.
+	if not check("stock_rival_spawns_from_real_grid",race.start_race() and race.rivals.size()==1,race._lock_reason()):finish();return
 	var car:VehicleController2D=race.rivals[0]
 	var driver:Node=race.rival_drivers[0]
 	# World collision streaming follows the actual physical rival for this
@@ -49,7 +58,16 @@ func run()->void:
 	main.ground.vehicle=car
 	main.ground.stream_at(car.global_position)
 	car.jump_finished.connect(func(success:bool):landed.append(success))
-	driver.launch()
+	var grid_position:=car.global_position
+	race.set_physics_process(true)
+	var held:=true
+	var countdown_frames:=0
+	for frame in 800:
+		if race.state!="countdown":break
+		held=held and car.race_grid_owned_by(race) and car.global_position.distance_to(grid_position)<.01
+		countdown_frames+=1
+		await physics_frame
+	if not check("real_countdown_holds_and_releases_grid",held and countdown_frames>=350 and race.state=="running" and not car.race_grid_locked(),[countdown_frames,race.state]):finish();return
 	var high:=0.0
 	var airborne_frames:=0
 	var next:=1
@@ -59,8 +77,6 @@ func run()->void:
 	var gates:Array[int]=[]
 	for frame in (28000 if "full" in args else 5000):
 		await physics_frame
-		race.elapsed=float(frame)/120.0
-		race._update_rivals()
 		var progress:Dictionary=race.rival_progress[0]
 		if car.is_airborne():airborne_frames+=1;high=maxf(high,car.jump_height_m)
 		if car.reversing:reversed+=1

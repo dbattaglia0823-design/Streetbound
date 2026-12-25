@@ -92,6 +92,19 @@ func run()->void:
 	Grid.teleport(car,Grid.player_slot(race.definition));car.reconcile_road_contact(-1,0.0)
 	world.stream_at(car.global_position);await frames(12)
 	car.external_input=true;car.command=Vector4(0,1,0,1)
+	# Author the intended test grid before staging. Production now captures
+	# each exact slot for the entire countdown; repositioning a held car
+	# after start would be correctly undone by the next physics tick.
+	var args:=OS.get_cmdline_user_args()
+	var crowded:bool="--crowded" in args
+	var blocked:bool="--blocked" in args
+	var blockers:Array[VehicleController2D]=[]
+	if not crowded:
+		if not check("actual_route_for_AFK_grid",race._prepare_guidance()):finish();return
+		var station:float=race.navigation.station_at(car.global_position/PPM)
+		var direction:Vector2=(race.navigation.point_at(station+2)-race.navigation.point_at(station-2)).normalized()
+		race.definition=race.definition.duplicate(true)
+		race.definition.enemy_starts=[Grid.pose(car.global_position/PPM-direction*25.0,direction)]
 	if not check("actual_race_staged",race.can_stage() and race.start_race(),race._lock_reason()):finish();return
 	projection_parity(race.navigation)
 	var mixed_guide:RefCounted
@@ -102,23 +115,11 @@ func run()->void:
 				mixed_guide=east.navigation
 				projection_parity(east.navigation)
 			break
-	# A two-car actual track lane test, with the rival staged 25m behind
-	# the stationary player. A packed-grid stress is run separately.
-	var args:=OS.get_cmdline_user_args()
-	var crowded:bool="--crowded" in args
-	var blocked:bool="--blocked" in args
-	var blockers:Array[VehicleController2D]=[]
 	if not crowded:
-		for i in range(race.rivals.size()-1,0,-1):
-			race.rival_drivers[i].stop();race.rival_drivers[i].queue_free()
-			race.rivals[i].remove_from_group("race_participant");race.rivals[i].queue_free()
-			race.rival_drivers.remove_at(i);race.rivals.remove_at(i);race.rival_progress.remove_at(i)
 		var rival:VehicleController2D=race.rivals[0]
-		var station:float=race.navigation.station_at(car.global_position/PPM)
-		var direction:Vector2=(race.navigation.point_at(station+2)-race.navigation.point_at(station-2)).normalized()
-		var start:Vector2=car.global_position/PPM-direction*25.0
-		rival.global_position=start*PPM;rival.rotation=direction.angle()+PI*.5
-		rival.reset_physics_interpolation();race.rival_progress[0].previous=start
+		var direction:=Vector2.UP.rotated(rival.rotation)
+		var gap:=rival.global_position.distance_to(car.global_position)/PPM
+		if not check("actual_AFK_grid_held_25m_behind",race.rivals.size()==1 and rival.race_grid_owned_by(race) and absf(gap-25.0)<.1,gap):finish();return
 		if blocked:
 			for side in [-9.6,-6.4,-3.2,3.2,6.4,9.6]:
 				var position:Vector2=car.global_position+direction.orthogonal()*float(side)*PPM
@@ -136,10 +137,15 @@ func run()->void:
 	for rival in race.rivals:
 		var id:int=rival.get_instance_id();impacts[id]=0;peak[id]=0;passed[id]=0;outside[id]=0
 		rival.crash_contact.connect(func(_speed:float,_point:Vector2,_normal:Vector2,_prior:Vector2):impacts[id]+=1)
+	var grid_positions:Array[Vector2]=[]
+	for rival in race.rivals:grid_positions.append(rival.global_position)
+	var held:=true
 	for i in 800:
 		if race.state=="running":break
+		for j in race.rivals.size():
+			held=held and race.rivals[j].race_grid_owned_by(race) and race.rivals[j].global_position.distance_to(grid_positions[j])<.01
 		await physics_frame
-	if not check("real_countdown",race.state=="running",race.state):finish();return
+	if not check("real_countdown",held and race.state=="running" and race.rivals.all(func(r):return not r.race_grid_locked()),race.state):finish();return
 	var start:=car.global_position
 	var tactical:RefCounted=race.rival_drivers[0].traffic_planner
 	if tactical.has_method("_same_physical_grade"):
