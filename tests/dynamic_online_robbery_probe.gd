@@ -209,6 +209,14 @@ func _run()->void:
 		var visible:Dictionary=rotation.snapshot()
 		check("guest_cannot_claim",not rotation.claim(str(visible.id),"robbery",str(visible.target_id)))
 		if not check("guest_receives_correct_lobby",await poll(func():return director.state=="lobby" and director.tier==offer_key)):finish();return
+		# Lobby and position use independent network channels. A reliable
+		# lobby can arrive before authoritative host parked-pose replication.
+		# Exercise the real rejected early click while local pose is stale.
+		park(local,contact,Vector2(80,0))
+		if not check("stale_guest_pose_cannot_consent",not director._near(local,contact,director.READY_RADIUS_M)):finish();return
+		director._join_action()
+		if not check("early_stale_join_rejected",director.consent_id!=director.job_id and not director.participants.has(int(session.own_id())),director.message):finish();return
+		if not check("authoritative_parked_pose_arrives_before_join",await poll(func():return director.state=="lobby" and director._near(local,contact,director.READY_RADIUS_M)),director.message):finish();return
 		director._join_action()
 		if not check("guest_observes_validated_join",await poll(func():return director.participants.has(int(session.own_id())))):finish();return
 		if not check("guest_receives_selected_target_and_minigame",await poll(func():return director.state=="minigame" and director.collector_id==int(session.own_id()) and is_instance_valid(director.robbery_popup))):finish();return

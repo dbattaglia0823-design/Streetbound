@@ -60,6 +60,7 @@ def main():
     with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as sock:
         sock.bind(("127.0.0.1", 0))
         port = str(sock.getsockname()[1])
+    failed = False
     processes = {}
     logs = {}
     try:
@@ -93,6 +94,9 @@ def main():
         deadline = time.monotonic() + 160
         for process in processes.values():
             process.wait(timeout=max(1, deadline - time.monotonic()))
+    except (RuntimeError, subprocess.TimeoutExpired) as error:
+        print(f"Probe setup/wait failed: {error}")
+        failed = True
     finally:
         for process in processes.values():
             if process.poll() is None:
@@ -102,11 +106,14 @@ def main():
             log.close()
         for suffix in ("",".late",".replayed",".reconnected",".spoofed",".approved",".actions",".guest-settled",".spectator-pickup",".spectator-spoofed",".spectator-settled",".late-watchdog"):
             Path(invitation+suffix).unlink(missing_ok=True)
-    passed = True
+    passed = not failed
     for role, process in processes.items():
         output = (folder / f"{role}.log").read_text()
         success = process.returncode == 0 and f"DYNAMIC ONLINE {mode.upper()}: PASS" in output and "SCRIPT ERROR:" not in output
         print(f"{role}: {'PASS' if success else 'FAIL'}")
+        if not success:
+            print(f"--- {role} exit {process.returncode} (last 80 lines) ---")
+            print("\n".join(output.splitlines()[-80:]))
         passed = passed and success
     print("Logs:", folder)
     return 0 if passed else 1
