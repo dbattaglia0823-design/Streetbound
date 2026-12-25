@@ -47,6 +47,16 @@ func run() -> void:
 		Mirror.animated_terrain_in_area(water,Rect2(0,0,3,3)) and
 		not Mirror.animated_terrain_in_area(water,Rect2(9,9,3,3)) and
 		not Mirror.animated_terrain_in_area({"kind":"grass","points":water.points},Rect2(0,0,3,3)))
+	# The padded surface includes a lake that is outside the displayed crop.
+	# Translation can bring water into view without a full recenter.
+	var crop:=Ink.new()
+	crop.center=Vector2(580.0195,400.4862);crop.ppm=244.0/460.0;crop.viewport_size=Vector2(244,244)
+	var lake:={"kind":"lake","points":[[164,73],[335,73],[335,180],[164,180]]}
+	var probe:=Mirror.new();probe.animated_water_bounds.append(Mirror.animated_terrain_bounds(lake))
+	check("actual_visible_crop_excludes_hidden_padded_lake",not probe.animated_water_visible(crop.visible_terrain_area()) and probe.animated_water_visible(crop.visible_terrain_area().grow(Mirror.CACHE_PADDING_PX/crop.ppm)))
+	crop.position=Vector2(30,0)
+	check("water_entering_translated_crop_requires_animation",probe.animated_water_visible(crop.visible_terrain_area()))
+	crop.free();probe.free()
 	var scene: Node = load("res://scenes/main.tscn").instantiate()
 	root.add_child(scene)
 	scene.vehicle.set_physics_process(false)
@@ -164,12 +174,13 @@ func run() -> void:
 			scenery_full_sources+=art.prop_list.size()
 	check("miniature_culling_uses_exact_padded_projection_and_full_source",cull_nodes>0 and scenery_full_sources>0 and bounds_exact,[cull_nodes,scenery_full_sources,padded])
 	var before_cull_sources:=scenery_full_sources
+	var prior_reuses:int=live_mirror.scenery_cull_reuses
 	mini.focus_on(mini.player_m+Vector2(2.0,0),mini.pixels_per_m)
 	var moved_exact:=true
 	for chunk in live_mirror.chunks.values():
 		for art in native_scenery_nodes(chunk):
 			moved_exact=moved_exact and art.map_render_cull_region==Rect2((live_mirror._padded_render_area.position-Vector2(art.origin_m))*Mirror.WORLD_PPM,live_mirror._padded_render_area.size*Mirror.WORLD_PPM)
-	check("projection_change_updates_retained_native_cull_bounds",moved_exact and before_cull_sources>0)
+	check("projection_change_updates_retained_native_cull_bounds",moved_exact and before_cull_sources>0 and live_mirror.scenery_cull_reuses>prior_reuses)
 
 	# Full atlas opens on a broad low-cost overview, but zoomed-in images
 	# switch to the same native renderer and update from the same world.

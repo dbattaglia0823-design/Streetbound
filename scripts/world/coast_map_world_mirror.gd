@@ -2,6 +2,7 @@ extends Node2D
 ## The mini-map/zoomed atlas reuses the EXACT playable CoastChunk draw code.
 ## Each chunk is rebuilt from world.data on game launch; no PNG snapshot,
 ## persistent baked atlas or approximate second building/road renderer.
+const Scenery=preload("res://scripts/world/coast_scenery.gd")
 const Chunk = preload("res://scripts/world/coast_chunk.gd")
 const DealerPavement = preload("res://scripts/world/dealership_pavement.gd")
 const DealerBuilding = preload("res://scripts/world/dealership_building.gd")
@@ -19,6 +20,9 @@ var available := false
 var built_count := 0
 var miniature_detail := false
 var contains_animated_water:=false
+var animated_water_bounds:Array[Rect2]=[]
+var scenery_cull_rebuilds:=0
+var scenery_cull_reuses:=0
 var _padded_render_area:=Rect2()
 var grade_revision:=0
 var _viewed_grade:=Vector2i(999,999)
@@ -61,17 +65,24 @@ static func region_cells(center_m: Vector2, ppm: float, size_px: Vector2,
 	return result
 
 
-## Water/foam outside the actual padded canvas cannot change its pixels.
-## Terrain entries are clipped world-metre polygons. A conservative AABB
-## intersection avoids freezing genuinely visible animation, even on a seam.
-static func animated_terrain_in_area(terrain:Dictionary,area:Rect2)->bool:
-	if not str(terrain.get("kind","")) in ["ocean","water","lake","foam","riverbank"]:return false
+## Source terrain bounds stay in metres. Only *visible* water can require
+## animated rendering -- the padded raster exists to permit translation.
+static func animated_terrain_bounds(terrain:Dictionary)->Rect2:
+	if not str(terrain.get("kind","")) in ["ocean","water","lake","foam","riverbank"]:return Rect2()
 	var points:Array=terrain.get("points",[])
-	if points.is_empty():return false
+	if points.is_empty():return Rect2()
 	var bounds:=Rect2(Vector2(float(points[0][0]),float(points[0][1])),Vector2.ZERO)
-	for point in points:
-		bounds=bounds.expand(Vector2(float(point[0]),float(point[1])))
-	return area.intersects(bounds,true)
+	for point in points:bounds=bounds.expand(Vector2(float(point[0]),float(point[1])))
+	return bounds
+
+static func animated_terrain_in_area(terrain:Dictionary,area:Rect2)->bool:
+	var bounds:=animated_terrain_bounds(terrain)
+	return bounds.has_area() and area.intersects(bounds,true)
+
+func animated_water_visible(area:Rect2)->bool:
+	for bounds in animated_water_bounds:
+		if area.intersects(bounds,true):return true
+	return false
 
 ## Return false for wide overviews, which use the inexpensive cartographic
 ## layer from the same data. Detailed views use native game artwork/shaders.
@@ -86,6 +97,7 @@ func configure(center_m: Vector2, ppm: float, dimensions: Vector2,
 		world.chunk_m, extent_m)
 	available = needed.size() > 0 and needed.size() <= MAX_CACHED_CELLS
 	contains_animated_water=false
+	animated_water_bounds.clear()
 	visible = available
 	if not available:
 		_clear()
@@ -98,12 +110,11 @@ func configure(center_m: Vector2, ppm: float, dimensions: Vector2,
 	_padded_render_area=padded_area
 	for index in needed:
 		desired[index] = true
-		if not contains_animated_water:
-			var cell:Dictionary=world.data.chunks.get("%d,%d"%[index.x,index.y],{})
-			for terrain in cell.get("terrain",[]):
-				if animated_terrain_in_area(terrain,padded_area):
-					contains_animated_water=true
-					break
+		var cell:Dictionary=world.data.chunks.get("%d,%d"%[index.x,index.y],{})
+		for terrain in cell.get("terrain",[]):
+			var bounds:=animated_terrain_bounds(terrain)
+			if bounds.has_area() and padded_area.intersects(bounds,true):animated_water_bounds.append(bounds)
+	contains_animated_water=animated_water_visible(Rect2(center_m-dimensions*.5/ppm,dimensions/ppm))
 	requested = desired
 	for index in chunks.keys():
 		if not requested.has(index):
@@ -121,8 +132,23 @@ func configure(center_m: Vector2, ppm: float, dimensions: Vector2,
 func _apply_scenery_cull(node:Node)->void:
 	if not miniature_detail or not _padded_render_area.has_area():return
 	if node.has_method("set_map_render_cull"):
-		var local:=Rect2((_padded_render_area.position-Vector2(node.get("origin_m")))*WORLD_PPM,_padded_render_area.size*WORLD_PPM)
-		node.call("set_map_render_cull",local,true)
+		var origin:Vector2=node.get("origin_m")
+		var local:=Rect2((_padded_render_area.position-origin)*WORLD_PPM,_padded_render_area.size*WORLD_PPM)
+		if bool(node.get("map_render_cull_enabled")) and node.get("map_render_cull_region")==local:return
+		# Recentring changes the rect, not necessarily the actual draw list.
+		# Preserve the exact native predicate and source order, and avoid
+		# clearing/rebuilding CanvasItem commands when membership is identical.
+		var props:Array=node.get("prop_list")
+		var members:=PackedByteArray()
+		members.resize(props.size())
+		for i in props.size():members[i]=1 if Scenery.editor_prop_may_render_in(props[i],local,origin) else 0
+		if bool(node.get("map_render_cull_enabled")) and node.get_meta("map_cull_membership",null)==members:
+			node.set("map_render_cull_region",local)
+			scenery_cull_reuses+=1
+		else:
+			node.set_meta("map_cull_membership",members)
+			node.call("set_map_render_cull",local,true)
+			scenery_cull_rebuilds+=1
 	for child in node.get_children():_apply_scenery_cull(child)
 
 func _clear() -> void:

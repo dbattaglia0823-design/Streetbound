@@ -122,6 +122,11 @@ func _ground_sample()->PackedFloat32Array:
 		float(GroundRoad.get_shader_parameter("rainfall")),
 		1.0 if GroundFinish.grading else 0.0,GroundFinish.world_detail])
 
+## Convert the live translated crop back to its exact map-metre footprint.
+## A one-pixel conservative border covers antialiased water at the edge.
+func visible_terrain_area()->Rect2:
+	return Rect2(center-position/ppm-viewport_size*.5/ppm,viewport_size/ppm).grow(1.0/ppm)
+
 func _process(dt:float)->void:
 	if not mirror_enabled or not is_visible_in_tree():return
 	_sample_time+=dt
@@ -133,7 +138,12 @@ func _process(dt:float)->void:
 	# sampling, and the cursor/traffic/routes remain on the live parent map.
 	var projection_changed:bool=_painted_center!=center or _painted_ppm!=ppm or _painted_dimensions!=viewport_size or _painted_surface_size!=_surface.size
 	var geometry_changed:bool=_painted_chunks!=mirror.built_count or projection_changed or _painted_grade!=mirror.grade_revision
-	if not geometry_changed and _sample_time<.5:return
+	# Offscreen padded water has no effect on the current displayed pixels.
+	# Detect its first entry immediately, including translated cached views.
+	var water_now:bool=mirror.animated_water_visible(visible_terrain_area())
+	var water_entered:bool=water_now and not mirror.contains_animated_water
+	mirror.contains_animated_water=water_now
+	if not geometry_changed and not water_entered and _sample_time<.5:return
 	if get_viewport() is SubViewport and get_viewport().render_target_update_mode==SubViewport.UPDATE_DISABLED:return
 	var current:=_ground_sample()
 	var animated:bool=mirror.contains_animated_water or (current[4]>.005 and current[5]>0.0)
