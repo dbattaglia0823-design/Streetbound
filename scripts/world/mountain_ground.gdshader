@@ -355,8 +355,12 @@ void fragment() {
                     ground=mix(ground,vec3(lightness)*vec3(.78,.97,.83),.24);
                     ground*=1.0-.26*smoothstep(.38,.78,lightness);
                 }
-                ground += vec3(.12,.166,.079)*fields.g*(.6+.63*growth);
+                // Forest litter has less exposed green growth beneath the
+                // canopy, but keeps the filtered organic relief and warm leaf flecks.
+                float growth_exposure = kind==3 ? .64 : 1.0;
+                ground += vec3(.12,.166,.079)*fields.g*(.6+.63*growth)*growth_exposure;
                 ground += vec3(.077,.059,.020)*smoothstep(.29,.45,fields.g)*growth;
+                if (kind==3) ground *= vec3(.97,.91,.94);
                 damp *= .48;
             } else if (kind==13 || kind==14 || kind==4 || kind==5) {
                 ground += vec3(fields.b)*(kind==13 ? .083 : .136);
