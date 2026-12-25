@@ -76,12 +76,18 @@ static func build(e) -> void:
 		theme.set_stylebox("normal",kind,skin)
 	e.root_ui.theme=theme
 	var header=e._panel(Vector2.ZERO,Vector2.ZERO);header.name="BuilderHeader"
-	header.set_anchors_and_offsets_preset(Control.PRESET_TOP_WIDE)
-	header.offset_left=10;header.offset_right=-10;header.offset_top=8;header.offset_bottom=66
-	var row:=HBoxContainer.new();row.add_theme_constant_override("separation",8);header.add_child(row)
-	var brand:=VBoxContainer.new();brand.size_flags_horizontal=Control.SIZE_EXPAND_FILL;row.add_child(brand)
+	header.set_anchors_and_offsets_preset(Control.PRESET_TOP_LEFT)
+	header.position=Vector2(10,8)
+	# A content-sized flow row stays compact on desktop and wraps only
+	# when the window is genuinely too narrow for all native hit targets.
+	var row:=HFlowContainer.new();row.name="HeaderControls"
+	row.add_theme_constant_override("h_separation",8);row.add_theme_constant_override("v_separation",5)
+	header.add_child(row)
+	var brand:=VBoxContainer.new();brand.name="MapPickerGroup";brand.size_flags_horizontal=Control.SIZE_SHRINK_BEGIN;row.add_child(brand)
 	var title:=heading(brand,"STREETBOUND  /  WORLD DESIGN");title.add_theme_color_override("font_color",e.ACCENT)
 	e.map_switcher.build(e,brand)
+	e.map_switcher.selector.clip_text=true
+	e.map_switcher.selector.text_overrun_behavior=TextServer.OVERRUN_TRIM_ELLIPSIS
 	e.map_menu=actions_menu(e,row,"Map","MapActionsMenu",[
 		[0,"New map…",func():e.map_switcher.show_create(e)],
 		[1,"Fresh bundled copy…",func():e.map_switcher.show_fresh_copy(e),"Import independently without changing existing drafts or PLAY."],
@@ -94,6 +100,17 @@ static func build(e) -> void:
 	primary_button(e.apply_button,e.ACCENT)
 	var test:Button=e._btn("Test Drive",row,e._test_drive);test.name="TestDriveButton"
 	test.tooltip_text="Test this draft without changing PLAY • F6";primary_button(test,Color("#68ede0"))
+	var edit_actions:=HBoxContainer.new();edit_actions.name="HeaderEditActions";edit_actions.add_theme_constant_override("separation",5);row.add_child(edit_actions)
+	e.canvas_undo=e._btn("Undo",edit_actions,e._undo);e.canvas_undo.name="CanvasUndo";e.canvas_undo.custom_minimum_size.x=48
+	e.canvas_undo.tooltip_text="Undo • Ctrl+Z"
+	e.canvas_redo=e._btn("Redo",edit_actions,e._redo);e.canvas_redo.name="CanvasRedo";e.canvas_redo.custom_minimum_size.x=48
+	e.canvas_redo.tooltip_text="Redo • Ctrl+Y"
+	e.finish_button=e._btn("Finish",edit_actions,e._finish_shape);e.finish_button.name="CanvasFinish";e.finish_button.custom_minimum_size.x=70
+	e.finish_button.tooltip_text="Finish • Enter";e.finish_button.hide()
+	e.cancel_button=e._btn("Cancel",edit_actions,e._cancel_gesture);e.cancel_button.name="CanvasCancel";e.cancel_button.custom_minimum_size.x=53
+	e.cancel_button.tooltip_text="Cancel • Esc";e.cancel_button.hide()
+	for control:Control in [e.map_menu,e.apply_button,test,edit_actions]:
+		control.size_flags_vertical=Control.SIZE_SHRINK_CENTER
 	var toolbar=e._panel(Vector2.ZERO,Vector2.ZERO);toolbar.name="BuilderTools"
 	toolbar.set_anchors_and_offsets_preset(Control.PRESET_TOP_WIDE)
 	toolbar.offset_left=10;toolbar.offset_right=-10;toolbar.offset_top=74;toolbar.offset_bottom=131
@@ -309,32 +326,14 @@ static func build(e) -> void:
 	settings.add_child(HSeparator.new())
 	e.tool_help=heading(settings,"Select a tool or map object.")
 	e.tool_help.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
+	# The view controls now float in their own small top-right panel.
+	# They no longer reserve an empty strip across the entire map.
 	e.canvas_bar=e._panel(Vector2.ZERO,Vector2.ZERO);e.canvas_bar.name="CanvasActions"
-	var bar:=HBoxContainer.new();bar.add_theme_constant_override("separation",5);e.canvas_bar.add_child(bar)
-	# Common history and view controls are always reachable. During a road,
-	# terrain or path draft the same space hosts Finish/Cancel instead.
-	var action_scroll:=ScrollContainer.new()
-	action_scroll.name="CanvasEditActionsScroll"
-	action_scroll.size_flags_horizontal=Control.SIZE_EXPAND_FILL
-	action_scroll.custom_minimum_size=Vector2(0,34)
-	action_scroll.horizontal_scroll_mode=ScrollContainer.SCROLL_MODE_AUTO
-	action_scroll.vertical_scroll_mode=ScrollContainer.SCROLL_MODE_DISABLED
-	action_scroll.follow_focus=true
-	bar.add_child(action_scroll)
-	var actions:=HBoxContainer.new();actions.add_theme_constant_override("separation",5);action_scroll.add_child(actions)
-	e.canvas_undo=e._btn("Undo",actions,e._undo);e.canvas_undo.name="CanvasUndo";e.canvas_undo.custom_minimum_size.x=48
-	e.canvas_undo.tooltip_text="Undo • Ctrl+Z"
-	e.canvas_redo=e._btn("Redo",actions,e._redo);e.canvas_redo.name="CanvasRedo";e.canvas_redo.custom_minimum_size.x=48
-	e.canvas_redo.tooltip_text="Redo • Ctrl+Y"
-	e.finish_button=e._btn("Finish",actions,e._finish_shape);e.finish_button.name="CanvasFinish";e.finish_button.custom_minimum_size.x=70
-	e.finish_button.tooltip_text="Finish • Enter"
-	e.cancel_button=e._btn("Cancel",actions,e._cancel_gesture);e.cancel_button.name="CanvasCancel";e.cancel_button.custom_minimum_size.x=53
-	e.cancel_button.tooltip_text="Cancel • Esc"
-	var zoom_controls:=HBoxContainer.new()
+	var zoom_controls:=HBoxContainer.new();zoom_controls.name="ViewportZoomControls"
 	zoom_controls.add_theme_constant_override("separation",4)
-	bar.add_child(zoom_controls)
+	e.canvas_bar.add_child(zoom_controls)
 	e._btn("−",zoom_controls,e._zoom_button.bind(1.0/1.35)).custom_minimum_size.x=30
-	e.zoom_label=heading(zoom_controls,"35%")
+	e.zoom_label=heading(zoom_controls,"35%");e.zoom_label.custom_minimum_size.x=52;e.zoom_label.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
 	e._btn("+",zoom_controls,e._zoom_button.bind(1.35)).custom_minimum_size.x=30
 	e._btn("Fit",zoom_controls,e._fit_map).custom_minimum_size.x=36
 	e._btn("Spawn",zoom_controls,e._recenter).custom_minimum_size.x=52
@@ -569,6 +568,7 @@ static func build(e) -> void:
 	# Native font and popup sizing differ slightly on 4.4/4.6 after a resize.
 	header.minimum_size_changed.connect(e._layout_workspace,CONNECT_DEFERRED)
 	toolbar.minimum_size_changed.connect(e._layout_workspace,CONNECT_DEFERRED)
+	e.canvas_bar.minimum_size_changed.connect(e._layout_workspace,CONNECT_DEFERRED)
 	e.get_viewport().size_changed.connect(e._layout_workspace)
 	resize(e)
 
@@ -581,21 +581,46 @@ static func resize(e) -> void:
 	if size.x<1150:
 		left=208.0;right=330.0
 	var canvas_width: float=maxf(1.0,size.x-left-right-40.0)
-	var header:Control=e.root_ui.get_node("BuilderHeader")
+	var header:PanelContainer=e.root_ui.get_node("BuilderHeader")
 	var tools:Control=e.root_ui.get_node("BuilderTools")
-	var header_height:float=maxf(58.0,header.get_combined_minimum_size().y)
-	header.offset_bottom=8.0+header_height
-	var tool_top:float=maxf(74.0,8.0+header_height+6.0)
+	var row:HFlowContainer=header.get_node("HeaderControls")
+	# Keep the picker readable but don't let an arbitrarily long map name
+	# or the viewport's spare width determine the panel's footprint.
+	e.map_switcher.selector.custom_minimum_size.x=clampf(size.x*.24,150.0,320.0)
+	var margins:Vector2=header.get_theme_stylebox("panel").get_minimum_size()
+	var gap:float=float(row.get_theme_constant("h_separation"))
+	var line_gap:float=float(row.get_theme_constant("v_separation"))
+	var widths:Array[Vector2]=[]
+	for child in row.get_children():
+		if child is Control and child.visible:widths.append(child.get_combined_minimum_size())
+	var natural_width:float=margins.x+maxf(0.0,(widths.size()-1)*gap)
+	for extent in widths:natural_width+=extent.x
+	var available_width:float=maxf(1.0,size.x-20.0)
+	var header_width:float=minf(natural_width,available_width)
+	var row_width:float=maxf(1.0,header_width-margins.x)
+	var used:=0.0
+	var line_height:=0.0
+	var total_height:=0.0
+	for extent in widths:
+		if used>0.0 and used+gap+extent.x>row_width+.5:
+			total_height+=line_height+line_gap;used=0.0;line_height=0.0
+		used+=extent.x+(gap if used>0.0 else 0.0)
+		line_height=maxf(line_height,extent.y)
+	var header_height:float=maxf(margins.y+total_height+line_height,header.get_combined_minimum_size().y)
+	header.position=Vector2(10,8);header.size=Vector2(header_width,header_height)
+	var zoom_size:Vector2=e.canvas_bar.get_combined_minimum_size()
+	e.canvas_bar.size=zoom_size
+	var same_row:bool=header.size.x+zoom_size.x+10.0<=available_width
+	var zoom_y:float=8.0+maxf(0.0,(header.size.y-zoom_size.y)*.5) if same_row else header.position.y+header.size.y+6.0
+	e.canvas_bar.position=Vector2(maxf(10.0,size.x-10.0-zoom_size.x),zoom_y)
+	var tool_top:float=maxf(header.position.y+header.size.y,e.canvas_bar.position.y+e.canvas_bar.size.y)+6.0
 	var tool_height:float=maxf(57.0,tools.get_combined_minimum_size().y)
 	tools.offset_top=tool_top;tools.offset_bottom=tool_top+tool_height
 	var content_top:float=tool_top+tool_height+8.0
 	var sidebar_height:float=maxf(1.0,size.y-content_top-61.0)
 	e.settings_panel.position=Vector2(10,content_top);e.settings_panel.size=Vector2(left,sidebar_height)
 	e.inspector_panel.position=Vector2(size.x-right-10,content_top);e.inspector_panel.size=Vector2(right,sidebar_height)
-	var bar_height:float=maxf(58.0,e.canvas_bar.get_combined_minimum_size().y)
-	e.canvas_bar.position=Vector2(left+20,content_top);e.canvas_bar.size=Vector2(canvas_width,bar_height)
-	var canvas_top:=content_top+bar_height+8.0
-	e.canvas_rect=Rect2(Vector2(left+20,canvas_top),Vector2(canvas_width,maxf(1.0,size.y-canvas_top-61.0)))
+	e.canvas_rect=Rect2(Vector2(left+20,content_top),Vector2(canvas_width,maxf(1.0,size.y-content_top-61.0)))
 	if is_instance_valid(e.event_guide.panel) and e.event_guide.panel.visible:
 		var guide_height:=128.0 if size.x>=1150 else 140.0
 		e.event_guide.panel.position=e.canvas_rect.position

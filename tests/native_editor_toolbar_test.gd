@@ -107,9 +107,9 @@ func top_geometry(e:Node,label:String)->bool:
 	var tools:Control=e.root_ui.find_child("BuilderTools",true,false)
 	var canvas_bar:Rect2=e.canvas_bar.get_global_rect()
 	var bounds:Rect2=e.root_ui.get_global_rect()
-	var good:bool=header.get_global_rect().end.y<=tools.get_global_rect().position.y+.1 and tools.get_global_rect().end.y<=canvas_bar.position.y+.1 and canvas_bar.end.y<=e.canvas_rect.position.y+.1
+	var good:bool=header.get_global_rect().end.y<=tools.get_global_rect().position.y+.1 and canvas_bar.end.y<=tools.get_global_rect().position.y+.1 and not header.get_global_rect().intersects(canvas_bar) and tools.get_global_rect().end.y<=e.canvas_rect.position.y+.1
 	print(label," header ",header.get_global_rect()," tools ",tools.get_global_rect()," canvas bar ",canvas_bar," canvas ",e.canvas_rect," bound ",bounds)
-	for container:Control in [header,tools]:
+	for container:Control in [header,tools,e.canvas_bar]:
 		for node in container.find_children("*","Button",true,false):
 			if node.is_visible_in_tree() and node.get_viewport()==root:
 				good=good and container.get_global_rect().grow(.5).encloses(node.get_global_rect())
@@ -137,6 +137,8 @@ func verify_candidate(e:Node,pointer:String,career:String,testing:Dictionary)->v
 	await resize_window(Vector2i(1440,900));await focus(e,Vector2(625,219),.2)
 	await frames(8)
 	check("desktop layout leaves map unobstructed",top_geometry(e,"desktop"))
+	var merged:Control=e.root_ui.get_node("BuilderHeader")
+	check("map selector and undo redo share compact panel",merged.is_ancestor_of(e.map_switcher.selector) and merged.is_ancestor_of(e.canvas_undo) and merged.is_ancestor_of(e.canvas_redo) and merged.size.x<900.0 and e.canvas_bar.size.x<300.0,[merged.size,e.canvas_bar.size])
 	var before_doc:String=e.authoring._fingerprint(e.authoring.doc);var before_rev:int=e.authoring.edit_revision
 	var file:String=e.map_switcher.current_file
 	var saved_path:=Library.folder().path_join(file);var sha:=FileAccess.get_sha256(saved_path)
@@ -177,7 +179,7 @@ func verify_candidate(e:Node,pointer:String,career:String,testing:Dictionary)->v
 	check("tool selection alone never commits map changes",e.authoring.edit_revision==before_rev and e.authoring._fingerprint(e.authoring.doc)==before_doc)
 	await key_code(KEY_R);await focus(e,Vector2(625,219),.25)
 	await click_m(Vector2(610,170));check("actual draft point present",e.draft_points.size()==1,e.draft_points)
-	check("draft actions replace history without clipping",e.finish_button.visible and e.cancel_button.visible and not e.canvas_undo.visible and e.canvas_bar.get_global_rect().encloses(e.finish_button.get_global_rect()) and e.canvas_bar.get_global_rect().encloses(e.cancel_button.get_global_rect()))
+	check("draft actions replace history without clipping",e.finish_button.visible and e.cancel_button.visible and not e.canvas_undo.visible and e.root_ui.get_node("BuilderHeader").get_global_rect().encloses(e.finish_button.get_global_rect()) and e.root_ui.get_node("BuilderHeader").get_global_rect().encloses(e.cancel_button.get_global_rect()))
 	await key_code(KEY_ESCAPE);check("actual Esc clears draft with no source commit",e.draft_points.is_empty() and e.authoring._fingerprint(e.authoring.doc)==before_doc)
 	await key_code(KEY_V)
 	await capture("toolbar-after-1440")
@@ -197,12 +199,18 @@ func verify_candidate(e:Node,pointer:String,career:String,testing:Dictionary)->v
 	root.content_scale_size=Vector2i(960,600);await frames(15);e._layout_workspace();await focus(e,Vector2(625,219),.2)
 	print("DIRECT COMPACT ",root.get_visible_rect()," content_scale ",root.content_scale_size)
 	check("true narrower logical layout leaves map unobstructed",top_geometry(e,"compact-logical"));await capture("toolbar-after-logical-960")
+	root.content_scale_size=Vector2i(800,600);await resize_window(Vector2i(800,600));await frames(15);e._layout_workspace();await frames(4)
+	var narrow_header:Control=e.root_ui.get_node("BuilderHeader")
+	check("very narrow header and zoom reflow without overlap",root.get_visible_rect().size.x<=800.5 and top_geometry(e,"narrow-logical") and e.canvas_bar.position.y>=narrow_header.get_rect().end.y,[narrow_header.get_rect(),e.canvas_bar.get_rect()])
+
 	root.content_scale_size=base_scale;await resize_window(Vector2i(1440,900));e._layout_workspace();await frames(8)
 	# Create an actual reversible source change then Save using top button. A fresh copy never publishes PLAY.
 	var oldprops:int=e.authoring.doc.props.size()
 	await key_code(KEY_P);await focus(e,Vector2(625,219),.25);await click_m(Vector2(625,190));await frames(5)
 	if not check("actual scenery placement dirty draft",e.authoring.doc.props.size()==oldprops+1 and e.authoring.dirty,[oldprops,e.authoring.doc.props.size()]):done();return
 	var wanted_prop:String=str(e.authoring.doc.props[-1].id)
+	check("merged header Undo removes actual new prop",await press_named(e,"CanvasUndo") and e.authoring.doc.props.size()==oldprops)
+	check("merged header Redo restores actual new prop",await press_named(e,"CanvasRedo") and e.authoring.doc.props.size()==oldprops+1 and not e.authoring.prop_at_id(wanted_prop).is_empty())
 	if not check("actual Save button available",await press_named(e,"SaveMapButton")):done();return
 	check("actual native Save completed local draft",await wait_for(func():return not e.authoring.dirty and not e._loading().busy()),e.authoring.dirty)
 	var saved_sha:=FileAccess.get_sha256(saved_path);check("actual private source saved",saved_sha!=sha)

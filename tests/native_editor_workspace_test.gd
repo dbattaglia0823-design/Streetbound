@@ -105,8 +105,8 @@ func run() -> void:
 	x_spin.editable=true
 	e._refresh_inspector()
 	check("settings_inspector_and_map_have_separate_space",e.settings_panel.get_rect().end.x<=e.canvas_rect.position.x and e.canvas_rect.end.x<=e.inspector_panel.position.x and e.canvas_bar.get_rect().end.y<=e.canvas_rect.position.y)
-	check("editor_actions_are_accessible_with_horizontal_scroll",
-		e.canvas_bar.find_child("CanvasEditActionsScroll",true,false) is ScrollContainer and
+	check("editor_history_and_draft_actions_share_map_header",
+		e.root_ui.get_node("BuilderHeader").is_ancestor_of(e.map_switcher.selector) and e.root_ui.get_node("BuilderHeader").is_ancestor_of(e.canvas_undo) and e.root_ui.get_node("BuilderHeader").is_ancestor_of(e.finish_button) and
 		e.inspector_panel.size.x>=330.0 and
 		e.canvas_rect.end.x<=e.inspector_panel.position.x)
 	check("all_editor_panels_stay_within_viewport",
