@@ -155,6 +155,10 @@ func test_overlapping_access(main:Node)->void:
 	var reverse:=planner.plan(Vector2(527,577),Vector2(465,577),Vector2.LEFT)
 	for route in [forward,reverse]:
 		check("overlapping_alley_access_keeps_main_lane_continuous",absf(float(route.get("length_m",INF))-62.0)<1.0 and route.get("edges",[]).all(func(id:Variant)->bool:return int(graph.edges[int(id)].road)==0),route.get("length_m"))
+	var full_forward:=planner.plan(Vector2(345,580.5),Vector2(609,581),Vector2.RIGHT)
+	var full_reverse:=planner.plan(Vector2(609,581),Vector2(345,580.5),Vector2.LEFT)
+	for route in [full_forward,full_reverse]:
+		check("actual_reported_main_corridor_does_not_detour",absf(float(route.get("length_m",INF))-264.0)<2.0 and route.get("edges",[]).size()>5 and route.edges.all(func(id:Variant)->bool:return int(graph.edges[int(id)].road)==0),route.get("length_m"))
 	check("routing_normalization_does_not_mutate_archive",original==JSON.stringify(archive.junctions))
 	var south:=planner.plan(Vector2(465,584),Vector2(493,616),Vector2.DOWN)
 	var north:=planner.plan(Vector2(527,577),Vector2(496,530),Vector2.UP)
@@ -164,22 +168,22 @@ func test_overlapping_access(main:Node)->void:
 	var police_plan:=Planner.new();police_plan.setup(police,archive)
 	var police_leg:=police_plan.plan(Vector2(465,584),Vector2(527,584),Vector2.RIGHT)
 	check("police_routes_same_physical_continuity",absf(float(police_leg.get("length_m",INF))-62.0)<1.0,police_leg.get("length_m"))
-	if forward.is_empty():return
+	if full_forward.is_empty():return
 	# The actual race navigation and stock physical driver consume this
 	# same graph in single player and multiplayer event specifications.
 	var race:=Authored.new()
 	race.world=main.ground;race.network=graph
-	race.definition={"mode":"sprint","points":[{"x":465.0,"y":584.0,"road_layer":0},{"x":527.0,"y":584.0,"road_layer":0}],"checkpoint_radius":2.5}
-	race.checkpoints=PackedVector2Array([Vector2(465,584),Vector2(527,584)])
+	race.definition={"mode":"sprint","points":[{"x":345.0,"y":580.5,"road_layer":0},{"x":609.0,"y":581.0,"road_layer":0}],"checkpoint_radius":6.0}
+	race.checkpoints=PackedVector2Array([Vector2(345,580.5),Vector2(609,581)])
 	race.navigation=Navigation.new()
-	check("authored_race_uses_direct_verified_route",race._prepare_guidance() and absf(race.navigation.length_m-62.0)<1.0,race.navigation.length_m)
+	check("authored_race_uses_direct_verified_route",race._prepare_guidance() and absf(race.navigation.length_m-264.0)<2.0,race.navigation.length_m)
 	var guide:RefCounted=race.navigation
 	var car:VehicleController2D=Vehicle.instantiate()
 	car.config=Catalog.make_configuration(Catalog.find_by_id("audi-rs3"))
 	car.surface_provider=main.ground;car.external_input=true
 	main.ground.add_child(car)
 	Grid.teleport(car,Grid.pose(guide.points_m[0],Vector2.RIGHT))
-	main.vehicle.global_position=Vector2(440,610)*20.0
+	main.vehicle.global_position=Vector2(478,610)*20.0
 	main.ground.stream_at(car.global_position)
 	await physics_frame
 	var driver:=Driver.new();driver.reaction_seconds=0.0
@@ -190,7 +194,7 @@ func test_overlapping_access(main:Node)->void:
 	var reached:=false
 	var max_deviation:=0.0
 	var contacts:=0
-	for frame in 1800:
+	for frame in 3600:
 		await physics_frame
 		var pos:=car.global_position/20.0
 		max_deviation=maxf(max_deviation,pos.distance_to(guide.point_at(guide.station_at(pos))))
@@ -198,6 +202,6 @@ func test_overlapping_access(main:Node)->void:
 		race.elapsed=float(frame)/120.0
 		race._update_rivals()
 		if float(race.rival_progress[0].finished)>=0.0:reached=true;break
-		if pos.x<450.0 or pos.x>540.0:break
+		if pos.x<330.0 or pos.x>620.0:break
 	check("real_race_ai_drives_through_overlapping_main_gate",reached and max_deviation<3.0 and contacts==0,{"position":car.global_position/20.0,"deviation_m":max_deviation,"contacts":contacts})
 	driver.stop();driver.queue_free();race.rivals.clear();race.free();car.queue_free()
