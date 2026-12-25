@@ -300,6 +300,7 @@ var _source_props_by_id:Dictionary={}
 var _source_walk_props:Array[Dictionary]=[]
 var _scenery_records:Dictionary={}
 var _scenery_instances:Dictionary={}
+var _parking_solid_signatures:Dictionary={}
 var _scenery_instance_context:Array=[]
 var scenery_instances_rebuilt:=0
 var collision_shapes_rebuilt:=0
@@ -465,18 +466,38 @@ func _refresh_preview_scenery() -> void:
 	var next_instances:Dictionary={}
 	var context:Array=[world.get_instance_id() if is_instance_valid(world) else 0,_baseline_stamp]
 	if context!=_scenery_instance_context:
-		_scenery_instance_context=context;_scenery_records.clear();_scenery_instances.clear()
+		_scenery_instance_context=context;_scenery_records.clear();_scenery_instances.clear();_parking_solid_signatures.clear()
 	preview_indices.clear();scenery_rebuild_count+=1
 	var parking_roads: Array[Dictionary]=[]
 	var parking_roads_ready:=false
 	var parking_solids:Dictionary={}
+	var parking_solids_ready:=false
+	var next_parking_signatures:Dictionary={}
 	for prop in draft_doc.get("props",[]):
 		if bool(prop.get("hidden",false)) or (not _prop_modified(prop) and str(prop.id)!=str(drag_preview.get("id",""))):
 			continue
 		var id:=str(prop.id)
 		var prior:Dictionary=_scenery_records.get(id,{})
 		var can_reuse:bool=prior==prop and _scenery_instances.has(id)
-		if str(prop.get("type",""))=="parking" and _parking_road_stamp!=_visual_context_stamp:can_reuse=false
+		if str(prop.get("type",""))=="parking":
+			if not parking_solids_ready:
+				parking_solids=ParkingReview.solid_index(draft_doc.get("props",[]))
+				parking_solids_ready=true
+			var signature:=ParkingReview.solid_signature(ParkingReview.lot_instance(prop),parking_solids)
+			var old_signature:Array=_parking_solid_signatures.get(id,[])
+			can_reuse=can_reuse and _parking_road_stamp==_visual_context_stamp
+			next_parking_signatures[id]=old_signature if old_signature==signature else signature.duplicate(true)
+			if can_reuse and old_signature!=signature:
+				# Existing lot artwork/identity is retained. Only the actual
+				# affected derived paint/throat needs a new blocker review.
+				if not parking_roads_ready:
+					parking_roads=ParkingReview.road_paths(draft_doc.get("roads",[]))
+					parking_roads_ready=true
+				var existing_lot:Dictionary=_scenery_instances[id]
+				var review:=ParkingReview.review(existing_lot,parking_roads,draft_doc.get("props",[]),parking_solids)
+				existing_lot.erase("road_access")
+				if review.has("access"):existing_lot.road_access=review.access
+				existing_lot["stall_blockers"]=review.stall_blockers if review.has("stall_blockers") else ParkingReview.source_solids(existing_lot,draft_doc.get("props",[]),parking_solids)
 		if can_reuse:
 			var cached:Dictionary=_scenery_instances[id]
 			next_records[id]=prior;next_instances[id]=cached
@@ -529,7 +550,6 @@ func _refresh_preview_scenery() -> void:
 			if prop.has("parkingOutline"):instance["parking_outline"]=prop.parkingOutline
 			if not parking_roads_ready:
 				parking_roads=ParkingReview.road_paths(draft_doc.get("roads",[]))
-				parking_solids=ParkingReview.solid_index(draft_doc.get("props",[]))
 				parking_roads_ready=true
 			var access_review:=ParkingReview.review(instance,parking_roads,draft_doc.get("props",[]),parking_solids)
 			instance.erase("road_access")
@@ -539,7 +559,7 @@ func _refresh_preview_scenery() -> void:
 		instance["editor_source_id"]=str(prop.id)
 		next_records[id]=prop.duplicate(true);next_instances[id]=instance
 		preview_indices[id]=rendered.size();rendered.append(instance)
-	_scenery_records=next_records;_scenery_instances=next_instances
+	_scenery_records=next_records;_scenery_instances=next_instances;_parking_solid_signatures=next_parking_signatures
 	preview_scenery.prop_list = rendered
 	for old_batch in preview_order_batches:
 		preview_scenery.remove_child(old_batch)

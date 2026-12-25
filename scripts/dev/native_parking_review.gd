@@ -24,9 +24,9 @@ static func lot_instance(prop: Dictionary) -> Dictionary:
 const SOLID_CELL_M:=64.0
 
 static func _solid_record(prop:Dictionary)->Dictionary:
-	if bool(prop.get("hidden",false)) or prop.get("collisionEnabled",true)==false:return {}
+	if bool(prop.get("hidden",false)) or prop.get("collisionEnabled",true)==false or str(prop.get("type","")) in ["decorative_vehicle","parked_car"]:return {}
 	if str(prop.get("type",""))=="guardrail" and 0 not in prop.get("guardrailLayers",[0]):return {}
-	var solid:=str(prop.get("type","")) in ["house","building","warehouse","garage","gas_station","barrier","decorative_vehicle","parked_car","rock","boulder","island","guardrail"] or str(prop.get("assetCollision",""))=="solid" or bool(prop.get("collisionEnabled",false))
+	var solid:=str(prop.get("type","")) in ["house","building","warehouse","garage","gas_station","barrier","rock","boulder","island","guardrail"] or str(prop.get("assetCollision",""))=="solid" or bool(prop.get("collisionEnabled",false))
 	if not solid:return {}
 	var pos:=Vector2(float(prop.x),float(prop.y))
 	var size:=Session.prop_base_size_m(prop)*float(prop.get("scale",1))*Vector2(float(prop.get("scaleX",1)),float(prop.get("scaleY",1)))
@@ -76,9 +76,9 @@ static func _source_solids_exhaustive(lot:Dictionary,props:Array)->Array:
 	var center:=Access.v(lot.p)
 	var radius:=Access.v(lot.size).length()*.5+Access.MAX_CONNECTION_M+10.0
 	for prop in props:
-		if bool(prop.get("hidden",false)) or prop.get("collisionEnabled",true)==false:continue
+		if bool(prop.get("hidden",false)) or prop.get("collisionEnabled",true)==false or str(prop.get("type","")) in ["decorative_vehicle","parked_car"]:continue
 		if str(prop.get("type",""))=="guardrail" and 0 not in prop.get("guardrailLayers",[0]):continue
-		var solid:=str(prop.get("type","")) in ["house","building","warehouse","garage","gas_station","barrier","decorative_vehicle","parked_car","rock","boulder","island","guardrail"] or str(prop.get("assetCollision",""))=="solid" or bool(prop.get("collisionEnabled",false))
+		var solid:=str(prop.get("type","")) in ["house","building","warehouse","garage","gas_station","barrier","rock","boulder","island","guardrail"] or str(prop.get("assetCollision",""))=="solid" or bool(prop.get("collisionEnabled",false))
 		if not solid:continue
 		var pos:=Vector2(float(prop.x),float(prop.y))
 		var size:=Session.prop_base_size_m(prop)*float(prop.get("scale",1))*Vector2(float(prop.get("scaleX",1)),float(prop.get("scaleY",1)))
@@ -88,6 +88,16 @@ static func _source_solids_exhaustive(lot:Dictionary,props:Array)->Array:
 			var source:Dictionary={"kind":str(prop.get("type","")),"asset_path":str(prop.assetPath),"asset_region":prop.get("assetRegion",[])}
 			result.append(Access.building_blocker(lot,source,pos,size,angle))
 		else:result.append(Access.blocker_box(lot,pos,size+Vector2.ONE*.3,angle))
+	return result
+
+## Exact nearby authored records which can change permanent bay paint.
+static func solid_signature(lot:Dictionary,index:Dictionary)->Array:
+	var center:=Access.v(lot.p)
+	var radius:=Access.v(lot.size).length()*.5+Access.MAX_CONNECTION_M+10.0
+	var result:Array=[]
+	for entry in _solid_candidates(index,center,radius):
+		if center.distance_to(Vector2(entry.pos))<=radius+float(entry.radius):
+			result.append(entry.prop)
 	return result
 
 static func source_solids(lot:Dictionary,props:Array,index:Dictionary={})->Array:

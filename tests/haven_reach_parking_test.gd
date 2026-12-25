@@ -3,6 +3,7 @@ extends SceneTree
 ## mode only measures the prior disconnected lots, without claiming success.
 const Pub=preload("res://scripts/world/world_publication.gd")
 const Access=preload("res://scripts/world/parking_access.gd")
+const LegacyLayout=preload("res://tests/parking_legacy_layout.gd")
 const Grid=preload("res://scripts/world/race_start_grid.gd")
 const Catalog=preload("res://scripts/vehicle/player_vehicle_catalog.gd")
 const Driver=preload("res://scripts/world/race_ai_driver.gd")
@@ -146,15 +147,19 @@ func run()->void:
 		for prop in historical.props:
 			if str(prop.type)=="parking":original_ids[str(prop.id)]=true
 		var shared_stalls:=0
-		var total_stalls:=0;var old_stalls:=0;var too_small:Array=[];var new_lot_ids:Array=[]
+		var total_stalls:=0;var old_stalls:=0;var too_small:Array=[];var new_lot_ids:Array=[];var lost_bays:Array=[];var prior_bay_count:=0
 		for prop in lots.values():
 			var bays:Array[Dictionary]=Access.stall_layout(prop)
 			total_stalls+=bays.size()
+			for previous in LegacyLayout.stall_layout(prop):
+				prior_bay_count+=1
+				if not bays.any(func(bay):return bay.row==previous.row and bay.column==previous.column and bay.corners==previous.corners):lost_bays.append([prop.authoring_id,previous.row,previous.column])
 			if original_ids.has(str(prop.authoring_id)):old_stalls+=bays.size()
 			else:new_lot_ids.append(str(prop.authoring_id))
 			if bays.size()<2:too_small.append([prop.authoring_id,bays.size()])
+		check("all_previous_exact_grid_bay_coordinates_retained",lost_bays.is_empty() and prior_bay_count>=381,[prior_bay_count,lost_bays])
 		check("every_lot_has_two_or_more_real_stalls",too_small.is_empty(),too_small)
-		check("all_61_original_lots_and_381_native_stalls_retained",original_ids.size()==61 and original_ids.keys().all(func(id):return lots.has(id)) and old_stalls==381,[old_stalls,total_stalls])
+		check("all_61_original_lots_with_441_expanded_native_stalls",original_ids.size()==61 and original_ids.keys().all(func(id):return lots.has(id)) and old_stalls==441 and total_stalls==1279,[old_stalls,total_stalls])
 		check("new_lots_are_explicit_shop_parking",new_lot_ids.size()==24 and new_lot_ids.all(func(id):return id.begins_with("prop-shop-parking-")),[new_lot_ids,total_stalls-old_stalls])
 		for p in source_lots:
 			if not str(p.id).begins_with("prop-access-parking-") or "driveway" in str(p.name).to_lower():continue

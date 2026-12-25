@@ -32,28 +32,36 @@ export function parkingLayout(prop){
   const axis=prop.stall_direction==='horizontal'?[1,0]:prop.stall_direction==='vertical'?[0,1]:
     access?access.side>=2?[1,0]:[0,1]:w>=h?[0,1]:[1,0];
   const along=[axis[1],-axis[0]],length=Math.abs(along[0])*w+Math.abs(along[1])*h,breadth=Math.abs(axis[0])*w+Math.abs(axis[1])*h;
-  const width=Math.min(5.2,Math.max(2.6,prop.stall_width??3)),margin=length>=12+width*2?6:1;
-  const cols=Math.min(120,Math.max(0,Math.floor((length-2*margin)/width)));
+  const width=Math.min(5.2,Math.max(2.6,prop.stall_width??3));
   const inset=breadth<13.5?.5:1,usable=breadth-2*inset,depth=width>=3.199&&usable>=13.4&&Math.floor(usable/20.8)>=Math.floor(usable/17)?7.4:5.5,module=2*depth+6,pairs=Math.min(30,Math.max(0,Math.floor(usable/module)));
   const single=pairs===0&&usable>=depth+6;
-  if(!cols||(!pairs&&!single))return [];
+  if(!pairs&&!single)return [];
   const first=-breadth/2+inset,last=breadth/2-inset,gap=Math.max(0,usable-pairs*module)/Math.max(1,pairs-1);
   const reserve=access&&Math.abs(dot(access.outward,axis))>=Math.abs(dot(access.outward,along));
   const station=access?dot(access.entry,along):0,entryAcross=access?dot(access.outward,axis):0,entryAlong=access?dot(access.outward,along):0;
+  const entryDepth=access?dot(access.entry,axis):0,aisleLow=first+depth,aisleHigh=last-(single?0:depth);
+  const sideNeedsTurn=access&&!reserve&&(entryDepth<aisleLow+3||entryDepth>aisleHigh-3);
+  let marginLow=.15,marginHigh=marginLow;
+  if((pairs>1||sideNeedsTurn)&&!reserve){if(length>=12+width*2){if(entryAlong>.5)marginHigh=6;else marginLow=6;}else{marginLow=1;marginHigh=1;}}
+  const oldMargin=length>=12+width*2?6:1,oldCols=Math.min(120,Math.max(0,Math.floor((length-2*oldMargin)/width)));
+  const originX=-Math.max(1,oldCols)*width/2;
+  let firstColumn=Math.ceil((-length/2+marginLow-originX)/width-.00001);
+  const lastColumn=Math.floor((length/2-marginHigh-originX-width)/width+.00001);
+  const cols=Math.min(120,Math.max(0,lastColumn-firstColumn+1));
+  if(!cols)return [];
+  if(lastColumn-firstColumn+1>120)firstColumn=Math.max(firstColumn,Math.min(lastColumn-cols+1,0));
   const result=[],blockers=prop.stall_blockers??[],throat=Math.min(10,Math.max(5.5,prop.entrance_width??8));
   for(let row=0;row<(single?1:pairs*2);row++){
     const low=single?entryAcross>=0:row%2===0,bank=Math.floor(row/2);
     const head=single||pairs===1?low?first:last:first+bank*(module+gap)+(low?0:module);
     const direction=low?1:-1,open=head+direction*depth,aisle=open+direction*6;
     for(let column=0;column<cols;column++){
-      const x=-cols*width/2+column*width;
+      const gridColumn=firstColumn+column,x=originX+gridColumn*width;
       if(reserve&&Math.abs(x+width/2-station)<(throat+width)/2)continue;
-      if(pairs>1&&!reserve&&entryAlong<-.5&&x< -length/2+6)continue;
-      if(pairs>1&&!reserve&&entryAlong>.5&&x+width>length/2-6)continue;
       const a=at(along,axis,x,open),b=at(along,axis,x,head),c=at(along,axis,x+width,head),d=at(along,axis,x+width,open);
       const corners=[a,b,c,d],aisleCorners=[a,d,at(along,axis,x+width,aisle),at(along,axis,x,aisle)];
       if(!contained(corners,outline)||!contained(aisleCorners,outline)||blockers.some(p=>overlap(p,corners)||overlap(p,aisleCorners)))continue;
-      result.push({corners,row,column});
+      result.push({corners,row,column:gridColumn});
     }
   }
   return result;

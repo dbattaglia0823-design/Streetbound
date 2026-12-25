@@ -523,8 +523,9 @@ export function authoredParking(prop,doc){
   layout.road_access=parkingRoadPlacement(doc,prop)?.access;
   const radius=Math.hypot(...size)/2+2;
   layout.stall_blockers=parkingRoadBlockers(doc,prop,box);
-  const solidKinds=new Set(['house','building','warehouse','garage','gas_station','barrier','decorative_vehicle','parked_car','rock','boulder','island','guardrail']);
+  const solidKinds=new Set(['house','building','warehouse','garage','gas_station','barrier','rock','boulder','island','guardrail']);
   for(const p of doc.props){
+    if(p.type==="decorative_vehicle"||p.type==="parked_car")continue;
     if(p.type==="guardrail"&&!(p.guardrailLayers??[0]).includes(0))continue;
     if(p===prop||p.hidden||p.collisionEnabled===false||(!solidKinds.has(p.type)&&p.assetCollision!=='solid'&&p.collisionEnabled!==true))continue;
     const artwork=projectArtwork(p),base=p.assetSize??artwork?.size??BASE_SIZE[p.type];

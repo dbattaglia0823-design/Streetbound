@@ -52,6 +52,22 @@ func _check_stall_layout() -> void:
 	var wide:Dictionary={"p":[0.0,0.0],"size":[42.0,28.0],"angle":0.0,"stall_width":3.2,"stall_direction":"vertical"}
 	var anchored:Array[Dictionary]=access.stall_layout(wide)
 	check("outer_banks_anchor_to_both_curb_edges",anchored.any(func(bay):return is_equal_approx(float(bay.head.y),-13.0)) and anchored.any(func(bay):return is_equal_approx(float(bay.head.y),13.0)))
+	check("outer_corners_fill_without_blank_six_metre_ends",anchored.size()==26 and anchored.any(func(bay):return Array(bay.corners).any(func(q):return q.x<-19.0)) and anchored.any(func(bay):return Array(bay.corners).any(func(q):return q.x>19.0)),anchored.size())
+	var review=preload("res://scripts/dev/native_parking_review.gd")
+	var occupied:Dictionary={"p":[100.0,100.0],"size":[42.0,28.0],"angle":deg_to_rad(28.0),"stall_width":3.2,"stall_direction":"vertical"}
+	var empty:=access.stall_layout(occupied)
+	var original:=preload("res://tests/parking_legacy_layout.gd").stall_layout(occupied)
+	check("rotated_large_pad_expands_and_preserves_every_previous_grid_bay",original.size()==18 and empty.size()==26 and original.all(func(old):return empty.any(func(bay):return bay.row==old.row and bay.column==old.column and bay.corners==old.corners)),[original.size(),empty.size()])
+	var midpoint:Vector2=empty[0].head.lerp(empty[0].open,.5).rotated(occupied.angle)+Vector2(100,100)
+	var car:Dictionary={"type":"decorative_vehicle","id":"car","x":midpoint.x,"y":midpoint.y,"rotation":28.0,"assetSize":[2.45,5.5],"assetCollision":"solid"}
+	var parked:=car.duplicate(true);parked.type="parked_car";parked.id="parked"
+	var occupied_props:Array=[car,parked]
+	occupied_props=JSON.parse_string(JSON.stringify(occupied_props))
+	occupied.stall_blockers=review.source_solids(occupied,occupied_props,review.solid_index(occupied_props))
+	check("saved_vehicle_occupancy_never_removes_painted_native_stall",occupied.stall_blockers.is_empty() and access.stall_layout(occupied)==empty)
+	var fixed:=car.duplicate(true);fixed.type="barrier";fixed.id="wall";fixed.assetSize=[2.0,2.0];occupied_props.append(fixed)
+	occupied.stall_blockers=review.source_solids(occupied,occupied_props,review.solid_index(occupied_props))
+	check("fixed_solid_still_removes_unusable_native_bay",access.stall_layout(occupied).size()<empty.size())
 	var vehicle_catalog=preload("res://scripts/vehicle/player_vehicle_catalog.gd")
 	var truck_size:Vector2=vehicle_catalog.display_size_px(vehicle_catalog.find_by_id("ford-f150"))/20.0
 	check("commercial_bays_contain_scaled_truck_body",not anchored.is_empty() and anchored.all(func(bay):return bay.corners[0].distance_to(bay.corners[1])>=truck_size.y and bay.corners[1].distance_to(bay.corners[2])>=truck_size.x),truck_size)

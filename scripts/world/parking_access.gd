@@ -176,8 +176,7 @@ static func stall_layout(prop: Dictionary) -> Array[Dictionary]:
 	var breadth:=absf(across.x)*half.x*2.0+absf(across.y)*half.y*2.0
 	var width:=clampf(float(prop.get("stall_width",3.0)),2.6,5.2)
 	var result: Array[Dictionary]=[]
-	var margin:=6.0 if length>=12.0+width*2.0 else 1.0
-	var columns:=clampi(floori((length-2.0*margin)/width),0,120)
+
 	var inset:=.5 if breadth<13.5 else 1.0
 	var usable:=breadth-2.0*inset
 	# A truck-length row is useful only if it doesn't consume an otherwise
@@ -188,7 +187,7 @@ static func stall_layout(prop: Dictionary) -> Array[Dictionary]:
 	var module:=2.0*depth+AISLE_WIDTH_M
 	var pairs:=clampi(floori(usable/module),0,30)
 	var single:=pairs==0 and usable>=depth+AISLE_WIDTH_M
-	if columns==0 or (pairs==0 and not single):return result
+	if pairs==0 and not single:return result
 	var access: Dictionary=prop.get("road_access",{})
 	var reserve_cross:=false
 	var entry_station:=0.0
@@ -200,6 +199,36 @@ static func stall_layout(prop: Dictionary) -> Array[Dictionary]:
 		entry_station=v(access.entry).dot(along)
 		entry_across=outward.dot(across)
 		entry_along=outward.dot(along)
+	# Ordinary outer ends need only a safe curb clearance, not an unused
+	# six-metre strip. A multi-bank lot still requires an actual transverse
+	# connection between aisles, at its entrance end (or one default end).
+	var side_needs_turn:=false
+	if not access.is_empty() and not reserve_cross:
+		var entry_depth:=v(access.entry).dot(across)
+		var aisle_low:=-breadth*.5+inset+depth
+		var aisle_high:=breadth*.5-inset-(0.0 if single else depth)
+		side_needs_turn=entry_depth<aisle_low+AISLE_WIDTH_M*.5 or entry_depth>aisle_high-AISLE_WIDTH_M*.5
+	var margin_low:=.15
+	var margin_high:=margin_low
+	if (pairs>1 or side_needs_turn) and not reserve_cross:
+		if length>=12.0+width*2.0:
+			if entry_along>.5:margin_high=6.0
+			else:margin_low=6.0
+		else:
+			# Small existing driveway lots had no full-width transverse
+			# apron; retain their previously valid layout, not fewer bays.
+			margin_low=1.0;margin_high=1.0
+	# Keep the previous column lattice exactly. Expanding a centered grid
+	# by an odd number of bays would otherwise shift every saved car half a
+	# stall and paint a new stripe through it. Extend only whole old-grid cells.
+	var old_margin:=6.0 if length>=12.0+width*2.0 else 1.0
+	var old_columns:=clampi(floori((length-2.0*old_margin)/width),0,120)
+	var origin_x:=-float(maxi(1,old_columns))*width*.5
+	var first_column:=ceili((-length*.5+margin_low-origin_x)/width-.00001)
+	var last_column:=floori((length*.5-margin_high-origin_x-width)/width+.00001)
+	var columns:=clampi(last_column-first_column+1,0,120)
+	if columns==0:return result
+	first_column=clampi(0,first_column,last_column-columns+1) if last_column-first_column+1>120 else first_column
 	var first:=-breadth*.5+inset
 	var last:=breadth*.5-inset
 	var gap:=maxf(0.0,usable-float(pairs)*module)/maxf(1.0,float(pairs-1))
@@ -214,11 +243,10 @@ static func stall_layout(prop: Dictionary) -> Array[Dictionary]:
 		var open_y:=head_y+direction*depth
 		var aisle_y:=open_y+direction*AISLE_WIDTH_M
 		for column in columns:
-			var x: float=-float(columns)*width*.5+float(column)*width
+			var grid_column:=first_column+column
+			var x: float=origin_x+float(grid_column)*width
 			# Reserve the actual transverse ingress column across all banks.
 			if reserve_cross and absf(x+width*.5-entry_station)<(width_m(prop)+width)*.5:continue
-			if pairs>1 and not reserve_cross and entry_along<-.5 and x< -length*.5+6.0:continue
-			if pairs>1 and not reserve_cross and entry_along>.5 and x+width>length*.5-6.0:continue
 			var a:=along*x+across*open_y
 			var b:=along*x+across*head_y
 			var c:=along*(x+width)+across*head_y
@@ -231,7 +259,7 @@ static func stall_layout(prop: Dictionary) -> Array[Dictionary]:
 				if not Geometry2D.intersect_polygons(corners,obstacle).is_empty() or not Geometry2D.intersect_polygons(aisle,obstacle).is_empty():
 					blocked=true;break
 			if blocked:continue
-			result.append({"corners":corners,"row":row,"column":column,"head":(b+c)*.5,"open":(a+d)*.5})
+			result.append({"corners":corners,"row":row,"column":grid_column,"head":(b+c)*.5,"open":(a+d)*.5})
 	return result
 
 ## Conservative solid bounds and surface road strips are local to a lot.
@@ -271,6 +299,9 @@ static func archive_blockers(lot:Dictionary,data:Dictionary)->Array:
 			for index in cell.get("segments",[]):segments[int(index)]=true
 	for index in props:
 		var obstacle:Dictionary=data.props[index]
+		# Occupancy is not pavement geometry. Authored cars keep real collision
+		# but must never delete permanent parking paint when saved/reopened.
+		if str(obstacle.kind) in ["decorative_vehicle","parked_car"]:continue
 		if str(obstacle.kind)=="guardrail" and 0 not in obstacle.get("guardrail_layers",[0]):continue
 		if not bool(obstacle.get("editor_collision_enabled",obstacle.get("solid",false))) and str(obstacle.kind)!="guardrail":continue
 		if int(obstacle.get("editor_elevation",0))!=0:continue
