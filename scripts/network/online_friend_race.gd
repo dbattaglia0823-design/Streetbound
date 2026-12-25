@@ -82,6 +82,11 @@ var state := "idle"
 var entries: Dictionary = {} # Int peer ID -> host-owned status/position
 var results: Array = []
 var standings: Dictionary = {} # Session points, distinct from persistent prizes.
+# One settled snapshot per authenticated guest seat, never a new entitlement.
+# Kept only for the existing reconnect grace; independent of visible results.
+var _reconnect_receipts:Dictionary={}
+var _reconnect_state_peers:Dictionary={}
+var _reconnect_poll_ms:int=0
 var _last_reward_race_id := 0
 var _last_reward_message := ""
 var _hud_participation_key:=""
@@ -890,6 +895,7 @@ func _host_check_done() -> void:
 		"%s/%s/%s" % [world_id, world_digest, event_id])
 	results_until_ms = Time.get_ticks_msec() + roundi(RESULTS_SECONDS * 1000)
 	_status = "RACE COMPLETE - host results verified. Career prizes available."
+	_cache_reconnect_receipts()
 	_award_own_finish()
 	_publish()
 
@@ -1181,6 +1187,10 @@ func _physics_process(dt: float) -> void:
 	if not available or session == null or not session.active:
 		return
 	if session.hosting:
+		var now:=Time.get_ticks_msec()
+		if now>=_reconnect_poll_ms:
+			_reconnect_poll_ms=now+100
+			_flush_reconnect_receipts()
 		match state:
 			"lobby":
 				if not dynamic_offer_id.is_empty() and str(online_world.dynamic_active("race",event_id).get("id","")) != dynamic_offer_id:
@@ -1291,10 +1301,8 @@ func _public_entries() -> Dictionary:
 			safe[id]["lap"]=int(data.get("lap",1))
 	return safe
 
-func _publish() -> void:
-	if not session.hosting or not session.active:
-		return
-	var payload := {
+func _race_state_payload()->Dictionary:
+	return {
 		"race": race_id,
 		"event": event_id,
 		"dynamic_offer": dynamic_offer_id,
@@ -1308,6 +1316,13 @@ func _publish() -> void:
 			if state == "countdown" else 0,
 		"cut":maxi(0,next_cut_ms-Time.get_ticks_msec()) if state=="running" and _contest()=="elimination" else 0,
 		"status": _status}
+
+func _publish() -> void:
+	if not session.hosting or not session.active:
+		return
+	# Replay an earned, older receipt before any newer live race state.
+	_flush_reconnect_receipts()
+	var payload:=_race_state_payload()
 	for id in session.world_ready_peers:
 		if _is_connected(int(id)):
 			_race_state.rpc_id(int(id), payload)
@@ -1325,6 +1340,11 @@ func _race_state(payload: Dictionary) -> void:
 
 func _apply_race_state(payload: Dictionary) -> void:
 	if session == null or session.hosting or not session.active:
+		return
+	# Optional authority-only receipt message. Older clients safely ignore
+	# the unfamiliar state; it never mutates a current race or its grid.
+	if payload.get("state","")=="receipt":
+		_award_reconnect_receipt(payload)
 		return
 	var new_race := int(payload.get("race", -1))
 	if new_race < race_id:
@@ -1463,6 +1483,97 @@ func _award_own_finish() -> void:
 			_show_race_result("final",outcome,place,{},"REWARD NOT PAID")
 			_last_reward_message = "REWARD NOT PAID: " + str(receipt.get("result","invalid"))
 
+## Keep only host-verified terminal result sets. An authenticated resumed
+## seat retains its original peer ID inside the historical standings so a
+## new ENet ID cannot change a tied placing or select another driver's prize.
+func _cache_reconnect_receipts()->void:
+	if not session.hosting or state!="results":return
+	var now:=Time.get_ticks_msec()
+	for id in entries:
+		if int(id)==1:continue
+		var seat:String=session.reconnect_seat_key(int(id))
+		if seat.is_empty():continue
+		var confirmed:=Rewards.confirmed_finisher(entries,results,int(id),_contest()=="drift")
+		if confirmed.is_empty() and _contest()=="elimination":
+			confirmed=Rewards.confirmed_cut(entries,results,int(id),int(active_reward_settings.get("cut_seconds",30)))
+		if confirmed.is_empty():continue
+		var payload:Dictionary={"state":"receipt","race":race_id,"event":event_id,
+			"dynamic_offer":dynamic_offer_id,"dynamic_run":dynamic_run_id,
+			"receipt_session":session.reward_session_id,"receipt_for":int(id),
+			"entries":_public_entries(),"results":results.duplicate(true)}
+		_reconnect_receipts[seat]={"peer":int(id),"payload":payload,
+			"expires":now+session.RECONNECT_GRACE_MS,
+			"hard_expiry":results_until_ms+session.RECONNECT_GRACE_MS,"next_ms":0,
+			"replay":session.disconnected_since.has(id)}
+
+func _flush_reconnect_receipts()->void:
+	if not session.hosting or not session.active:return
+	var now:=Time.get_ticks_msec()
+	for seat in _reconnect_receipts.keys():
+		var row:Dictionary=_reconnect_receipts[seat]
+		var id:=int(row.peer)
+		if int(row.expires)<=now or not session.players.has(id) or session.reconnect_seat_key(id)!=seat:
+			_reconnect_receipts.erase(seat)
+			continue
+		if bool(row.replay) and now>=int(row.next_ms) and _is_connected(id):
+			_race_state.rpc_id(id,row.payload)
+			# A failed local save may be retried, but durable career claims
+			# make repeated receipts inert. No guest acknowledgement is trusted.
+			row.next_ms=now+2000
+	# A reconnect after the visible result has expired must still receive
+	# today's actual idle/active state rather than remain stuck in old green.
+	for id in _reconnect_state_peers.keys():
+		if now>=int(_reconnect_state_peers[id]) or not session.players.has(id):
+			_reconnect_state_peers.erase(id)
+		elif _is_connected(int(id)):
+			_race_state.rpc_id(int(id),_race_state_payload())
+			_reconnect_state_peers.erase(id)
+
+func _award_reconnect_receipt(payload:Dictionary)->void:
+	if session==null or session.hosting or not session.active or not session.valid_secret(session.reward_session_id) or payload.get("receipt_session","")!=session.reward_session_id:return
+	var number:Variant=payload.get("race")
+	var original_peer:Variant=payload.get("receipt_for")
+	if not number is int or number<1 or number>1000000000 or not original_peer is int or original_peer<=1 or not session.is_previous_authenticated_peer(original_peer):return
+	var key:=str(payload.get("event",""))
+	var offer:=str(payload.get("dynamic_offer",""))
+	var run:=str(payload.get("dynamic_run",""))
+	if offer!=run or (not run.is_empty() and not online_world.valid_dynamic_id(run,"race",key)):return
+	var event:Dictionary=(dynamic_race_events if not run.is_empty() else race_events).get(key,{})
+	if event.is_empty():return
+	var rows:Variant=payload.get("entries")
+	var finishers:Variant=payload.get("results")
+	if not rows is Dictionary or not finishers is Array or rows.size()>4 or finishers.size()>4:return
+	for id in rows:
+		if not id is int or id<=0 or not rows[id] is Dictionary:return
+	var settings:Dictionary=event.get("reward_settings",{})
+	var contest:=str(settings.get("competition","standard"))
+	var confirmed:=Rewards.confirmed_finisher(rows,finishers,original_peer,contest=="drift")
+	if confirmed.is_empty() and contest=="elimination":
+		confirmed=Rewards.confirmed_cut(rows,finishers,original_peer,int(settings.get("cut_seconds",30)))
+	if confirmed.is_empty():return
+	var game:Node=online_world.get_parent()
+	var owned:VehicleOwnership=game.get("vehicle_ownership") as VehicleOwnership
+	if not is_instance_valid(owned):return
+	var car_id:=str(confirmed.car_id)
+	# High-water is persisted by the exact same ordinary receipt function.
+	if int(owned.multiplayer_claims.get(session.reward_session_id,0))>=int(number):return
+	var hud:=ResultsHUD.find_for(self)
+	var before:=ResultsHUD.snapshot(owned,car_id)
+	if is_instance_valid(hud):hud.begin_receipt()
+	var receipt:=owned.record_multiplayer_race(session.reward_session_id,int(number),
+		int(confirmed.place),int(confirmed.ms),str(event.kind),car_id,settings,
+		int(rows[original_peer].get("score",0)),str(session.world_identity.get("id","unknown")),
+		bool(confirmed.get("cut",false)),not run.is_empty())
+	var metadata:Dictionary=hud.end_receipt() if is_instance_valid(hud) else {}
+	# Do not overwrite the information for a newer live activity.
+	if str(receipt.get("result",""))!="completed" or not is_instance_valid(hud) or (race_id>int(number) and state in ["countdown","running"]):return
+	var place:=int(confirmed.place)
+	var outcome:="ELIMINATED" if bool(confirmed.get("cut",false)) else ("VICTORY" if place==1 else "DEFEAT")
+	var display:=ResultsHUD.actual_receipt(receipt,before,owned,car_id)
+	var hud_key:="mp:"+str(session.reward_session_id).sha256_text()+":"+str(number)
+	hud.present(hud_key,"final",str(event.title),outcome,place,display,
+		"RECONNECTED · %.2f SECONDS"%(float(confirmed.ms)/1000.0),metadata)
+
 func _on_roster() -> void:
 	if session.hosting and state != "idle":
 		for id in entries.keys():
@@ -1473,6 +1584,13 @@ func _on_roster() -> void:
 func _on_peer_suspended(id: int) -> void:
 	if not session.hosting:
 		return
+	var now:=Time.get_ticks_msec()
+	_reconnect_state_peers[id]=now+session.RECONNECT_GRACE_MS
+	var seat:String=session.reconnect_seat_key(id)
+	if _reconnect_receipts.has(seat):
+		var receipt:Dictionary=_reconnect_receipts[seat]
+		receipt.replay=true;receipt.next_ms=0
+		receipt.expires=mini(int(receipt.hard_expiry),maxi(int(receipt.expires),now+session.RECONNECT_GRACE_MS))
 	if state == "lobby" and entries.erase(id):
 		_publish()
 	elif state == "countdown" and entries.has(id):
@@ -1482,15 +1600,23 @@ func _on_peer_suspended(id: int) -> void:
 		_host_forfeit(id, "Connection lost")
 
 func _on_peer_rebound(previous_id: int, new_id: int) -> void:
-	if not session.hosting or not entries.has(previous_id):
-		return
+	if not session.hosting:return
+	_reconnect_state_peers.erase(previous_id)
+	_reconnect_state_peers[new_id]=Time.get_ticks_msec()+session.RECONNECT_GRACE_MS
+	var seat:String=session.reconnect_seat_key(new_id)
+	if _reconnect_receipts.has(seat):
+		var receipt:Dictionary=_reconnect_receipts[seat]
+		receipt.peer=new_id;receipt.replay=true;receipt.next_ms=0
+	# Session points belong to the authenticated driver even when the
+	# transient results table has already been cleared.
+	if standings.has(previous_id):
+		standings[new_id] = standings[previous_id]
+		standings.erase(previous_id)
+	if not entries.has(previous_id):return
 	var record: Dictionary = entries[previous_id]
 	entries.erase(previous_id)
 	entries[new_id] = record
 	if state=="results":results=sorted_finishers(entries,_contest()=="drift")
-	if standings.has(previous_id):
-		standings[new_id] = standings[previous_id]
-		standings.erase(previous_id)
 	_publish()
 
 func _on_reconnect_finished() -> void:
@@ -1504,6 +1630,9 @@ func _on_session_closed(_reason: String) -> void:
 			state == "countdown":
 		online_world.local_vehicle.external_input = false
 	_return_view()
+	_reconnect_receipts.clear()
+	_reconnect_state_peers.clear()
+	_reconnect_poll_ms=0
 	state = "idle"
 	dynamic_offer_id=""
 	dynamic_run_id=""

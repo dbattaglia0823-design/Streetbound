@@ -142,6 +142,8 @@ jobs:
           grep -q 'HAVEN MINIMAP GRADE: PASS' /tmp/haven-minimap-grade.log
           ! grep -E 'SCRIPT ERROR:|Parse Error:|^FAIL ' /tmp/haven-minimap-grade.log
           timeout 220s python3 -B tests/run_dynamic_online_smoke.py "$engine" race
+          # Genuine finished driver reconnects after the live result table expires.
+          timeout 240s python3 -B tests/run_dynamic_online_smoke.py "$engine" race-late-receipt haven
           timeout 220s python3 -B tests/run_dynamic_online_smoke.py "$engine" robbery
           # Ordinary host-collected memory puzzle, server-only monotonic
           # deadline, and rejected local stream watchdog on genuine ENet.

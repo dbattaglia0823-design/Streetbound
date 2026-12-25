@@ -1,7 +1,7 @@
 """Optional real dynamic race ENet loopback. Use ONLY an imported disposable
 checkout explicitly selecting the immutable Haven Reach or Crown Harbor candidate. The isolated
 host supplies checkpoint and clean escape test fixtures, not a full physical chase.
-Usage: python tests/run_dynamic_online_smoke.py /absolute/path/to/Godot [race|robbery] [haven|crown]
+Usage: python tests/run_dynamic_online_smoke.py /absolute/path/to/Godot [race|robbery|race-late-receipt] [haven|crown]
 """
 import hashlib
 import json
@@ -17,10 +17,13 @@ from gameplay_qa import profile_env, isolation_command  # noqa: E402
 
 
 def main():
-    if len(sys.argv) not in (2,3,4) or (len(sys.argv)>=3 and sys.argv[2] not in ('race','robbery')) or (len(sys.argv)==4 and sys.argv[3] not in ('haven','crown')):
+    if len(sys.argv) not in (2,3,4) or (len(sys.argv)>=3 and sys.argv[2] not in ('race','robbery','race-late-receipt')) or (len(sys.argv)==4 and sys.argv[3] not in ('haven','crown')):
         raise SystemExit(__doc__)
     engine = str(Path(sys.argv[1]).resolve(strict=True))
     mode=sys.argv[2] if len(sys.argv)>=3 else "race"
+    late_receipt = mode == "race-late-receipt"
+    if late_receipt:
+        mode = "race"
     map_tag=sys.argv[3] if len(sys.argv)==4 else "haven"
     map_name, race_id, contact_id, offer_id = (
         ("haven-reach", "race-hr-rookie", "marker-campaign-robbery-contact", "job_convenience")
@@ -77,6 +80,7 @@ def main():
             env["STREETBOUND_DYNAMIC_RACE_ID"] = race_id
             env["STREETBOUND_DYNAMIC_CONTACT_ID"] = contact_id
             env["STREETBOUND_DYNAMIC_OFFER_ID"] = offer_id
+            env["STREETBOUND_QA_LATE_RACE_RECEIPT"] = "1" if late_receipt else "0"
             preflight = subprocess.run(isolation_command(engine, folder), cwd=ROOT, env=env, capture_output=True, text=True, timeout=30)
             if preflight.returncode or "QA PROFILE: PASS" not in preflight.stdout:
                 raise RuntimeError(f"Profile isolation failed: {role}: {preflight.stdout} {preflight.stderr}")
@@ -104,7 +108,7 @@ def main():
                 process.wait()
         for log in logs.values():
             log.close()
-        for suffix in ("",".late",".replayed",".reconnected",".spoofed",".approved",".actions",".guest-settled",".spectator-pickup",".spectator-spoofed",".spectator-settled",".late-watchdog"):
+        for suffix in ("",".late",".replayed",".reconnected",".spoofed",".approved",".actions",".guest-settled",".spectator-pickup",".spectator-spoofed",".spectator-settled",".late-watchdog",".result-expired"):
             Path(invitation+suffix).unlink(missing_ok=True)
     passed = not failed
     for role, process in processes.items():

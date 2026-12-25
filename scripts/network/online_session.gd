@@ -30,6 +30,8 @@ var reconnecting := false
 var disconnected_since: Dictionary = {}
 var _peer_resume_tokens: Dictionary = {}
 var _resume_token := ""
+var _admitted_peer_id:int=0
+var _prior_receipt_peers:Dictionary={}
 var _target_address := ""
 var _target_port := DEFAULT_PORT
 var _reconnect_started_at := 0
@@ -279,6 +281,8 @@ func leave_session(reason: String = "Left online session.") -> void:
 	disconnected_since.clear()
 	_peer_resume_tokens.clear()
 	_resume_token = ""
+	_admitted_peer_id=0
+	_prior_receipt_peers.clear()
 	_target_address = ""
 	_target_port = DEFAULT_PORT
 	_reconnect_started_at = 0
@@ -333,6 +337,16 @@ func _on_server_disconnected() -> void:
 		return
 	if active and not hosting and valid_secret(_resume_token) and \
 			valid_address(_target_address):
+		# Save the last admitted ID, not the possibly already closed ENet
+		# transport's current ID. A receipt can refer only to our own past
+		# authenticated seat in this same lobby.
+		var now:=Time.get_ticks_msec()
+		for id in _prior_receipt_peers.keys():
+			if int(_prior_receipt_peers[id])<=now:_prior_receipt_peers.erase(id)
+		if _admitted_peer_id>1:
+			if _prior_receipt_peers.size()>=16 and not _prior_receipt_peers.has(_admitted_peer_id):
+				_prior_receipt_peers.erase(_prior_receipt_peers.keys()[0])
+			_prior_receipt_peers[_admitted_peer_id]=now+2*RECONNECT_GRACE_MS
 		reconnecting = true
 		active = false
 		joining = true
@@ -470,6 +484,7 @@ func _receive_roster(incoming: Dictionary) -> void:
 	var was_joining := joining
 	var was_reconnecting := reconnecting
 	players = incoming.duplicate(true)
+	_admitted_peer_id=multiplayer.get_unique_id()
 	active = true
 	joining = false
 	reconnecting = false
@@ -488,6 +503,16 @@ func _broadcast_roster() -> void:
 	for id in players:
 		if int(id) != 1 and not disconnected_since.has(id):
 			_receive_roster.rpc_id(int(id), players)
+
+## Private host-side identity for bounded reconnect state caches. This is
+## never sent on the wire; admission still requires the original credential.
+func reconnect_seat_key(peer_id:int)->String:
+	if not hosting:return ""
+	var token:=str(_peer_resume_tokens.get(peer_id,""))
+	return token.sha256_text() if valid_secret(token) else ""
+
+func is_previous_authenticated_peer(peer_id:int)->bool:
+	return not hosting and active and peer_id>1 and int(_prior_receipt_peers.get(peer_id,0))>Time.get_ticks_msec()
 
 func mark_world_ready() -> void:
 	if active and not hosting:
