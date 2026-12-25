@@ -77,7 +77,7 @@ func run()->void:
 	check("failed_save_keeps_previous_saved_and_dirty_draft",not e.map_switcher.save_current(e,false) and FileAccess.get_sha256(source)==saved_sha and e.authoring._fingerprint(e.authoring.doc)==target and e.authoring.dirty)
 	check("failed_native_catalog_switch_retains_current_dirty_source",not e.map_switcher.open_catalog(e,"haven-reach.world.json") and e.map_switcher.current_file==file and e.authoring._fingerprint(e.authoring.doc)==target and e.authoring.dirty)
 	check("remove_transient_save_failure",DirAccess.remove_absolute(ProjectSettings.globalize_path(source+".tmp"))==OK)
-	check("save_retry_succeeds",e.map_switcher.save_current(e,false) and not e.authoring.dirty and not FileAccess.file_exists(journal))
+	check("save_retry_succeeds",e.map_switcher.save_current(e,false) and not e.authoring.dirty and not FileAccess.file_exists(journal) and FileAccess.get_sha256(source)!=saved_sha)
 	check("actual_crown_saved_source_roundtrip",e.map_switcher.open_saved(e,file) and e.authoring._fingerprint(e.authoring.doc)==target and not e.authoring.dirty)
 	# Simulate a second independently saved revision while the private journal
 	# remains on disk (e.g. another editor session, or failed journal cleanup).
@@ -131,6 +131,20 @@ func run()->void:
 	for name in Library.backups(file):
 		if FileAccess.get_sha256(Library.backup_folder(file).path_join(name))==zero_sha:zero_backup=true
 	check("empty_corrupt_bytes_backed_up_exactly",zero_backup)
+	# A freshly authored integer-valued source used to be silently rewritten
+	# as floats on a subsequent clean Save/F6, creating a useless backup.
+	var sw:RefCounted=e.map_switcher
+	sw.map_name.text="Clean integer source";sw.width.value=1000;sw.height.value=800;sw.create_map(e)
+	var clean_file:String=sw.current_file
+	var clean_path:=Library.folder().path_join(clean_file)
+	var clean_sha:=FileAccess.get_sha256(clean_path)
+	var clean_backups:=Library.backups(clean_file).size()
+	check("clean_source_reopen",sw.open_saved(e,clean_file) and not e.authoring.dirty)
+	check("clean_save_preserves_raw_bytes_and_backup_count",sw.save_current(e,false) and FileAccess.get_sha256(clean_path)==clean_sha and Library.backups(clean_file).size()==clean_backups)
+	var newer_clean:Dictionary=Library.load_map(clean_file);newer_clean.name="Externally changed clean map"
+	check("external_clean_save_fixture",Library.save(newer_clean,clean_file)==clean_file)
+	var external_sha:=FileAccess.get_sha256(clean_path)
+	check("clean_stale_save_does_not_overwrite_newer_source",not sw.save_current(e,false) and FileAccess.get_sha256(clean_path)==external_sha and e.authoring_notice.text.contains("changed outside"))
 	check("normal_play_unchanged",FileAccess.get_sha256(Publication.MANIFEST)==pointer)
 	print("CROWN RECOVERY AUDIT: ","PASS" if failures==0 else "FAIL")
 	quit(0 if failures==0 else 1)

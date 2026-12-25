@@ -708,13 +708,22 @@ func save_current(e,sync_play: bool=false) -> bool:
 	if not custom:return true
 	if recovery_conflict and not _preserve_recovery_conflict(e):return false
 	if not e.authoring._valid_source(e.authoring.doc):e._notice("Map validation failed; saved version was kept.");return false
-	# Validate the exact JSON representation the next editor/Test Drive will
-	# read. This prevents a successful Save followed by an invalid-map lockout.
-	var roundtrip: Variant=JSON.parse_string(JSON.stringify(e.authoring.doc,"\t",true,true))
-	if not roundtrip is Dictionary or not e.authoring._valid_source(roundtrip):
-		e._notice("Map failed saved-format validation; previous file kept. Review road bounds and tunnel grades.");return false
-	var file:=Library.save(e.authoring.doc,current_file)
-	if file.is_empty():e._notice("Could not save map; your unsaved draft is still open.");return false
+	var file:=current_file
+	var saved_sha:=FileAccess.get_sha256(Library.folder().path_join(file)) if not file.is_empty() else ""
+	# F6 and normal switching call Save even on clean drafts. Preserve the
+	# exact saved bytes and backup history when the known valid revision and
+	# semantic document have not changed (JSON parse normalizes integers).
+	var clean_baseline:bool=not e.authoring.dirty and not recovery_source_sha.is_empty() and e.authoring._fingerprint(e.authoring.doc)==e.authoring.draft_baseline_hash
+	if clean_baseline and saved_sha!=recovery_source_sha:
+		e._notice("Saved map changed outside this editor. Close and reopen it before saving or Test Drive; the newer file was kept.");return false
+	if not clean_baseline:
+		# Validate the exact JSON representation the next editor/Test Drive
+		# will read. A dirty or recovered draft still uses the real save path.
+		var roundtrip: Variant=JSON.parse_string(JSON.stringify(e.authoring.doc,"\t",true,true))
+		if not roundtrip is Dictionary or not e.authoring._valid_source(roundtrip):
+			e._notice("Map failed saved-format validation; previous file kept. Review road bounds and tunnel grades.");return false
+		file=Library.save(e.authoring.doc,current_file)
+		if file.is_empty():e._notice("Could not save map; your unsaved draft is still open.");return false
 	current_file=file
 	recovery_source_sha=FileAccess.get_sha256(Library.folder().path_join(file));recovery_note=""
 	e.authoring.accepted_remote(e.authoring.doc.duplicate(true));save_recovery(e);reload_list()
