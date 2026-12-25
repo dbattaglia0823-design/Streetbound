@@ -430,9 +430,14 @@ func _choose(entry: Dictionary) -> void:
 		return
 	if is_instance_valid(inventory) and not inventory.owns(str(entry.id)):
 		return
-	if not Catalog.select(player, entry):
-		return
-	if is_instance_valid(inventory) and not inventory.equip(str(entry.id)):
+	var attempted_save:=[false]
+	var persist:=Callable()
+	if is_instance_valid(inventory):
+		persist=func()->bool:
+			attempted_save[0]=true
+			return inventory.equip(str(entry.id))
+	if not Catalog.select(player, entry, persist):
+		title_label.text="COULD NOT SAVE SELECTION / CURRENT VEHICLE UNCHANGED" if attempted_save[0] else "VEHICLE UNAVAILABLE / CURRENT VEHICLE UNCHANGED"
 		return
 	if is_instance_valid(inventory):
 		_apply_build(str(entry.id))

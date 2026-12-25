@@ -74,7 +74,27 @@ func run()->void:
 				break
 	var selector:Node=game.get_node("VehicleSelector")
 	if not check("garage selector has real eligible parking",selector._can_open_garage()):quit(1);return
-	selector._choose(desired)
+	selector.open_menu()
+	await frames()
+	var selected_button:Button=null
+	for card in selector.cards:
+		if str(card.entry.id)==str(desired.id):
+			selected_button=card.button
+			break
+	if not check("actual owned car card available",is_instance_valid(selected_button)):quit(1);return
+	var prev_config:Resource=car.config
+	var prev_pose:=car.global_transform
+	var prev_shape:Shape2D=car.get_node("CollisionShape2D").shape
+	var saved_hash:=FileAccess.get_sha256(Ownership.SAVE_PATH)
+	var prior_revision:String=wallet._revision
+	# An external writer could win this revision: exercise the real atomic
+	# persistence guard without corrupting or touching the profile on disk.
+	wallet._revision="stale-career-audit-write"
+	selected_button.pressed.emit()
+	check("rejected persisted equip leaves physical vehicle and wallet unchanged",wallet.active_id==old_vehicle and car.config==prev_config and car.global_transform==prev_pose and car.get_node("CollisionShape2D").shape==prev_shape and FileAccess.get_sha256(Ownership.SAVE_PATH)==saved_hash and selected_button.is_visible_in_tree())
+	check("rejected selection is reported visibly",selector.title_label.text.contains("UNCHANGED"))
+	wallet._revision=prior_revision
+	selected_button.pressed.emit()
 	check("actual owned car selection updates equipped car level",wallet.active_id==desired.id and wallet.active_car_level()==1 and matches(panel,wallet),panel.car_label.text)
 	# Independent menu visibility; actual pause menu and atlas use registered scopes.
 	game.pause_menu.pause_game()

@@ -496,7 +496,9 @@ static func _temporary_unverified_body() -> Texture2D:
 	return ImageTexture.create_from_image(image)
 
 
-static func select(player: VehicleController2D, entry: Dictionary) -> bool:
+# All artwork/configuration preflight precedes the optional durable ownership
+# commit. A failed commit must never reset or mutate the currently driven car.
+static func select(player: VehicleController2D, entry: Dictionary, before_apply: Callable=Callable()) -> bool:
 	if entry.is_empty() or not is_instance_valid(player):
 		return false
 	if player.has_method("is_airborne") and bool(player.call("is_airborne")):
@@ -569,8 +571,11 @@ static func select(player: VehicleController2D, entry: Dictionary) -> bool:
 	var wheels := player.get_node_or_null("Art/Wheels")
 	if wheels == null:
 		return false
+	var prepared_config := make_configuration(entry)
+	if before_apply.is_valid() and not bool(before_apply.call()):
+		return false
 	var old_position := player.global_transform
-	player.config = make_configuration(entry)
+	player.config = prepared_config
 	player.reset_vehicle(true)
 	player.global_transform = old_position
 	wheels.apply_appearance(appearance)
