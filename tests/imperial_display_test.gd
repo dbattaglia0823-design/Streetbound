@@ -36,8 +36,24 @@ func _run() -> void:
 		car.longitudinal_speed = 30.0
 		car.lateral_speed = 4.0
 		hud._process(0.0)
+		# The selected compact speedometer uses unpadded upright digits.
+		# Keep the exact conversion contract and exercise both other widths.
 		check("mph_speedometer", hud.speed_unit_label.text.strip_edges() == "MPH"
-			and hud.speed_label.text == "067")
+			and hud.speed_label.text == "67")
+		car.linear_velocity = Vector2.ZERO
+		car.longitudinal_speed = 0.0
+		car.lateral_speed = 0.0
+		hud._process(0.0)
+		check("mph_speedometer_stationary_unpadded", hud.speed_label.text == "0")
+		car.linear_velocity = Vector2.UP * 55.0
+		car.longitudinal_speed = 55.0
+		hud._process(0.0)
+		check("mph_speedometer_three_digit", hud.speed_unit_label.text.strip_edges() == "MPH"
+			and hud.speed_label.text == "123")
+		car.linear_velocity = Vector2.UP * 30.0
+		car.longitudinal_speed = 30.0
+		car.lateral_speed = 4.0
+		hud._process(0.0)
 		var dash: Control = hud.dashboard
 		check("dashboard_shows_imperial_vehicle_specs",
 			dash.model_label.text.contains("HP") and
