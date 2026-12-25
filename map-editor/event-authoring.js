@@ -65,7 +65,6 @@ export function offerWarnings(contact,offer,markers){
   if(!drop)reasons.push('Choose a valid drop-off marker.');
   if(drop){
     const trip=Math.hypot(drop.x-contact.x,drop.y-contact.y);
-    if(trip<100)reasons.push('Drop-off must be at least 100 m from the contact.');
     if(trip>15000)reasons.push('Drop-off must be within 15 km of the contact.');
   }
   if(offer.kind==='robbery'){
@@ -74,10 +73,6 @@ export function offerWarnings(contact,offer,markers){
     else for(const id of ids){
       const target=location(id,'robbery_target');
       if(!target)reasons.push('Choose a robbery target marker.');
-      if(target&&Math.hypot(target.x-contact.x,target.y-contact.y)<100)
-        reasons.push('Robbery target must be 100 m from the contact.');
-      if(target&&drop&&Math.hypot(target.x-drop.x,target.y-drop.y)<100)
-        reasons.push('Robbery target and escape drop-off must be 100 m apart.');
     }
   }
   if(!(offer.title||'').trim())reasons.push('Enter a job title.');

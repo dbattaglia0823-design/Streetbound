@@ -26,6 +26,13 @@ test('New contracts receive valid target/dropoff and distinct permanent IDs',()=
   assert.throws(()=>createOffer([],'robbery','marker-2'));
   assert.throws(()=>createOffer([],'courier',''));
 });
+test('Browser inspector permits exact overlap without a false invalid-job warning',()=>{
+  const offer=createOffer([],'robbery','marker-2','marker-3');
+  const coLocated=markers.map(m=>({...m,x:contact.x,y:contact.y}));
+  assert.deepEqual(offerWarnings(contact,offer,coLocated),[]);
+  assert.ok(offerWarnings(contact,offer,[coLocated[0],coLocated[1]]).length);
+  assert.ok(offerWarnings(contact,offer,[coLocated[0],{...coLocated[1],x:20000},coLocated[2]]).some(w=>w.includes('15 km')));
+});
 test('Duplicate and reorder preserve other offers and never reuse original save ID',()=>{
   const first=createOffer([],'courier','marker-2');
   first.description='Custom words';
