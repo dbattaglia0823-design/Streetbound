@@ -73,5 +73,5 @@ func _run()->void:
 	check("current_local_split_disables_race_overlay",game.local_split_screen.start_split([42]) and not hud.visible and not hud.card_visible())
 	game.local_split_screen.stop_split();await frames(3)
 	check("return_from_split_keeps_idle_countdown_hidden",not hud.card_visible())
-	print("RACE COUNTDOWN HUD: ","PASS" if failures==0 else "FAIL ",failures)
+	print("RACE COUNTDOWN HUD: PASS" if failures==0 else "RACE COUNTDOWN HUD: FAIL "+str(failures))
 	quit(0 if failures==0 else 1)

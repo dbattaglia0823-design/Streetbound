@@ -551,6 +551,15 @@ jobs:
           ./Godot_v4.6.3-stable_linux.x86_64 --headless --path . --fixed-fps 60 --script res://tests/race_hud_dismiss_test.gd 2>&1 | tee /tmp/godot463-race-hud.log
           grep -q 'RACE HUD DISMISS AND POSITION: PASS' /tmp/godot463-race-hud.log
           ! grep -E 'SCRIPT ERROR:|ERROR: Failed to load script|Parse Error:|^FAIL ' /tmp/godot463-race-hud.log
+      - name: Verify actual top-center race countdown, green and overlay lifecycle (4.6.3)
+        if: ${{ !cancelled() && steps.cold_import.outcome == 'success' }}
+        run: |
+          set -o pipefail
+          export XDG_DATA_HOME="$(mktemp -d)"
+          export STREETBOUND_QA_PROFILE="$XDG_DATA_HOME"
+          timeout --signal=SIGINT --kill-after=5s 90s ./Godot_v4.6.3-stable_linux.x86_64 --headless --audio-driver Dummy --path . --fixed-fps 60 --script res://tests/race_countdown_hud_test.gd 2>&1 | tee /tmp/race-countdown-463.log
+          grep -q 'RACE COUNTDOWN HUD: PASS' /tmp/race-countdown-463.log
+          ! grep -E 'SCRIPT ERROR:|ERROR: Failed to load script|Parse Error:|^FAIL ' /tmp/race-countdown-463.log
       - name: Verify pause hub Events, Map, Cars WIP, driver and actions (4.6.3)
         if: ${{ !cancelled() && steps.cold_import.outcome == 'success' }}
         run: |
@@ -1998,6 +2007,14 @@ jobs:
           ! grep -E 'SCRIPT ERROR:|ERROR: Failed to load script|Parse Error:|^FAIL ' /tmp/streetbound-quick-upgrades.log
       - name: Verify Ashford quarter-mile racing XP, player and car level caps, rarity gates and purchase locks
         run: timeout --signal=SIGINT --kill-after=5s 125s ./Godot_v4.4.1-stable_linux.x86_64 --headless --path . --fixed-fps 60 --script res://tests/race_progression_test.gd
+      - name: Verify actual top-center race countdown, green and overlay lifecycle (4.4.1)
+        run: |
+          set -o pipefail
+          export XDG_DATA_HOME="$(mktemp -d)"
+          export STREETBOUND_QA_PROFILE="$XDG_DATA_HOME"
+          timeout --signal=SIGINT --kill-after=5s 90s ./Godot_v4.4.1-stable_linux.x86_64 --headless --audio-driver Dummy --path . --fixed-fps 60 --script res://tests/race_countdown_hud_test.gd 2>&1 | tee /tmp/race-countdown-441.log
+          grep -q 'RACE COUNTDOWN HUD: PASS' /tmp/race-countdown-441.log
+          ! grep -E 'SCRIPT ERROR:|ERROR: Failed to load script|Parse Error:|^FAIL ' /tmp/race-countdown-441.log
       - name: Verify economy balance, source-gated drops and compatible authored payouts
         run: |
           set -o pipefail
