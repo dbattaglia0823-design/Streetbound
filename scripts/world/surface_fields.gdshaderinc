@@ -15,8 +15,10 @@ vec3 material_relief(vec2 metres) {
 
 vec3 weathered_paving(vec3 base, vec3 relief, float asphalt, float wet) {
     float repaired = smoothstep(.16, .36, -relief.r);
-    float grit = mix(relief.b*.077, relief.r*.175 + relief.b*.045, asphalt);
-    vec3 albedo = base + vec3(grit - repaired*.058*asphalt);
+    // Fine restrained aggregate; retain rare sealed repair marks without
+    // exaggerating the packed material relief into gravel-sized speckle.
+    float grit = mix(relief.b*.048, relief.r*.075 + relief.b*.022, asphalt);
+    vec3 albedo = base + vec3(grit - repaired*.035*asphalt);
     // Grazing sky light collects on smooth sealed patches first.
     return albedo*(1.0-wet*.19) + vec3(.026,.047,.065)*wet*(.58+repaired);
 }

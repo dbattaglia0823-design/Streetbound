@@ -25,12 +25,12 @@ void fragment() {
 	// Texture data is centered on 128/255; preserve paint and base palette.
 	float toolkit_delta=0.0;
 	if (toolkit_detail_strength > 0.0 && max(paved,concrete) > .01) {
-		vec2 uv=world_pixel/320.0;
-		float zoom_fade=1.0-smoothstep(.7,2.0,length(fwidth(world_pixel*.8)));
+		vec2 uv=vec2(.96*world_pixel.x-.28*world_pixel.y,.28*world_pixel.x+.96*world_pixel.y)/380.0;
+		float zoom_fade=1.0-smoothstep(.85,2.65,length(fwidth(world_pixel*.8)));
 		float detail=0.0;
 		if (paved>.01) { detail+=(texture(toolkit_asphalt,uv).r-128.0/255.0)*paved; }
 		if (concrete>.01) { detail+=(texture(toolkit_concrete,uv).r-128.0/255.0)*concrete; }
-		toolkit_delta=detail*zoom_fade*toolkit_detail_strength*road_detail;
+		toolkit_delta=detail*zoom_fade*toolkit_detail_strength*road_detail*mix(.55,.40,paved);
 	}
 	float gravel=1.0-smoothstep(0.008,0.026,distance(COLOR.rgb,vec3(146.0,148.0,150.0)/255.0));
 	float dirt=1.0-smoothstep(0.008,0.026,distance(COLOR.rgb,vec3(139.0,105.0,70.0)/255.0));
@@ -47,19 +47,21 @@ void fragment() {
 		float fine=grain(world_pixel*.29);
 		float broad=grain(world_pixel*.008);
 		float anti_alias=1.0-smoothstep(.55,1.5,length(fwidth(world_pixel*.29)));
-		float aggregate=(fine-.5)*.075*anti_alias+(broad-.5)*.042;
-		float fleck=smoothstep(.77,.96,fine)*.025*anti_alias;
+		float aggregate=(fine-.5)*.064*anti_alias+(broad-.5)*.032;
+		float fleck=smoothstep(.77,.96,fine)*.022*anti_alias;
 		float weathering=smoothstep(.69,.91,broad)*.028;
 		// Rare soft resurfacing scars break up broad flat asphalt without hard
 		// grid seams; each patch is deterministic in global world coordinates.
 		vec2 patch_grid=world_pixel/360.0;
 		vec2 patch_cell=floor(patch_grid);
-		vec2 patch_local=fract(patch_grid)-vec2(.5);
-		float spot=1.0-smoothstep(.24,.42,length(patch_local*vec2(1.0,1.25)));
-		float sealed=step(.963,hash21(patch_cell+vec2(61.0,23.0)))*spot;
-		float asphalt_variation=(aggregate+fleck-weathering-sealed*.043)*paved;
+		float patch_seed=hash21(patch_cell+vec2(61.0,23.0));
+		vec2 patch_jitter=(vec2(fract(patch_seed*19.0),fract(patch_seed*37.0))-.5)*.28;
+		vec2 patch_local=fract(patch_grid)-vec2(.5)+patch_jitter;
+		float spot=1.0-smoothstep(.19,.36,length(patch_local*vec2(1.65,.84)));
+		float sealed=step(.963,patch_seed)*spot;
+		float asphalt_variation=(aggregate+fleck-weathering-sealed*.031)*paved;
 		// Neutral charcoal asphalt without tinting paint or curbs.
-		COLOR.rgb-=vec3(.075,.090,.095)*paved;
+		COLOR.rgb-=vec3(.053,.070,.078)*paved;
 		COLOR.rgb+=asphalt_variation*road_detail;
 	}
 	if (loose_mask>.01 && road_detail>.0) {
@@ -106,8 +108,8 @@ void fragment() {
         vec3 relief=material_relief(world_pixel/20.0);
         vec3 finish=weathered_paving(COLOR.rgb,relief,paved,0.0);
         // Cool, dense bitumen and warm, chalky concrete. Paint is a separate pass.
-        finish-=vec3(.047,.056,.055)*paved;
-        finish-=vec3(.052,.054,.047)*concrete;
+        finish-=vec3(.028,.034,.035)*paved;
+        finish-=vec3(.038,.039,.035)*concrete;
         COLOR.rgb=mix(COLOR.rgb,finish,clamp(max(paved,concrete)*road_detail,0.0,1.0));
     }
     // Film and irregular standing water on road material only. Paint is
@@ -115,14 +117,16 @@ void fragment() {
 	float wet_mask=max(max(paved,concrete),max(sand*.18,max(gravel*.25,dirt*.38)));
 	if (surface_wetness>.005 && wet_mask>.005) {
 		float film=surface_wetness*wet_mask;
-		float patch=grain(world_pixel*vec2(.016,.031))*.65+grain(world_pixel*.007)*.35;
-		float pool=smoothstep(.49,.72,patch)*smoothstep(.18,.79,surface_wetness)*max(paved,concrete);
-		float edge=smoothstep(.47,.53,patch)*(1.0-smoothstep(.55,.62,patch))*smoothstep(.28,.85,surface_wetness)*max(paved,concrete);
-		COLOR.rgb*=1.0-film*.25-pool*.12;
-		COLOR.rgb+=vec3(.085,.115,.145)*film*(.25+pool*1.15);
-		COLOR.rgb+=vec3(.030,.039,.049)*edge;
-		float sky_band=smoothstep(.23,.77,sin(world_pixel.x*.011+world_pixel.y*.004+patch*.43));
-		COLOR.rgb+=mix(vec3(.058,.094,.14),vec3(.08,.095,.125),motor_sky.z)*pool*sky_band;
+		// Longer, low-contrast damp areas instead of clustered dark spots.
+		vec2 rain_field=vec2(.91*world_pixel.x+.42*world_pixel.y,-.42*world_pixel.x+.91*world_pixel.y);
+		float patch=grain(rain_field*vec2(.008,.015))*.60+grain(world_pixel*.004)*.40;
+		float pool=smoothstep(.43,.83,patch)*smoothstep(.18,.79,surface_wetness)*max(paved,concrete);
+		float edge=smoothstep(.43,.55,patch)*(1.0-smoothstep(.57,.73,patch))*smoothstep(.28,.85,surface_wetness)*max(paved,concrete);
+		COLOR.rgb*=1.0-film*.19-pool*.065;
+		COLOR.rgb+=vec3(.055,.080,.112)*film*(.34+pool*.67);
+		COLOR.rgb+=vec3(.013,.018,.025)*edge;
+		float sky_band=smoothstep(.45,.86,patch);
+		COLOR.rgb+=mix(vec3(.035,.067,.098),vec3(.052,.068,.088),motor_sky.z)*pool*sky_band;
 		vec2 cell=world_pixel/34.0;
 		float footprint=length(fwidth(cell));
 		// Skip subpixel or dry rings. Compute derivatives before divergence.

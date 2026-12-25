@@ -63,7 +63,7 @@ func run() -> void:
 	var paved_start:=code.find("vec3 paved_surface(")
 	var paved_end:=code.find("void vertex()",paved_start)
 	var paved_code:=code.substr(paved_start,paved_end-paved_start)
-	check("pavement_has_independent_aggregate_and_concrete_joints",paved_start>=0 and paved_end>paved_start and paved_code.contains("grain_coord") and paved_code.contains("slabs = at/4.0") and paved_code.contains("bool asphalt = kind==16"))
+	check("pavement_has_independent_aggregate_and_concrete_joints",paved_start>=0 and paved_end>paved_start and paved_code.contains("grain_coord") and paved_code.contains("slabs = at/vec2(6.0,3.8)") and paved_code.contains("mod(floor(slabs.y),2.0)") and paved_code.contains("bool asphalt = kind==16"))
 	check("paving_bypasses_organic_height_and_shadows",code.contains("if (kind==11 || kind==16)") and code.contains("COLOR.a = 1.0;\n        } else {") and not paved_code.contains("texture(relief") and not paved_code.contains("authored_height") and not paved_code.contains("local_hill_light") and not paved_code.contains("grass_tuft"))
 	check("mountain_relief_preserved", code.contains("texture(relief") and code.contains("relief_mask"))
 	check("blade_shading_present", code.contains("grass_tuft"))

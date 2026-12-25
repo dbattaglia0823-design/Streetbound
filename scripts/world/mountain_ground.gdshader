@@ -84,18 +84,19 @@ vec3 paved_surface(vec2 at, int kind, vec3 paint) {
     pavement += vec3(aggregate*(asphalt?.105:.065)+micro_grain*(asphalt?.055:.035));
     pavement *= 1.0-repair*(asphalt?.10:.045);
     if (!asphalt) {
-        // Four-metre concrete slabs, narrow expansion joints and restrained
-        // slab-to-slab color variation. Screen-filter the seams at low zoom.
-        vec2 slabs = at/4.0;
+        // Staggered rectangular expansion joints, with varied low-amplitude
+        // cement tones and screen-filtered seams instead of a dark square grid.
+        vec2 slabs = at/vec2(6.0,3.8);
+        slabs.x += .5*mod(floor(slabs.y),2.0);
         vec2 edge = min(fract(slabs),1.0-fract(slabs));
-        float seam_distance = min(edge.x,edge.y)*4.0;
+        float seam_distance = min(edge.x*6.0,edge.y*3.8);
         float aa = max(.006,length(fwidth(at))*.65);
         float seam = (1.0-smoothstep(.010,.027+aa,seam_distance))*detail_fade(slabs);
-        float slab_tone = (hash21(floor(slabs)+vec2(19.0,4.0))-.5)*.055;
+        float slab_tone = (hash21(floor(slabs)+vec2(19.0,4.0))-.5)*.025;
         pavement += vec3(slab_tone*detail_fade(slabs));
-        pavement *= 1.0-seam*.30;
+        pavement *= 1.0-seam*.14;
         float edge_light = (1.0-smoothstep(.015,.052+aa,abs(seam_distance-.055)))*detail_fade(slabs);
-        pavement += vec3(edge_light*.013);
+        pavement += vec3(edge_light*.008);
     }
     // Preserve minor authored brightness variation, but never inherit green
     // grass chroma or procedural terrain shadows. Building shadows are a
@@ -204,15 +205,17 @@ void fragment() {
             if (kind==12) ground *= vec3(1.08,.95,.82);
         } else if (water || foam) {
             float moving = field_noise(world_m*.045+vec2(TIME*.018,-TIME*.012));
-            float swell_phase = world_m.y*.46+world_m.x*.16-TIME*.60+medium*2.1;
+            float swell_phase = world_m.y*.34+world_m.x*.12-TIME*.46+medium*3.6+moving*2.3;
             float ripple_fade = 1.0-smoothstep(.7,1.8,fwidth(swell_phase));
-            float crest = pow(max(0.0,sin(swell_phase)),14.0)*ripple_fade;
-            ground = mix(vec3(.12,.31,.39),vec3(.26,.48,.49),moving);
-            if (kind==8) ground = mix(vec3(.17,.32,.31),vec3(.29,.45,.39),moving);
-            ground += vec3(.07,.10,.10)*crest*(.35+medium*.65);
-            float short_wave = world_m.x*1.63-world_m.y*.83+TIME*.95+medium*2.0;
+            float crest = pow(max(0.0,sin(swell_phase)),10.0)*ripple_fade;
+            ground = mix(vec3(.105,.285,.375),vec3(.215,.405,.445),moving);
+            if (kind==8) ground = mix(vec3(.145,.30,.32),vec3(.245,.405,.39),moving);
+            ground += vec3(.05,.078,.09)*crest*smoothstep(.27,.78,medium);
+            // Short wind chop shares the main swell direction and breaks into
+            // irregular streaks rather than a second periodic crossed grid.
+            float short_wave = world_m.x*.37+world_m.y*1.22-TIME*.83+moving*4.4+medium*2.8;
             float chop = pow(max(0.0,sin(short_wave)),9.0)*(1.0-smoothstep(.6,1.6,fwidth(short_wave)));
-            ground += vec3(.045,.067,.072)*chop*(.30+detail*.70);
+            ground += vec3(.025,.047,.055)*chop*smoothstep(.26,.81,detail);
             ground += vec3(.018,.028,.032)*relief_grain;
             if (foam) {
                 float broken = smoothstep(.24,.72,medium*.6+moving*.4);
@@ -260,9 +263,8 @@ void fragment() {
             ground += vec3(.060,.044,.024)*relief_light;
             ground -= vec3(.035,.025,.012)*patches;
         } else if (water || foam) {
-            float crossing_wave = world_m.y*.78-world_m.x*.34+TIME*.44+medium*3.0;
-            float crossing_crest = pow(max(0.0,sin(crossing_wave)),12.0)*detail_fade(vec2(crossing_wave,0.0));
-            ground += vec3(.032,.047,.05)*crossing_crest*(.35+.65*relief_value);
+            // Gentle nonperiodic surface modulation, no third crossing wave.
+            ground += vec3(.018,.026,.033)*(relief_value-.5)*surface_visible;
             if (foam) ground += vec3(.055,.058,.044)*(relief_value-.5)*surface_visible;
         } else if (kind==10) {
             ground += vec3(.037,.048,.016)*relief_light;
@@ -353,8 +355,8 @@ void fragment() {
                     ground=mix(ground,vec3(lightness)*vec3(.78,.97,.83),.24);
                     ground*=1.0-.26*smoothstep(.38,.78,lightness);
                 }
-                ground += vec3(.17,.235,.112)*fields.g*(.6+.63*growth);
-                ground += vec3(.101,.078,.026)*smoothstep(.29,.45,fields.g)*growth;
+                ground += vec3(.12,.166,.079)*fields.g*(.6+.63*growth);
+                ground += vec3(.077,.059,.020)*smoothstep(.29,.45,fields.g)*growth;
                 damp *= .48;
             } else if (kind==13 || kind==14 || kind==4 || kind==5) {
                 ground += vec3(fields.b)*(kind==13 ? .083 : .136);
