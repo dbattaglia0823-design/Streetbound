@@ -25,6 +25,7 @@ const NearbyVehicleAudio = preload("res://scripts/audio/nearby_vehicle_audio.gd"
 const PauseMenuScript = preload("res://scripts/ui/pause_menu.gd")
 const QuickUpgradesScript = preload("res://scripts/ui/quick_upgrades_overlay.gd")
 const RaceResultsScript=preload("res://scripts/ui/race_results_hud.gd")
+const RaceCountdownScript=preload("res://scripts/ui/race_countdown_hud.gd")
 const LocalSplitScript = preload("res://scripts/ui/local_split_screen.gd")
 const OnlineWorldScript = preload("res://scripts/network/online_world.gd")
 const DynamicEventsScript=preload("res://scripts/world/dynamic_events.gd")
@@ -50,6 +51,7 @@ var authored_map_markers: Node2D
 var progression_hud: CanvasLayer
 var quick_upgrades: CanvasLayer
 var race_results_hud: CanvasLayer
+var race_countdown_hud: CanvasLayer
 var offscreen_vehicle_awareness: Control
 var local_split_screen
 var online_world: Node2D
@@ -293,6 +295,10 @@ func _ready() -> void:
 	pause_menu.garage_selector=selector
 	selector.restore_selection()
 	if not proving_ground:
+		race_countdown_hud=RaceCountdownScript.new()
+		race_countdown_hud.game=self;race_countdown_hud.player=vehicle
+		add_child(race_countdown_hud)
+		race_countdown_hud.layout_changed.connect(_keep_activity_notice_clear)
 		race_results_hud=RaceResultsScript.new();add_child(race_results_hud)
 		race_results_hud.card_shown.connect(_keep_activity_notice_clear)
 		get_viewport().size_changed.connect(_keep_activity_notice_clear,CONNECT_DEFERRED)
@@ -673,12 +679,16 @@ func _show_loot(items:Array,held:int,excess:int)->void:
 var _notice_tween:Tween
 
 func _keep_activity_notice_clear()->void:
-	# Escape/discovery are genuinely separate rewards, not part of the
-	# race receipt. Do not suppress them; avoid overlap with the new card.
-	if not is_instance_valid(_notice_layer) or not is_instance_valid(race_results_hud) or not race_results_hud.panel.visible:return
+	# Escape/discovery are real separate notices. Move them below either
+	# active top-center race card, and restore their ordinary position.
+	if not is_instance_valid(_notice_layer):return
+	var top:=108.0
+	if is_instance_valid(race_countdown_hud) and race_countdown_hud.card_visible():
+		top=maxf(top,race_countdown_hud.panel.position.y+race_countdown_hud.panel.size.y+8.0)
+	elif is_instance_valid(race_results_hud) and race_results_hud.panel.visible:
+		top=maxf(top,race_results_hud.panel.position.y+race_results_hud.panel.get_combined_minimum_size().y+8.0)
 	for child in _notice_layer.get_children():
 		if child is Label:
-			var top:=maxf(108.0,race_results_hud.panel.position.y+race_results_hud.panel.get_combined_minimum_size().y+8.0)
 			child.offset_top=top
 			child.offset_bottom=top+maxf(22.0,child.get_combined_minimum_size().y)
 

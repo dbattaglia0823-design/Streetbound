@@ -142,12 +142,13 @@ func present(run_key:String,phase:String,race_title:String,outcome:String,place:
 	detail.text=info;detail.visible=not info.is_empty()
 	var item_count:int=receipt.get("parts",[]).size() if settled and receipt.get("parts",[]) is Array else 0
 	_show_part(current.part,item_count,int(metadata.get("inbox_count",0)),phase=="final")
-	_layout();panel.show();_deadline=Time.get_ticks_msec()+DISPLAY_MS;set_process(true);card_shown.emit();return true
+	_layout();_deadline=Time.get_ticks_msec()+DISPLAY_MS;set_process(true);_update_visibility(Time.get_ticks_msec());card_shown.emit();return true
 
 func _update_visibility(now_ms:int)->void:
 	if now_ms>=_deadline:
 		panel.hide();set_process(false);return
-	var blocked:=get_tree().paused
+	var countdown:=get_tree().get_first_node_in_group("streetbound_race_countdown")
+	var blocked:bool=get_tree().paused or (is_instance_valid(countdown) and bool(countdown.card_visible()))
 	for map_hud in get_tree().get_nodes_in_group("streetbound_world_map_hud"):
 		if bool(map_hud.get("large")):blocked=true;break
 	panel.visible=not blocked
