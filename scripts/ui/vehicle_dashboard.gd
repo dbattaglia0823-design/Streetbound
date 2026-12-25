@@ -45,8 +45,6 @@ var diagnostic_resources: String = "RESOURCES UNAVAILABLE"
 var diagnostics_requested:=false
 var boost_flash: Label
 var timing_flash: Label
-var _italic_font: FontVariation
-var _bold_font: FontVariation
 var _speed_digits:=0
 var engine_label: Label
 var fuel_label: Label
@@ -125,29 +123,16 @@ func _label(value: String, at: Vector2, dimensions: Vector2,
 
 
 func _build_labels() -> void:
-	# Theme default is bundled with the engine, not an OS-specific font.
-	# FontVariation supplies the reference's bold oblique racing type.
-	_italic_font=FontVariation.new()
-	_italic_font.base_font=ThemeDB.fallback_font
-	_italic_font.variation_embolden=0.8
-	_italic_font.variation_transform=Transform2D(Vector2(1.0,0.0),Vector2(0.22,1.0),Vector2.ZERO)
-	_bold_font=FontVariation.new()
-	_bold_font.base_font=ThemeDB.fallback_font
-	_bold_font.variation_embolden=0.7
+	# Use the game's standard upright sans-serif without shear or synthetic
+	# emboldening. Hierarchy comes from size and color, not stylized digits.
 	speed_label=_label("0",Vector2(12,1),Vector2(158,75),64,LIGHT)
-	speed_label.add_theme_font_override("font",_italic_font)
 	speed_unit_label=_label("MPH",Vector2(65,44),Vector2(58,26),20,LIGHT)
-	speed_unit_label.add_theme_font_override("font",_italic_font)
 	gear_label=_label("1",Vector2(195,18),Vector2(52,49),43,GOLD,HORIZONTAL_ALIGNMENT_CENTER)
-	gear_label.add_theme_font_override("font",_bold_font)
 	rpm_label=_label("0 RPM",Vector2(12,92),Vector2(160,22),14,LIGHT)
-	rpm_label.add_theme_font_override("font",_bold_font)
 	fuel_label=_label("—",FUEL_CENTER+Vector2(-35,4),Vector2(70,25),17,LIGHT,HORIZONTAL_ALIGNMENT_CENTER)
 	fuel_label.name="FuelLevel"
-	fuel_label.add_theme_font_override("font",_bold_font)
 	engine_label=_label("—",CONDITION_CENTER+Vector2(-35,4),Vector2(70,25),17,LIGHT,HORIZONTAL_ALIGNMENT_CENTER)
 	engine_label.name="EngineHealth"
-	engine_label.add_theme_font_override("font",_bold_font)
 	engine_label.hide()
 	fuel_label.hide()
 	# Optional pressure/nitrous and live legacy race timing occupy only a
