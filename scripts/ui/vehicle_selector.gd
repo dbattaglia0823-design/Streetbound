@@ -1,4 +1,5 @@
 extends CanvasLayer
+const FinderTab=preload("res://scripts/ui/car_finder_tab.gd")
 const DriveActionDock=preload("res://scripts/ui/drive_action_dock.gd")
 @onready var online_session: Node = get_node_or_null("/root/OnlineSession")
 ## Drive-in garage selection. In the game world the player must park inside
@@ -36,6 +37,16 @@ var _thumb_clock := 0.0
 var _paused_by_selector := false
 var _online_input_lock:=false
 var _prior_external_input:=false
+var owned_body:VBoxContainer
+var owned_help:Label
+var finder:VBoxContainer
+var finder_slot:VBoxContainer
+var owned_tab_button:Button
+var find_tab_button:Button
+var current_tab:="owned"
+var browse_only:=false
+var _finder_dirty:=true
+var _owned_dirty:=false
 
 
 func _ready() -> void:
@@ -71,7 +82,7 @@ func _ready() -> void:
 	var heading := HBoxContainer.new()
 	column.add_child(heading)
 	var name_label := Label.new()
-	name_label.text = "GARAGE  /  MY COLLECTION"
+	name_label.text = "CARS"
 	name_label.add_theme_font_size_override("font_size", 32)
 	name_label.add_theme_color_override("font_color",RacingStyle.ACCENT)
 	name_label.clip_text=true
@@ -91,12 +102,27 @@ func _ready() -> void:
 	stripe.custom_minimum_size.y=3
 	stripe.mouse_filter=Control.MOUSE_FILTER_IGNORE
 	column.add_child(stripe)
+	var tabs:=HBoxContainer.new()
+	tabs.name="CarsTabs";tabs.add_theme_constant_override("separation",10)
+	column.add_child(tabs)
+	owned_tab_button=Button.new();owned_tab_button.name="MyVehiclesTab";owned_tab_button.text="MY VEHICLES"
+	find_tab_button=Button.new();find_tab_button.name="FindCarsTabButton";find_tab_button.text="FIND CARS"
+	for tab in [owned_tab_button,find_tab_button]:
+		tab.custom_minimum_size=Vector2(190,42);tab.size_flags_horizontal=Control.SIZE_EXPAND_FILL;tabs.add_child(tab)
+	owned_tab_button.pressed.connect(func():_switch_tab("owned"))
+	find_tab_button.pressed.connect(func():_switch_tab("find"))
+	owned_body=VBoxContainer.new();owned_body.name="MyVehiclesBody";owned_body.size_flags_vertical=Control.SIZE_EXPAND_FILL
+	owned_body.add_theme_constant_override("separation",9);column.add_child(owned_body)
+	finder_slot=VBoxContainer.new();finder_slot.name="FindCarsBody";finder_slot.size_flags_vertical=Control.SIZE_EXPAND_FILL
+	column.add_child(finder_slot);finder_slot.hide()
+	_style_tabs()
 	var help := Label.new()
+	owned_help=help
 	help.text = "Owned vehicles only. Race to level cars; part rarity unlocks at car LV 10 / 20 / 30 / 40 / 50."
 	help.add_theme_font_size_override("font_size", 14)
 	help.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
 	help.add_theme_color_override("font_color",RacingStyle.MUTED)
-	column.add_child(help)
+	owned_body.add_child(help)
 	search = LineEdit.new()
 	search.name = "VehicleSearch"
 	search.placeholder_text = "Search make, model, year or tag…"
@@ -104,18 +130,18 @@ func _ready() -> void:
 	search.custom_minimum_size.y = 39
 	RacingStyle.field(search)
 	search.text_changed.connect(_apply_filter)
-	column.add_child(search)
+	owned_body.add_child(search)
 	vehicle_filters=Filters.new()
 	vehicle_filters.configure(search,"garage")
 	vehicle_filters.changed.connect(func():_apply_filter(search.text))
-	column.add_child(vehicle_filters)
+	owned_body.add_child(vehicle_filters)
 	title_label = Label.new()
 	title_label.add_theme_font_size_override("font_size", 13)
-	column.add_child(title_label)
+	owned_body.add_child(title_label)
 	gallery=HBoxContainer.new()
 	gallery.size_flags_vertical=Control.SIZE_EXPAND_FILL
 	gallery.add_theme_constant_override("separation",14)
-	column.add_child(gallery)
+	owned_body.add_child(gallery)
 	spotlight=RacingStyle.vehicle_spotlight(gallery,"VEHICLE SPOTLIGHT")
 	scroll = ScrollContainer.new()
 	scroll.size_flags_horizontal=Control.SIZE_EXPAND_FILL
@@ -139,6 +165,36 @@ func _ready() -> void:
 	if is_instance_valid(inventory):
 		inventory.changed.connect(_refresh_owned_cars)
 
+
+func _style_tabs()->void:
+	RacingStyle.button(owned_tab_button,current_tab=="owned",17)
+	RacingStyle.button(find_tab_button,current_tab=="find",17)
+	owned_tab_button.tooltip_text="Owned collection, installed upgrades and current vehicle."
+	find_tab_button.tooltip_text="Browse all stock cars and route to their dealerships."
+
+func _switch_tab(which:String)->void:
+	if which not in ["owned","find"] or which==current_tab:return
+	current_tab=which
+	owned_body.visible=which=="owned";finder_slot.visible=which=="find"
+	_style_tabs()
+	if which=="find":
+		if not is_instance_valid(finder):
+			finder=FinderTab.new();finder_slot.add_child(finder)
+			var dash:Node=pause_menu.get("dashboard") if is_instance_valid(pause_menu) else null
+			finder.configure(inventory,dash,_route_to_finder_dealer)
+			_finder_dirty=true
+		if _finder_dirty:finder.refresh(true);_finder_dirty=false
+		find_tab_button.grab_focus()
+	else:
+		if _owned_dirty:
+			var previous_scroll:=scroll.scroll_vertical
+			_owned_dirty=false;_refresh_owned_cars()
+			scroll.set_deferred("scroll_vertical",previous_scroll)
+		owned_tab_button.grab_focus()
+
+func _route_to_finder_dealer(id:String)->void:
+	if current_tab!="find" or not is_instance_valid(pause_menu):return
+	if pause_menu.call("route_car_from_selector",id):close_menu()
 
 func _ensure_owned_cards() -> void:
 	var available: Array[Dictionary] = []
@@ -262,7 +318,7 @@ func _layout_grid() -> void:
 		item.performance.offset_bottom=button.custom_minimum_size.y-12.0
 		item.performance.set_readable_scale(scale_factor)
 	DriveActionDock.place(launch_button,viewport_size,DriveActionDock.GARAGE)
-	if wide and not was_wide and overlay.visible:_apply_filter(search.text)
+	if wide and not was_wide and overlay.visible and current_tab=="owned":_apply_filter(search.text)
 
 
 func _apply_filter(query: String) -> void:
@@ -279,7 +335,8 @@ func _apply_filter(query: String) -> void:
 			visible_count+=1
 			if first.is_empty():first=entry
 			if str(spotlight.get("id",""))==str(entry.id):preview_visible=true
-	title_label.text=("%d / %d OWNED VEHICLES   /   CLICK TO DRIVE"%[visible_count,cards.size()] if is_instance_valid(inventory) else "%d / %d VEHICLES   /   CLICK TO DRIVE"%[visible_count,cards.size()]) if visible_count>0 else "NO MATCHING VEHICLES   /   CLEAR FILTERS TO SEE YOUR COLLECTION"
+	var action:="VIEW ONLY · EQUIP AT A GARAGE" if browse_only else "CLICK TO DRIVE"
+	title_label.text=("%d / %d OWNED VEHICLES   /   %s"%[visible_count,cards.size(),action] if is_instance_valid(inventory) else "%d / %d VEHICLES   /   %s"%[visible_count,cards.size(),action]) if visible_count>0 else "NO MATCHING VEHICLES   /   CLEAR FILTERS TO SEE YOUR COLLECTION"
 	scroll.scroll_vertical=0
 	if not spotlight.is_empty() and spotlight.panel.visible and not preview_visible:
 		if first.is_empty():RacingStyle.show_vehicle(spotlight,{},null,"No matches. Clear filters.")
@@ -312,7 +369,12 @@ func _refresh_card_build(item:Dictionary)->void:
 
 
 func _refresh_owned_cars() -> void:
+	_finder_dirty=true
 	if not is_instance_valid(overlay) or not overlay.visible:return
+	if current_tab=="find":
+		_owned_dirty=true
+		if is_instance_valid(finder):finder.refresh(true);_finder_dirty=false
+		return
 	_ensure_owned_cards()
 	for item in cards:_refresh_card_build(item)
 	if search!=null:_apply_filter(search.text)
@@ -353,8 +415,8 @@ func _update_garage_access() -> void:
 	if not is_instance_valid(garage):
 		launch_button.visible = allow_unrestricted_selection
 		launch_button.disabled = not allow_unrestricted_selection
-		launch_button.text = "VEHICLES [G]"
-		launch_button.tooltip_text="Select vehicles [G]"
+		launch_button.text = "CARS [G]"
+		launch_button.tooltip_text="Open Cars [G]"
 		return
 	var prompt_text: String = garage.prompt()
 	launch_button.visible = not prompt_text.is_empty()
@@ -373,8 +435,8 @@ func open_hub() -> void:
 	if allow_unrestricted_selection or not is_instance_valid(pause_menu):open_menu()
 	else:pause_menu.call("open_garage")
 
-func open_menu(from_garage: bool=false) -> void:
-	if overlay.visible or get_tree().paused or not _can_open_garage():
+func open_menu(from_garage: bool=false,view_only:bool=false,from_pause:bool=false) -> void:
+	if overlay.visible or get_tree().paused or (not view_only and not _can_open_garage()):
 		return
 	if get_node("/root/MenuNavigation").blocks_driving():return
 	if online_session.active:
@@ -386,7 +448,13 @@ func open_menu(from_garage: bool=false) -> void:
 	else:
 		_paused_by_selector = true
 		get_tree().paused = true
-	close_button.text="RETURN TO GARAGE   [ ESC ]" if from_garage else "RETURN TO DRIVING   [ ESC ]"
+	close_button.text="RETURN TO GARAGE   [ ESC ]" if from_garage else ("RETURN TO PAUSE   [ ESC ]" if from_pause else "RETURN TO DRIVING   [ ESC ]")
+	browse_only=view_only
+	current_tab="owned";owned_body.show();finder_slot.hide();_style_tabs()
+	owned_help.text="Browse your owned vehicles. Visit an accessible garage to equip a car or manage its build." if browse_only else "Owned vehicles only. Race to level cars; part rarity unlocks at car LV 10 / 20 / 30 / 40 / 50."
+	_finder_dirty=true;_owned_dirty=false
+	# Cars is a full-screen modal; keep transient driving loot notices below it.
+	layer = 19
 	overlay.visible = true
 	launch_button.visible = false
 	_ensure_owned_cards()
@@ -403,7 +471,7 @@ func _preview_vehicle(entry: Dictionary) -> void:
 	var factory:=UpgradeParts.rating(config)
 	if is_instance_valid(inventory):inventory.apply_car_upgrades(config,str(entry.id))
 	var tuned:=UpgradeParts.rating(config)
-	var note: String="CURRENTLY EQUIPPED" if is_instance_valid(inventory) and str(inventory.active_id)==str(entry.id) else "Select the vehicle card to drive."
+	var note: String="CURRENTLY EQUIPPED" if is_instance_valid(inventory) and str(inventory.active_id)==str(entry.id) else ("Equip at an accessible garage." if browse_only else "Select the vehicle card to drive.")
 	note+="  ·  Stock %s  →  Road %s %d"%[factory["class"],tuned["class"],tuned.score]
 	RacingStyle.show_vehicle(spotlight,entry,config,note)
 
@@ -412,6 +480,7 @@ func close_menu() -> void:
 	if not overlay.visible:
 		return
 	overlay.visible = false
+	layer = 16
 	launch_button.visible = true
 	get_viewport().gui_release_focus()
 	_update_garage_access()
@@ -421,10 +490,14 @@ func close_menu() -> void:
 	if _online_input_lock:
 		_online_input_lock=false
 		if is_instance_valid(player):player.external_input=_prior_external_input
-	if is_instance_valid(pause_menu):pause_menu.call("return_from_garage_submenu")
+	if is_instance_valid(pause_menu):pause_menu.call("return_from_cars")
+	browse_only=false
 
 
 func _choose(entry: Dictionary) -> void:
+	if browse_only:
+		title_label.text="VISIT AN ACCESSIBLE GARAGE TO EQUIP THIS VEHICLE"
+		return
 	if online_session.active and not player.garage_ghost:return
 	if not _can_open_garage():
 		return
@@ -513,6 +586,7 @@ func _process(dt: float) -> void:
 			_access_clock = 0.12
 			_update_garage_access()
 		return
+	if current_tab!="owned":return
 	_thumb_clock += dt
 	if _thumb_clock < 0.08:
 		return

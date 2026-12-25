@@ -75,6 +75,8 @@ var quick_upgrades: CanvasLayer
 var dashboard: Control
 var garage_selector: CanvasLayer
 var _garage_submenu:=false
+var _cars_return_page:=""
+var _cars_return_section:=""
 const PerformanceStats=preload("res://scripts/vehicle/vehicle_performance_stats.gd")
 const StatPanel=preload("res://scripts/ui/vehicle_stat_panel.gd")
 var legacy_performance
@@ -1254,11 +1256,47 @@ func route_to_garage() -> void:
 		dashboard._refresh_map()
 
 func open_garage_collection() -> void:
-	if menu_state!="garage" or not garage_access_allowed():return
-	_garage_submenu=true
+	# Existing callers retain garage-authorized access; the Cars screen is
+	# the only visible collection/catalogue navigation.
+	if menu_state=="garage":open_cars()
+
+func open_cars() -> void:
+	if not is_instance_valid(garage_selector) or menu_state not in ["garage","paused"]:return
+	var from_garage:=menu_state=="garage"
+	if from_garage and not garage_access_allowed():return
+	# A normal pause may browse ownership and the catalogue, never change
+	# the active vehicle away from a real authorized garage. Test Drive
+	# keeps the existing unrestricted selection rule.
+	var view_only:bool=not from_garage and (not garage_selector.allow_unrestricted_selection or split_screen_active)
+	_cars_return_page=menu_state
+	_cars_return_section="garage" if from_garage else str(dashboard.section)
+	if from_garage:_garage_submenu=true
 	resume_game()
-	garage_selector.open_menu(true)
-	if not garage_selector.overlay.visible:return_from_garage_submenu()
+	garage_selector.open_menu(from_garage,view_only,not from_garage)
+	if not garage_selector.overlay.visible:return_from_cars()
+
+func route_car_from_selector(id:String)->bool:
+	if not is_instance_valid(dashboard) or not dashboard._set_car_dealer_waypoint(id):return false
+	if _cars_return_page.is_empty():_cars_return_page="paused"
+	_cars_return_section="map"
+	return true
+
+func return_from_cars() -> void:
+	var page:=_cars_return_page;var target:=_cars_return_section
+	_cars_return_page="";_cars_return_section=""
+	if page=="garage":
+		_garage_submenu=false
+		_reopen_garage_after_submenu.call_deferred(target)
+	elif page=="paused":
+		_reopen_pause_after_cars.call_deferred(target)
+	else:return_from_garage_submenu()
+
+func _reopen_pause_after_cars(target:String)->void:
+	if not menu_state.is_empty():return
+	pause_game()
+	if menu_state=="paused" and is_instance_valid(dashboard):
+		dashboard.show_section(target if not target.is_empty() else "events")
+		dashboard._refresh_map()
 
 func open_garage_upgrades() -> void:
 	if menu_state!="garage" or not garage_access_allowed() or not is_instance_valid(quick_upgrades):return
@@ -1272,9 +1310,11 @@ func return_from_garage_submenu() -> void:
 	_garage_submenu=false
 	_reopen_garage_after_submenu.call_deferred()
 
-func _reopen_garage_after_submenu() -> void:
+func _reopen_garage_after_submenu(target:String="garage") -> void:
 	open_garage()
-	if menu_state!="garage" and is_instance_valid(player_vehicle) and player_vehicle.garage_ghost:resume_game()
+	if menu_state=="garage" and target=="map" and is_instance_valid(dashboard):
+		dashboard.show_section("map");dashboard._refresh_map()
+	elif menu_state!="garage" and is_instance_valid(player_vehicle) and player_vehicle.garage_ghost:resume_game()
 
 func pause_game() -> void:
 	if online_session.active:

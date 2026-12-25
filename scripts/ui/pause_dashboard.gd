@@ -45,6 +45,7 @@ var car_power: Label
 var car_drive: Label
 const PerformanceStats=preload("res://scripts/vehicle/vehicle_performance_stats.gd")
 const SelectionMeta=preload("res://scripts/vehicle/vehicle_selection_metadata.gd")
+const MarkerRules=preload("res://scripts/world/authored_marker_rules.gd")
 const Filters=preload("res://scripts/ui/vehicle_selection_filters.gd")
 const StatPanel=preload("res://scripts/ui/vehicle_stat_panel.gd")
 var current_performance
@@ -171,7 +172,7 @@ func _build_frame() -> void:
 	_label(rail, "BrowseCaption", "EXPLORE", Rect2(18, 16, 177, 23), 12, LIME)
 	var definitions := [
 		["resume", "RESUME"], ["map", "WORLD MAP"],
-		["events", "EVENTS"], ["career", "CAREER"], ["cars", "FIND CARS"],
+		["events", "EVENTS"], ["career", "CAREER"], ["cars", "CARS"],
 		["upgrades", "UPGRADES"], ["settings", "SETTINGS"],
 		["main_menu", "MAIN MENU"], ["quit", "EXIT GAME"]
 	]
@@ -183,8 +184,8 @@ func _build_frame() -> void:
 		button.add_theme_constant_override("h_separation", 11)
 		button.add_theme_font_size_override("font_size", 21)
 		nav_buttons[key] = button
-	for key in ["garage","collection","crew"]:
-		nav_buttons[key]=_button(rail,"Nav_"+key,{"garage":"GARAGE","collection":"MY VEHICLES","crew":"CREW"}[key],Rect2(13,47,184,49),_navigate.bind(key))
+	for key in ["garage","crew"]:
+		nav_buttons[key]=_button(rail,"Nav_"+key,{"garage":"GARAGE","crew":"CREW"}[key],Rect2(13,47,184,49),_navigate.bind(key))
 		nav_buttons[key].hide()
 	var more := _button(rail, "NavMore", "•••  More", Rect2(13, 576, 184, 50),
 		_navigate.bind("more"))
@@ -361,8 +362,8 @@ func _navigate(destination: String) -> void:
 	match destination:
 		"resume":
 			menu.resume_game()
-		"collection":
-			menu.open_garage_collection()
+		"cars","collection":
+			menu.open_cars()
 		"garage":
 			if garage_mode:show_section("garage")
 			else:menu.route_to_garage()
@@ -412,7 +413,7 @@ func show_section(which: String) -> void:
 
 func set_garage_mode(enabled: bool) -> void:
 	garage_mode=enabled
-	var keys: Array=["garage","collection","upgrades","crew","career","cars","resume"] if enabled else ["resume","map","events","career","garage","settings","main_menu","quit","more"]
+	var keys: Array=["garage","cars","upgrades","crew","career","resume"] if enabled else ["resume","map","events","career","cars","garage","settings","main_menu","quit","more"]
 	for key in nav_buttons:
 		var button: Button=nav_buttons[key]
 		button.visible=keys.has(key)
@@ -546,9 +547,8 @@ func _show_garage() -> void:
 	var spawn_button:=_button(content,"PreferredGarage","PREFERRED SPAWN" if spawn_selected else "SET SPAWN",Rect2(488,481,265,35),_set_garage_spawn)
 	spawn_button.disabled=marker.is_empty() or spawn_selected
 	spawn_button.tooltip_text="Use this garage on your next solo launch, if a safe road spawn is available."
-	_button(content,"GarageCollection","MY VEHICLES",Rect2(26,531,232,67),_navigate.bind("collection"),true)
-	_button(content,"GarageUpgrades","PERFORMANCE",Rect2(274,531,232,67),show_section.bind("upgrades"))
-	_button(content,"GarageCrew","MANAGE CREW",Rect2(522,531,232,67),show_section.bind("crew"),true)
+	_button(content,"GarageUpgrades","PERFORMANCE",Rect2(26,531,356,67),show_section.bind("upgrades"))
+	_button(content,"GarageCrew","MANAGE CREW",Rect2(398,531,356,67),show_section.bind("crew"),true)
 
 func refresh_on_open() -> void:
 	_preview_courses_ready=true
@@ -1044,20 +1044,54 @@ func _sorted_cars() -> Array[Dictionary]:
 
 
 func _car_dealership_site(entry: Dictionary) -> Dictionary:
-	if not is_instance_valid(map_hud):
-		return {}
-	var world: Node2D = map_hud.get("world") as Node2D
-	if not is_instance_valid(world):
-		return {}
-	var manager: Node2D = world.get("dealerships") as Node2D
-	if not is_instance_valid(manager) or not manager.has_method("get_site"):
-		return {}
-	var dealer_id := str(entry.get("dealership_id", ""))
-	if dealer_id.is_empty():
-		return {}
-	var site: Dictionary = manager.call("get_site", dealer_id)
-	var parking: Variant = site.get("parking_m", [])
-	return site if parking is Array and parking.size() == 2 else {}
+	if not is_instance_valid(map_hud):return {}
+	var world:Node2D=map_hud.get("world") as Node2D
+	if not is_instance_valid(world):return {}
+	var manager:Node2D=world.get("dealerships") as Node2D
+	var id:=str(entry.get("id",""))
+	var canonical:=str(entry.get("dealership_id",""))
+	var candidates:Array[Dictionary]=[]
+	if is_instance_valid(manager):
+		# Keep a genuine canonical forecourt when it actually sells this
+		# model. Otherwise find other active, explicitly stocked showrooms.
+		for site:Dictionary in manager.get("sites"):
+			var parking:Variant=site.get("parking_m",[])
+			if not parking is Array or parking.size()!=2:continue
+			var sells:bool=id in site.get("inventory",[]) if str(site.get("inventory_mode","automatic"))=="manual" else str(site.get("id",""))==canonical
+			if not sells:continue
+			if str(site.id)==canonical:return site
+			candidates.append(site)
+	var marker_source:Node=map_hud.get("marker_source") as Node
+	if is_instance_valid(marker_source):
+		for marker:Dictionary in marker_source.get("markers"):
+			if str(marker.get("type",""))!="dealership" or not marker_source.call("_enabled",marker):continue
+			var properties:Dictionary=marker.get("properties",{})
+			# Exactly the same manual shop admission as AuthoredMapMarkers.
+			# A linked marker opens its physical forecourt, never a different
+			# invented inventory or a stockless template.
+			if not str(properties.get("dealer_id","")).is_empty() or id not in properties.get("dealer_inventory",[]):continue
+			var position:=Vector2(float(marker.x),float(marker.y))
+			if not MarkerRules.contains_interaction(marker,position):
+				var poly:=MarkerRules.interaction_polygon(marker)
+				var triangles:=Geometry2D.triangulate_polygon(poly)
+				var largest:=0.0;var best:=Vector2.INF
+				for i in range(0,triangles.size(),3):
+					var a:=poly[triangles[i]];var b:=poly[triangles[i+1]];var c:=poly[triangles[i+2]]
+					var area:=absf((b-a).cross(c-a))
+					if area>largest:largest=area;best=(a+b+c)/3.0
+				if not best.is_finite():continue
+				position+=best
+			candidates.append({"id":"point-"+str(marker.id),"name":str(marker.name),
+				"inventory_mode":"manual","inventory":properties.dealer_inventory,
+				"parking_m":[position.x,position.y],"road_layer":int(properties.get("road_layer",0))})
+	var at:Vector2=vehicle.global_position/20.0 if is_instance_valid(vehicle) else Vector2.ZERO
+	var nearest:Dictionary={};var distance:=INF
+	for site in candidates:
+		var point:=Vector2(float(site.parking_m[0]),float(site.parking_m[1]))
+		var gap:=point.distance_squared_to(at)
+		if gap<distance or (is_equal_approx(gap,distance) and str(site.id)<str(nearest.get("id",""))):
+			nearest=site;distance=gap
+	return nearest
 
 
 func _show_cars() -> void:
@@ -1211,21 +1245,22 @@ func _append_car_batch() -> void:
 	car_load_more.text = "SHOW MORE CARS  /  %d REMAINING" % (car_filtered.size() - finish)
 
 
-func _route_to_car_dealership(id: String) -> void:
+func _set_car_dealer_waypoint(id: String) -> bool:
 	var entry: Dictionary = Catalog.find_by_id(id)
-	if entry.is_empty() or not is_instance_valid(map_hud):
-		return
+	if entry.is_empty() or not is_instance_valid(map_hud):return false
 	var site := _car_dealership_site(entry)
-	if site.is_empty():
-		return
+	if site.is_empty():return false
 	var waypoints: Node = map_hud.get("waypoints") as Node
-	if not is_instance_valid(waypoints):
-		return
+	if not is_instance_valid(waypoints):return false
 	var parking: Array = site.get("parking_m", [])
 	var destination := Vector2(float(parking[0]), float(parking[1]))
-	# Target the actual computed parking spot, not the authored approximate
-	# location or the physical building center.
-	if bool(waypoints.call("set_destination", destination, str(site.get("name", "")))):
+	# Target the real active dealer's parking spot, not its building center.
+	return bool(waypoints.call("set_destination", destination, str(site.get("name", "")),int(site.get("road_layer",0))))
+
+# The old internal dashboard browser remains as a programmatic compatibility
+# view for older test/tool callers; visible navigation uses the Cars tabs.
+func _route_to_car_dealership(id: String) -> void:
+	if _set_car_dealer_waypoint(id):
 		_refresh_map()
 		show_section("map")
 

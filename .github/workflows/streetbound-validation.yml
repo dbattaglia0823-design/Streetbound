@@ -576,6 +576,15 @@ jobs:
           timeout --signal=SIGINT --kill-after=5s 90s ./Godot_v4.6.3-stable_linux.x86_64 --headless --path . --fixed-fps 60 --script res://tests/garage_navigation_ui_test.gd 2>&1 | tee /tmp/garage-navigation-463.log
           grep -q 'GARAGE NAVIGATION UI: PASS' /tmp/garage-navigation-463.log
           ! grep -E 'SCRIPT ERROR:|ERROR: Failed to load script|Parse Error:|^FAIL ' /tmp/garage-navigation-463.log
+      - name: Verify unified Cars tabs, real dealership stock and garage equip (4.6.3)
+        if: ${{ !cancelled() && steps.cold_import.outcome == 'success' }}
+        run: |
+          set -eo pipefail
+          qa="$(mktemp -d)"
+          export XDG_DATA_HOME="$qa" STREETBOUND_QA_PROFILE="$qa"
+          timeout --signal=SIGINT --kill-after=5s 110s ./Godot_v4.6.3-stable_linux.x86_64 --headless --path . --fixed-fps 60 --script res://tests/unified_cars_ui_test.gd 2>&1 | tee /tmp/unified-cars-463.log
+          grep -q 'ACTUAL CARS QA: PASS' /tmp/unified-cars-463.log
+          ! grep -E 'SCRIPT ERROR:|ERROR: Failed to load script|Parse Error:|^FAIL ' /tmp/unified-cars-463.log
       - name: Verify original crew portrait atlas and real crew management UI
         if: ${{ !cancelled() && steps.cold_import.outcome == 'success' }}
         run: |
@@ -2025,6 +2034,14 @@ jobs:
         run: timeout --signal=SIGINT --kill-after=5s 120s ./Godot_v4.4.1-stable_linux.x86_64 --headless --path . --fixed-fps 60 --script res://tests/dealership_system_test.gd
       - name: Verify drive-in authored garage, parked-only selection and physical bay collision
         run: timeout --signal=SIGINT --kill-after=5s 115s ./Godot_v4.4.1-stable_linux.x86_64 --headless --path . --fixed-fps 60 --script res://tests/drive_in_garage_test.gd
+      - name: Verify unified Cars tabs, real dealership stock and garage equip (4.4.1)
+        run: |
+          set -eo pipefail
+          qa="$(mktemp -d)"
+          export XDG_DATA_HOME="$qa" STREETBOUND_QA_PROFILE="$qa"
+          timeout --signal=SIGINT --kill-after=5s 110s ./Godot_v4.4.1-stable_linux.x86_64 --headless --path . --fixed-fps 60 --script res://tests/unified_cars_ui_test.gd 2>&1 | tee /tmp/unified-cars-441.log
+          grep -q 'ACTUAL CARS QA: PASS' /tmp/unified-cars-441.log
+          ! grep -E 'SCRIPT ERROR:|ERROR: Failed to load script|Parse Error:|^FAIL ' /tmp/unified-cars-441.log
       - name: Verify 148 playable vehicles, selected dimensions, wheel rig and garage grid
         run: timeout --signal=SIGINT --kill-after=5s 110s ./Godot_v4.4.1-stable_linux.x86_64 --headless --path . --fixed-fps 60 --script res://tests/player_vehicle_roster_test.gd
       - name: Audit 148 vehicle alpha silhouettes, wheel positions and artwork transparency
