@@ -102,14 +102,14 @@ func _bloom(at:Vector2,span:Vector2,tint:Color) -> void:
 
 func _draw() -> void:
 	if not _ready_to_draw:return
-	var cold:=Color(.79,.92,1.0)
+	var cold:=Color(.90,.94,1.0)
 	for point in front_points:
 		if _power>.02:
 			var side:=signf(point.x)
 			# Overlapping feathered pools avoid hard cone edges and extra viewports.
-			_bloom(point+Vector2(side*21,-126),Vector2(148,322),Color(cold,.17*_power))
-			_bloom(point+Vector2(side*5,-43),Vector2(59,136),Color(cold,.24*_power))
-			_bloom(point,Vector2(29,21),Color(cold,.52*_power))
+			_bloom(point+Vector2(side*22,-132),Vector2(160,334),Color(cold,.20*_power))
+			_bloom(point+Vector2(side*5,-45),Vector2(64,144),Color(cold,.26*_power))
+			_bloom(point,Vector2(31,22),Color(cold,.55*_power))
 		draw_line(point-Vector2(3,0),point+Vector2(3,0),Color(cold,.14+.75*_power),2.1,true)
 	for point in rear_points:
 		var tint:=cold if reversing else Color(1,.077,.026)

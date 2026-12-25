@@ -20,8 +20,10 @@ void vertex(){
 }
 void fragment(){
 	vec2 drift=vec2(TIME*0.018,-TIME*0.009);
-	float clouds=soft_noise(world_pos*0.0011+drift)*0.65+soft_noise(world_pos*0.0027-drift*0.6)*0.35;
+	// A single smooth world-aligned cloud field is softer than stacked
+	// high-frequency layers and halves the noise samples per covered pixel.
+	float clouds=soft_noise(world_pos*0.00115+drift);
 	float edge=1.0-smoothstep(2400.0,4150.0,length(local_pos));
-	float haze= fog_amount*edge*(0.22+clouds*0.78);
+	float haze= fog_amount*edge*(0.40+clouds*0.60);
 	COLOR=vec4(fog_tint.rgb,haze);
 }

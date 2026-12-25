@@ -40,7 +40,11 @@ static func tint(seconds: float) -> Color:
 	var h:=hour(seconds)
 	var daylight:=smoothstep(5.0,8.0,h)*(1.0-smoothstep(18.0,21.0,h))
 	var rim:=maxf(1.0-smoothstep(0.0,2.5,absf(h-6.9)),1.0-smoothstep(0.0,2.6,absf(h-18.9)))
-	return Color(.38,.47,.66).lerp(Color.WHITE,daylight).lerp(Color(1.0,.76,.58),rim*.67)
+	# Cooler shadows at night, but keep neutral midtone and roof detail
+	# instead of crushing the red/green channels into saturated blue.
+	# Clear noon remains neutral: detailed authored sprites stay true.
+	var ambient:=Color(.45,.52,.63).lerp(Color.WHITE,daylight)
+	return ambient.lerp(Color(1.0,.88,.74),rim*.45)
 
 ## Smooth spatial and temporal weather fronts. Interpolated noise is based
 ## on world coordinates and simulation time, not frame order or real UTC.
@@ -72,7 +76,7 @@ static func atmosphere(seconds: float,at_m: Vector2,seed_value: int,minimum: flo
 	return {"rain":current,"wetness":wet,"cloud":cloud,"fog":fog}
 
 static func weather_tint(seconds: float,cloud: float) -> Color:
-	return tint(seconds)*Color.WHITE.lerp(Color(.76,.82,.89),clampf(cloud,0.0,1.0))
+	return tint(seconds)*Color.WHITE.lerp(Color(.83,.87,.91),clampf(cloud,0.0,1.0))
 
 static func rotation_seconds(seconds: float) -> int:
 	return floori(seconds/RATE)

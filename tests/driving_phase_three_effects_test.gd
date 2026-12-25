@@ -108,6 +108,8 @@ func run() -> void:
 	layer._process(.05)
 	check("weather_layer_is_world_aligned_and_bounded",
 		layer.top_level and layer.drops.size()<=WetVisuals.MAX_DROPS)
+	check("existing_mist_sheet_retains_bounded_visual_opacity",
+		layer._fog.visible and layer._last_fog_amount>=0.0 and layer._last_fog_amount<=.32 and is_equal_approx(float(layer._fog_material.get_shader_parameter("fog_amount")),layer._last_fog_amount))
 	check("reflection_candidates_are_bounded",layer.reflection_cars.size()>0 and layer.reflection_cars.size()<=WetVisuals.MAX_REFLECTION_CARS)
 	check("rain_density_scales_with_intensity_and_graphics_setting",WetVisuals.drop_limit(1.0,1.0)==WetVisuals.MAX_DROPS and WetVisuals.drop_limit(.5,.5)==ceili(WetVisuals.MAX_DROPS*.25) and WetVisuals.drop_limit(0.0,1.0)==0)
 	for i in 30:layer._process(.05)

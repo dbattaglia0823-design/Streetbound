@@ -2,11 +2,11 @@ extends RefCounted
 ## Visual-only district profiles; no collision, grip, traffic or archive changes.
 const STYLES=["residential","downtown","industrial","coastal","rural"]
 const PALETTES={
-	"residential":{"lamp":Color("#ffd49a"),"radius":8.0,"strength":.25,"wear":.85,"furniture":Color("#9a9e88"),"building":Color("#ffd7a2")},
-	"downtown":{"lamp":Color("#e3efff"),"radius":10.0,"strength":.34,"wear":1.0,"furniture":Color("#718998"),"building":Color("#d6e9ff")},
-	"industrial":{"lamp":Color("#ffc175"),"radius":11.0,"strength":.33,"wear":1.35,"furniture":Color("#a19c79"),"building":Color("#ffd09a")},
-	"coastal":{"lamp":Color("#ffe2b7"),"radius":8.5,"strength":.24,"wear":.7,"furniture":Color("#8daaa4"),"building":Color("#ffe6bd")},
-	"rural":{"lamp":Color("#ffe6b9"),"radius":7.0,"strength":.20,"wear":1.1,"furniture":Color("#9a9680"),"building":Color("#ffdcab")}
+	"residential":{"lamp":Color("#fbd7a7"),"radius":8.0,"strength":.29,"wear":.85,"furniture":Color("#9a9e88"),"building":Color("#ffd7a2")},
+	"downtown":{"lamp":Color("#e2edf7"),"radius":10.0,"strength":.36,"wear":1.0,"furniture":Color("#718998"),"building":Color("#f6d7a7")},
+	"industrial":{"lamp":Color("#f5c18a"),"radius":11.0,"strength":.36,"wear":1.35,"furniture":Color("#a19c79"),"building":Color("#ffd09a")},
+	"coastal":{"lamp":Color("#ffe2b7"),"radius":8.5,"strength":.28,"wear":.7,"furniture":Color("#8daaa4"),"building":Color("#ffe6bd")},
+	"rural":{"lamp":Color("#ffe6b9"),"radius":7.0,"strength":.23,"wear":1.1,"furniture":Color("#9a9680"),"building":Color("#ffdcab")}
 }
 static func classify(label: String,fallback: String="residential") -> String:
 	var value:=label.to_lower()

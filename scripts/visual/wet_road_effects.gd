@@ -32,6 +32,8 @@ var _light_strength:=0.0
 var _speed_glints:=0.0
 var _fog: Polygon2D
 var _fog_material: ShaderMaterial
+var _last_fog_amount:=-1.0
+var _last_fog_tint:=Color(0,0,0,0)
 
 func _ready() -> void:
 	top_level = true
@@ -157,7 +159,7 @@ func _process(delta: float) -> void:
 		var darkness:=1.0-daylight.color.get_luminance() if is_instance_valid(daylight) else float(_atmosphere.get("cloud",0.0))*.28
 		var hour:=fposmod(float(world.get_meta("sky_seconds",43200.0)),86400.0)/3600.0
 		Finish.sample_world(hour,darkness,wetness)
-		_light_strength=clampf(.22+darkness*1.4,.22,1.0)
+		_light_strength=clampf(.24+darkness*1.5,.24,1.0)
 		RenderingServer.global_shader_parameter_set("world_wetness",wetness if Finish.reflections else 0.0)
 		ROAD_MATERIAL.set_shader_parameter("surface_wetness",wetness if Finish.reflections else 0.0)
 		ROAD_MATERIAL.set_shader_parameter("rainfall",_rain)
@@ -174,8 +176,16 @@ func _process(delta: float) -> void:
 	_fog.position=focus
 	_fog.visible=(fog_amount>.015 or dry or storm>.01) and effects_scale>0.0
 	if _fog.visible:
-		_fog_material.set_shader_parameter("fog_amount",minf(.40,fog_amount+.085*storm+.19*pulse+(.076 if dry else 0.0))*effects_scale)
-		_fog_material.set_shader_parameter("fog_tint",Color(.78,.60,.38) if dry else Color(.66,.74,.82).lerp(Color(.30,.40,.53),_light_strength*.7).lerp(Color(.87,.92,1.0),pulse))
+		# A restrained neutral haze preserves the authored roof and street
+		# detail. Keep the same world-aligned shader and particle budget.
+		var amount:=minf(.32,fog_amount*.80+.065*storm+.16*pulse+(.062 if dry else 0.0))*effects_scale
+		var tint:=Color(.74,.64,.47) if dry else Color(.70,.75,.79).lerp(Color(.40,.47,.56),_light_strength*.56).lerp(Color(.88,.93,.98),pulse)
+		if absf(amount-_last_fog_amount)>.001:
+			_last_fog_amount=amount
+			_fog_material.set_shader_parameter("fog_amount",amount)
+		if tint!=_last_fog_tint:
+			_last_fog_tint=tint
+			_fog_material.set_shader_parameter("fog_tint",tint)
 	if focus.distance_to(_last_focus)>1800.0:
 		drops.clear()
 		_budget=0.0
@@ -252,8 +262,8 @@ func _draw() -> void:
 		else:brake_on=bool(car.get("brake_lights_on"))
 		for local in Lamps.points_for(car,true):
 			var p:=anchor.to_global(local)+forward*29.0
-			_glint(p,angle,22.0,83.0,Color(.77,.88,1.0,opacity*.8))
-			_glint(p+forward*8.0,angle,8.0,49.0,Color(.92,.96,1.0,opacity*.65))
+			_glint(p,angle,23.0,87.0,Color(.88,.94,1.0,opacity*.8))
+			_glint(p+forward*8.0,angle,8.0,49.0,Color(.95,.97,1.0,opacity*.65))
 		for local in Lamps.points_for(car):
 			var p:=anchor.to_global(local)-forward*16.0
 			_glint(p,angle,15.0,44.0,Color(1.0,.12,.18,opacity*(1.0 if brake_on else .48)))

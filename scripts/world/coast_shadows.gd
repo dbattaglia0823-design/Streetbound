@@ -4,6 +4,7 @@ extends Node2D
 const Art = preload("res://scripts/world/coast_art.gd")
 const Scenery = preload("res://scripts/world/coast_scenery.gd")
 const DowntownPilot = preload("res://scripts/world/downtown_block_pilot.gd")
+const Finish = preload("res://scripts/visual/motor_finish.gd")
 var prop_list: Array[Dictionary] = []
 var origin_m := Vector2.ZERO
 
@@ -11,12 +12,20 @@ func _ready() -> void:
 	texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 
 var _last_sun:=Vector2.ZERO
+var _last_night:=-1.0
 func refresh_sun() -> void:
-	if _last_sun.distance_squared_to(preload("res://scripts/visual/motor_finish.gd").sun)>.0025:
+	if _last_sun.distance_squared_to(Finish.sun)>.0025 or absf(_last_night-Finish.night)>.08:
 		queue_redraw()
 
 func _draw() -> void:
-	_last_sun=preload("res://scripts/visual/motor_finish.gd").sun
+	_last_sun=Finish.sun
+	_last_night=Finish.night
+	var daylight:=1.0-clampf(Finish.night,0.0,1.0)
+	# One detailed cast silhouette plus a soft contact field.
+	# Fade the directional sun cast away at night, retaining contact
+	# depth. The same cached radial texture as the lamp system avoids
+	# GPU readbacks, additional shaders/viewports and extra draw calls.
+	var ambient:Texture2D=Finish.texture()
 	for prop in prop_list:
 		if Scenery.editor_hidden.has(Scenery.editor_key(prop)):
 			continue
@@ -36,7 +45,7 @@ func _draw() -> void:
 		var span:=minf(size.x,size.y)
 		var rise:=minf(span*.48,56.0) if vegetation else minf(span*.28,86.0)
 		if kind in ["road_prop","industrial_prop"]:rise=minf(span*.52,31.0)
-		var projection := preload("res://scripts/visual/motor_finish.gd").sun*rise
+		var projection := Finish.sun*rise
 		var angle := float(prop.angle)
 		# Keep projected building silhouettes consistent with the custom art.
 		# Otherwise the old workshop atlas casts a mismatched shadow beside
@@ -59,23 +68,18 @@ func _draw() -> void:
 				center+=fitted.get_center().rotated(angle)
 				size=fitted.size
 				artwork=skin
+		var rect:=Rect2(-size*.5,size)
+		var soft_margin:=clampf(span*.13,6.0,28.0)
+		var ink:=Color(.055,.070,.082,1.0)
 		draw_set_transform(center+projection,angle)
-		if artwork != null:
-			# Reuse the loaded silhouette for the sun shadow, penumbra and
-			# contact band. Sprite alpha also preserves openings and foliage.
-			var rect:=Rect2(-size*.5,size)
-			var blur:=clampf(span*.035,1.5,11.0)
-			var ink:=Color(.035,.051,.078,.24 if vegetation else .26)
-			draw_texture_rect(artwork,rect.grow(blur),false,Color(ink,.085))
-			draw_texture_rect(artwork,rect,false,ink)
-			draw_set_transform(center+projection*.15,angle)
-			draw_texture_rect(artwork,rect.grow(blur*.72),false,Color(ink,.26))
-		else:
-			# Procedural roofs and planters also cast a shadow. Two very
-			# restrained passes provide penumbra without dynamic lighting.
-			for softness in [1.10,1.0]:
-				var rect := Rect2(-size*.5*softness,size*softness)
-				draw_rect(rect,Color(.10,.14,.16,.065 if softness>1.0 else .105),true)
-			if vegetation:
-				draw_circle(Vector2.ZERO,minf(size.x,size.y)*.44,Color(.12,.18,.14,.11))
+		if artwork!=null and daylight>.06:
+			# A single restrained cast preserves the actual tree/roof
+			# silhouette without the old stacked hard outline bands. A
+			# nonexistent sun at deep night does not cast a shadow.
+			var opacity:float=(.185 if vegetation else .205)*daylight
+			draw_texture_rect(artwork,rect,false,Color(ink,opacity))
+		draw_set_transform(center+projection*.08,angle)
+		# A feathered ambient contact field replaces both duplicate
+		# hard silhouettes. Keep it under the actual sprite footprint.
+		draw_texture_rect(ambient,rect.grow(soft_margin*1.15),false,Color(ink,lerpf(.38,.57,daylight)))
 	draw_set_transform(Vector2.ZERO)

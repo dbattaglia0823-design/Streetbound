@@ -93,7 +93,7 @@ func _prepare() -> void:
 		# Stable seed leaves some homes dark at night.
 		if style=="residential" and posmod(int(prop.get("seed",0)),4)==0:continue
 		for side in [-1.0,1.0]:
-			var offset:=Vector2(side*size.x*.25,frontage*size.y*.48).rotated(angle)
+			var offset:=Vector2(side*size.x*.25,frontage*size.y*(.48 if modular else .40)).rotated(angle)
 			var count:=sources.size()
 			_add((center-origin_m)*PPM+offset,style,true)
 			if modular and sources.size()>count:
@@ -122,7 +122,7 @@ func _draw_reflections() -> void:
 		var tint: Color=source.color
 		var size:=Vector2(42.0,105.0)*clampf(float(source.radius)/180.0,.75,1.4)
 		reflection_canvas.draw_set_transform(p,float(source.angle))
-		tint.a=float(source.strength)*.82
+		tint.a=float(source.strength)*.75
 		reflection_canvas.draw_texture_rect(texture(),Rect2(-size*.5,size),false,tint)
 		tint.a*=.8
 		reflection_canvas.draw_texture_rect(texture(),Rect2(-size*Vector2(.13,.36),size*Vector2(.26,.72)),false,tint)
@@ -136,12 +136,17 @@ func _draw() -> void:
 		var tint: Color=source.color
 		tint.a=float(source.strength)
 		draw_texture_rect(texture(),Rect2(p-Vector2.ONE*radius,Vector2.ONE*radius*2),false,tint)
-		tint.a=.7
+		tint.a=.72
 		if source.has("fascia_angle"):
 			# Local frontage strips rotate and scale with their catalog object.
 			var axis:=Vector2.from_angle(float(source.fascia_angle))*float(source.fascia_width)
 			for panel in 3:
 				var start:=p+axis*(float(panel)/3.0-.5)
 				draw_line(start,start+axis*.27,tint,3.6,true)
+		elif bool(source.get("building",false)):
+			# Generic authored art often contains transparent roof trim.
+			# Retain a small feathered warm source, not invented bars.
+			tint.a=.62
+			draw_texture_rect(texture(),Rect2(p-Vector2.ONE*4,Vector2.ONE*8),false,tint)
 		else:
-			draw_circle(p,3.4,tint)
+			draw_circle(p,2.9,tint)
