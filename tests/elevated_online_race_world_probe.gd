@@ -132,6 +132,7 @@ func _run()->void:
 		race._host_offer()
 		check("ground_host_cannot_offer_tunnel_event",race.state=="idle")
 		check("host_real_underground_contact",_place(local,circuit,0,-1))
+		local.global_rotation=wrapf(local.global_rotation+PI,-PI,PI)
 		race._host_offer()
 		check("host_offers_underground_circuit",race.state=="lobby" and race.event_id==CIRCUIT)
 		check("guest_attempted_wrong_level_ready",await _poll(func()->bool:return FileAccess.file_exists(invite+".wrong-ready")))
@@ -168,7 +169,22 @@ func _run()->void:
 		if check("sprint_guest_ready",await _poll(func()->bool:return race.entries.has(id) and bool(race.entries[id].get("ready",false)))):
 			race._host_start()
 			check("sprint_staged_same_level",race.state=="countdown" and remote.road_layer==-1 and local.road_layer==-1)
-			if check("sprint_green",await _poll(func()->bool:return race.state=="running")):
+			var host_pose:Transform2D=local.global_transform
+			var remote_pose:Transform2D=remote.global_transform
+			var host_fuel:=local.nitrous_fuel_seconds
+			var remote_fuel:=remote.nitrous_fuel_seconds
+			var locked_witness:Dictionary={"ticks":0,"exact":true}
+			var green:bool=await _poll(func()->bool:
+				if race.state=="countdown":
+					locked_witness.ticks+=1
+					locked_witness.exact=locked_witness.exact and local.race_grid_owned_by(race) and remote.race_grid_owned_by(race) and local.global_transform==host_pose and remote.global_transform==remote_pose and local.linear_velocity.is_zero_approx() and remote.linear_velocity.is_zero_approx() and local.steering==0.0 and remote.steering==0.0 and not local.nitrous_active and not remote.nitrous_active
+					# Exercise direct command writes as well as real guest RPCs.
+					local.command=Vector4(1,1,1,1);local.nitrous_requested=true
+					remote.command=Vector4(1,1,-1,1);remote.nitrous_requested=true
+				return race.state=="running"
+			)
+			check("host_and_authoritative_guest_pose_frozen_until_green",locked_witness.ticks>=15 and locked_witness.exact and local.nitrous_fuel_seconds==host_fuel and remote.nitrous_fuel_seconds==remote_fuel)
+			if check("sprint_green",green and not local.race_grid_locked() and not remote.race_grid_locked()):
 				# Actual physics, not artificial checkpoint advancement.
 				local.command=Vector4(1,0,0,0)
 				check("physical_host_and_remote_car_cross_first_gate",await _poll(func()->bool:return int(race.entries[1].get("next_gate",0))>=1 and int(race.entries[id].get("next_gate",0))>=1,25.0))
@@ -204,8 +220,21 @@ func _run()->void:
 			_mark(invite+".shape-wrong-ready")
 			check("guest_observes_actual_polygon_valid_pose",await _poll(func()->bool:return race._near_start(local)))
 		race._on_ready_pressed()
-		check("guest_sprint_countdown",await _poll(func()->bool:return race.state=="countdown") and local.can_reach_road_layer(-1))
-		if check("guest_sprint_green",await _poll(func()->bool:return race.state=="running")):
+		check("guest_sprint_countdown",await _poll(func()->bool:return race.state=="countdown") and local.can_reach_road_layer(-1) and local.race_grid_owned_by(race))
+		var guest_pose:Transform2D=local.global_transform
+		var guest_fuel:=local.nitrous_fuel_seconds
+		var witness:Dictionary={"ticks":0,"exact":true}
+		var guest_green:bool=await _poll(func()->bool:
+			if race.state=="countdown":
+				witness.ticks+=1
+				witness.exact=witness.exact and local.race_grid_owned_by(race) and local.global_transform==guest_pose and local.linear_velocity.is_zero_approx() and local.steering==0.0 and not local.nitrous_active
+				local.command=Vector4(1,1,1,1);local.nitrous_requested=true
+				# Actual adversarial guest controls; host ignores them while staged.
+				net._submit_controls.rpc_id(1,Vector4(1,1,-1,1),true)
+			return race.state=="running"
+		)
+		check("guest_prediction_and_actual_controls_cannot_move_staged_car",witness.ticks>=15 and witness.exact and local.nitrous_fuel_seconds==guest_fuel)
+		if check("guest_sprint_green",guest_green and not local.race_grid_locked()):
 			local.command=Vector4(1,0,0,0)
 			var done:bool=await _poll(func()->bool:
 				if str(race.entries.get(session.own_id(),{}).get("status",""))=="finished":local.command=Vector4(0,1,0,0)

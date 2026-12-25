@@ -78,6 +78,9 @@ func _run() -> void:
 		return
 	var game: Node = current_scene
 	var hud:Node=game.race_results_hud
+	var verify_countdown:bool="--countdown-hud" in args
+	var countdown_hud:Node=game.get("race_countdown_hud") as Node if verify_countdown else null
+	if verify_countdown:check("actual_main_countdown_hud_initially_hidden",is_instance_valid(countdown_hud) and not countdown_hud.card_visible())
 	var wallet:VehicleOwnership=game.vehicle_ownership
 	var balance:=wallet.balance
 	check("initial_result_card_hidden",is_instance_valid(hud) and not hud.panel.visible and hud.current.is_empty())
@@ -106,8 +109,8 @@ func _run() -> void:
 			var id: int = int(net.peer_cars.keys()[0])
 			var local: VehicleController2D = game.get("vehicle")
 			var remote: VehicleController2D = net.peer_cars[id]
-			Grid.teleport(local,Grid.pose(start,heading))
-			Grid.teleport(remote,Grid.pose(start + heading * 3.0,heading))
+			Grid.teleport(local,Grid.pose(start,-heading))
+			Grid.teleport(remote,Grid.pose(start + heading * 3.0,-heading))
 			race._host_offer()
 			check("host_offers_authored_event_by_stable_id",
 				race.state=="lobby" and race.event_id==race_id and
@@ -120,11 +123,14 @@ func _run() -> void:
 				check("map_builder_grid_stages_real_cars",
 					race.state=="countdown" and
 					race._countdown_slots.get(id,{}) is Dictionary and
-					race.input_locked(id))
+					race.input_locked(id) and local.race_grid_owned_by(race) and remote.race_grid_owned_by(race))
+				if verify_countdown:
+					check("actual_main_host_countdown_card_before_green",await _poll(func()->bool:return countdown_hud.card_visible() and countdown_hud.number.text in ["READY","3","2","1"]) and race.state=="countdown" and local.race_grid_locked())
 				var running: bool = await _poll(func()->bool:
 					return race.state=="running")
-				check("host_transitions_authoritative_authored_green",running)
+				check("host_transitions_authoritative_authored_green",running and not local.race_grid_locked() and not remote.race_grid_locked())
 				if running:
+					if verify_countdown:check("actual_main_host_GO_only_after_green",await _poll(func()->bool:return countdown_hud.card_visible() and countdown_hud.number.text=="GO") and race.state=="running" and not local.race_grid_locked())
 					check("cannot_finish_custom_sprint_without_first_gate",
 						race.results.is_empty() and
 						int(race.entries[id].get("next_gate",-1))==0)
@@ -170,15 +176,22 @@ func _run() -> void:
 					var pose:Dictionary=race.authored_grid_pose(race.active_grid,ids.find(own_id)) if ids.has(own_id) else {}
 					var error_m:=local.position.distance_to(Grid.point(pose)*20.0)/20.0 if not pose.is_empty() else INF
 					var yaw_error:=absf(angle_difference(local.rotation,Grid.angle(pose))) if not pose.is_empty() else INF
-					observed[phase]=local.external_input and race.input_locked(own_id) and error_m<.10 and yaw_error<.02
+					observed[phase]=local.external_input and race.input_locked(own_id) and local.race_grid_owned_by(race) and error_m<.10 and yaw_error<.02
 					print("CLIENT APPLIED COUNTDOWN grid_error_m=",error_m," yaw_error_rad=",yaw_error," input_locked=",local.external_input and race.input_locked(own_id))
 				elif phase=="running":
-					observed[phase]=race.entries.has(own_id) and str(race.entries[own_id].get("status",""))=="racing" and not race.input_locked(own_id)
+					observed[phase]=race.entries.has(own_id) and str(race.entries[own_id].get("status",""))=="racing" and not race.input_locked(own_id) and not local.race_grid_locked()
 				else:
 					observed[phase]=race.results.is_empty() and race.entries.size()==2 and str(race.entries.get(own_id,{}).get("status",""))=="dnf"
 					observed["dnf_card"]=hud.panel.visible and hud.current.get("phase")=="final" and hud.current.get("outcome")=="DNF" and not hud.current.get("settled",true) and hud.current.get("cash",-1)==0 and hud.current.get("player_xp",-1)==0 and hud.current.get("car_xp",-1)==0 and hud.current.get("part",{})=={} and hud.loot_name.text=="NO PART EARNED" and wallet.balance==balance
 			)
 			race._on_ready_pressed()
+			if verify_countdown:
+				check("actual_main_guest_card_before_green",await _poll(func()->bool:return countdown_hud.card_visible() and countdown_hud.number.text in ["READY","3","2","1"]) and race.state=="countdown" and local.race_grid_locked())
+				# A deliberately expired visual clock must display WAIT, not
+				# advance real countdown physics or show an unauthorized GO.
+				race._client_countdown_end_ms=Time.get_ticks_msec()-1
+				check("actual_main_guest_expired_estimate_waits_physically_locked",await _poll(func()->bool:return countdown_hud.card_visible() and countdown_hud.number.text=="WAIT") and race.state=="countdown" and local.race_grid_locked())
+				check("actual_main_guest_GO_only_after_authoritative_release",await _poll(func()->bool:return countdown_hud.card_visible() and countdown_hud.number.text=="GO") and race.state=="running" and not local.race_grid_locked())
 			var all_received:=await _poll(func()->bool:return observed.has("results"))
 			check("guest_sees_authored_grid_and_shared_countdown",bool(observed.get("countdown",false)))
 			check("guest_receives_authoritative_start",bool(observed.get("running",false)))

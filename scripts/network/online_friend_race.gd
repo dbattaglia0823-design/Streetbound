@@ -103,6 +103,8 @@ var _sync_elapsed := 0.0
 var _ui_elapsed := 0.0
 var _host_car_was_external := false
 var _client_car_was_external := false
+var _locked_grid_cars:Array[VehicleController2D]=[]
+var _local_grid_engaged:=false
 var _countdown_slots: Dictionary = {}
 var panel: PanelContainer
 var status_label: Label
@@ -157,6 +159,7 @@ func _ready() -> void:
 	session.peer_connection_suspended.connect(_on_peer_suspended)
 	session.peer_id_rebound.connect(_on_peer_rebound)
 	session.reconnect_finished.connect(_on_reconnect_finished)
+	session.reconnect_started.connect(_on_grid_reconnect_started)
 	session.session_closed.connect(_on_session_closed)
 	if session.hosting and is_instance_valid(online_world.shared_police):
 		online_world.shared_police.clean_escape.connect(_dynamic_clean_escape)
@@ -723,6 +726,44 @@ func _stage_pose(car: VehicleController2D, pose: Dictionary) -> bool:
 	Grid.teleport(car, pose)
 	return car.reconcile_road_contact(int(grade.road), float(grade.height_m)) and _layer_eligible(car, active_road_layer)
 
+## Ownership is local to this race controller and to actual staged cars.
+## The physical vehicle lock also covers external inputs, slope and impacts.
+func _hold_grid_car(car:VehicleController2D)->bool:
+	if not is_instance_valid(car) or not car.lock_race_grid(self):return false
+	if not _locked_grid_cars.has(car):
+		_locked_grid_cars.append(car)
+		car.vehicle_reset.connect(_on_staged_vehicle_reset.bind(car))
+	if car==online_world.local_vehicle and not _local_grid_engaged:
+		_local_grid_engaged=true
+		if session.hosting:_host_car_was_external=car.external_input
+		else:_client_car_was_external=car.external_input
+		car.external_input=true
+	return true
+
+func _release_grid_car(car:VehicleController2D)->void:
+	_locked_grid_cars.erase(car)
+	if not is_instance_valid(car):return
+	var callback:=_on_staged_vehicle_reset.bind(car)
+	if car.vehicle_reset.is_connected(callback):car.vehicle_reset.disconnect(callback)
+	car.unlock_race_grid(self)
+	if is_instance_valid(online_world) and car==online_world.local_vehicle and _local_grid_engaged:
+		_local_grid_engaged=false
+		var prior:=_host_car_was_external if is_instance_valid(session) and session.hosting else _client_car_was_external
+		car.external_input=prior or (get_tree()!=null and get_tree().paused) or (is_instance_valid(session) and session.reconnecting)
+
+func _release_grid_cars()->void:
+	for car in _locked_grid_cars.duplicate():_release_grid_car(car)
+	_locked_grid_cars.clear()
+	_local_grid_engaged=false
+
+func _on_staged_vehicle_reset(_car:VehicleController2D)->void:
+	if state!="countdown":return
+	if session.hosting:_host_cancel()
+	elif session.active:_request_forfeit.rpc_id(1,race_id)
+
+func _on_grid_reconnect_started()->void:
+	if not session.hosting:_release_grid_cars()
+
 func _record_level_pair(record: Dictionary, car: VehicleController2D) -> bool:
 	var current := _layer_eligible(car, active_road_layer)
 	var previous := bool(record.get("prev_level_ok", active_road_layer == 0))
@@ -733,7 +774,7 @@ func _stage_level_ok(car:VehicleController2D)->bool:
 	return _layer_eligible(car,active_road_layer) and (not active_mixed_grade or not MixedRoute.flat_vehicle_contact(online_world.world,car).is_empty())
 
 func _near_start(car: VehicleController2D) -> bool:
-	return is_instance_valid(car) and not car.garage_ghost and _stage_level_ok(car) and \
+	return is_instance_valid(car) and not car.garage_ghost and not car.race_grid_locked() and _stage_level_ok(car) and \
 		(GateShape.contains(active_start_shape,car.global_position/PPM,active_stage_radius_m) if not active_start_shape.is_empty() else car.global_position.distance_to(start_m * PPM) <= active_stage_radius_m * PPM) and \
 		car.linear_velocity.length() <= STAGE_MAX_SPEED_PX
 
@@ -872,6 +913,8 @@ func _host_start() -> void:
 			if not _stage_pose(car, Grid.pose(slot_m, direction)):
 				_host_cancel()
 				return
+		if not _hold_grid_car(car):
+			_host_cancel();return
 		entries[id]["status"] = "staged"
 		entries[id]["car_id"] = str(session.players.get(id,{}).get("car_id",""))
 		entries[id]["prev_position"] = car.global_position
@@ -882,8 +925,6 @@ func _host_start() -> void:
 		entries[id]["lap"] = 1
 		entries[id]["off_route_seconds"] = 0.0
 		entries[id]["ms"] = 0
-	_host_car_was_external = online_world.local_vehicle.external_input
-	online_world.local_vehicle.external_input = true
 	countdown_deadline = Time.get_ticks_msec() + START_DELAY_MS
 	state = "countdown"
 	_status = "All cars staged. Race starts in 4.5 seconds."
@@ -893,7 +934,7 @@ func _host_green() -> void:
 	if state != "countdown":
 		return
 	for id in entries:
-		if str(entries[id].get("status", "")) == "staged" and not _stage_level_ok(_car_for(int(id))):
+		if str(entries[id].get("status", "")) == "staged" and (not _stage_level_ok(_car_for(int(id))) or not _car_for(int(id)).race_grid_owned_by(self)):
 			_host_cancel()
 			return
 	if not dynamic_offer_id.is_empty():
@@ -905,7 +946,6 @@ func _host_green() -> void:
 	started_ms = Time.get_ticks_msec()
 	cut_at_ms=started_ms+1000*int(active_reward_settings.get("cut_seconds",30))
 	next_cut_ms=cut_at_ms
-	online_world.local_vehicle.external_input = _host_car_was_external
 	for id in entries:
 		if str(entries[id].get("status", "")) != "staged":
 			continue
@@ -929,6 +969,7 @@ func _host_green() -> void:
 		_: _status = "GREEN! Quarter-mile sprint to the finish."
 	if not dynamic_run_id.is_empty():
 		_status += " TEAM PURSUIT: host must finish and escape."
+	_release_grid_cars()
 	_publish()
 
 func _dynamic_clean_escape(_heat: int) -> void:
@@ -953,6 +994,7 @@ func _host_forfeit(id: int, reason: String) -> void:
 		return
 	entries[id]["status"] = "dnf"
 	entries[id]["reason"] = reason
+	if state=="countdown":_release_grid_car(_car_for(id))
 	_publish()
 	_host_check_done()
 
@@ -995,8 +1037,7 @@ func _host_check_done() -> void:
 func _host_cancel() -> void:
 	if not session.hosting or state == "idle":
 		return
-	if state == "countdown":
-		online_world.local_vehicle.external_input = _host_car_was_external
+	_release_grid_cars()
 	if not dynamic_run_id.is_empty():
 		online_world.dynamic_finish(dynamic_run_id,false)
 	state = "aborted"
@@ -1266,6 +1307,7 @@ func _cycle_view()->void:
 	_return_view()
 
 func _exit_tree()->void:
+	_release_grid_cars()
 	_return_view()
 
 func _sync_view_layer(layer: int) -> void:
@@ -1291,9 +1333,10 @@ func _physics_process(dt: float) -> void:
 					_host_cancel()
 			"countdown":
 				for id in entries:
+					if str(entries[id].get("status",""))!="staged":continue
 					var car := _car_for(int(id))
-					if not is_instance_valid(car):
-						continue
+					if not is_instance_valid(car) or not car.race_grid_owned_by(self):
+						_host_cancel();return
 					car.command = Vector4.ZERO
 					car.nitrous_requested = false
 					if not _stage_level_ok(car) or car.global_position.distance_to(
@@ -1479,27 +1522,23 @@ func _apply_race_state(payload: Dictionary) -> void:
 		# from network payout numbers.
 		_award_own_finish()
 	_report_result_state()
-	if next_state == "countdown":
-		if previous != "countdown" or old_race != race_id:
-			# Position only the local visual/client simulation; the host
-			# already teleported and owns the authoritative physical car.
-			_client_car_was_external = online_world.local_vehicle.external_input
-			var slots: Dictionary = payload.get("slots", {})
-			var my_slot: Variant = slots.get(int(session.own_id()))
-			if my_slot is Dictionary:
-				if not _stage_pose(online_world.local_vehicle, my_slot):
-					_status = "Start grid unsupported on this level; waiting for host correction."
-			elif my_slot is Vector2:
-				if not _stage_pose(online_world.local_vehicle, Grid.pose(my_slot, direction)):
-					_status = "Start grid unsupported on this level; waiting for host correction."
-			online_world.local_vehicle.external_input = true
-		var half_rtt := clampi(
-			int(session.network_stats().get("rtt_ms", 0)) / 2, 0, 200)
-		_client_countdown_end_ms = Time.get_ticks_msec() + \
-			maxi(0, int(payload.get("remaining_ms", 0)) - half_rtt)
-	elif previous == "countdown":
-		online_world.local_vehicle.external_input = \
-			_client_car_was_external or get_tree().paused or session.reconnecting
+	var local:=online_world.local_vehicle as VehicleController2D
+	var me:=int(session.own_id())
+	var staged:bool=next_state=="countdown" and str(entries.get(me,{}).get("status",""))=="staged"
+	if staged:
+		if previous!="countdown" or old_race!=race_id or not local.race_grid_owned_by(self):
+			# Only actual participants snap; spectators never lose input.
+			var slots:Dictionary=payload.get("slots",{})
+			var my_slot:Variant=slots.get(me)
+			var valid_pose:bool=false
+			if my_slot is Dictionary:valid_pose=_stage_pose(local,my_slot)
+			elif my_slot is Vector2:valid_pose=_stage_pose(local,Grid.pose(my_slot,direction))
+			if not valid_pose or not _hold_grid_car(local):
+				_status="Start grid unsupported on this level; requesting forfeit."
+				_request_forfeit.rpc_id(1,race_id)
+		var half_rtt:=clampi(int(session.network_stats().get("rtt_ms",0))/2,0,200)
+		_client_countdown_end_ms=Time.get_ticks_msec()+maxi(0,int(payload.get("remaining_ms",0))-half_rtt)
+	elif _local_grid_engaged:_release_grid_cars()
 	_refresh_ui()
 	authoritative_state_applied.emit(race_id,state)
 
@@ -1722,9 +1761,7 @@ func _on_reconnect_finished() -> void:
 		_refresh_ui()
 
 func _on_session_closed(_reason: String) -> void:
-	if online_world != null and is_instance_valid(online_world.local_vehicle) and \
-			state == "countdown":
-		online_world.local_vehicle.external_input = false
+	_release_grid_cars()
 	_return_view()
 	_reconnect_receipts.clear()
 	_reconnect_state_peers.clear()
@@ -1809,10 +1846,7 @@ func _refresh_ui() -> void:
 			status_label.text = header + "\n" + ", ".join(listed) + \
 				"\n" + _status + "\n" + _reward_preview(event_id)
 		"countdown":
-			var remaining := maxi(0, countdown_deadline - Time.get_ticks_msec()) \
-				if session.hosting else maxi(0, _client_countdown_end_ms - Time.get_ticks_msec())
-			status_label.text = header + "\nSTART IN %.1f SECONDS" % [
-				float(remaining) / 1000.0] + "\nAll cars held until green."
+			status_label.text=header+"\nWAIT FOR GREEN / RACERS HELD"
 		"running":
 			var listing := []
 			for id in entries:

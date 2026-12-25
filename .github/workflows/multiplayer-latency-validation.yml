@@ -261,10 +261,10 @@ jobs:
       - name: Real two-process authored paved circuit host-selected event and validated DNF
         run: |
           set -euo pipefail
-          timeout --signal=SIGINT --kill-after=5s 115s ./Godot_v4.6.3-stable_linux.x86_64 --headless --path . --script res://tests/online_friend_circuit_world_probe.gd -- host >/tmp/friend-circuit-host.log 2>&1 &
+          timeout --signal=SIGINT --kill-after=5s 115s ./Godot_v4.6.3-stable_linux.x86_64 --headless --path . --script res://tests/online_friend_circuit_world_probe.gd -- host --countdown-hud >/tmp/friend-circuit-host.log 2>&1 &
           host_pid=$!
           sleep 2
-          timeout --signal=SIGINT --kill-after=5s 115s ./Godot_v4.6.3-stable_linux.x86_64 --headless --path . --script res://tests/online_friend_circuit_world_probe.gd -- guest >/tmp/friend-circuit-guest.log 2>&1 &
+          timeout --signal=SIGINT --kill-after=5s 115s ./Godot_v4.6.3-stable_linux.x86_64 --headless --path . --script res://tests/online_friend_circuit_world_probe.gd -- guest --countdown-hud >/tmp/friend-circuit-guest.log 2>&1 &
           guest_pid=$!
           guest_code=0
           host_code=0

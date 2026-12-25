@@ -114,9 +114,15 @@ func _run() -> void:
 	event.set_physics_process(false)
 	# Stage five metres away, then require teleportation to the saved slot.
 	car.global_position=Vector2(295,826)*Grid.PPM
-	car.global_rotation=PI/2.0
+	car.global_rotation=-PI/2.0 # Facing directly opposite the grid.
 	car.linear_velocity=Vector2(3,1)
-	check("race_can_stage_from_staging_circle",event.available and event.can_stage())
+	check("race_can_stage_from_staging_circle_facing_backward",event.available and event.can_stage())
+	car.global_position=Vector2(280,826)*Grid.PPM
+	check("outside_start_radius_still_rejected",not event.can_stage())
+	car.global_position=Vector2(295,826)*Grid.PPM
+	car.linear_velocity=Vector2(20,0)
+	check("excessive_approach_speed_still_rejected",not event.can_stage())
+	car.linear_velocity=Vector2(3,1)
 	check("staging_location_differs_from_grid_spawn",car.global_position.distance_to(Grid.point(race.player_start)*Grid.PPM)>4.9*Grid.PPM)
 	check("race_starts_from_saved_positions",event.start_race() and
 		car.global_position.distance_to(Grid.point(race.player_start)*Grid.PPM)<.01)
@@ -136,12 +142,33 @@ func _run() -> void:
 			positioned=positioned and event.rivals[i].global_position.distance_to(Grid.point(race.enemy_starts[i])*Grid.PPM)<.01
 			positioned=positioned and event.rivals[i].linear_velocity.is_zero_approx()
 	check("ai_slots_are_exact_and_nonmoving_before_countdown",positioned)
+	var staged_pose:Transform2D=car.global_transform
+	var fuel_before:=car.nitrous_fuel_seconds
+	var staged_rivals:bool=event.rivals.all(func(ai):return ai.race_grid_owned_by(event))
+	var held:=car.race_grid_owned_by(event) and staged_rivals
+	# Real controller forces with every control pressed; even injected
+	# velocity/yaw/pose before a physics tick cannot launch a staged car.
+	for tick in 120:
+		car.command=Vector4(1,1,1,1);car.nitrous_requested=true
+		car.step_vehicle(1.0/120.0,car.command)
+		held=held and car.global_transform==staged_pose and car.linear_velocity.is_zero_approx() and car.steering==0.0 and not car.nitrous_requested and not car.nitrous_active
+	check("countdown_holds_all_controls_pose_and_nitrous",held and car.nitrous_fuel_seconds==fuel_before and event.state=="countdown")
+	car.global_position+=Vector2(4,6);car.rotation+=.3;car.linear_velocity=Vector2(7,6)
+	car.step_vehicle(1.0/120.0,Vector4(1,0,1,0))
+	check("external_small_displacement_and_rotation_are_held",car.global_transform==staged_pose and car.linear_velocity.is_zero_approx())
+	var unrelated:VehicleController2D=load("res://scenes/vehicle.tscn").instantiate()
+	game.ground.add_child(unrelated);unrelated.set_physics_process(false)
+	check("unrelated_vehicle_not_locked",not unrelated.race_grid_locked());unrelated.queue_free()
 	event._physics_process(3.1)
 	check("rival_drivers_launch_after_lights",event.state=="running" and
 		event.rival_drivers.size()==3 and bool(event.rival_drivers[0].get("active")))
+	check("only_actual_green_releases_player_and_all_rivals",not car.race_grid_locked() and event.rivals.all(func(ai):return not ai.race_grid_locked()))
 	check("quitting_releases_all_ai",event.quit_race() and event.rivals.is_empty() and event.rival_drivers.is_empty())
-	check("grid_race_can_restart_after_quit",event.start_race() and event.rivals.size()==3)
-	event.quit_race()
+	check("grid_race_can_restart_after_quit",event.start_race() and event.rivals.size()==3 and car.race_grid_owned_by(event))
+	check("quit_during_countdown_releases_player",event.quit_race() and not car.race_grid_locked())
+	check("restart_then_vehicle_reset_releases_countdown",event.start_race() and car.race_grid_locked())
+	car.reset_vehicle()
+	check("reset_aborts_and_unlocks_without_stuck_car",event.state=="idle" and not car.race_grid_locked())
 	# Existing street/circuit/drag events also move a nearby staged player
 	# to one exact, stationary starting location, regardless of entry offset.
 	var builtin: Array=game.extra_races.duplicate()

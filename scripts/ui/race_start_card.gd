@@ -228,7 +228,7 @@ func update_eligibility() -> void:
 			if not feedback.is_empty() and is_visible_in_tree():
 				dynamic_notice.text=feedback
 				dynamic_notice.show()
-	hint_label.text = "F / R3 START   •   H HIDE" if can_start else "START ZONE  •  FACE ROUTE  •  15 MPH MAX"
+	hint_label.text = "F / R3 START   •   H HIDE" if can_start else "START ZONE  •  15 MPH MAX"
 
 func _on_start(standard:bool=false) -> void:
 	if not is_instance_valid(host) or get_tree().paused:

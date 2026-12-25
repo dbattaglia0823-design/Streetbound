@@ -585,7 +585,7 @@ func _physics_process(dt: float) -> void:
 			if garage_guest_states.has(id) and not car.garage_ghost:
 				garage_guest_states.erase(id)
 				if online_session.world_ready_peers.has(id) and not online_session.disconnected_since.has(id):_send_garage_reply(int(id),car,false)
-			if car.garage_ghost:
+			if car.garage_ghost or car.race_grid_locked():
 				car.command=Vector4.ZERO
 				car.nitrous_requested=false
 			elif is_instance_valid(friend_robbery) and friend_robbery.call("input_locked",int(id)):
@@ -639,7 +639,7 @@ func _physics_process(dt: float) -> void:
 				_last_sent_nitrous = latest_nitrous
 				_input_heartbeat_elapsed = 0.0
 		var my_state: Array = targets.get(online_session.own_id(), [])
-		if my_state.size() >= 3 and not local_vehicle.garage_ghost:
+		if my_state.size() >= 3 and not local_vehicle.garage_ghost and not local_vehicle.race_grid_locked():
 			var authority_now: Vector2 = RemoteBuffer.projected_local_authority(
 				my_state, _last_rtt_ms)
 			var error_px: float = local_vehicle.global_position.distance_to(
@@ -866,11 +866,12 @@ func _receive_states(sequence: int, states: Dictionary) -> void:
 	var my_state: Array = targets.get(online_session.own_id(), [])
 	if _first_authoritative_state and my_state.size() >= 3:
 		_first_authoritative_state = false
-		local_vehicle.global_position = my_state[0]
-		local_vehicle.rotation = my_state[1]
-		local_vehicle.linear_velocity = my_state[2]
-		_reconcile_local_road()
-		local_vehicle.reset_physics_interpolation()
+		if not local_vehicle.race_grid_locked():
+			local_vehicle.global_position = my_state[0]
+			local_vehicle.rotation = my_state[1]
+			local_vehicle.linear_velocity = my_state[2]
+			_reconcile_local_road()
+			local_vehicle.reset_physics_interpolation()
 		if _loading().operation=="Reconnecting online":_loading().finish()
 		else:_loading().scene_ready("res://scenes/main.tscn")
 
@@ -879,7 +880,7 @@ func _reconcile_local_road() -> void:
 		local_vehicle.reconcile_road_contact(int(_host_road_contact[0]),float(_host_road_contact[1]))
 
 func _unhandled_input(event: InputEvent) -> void:
-	if not online_session.active or online_session.hosting or get_tree().paused:
+	if not online_session.active or online_session.hosting or get_tree().paused or local_vehicle.race_grid_locked():
 		return
 	if event is InputEventKey and (event as InputEventKey).echo:
 		return
@@ -896,7 +897,7 @@ func _submit_action(action: String) -> void:
 	if not online_session.players.has(sender) or not peer_cars.has(sender):
 		return
 	var car := peer_cars[sender] as VehicleController2D
-	if car.garage_ghost:return
+	if car.garage_ghost or car.race_grid_locked():return
 	match action:
 		"transmission":
 			car.transmission.automatic = not car.transmission.automatic

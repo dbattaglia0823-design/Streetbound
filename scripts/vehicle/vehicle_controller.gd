@@ -93,6 +93,51 @@ var spawn_transform := Transform2D.IDENTITY
 # Local HUD preference only; never changes physics or scoring eligibility.
 var show_drift_feedback := true
 var external_input := false
+## Transient, per-car countdown ownership. A staged car remains physical
+## and collidable but does not integrate player/AI/network forces or grade.
+var _race_grid_owner:WeakRef
+var _race_grid_pose:=Transform2D.IDENTITY
+
+func race_grid_locked()->bool:
+	return _race_grid_owner!=null and is_instance_valid(_race_grid_owner.get_ref())
+
+func race_grid_owned_by(owner:Node)->bool:
+	return race_grid_locked() and _race_grid_owner.get_ref()==owner
+
+func lock_race_grid(owner:Node)->bool:
+	if not is_instance_valid(owner) or garage_ghost or is_airborne():return false
+	if race_grid_locked():return race_grid_owned_by(owner)
+	_race_grid_owner=weakref(owner)
+	_race_grid_pose=global_transform
+	_race_grid_stop()
+	return true
+
+func unlock_race_grid(owner:Node)->void:
+	if not race_grid_owned_by(owner):return
+	_race_grid_owner=null
+	_race_grid_stop()
+
+func _race_grid_stop()->void:
+	_garage_stop()
+	steering=0.0
+	_local_steer_intent=0.0
+	slip_angle=0.0
+	handbrake_grip_loss=0.0
+	_previous_handbrake=0.0
+	reverse_hold=0.0
+	reversing=false
+	_clear_arcade_drift()
+	_clear_awd_power_slide()
+	longitudinal_accel_mps2=0.0
+	engine_wheel_force_n=0.0
+	delivered_wheel_force_n=0.0
+
+func _hold_race_grid()->void:
+	if global_transform!=_race_grid_pose:
+		global_transform=_race_grid_pose
+		reset_physics_interpolation()
+	_race_grid_stop()
+
 ## Garage protection is transient and independent of the saved vehicle config.
 var garage_ghost:=false
 var garage_exit_pending:=false
@@ -608,6 +653,8 @@ static func player_steering_target(requested: float, assist: float, slide: float
 
 
 func _physics_process(dt: float) -> void:
+	if race_grid_locked():
+		_hold_race_grid();return
 	if garage_ghost:
 		step_vehicle(dt,Vector4.ZERO)
 		return
@@ -847,6 +894,8 @@ func _step_jump(dt: float) -> void:
 
 
 func step_vehicle(dt: float, controls: Vector4) -> void:
+	if race_grid_locked():
+		_hold_race_grid();return
 	if garage_ghost:
 		# CharacterBody2D is not a rigid body. Never integrate forces, and
 		# reject even externally applied displacement/rotation while parked.

@@ -103,7 +103,9 @@ func _ready() -> void:
 	available=true;z_index=6;add_to_group("streetbound_race");_refresh();queue_redraw()
 func _exit_tree() -> void:
 	_end_dynamic(false)
-	if is_instance_valid(player) and state in ["countdown","running"]:player.remove_from_group("race_participant")
+	if is_instance_valid(player):
+		player.unlock_race_grid(self)
+		if state in ["countdown","running"]:player.remove_from_group("race_participant")
 	_clear_rivals()
 func _lock_reason() -> String:
 	if int(definition.get("race_heat",0))>0 and not is_instance_valid(police):return "SINGLE-PLAYER UNDERGROUND CAREER ONLY"
@@ -138,7 +140,7 @@ func _stage_grade(car: VehicleController2D, slot: Dictionary) -> void:
 		car.reconcile_road_contact(-1,0.0)
 
 func can_stage() -> bool:
-	return available and state=="idle" and _lock_reason().is_empty() and not StartArea.busy(self) and is_instance_valid(player) and ObjectiveLayer.matches(player,_gate_layer(0)) and GateShape.contains(definition.points[0],player.global_position/PPM,float(definition.get("start_radius",8))) and StartArea.can_stage_at_speed(player.linear_velocity.length()) and Vector2.UP.rotated(player.rotation).dot(heading)>=.35
+	return available and state=="idle" and _lock_reason().is_empty() and not StartArea.busy(self) and is_instance_valid(player) and not player.race_grid_locked() and not player.garage_ghost and ObjectiveLayer.matches(player,_gate_layer(0)) and GateShape.contains(definition.points[0],player.global_position/PPM,float(definition.get("start_radius",8))) and StartArea.can_stage_at_speed(player.linear_velocity.length())
 func _dynamic_director() -> Node:
 	return get_tree().get_first_node_in_group("dynamic_events") if is_inside_tree() else null
 
@@ -210,6 +212,8 @@ func start_race(dynamic_token:String="") -> bool:
 	awaiting_escape=false;escape_remaining=0.0
 	staged_car_id=str(economy.active_id) if is_instance_valid(economy) else ""
 	_stage_grade(player,Grid.player_slot(definition))
+	if not player.lock_race_grid(self):
+		_end_dynamic(false);_clear_rivals();return false
 	_grid_start_m=player.global_position/PPM
 	_run_id="authored-%s-%s-%d"%[str(definition.id),str(economy.active_id) if is_instance_valid(economy) else "guest",Time.get_ticks_usec()]
 	_result_receipt={};_result_metadata={};_result_outcome="DNF";_result_place=0
@@ -262,6 +266,8 @@ func _spawn_rivals() -> bool:
 			var sprite:=enemy.get_node_or_null("Art/Sprite") as Sprite2D
 			if sprite!=null:sprite.modulate=Color.from_hsv(fmod(0.6+float(i)*.17,1.0),.34,1.0)
 		_stage_grade(enemy,definition.enemy_starts[i])
+		if not enemy.lock_race_grid(self):
+			enemy.queue_free();_clear_rivals();return false
 		var driver:=Node.new()
 		driver.name="MapRaceAIDriver%d"%(i+1)
 		driver.set_script(RivalDriver)
@@ -286,6 +292,7 @@ func _clear_rivals() -> void:
 			driver.queue_free()
 	for rival in rivals:
 		if is_instance_valid(rival):
+			rival.unlock_race_grid(self)
 			rival.collision_layer=0;rival.collision_mask=0
 			rival.hide()
 			rival.queue_free()
@@ -527,6 +534,7 @@ func quit_race() -> bool:
 	_result_receipt={};_report_result("final","FORFEIT",0,"RACE LEFT · NO REWARDS")
 	_end_dynamic(false)
 	state="idle";elapsed=0;countdown=0;result="";awaiting_escape=false
+	player.unlock_race_grid(self)
 	_clear_rivals()
 	player.remove_from_group("race_participant")
 	world_guidance.set_guidance(navigation,player,false)
@@ -541,6 +549,9 @@ func _finish(message: String,outcome:String="DNF",place:int=0,note:String="") ->
 	_report_result("final",outcome,place,note)
 	_end_dynamic(false)
 	state="results";result=message;status_timer=8;awaiting_escape=false
+	player.unlock_race_grid(self)
+	for rival in rivals:
+		if is_instance_valid(rival):rival.unlock_race_grid(self)
 	for driver in rival_drivers:
 		if is_instance_valid(driver):driver.call("stop")
 	player.remove_from_group("race_participant")
@@ -565,7 +576,7 @@ func _physics_process(dt: float) -> void:
 		_refresh()
 		return
 	if state=="countdown":
-		if not ObjectiveLayer.matches(player,_gate_layer(0)) or at.distance_to(_grid_start_m)>maxf(10.0,float(definition.get("start_radius",8))+3) or player.linear_velocity.length()>4:
+		if not player.race_grid_owned_by(self) or player.garage_ghost or not ObjectiveLayer.matches(player,_gate_layer(0)) or at.distance_to(_grid_start_m)>maxf(10.0,float(definition.get("start_radius",8))+3) or player.linear_velocity.length()>4:
 			_finish("FALSE START / RETURN TO GRID")
 		else:
 			countdown-=dt
@@ -574,6 +585,9 @@ func _physics_process(dt: float) -> void:
 					_finish("DISPATCH UNAVAILABLE / RUN FAILED");return
 				if not dynamic_claim_id.is_empty():_dynamic_pursuit_started=true
 				state="running";_previous_m=at;_previous_gate_layer_ok=ObjectiveLayer.matches(player,_gate_layer(next_checkpoint))
+				player.unlock_race_grid(self)
+				for rival in rivals:
+					if is_instance_valid(rival):rival.unlock_race_grid(self)
 				for driver in rival_drivers:
 					if is_instance_valid(driver):driver.call("launch")
 	elif state=="running":
@@ -625,8 +639,8 @@ func _refresh() -> void:
 		status_strip.set_status("running",false,"%s%s / FINISH COMPLETE\nLOSE POLICE / %ds / REWARDS PENDING"%["LIVE EVENT / " if not dynamic_claim_id.is_empty() else "",race_title,ceili(escape_remaining)])
 		return
 	match state:
-		"idle":message="%s / %s\n%s"%[race_title,race_type,"LOCKED: "+restriction if not restriction.is_empty() else "[ F ] START" if nearby and can_stage() else "SLOW TO 15 MPH / FACE ROUTE" if not StartArea.can_stage_at_speed(player.linear_velocity.length()) else "ENTER START AREA / FACE ROUTE"]
-		"countdown":message="%s\nSTART IN %d"%[race_title,maxi(1,ceili(countdown))]
+		"idle":message="%s / %s\n%s"%[race_title,race_type,"LOCKED: "+restriction if not restriction.is_empty() else "[ F ] START" if nearby and can_stage() else "SLOW TO 15 MPH" if not StartArea.can_stage_at_speed(player.linear_velocity.length()) else "ENTER START AREA"]
+		"countdown":message="%s\nWAIT FOR GREEN"%race_title
 		"running":message="%s / %.2fs\nLAP %d/%d · NEXT %s · %d AI · Pause to quit"%[race_title,elapsed,lap,int(definition.get("laps",1)),"FINISH" if next_checkpoint==0 or (definition.mode=="sprint" and next_checkpoint==checkpoints.size()-1) else "CHECKPOINT %d"%next_checkpoint,rivals.size()]
 	if state=="running" and definition.get("competition","")=="drift":
 		var key:=EventRules.event_key(world_id,str(definition.id))+"@"+staged_car_id
