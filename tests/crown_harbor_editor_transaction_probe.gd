@@ -3,6 +3,7 @@ extends SceneTree
 ## HOME/STREETBOUND_QA_PROFILE for every run; edits and save/reopen use a
 ## private map copy and never publish. Compare identical workloads/revisions.
 const Publication=preload("res://scripts/world/world_publication.gd")
+const Library=preload("res://scripts/dev/native_map_library.gd")
 var editor:Node
 var scene:Node
 var frame_samples:=PackedFloat64Array()
@@ -102,7 +103,7 @@ func run()->void:
 	var desired:String=editor.authoring._fingerprint(editor.authoring.doc)
 	var file:String=editor.map_switcher.current_file
 	var journal_path:="user://perf-map-library/"+file+".draft.json"
-	var journal:Variant=JSON.parse_string(FileAccess.get_file_as_string(journal_path))
+	var journal:Variant=Library.read_recovery(journal_path).get("doc")
 	if not journal is Dictionary or editor.authoring._fingerprint(journal)!=desired:printerr("FAIL durable journal ",journal_path);quit(1);return
 	start=Time.get_ticks_usec()
 	if not editor.map_switcher.save_current(editor,false):printerr("FAIL save");quit(1);return

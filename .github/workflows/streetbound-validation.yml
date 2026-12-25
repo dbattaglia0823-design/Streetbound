@@ -1121,6 +1121,14 @@ jobs:
           XDG_DATA_HOME="$qa" STREETBOUND_QA_PROFILE="$qa" timeout --signal=SIGINT --kill-after=5s 150s ./Godot_v4.6.3-stable_linux.x86_64 --headless --path . --fixed-fps 60 --script res://tests/native_editor_incremental_edit_test.gd 2>&1 | tee /tmp/native-editor-incremental-edit.log
           grep -q 'NATIVE EDITOR INCREMENTAL EDIT: PASS' /tmp/native-editor-incremental-edit.log
           ! grep -E 'SCRIPT ERROR:|ERROR: Failed to load script|Parse Error:|^FAIL ' /tmp/native-editor-incremental-edit.log
+      - name: Verify native published and Crown draft recovery durability and corrupt-save recovery
+        if: ${{ !cancelled() && steps.cold_import.outcome == 'success' }}
+        run: |
+          set -o pipefail
+          qa="$(mktemp -d)"
+          XDG_DATA_HOME="$qa" STREETBOUND_QA_PROFILE="$qa" timeout --signal=SIGINT --kill-after=5s 150s ./Godot_v4.6.3-stable_linux.x86_64 --headless --path . --fixed-fps 60 --script res://tests/native_editor_recovery_durability_test.gd 2>&1 | tee /tmp/native-editor-recovery-durability.log
+          grep -q 'CROWN RECOVERY AUDIT: PASS' /tmp/native-editor-recovery-durability.log
+          ! grep -E 'SCRIPT ERROR:|ERROR: Failed to load script|Parse Error:|^FAIL ' /tmp/native-editor-recovery-durability.log
       - name: Verify native scenery raster capture conservative bounds and authored ordering
         if: ${{ !cancelled() && steps.cold_import.outcome == 'success' }}
         run: |

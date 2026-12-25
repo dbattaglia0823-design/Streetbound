@@ -134,6 +134,7 @@ var bridge
 var source_ready := false
 var tool_name := "move_prop"
 const MapSwitcher=preload("res://scripts/dev/native_map_switcher.gd")
+const RecoveryLibrary=preload("res://scripts/dev/native_map_library.gd")
 var map_switcher=MapSwitcher.new()
 const RaceEditor=preload("res://scripts/dev/native_race_editor.gd")
 const MarkerEditor=preload("res://scripts/dev/native_marker_editor.gd")
@@ -318,6 +319,7 @@ var _setting_controls:=false
 var grid_button: Button
 var recovery_path: String="user://native-map-draft-"+ProjectSettings.globalize_path("res://").sha256_text().substr(0,12)+".json"
 var _recovery_revision:=-1
+var _recovery_error:=""
 var _auto_quit_before:=true
 var reload_button: Button
 var apply_button: Button
@@ -988,7 +990,10 @@ func _restore_gameplay_render() -> void:
 
 func _notice(message: String) -> void:
 	if is_instance_valid(authoring_notice):
-		authoring_notice.text = message
+		var warning:=str(map_switcher.recovery_error) if map_switcher.custom else _recovery_error
+		var note:=str(map_switcher.recovery_note) if map_switcher.custom else ""
+		authoring_notice.text = message if warning.is_empty() or message.contains(warning) else message+"\n"+warning
+		if not note.is_empty() and not authoring_notice.text.contains(note):authoring_notice.text+="\n"+note
 
 func _workspace_selectable(id: String) -> bool:
 	return not layer_flags.get("workspace_excluded",{}).has(id)
@@ -2702,16 +2707,20 @@ func _exit_tree() -> void:
 	MountainArt.editor_hidden={}
 	Scenery.editor_hidden={}
 
-func _save_recovery() -> void:
-	if map_switcher.custom:
-		map_switcher.save_recovery(self);return
-	if not standalone_mode or not active or not source_ready or not pending_drag.is_empty() or _recovery_revision==authoring.edit_revision:return
+func _save_recovery() -> bool:
+	if map_switcher.custom:return map_switcher.save_recovery(self)
+	if not standalone_mode or not active or not source_ready or _recovery_revision==authoring.edit_revision:return true
+	if not pending_drag.is_empty():return false
+	var ok:=RecoveryLibrary.write_recovery(recovery_path,JSON.stringify({"source_hash":authoring.baseline_hash,"world_sha":loaded_world_sha,"doc":authoring.doc})) if authoring.dirty else RecoveryLibrary.clear_recovery(recovery_path)
+	if not ok:
+		_recovery_error="Recovery draft could not be written. Your edits are still open; retry Save or check disk access." if authoring.dirty else "Saved map is intact, but the old recovery file could not be cleared. Retry Save or check disk access."
+		_notice(_recovery_error)
+		return false
+	var resolved_error:=not _recovery_error.is_empty()
+	_recovery_error=""
 	_recovery_revision=authoring.edit_revision
-	if not authoring.dirty:
-		if FileAccess.file_exists(recovery_path):DirAccess.remove_absolute(ProjectSettings.globalize_path(recovery_path))
-		return
-	var file:=FileAccess.open(recovery_path,FileAccess.WRITE)
-	if file!=null:file.store_string(JSON.stringify({"source_hash":authoring.baseline_hash,"world_sha":loaded_world_sha,"doc":authoring.doc}))
+	if resolved_error:_notice("Recovery draft saved." if authoring.dirty else "Recovery file cleared.")
+	return true
 
 func _restore_recovery() -> void:
 	if not standalone_mode or not source_ready or not FileAccess.file_exists(recovery_path):return
@@ -2781,11 +2790,12 @@ func _notification(what: int) -> void:
 	if what==NOTIFICATION_WM_CLOSE_REQUEST and active and standalone_mode:
 		if bridge.phase!="":
 			_notice("Please wait for Save to Game to finish before closing the editor.")
-		elif not draft_points.is_empty():
-			_notice("Finish or cancel the unfinished shape before closing. Your committed draft is saved locally.")
-		else:
-			_save_recovery()
+		elif not draft_points.is_empty() or not pending_drag.is_empty():
+			_notice("Finish or cancel the unfinished shape or drag before closing.")
+		elif _save_recovery():
 			get_tree().quit()
+		else:
+			_notice("Could not safely close the editor. Retry Save or check disk access before closing.")
 	if what==NOTIFICATION_WM_WINDOW_FOCUS_OUT:
 		_right_drag=false
 		marquee_tracking=false;group_moving=false

@@ -41,6 +41,11 @@ var terrain: Node2D
 var revision:=-1
 var drag_revision:=""
 var recovery_revision:=-1
+var recovery_error:=""
+var recovery_note:=""
+var recovery_source_sha:=""
+var recovery_conflict:=false
+var recovery_conflict_invalid:=false
 var _publisher_thread:Thread
 var _publisher_started_ms:=0
 var _publisher_restore:=false
@@ -391,8 +396,7 @@ func ready_to_switch(e,preserve_clean: bool=false) -> bool:
 func open_catalog(e,identity: String) -> bool:
 	for map in WorldPublication.catalog():
 		if str(map.id)!=identity:continue
-		_open_bundled_preset(e,str(map.source),identity,str(map.name))
-		return true
+		return _open_bundled_preset(e,str(map.source),identity,str(map.name))
 	e._notice("Bundled map publication is missing or damaged.")
 	return false
 
@@ -459,15 +463,15 @@ func import_fresh_copy(e,identity: String) -> bool:
 
 ## An immutable bundled starter is copied only once to the local map library.
 ## Existing edits (or corrupt drafts) are never overwritten when reopening.
-func _open_bundled_preset(e,resource_path: String,file_name: String,label: String) -> void:
-	if not ready_to_switch(e):return
+func _open_bundled_preset(e,resource_path: String,file_name: String,label: String) -> bool:
+	if not ready_to_switch(e):return false
 	var probe:=Session.new()
 	var file:=file_name
 	var destination:=Library.folder().path_join(file)
 	var source: Variant=JSON.parse_string(FileAccess.get_file_as_string(resource_path))
 	if not source is Dictionary or not probe._valid_source(source) or not bool(source.get("customMap",false)):
 		e._notice("Bundled "+label+" map could not be validated.")
-		return
+		return false
 	var doc: Dictionary=source
 	if FileAccess.file_exists(destination):
 		var saved: Dictionary=Library.load_map(file)
@@ -479,11 +483,11 @@ func _open_bundled_preset(e,resource_path: String,file_name: String,label: Strin
 	if not FileAccess.file_exists(Library.folder().path_join(file)):
 		if Library.save(doc,file).is_empty():
 			e._notice("Could not save "+label+" into your writable map library.")
-			return
+			return false
 	activate(e,doc,file)
 	reload_list()
 	e._notice(label+" loaded as a separate editable custom map. F6 test drives it without changing PLAY.")
-
+	return true
 
 func show_create(e) -> void:
 	if ready_to_switch(e):map_name.text="Untitled map";dialog.popup_centered();map_name.grab_focus()
@@ -562,8 +566,8 @@ static func recover_source(file: String) -> Dictionary:
 	if Library._safe_filename(file):
 		var journal:=Library.folder().path_join(file+".draft.json")
 		if FileAccess.file_exists(journal):
-			var parsed: Variant=JSON.parse_string(FileAccess.get_file_as_string(journal))
-			if parsed is Dictionary and probe._valid_source(parsed):
+			var parsed:Dictionary=Library.read_recovery(journal).get("doc",{})
+			if probe._valid_source(parsed):
 				return {"doc":parsed,"message":"Saved map is invalid. Opened the valid recovery journal as a draft; original save retained."}
 		for name in Library.backups(file):
 			var backup:=Library.load_backup(file,name)
@@ -577,11 +581,8 @@ func open_saved(e,file: String) -> bool:
 	if recovery.doc.is_empty():
 		e._notice(str(recovery.message));return false
 	var recovering:=not str(recovery.message).is_empty()
-	activate(e,recovery.doc,file,not recovering)
-	if recovering:
-		e.authoring.dirty=true
-		e.authoring.edit_revision+=1
-		e._notice(str(recovery.message))
+	activate(e,recovery.doc,file,not recovering,recovering)
+	if recovering:e._notice(str(recovery.message))
 	reload_list()
 	return true
 
@@ -634,25 +635,45 @@ static func clean_stale_art(doc: Dictionary) -> Array[String]:
 	doc["assets"]=assets
 	return issues
 
-func activate(e,doc: Dictionary,file: String,load_journal: bool=true) -> void:
+func activate(e,doc: Dictionary,file: String,load_journal: bool=true,recovering:bool=false) -> void:
 	if not custom:
 		original_session=e.authoring;original_world=e.world.data;original_world_node=e.world
 	custom=true;current_file=file
+	recovery_revision=-1;recovery_error="";recovery_note="";recovery_conflict=false;recovery_conflict_invalid=false
+	recovery_source_sha=FileAccess.get_sha256(Library.folder().path_join(file))
 	_refresh_publication_ui()
 	e._apply_landmark_layer()
 	e.authoring=Session.new();e.authoring.doc=doc.duplicate(true);e.authoring.initial=doc.duplicate(true)
 	e.authoring.unlocked_road_layer=e.road_selection_layer if e.lock_other_roads else 99
 	e.authoring.baseline_hash=e.authoring._fingerprint(doc);e.authoring.draft_baseline_hash=e.authoring.baseline_hash;e.authoring.edit_revision+=1
 	var journal:=Library.folder().path_join(file+".draft.json")
-	if load_journal and FileAccess.file_exists(journal):
-		var recovered=JSON.parse_string(FileAccess.get_file_as_string(journal))
-		if recovered is Dictionary and e.authoring._valid_source(recovered):
-			e.authoring.doc=recovered;e.authoring.history.append(doc.duplicate(true));e.authoring.dirty=e.authoring._fingerprint(recovered)!=e.authoring.baseline_hash
+	if recovering:
+		# A corrupt source is not a saved version of the recovered draft. Mark
+		# dirty before the first refresh can run journal cleanup.
+		e.authoring.draft_baseline_hash=""
+		e.authoring.dirty=true;e.authoring.edit_revision+=1
+		if FileAccess.file_exists(journal):
+			var old_doc:Dictionary=Library.read_recovery(journal).get("doc",{})
+			if not e.authoring._valid_source(old_doc):
+				recovery_conflict=true;recovery_conflict_invalid=true
+			elif e.authoring._fingerprint(old_doc)!=e.authoring._fingerprint(doc):recovery_conflict=true
+	elif load_journal and FileAccess.file_exists(journal):
+		var record:=Library.read_recovery(journal)
+		var recovered:Dictionary=record.get("doc",{})
+		if e.authoring._valid_source(recovered):
+			var journal_sha:=str(record.get("saved_sha",""))
+			if not journal_sha.is_empty() and journal_sha!=recovery_source_sha:
+				recovery_conflict=true
+			else:
+				e.authoring.doc=recovered;e.authoring.history.append(doc.duplicate(true));e.authoring.dirty=e.authoring._fingerprint(recovered)!=e.authoring.baseline_hash
+		else:
+			# Invalid journal bytes can still help manual repair. Preserve them
+			# rather than deleting them as an apparently clean saved document.
+			recovery_conflict=true;recovery_conflict_invalid=true
 	var before_cleanup: Dictionary=e.authoring.doc.duplicate(true)
 	var removed_art:=clean_stale_art(e.authoring.doc)
 	if before_cleanup!=e.authoring.doc:
 		e.authoring.dirty=true;e.authoring.edit_revision+=1
-	recovery_revision=-1
 	_sync_weather(e)
 	# Cached world render canvases retain their original world owner. Swapping
 	# that owner's data underneath queued draw calls left stale road/bridge
@@ -685,6 +706,7 @@ func save_current(e,sync_play: bool=false) -> bool:
 	if _publisher_thread!=null:
 		e._notice("Wait for the current map rebuild to finish.");return false
 	if not custom:return true
+	if recovery_conflict and not _preserve_recovery_conflict(e):return false
 	if not e.authoring._valid_source(e.authoring.doc):e._notice("Map validation failed; saved version was kept.");return false
 	# Validate the exact JSON representation the next editor/Test Drive will
 	# read. This prevents a successful Save followed by an invalid-map lockout.
@@ -693,7 +715,9 @@ func save_current(e,sync_play: bool=false) -> bool:
 		e._notice("Map failed saved-format validation; previous file kept. Review road bounds and tunnel grades.");return false
 	var file:=Library.save(e.authoring.doc,current_file)
 	if file.is_empty():e._notice("Could not save map; your unsaved draft is still open.");return false
-	current_file=file;e.authoring.accepted_remote(e.authoring.doc.duplicate(true));save_recovery(e);reload_list()
+	current_file=file
+	recovery_source_sha=FileAccess.get_sha256(Library.folder().path_join(file));recovery_note=""
+	e.authoring.accepted_remote(e.authoring.doc.duplicate(true));save_recovery(e);reload_list()
 	_refresh_publication_ui()
 	if sync_play and needs_play_sync(WorldPublication.current(),file,FileAccess.get_sha256(Library.folder().path_join(file))):
 		# A failed compile leaves the draft saved and the previous PLAY archive active.
@@ -701,16 +725,35 @@ func save_current(e,sync_play: bool=false) -> bool:
 	else:
 		e._notice("Saved "+str(e.authoring.doc.name)+".")
 	return true
-func save_recovery(e) -> void:
-	if current_file.is_empty() or recovery_revision==e.authoring.edit_revision:return
-	recovery_revision=e.authoring.edit_revision
+func _preserve_recovery_conflict(e)->bool:
+	if not recovery_conflict:return true
 	var path:=Library.folder().path_join(current_file+".draft.json")
-	if not e.authoring.dirty:
-		DirAccess.remove_absolute(ProjectSettings.globalize_path(path));return
-	var stream:=FileAccess.open(path+".tmp",FileAccess.WRITE)
-	if stream!=null:
-		stream.store_string(JSON.stringify(e.authoring.doc));stream.flush();stream.close()
-		DirAccess.rename_absolute(ProjectSettings.globalize_path(path+".tmp"),ProjectSettings.globalize_path(path))
+	var retained:=Library.preserve_recovery(path)
+	if retained.is_empty():
+		recovery_error="An unmerged recovery file could not be moved safely. Retry after checking disk access."
+		e._notice(recovery_error)
+		return false
+	recovery_conflict=false;recovery_error=""
+	recovery_note=("A recovery file could not be validated and was kept separately as " if recovery_conflict_invalid else "A recovery from a different saved revision was kept separately as ")+retained.get_file()+". The saved or recovered map is open."
+	recovery_conflict_invalid=false
+	e._notice(recovery_note)
+	return true
+
+func save_recovery(e) -> bool:
+	if current_file.is_empty():return not e.authoring.dirty
+	if recovery_conflict and not _preserve_recovery_conflict(e):return false
+	if recovery_revision==e.authoring.edit_revision:return true
+	var path:=Library.folder().path_join(current_file+".draft.json")
+	var ok:=Library.write_recovery(path,Library.recovery_payload(e.authoring.doc,recovery_source_sha)) if e.authoring.dirty else Library.clear_recovery(path)
+	if not ok:
+		recovery_error="Recovery draft could not be written. Your edits are still open; retry Save or check disk access." if e.authoring.dirty else "Saved map is intact, but the old recovery file could not be cleared. Retry Save or check disk access."
+		e._notice(recovery_error)
+		return false
+	var resolved_error:=not recovery_error.is_empty()
+	recovery_error=""
+	recovery_revision=e.authoring.edit_revision
+	if resolved_error:e._notice("Recovery draft saved." if e.authoring.dirty else "Recovery file cleared.")
+	return true
 func refresh(e) -> void:
 	var drag_key:=JSON.stringify(e.pending_drag) if e.pending_drag.get("kind","") in ["region","region_point"] else ""
 	if revision!=e.authoring.edit_revision or drag_key!=drag_revision:
@@ -727,7 +770,7 @@ func update_view(e) -> void:
 	e.status.text="%s  |  %d × %d m  |  %d roads · %d regions · %d objects"%[e.authoring.doc.name,e.authoring.doc.world.width,e.authoring.doc.world.height,e.authoring.doc.roads.size(),e.authoring.doc.regions.size(),e.authoring.doc.props.size()]
 func restore(e) -> void:
 	if not custom:return
-	e.world=original_world_node;e.gizmos.world=e.world;e.authoring=original_session;custom=false;current_file=""
+	e.world=original_world_node;e.gizmos.world=e.world;e.authoring=original_session;custom=false;current_file="";recovery_error="";recovery_note="";recovery_conflict=false
 	e.authoring.unlocked_road_layer=e.road_selection_layer if e.lock_other_roads else 99
 	_sync_weather(e)
 	_refresh_publication_ui()

@@ -100,7 +100,7 @@ func run()->void:
 	check("only_single_changed_prop_and_collider_rebuilt",g.scenery_instances_rebuilt==old_art_count+1 and g.collision_shapes_rebuilt==old_shape_count+1 and one_shape(g,neighbor_id).get_instance_id()==neighbor_identity,[g.scenery_instances_rebuilt-old_art_count,g.collision_shapes_rebuilt-old_shape_count])
 	check("new_committed_art_and_fitted_shape_match",Vector2(instance_for(g,id).p[0],instance_for(g,id).p[1])==new_at and new_shape.position.distance_to(new_at*20.0+rectangle.get_center().rotated(deg_to_rad(rotated)))<.01 and absf(new_shape.rotation-deg_to_rad(rotated))<.001 and new_shape.shape.size.distance_to(rectangle.size)<.01)
 	var journal:=Library.folder().path_join(e.map_switcher.current_file+".draft.json")
-	var recovered:Variant=JSON.parse_string(FileAccess.get_file_as_string(journal))
+	var recovered:Variant=Library.read_recovery(journal).get("doc")
 	check("recovery_journal_keeps_exact_full_current_source",recovered is Dictionary and e.authoring._fingerprint(recovered)==e.authoring._fingerprint(e.authoring.doc))
 	e._undo()
 	check("undo_returns_exact_fingerprint_clean_and_removes_recovery",e.authoring._fingerprint(e.authoring.doc)==before_fp and e.authoring.prop_at_id(id)==first and not e.authoring.dirty and not FileAccess.file_exists(journal))
