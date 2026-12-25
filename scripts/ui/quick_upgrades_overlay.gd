@@ -500,7 +500,9 @@ func _build_picker() -> void:
 		category.texture_filter=CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 		category.add_theme_constant_override("icon_max_width",20)
 		inventory_categories[slot]=category
-		current_car_panel=Panel.new()
+	# The fixed car summary is not a per-category widget. Construct once
+	# and immediately attach it: repeated allocation here orphaned panels.
+	current_car_panel=Panel.new()
 	current_car_panel.name="CurrentFittedCar"
 	current_car_panel.position=Vector2(154,91)
 	current_car_panel.size=Vector2(674,96)

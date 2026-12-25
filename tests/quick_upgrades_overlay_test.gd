@@ -19,6 +19,7 @@ func tile_bounds(control: Control) -> Rect2:
 	return Rect2(control.position,control.size*control.scale)
 
 func _run() -> void:
+	var orphans_before:=int(Performance.get_monitor(Performance.OBJECT_ORPHAN_NODE_COUNT))
 	var main: Node = load("res://scenes/main.tscn").instantiate()
 	root.add_child(main)
 	await process_frame
@@ -30,6 +31,8 @@ func _run() -> void:
 	if quick == null or car == null:
 		quit(1)
 		return
+	check("inventory_construction_does_not_orphan_nodes",int(Performance.get_monitor(Performance.OBJECT_ORPHAN_NODE_COUNT))==orphans_before)
+	check("only_one_fitted_car_panel_exists",quick.picker.get_children().filter(func(child):return child.name=="CurrentFittedCar").size()==1)
 	car.set_physics_process(false)
 	check("all_regular_and_market_slots_use_one_inventory",quick.inventory_categories.size()==Parts.all_slots().size() and Parts.SLOTS.all(func(slot):return quick.inventory_categories.has(slot)))
 	check("obsolete_upgrade_screen_not_instantiated",quick.frame.get_child_count()==2 and quick.frame.find_child("QuickSlot_Engine",true,false)==null and quick.frame.find_child("EquippedCarPreview",true,false)==null and not quick.has_method("_controller_close_picker"))
