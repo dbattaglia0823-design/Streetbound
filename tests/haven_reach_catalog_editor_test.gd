@@ -105,8 +105,8 @@ func _run()->void:
 	var bundled:Dictionary={}
 	for row in Publication.catalog():
 		if str(row.id)=="haven-reach.world.json":bundled=JSON.parse_string(FileAccess.get_file_as_string(str(row.source)))
-	check("fresh_copy_button_exists",is_instance_valid(editor.map_switcher.fresh_copy_button))
-	editor.map_switcher.fresh_copy_button.pressed.emit()
+	check("fresh_copy_action_exists_in_map_menu",is_instance_valid(editor.map_menu) and editor.map_menu.get_popup().get_item_index(1)>=0)
+	editor.map_menu.get_popup().id_pressed.emit(1)
 	check("fresh_copy_dialog_visible",editor.map_switcher.fresh_copy_dialog.visible)
 	var choices:OptionButton=editor.map_switcher.fresh_copy_choices
 	for i in choices.item_count:

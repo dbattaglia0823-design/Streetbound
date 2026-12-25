@@ -8,7 +8,6 @@ const Python=preload("res://scripts/dev/map_python.gd")
 const RELEASE="res://tools/world_release.py"
 const PUBLISHER="res://tools/publish_custom_world.py"
 var selector: OptionButton
-var fresh_copy_button: Button
 var fresh_copy_dialog: ConfirmationDialog
 var fresh_copy_choices: OptionButton
 var dialog: ConfirmationDialog
@@ -58,12 +57,10 @@ func build(e,parent: Node) -> void:
 	loaded_label=str(e.world.data.get("name","Current world"))
 	loaded_identity=str(e.world.data.get("editor_world_id",WorldPublication.current().id))
 	var row:=HBoxContainer.new();parent.add_child(row)
-	selector=OptionButton.new();selector.custom_minimum_size=Vector2(150,28);selector.fit_to_longest_item=false;row.add_child(selector)
+	selector=OptionButton.new();selector.name="MapPicker";selector.custom_minimum_size=Vector2(150,28)
+	selector.fit_to_longest_item=false;selector.size_flags_horizontal=Control.SIZE_EXPAND_FILL;row.add_child(selector)
+	selector.tooltip_text="Choose a bundled map or personal draft."
 	selector.item_selected.connect(func(index):_select_with_loading(e,index))
-	e._btn("New map",row,func():show_create(e)).custom_minimum_size.y=26
-	fresh_copy_button=e._btn("Fresh copy…",row,func():show_fresh_copy(e))
-	fresh_copy_button.custom_minimum_size.y=26
-	fresh_copy_button.tooltip_text="Import a fresh bundled copy without changing existing drafts or PLAY."
 	reload_list()
 	dialog=ConfirmationDialog.new();dialog.title="Create a new map";dialog.ok_button_text="Create map";dialog.min_size=Vector2i(390,280);dialog.process_mode=Node.PROCESS_MODE_ALWAYS;e.add_child(dialog)
 	var fields:=VBoxContainer.new();dialog.add_child(fields)

@@ -179,6 +179,11 @@ const MAX_EDITOR_ZOOM := 5.0
 var authoring_notice: Label
 var mode_label: Label
 var mode_buttons: Dictionary = {}
+var tool_menu_modes:Dictionary={}
+var map_menu:MenuButton
+var canvas_undo:Button
+var canvas_redo:Button
+var event_hub_button:Button
 var asset_grid: GridContainer
 var asset_search: LineEdit
 var asset_search_revision:=0
@@ -326,7 +331,6 @@ var recovery_path: String="user://native-map-draft-"+ProjectSettings.globalize_p
 var _recovery_revision:=-1
 var _recovery_error:=""
 var _auto_quit_before:=true
-var reload_button: Button
 var apply_button: Button
 var source_revision := ""
 var loaded_world_sha := ""
@@ -395,18 +399,29 @@ func _build_authoring_ui() -> void:
 	_update_context_panels()
 
 
+func _style_tool(button:Button,chosen:bool)->void:
+	var skin:StyleBoxFlat=button.get_theme_stylebox("normal").duplicate()
+	skin.bg_color=Color("#433325") if chosen else Color("#1d2b3d")
+	skin.border_color=ACCENT if chosen else Color("#334257")
+	button.add_theme_stylebox_override("normal",skin)
+	button.add_theme_color_override("font_color",ACCENT if chosen else Color("#eef0ef"))
+	button.add_theme_color_override("font_hover_color",ACCENT)
+
 func _update_active_tool_style() -> void:
+	var grouped:bool=false
+	for menu in tool_menu_modes:
+		var parking:bool=tool_name=="draw_terrain" and is_instance_valid(terrain_biome) and _option_value(terrain_biome)=="parking lot"
+		var chosen:bool=tool_name in tool_menu_modes[menu] or (menu.name=="DrawToolsMenu" and parking)
+		_style_tool(menu,chosen);grouped=grouped or chosen
+		var popup:PopupMenu=menu.get_popup()
+		for i in popup.item_count:
+			var id:int=popup.get_item_id(i)
+			if menu.name=="SelectionToolsMenu":popup.set_item_checked(i,id<2 and tool_name==tool_menu_modes[menu][id])
+			elif menu.name=="DrawToolsMenu" and id<5:popup.set_item_checked(i,parking if id==0 else tool_name==tool_menu_modes[menu][id-1])
+	if is_instance_valid(event_hub_button):_style_tool(event_hub_button,(is_instance_valid(settings_tabs) and settings_tabs.current_tab==2) or event_guide.active(self))
 	for key in mode_buttons:
-		var button: Button = mode_buttons[key]
-		var chosen: bool=key==tool_name or (key=="place:house" and tool_name.begins_with("place:"))
-		var skin: StyleBoxFlat=button.get_theme_stylebox("normal").duplicate()
-		skin.bg_color=Color("#433325") if chosen else Color("#1d2b3d")
-		skin.border_color=ACCENT if chosen else Color("#334257")
-		button.add_theme_stylebox_override("normal",skin)
-		button.add_theme_color_override("font_color",
-			ACCENT if key == tool_name or (key == "place:house" and
-			tool_name.begins_with("place:")) else Color("#eef0ef"))
-		button.add_theme_color_override("font_hover_color",ACCENT)
+		var chosen:bool=not grouped and (key==tool_name or (key=="place:house" and tool_name.begins_with("place:")))
+		_style_tool(mode_buttons[key],chosen)
 
 
 func _build_asset_browser() -> void:
@@ -762,11 +777,13 @@ func _update_context_panels() -> void:
 	cancel_button.visible=bool(context.shape_actions) or tool_name=="draw_river" or not pending_drag.is_empty()
 	var road_selected: bool=bool(context.road) and record.get("category","")=="roads"
 	finish_button.disabled=draft_points.size()<(2 if tool_name in ["draw_road","draw_sidewalk","draw_guardrail","draw_river"] or (tool_name=="draw_terrain" and _option_value(terrain_biome)=="parking lot") else 3)
-	finish_button.text="Save race route" if tool_name=="draw_race" else "Finish  Enter"
+	finish_button.text="Save race route" if tool_name=="draw_race" else "Finish"
 	if tool_name=="draw_race":finish_button.disabled=draft_points.size()<race_editor.minimum_points(self)
 	if event_guide.active(self):
 		finish_button.hide();cancel_button.hide()
 	event_guide.refresh(self,false)
+	canvas_undo.visible=not finish_button.visible and not cancel_button.visible
+	canvas_redo.visible=canvas_undo.visible
 	cancel_button.disabled=draft_points.is_empty() and pending_drag.is_empty()
 	road_elevation_controls.visible=road_selected and tool_name!="draw_road"
 	if road_selected and tool_name!="draw_road":
@@ -1684,7 +1701,7 @@ func _on_apply_completed(ok: bool, message: String, new_sha: String) -> void:
 		# the transactional backend actually wrote to the source directory.
 		authoring.accepted_remote(submitted_source)
 		source_revision = new_sha
-		reload_button.disabled = false
+		if is_instance_valid(map_menu):map_menu.get_popup().set_item_disabled(map_menu.get_popup().get_item_index(2),false)
 		_refresh_authoring()
 		_notice(message)
 		if standalone_mode and get_tree().current_scene==get_parent():
@@ -3539,7 +3556,8 @@ func _change_terrain_settings() -> void:
 	terrain_elevation.editable=terrain_barrier.button_pressed
 	terrain_elevation.visible=terrain_barrier.button_pressed
 	mountain_help.visible=terrain_barrier.button_pressed
-	if tool_name=="draw_terrain" or _editing_locked():return
+	if tool_name=="draw_terrain":_update_active_tool_style();return
+	if _editing_locked():return
 	if _option_value(terrain_biome)=="parking lot":
 		_notice("Choose Terrain region, draw a new parking lot, then Finish.");return
 	var record:=_selected_record()

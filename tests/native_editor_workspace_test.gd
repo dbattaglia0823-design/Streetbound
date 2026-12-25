@@ -66,7 +66,7 @@ func run() -> void:
 	var scene: Node=load("res://scenes/world_editor.tscn").instantiate();root.add_child(scene)
 	for i in 6:await process_frame
 	var e=scene.native_world_editor
-	check("browser_style_workspace_opens",e.active and e.source_ready and e.mode_buttons.size()>=8 and e.mode_buttons.has("select_box") and e.mode_buttons.has("move_prop"))
+	check("browser_style_workspace_opens",e.active and e.source_ready and e.mode_buttons.size()==6 and e.mode_buttons.has("move_prop") and e.root_ui.find_child("SelectionToolsMenu",true,false)!=null and e.root_ui.find_child("DrawToolsMenu",true,false)!=null)
 	# Transform spinner arrows must be coarse on left click and precise on
 	# right click, while keeping fractional text entry and disabled controls.
 	var arrows_script=preload("res://scripts/dev/native_transform_arrows.gd")

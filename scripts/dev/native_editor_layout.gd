@@ -23,6 +23,49 @@ static func scroll_column(panel: Node) -> VBoxContainer:
 	var box:=column(scroll);box.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 	return box
 
+## Menus use native PopupMenu navigation and the exact existing callbacks.
+## Explicit IDs remain stable across separators and compact layout changes.
+static func actions_menu(e,parent:Node,label:String,identity:String,entries:Array)->MenuButton:
+	var menu:=MenuButton.new();menu.name=identity;menu.text=label+" ▾";menu.flat=false
+	menu.focus_mode=Control.FOCUS_ALL;menu.custom_minimum_size=Vector2(0,33)
+	menu.add_theme_font_size_override("font_size",12)
+	var normal:=StyleBoxFlat.new();normal.bg_color=Color("#1d2b3d");normal.border_color=Color("#334257")
+	normal.set_border_width_all(1);normal.set_corner_radius_all(8);normal.set_content_margin_all(6)
+	menu.add_theme_stylebox_override("normal",normal)
+	var hover:=normal.duplicate() as StyleBoxFlat;hover.bg_color=Color("#44382b");hover.border_color=e.ACCENT
+	menu.add_theme_stylebox_override("hover",hover);menu.add_theme_stylebox_override("pressed",hover)
+	parent.add_child(menu)
+	var popup:=menu.get_popup();popup.name=identity+"Items"
+	var popup_skin:=StyleBoxFlat.new();popup_skin.bg_color=Color("#101d2c");popup_skin.border_color=Color("#40536b")
+	popup_skin.set_border_width_all(1);popup_skin.set_corner_radius_all(6);popup_skin.set_content_margin_all(6)
+	popup.add_theme_stylebox_override("panel",popup_skin)
+	var popup_hover:=popup_skin.duplicate() as StyleBoxFlat;popup_hover.bg_color=Color("#33483f");popup_hover.border_color=Color("#68ede0")
+	popup.add_theme_stylebox_override("hover",popup_hover)
+	popup.add_theme_color_override("font_color",INK);popup.add_theme_color_override("font_hover_color",Color("#68ede0"))
+	popup.add_theme_color_override("font_separator_color",MUTED)
+	popup.add_theme_font_size_override("font_size",13)
+	popup.add_theme_constant_override("v_separation",8)
+	var callbacks:Dictionary={}
+	for entry in entries:
+		if entry.size()==1:popup.add_separator(str(entry[0]));continue
+		var id:int=int(entry[0]);popup.add_item(str(entry[1]),id);callbacks[id]=entry[2]
+		if entry.size()>3:popup.set_item_tooltip(popup.get_item_index(id),str(entry[3]))
+	popup.id_pressed.connect(func(id:int):
+		if callbacks.has(id):callbacks[id].call())
+	return menu
+
+static func tool_button(e,parent:Node,caption:String,mode:String,tip:String)->Button:
+	var button:Button=e._btn(caption,parent,e._choose_tool.bind(mode))
+	button.custom_minimum_size.x=0;button.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+	button.tooltip_text=tip;e.mode_buttons[mode]=button
+	return button
+
+static func primary_button(button:Button,color:Color)->void:
+	var skin:=button.get_theme_stylebox("normal").duplicate() as StyleBoxFlat
+	skin.bg_color=Color("#243e41");skin.border_color=color
+	button.add_theme_stylebox_override("normal",skin)
+	button.add_theme_color_override("font_color",color)
+
 static func build(e) -> void:
 	var theme:=Theme.new();theme.default_font_size=13
 	theme.set_color("font_color","Label",INK)
@@ -39,22 +82,58 @@ static func build(e) -> void:
 	var brand:=VBoxContainer.new();brand.size_flags_horizontal=Control.SIZE_EXPAND_FILL;row.add_child(brand)
 	var title:=heading(brand,"STREETBOUND  /  WORLD DESIGN");title.add_theme_color_override("font_color",e.ACCENT)
 	e.map_switcher.build(e,brand)
-	e._btn("Discard draft",row,e._discard_draft)
-	e.reload_button=e._btn("Reload world",row,e._reload_world);e.reload_button.disabled=true
-	e.apply_button=e._btn("Save to Game  Ctrl+S",row,e._apply_draft)
-	e._btn("Test Drive  F6",row,e._test_drive)
+	e.map_menu=actions_menu(e,row,"Map","MapActionsMenu",[
+		[0,"New map…",func():e.map_switcher.show_create(e)],
+		[1,"Fresh bundled copy…",func():e.map_switcher.show_fresh_copy(e),"Import independently without changing existing drafts or PLAY."],
+		["Current draft"],
+		[2,"Reload world",e._reload_world],
+		[3,"Discard unsaved edits",e._discard_draft,"Restore the saved draft and remove its unsaved edits."]])
+	e.map_menu.get_popup().set_item_disabled(e.map_menu.get_popup().get_item_index(2),true)
+	e.apply_button=e._btn("Save to Game",row,e._apply_draft);e.apply_button.name="SaveMapButton"
+	e.apply_button.tooltip_text="Save to Game • Ctrl+S"
+	primary_button(e.apply_button,e.ACCENT)
+	var test:Button=e._btn("Test Drive",row,e._test_drive);test.name="TestDriveButton"
+	test.tooltip_text="Test this draft without changing PLAY • F6";primary_button(test,Color("#68ede0"))
 	var toolbar=e._panel(Vector2.ZERO,Vector2.ZERO);toolbar.name="BuilderTools"
 	toolbar.set_anchors_and_offsets_preset(Control.PRESET_TOP_WIDE)
 	toolbar.offset_left=10;toolbar.offset_right=-10;toolbar.offset_top=74;toolbar.offset_bottom=131
-	var tools:=HBoxContainer.new();tools.add_theme_constant_override("separation",7);toolbar.add_child(tools)
-	for item in [["Select / Edit  V","move_prop"],["Box select  B","select_box"],["Draw road  R","draw_road"],
-		["Terrain region  T","draw_terrain"],["Scenery  P","place:house"],
-		["Game marker  M","place_marker"],["Pan view  H","pan"]]:
-		var button: Button=e._btn(item[0],tools,e._choose_tool.bind(item[1]))
-		button.size_flags_horizontal=Control.SIZE_EXPAND_FILL;e.mode_buttons[item[1]]=button
-	e.mode_buttons["anchor"]=e._btn("Road points",tools,e._choose_tool.bind("anchor"))
-	e._btn("Draw Parking Lot",tools,e._parking_tool)
-	var events_button:Button=e._btn("Events",tools,e.open_event_browser);events_button.name="OpenEventsHub";events_button.custom_minimum_size.x=70
+	var tools:=HBoxContainer.new();tools.add_theme_constant_override("separation",5);toolbar.add_child(tools)
+	tool_button(e,tools,"Select / Edit","move_prop","Select or move objects • V")
+	var selection:=actions_menu(e,tools,"Selection","SelectionToolsMenu",[
+		[0,"Box select",e._choose_tool.bind("select_box"),"B"],
+		[1,"Road / path points",e._choose_tool.bind("anchor")]])
+	e.tool_menu_modes[selection]=["select_box","anchor"]
+	for i in selection.get_popup().item_count:selection.get_popup().set_item_as_radio_checkable(i,true)
+	tools.add_child(VSeparator.new())
+	tool_button(e,tools,"Road","draw_road","Draw road • R")
+	tool_button(e,tools,"Terrain","draw_terrain","Draw terrain region • T")
+	tool_button(e,tools,"Scenery","place:house","Place scenery • P")
+	tool_button(e,tools,"Marker","place_marker","Place game marker • M")
+	var draw:=actions_menu(e,tools,"Draw","DrawToolsMenu",[
+		[0,"Parking lot",e._parking_tool],
+		[1,"Sidewalk",e._choose_tool.bind("draw_sidewalk")],
+		[2,"Guardrail",e._choose_tool.bind("draw_guardrail")],
+		[3,"Circular road",e._choose_tool.bind("place_circle_road")],
+		[4,"Stunt ramp",e._choose_tool.bind("place:stunt_ramp")],
+		[5,"Dealership areas & stock",e._open_dealership_editor]])
+	e.tool_menu_modes[draw]=["draw_sidewalk","draw_guardrail","place_circle_road","place:stunt_ramp","place_dealership"]
+	for i in 5:draw.get_popup().set_item_as_radio_checkable(i,true)
+	var events_button:Button=e._btn("Events",tools,e.open_event_browser);events_button.name="OpenEventsHub";e.event_hub_button=events_button
+	events_button.custom_minimum_size.x=0;events_button.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+	events_button.tooltip_text="Create or edit races, contracts, garages and locations."
+	tools.add_child(VSeparator.new())
+	tool_button(e,tools,"Pan","pan","Pan view • H or right/middle drag")
+	actions_menu(e,tools,"Edit","EditActionsMenu",[
+		[0,"Undo",e._undo,"Ctrl+Z"],[1,"Redo",e._redo,"Ctrl+Y"],
+		[2,"History",e._open_history],[3,"Bulk edit",e._open_bulk_edit],
+		["Selection"],[4,"Select all",e._select_all,"Ctrl+A"],[5,"Duplicate",e._duplicate_selected,"Ctrl+D"],
+		[6,"Copy",e._copy_selected_group,"Ctrl+C"],[7,"Paste",e._paste_selected_group,"Ctrl+V"]])
+	var build_tools:=actions_menu(e,tools,"Build / Tools","BuildToolsMenu",[
+		[0,"Prefabs",e._open_prefabs],[1,"Build city",e._open_construction],
+		[2,"Landscape",e._open_landscape],["Measure"],
+		[3,"Measure points",e.workspace_tools.begin_measure],[4,"Measure selection",e.workspace_tools.measure_selection],
+		["All tools"],[5,"Command palette",e._open_workspace_commands,"Ctrl+K"]])
+	e.tool_menu_modes[build_tools]=["measure","landscape_brush","draw_river"]
 	e.settings_panel=e._panel(Vector2.ZERO,Vector2.ZERO);e.settings_panel.name="ToolSettings"
 	var left_tabs:=TabContainer.new();left_tabs.name="ToolAndWorldTabs";e.settings_tabs=left_tabs
 	e.settings_panel.add_child(left_tabs)
@@ -84,15 +163,6 @@ static func build(e) -> void:
 	angle.step=5;angle.value=0;angle.value_changed.connect(e._set_angle_spacing)
 	e.building_snap_button=e._btn("Building edges: on",settings,e._toggle_building_snap)
 	e.building_snap_button.tooltip_text="Snap building walls and corners exactly together, ignoring the grid. Buildings may overlap intentionally. Hold Alt to bypass all snaps."
-	var extra:=OptionButton.new();extra.name="AdditionalTools";extra.fit_to_longest_item=false
-	for item in [["More tools…",""],["Draw sidewalk","draw_sidewalk"],["Draw guardrail","draw_guardrail"],["Place stunt ramp","place:stunt_ramp"],["Circular road","place_circle_road"],["Dealership areas & stock","dealership_manager"]]:
-		extra.add_item(item[0]);extra.set_item_metadata(extra.item_count-1,item[1])
-	extra.item_selected.connect(func(index: int)->void:
-		var tool:=str(extra.get_item_metadata(index))
-		extra.select(0)
-		if tool=="dealership_manager":e._open_dealership_editor()
-		elif not tool.is_empty():e._choose_tool(tool))
-	settings.add_child(extra)
 	e.map_switcher.build_publish_ui(e,world_settings)
 	e._btn("Environmental finishing",world_settings,func():e.workspace_tools.open_environment_finishing())
 	e._btn("Dealership areas & stock",world_settings,e._open_dealership_editor)
@@ -241,35 +311,25 @@ static func build(e) -> void:
 	e.tool_help.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
 	e.canvas_bar=e._panel(Vector2.ZERO,Vector2.ZERO);e.canvas_bar.name="CanvasActions"
 	var bar:=HBoxContainer.new();bar.add_theme_constant_override("separation",5);e.canvas_bar.add_child(bar)
-	# Keep map zoom/fit actions visible even in a narrow window. Only the
-	# longer edit-action row scrolls, rather than drawing underneath inspector.
+	# Common history and view controls are always reachable. During a road,
+	# terrain or path draft the same space hosts Finish/Cancel instead.
 	var action_scroll:=ScrollContainer.new()
 	action_scroll.name="CanvasEditActionsScroll"
 	action_scroll.size_flags_horizontal=Control.SIZE_EXPAND_FILL
-	action_scroll.custom_minimum_size=Vector2(0,44)
+	action_scroll.custom_minimum_size=Vector2(0,34)
 	action_scroll.horizontal_scroll_mode=ScrollContainer.SCROLL_MODE_AUTO
 	action_scroll.vertical_scroll_mode=ScrollContainer.SCROLL_MODE_DISABLED
 	action_scroll.follow_focus=true
 	bar.add_child(action_scroll)
-	var actions:=HBoxContainer.new()
-	actions.add_theme_constant_override("separation",5)
-	action_scroll.add_child(actions)
-	e._btn("Undo",actions,e._undo).custom_minimum_size.x=48
-	e._btn("Redo",actions,e._redo).custom_minimum_size.x=48
-	e._btn("History",actions,e._open_history)
-	e._btn("Bulk edit",actions,e._open_bulk_edit)
-	e._btn("Select all",actions,e._select_all).tooltip_text="Select all visible authored objects (Ctrl+A)"
-	e._btn("Duplicate",actions,e._duplicate_selected).tooltip_text="Duplicate the selection (Ctrl+D)"
-	e._btn("Copy",actions,e._copy_selected_group).tooltip_text="Copy selected roads, regions and scenery (Ctrl+C)"
-	e._btn("Paste",actions,e._paste_selected_group).tooltip_text="Paste group at camera centre (Ctrl+V)"
-	e._btn("Prefabs",actions,e._open_prefabs)
-	e._btn("Build city",actions,e._open_construction)
-	e._btn("Landscape",actions,e._open_landscape)
-	e._btn("Measure",actions,e.workspace_tools.begin_measure).tooltip_text="Click map points to measure length, area and angles."
-	e._btn("Measure selection",actions,e.workspace_tools.measure_selection).tooltip_text="Read the selected road, race or terrain dimensions."
-	e._btn("Tools  Ctrl+K",actions,e._open_workspace_commands)
-	e.finish_button=e._btn("Finish  Enter",actions,e._finish_shape);e.finish_button.custom_minimum_size.x=80
-	e.cancel_button=e._btn("Cancel",actions,e._cancel_gesture);e.cancel_button.custom_minimum_size.x=53
+	var actions:=HBoxContainer.new();actions.add_theme_constant_override("separation",5);action_scroll.add_child(actions)
+	e.canvas_undo=e._btn("Undo",actions,e._undo);e.canvas_undo.name="CanvasUndo";e.canvas_undo.custom_minimum_size.x=48
+	e.canvas_undo.tooltip_text="Undo • Ctrl+Z"
+	e.canvas_redo=e._btn("Redo",actions,e._redo);e.canvas_redo.name="CanvasRedo";e.canvas_redo.custom_minimum_size.x=48
+	e.canvas_redo.tooltip_text="Redo • Ctrl+Y"
+	e.finish_button=e._btn("Finish",actions,e._finish_shape);e.finish_button.name="CanvasFinish";e.finish_button.custom_minimum_size.x=70
+	e.finish_button.tooltip_text="Finish • Enter"
+	e.cancel_button=e._btn("Cancel",actions,e._cancel_gesture);e.cancel_button.name="CanvasCancel";e.cancel_button.custom_minimum_size.x=53
+	e.cancel_button.tooltip_text="Cancel • Esc"
 	var zoom_controls:=HBoxContainer.new()
 	zoom_controls.add_theme_constant_override("separation",4)
 	bar.add_child(zoom_controls)
@@ -505,6 +565,10 @@ static func build(e) -> void:
 	e.minimap=Control.new();e.minimap.set_script(MiniMap);e.minimap.editor=e
 	e.minimap.custom_minimum_size=Vector2(190,130);e.root_ui.add_child(e.minimap)
 	e.event_guide.build(e)
+	e.settings_tabs.tab_changed.connect(func(_index:int):e._update_active_tool_style())
+	# Native font and popup sizing differ slightly on 4.4/4.6 after a resize.
+	header.minimum_size_changed.connect(e._layout_workspace,CONNECT_DEFERRED)
+	toolbar.minimum_size_changed.connect(e._layout_workspace,CONNECT_DEFERRED)
 	e.get_viewport().size_changed.connect(e._layout_workspace)
 	resize(e)
 
@@ -517,11 +581,20 @@ static func resize(e) -> void:
 	if size.x<1150:
 		left=208.0;right=330.0
 	var canvas_width: float=maxf(1.0,size.x-left-right-40.0)
-	e.settings_panel.position=Vector2(10,139);e.settings_panel.size=Vector2(left,size.y-200)
-	e.inspector_panel.position=Vector2(size.x-right-10,139);e.inspector_panel.size=Vector2(right,size.y-200)
+	var header:Control=e.root_ui.get_node("BuilderHeader")
+	var tools:Control=e.root_ui.get_node("BuilderTools")
+	var header_height:float=maxf(58.0,header.get_combined_minimum_size().y)
+	header.offset_bottom=8.0+header_height
+	var tool_top:float=maxf(74.0,8.0+header_height+6.0)
+	var tool_height:float=maxf(57.0,tools.get_combined_minimum_size().y)
+	tools.offset_top=tool_top;tools.offset_bottom=tool_top+tool_height
+	var content_top:float=tool_top+tool_height+8.0
+	var sidebar_height:float=maxf(1.0,size.y-content_top-61.0)
+	e.settings_panel.position=Vector2(10,content_top);e.settings_panel.size=Vector2(left,sidebar_height)
+	e.inspector_panel.position=Vector2(size.x-right-10,content_top);e.inspector_panel.size=Vector2(right,sidebar_height)
 	var bar_height:float=maxf(58.0,e.canvas_bar.get_combined_minimum_size().y)
-	e.canvas_bar.position=Vector2(left+20,139);e.canvas_bar.size=Vector2(canvas_width,bar_height)
-	var canvas_top:=139.0+bar_height+8.0
+	e.canvas_bar.position=Vector2(left+20,content_top);e.canvas_bar.size=Vector2(canvas_width,bar_height)
+	var canvas_top:=content_top+bar_height+8.0
 	e.canvas_rect=Rect2(Vector2(left+20,canvas_top),Vector2(canvas_width,maxf(1.0,size.y-canvas_top-61.0)))
 	if is_instance_valid(e.event_guide.panel) and e.event_guide.panel.visible:
 		var guide_height:=128.0 if size.x>=1150 else 140.0

@@ -111,7 +111,7 @@ func run()->void:
 	editor.authoring.doc.name="Crown Harbor — local edits";editor.authoring.dirty=true
 	check("save_personal_revision",editor.map_switcher.save_current(editor))
 	var saved:=Library.folder().path_join(personal);var saved_sha:=FileAccess.get_sha256(saved)
-	editor.map_switcher.fresh_copy_button.pressed.emit()
+	editor.map_menu.get_popup().id_pressed.emit(1)
 	var dialog:ConfirmationDialog=editor.map_switcher.fresh_copy_dialog
 	check("real_fresh_copy_dialog_present",is_instance_valid(dialog) and dialog.visible)
 	var choices:OptionButton=editor.map_switcher.fresh_copy_choices
