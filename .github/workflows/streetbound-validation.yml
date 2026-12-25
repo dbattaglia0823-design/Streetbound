@@ -1103,6 +1103,14 @@ jobs:
           XDG_DATA_HOME="$qa" STREETBOUND_QA_PROFILE="$qa" timeout --signal=SIGINT --kill-after=5s 150s ./Godot_v4.6.3-stable_linux.x86_64 --headless --path . --fixed-fps 60 --script res://tests/native_editor_road_render_cache_test.gd 2>&1 | tee /tmp/native-editor-road-cache.log
           grep -q 'NATIVE EDITOR ROAD RENDER CACHE: PASS' /tmp/native-editor-road-cache.log
           ! grep -E 'SCRIPT ERROR:|ERROR: Failed to load script|Parse Error:|^FAIL ' /tmp/native-editor-road-cache.log
+      - name: Verify lower alley artwork, main-road draw priority and draft undo
+        if: ${{ !cancelled() && steps.cold_import.outcome == 'success' }}
+        run: |
+          set -o pipefail
+          qa="$(mktemp -d)"
+          XDG_DATA_HOME="$qa" STREETBOUND_QA_PROFILE="$qa" timeout --signal=SIGINT --kill-after=5s 150s ./Godot_v4.6.3-stable_linux.x86_64 --headless --path . --fixed-fps 60 --script res://tests/native_alley_draw_order_test.gd 2>&1 | tee /tmp/native-alley-draw-order.log
+          grep -q 'ALLEY DRAW ORDER QA: PASS' /tmp/native-alley-draw-order.log
+          ! grep -E 'SCRIPT ERROR:|ERROR: Failed to load script|Parse Error:|^FAIL ' /tmp/native-alley-draw-order.log
       - name: Verify incremental scenery editing, fitted collisions and one edit history transaction
         if: ${{ !cancelled() && steps.cold_import.outcome == 'success' }}
         run: |
