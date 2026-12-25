@@ -71,10 +71,14 @@ func run() -> void:
 	profile.set("rear_light_right_uv",Vector2(.88,.94))
 	rig.call("apply_appearance",profile)
 	lights._process(.02)
+	var expected:=Lights.rear_points_from_bounds(rig.visible_bounds,Vector2(.12,.94),Vector2(.88,.94))
 	check("lamp_anchors_follow_per_model_profile_and_body_switches",
-		lights.rear_points[0].x < left_before.x and
-		lights.rear_points[0].x < lights.rear_points[1].x,
+		lights.rear_points[0].distance_to(expected[0])<.001 and lights.rear_points[1].distance_to(expected[1])<.001 and
+		lights.rear_points[0]!=left_before and lights.rear_points[0].x<lights.rear_points[1].x,
 		lights.rear_points)
+	var rebuilds:int=lights.layout_rebuilds
+	for i in 30:lights._process(.016)
+	check("actual_lamp_geometry_is_cached_across_stable_frames_and_reflection_queries",lights.layout_rebuilds==rebuilds and Lights.points_for(player)==lights.rear_points and Lights.points_for(player,true)==lights.front_points)
 
 	var traffic := CharacterBody2D.new()
 	traffic.set_script(TrafficCar)

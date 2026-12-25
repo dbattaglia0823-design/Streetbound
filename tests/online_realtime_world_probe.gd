@@ -3,6 +3,7 @@ extends SceneTree
 ## Verifies that the host's new sequenced RPC actually arrives at the guest.
 const Police = preload("res://scripts/world/police_pursuit.gd")
 const Damage = preload("res://scripts/vehicle/vehicle_damage.gd")
+const Lamps = preload("res://scripts/visual/vehicle_lights.gd")
 const PORT := 28283
 const GUEST_EQUIPMENT:=[
 	["up-1","engine-street-rare",2,7519],
@@ -135,7 +136,7 @@ func _run() -> void:
 				host_vehicle.external_input = true
 				host_vehicle.command = Vector4(0.6, 0.0, 0.0, 0.0)
 				await create_timer(2.5).timeout
-				host_vehicle.command = Vector4.ZERO
+				host_vehicle.command = Vector4(0.0, 0.0, 0.0, 1.0)
 			var disconnected: bool = await _poll_until(func() -> bool:
 				return session.disconnected_since.size() == 1)
 			check("host_reserves_disconnected_driver_car", disconnected and
@@ -181,6 +182,15 @@ func _run() -> void:
 						return is_instance_valid(smoke) and float(smoke.get("engine_health"))<100.0)
 					check("guest_displays_host_authoritative_damage_percentage",synced)
 					break
+			if received:
+				var remote:VehicleController2D=world.peer_cars[1]
+				var remote_lamps:Node=remote.get_node_or_null("RearLights")
+				var layout:=Lamps.fitted_layout(remote)
+				check("guest_remote_lamps_fit_actual_source",is_instance_valid(remote_lamps) and layout.source_calibrated and layout.front_calibrated and layout.rear_calibrated and Lamps.points_for(remote,true)==Lamps._points(layout.front) and Lamps.points_for(remote,false)==Lamps._points(layout.rear))
+				var braking_received:bool=await _poll_until(func()->bool:
+					var state:Array=world.peer_light_states.get(1,[])
+					return state.size()==2 and bool(state[0]) and not bool(state[1]) and remote.brake>.12)
+				check("guest_receives_authoritative_host_brake_lamp",braking_received)
 			var metrics_present: bool = await _poll_until(func() -> bool:
 				return int(session.network_stats().get("rtt_ms", 0)) > 0)
 			check("guest_reads_real_network_rtt", metrics_present)

@@ -257,16 +257,22 @@ func _draw() -> void:
 		var angle:=anchor.global_rotation
 		var forward:=Vector2.UP.rotated(angle)
 		var brake_on:=false
+		var reversing:=false
 		if car is VehicleController2D:
 			brake_on=Lamps.brake_lights_active(car.brake,car.handbrake,car.reversing)
-		else:brake_on=bool(car.get("brake_lights_on"))
+			reversing=car.reversing
+		else:
+			brake_on=bool(car.get("brake_lights_on"))
+			reversing=bool(car.get("reverse_lights_on"))
 		for local in Lamps.points_for(car,true):
 			var p:=anchor.to_global(local)+forward*29.0
 			_glint(p,angle,23.0,87.0,Color(.88,.94,1.0,opacity*.8))
 			_glint(p+forward*8.0,angle,8.0,49.0,Color(.95,.97,1.0,opacity*.65))
-		for local in Lamps.points_for(car):
+		var rear:=Lamps.reverse_points_for(car) if reversing else Lamps.points_for(car)
+		for local in rear:
 			var p:=anchor.to_global(local)-forward*16.0
-			_glint(p,angle,15.0,44.0,Color(1.0,.12,.18,opacity*(1.0 if brake_on else .48)))
+			var tint:=Color(.90,.94,1.0,opacity) if reversing else Color(1.0,.12,.18,opacity*(1.0 if brake_on else .48))
+			_glint(p,angle,15.0,44.0,tint)
 	var detailed:=0
 	for drop in drops:
 		var life:=float(drop.age)/float(drop.life)

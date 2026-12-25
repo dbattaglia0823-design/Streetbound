@@ -2,6 +2,8 @@ extends SceneTree
 ## End-to-end vehicle roster and selector integration. Verify asset presence,
 ## fitted colliders, wheel positions, per-car dynamics and immediate selection.
 const Catalog = preload("res://scripts/vehicle/player_vehicle_catalog.gd")
+const Lights=preload("res://scripts/visual/vehicle_lights.gd")
+const Traffic=preload("res://scripts/world/traffic_car.gd")
 var failures: Array[String] = []
 
 
@@ -13,6 +15,42 @@ func check(title: String, valid: bool, details: Variant = "") -> void:
 	print("%s %s %s" % ["PASS" if valid else "FAIL", title, details])
 	if not valid:
 		failures.append(title)
+
+func inspect_lamps(body:Node2D,sources:Dictionary,checked:Dictionary,errors:Array)->void:
+	var sprite:=Lights.sprite_for(body)
+	if not is_instance_valid(sprite) or sprite.texture==null:errors.append(["missing sprite"]);return
+	var path:=sprite.texture.resource_path
+	var source:Dictionary=sources.get(path,{})
+	if source.is_empty():errors.append([path,"missing source metadata"]);return
+	var layout:=Lights.fitted_layout(body)
+	if not bool(layout.get("source_calibrated",false)) or not bool(layout.get("front_calibrated",false)) or not bool(layout.get("rear_calibrated",false)):
+		errors.append([path,"source mapping rejected",layout]);return
+	var image:=sprite.texture.get_image()
+	if image==null:errors.append([path,"source pixels unavailable"]);return
+	if FileAccess.get_sha256(path)!=str(source.sha256):errors.append([path,"stale source fingerprint"])
+	for kind in ["front","rear","reverse"]:
+		var raw:Array=source.get(kind,[])
+		var lenses:Array=layout.get(kind,[])
+		if raw.size()!=lenses.size():errors.append([path,kind,"lens count"]);continue
+		for i in raw.size():
+			var row:Array=raw[i]
+			var uv:=Vector2(float(row[0]),float(row[1]))
+			var point:=Lights.source_point(sprite,uv)
+			if not point.is_finite() or point.distance_to(lenses[i].point)>.001:errors.append([path,kind,"source pose mismatch"])
+			var center:=Vector2i(uv*Vector2(image.get_size()));var radius:=Vector2i(maxi(2,ceili(image.get_width()/128.0)),maxi(2,ceili(image.get_height()/256.0)))
+			var opaque:=false;var evidence:=false
+			for y in range(maxi(0,center.y-radius.y),mini(image.get_height(),center.y+radius.y+1)):
+				for x in range(maxi(0,center.x-radius.x),mini(image.get_width(),center.x+radius.x+1)):
+					var c:=image.get_pixel(x,y)
+					if c.a<.6:continue
+					opaque=true
+					if kind=="rear":
+						evidence=evidence or (c.r>.22 and c.r-maxf(c.g,c.b)>.10)
+					else:
+						evidence=evidence or (c.get_luminance()>.44 and maxf(c.r,maxf(c.g,c.b))-minf(c.r,minf(c.g,c.b))<.36)
+			if not opaque or (bool(row[4]) and not evidence):errors.append([path,kind,i,"source pixel evidence",row,opaque,evidence])
+	checked[path]=true
+
 
 
 func run() -> void:
@@ -122,6 +160,8 @@ func run() -> void:
 	check("all_brands_instantiate_with_fitted_art_and_physics", per_brand_pass, brand_errors)
 	# Every binary should be selectable, not just one representative brand.
 	var missing_models: Array[String] = []
+	var lamp_errors:Array=[];var lamp_checked:Dictionary={}
+	var lamp_sources:Dictionary=JSON.parse_string(FileAccess.get_file_as_string(Lights.LAYOUT_PATH)).sources
 	for entry in vehicles:
 		if not Catalog.select(player, entry):
 			missing_models.append(str(entry.display_name))
@@ -132,7 +172,23 @@ func run() -> void:
 		var size: Vector2 = wheels.visible_bounds.size
 		if sprite.texture == null or shape == null or size.x < 25.0 or size.y < 50.0:
 			missing_models.append(str(entry.display_name))
+		inspect_lamps(player,lamp_sources,lamp_checked,lamp_errors)
 	check("every_catalog_vehicle_can_be_equipped", missing_models.is_empty(), missing_models)
+	check("all_256_actual_playable_sprite_lamps_are_mapped_to_current_source_pixels",lamp_checked.size()==vehicles.size() and lamp_errors.is_empty(),[lamp_checked.size(),lamp_errors.slice(0,24)])
+	# Civilian slot overrides and all police artwork use the real moving
+	# Sprite2D region/crop, not player bounds or invented model-specific offsets.
+	var traffic_errors:Array=[];var traffic_checked:Dictionary={}
+	for slot in Traffic.model_count():
+		var actor:=Traffic.new()
+		actor.model_index=slot;root.add_child(actor);actor.set_physics_process(false)
+		inspect_lamps(actor,lamp_sources,traffic_checked,traffic_errors)
+		actor.free()
+	var police:Dictionary=JSON.parse_string(FileAccess.get_file_as_string("res://data/police_vehicle_catalog.json"))
+	for model in police.vehicles:
+		var actor:=Traffic.new();actor.patrol_model=model;root.add_child(actor);actor.set_physics_process(false)
+		inspect_lamps(actor,lamp_sources,traffic_checked,traffic_errors)
+		actor.free()
+	check("all_actual_traffic_and_police_lamp_sources_match_display_region",traffic_checked.size()==Traffic.model_count()+police.vehicles.size() and traffic_errors.is_empty(),[traffic_checked.size(),traffic_errors.slice(0,24)])
 	var slow := Catalog.find_by_id("ford-fiesta")
 	var fast := Catalog.find_by_id("bugatti-chiron")
 	check("distinct_power_to_weight_ratios",
