@@ -2234,7 +2234,7 @@ func create_event_contract(kind: String,contact_pos: Vector2,dropoff_pos: Vector
 	var markers: Dictionary={}
 	for marker in draft.markers:markers[str(marker.id)]=marker
 	if not ContractRules.valid_contact(contact,markers):
-		last_error="Contract locations must be valid and at least 100 m apart.";return {}
+		last_error="Contract objectives must have valid links within the map.";return {}
 	if not _commit(draft):return {}
 	return {"id":contact_id,"offer_id":str(offer.id),"title":str(offer.title),"detail":str(contact.name)+" / "+kind}
 
@@ -2262,7 +2262,7 @@ func place_contract_objective(contact_id: String,offer_id: String,kind: String,p
 	var markers: Dictionary={}
 	for marker in draft.markers:markers[str(marker.id)]=marker
 	if not ContractRules.valid_contact(contact,markers):
-		last_error="Locations must be at least 100 m apart. No marker was created.";return ""
+		last_error="Invalid contract objective link. No marker was created.";return ""
 	return id if _commit(draft) else ""
 
 func add_marker(position_m: Vector2, marker_kind: String = "checkpoint") -> String:

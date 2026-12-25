@@ -295,8 +295,8 @@ class CustomTestWorldBaker(unittest.TestCase):
              'properties':{'contact_style':'racing','offers':[{'id':'job_1','title':'Getaway',
                 'kind':'robbery','required_race_id':'race-0','destination_marker_id':'marker-drop',
                 'robbery_marker_id':'marker-target','arrival_radius_m':18,'robbery_hold_seconds':12}]}},
-            {'id':'marker-target','type':'robbery_target','name':'Target','x':500,'y':500},
-            {'id':'marker-drop','type':'contract_dropoff','name':'Drop','x':800,'y':500}]
+            {'id':'marker-target','type':'robbery_target','name':'Target','x':160,'y':500},
+            {'id':'marker-drop','type':'contract_dropoff','name':'Drop','x':160,'y':500}]
         data=make_archive(doc)
         self.assertEqual(data['editor_races'][0]['race_heat'],3)
         self.assertEqual(data['editor_races'][0]['entry_fee'],2000)

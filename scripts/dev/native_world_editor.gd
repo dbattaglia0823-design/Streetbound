@@ -3933,12 +3933,11 @@ func _event_place_at(world_px: Vector2) -> void:
 			state.contact_id=str(contact.id)
 			point=Vector2(float(contact.x),float(contact.y))
 		points.append(point)
-		_event_step("Click the first robbery location (at least 100 m from the contact)." if state.kind=="robbery" else "Click the contract drop-off (at least 100 m from the contact).")
+		_event_step("Click the first robbery location." if state.kind=="robbery" else "Click the contract drop-off.")
 		return
 	if points.size()==1 and state.kind=="robbery":
-		if point.distance_to(points[0])<100.0:_event_step("Robbery location must be at least 100 m from the contact.");return
 		points.append(point)
-		_event_step("Click the getaway drop-off (at least 100 m from both previous locations).")
+		_event_step("Click the getaway drop-off.")
 		return
 	var dropoff: Vector2=point
 	var robbery: Vector2=points[1] if state.kind=="robbery" else Vector2.INF
@@ -4577,6 +4576,14 @@ func _pick_marker_area_handle(at: Vector2) -> Dictionary:
 
 func _pick_source_marker(at: Vector2) -> Dictionary:
 	if not layer_flags.markers:return {}
+	# A specific marker chosen in the object/event list remains the drag
+	# target even when another marker occupies exactly the same coordinates.
+	if _workspace_selectable(source_id):
+		var selected:Dictionary=authoring.marker_at_id(source_id)
+		if str(selected.get("type","")) in ["contract","contract_contact","contract_dropoff","robbery_target"]:
+			var center:=Vector2(float(selected.x),float(selected.y))*PPM
+			if center.distance_to(at)<12/maxf(.003,editor_camera.zoom.x):
+				return {"kind":"marker","id":source_id,"from":center}
 	for item in authoring.doc.get("markers",[]):
 		if not _workspace_selectable(str(item.id)):continue
 		var center:=Vector2(item.x,item.y)*PPM

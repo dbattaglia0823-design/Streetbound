@@ -46,6 +46,7 @@ func _run()->void:
 		quit(1);return
 	root.size=Vector2i(2048,1113)
 	var normal:bool="--normal" in OS.get_cmdline_user_args()
+	var overlap:bool="--overlap" in OS.get_cmdline_user_args()
 	var wallet:=Economy.new()
 	wallet.underground_reputation=28
 	if not check("isolated_wheelman_fixture",wallet.save()):finish();return
@@ -53,6 +54,17 @@ func _run()->void:
 	var manifest:Dictionary=JSON.parse_string(FileAccess.get_file_as_string("res://worlds/haven-reach.json"))
 	if not normal:
 		var doc:Dictionary=JSON.parse_string(FileAccess.get_file_as_string(manifest.source))
+		if overlap:
+			var contact:Dictionary={}
+			for item in doc.markers:
+				if str(item.get("name",""))=="Blackline Fixer":contact=item;break
+			var at:=Vector2(float(contact.x),float(contact.y))
+			for i in 2:
+				var drop_id:="marker-overlap-drop-%d"%i
+				var source_id:="marker-overlap-contact-%d"%i
+				doc.markers.append({"id":drop_id,"name":"Overlap Drop %d"%i,"type":"contract_dropoff","x":at.x,"y":at.y,"rotation":0.0,"properties":{}})
+				doc.markers.append({"id":source_id,"name":"Overlap Contact %d"%i,"type":"contract_contact","x":at.x,"y":at.y,"rotation":0.0,"properties":{"offers":[{"id":"job_1","title":"Overlap courier %d"%i,"kind":"courier","destination_marker_id":drop_id,"repeatable":false,"cash":550}]}})
+			doc.markers.append({"id":"marker-overlap-legacy","name":"Overlap Legacy","type":"contract","x":at.x,"y":at.y,"rotation":0.0,"properties":{"contract_kind":"courier","destination_marker_id":"marker-overlap-drop-0"}})
 		var file:=Library.save(doc,"haven-reach.world.json")
 		if not check("local_saved_custom_haven",not file.is_empty()):finish();return
 		set_meta("streetbound_test_drive_map",file)
@@ -67,6 +79,31 @@ func _run()->void:
 	var markers:Node=game.authored_map_markers
 	var contracts:Node=game.driving_contracts
 	var board:CanvasLayer=markers.contact_screen
+	if overlap:
+		var selected:Dictionary={}
+		for item in markers.markers:
+			if str(item.id)=="marker-overlap-contact-1":selected=item;break
+		if not check("overlap_authored_markers_survive_f6",not selected.is_empty()):finish();return
+		Grid.teleport(driver,Grid.pose(Vector2(float(selected.x),float(selected.y)),Vector2.RIGHT))
+		driver.linear_velocity=Vector2.ZERO
+		await physics_frame
+		markers.activate()
+		if not check("overlap_requires_explicit_choice",markers._dialog_open and not board.is_open and contracts.active.is_empty()):finish();return
+		var chosen:Button=null
+		for button in markers.destinations.get_children():
+			if button.tooltip_text==str(selected.id):chosen=button;break
+		if not check("exact_second_contact_is_selectable",is_instance_valid(chosen)):finish();return
+		var before_balance:int=actual_wallet.balance
+		markers.travel_scroll.ensure_control_visible(chosen)
+		await process_frame
+		await click(chosen)
+		if not check("selected_contact_board_not_first",board.is_open and board.active_contact.get("id","")==selected.id and not board.accept_button.disabled,{"open":board.is_open,"id":board.active_contact.get("id",""),"status":board.status_label.text,"dialog":markers._dialog_open,"rect":str(chosen.get_global_rect())}):finish();return
+		await click(board.accept_button)
+		if not check("same_point_courier_settles_once",await poll(func():return actual_wallet.balance==before_balance+550)):finish();return
+		await create_timer(.3).timeout
+		check("no_auto_repeat_or_duplicate",actual_wallet.balance==before_balance+550 and contracts.active.is_empty())
+		check("original_wallet_unchanged",FileAccess.get_sha256(Economy.SAVE_PATH)==save_sha)
+		finish();return
 	check("actual_test_drive_mode_and_career_isolation",game.map_test_drive==not normal and actual_wallet.persist_enabled==normal)
 	check("same_real_wheelman_reputation",actual_wallet.underground_reputation==28)
 	var contact:Dictionary={}

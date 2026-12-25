@@ -3,7 +3,6 @@ extends RefCounted
 ## destination, never its cash/XP values; rewards stay game-authoritative.
 const KINDS = ["courier", "smuggling", "getaway", "robbery"]
 const CollectionSession=preload("res://scripts/robbery/robbery_session.gd")
-const MIN_TRIP_M := 100.0
 const MAX_TRIP_M := 15000.0
 const ARRIVAL_RADIUS_M := 12.0
 const MAX_ARRIVAL_SPEED_MPS := 1.5
@@ -27,6 +26,8 @@ static func open_ground(planner: RefCounted, a: Vector2, b: Vector2, from_layer:
 	return false
 
 static func leg_available(planner: RefCounted,a: Vector2,b: Vector2,heading: Vector2,from_layer: int,to_layer: int) -> bool:
+	# A co-located objective on the same grade needs no road travel.
+	if from_layer==to_layer and a.is_equal_approx(b):return true
 	var plan: Dictionary=planner.call("plan",a,b,heading,"","",from_layer,to_layer)
 	return not plan.is_empty() or open_ground(planner,a,b,from_layer,to_layer)
 
@@ -49,7 +50,7 @@ static func valid_link(source: Dictionary, destination: Dictionary) -> bool:
 			return false
 	var distance_m := Vector2(float(source.x),float(source.y)).distance_to(
 		Vector2(float(destination.x),float(destination.y)))
-	return distance_m >= MIN_TRIP_M and distance_m <= MAX_TRIP_M
+	return distance_m <= MAX_TRIP_M
 
 ## Authored contact jobs are deliberately bounded. Unlike the legacy contract
 ## markers, a contact may offer up to eight named jobs with specific rewards.
@@ -367,7 +368,7 @@ static func valid_offer(offer: Dictionary, contact: Dictionary, markers_by_id: D
 		return false
 	var contact_pos := Vector2(float(contact.get("x",INF)),float(contact.get("y",INF)))
 	var dropoff_pos := Vector2(float(dropoff.get("x",INF)),float(dropoff.get("y",INF)))
-	if not contact_pos.is_finite() or not dropoff_pos.is_finite() or 			contact_pos.distance_to(dropoff_pos) < MIN_TRIP_M or 			contact_pos.distance_to(dropoff_pos) > MAX_TRIP_M:
+	if not contact_pos.is_finite() or not dropoff_pos.is_finite() or 			contact_pos.distance_to(dropoff_pos) > MAX_TRIP_M:
 		return false
 	if kind == "robbery":
 		var target_ids:=robbery_target_ids(offer)
@@ -377,7 +378,7 @@ static func valid_offer(offer: Dictionary, contact: Dictionary, markers_by_id: D
 			var target: Dictionary=markers_by_id[target_id]
 			if str(target.get("type",""))!="robbery_target" or target_id==dropoff_id:return false
 			var target_pos:=Vector2(float(target.get("x",INF)),float(target.get("y",INF)))
-			if not target_pos.is_finite() or contact_pos.distance_to(target_pos)<MIN_TRIP_M or target_pos.distance_to(dropoff_pos)<MIN_TRIP_M:return false
+			if not target_pos.is_finite():return false
 	elif offer.has("robbery_marker_ids") or (offer.has("robbery_marker_id") and not str(offer.robbery_marker_id).is_empty()):
 		return false
 	return true

@@ -503,8 +503,8 @@ export function normalizeWorld(raw){
       if(!dest||dest.type!=='contract_dropoff'||dest.id===marker.id)
         throw new TypeError('Contract destination must link to a dropoff marker');
       const distance=Math.hypot(marker.x-dest.x,marker.y-dest.y);
-      if(distance<100||distance>15000)
-        throw new RangeError('Driving contract distance must be between 100 and 15000 metres');
+      if(distance>15000)
+        throw new RangeError('Driving contract distance must not exceed 15000 metres');
     }
     if(info.contact_style!==undefined&&!['street','business','mechanic','casual','racing'].includes(info.contact_style))
       throw new TypeError('Invalid contact appearance');
@@ -542,9 +542,8 @@ export function normalizeWorld(raw){
         }
         const destination=byMarkerId.get(offer.destination_marker_id);
         if(!destination||destination.type!=='contract_dropoff'||
-           Math.hypot(destination.x-marker.x,destination.y-marker.y)<100||
            Math.hypot(destination.x-marker.x,destination.y-marker.y)>15000)
-          throw new TypeError('Job requires connected dropoff marker between 100m and 15km');
+          throw new TypeError('Job requires a linked dropoff marker within 15km');
         if(offer.kind==='robbery'){
           const ids=offer.robbery_marker_ids??[offer.robbery_marker_id];
           if(!Array.isArray(ids)||ids.length<1||ids.length>16||ids.some(id=>typeof id!=='string'||!id||id.length>120)||new Set(ids).size!==ids.length||
@@ -552,10 +551,8 @@ export function normalizeWorld(raw){
             throw new TypeError('Invalid robbery location pool (1–16 unique targets)');
           for(const id of ids){
             const target=byMarkerId.get(id);
-            if(!target||target.type!=='robbery_target'||target.id===destination.id||
-               Math.hypot(target.x-marker.x,target.y-marker.y)<100||
-               Math.hypot(target.x-destination.x,target.y-destination.y)<100)
-              throw new TypeError('Robbery requires a separate target at least 100m from pickup and dropoff');
+            if(!target||target.type!=='robbery_target'||target.id===destination.id)
+              throw new TypeError('Robbery requires a distinct linked target marker');
           }
         }else if(offer.robbery_marker_id||offer.robbery_marker_ids!==undefined)throw new TypeError('Non-robbery job has robbery target');
       }

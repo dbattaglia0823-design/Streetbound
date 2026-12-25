@@ -635,11 +635,8 @@ let selectedContactOfferIndex=0;
 const contactJobDefaults=CONTRACT_DEFAULTS;
 const contactOffers=marker=>Array.isArray(marker?.properties?.offers)?marker.properties.offers:[];
 const contactEligibleDropoffs=marker=>doc.markers.filter(p=>p.type==='contract_dropoff'&&
-  Math.hypot(p.x-marker.x,p.y-marker.y)>=100&&Math.hypot(p.x-marker.x,p.y-marker.y)<=15000);
-const contactEligibleTargets=(marker,dropoffId)=>doc.markers.filter(p=>p.type==='robbery_target'&&
-  Math.hypot(p.x-marker.x,p.y-marker.y)>=100&&
-  Math.hypot(p.x-(doc.markers.find(t=>t.id===dropoffId)?.x??p.x),
-             p.y-(doc.markers.find(t=>t.id===dropoffId)?.y??p.y))>=100);
+  Math.hypot(p.x-marker.x,p.y-marker.y)<=15000);
+const contactEligibleTargets=(marker,dropoffId)=>doc.markers.filter(p=>p.type==='robbery_target'&&p.id!==dropoffId);
 function populateContractChoices(id,options,value){
   const control=$(id);control.replaceChildren();
   if(!options.length){

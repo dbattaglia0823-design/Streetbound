@@ -328,7 +328,7 @@ func _plan_start(source:Dictionary,authored_offer:Dictionary,crew_ids:Array,choo
 	var props: Dictionary = source.get("properties",{})
 	var target: Dictionary = _find_dropoff(str(props.get("destination_marker_id","")))
 	if not Rules.valid_link(source, target):
-		return {"result":"unlinked","message":"Place and link a dropoff marker at least 100 metres away"}
+		return {"result":"unlinked","message":"Place and link a valid dropoff marker within 15 km"}
 	var source_pos := Vector2(float(source.x),float(source.y))
 	if not ObjectiveLayer.matches(player,ObjectiveLayer.marker_layer(source)) or not MarkerAreas.contains_interaction(source,player.global_position/PPM,clampf(float(props.get("radius_m",12.0)),4.0,50.0)):
 		return {"result":"out_of_range","message":"Stop inside the contact interaction area on the correct road level."}

@@ -65,13 +65,13 @@ test('Contact limits job IDs, counts, categories, and numeric reward bounds',()=
   duplicate.markers[0].properties.offers=Array(9).fill(courier);
   assert.throws(()=>normalizeWorld(duplicate));
 });
-test('Mission targets too close to contact or escape cannot be published',()=>{
-  const near=source();
-  near.markers[1].x=115;near.markers[1].y=105;
-  assert.throws(()=>normalizeWorld(near),/100m/i);
-  const nearExit=source();
-  nearExit.markers[2].x=330;nearExit.markers[2].y=210;
-  assert.throws(()=>normalizeWorld(nearExit),/100m/i);
+test('Nearby and exactly overlapping distinct contract markers round trip',()=>{
+  const doc=source();
+  doc.markers[1].x=115;doc.markers[1].y=105;
+  assert.deepEqual(normalizeWorld(doc).markers,doc.markers);
+  for(const m of doc.markers){m.x=100;m.y=100;}
+  doc.markers.push(marker('marker-4','contract',100,100,{contract_kind:'courier',destination_marker_id:'marker-3'}));
+  assert.deepEqual(parseWorld(serializeWorld(normalizeWorld(doc))).markers,doc.markers);
 });
 test('Legacy single job marker remains compatible with current marker schema',()=>{
   const doc=source();

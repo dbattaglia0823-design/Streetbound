@@ -61,7 +61,7 @@ func run() -> void:
 		and not Contracts.arrived(10.0,5.0)
 		and not Contracts.arrived(25.0,0.1))
 	var close := marker("marker-3","contract_dropoff",130.0,100.0)
-	check("short_delivery_cannot_be_rewarded",not Contracts.valid_link(source,close))
+	check("short_delivery_valid",Contracts.valid_link(source,close))
 	var wrong_kind := marker("marker-3","garage",350.0,100.0)
 	check("contract_must_target_dropoff",not Contracts.valid_link(source,wrong_kind))
 	check("valid_authoring_links",MarkerRules.valid_links([source,destination],[],[]))

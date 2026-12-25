@@ -161,16 +161,27 @@ func _nearby_contact(car: VehicleController2D) -> Dictionary:
 	return best
 
 func _refresh_picker() -> void:
-	var nearby:=_nearby_contact(_car(1))
-	var id:=str(nearby.get("id",""))
-	if id==picker_contact_id:return
-	picker_contact_id=id
-	tier_picker.clear()
+	var keys:Array[String]=[]
+	var car:=_car(1)
 	for key in offers:
-		if str(offer_contacts[key].id)!=id:continue
-		tier_picker.add_item(str(offers[key].title))
+		var nearby:Dictionary=offer_contacts[key]
+		if bool(marker_source.call("_enabled",nearby)) and _near(car,nearby,READY_RADIUS_M):
+			keys.append(str(key))
+	keys.sort()
+	var signature:="|".join(keys)
+	if signature==picker_contact_id:return
+	picker_contact_id=signature
+	var prior:=str(tier_picker.get_selected_metadata()) if tier_picker.selected>=0 else ""
+	tier_picker.clear()
+	var index:=0
+	for key in keys:
+		var label:="%s / %s"%[str(offer_contacts[key].name),str(offers[key].title)]
+		var duplicates:=keys.filter(func(other:String)->bool:return str(offer_contacts[other].name)==str(offer_contacts[key].name) and str(offers[other].title)==str(offers[key].title))
+		if duplicates.size()>1:label+=" / "+key
+		tier_picker.add_item(label)
 		tier_picker.set_item_metadata(tier_picker.item_count-1,key)
-	if tier_picker.item_count>0:tier_picker.select(0)
+		if key==prior:index=tier_picker.item_count-1
+	if tier_picker.item_count>0:tier_picker.select(index)
 
 func _marker(id: String) -> Dictionary:
 	return locations.get(id,{})

@@ -172,19 +172,58 @@ func nearby_garage_for(car: VehicleController2D) -> Dictionary:
 		if d<distance:nearest=marker;distance=d
 	return nearest
 
-func nearest_marker() -> Dictionary:
-	if not is_instance_valid(player):return {}
-	var closest:=INF
-	var found: Dictionary={}
+func nearby_markers() -> Array[Dictionary]:
+	var found:Array[Dictionary]=[]
+	if not is_instance_valid(player):return found
 	for marker in markers:
 		if str(marker.type) in ["player_spawn","home","traffic_spawn","arrested_spawn","contract_dropoff","robbery_target"]:continue
 		if not bool(marker.get("properties",{}).get("enabled",true)) or not ObjectiveLayer.matches(player,ObjectiveLayer.marker_layer(marker)):continue
 		if str(marker.type)!="garage" and not _enabled(marker):continue
-		var distance: float=player.global_position.distance_to(_point(marker)*PPM)/PPM
-		if Rules.contains_interaction(marker,player.global_position/PPM) and distance<closest:
-			closest=distance
-			found=marker
+		if str(marker.type) in ["contract","contract_contact"] and not is_instance_valid(contracts):continue
+		if Rules.contains_interaction(marker,player.global_position/PPM):found.append(marker)
+	found.sort_custom(func(a:Dictionary,b:Dictionary)->bool:
+		var da:=player.global_position.distance_squared_to(_point(a)*PPM)
+		var db:=player.global_position.distance_squared_to(_point(b)*PPM)
+		return str(a.id)<str(b.id) if da==db else da<db)
 	return found
+
+func nearest_marker() -> Dictionary:
+	var found:=nearby_markers()
+	return {} if found.is_empty() else found[0]
+
+func _overlapping_jobs(found:Array[Dictionary])->bool:
+	var jobs:=0
+	for marker in found:
+		if str(marker.type) in ["contract","contract_contact"]:jobs+=1
+	return jobs>1
+
+func _choose_marker(found:Array[Dictionary])->void:
+	if _dialog_open:return
+	for child in destinations.get_children():
+		destinations.remove_child(child);child.queue_free()
+	dialog_title.text="NEARBY LOCATIONS"
+	message.text="Select the location you want to interact with."
+	for marker in found:
+		var button:=Button.new()
+		var kind:=str(marker.type)
+		button.text="%s / %s"%[str(marker.name),kind.replace("_"," ").capitalize()]
+		if found.filter(func(other:Dictionary)->bool:return str(other.name)==str(marker.name) and str(other.type)==kind).size()>1:
+			button.text+=" / "+str(marker.id)
+		button.tooltip_text=str(marker.id)
+		button.custom_minimum_size.y=42
+		RacingStyle.button(button,false,15)
+		button.pressed.connect(_activate_choice.bind(str(marker.id)))
+		destinations.add_child(button)
+	panel.visible=true
+	_dialog_open=true
+	get_tree().paused=true
+
+func _activate_choice(identity:String)->void:
+	_close_travel()
+	for marker in nearby_markers():
+		if str(marker.id)==identity:
+			_activate_marker(marker)
+			return
 
 func _test_gates(car:VehicleController2D,id:int) -> void:
 	if not is_instance_valid(car) or car.garage_ghost or car.is_airborne():return
@@ -239,7 +278,8 @@ func _process(dt: float) -> void:
 	_clock+=dt
 	if _clock<0.16:return
 	_clock=0.0
-	_nearby=nearest_marker()
+	var nearby:=nearby_markers()
+	_nearby={} if nearby.is_empty() else nearby[0]
 	if is_instance_valid(selector):
 		var garage:=nearby_garage_for(player)
 		selector.remote_garage_allowed=not garage.is_empty() and _enabled(garage) and not _is_busy() and InteractionSpeed.allowed(player.linear_velocity.length())
@@ -271,6 +311,7 @@ func _process(dt: float) -> void:
 			"finish":"FINISH","custom":("SPEED GATE  /  %d MPH"%int(_nearby.get("properties",{}).get("speed_gate_mph",0))) if gates.has(str(_nearby.get("id",""))) else "MAP WAYPOINT","contract":"DRIVING JOB","contract_contact":"TALK TO CONTACT"}.get(kind,"INTERACT")
 		if kind=="garage" and not _enabled(_nearby):hint="GARAGE FOR SALE / INFO"
 		prompt.text=str(_nearby.get("name",kind)).to_upper()+"  /  "+hint+"  [ F ]"
+		if _overlapping_jobs(nearby):prompt.text="NEARBY LOCATIONS  /  CHOOSE  [ F ]"
 		prompt.disabled=not InteractionSpeed.allowed(player.linear_velocity.length())
 	_layout_marker_prompt()
 
@@ -336,7 +377,15 @@ func _marker_dealer_access(point: Dictionary) -> bool:
 	return Rules.contains_interaction(point,player.global_position/PPM)
 
 func activate() -> void:
-	_nearby=nearest_marker()
+	if get_tree().paused or _is_busy() or not is_instance_valid(player) or not InteractionSpeed.allowed(player.linear_velocity.length()):return
+	var found:=nearby_markers()
+	if _overlapping_jobs(found):
+		_choose_marker(found)
+		return
+	if not found.is_empty():_activate_marker(found[0])
+
+func _activate_marker(marker:Dictionary)->void:
+	_nearby=marker
 	if get_tree().paused or _nearby.is_empty() or (str(_nearby.type)!="garage" and not _enabled(_nearby)) or _is_busy() or not ObjectiveLayer.matches(player,ObjectiveLayer.marker_layer(_nearby)) or \
 			not InteractionSpeed.allowed(player.linear_velocity.length()):return
 	if not Rules.contains_interaction(_nearby,player.global_position/PPM):return

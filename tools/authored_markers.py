@@ -93,8 +93,8 @@ def validate_markers(markers,races,dealers,width,height):
         if target is None or target['type']!=kind:
             raise ValueError('Contract references missing '+kind)
         distance=math.hypot(origin['x']-target['x'],origin['y']-target['y'])
-        if not 100<=distance<=15000:
-            raise ValueError('Contract location must be 100–15000 m away')
+        if distance>15000:
+            raise ValueError('Contract location must be within 15000 m')
         return target
     kinds={'courier','smuggling','getaway','robbery'}
     limits={'cash':(0,10000),'player_xp':(0,1500),'car_xp':(0,1200),
@@ -159,9 +159,6 @@ def validate_markers(markers,races,dealers,width,height):
                     target=by_id.get(target_id)
                     if target is None or target['type']!='robbery_target':
                         raise ValueError('Missing robbery target')
-                    if min(math.hypot(marker['x']-target['x'],marker['y']-target['y']),
-                           math.hypot(drop['x']-target['x'],drop['y']-target['y']))<100:
-                        raise ValueError('Robbery locations must be separated by 100 m')
             elif offer.get('robbery_marker_id') or 'robbery_marker_ids' in offer:
                 raise ValueError('Only robberies use robbery targets')
     validate_series(stages)

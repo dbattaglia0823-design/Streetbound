@@ -242,16 +242,26 @@ func run() -> void:
 		check("garage_browser_focuses_marker",e.source_id==garage_entry.id and e.editor_camera.global_position.is_equal_approx(Vector2(garage_marker.x,garage_marker.y)*e.PPM))
 	e.event_tabs.current_tab=0
 	var before_events: String=JSON.stringify(e.authoring.doc)
-	var bad: Dictionary=e.authoring.create_event_contract("robbery",Vector2(200,200),Vector2(210,210),Vector2(400,400))
+	var bad: Dictionary=e.authoring.create_event_contract("robbery",Vector2(200,200),Vector2(-10,-10),Vector2(400,400))
 	check("invalid_event_placement_is_atomic",bad.is_empty() and JSON.stringify(e.authoring.doc)==before_events)
-	var created: Dictionary=e.authoring.create_event_contract("robbery",Vector2(200,200),Vector2(400,200),Vector2(300,400))
+	var created: Dictionary=e.authoring.create_event_contract("robbery",Vector2(200,200),Vector2(200,200),Vector2(200,200))
 	check("guided_event_creates_linked_contact_job",not created.is_empty())
 	if not created.is_empty():
 		var job: Dictionary=e.authoring.marker_at_id(str(created.id)).properties.offers[0]
+		check("overlap_distinct_objective_ids",str(job.destination_marker_id)!=str(job.robbery_marker_id) and str(job.destination_marker_id)!=str(created.id) and str(job.robbery_marker_id)!=str(created.id))
 		check("guided_event_creates_both_objective_markers",not e.authoring.marker_at_id(str(job.destination_marker_id)).is_empty() and not e.authoring.marker_at_id(str(job.robbery_marker_id)).is_empty())
-		var extra: String=e.authoring.place_contract_objective(str(created.id),str(created.offer_id),"robbery_target",Vector2(600,400))
+		var extra: String=e.authoring.place_contract_objective(str(created.id),str(created.offer_id),"robbery_target",Vector2(200,200))
 		check("event_add_robbery_location_links_without_manual_picker",not extra.is_empty() and e.authoring.marker_at_id(str(created.id)).properties.offers[0].robbery_marker_ids.has(extra))
 		if not extra.is_empty():e._undo()
+		# Select one objective by its stable ID, then drag it without picking
+		# the equally positioned contact or other linked objective.
+		e._event_focus(str(job.destination_marker_id))
+		check("overlap_exact_selection_picks_linked_objective",str(e._pick_source_marker(Vector2(200,200)*e.PPM).get("id",""))==str(job.destination_marker_id))
+		check("overlap_can_move_one_objective",e.authoring.move_shape("markers",str(job.destination_marker_id),Vector2(1,0)) and float(e.authoring.marker_at_id(str(created.id)).x)==200.0)
+		e._undo()
+		var copied:Dictionary=e.authoring.duplicate_event(str(created.id),str(created.offer_id))
+		check("overlap_can_duplicate_linked_job",not copied.is_empty() and copied.offer_id!=created.offer_id)
+		if not copied.is_empty():e._undo()
 		e._undo()
 		check("event_undo_removes_linked_markers_and_job",JSON.stringify(e.authoring.doc)==before_events)
 	e._choose_tool("pan")
