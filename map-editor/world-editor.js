@@ -1920,7 +1920,7 @@ $('contact-offer-destination').addEventListener('change',e=>{
       const eligible=contactEligibleTargets(marker,destId);
       const ids=(next.robbery_marker_ids??[next.robbery_marker_id]).filter(id=>eligible.some(t=>t.id===id));
       if(!ids.length&&eligible.length)ids.push(eligible[0].id);
-      if(!ids.length)throw new Error('Place a robbery target at least 100m from both contact and dropoff.');
+      if(!ids.length)throw new Error('Place a distinct robbery target marker first.');
       next.robbery_marker_id=ids[0];
       if(ids.length>1)next.robbery_marker_ids=ids;else delete next.robbery_marker_ids;
     }
@@ -1943,7 +1943,7 @@ $('contact-offer-kind').addEventListener('change',e=>{
     if(kind==='robbery'){
       if(next.robbery_hold_seconds===undefined)next.robbery_hold_seconds=7;
       const targets=contactEligibleTargets(marker,offer.destination_marker_id);
-      if(!targets.length)throw new Error('Place a robbery target 100m from the contact and dropoff first.');
+      if(!targets.length)throw new Error('Place a distinct robbery target marker first.');
       next.robbery_marker_id=targets[0].id;
     }else {delete next.robbery_marker_id;delete next.robbery_marker_ids;}
     return next;

@@ -481,7 +481,7 @@ func validation_errors(contact: Dictionary, available: Array) -> Array[String]:
 	for offer in offers:
 		var title_value:=str(offer.get("title","Contract"))
 		if not Rules.valid_offer(offer,candidate,map_markers):
-			errors.append(title_value+": check job title, rewards, target/drop-off links and 100m spacing.")
+			errors.append(title_value+": check job title, rewards, valid target/drop-off links.")
 	if not Rules.valid_contact(candidate,map_markers):
 		if errors.is_empty() and not offers.is_empty():
 			errors.append("Duplicate job IDs or invalid contract data.")
