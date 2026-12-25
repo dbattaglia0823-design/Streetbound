@@ -155,6 +155,8 @@ jobs:
           name: godot-463-haven-failure-logs-${{ github.run_attempt }}
           retention-days: 7
           if-no-files-found: ignore
+          # Only the explicit *.log paths below; never include QA profiles.
+          include-hidden-files: true
           path: |
             /tmp/godot463-import.log
             /tmp/godot463-race-load-probe.log
@@ -270,6 +272,8 @@ jobs:
           name: godot-463-crown-failure-logs-${{ github.run_attempt }}
           retention-days: 7
           if-no-files-found: ignore
+          # Only the explicit *.log paths below; never include QA profiles.
+          include-hidden-files: true
           path: |
             /tmp/godot463-import.log
             /tmp/godot463-race-load-probe.log
