@@ -126,6 +126,62 @@ func _run() -> void:
 	await process_frame
 	check("mouse_button_can_replace_keyboard_input",
 		controls.binding_text("throttle","keyboard")=="Mouse Right")
+	# Real pointer side buttons are not scroll-wheel events, and zoom wheel
+	# bindings can be restored individually without resetting all controls.
+	menu.binding_rows["nitrous"]["keyboard"].pressed.emit()
+	mouse_input(MOUSE_BUTTON_XBUTTON1)
+	await process_frame
+	check("mouse_back_can_be_bound_from_capture",
+		menu.capture_action=="" and controls.binding_text("nitrous","keyboard")=="Mouse Back")
+	menu.binding_rows["interact"]["keyboard"].pressed.emit()
+	mouse_input(MOUSE_BUTTON_XBUTTON2)
+	await process_frame
+	check("mouse_forward_can_be_bound_from_capture",
+		menu.capture_action=="" and controls.binding_text("interact","keyboard")=="Mouse Forward")
+	menu.binding_rows["zoom_in"]["keyboard"].pressed.emit()
+	mouse_input(MOUSE_BUTTON_WHEEL_UP)
+	await process_frame
+	check("wheel_can_be_individually_restored_to_zoom",
+		menu.capture_action=="" and controls.binding_text("zoom_in","keyboard")=="Mouse Wheel Up")
+	menu.binding_rows["brake"]["keyboard"].pressed.emit()
+	mouse_input(MOUSE_BUTTON_WHEEL_DOWN)
+	await process_frame
+	check("scroll_wheel_does_not_bind_to_brake",
+		menu.capture_action=="brake" and controls.binding_text("brake","keyboard")=="K")
+	key_input(KEY_ESCAPE)
+	await process_frame
+	var side_bindings := ConfigFile.new()
+	check("side_buttons_and_wheel_persist",side_bindings.load("user://controls.cfg")==OK and
+		side_bindings.get_value("bindings","nitrous").any(func(e):return e is InputEventMouseButton and e.button_index==MOUSE_BUTTON_XBUTTON1) and
+		side_bindings.get_value("bindings","interact").any(func(e):return e is InputEventMouseButton and e.button_index==MOUSE_BUTTON_XBUTTON2) and
+		side_bindings.get_value("bindings","zoom_in").any(func(e):return e is InputEventMouseButton and e.button_index==MOUSE_BUTTON_WHEEL_UP))
+	# A swap must not bypass the input restrictions of the receiving action.
+	# Before the new guard, rebinding zoom to M injected a wheel event into
+	# Transmission; rebinding Pause to F injected Escape into Interact.
+	controls.restore_defaults()
+	menu.binding_rows["zoom_in"]["keyboard"].pressed.emit()
+	key_input(KEY_M)
+	await process_frame
+	check("swap_cannot_move_wheel_to_driving_action",
+		menu.capture_action=="zoom_in" and controls.binding_text("zoom_in","keyboard")=="Mouse Wheel Up" and
+		controls.binding_text("transmission","keyboard")=="M")
+	if menu.capture_action != "":
+		key_input(KEY_ESCAPE)
+		await process_frame
+	controls.restore_defaults()
+	menu.binding_rows["pause"]["keyboard"].pressed.emit()
+	key_input(KEY_F)
+	await process_frame
+	check("swap_cannot_move_reserved_escape_to_interact",
+		menu.capture_action=="pause" and (controls.binding("pause","keyboard") as InputEventKey).physical_keycode==KEY_ESCAPE and
+		controls.binding_text("interact","keyboard")=="F")
+	if menu.capture_action != "":
+		key_input(KEY_ESCAPE)
+		await process_frame
+	controls.restore_defaults()
+	menu.binding_rows["brake"]["keyboard"].pressed.emit()
+	key_input(KEY_K)
+	await process_frame
 	# Restore W on throttle, then reassign Brake to W; this swaps Brake's
 	# old K binding to Throttle instead of creating duplicate actions.
 	menu.binding_rows["throttle"]["keyboard"].pressed.emit()

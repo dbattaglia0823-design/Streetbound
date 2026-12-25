@@ -89,6 +89,13 @@ func device_kind(event: InputEvent) -> String:
 	return ""
 
 
+static func is_scroll_wheel_button(button: int) -> bool:
+	# Side mouse buttons have indices above the wheel directions, but are
+	# persistent held buttons just like left/right/middle.
+	return button in [MOUSE_BUTTON_WHEEL_UP, MOUSE_BUTTON_WHEEL_DOWN,
+		MOUSE_BUTTON_WHEEL_LEFT, MOUSE_BUTTON_WHEEL_RIGHT]
+
+
 func _key_event(key: int) -> InputEventKey:
 	var event := InputEventKey.new()
 	event.physical_keycode = key
@@ -163,6 +170,8 @@ func binding_text(action: String, kind: String) -> String:
 			MOUSE_BUTTON_XBUTTON2: return "Mouse Forward"
 			MOUSE_BUTTON_WHEEL_UP: return "Mouse Wheel Up"
 			MOUSE_BUTTON_WHEEL_DOWN: return "Mouse Wheel Down"
+			MOUSE_BUTTON_WHEEL_LEFT: return "Mouse Wheel Left"
+			MOUSE_BUTTON_WHEEL_RIGHT: return "Mouse Wheel Right"
 		return "Mouse %d" % mouse.button_index
 	if event is InputEventJoypadButton:
 		var pad: InputEventJoypadButton = event
@@ -234,7 +243,7 @@ func rebind(action: String, kind: String, event: InputEvent) -> Dictionary:
 				(key.keycode == 0 and key.physical_keycode == 0):
 			return {"status":"reserved"}
 	if event is InputEventMouseButton and \
-			(event as InputEventMouseButton).button_index >= MOUSE_BUTTON_WHEEL_UP and \
+			is_scroll_wheel_button((event as InputEventMouseButton).button_index) and \
 			action not in ["zoom_in","zoom_out"]:
 		return {"status":"reserved"}
 	if event is InputEventJoypadMotion and \
@@ -249,9 +258,16 @@ func rebind(action: String, kind: String, event: InputEvent) -> Dictionary:
 		if bound != null and _signature(bound) == _signature(event):
 			conflicting = other
 			break
-	# Never silently steal a button: exchanging existing bindings keeps both
-	# actions usable, with a single atomic controls.cfg save.
+	# A swap must obey restrictions on the receiving action, too. Moving
+	# the old Zoom wheel or protected Pause/Escape into a driving action
+	# would otherwise create an unusable or conflicting binding.
 	if conflicting != "":
+		if prior is InputEventKey and (
+			prior.keycode == KEY_ESCAPE or prior.physical_keycode == KEY_ESCAPE):
+			return {"status":"reserved"}
+		if prior is InputEventMouseButton and is_scroll_wheel_button(prior.button_index) and \
+				conflicting not in ["zoom_in","zoom_out"]:
+			return {"status":"reserved"}
 		_replace_kind(conflicting,kind,prior)
 	_replace_kind(action,kind,event)
 	var saved := _save_bindings()

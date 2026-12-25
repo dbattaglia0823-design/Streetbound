@@ -767,7 +767,8 @@ func _input(event: InputEvent) -> void:
 			candidate = key
 	elif event is InputEventMouseButton and capture_device == "keyboard":
 		var mouse: InputEventMouseButton = event
-		if mouse.pressed and mouse.button_index < MOUSE_BUTTON_WHEEL_UP:
+		if mouse.pressed and (not controls_api.is_scroll_wheel_button(mouse.button_index) or
+				capture_action in ["zoom_in","zoom_out"]):
 			candidate = mouse
 	elif event is InputEventJoypadButton and capture_device == "controller":
 		var button_event: InputEventJoypadButton = event
