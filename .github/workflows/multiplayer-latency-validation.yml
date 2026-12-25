@@ -20,6 +20,7 @@ on:
       - "tests/run_mixed_grade_online_race_probe.py"
       - "tests/fixtures/mixed-grade-online-race.world.json"
       - "scripts/world/mixed_grade_race.gd*"
+      - "scripts/world/race_gate_shape.gd*"
       - "scripts/world/traffic_flow.gd*"
       - "scripts/world/traffic_afk_bypass.gd*"
       - "tests/traffic_afk_online_probe.gd*"
@@ -44,6 +45,7 @@ on:
       - "tests/run_mixed_grade_online_race_probe.py"
       - "tests/fixtures/mixed-grade-online-race.world.json"
       - "scripts/world/mixed_grade_race.gd*"
+      - "scripts/world/race_gate_shape.gd*"
       - "scripts/world/traffic_flow.gd*"
       - "scripts/world/traffic_afk_bypass.gd*"
       - "tests/traffic_afk_online_probe.gd*"
@@ -301,8 +303,12 @@ jobs:
           trap 'rm -f override.cfg' EXIT
           printf '[application]\nconfig/use_custom_user_dir=true\nconfig/custom_user_dir_name="Streetbound_Elevated_CI"\n' > override.cfg
           python3 -B tests/run_elevated_online_race_probe.py --godot ./Godot_v4.6.3-stable_linux.x86_64
+          python3 -B tests/run_elevated_online_race_probe.py --godot ./Godot_v4.6.3-stable_linux.x86_64 --custom-shapes
       - name: Trusted mixed-grade circuit and real ENet replay protection
-        run: python3 -B tests/run_mixed_grade_online_race_probe.py --godot ./Godot_v4.6.3-stable_linux.x86_64
+        run: |
+          set -euo pipefail
+          python3 -B tests/run_mixed_grade_online_race_probe.py --godot ./Godot_v4.6.3-stable_linux.x86_64
+          python3 -B tests/run_mixed_grade_online_race_probe.py --godot ./Godot_v4.6.3-stable_linux.x86_64 --custom-shapes
       - name: Host authoritative AFK guest recognition and real ambient bypass
         run: python3 -B tests/run_traffic_afk_online_probe.py --godot ./Godot_v4.6.3-stable_linux.x86_64
       - name: Canonical supercharger build admission and dual-induction rejection

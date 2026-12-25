@@ -6,6 +6,7 @@ components. The active manifest is read only, and checked before and after.
 """
 import argparse
 import hashlib
+import json
 from pathlib import Path
 import re
 import socket
@@ -28,6 +29,7 @@ def main():
     parser.add_argument("--godot", required=True)
     parser.add_argument("--project", default=str(Path(__file__).resolve().parents[1]))
     parser.add_argument("--rules-only", action="store_true")
+    parser.add_argument("--custom-shapes", action="store_true", help="Exercise actual authored start and polygon checkpoint in the same native ENet test.")
     args = parser.parse_args()
     root = Path(args.project).resolve()
     godot = str(Path(args.godot).expanduser().resolve())
@@ -43,9 +45,18 @@ def main():
     folder = Path(tempfile.mkdtemp(prefix="elevated-mp-", dir=runtime))
     fixture = folder / "fixture.stream.json"
     print("Evidence:", folder, flush=True)
+    source = root / "tests/fixtures/elevated-online-race.world.json"
+    if args.custom_shapes:
+        authored = json.loads(source.read_text())
+        sprint = next(r for r in authored["races"] if r["id"]=="race-grade-sprint")
+        sprint["points"][0]["shape"] = [[-48,-9],[35,-9],[35,9],[-48,9]]
+        sprint["points"].insert(1,{"x":490,"y":680,"road_layer":-1,"shape":[[-2,-8],[2,-8],[2,8],[-2,8],[-1,0]]})
+        sprint["points"][-1]["shape"] = [[-2,-10],[2,-10],[2,10],[-2,10]]
+        source = folder / "custom-gates.world.json"
+        source.write_text(json.dumps(authored))
     subprocess.run([
         sys.executable, "-B", str(root / "tools/build_custom_test_world.py"),
-        "--source", str(root / "tests/fixtures/elevated-online-race.world.json"),
+        "--source", str(source),
         "--output", str(fixture)
     ], cwd=root, check=True, timeout=60)
     base = [godot, "--headless", "--path", str(root), "--audio-driver", "Dummy", "--script"]
@@ -97,7 +108,7 @@ def main():
         if not args.rules_only:
             run_pair("res://tests/elevated_online_race_world_probe.gd",
                      "ELEVATED FRIEND RACE WORLD", "race", [str(fixture)], 165)
-            run_pair("res://tests/online_host_disconnect_probe.gd",
+            if not args.custom_shapes:run_pair("res://tests/online_host_disconnect_probe.gd",
                      "ONLINE HOST DISCONNECT", "disconnect", [], 40)
     finally:
         if sha(active) != before:

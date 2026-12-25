@@ -6,6 +6,7 @@ No production map selection or saved career is modified by this script.
 """
 import argparse
 import hashlib
+import json
 import re
 import socket
 import subprocess
@@ -26,12 +27,23 @@ def main():
     parser.add_argument('--godot',required=True)
     parser.add_argument('--fixture',type=Path)
     parser.add_argument('--event',default='race-mixed-grade-fixture')
+    parser.add_argument('--custom-shapes',action='store_true',help='Shape the actual ground start and both grade-separated crossover gates.')
     args=parser.parse_args()
     engine=str(Path(args.godot).resolve(strict=True))
     runtime=ROOT/'.runtime'
     runtime.mkdir(exist_ok=True)
     folder=Path(tempfile.mkdtemp(prefix='mixed-enet-',dir=runtime))
     source=ROOT/'tests/fixtures/mixed-grade-online-race.world.json'
+    if args.custom_shapes:
+        if args.fixture:parser.error('--custom-shapes uses the canonical independent fixture')
+        authored=json.loads(source.read_text())
+        race=next(r for r in authored['races'] if r['id']==args.event)
+        race['points'][0]['shape']=[[-35,-8],[15,-8],[15,8],[-35,8]]
+        for p in race['points']:
+            if p['x']==500 and p['y']==500:
+                p['shape']=[[-2,-2],[2,-2],[2,2],[-2,2]]
+        source=folder/'mixed-polygons.world.json'
+        source.write_text(json.dumps(authored))
     fixture=args.fixture.resolve(strict=True) if args.fixture else folder/'mixed.stream.json'
     if not args.fixture:
         subprocess.run([sys.executable,'-B',str(ROOT/'tools/build_custom_test_world.py'),'--source',str(source),'--output',str(fixture)],cwd=ROOT,check=True,timeout=60)

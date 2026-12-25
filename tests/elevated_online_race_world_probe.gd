@@ -121,6 +121,8 @@ func _run()->void:
 	if failures.size()>0:session.leave_session();quit(1);return
 	var circuit:Dictionary=race.race_events[CIRCUIT]
 	var sprint:Dictionary=race.race_events[SPRINT]
+	if sprint.grid.points[0].has("shape"):
+		check("host_and_guest_load_exact_custom_area_and_two_polygon_gates",not sprint.start_shape.is_empty() and sprint.gates.filter(func(g:Dictionary):return g.has("shape")).size()==2)
 	if role=="host":
 		if not check("host_owns_real_guest_physics_car",await _poll(func()->bool:return session.world_ready_peers.size()==1 and net.peer_cars.size()==1)):
 			session.leave_session();quit(1);return
@@ -148,8 +150,21 @@ func _run()->void:
 		race.results_until_ms=Time.get_ticks_msec()-1
 		check("race_director_returns_idle",await _poll(func()->bool:return race.state=="idle"))
 		check("real_sprint_start_contacts",_place(local,sprint,0,-1) and _place(remote,sprint,1,-1))
+		if not sprint.start_shape.is_empty():
+			# Actual same-grade but polygon-excluded guest staging, inside
+			# old circle. The host may offer from outside that old circle.
+			var anchor:=Vector2(sprint.start_shape.x,sprint.start_shape.y)
+			Grid.teleport(local,Grid.pose(anchor+Vector2(-40,0),Vector2.LEFT))
+			Grid.teleport(remote,Grid.pose(anchor+Vector2(0,12),Vector2.LEFT))
+			check("custom_host_and_guest_real_tunnel_grade",local.reconcile_road_contact(int(Objective.contact(local.surface_provider,anchor+Vector2(-40,0),-1).road),-6.0) and remote.reconcile_road_contact(int(Objective.contact(remote.surface_provider,anchor+Vector2(0,12),-1).road),-6.0))
 		race._host_offer()
 		check("host_offers_same_layer_sprint",race.state=="lobby" and race.event_id==SPRINT)
+		if not sprint.start_shape.is_empty():
+			check("host_offers_from_custom_area_outside_legacy_radius",local.global_position.distance_to(sprint.start*20)>35*20 and race._near_start(local))
+			check("guest_attempted_polygon_excluded_ready",await _poll(func()->bool:return FileAccess.file_exists(invite+".shape-wrong-ready")))
+			await create_timer(.3).timeout
+			check("host_rejects_real_same_layer_outside_polygon_and_stale_ready",not race.entries.has(id))
+			check("relocate_guest_to_actual_custom_area",_place(remote,sprint,1,-1))
 		if check("sprint_guest_ready",await _poll(func()->bool:return race.entries.has(id) and bool(race.entries[id].get("ready",false)))):
 			race._host_start()
 			check("sprint_staged_same_level",race.state=="countdown" and remote.road_layer==-1 and local.road_layer==-1)
@@ -163,6 +178,7 @@ func _run()->void:
 					return race.state=="results",60.0)
 				check("two_real_physics_drivers_finish_sprint",finished and race.results.size()==2 and race.entries[1].get("status")=="finished" and race.entries[id].get("status")=="finished")
 				if finished:print("PHYSICAL_SPRINT_RESULTS ",race.results)
+				if not sprint.start_shape.is_empty():check("real_ENet_both_drivers_cross_all_custom_polygons",finished and race.results.size()==2 and race.entries[1].next_gate==sprint.gates.size() and race.entries[id].next_gate==sprint.gates.size())
 		local.command=Vector4(0,1,0,0)
 		check("guest_received_verified_sprint_results",await _poll(func()->bool:return FileAccess.file_exists(invite+".sprint-done")))
 		check("guest_left_private_session_before_host_shutdown",await _poll(func()->bool:return FileAccess.file_exists(invite+".guest-left"),10.0))
@@ -181,6 +197,12 @@ func _run()->void:
 		_mark(invite+".circuit-done")
 		check("guest_receives_same_layer_sprint",await _poll(func()->bool:return race.state=="lobby" and race.event_id==SPRINT))
 		check("guest_sprint_grade_and_pose_corrected",await _poll(func()->bool:return local.can_reach_road_layer(-1) and local.global_position.distance_to(sprint.start*20)<35*20))
+		if not sprint.start_shape.is_empty():
+			check("guest_observes_polygon_excluded_same_layer_pose",await _poll(func()->bool:return local.can_reach_road_layer(-1) and not race._near_start(local)))
+			race._request_ready.rpc_id(1,race.race_id-1,true)
+			race._on_ready_pressed()
+			_mark(invite+".shape-wrong-ready")
+			check("guest_observes_actual_polygon_valid_pose",await _poll(func()->bool:return race._near_start(local)))
 		race._on_ready_pressed()
 		check("guest_sprint_countdown",await _poll(func()->bool:return race.state=="countdown") and local.can_reach_road_layer(-1))
 		if check("guest_sprint_green",await _poll(func()->bool:return race.state=="running")):

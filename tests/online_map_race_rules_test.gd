@@ -55,6 +55,22 @@ func _run() -> void:
 	check("custom_sprint_uses_map_builder_title_and_radius",
 		record.get("title","") == "Downtown Sprint" and
 		float(record.get("gate_radius",0)) == 12.0)
+	var shaped:Dictionary=sprint.duplicate(true)
+	shaped.points.insert(1,{"x":350.0,"y":500.0,"shape":[[-2,-2],[2,-2],[2,12],[-2,12]]})
+	shaped.points[0].shape=[[-40,-5],[15,-5],[15,5],[-40,5]]
+	shaped.points[-1].shape=[[-2,-8],[2,-8],[2,8],[-2,8]]
+	var shape_record:Dictionary=Race.authored_event_spec(shaped,nav)
+	var shaped_gates:Array=shape_record.get("gates",[]).filter(func(g:Dictionary):return g.has("shape"))
+	check("polygon_sprint_retains_route_security_and_custom_finish",shape_record.get("custom_gates",false) and shape_record.gates.size()>=record.gates.size() and shaped_gates.size()==2 and shape_record.gates[-1].has("shape"))
+	if shaped_gates.size()==2:
+		var gate:Dictionary=shaped_gates[0]
+		check("asymmetric_polygon_swept_positive_and_negative_side",Race.passed_directional_gate(Vector2(340,510),Vector2(360,510),gate) and not Race.passed_directional_gate(Vector2(340,496),Vector2(360,496),gate))
+		check("polygon_direction_not_reversible",not Race.passed_directional_gate(Vector2(360,510),Vector2(340,510),gate))
+		check("polygon_does_not_skip_prior_required_gate",Race.next_circuit_gate_index(0,Vector2(340,510),Vector2(360,510),shape_record.gates)==0)
+	var start_only:Dictionary=sprint.duplicate(true);start_only.points[0].shape=shaped.points[0].shape
+	var start_spec:Dictionary=Race.authored_event_spec(start_only,nav)
+	check("start_only_polygon_leaves_every_generated_gate_unchanged",not start_spec.is_empty() and start_spec.gates==record.gates and not start_spec.start_shape.is_empty())
+
 	check("authored_route_carries_same_local_prize_configuration_on_host_and_guest",
 		record.get("reward_settings",{}).get("multiplayer_reward_cash",0)==8600 and
 		record.get("reward_settings",{}).get("multiplayer_reward_part_chance",0)==45)
@@ -83,6 +99,12 @@ func _run() -> void:
 	check("map_builder_circuit_supports_three_validated_laps",
 		lap.get("kind","")=="circuit" and lap.get("laps",0)==3 and
 		lap.get("gates",[]).size()>=8)
+	var custom_circuit:Dictionary=circuit.duplicate(true)
+	custom_circuit.points[0].shape=[[-8,-8],[8,-8],[8,8],[-8,8]]
+	custom_circuit.points[2].shape=[[-7,-7],[7,-7],[7,7],[-7,7]]
+	var custom_lap:=Race.authored_event_spec(custom_circuit,closed)
+	check("custom_circuit_has_ordered_interior_and_lap_finish_shapes",not custom_lap.is_empty() and custom_lap.laps==3 and custom_lap.gates[-1].has("shape") and custom_lap.gates.filter(func(g:Dictionary):return g.has("shape")).size()==2)
+
 	check("author_does_not_register_open_track_as_circuit",
 		Race.authored_event_spec(circuit,nav).is_empty())
 	check("author_does_not_register_tiny_route",

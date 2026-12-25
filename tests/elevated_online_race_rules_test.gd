@@ -89,9 +89,69 @@ func _exercise_gates(controller: Node2D, car: VehicleController2D, key: String, 
 	step.call(0.1)
 	check(kind + "_airborne_crossing_rejected",controller.entries[1].next_gate==0)
 	car._clear_jump()
+func _exercise_custom(controller:Node2D,car:VehicleController2D)->void:
+	var key:="race-grade-sprint"
+	if not controller.race_events.has(key):return
+	var event:Dictionary=controller.race_events[key]
+	if not event.grid.points[0].has("shape"):return
+	check("local_canonical_start_shape_registered",not event.start_shape.is_empty())
+	check("generated_anti_shortcut_gates_and_custom_finish_retained",event.gates.size()>=8 and event.gates[-1].has("shape") and event.gates.filter(func(g:Dictionary):return g.has("shape")).size()==2)
+	var ordered:=true
+	for i in range(1,event.gates.size()):ordered=ordered and float(event.gates[i].station)>float(event.gates[i-1].station)
+	check("all_required_gate_stations_are_ordered",ordered)
+	controller._configure_event(key)
+	var anchor:=Vector2(event.start_shape.x,event.start_shape.y)
+	check("custom_start_extends_beyond_legacy_circle_on_real_layer",_at(car,anchor+Vector2(-40,0),-1) and controller._near_start(car) and controller._nearest_available_event(car)==key)
+	check("custom_start_excludes_corner_inside_legacy_circle",_at(car,anchor+Vector2(0,12),-1) and not controller._near_start(car) and controller._nearest_available_event(car).is_empty())
+	check("custom_start_wrong_grade_rejected",_at(car,anchor,0) and not controller._near_start(car))
+	var invalid:Dictionary=event.grid.duplicate(true)
+	invalid.points[1].shape=[[-3,-3],[3,3],[-3,3],[3,-3]]
+	check("malformed_local_shape_cannot_register",Race.authored_event_spec(invalid,event.navigation,controller.online_world.world).is_empty())
+	var index:int=-1
+	for i in event.gates.size()-1:
+		if event.gates[i].has("shape"):index=i;break
+	check("custom_interior_required",index>=0)
+	if index<0:return
+	controller._configure_event(key)
+	controller.state="running"
+	var gate:Dictionary=event.gates[index]
+	var at:Vector2=gate.position;var forward:Vector2=gate.forward
+	var before:=at-forward*2.1
+	var after:=at+forward*2.1
+	# Both sampled centers lie beyond the thin shape: the swept intersection
+	# must still advance once, only with the host's actual level and direction.
+	controller.entries={1:_record(car,before,-1,index)}
+	check("custom_actual_tunnel_contact",_at(car,after,-1))
+	controller._host_evaluate_street(.1)
+	check("custom_swept_thin_polygon_advances",controller.entries[1].next_gate==index+1)
+	controller.entries={1:_record(car,after,-1,index)}
+	_at(car,before,-1);controller._host_evaluate_street(.1)
+	check("custom_wrong_direction_rejected",controller.entries[1].next_gate==index)
+	controller.entries={1:_record(car,before,0,index)}
+	_at(car,after,-1);controller._host_evaluate_street(.1)
+	check("custom_previous_wrong_grade_rejected",controller.entries[1].next_gate==index)
+	var side:=forward.orthogonal()*10.0
+	controller.entries={1:_record(car,before+side,-1,index)}
+	check("custom_miss_still_on_tunnel",_at(car,after+side,-1))
+	controller._host_evaluate_street(.1)
+	check("custom_polygon_miss_rejected",controller.entries[1].next_gate==index)
+	controller.entries={1:_record(car,before,-1,index)}
+	_at(car,after,0);controller._host_evaluate_street(.1)
+	check("custom_current_wrong_grade_rejected",controller.entries[1].next_gate==index)
+	controller.entries={1:_record(car,before,-1,index)}
+	_at(car,after,-1);car._jump={"test":true};controller._host_evaluate_street(.1);car._clear_jump()
+	check("custom_airborne_rejected",controller.entries[1].next_gate==index)
+	controller.entries={1:_record(car,before,-1,index)}
+	_at(car,after,-1);controller._host_evaluate_street(.1)
+	# Crossing the previous polygon again cannot advance the next gate.
+	controller.entries[1].prev_position=before*20.0
+	controller.entries[1].prev_level_ok=true
+	_at(car,after,-1);controller._host_evaluate_street(.1)
+	check("custom_replay_cannot_advance_next_gate",controller.entries[1].next_gate==index+1)
+
 
 func _run() -> void:
-	check("matching_protocol_only",Session.PROTOCOL_VERSION==30 and Session.compatible_protocol(30) and not Session.compatible_protocol(29) and not Session.compatible_protocol(28) and not Session.compatible_protocol(27))
+	check("matching_protocol_only",Session.PROTOCOL_VERSION==31 and Session.compatible_protocol(31) and not Session.compatible_protocol(30) and not Session.compatible_protocol(29) and not Session.compatible_protocol(28) and not Session.compatible_protocol(27))
 	var args := OS.get_cmdline_user_args()
 	if args.size()!=1:
 		quit(1)
@@ -199,6 +259,7 @@ func _run() -> void:
 		_exercise_gates(controller,car,"race-grade-circuit","circuit")
 	if controller.race_events.has("race-grade-sprint"):
 		_exercise_gates(controller,car,"race-grade-sprint","street")
+		_exercise_custom(controller,car)
 	controller.free()
 	host.free()
 	session.free()

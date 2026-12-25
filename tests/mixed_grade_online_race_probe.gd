@@ -110,6 +110,9 @@ func _run()->void:
 	var race:Node=net.friend_race
 	if not check("mixed_event_discovered_from_real_canonical_graph",is_instance_valid(race) and race.race_events.has(event_id) and bool(race.race_events[event_id].mixed_grade) and not race.dynamic_race_events.has(event_id)):await finish(session,game,invite);return
 	var record:Dictionary=race.race_events[event_id]
+	var shaped:bool=record.grid.points[0].has("shape")
+	if shaped:
+		check("canonical_both_crossover_shapes_and_finish_on_host_guest",record.gates.filter(func(g:Dictionary):return g.has("shape")).size()==3 and record.gates[-1].has("shape") and not record.start_shape.is_empty())
 	var bad:Dictionary=record.grid.duplicate(true);bad.race_heat=1
 	check("mixed_heat_event_rejected",Race.authored_event_spec(bad,null,world,graph).is_empty())
 	bad=record.grid.duplicate(true);bad.competition="drift"
@@ -163,6 +166,15 @@ func _run()->void:
 						check("previous_wrong_grade_current_correct_samples",sample(race,local,1,gate,0,1))
 						check("wrong_prior_layer_cannot_progress",int(race.entries[1].next_gate)==index)
 						wrong_tested=true
+				if shaped and gate.has("shape") and layer==1:
+					# A valid same-deck crossing five metres beside the
+					# narrow polygon is not a checkpoint, even though it
+					# is on the actual flat road and legacy gate radius.
+					var lateral:Vector2=gate.forward.orthogonal()*5.0
+					var miss:Dictionary=gate.duplicate(true)
+					miss.position=Vector2(gate.position)+lateral
+					check("same_deck_physical_polygon_miss_samples",sample(race,local,1,miss,layer,layer))
+					check("mixed_polygon_miss_cannot_advance_or_pay",int(race.entries[1].next_gate)==index and wallet.balance==initial)
 				# Both host-owned cars must cross each canonical gate on its
 				# exact contact layer, in forward order. Evaluate one car at a
 				# time while the other remains stationary at a valid track pose.
@@ -191,6 +203,12 @@ func _run()->void:
 		race._request_ready.rpc_id(1,race.race_id,true)
 		if not check("guest_green_authenticated",await poll(func():return race.state=="running")):await finish(session,game,invite);return
 		race._race_progress.rpc_id(1,race.race_id,{session.own_id():999999})
+		if shaped:
+			# A guest also attempts to inject its own enlarged polygon and
+			# pretend a settled result. The authority-only state method
+			# rejects the sender at RPC admission; no client shape field is
+			# consumed by the real host evaluator.
+			race._race_state.rpc_id(1,{"race":race.race_id,"event":event_id,"state":"results","shape":[[-60,-60],[60,-60],[60,60],[-60,60]],"entries":{session.own_id():{"status":"finished","next_gate":999}},"results":[{"id":session.own_id(),"ms":1}]})
 		mark(invite+".forged")
 		if not check("guest_receives_verified_results_and_receipt",await poll(func():return race.state=="results" and race.results.size()==2 and wallet.balance>initial)):await finish(session,game,invite);return
 		var awarded:=wallet.balance

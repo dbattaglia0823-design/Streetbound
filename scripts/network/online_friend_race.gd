@@ -68,6 +68,9 @@ var dynamic_clean_escape := false
 var dynamic_escape_deadline := 0
 const DYNAMIC_ESCAPE_GRACE_MS := 180000
 const DynamicBonus = preload("res://scripts/world/dynamic_event_bonus.gd")
+const GateShape=preload("res://scripts/world/race_gate_shape.gd")
+var active_start_shape:Dictionary={}
+var active_custom_gates:=false
 var active_stage_radius_m := STAGE_RADIUS_M
 var active_gate_radius_m := STREET_GATE_RADIUS_M
 var active_time_limit_ms := TIME_LIMIT_MS
@@ -131,7 +134,8 @@ func _ready() -> void:
 			# AuthoredRace's initial navigation is a straight checkpoint preview.
 			# Elevated events must use its real directed, layer-aware course.
 			var authored_points: Array = definition.get("points",[])
-			if not MixedRoute.is_mixed(definition) and authored_points.any(func(point: Dictionary)->bool:return ObjectiveLayer.point_layer(point)!=0):
+			var scored_custom:bool=authored_points.slice(1).any(func(point:Dictionary):return point.has("shape")) or (str(definition.get("mode"))=="circuit" and authored_points[0].has("shape"))
+			if not MixedRoute.is_mixed(definition) and (scored_custom or authored_points.any(func(point: Dictionary)->bool:return ObjectiveLayer.point_layer(point)!=0)):
 				if not race_node.has_method("preview_course"):
 					continue
 				var points: PackedVector2Array = race_node.call("preview_course")
@@ -270,7 +274,7 @@ static func make_circuit_gates(nav: RefCounted,
 		var tangent := (next - prior).normalized()
 		if tangent.length_squared() < 0.9:
 			return []
-		gates.append({"position": center, "forward": tangent})
+		gates.append({"position": center, "forward": tangent, "station":station})
 	return gates
 
 ## A street sprint is an open route: each gate must be crossed in order and
@@ -291,13 +295,90 @@ static func make_street_gates(nav: RefCounted,
 			nav.call("point_at", maxf(0.0, station - 4.0))).normalized()
 		if forward.length_squared() < 0.9:
 			return []
-		gates.append({"position": center, "forward": forward})
+		gates.append({"position": center, "forward": forward, "station":station})
 	return gates
 
 ## Convert a map-authored route into a host-verifiable multiplayer event.
 ## Coordinates are taken from the locally loaded map, never from an RPC.
 ## Only explicitly authored underground events carry heat. Legal street
 ## layouts and sanctioned races do not become crimes by road type alone.
+## Preserve generated anti-shortcut gates and insert required author polygons
+## at their actual ordered navigation station. A custom finish replaces the
+## old generated finish. In a mixed-grade route each gate is authored already.
+## Find the first actual forward plane intersection after the preceding
+## authored gate, not the globally nearest XY point (loops/crossovers may
+## traverse the same coordinate more than once).
+static func _ordered_crossing(nav:RefCounted,point:Dictionary,forward:Vector2,after:float,radius:float)->float:
+	if forward.length_squared()<.9:return -1.0
+	var center:=Vector2(point.x,point.y)
+	var path:PackedVector2Array=nav.points_m
+	var stations:PackedFloat64Array=nav.stations_m
+	for i in range(1,path.size()):
+		if stations[i]<=after+.01:continue
+		var a:float=(path[i-1]-center).dot(forward)
+		var b:float=(path[i]-center).dot(forward)
+		if a>=0.0 or b<0.0 or b-a<=.00001:continue
+		var t:float=-a/(b-a)
+		var station:=lerpf(stations[i-1],stations[i],t)
+		if station<=after+.01:continue
+		if GateShape.contains(point,path[i-1].lerp(path[i],t),radius):return station
+	return -1.0
+
+static func _custom_gates(definition:Dictionary,nav:RefCounted,gates:Array[Dictionary],mixed:bool)->Array[Dictionary]:
+	var points:Array=definition.points
+	var custom:Array[Dictionary]=[]
+	var closed:bool=definition.mode=="circuit"
+	var length:float=nav.length_m
+	var radius:float=float(definition.get("checkpoint_radius",16))
+	if mixed:
+		# MixedRoute has already validated the exact gate road/layer and
+		# directed leg. Preserve its physical tangent and contact constraints.
+		for i in gates.size():
+			var point:Dictionary=points[(i+1)%points.size()]
+			if point.has("shape"):
+				var at:float=float(gates[i].station)
+				var crossed:=_ordered_crossing(nav,point,gates[i].forward,maxf(0.0,at-18.0),0.0)
+				if crossed<0.0 or crossed>at+18.0:return []
+				gates[i]["shape"]=point.shape.duplicate(true)
+		return gates
+	var last_custom:=0
+	for i in range(1,points.size()+(1 if closed else 0)):
+		if points[i%points.size()].has("shape"):last_custom=i
+	if last_custom==0:return gates
+	var previous_station:=0.0
+	var custom_finish:=false
+	for i in range(1,last_custom+1):
+		var index:=i%points.size()
+		var point:Dictionary=points[index]
+		var center:=Vector2(point.x,point.y)
+		var finish:=i==points.size() or (not closed and i==points.size()-1)
+		var forward:=GateShape.forward_for(points,index,closed)
+		var station:=_ordered_crossing(nav,point,forward,previous_station,radius)
+		if station<0.0:return []
+		# A route's last authored point is the actual finish, not an
+		# earlier crossing of the start area on a self-intersecting route.
+		if finish and station<length-12.0:return []
+		previous_station=station
+		if not point.has("shape"):continue
+		custom.append({"position":center,"forward":forward,"shape":point.shape.duplicate(true),"station":station})
+		if finish:custom_finish=true
+	if custom.is_empty():return gates
+	var merged:Array[Dictionary]=[]
+	for i in gates.size():
+		var gate:=gates[i]
+		# A shaped finish replaces only the former synthetic finish. Keep
+		# every other anti-shortcut check unless its plane is coincident
+		# within a single legal movement sample.
+		if custom_finish and i==gates.size()-1:continue
+		var overlaps:=false
+		for point in custom:
+			if absf(float(point.station)-float(gate.station))<2.0:overlaps=true;break
+		if not overlaps:merged.append(gate)
+	merged.append_array(custom)
+	merged.sort_custom(func(a:Dictionary,b:Dictionary)->bool:return float(a.station)<float(b.station))
+	if merged.size()<8:return []
+	return merged
+
 static func authored_race_heat(definition: Dictionary) -> int:
 	var heat: Variant = definition.get("race_heat", 0)
 	if not (heat is int or heat is float) or not is_finite(float(heat)):
@@ -369,6 +450,9 @@ static func authored_event_spec(definition: Dictionary, nav: RefCounted, world: 
 	for point in points:
 		if not point is Dictionary or not ObjectiveLayer.valid_layer(point.get("road_layer",0)):
 			return {}
+		if point.has("shape"):
+			var size:Array=world.data.size if is_instance_valid(world) else [1.0e9,1.0e9]
+			if not GateShape.valid(point,float(size[0]),float(size[1])):return {}
 	var mixed_spec:Dictionary={}
 	if mixed:
 		mixed_spec=MixedRoute.build(definition,world,graph)
@@ -409,6 +493,9 @@ static func authored_event_spec(definition: Dictionary, nav: RefCounted, world: 
 		gates=make_street_gates(nav,STREET_GATE_SPACING_M,120.0)
 	if gates.size() < 8:
 		return {}
+	if points.any(func(p:Dictionary):return p.has("shape")):
+		gates=_custom_gates(definition,nav,gates,mixed)
+		if gates.is_empty():return {}
 	var grid: Dictionary = definition.duplicate(true)
 	var start_pose: Dictionary = Grid.player_slot(grid)
 	var start: Vector2 = Grid.point(start_pose)
@@ -429,6 +516,8 @@ static func authored_event_spec(definition: Dictionary, nav: RefCounted, world: 
 		"reward_settings": definition.duplicate(true),
 		"race_heat": authored_race_heat(definition),
 		"stage_radius":maxf(STAGE_RADIUS_M, float(definition.get("start_radius",8))),
+		"start_shape":points[0].duplicate(true) if points[0].has("shape") else {},
+		"custom_gates":gates.any(func(g:Dictionary):return g.has("shape")),
 		"gate_radius":checkpoint_radius,
 		"off_route_limit":maxf(STREET_OFF_ROUTE_LIMIT_M, checkpoint_radius * 1.35),
 		"limit_ms":allowed_limit_ms}
@@ -502,6 +591,7 @@ static func passed_directional_gate(previous_m: Vector2, current_m: Vector2,
 	var forward: Vector2 = gate["forward"]
 	if forward.length_squared() < 0.9:
 		return false
+	if gate.has("shape"):return GateShape.crosses({"x":center.x,"y":center.y,"shape":gate.shape},previous_m,current_m,forward)
 	if (current_m - previous_m).dot(forward) <= 0.01:
 		return false
 	if (previous_m - center).dot(forward) >= 0.0 or \
@@ -529,7 +619,8 @@ func _nearest_available_event(car: VehicleController2D) -> String:
 		var stage_radius: float = float(record.get("stage_radius",STAGE_RADIUS_M))
 		var gap: float = car.global_position.distance_to(
 			(record["start"] as Vector2) * PPM)
-		if gap <= stage_radius * PPM and gap < distance:
+		var shape:Dictionary=record.get("start_shape",{})
+		if (GateShape.contains(shape,car.global_position/PPM,stage_radius) if not shape.is_empty() else gap<=stage_radius*PPM) and gap<distance:
 			nearest = str(key)
 			distance = gap
 	return nearest
@@ -551,6 +642,8 @@ func _configure_event(key: String, dynamic:=false) -> bool:
 	active_reward_settings = record.get("reward_settings",{})
 	authored_event = not active_grid.is_empty()
 	active_stage_radius_m = float(record.get("stage_radius",STAGE_RADIUS_M))
+	active_start_shape=record.get("start_shape",{})
+	active_custom_gates=bool(record.get("custom_gates",false))
 	active_gate_radius_m = float(record.get("gate_radius",
 		CIRCUIT_GATE_RADIUS_M if event_kind=="circuit" else STREET_GATE_RADIUS_M))
 	active_off_route_limit_m = float(record.get("off_route_limit",STREET_OFF_ROUTE_LIMIT_M))
@@ -641,7 +734,7 @@ func _stage_level_ok(car:VehicleController2D)->bool:
 
 func _near_start(car: VehicleController2D) -> bool:
 	return is_instance_valid(car) and not car.garage_ghost and _stage_level_ok(car) and \
-		car.global_position.distance_to(start_m * PPM) <= active_stage_radius_m * PPM and \
+		(GateShape.contains(active_start_shape,car.global_position/PPM,active_stage_radius_m) if not active_start_shape.is_empty() else car.global_position.distance_to(start_m * PPM) <= active_stage_radius_m * PPM) and \
 		car.linear_velocity.length() <= STAGE_MAX_SPEED_PX
 
 func _is_connected(id: int) -> bool:
@@ -1058,14 +1151,14 @@ func _host_evaluate_circuit(dt: float) -> void:
 		if new_gate==next_gate:continue
 		record["next_gate"] = new_gate
 		var lap: int = int(record.get("lap",1))
-		record["prev_progress"] = circuit_length_m*float(lap-1)+float(circuit_gates[next_gate].get("station",circuit_length_m)) if active_mixed_grade else circuit_length_m * (float(lap-1) + float(next_gate + 1) / float(circuit_gates.size()))
+		record["prev_progress"] = circuit_length_m*float(lap-1)+float(circuit_gates[next_gate].get("station",circuit_length_m)) if active_mixed_grade or active_custom_gates else circuit_length_m * (float(lap-1) + float(next_gate + 1) / float(circuit_gates.size()))
 		if next_gate != circuit_gates.size() - 1:
-			if active_mixed_grade:_publish();queue_redraw()
+			if active_mixed_grade or active_custom_gates:_publish();queue_redraw()
 			continue
 		if lap < active_laps:
 			record["lap"] = lap + 1
 			record["next_gate"] = 0
-			if active_mixed_grade:_publish();queue_redraw()
+			if active_mixed_grade or active_custom_gates:_publish();queue_redraw()
 			continue
 		var elapsed_ms := now - started_ms
 		if elapsed_ms < _minimum_finish_ms():
@@ -1123,8 +1216,9 @@ func _host_evaluate_street(dt: float) -> void:
 				active_gate_radius_m):
 			continue
 		record["next_gate"] = next_gate + 1
-		record["prev_progress"] = street_length_m * float(next_gate + 1) / float(street_gates.size())
+		record["prev_progress"] = float(street_gates[next_gate].get("station",street_length_m)) if active_custom_gates else street_length_m * float(next_gate + 1) / float(street_gates.size())
 		if next_gate < street_gates.size() - 1:
+			if active_custom_gates:_publish();queue_redraw()
 			continue
 		var elapsed_ms := now - started_ms
 		if elapsed_ms < _minimum_finish_ms():
@@ -1322,6 +1416,7 @@ func _publish() -> void:
 		return
 	# Replay an earned, older receipt before any newer live race state.
 	_flush_reconnect_receipts()
+	_sync_custom_guidance()
 	var payload:=_race_state_payload()
 	for id in session.world_ready_peers:
 		if _is_connected(int(id)):
@@ -1370,7 +1465,8 @@ func _apply_race_state(payload: Dictionary) -> void:
 	var cut:=clampi(int(payload.get("cut",0)),0,300000)
 	next_cut_ms=Time.get_ticks_msec()+cut if cut>0 else 0
 	entries = (payload.get("entries", {}) as Dictionary).duplicate(true)
-	if active_mixed_grade:queue_redraw()
+	_sync_custom_guidance()
+	if active_mixed_grade or active_custom_gates:queue_redraw()
 	results = (payload.get("results", []) as Array).duplicate(true)
 	if payload.get("standings", {}) is Dictionary:
 		standings = (payload.get("standings", {}) as Dictionary).duplicate(true)
@@ -1754,15 +1850,31 @@ func _refresh_ui() -> void:
 		_:
 			status_label.text = header + "\n" + _status
 
+func _local_pending_gate()->Dictionary:
+	if state!="running" or event_kind not in ["street","circuit"] or not is_instance_valid(session):return {}
+	var row:Dictionary=entries.get(session.own_id(),{})
+	var next_gate:=int(row.get("next_gate",-1))
+	var gates:Array=circuit_gates if event_kind=="circuit" else street_gates
+	if str(row.get("status",""))!="racing" or next_gate<0 or next_gate>=gates.size():return {}
+	return gates[next_gate]
+
+func _sync_custom_guidance()->void:
+	var route:RefCounted=circuit_navigation if event_kind=="circuit" else street_navigation if event_kind=="street" else null
+	if route==null:return
+	var gate:=_local_pending_gate() if active_custom_gates else {}
+	if gate.has("shape"):
+		route.active_gate_shape={"x":gate.position.x,"y":gate.position.y,"shape":gate.shape,"road_layer":int(gate.get("road_layer",active_road_layer))}
+	else:route.active_gate_shape={}
+
 func _draw() -> void:
 	if not available:
 		return
-	if active_mixed_grade and state=="running" and is_instance_valid(session):
-		var row:Dictionary=entries.get(session.own_id(),{})
-		var next_gate:=int(row.get("next_gate",-1))
-		if str(row.get("status",""))=="racing" and next_gate>=0 and next_gate<circuit_gates.size():
-			var gate:Dictionary=circuit_gates[next_gate]
-			if int(gate.road_layer)==_view_layer:
+	if active_custom_gates or active_mixed_grade:
+		var gate:=_local_pending_gate()
+		if not gate.is_empty():
+			if int(gate.get("road_layer",active_road_layer))==_view_layer and gate.has("shape"):
+				GateShape.draw_gate(self,{"x":gate.position.x,"y":gate.position.y,"shape":gate.shape},PPM,Color("#4ee8dc"),4)
+			elif active_mixed_grade and int(gate.road_layer)==_view_layer:
 				var center:Vector2=gate.position*PPM
 				var side:Vector2=Vector2(gate.forward).orthogonal()*float(gate.radius)*PPM
 				draw_line(center-side,center+side,Color(0.18,.92,.98,.95),4.0,true)
@@ -1771,7 +1883,9 @@ func _draw() -> void:
 	var starts: Array[Vector2] = []
 	for key in race_events:
 		if int(race_events[key].get("road_layer",0)) == _view_layer:
-			starts.append(race_events[key]["start"])
+			var shape:Dictionary=race_events[key].get("start_shape",{})
+			if not shape.is_empty():GateShape.draw_gate(self,shape,PPM,Color("#ef7929"),3)
+			else:starts.append(race_events[key]["start"])
 	for anchor in starts:
 		var x := anchor * PPM
 		draw_circle(x, STAGE_RADIUS_M * PPM, Color(0.98, 0.48, 0.16, 0.04))
