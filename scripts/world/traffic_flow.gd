@@ -42,6 +42,8 @@ var _id_serial := 0
 var patrol_spawns_enabled := true
 var time_density_factor:=1.0
 var event_closed_road: int=-1
+var event_closed_point:=Vector2.INF
+
 var _spawn_clock := 0.0
 var _simulation_clock := 0.0
 var optimized_ai:=true
@@ -66,6 +68,13 @@ const RACE_TRAFFIC_CAP := 20
 const PATROL_INTERVAL := 7
 const MAX_AMBIENT_PATROLS := 2
 
+
+
+# Diversion routing and speed caps remain road-wide. The location lets the
+# bypass planner distinguish the actual advisory site from a faraway span.
+func set_road_event(road:int,at:Vector2=Vector2.INF)->void:
+	event_closed_road=road
+	event_closed_point=at if road>=0 else Vector2.INF
 
 func set_street_race_route(route: RefCounted, directed_edges: Array[int],
 		active: bool) -> void:

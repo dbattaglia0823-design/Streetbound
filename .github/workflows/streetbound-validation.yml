@@ -1337,6 +1337,9 @@ jobs:
           timeout --signal=SIGINT --kill-after=5s 90s ./Godot_v4.6.3-stable_linux.x86_64 --headless --path . --fixed-fps 60 --script res://tests/traffic_afk_bypass_test.gd -- /tmp/traffic-afk-fixture.stream.json 2>&1 | tee /tmp/godot463-traffic-afk.log
           grep -q 'AMBIENT AFK RUNTIME: PASS' /tmp/godot463-traffic-afk.log
           ! grep -E 'SCRIPT ERROR:|ERROR: Failed to load script|Parse Error:|^FAIL ' /tmp/godot463-traffic-afk.log
+          timeout --signal=SIGINT --kill-after=5s 100s ./Godot_v4.6.3-stable_linux.x86_64 --headless --path . --fixed-fps 60 --script res://tests/traffic_afk_authored_queue_test.gd 2>&1 | tee /tmp/godot463-authored-afk.log
+          grep -q 'AUTHORED AFK QUEUE: PASS' /tmp/godot463-authored-afk.log
+          ! grep -E 'SCRIPT ERROR:|ERROR: Failed to load script|Parse Error:|^FAIL ' /tmp/godot463-authored-afk.log
       - name: Verify real drafting physics, wake lines, exhaust and boost camera effects (4.6.3)
         if: ${{ !cancelled() && steps.cold_import.outcome == 'success' }}
         run: |

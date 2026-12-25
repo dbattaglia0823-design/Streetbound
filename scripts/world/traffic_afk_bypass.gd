@@ -5,6 +5,8 @@ extends RefCounted
 const PPM:=20.0
 const Lanes=preload("res://scripts/world/traffic_lane_geometry.gd")
 const PASS_SPEED:=PPM*6.0
+const QUEUED_PASS_SPEED:=PPM*3.0
+const EVENT_BUFFER:=PPM*25.0
 const SCAN_SECONDS:=.22
 const SIDE_MARGIN:=PPM*.35
 
@@ -79,9 +81,24 @@ static func _straight(graph:RefCounted,edge_id:int,from:float,to:float,heading:V
 		if heading.dot(Vector2(row.tangent))<.985 or absf(float(row.height_m))>.05:return false
 	return heading.dot(Vector2(graph.point_on_edge(edge_id,to).tangent))>=.985
 
-static func _body_overlap(actor:Dictionary,at:Vector2,tangent:Vector2,car:Node2D,time_s:float)->bool:
+static func _body_overlap(actor:Dictionary,at:Vector2,tangent:Vector2,car:Node2D,time_s:float,conservative:=false)->bool:
 	var other:Node2D=actor.body
 	var side:=_normal(tangent)
+	# During a sharper low-speed departure the body's yaw is eased behind
+	# the sampled tangent. Bound it by the enclosing circle, and test
+	# exact closest distance to the other car's capsule spine (rather than
+	# a much larger square around both cars).
+	if conservative:
+		var own_shape:=_shape(car)
+		var other_shape:=_shape(other)
+		if own_shape==null or other_shape==null:return true
+		var radius:=own_shape.height*.5+other_shape.radius+SIDE_MARGIN
+		var axis:=Vector2.UP.rotated(other.global_rotation)*maxf(0.0,other_shape.height*.5-other_shape.radius)
+		for assumed in [0.0,time_s]:
+			var center:Vector2=other.global_position+Vector2(actor.velocity)*float(assumed)
+			var closest:=Geometry2D.get_closest_point_to_segment(at,center-axis,center+axis)
+			if closest.distance_squared_to(at)<radius*radius:return true
+		return false
 	var long_limit:=_extent(car,tangent)+_extent(other,tangent)+SIDE_MARGIN
 	var side_limit:=_extent(car,side)+_extent(other,side)+SIDE_MARGIN
 	# Consider both current and projected position; a driver can brake or
@@ -97,10 +114,17 @@ static func _safe_plan(flow:Node,agent:Dictionary,edge:Dictionary,plan:Dictionar
 	var heading:Vector2=base.tangent
 	var end:=float(plan.end)
 	var sight:=end+PPM*14.0
+	var pass_speed:=float(plan.get("speed",PASS_SPEED))
+	var event_point:=Vector2.INF
+	if int(edge.road)==flow.event_closed_road:
+		event_point=flow.event_closed_point
+		# A caller that only supplies the old road-wide flag stays
+		# conservatively blocked; only a known distant advisory may pass.
+		if not event_point.is_finite():return false
 	if bool(plan.opposing):
 		# See the entire time needed to enter, pass and return plus closing
 		# distance at the authored limit. No junction or bend in that sight.
-		sight=maxf(sight,float(plan.start)+maxf(PPM*155.0,(end-float(plan.start))/PASS_SPEED*float(edge.speed_px)+PPM*25.0))
+		sight=maxf(sight,float(plan.start)+maxf(PPM*155.0,(end-float(plan.start))/pass_speed*float(edge.speed_px)+PPM*25.0))
 	if sight>float(edge.length_px)-PPM*14.0 or float(plan.start)<PPM*12.0 or not _straight(graph,int(agent.edge),float(plan.start),sight,heading):return false
 	var side:=_normal(heading)
 	var origin:Vector2=base.position
@@ -113,10 +137,12 @@ static func _safe_plan(flow:Node,agent:Dictionary,edge:Dictionary,plan:Dictionar
 		var along_speed:=Vector2(actor.velocity).dot(heading)
 		# Keep a rear arrival gap and reject oncoming/destination occupancy.
 		if not bool(plan.get("aborting",false)) and absf(lateral-float(plan.offset))<_extent(car,side)+_extent(other,side)+SIDE_MARGIN:
-			if ahead>=-rear_gap-maxf(0.0,along_speed-PASS_SPEED)*4.0 and ahead<=sight-float(plan.start):return false
+			if ahead>=-rear_gap-maxf(0.0,along_speed-pass_speed)*4.0 and ahead<=sight-float(plan.start):return false
 	var capsule:=_shape(car)
 	if capsule==null:return false
-	var inflated:=CapsuleShape2D.new();inflated.radius=capsule.radius+SIDE_MARGIN;inflated.height=capsule.height+2.0*SIDE_MARGIN
+	var inflated:=CapsuleShape2D.new()
+	inflated.radius=(capsule.height*.5 if bool(plan.get("tight",false)) else capsule.radius)+SIDE_MARGIN
+	inflated.height=capsule.height+2.0*SIDE_MARGIN
 	var query:=PhysicsShapeQueryParameters2D.new();query.shape=inflated;query.collision_mask=1;query.collide_with_bodies=true;query.collide_with_areas=false
 	var exclude:Array[RID]=[car.get_rid()]
 	for actor in actors:
@@ -129,17 +155,23 @@ static func _safe_plan(flow:Node,agent:Dictionary,edge:Dictionary,plan:Dictionar
 		var far:Dictionary=graph.point_on_edge(int(agent.edge),sight)
 		var sight_ray:=PhysicsRayQueryParameters2D.create(origin+side*float(plan.offset),Vector2(far.position)+_normal(Vector2(far.tangent))*float(plan.offset),1,exclude)
 		if not state.intersect_ray(sight_ray).is_empty():return false
-	for station in range(roundi(plan.start),roundi(end)+1,roundi(PPM*2.0)):
-		var row:=sample(graph,int(agent.edge),float(station),plan)
+	# A low-speed departure from an existing tight queue needs a finer
+	# sweep than a normal long merge; don't accept an unchecked short turn.
+	var step:=PPM*.5 if bool(plan.get("tight",false)) else PPM*2.0
+	var steps:=ceili((end-float(plan.start))/step)
+	for i in range(steps+1):
+		var station:=minf(end,float(plan.start)+i*step)
+		var row:=sample(graph,int(agent.edge),station,plan)
 		var at:Vector2=row.position
 		var tangent:Vector2=row.tangent
+		if event_point.is_finite() and at.distance_to(event_point)<EVENT_BUFFER:return false
 		var normal:=_normal(tangent)
 		for spread in [-inflated.radius,0.0,inflated.radius]:
 			if str(flow.world.surface_at(at+normal*float(spread)).get("name",""))!="ASPHALT":return false
 		query.transform=Transform2D(float(row.angle),at)
 		if not state.intersect_shape(query,1).is_empty():return false
 		for actor in actors:
-			if _body_overlap(actor,at,tangent,car,(float(station)-float(plan.start))/PASS_SPEED):return false
+			if _body_overlap(actor,at,tangent,car,(station-float(plan.start))/pass_speed,bool(plan.get("tight",false))):return false
 	plan.sight=sight
 	return true
 
@@ -168,6 +200,7 @@ static func update(flow:Node,agent:Dictionary,edge:Dictionary,desired:float,dt:f
 		# Revalidate nearby body clearance every tick while passing, even a
 		# remote car whose collision layer is not enabled on the host.
 		var actors:=_actors(flow,agent)
+		var pass_speed:=float(plan.get("speed",PASS_SPEED))
 		# A newly approaching oncoming vehicle may make a prevalidated pass
 		# unsafe. If there is still physical room before the stopped car,
 		# validate a continuous return corridor rather than reverse or snap.
@@ -181,17 +214,17 @@ static func update(flow:Node,agent:Dictionary,edge:Dictionary,desired:float,dt:f
 					var delta:Vector2=actor.body.global_position-Vector2(base.position)
 					var forward_speed:=Vector2(actor.velocity).dot(heading)
 					var ahead:=delta.dot(heading)
-					if forward_speed>=-PPM*.6 or ahead<0.0 or ahead>(PASS_SPEED-forward_speed)*(float(plan.end)-progress)/PASS_SPEED+PPM*8.0 or absf(delta.dot(side)-float(plan.offset))>_extent(actor.body,side)+_extent(agent.node,side)+SIDE_MARGIN:continue
+					if forward_speed>=-PPM*.6 or ahead<0.0 or ahead>(pass_speed-forward_speed)*(float(plan.end)-progress)/pass_speed+PPM*8.0 or absf(delta.dot(side)-float(plan.offset))>_extent(actor.body,side)+_extent(agent.node,side)+SIDE_MARGIN:continue
 					agent.bypass_retry=.45
-					var abort:Dictionary={"edge":int(agent.edge),"start":progress,"end":progress+return_length,"offset":current_offset,"opposing":false,"aborting":true}
+					var abort:Dictionary={"edge":int(agent.edge),"start":progress,"end":progress+return_length,"offset":current_offset,"opposing":false,"aborting":true,"speed":pass_speed,"tight":bool(plan.get("tight",false))}
 					if _safe_plan(flow,agent,edge,abort,actors,base):
 						agent.bypass=abort;plan=abort;agent.path_scan_clock=0.0;agent.obstacle_scan_clock=0.0
 					break
 		for distance in [PPM*1.0,PPM*3.0,PPM*6.0]:
 			var upcoming:=sample(flow.network,int(agent.edge),minf(float(plan.end),progress+float(distance)),plan)
 			for actor in actors:
-				if _body_overlap(actor,Vector2(upcoming.position),Vector2(upcoming.tangent),agent.node,float(distance)/PASS_SPEED):return 0.0
-		return minf(desired,PASS_SPEED)
+				if _body_overlap(actor,Vector2(upcoming.position),Vector2(upcoming.tangent),agent.node,float(distance)/pass_speed,bool(plan.get("tight",false))):return 0.0
+		return minf(desired,pass_speed)
 	agent.bypass_clock=float(agent.get("bypass_clock",0.0))-dt
 	if float(agent.bypass_clock)>0.0:return minf(desired,float(agent.get("bypass_approach_cap",INF)))
 	agent.bypass_clock=SCAN_SECONDS+.02*(int(agent.uid)%3)
@@ -205,7 +238,8 @@ static func update(flow:Node,agent:Dictionary,edge:Dictionary,desired:float,dt:f
 	if nearby_people.is_empty():return desired
 	var roads:Array=flow.world.data.get("roads",[])
 	var road_id:=int(edge.get("road",-1))
-	if road_id<0 or road_id>=roads.size() or road_id==flow.event_closed_road:return desired
+	if road_id<0 or road_id>=roads.size():return desired
+	if road_id==flow.event_closed_road and not flow.event_closed_point.is_finite():return desired
 	var options:=_road_offsets(edge,roads[road_id],car)
 	if options.is_empty():return desired
 	var base:Dictionary=flow.network.point_on_edge(int(agent.edge),progress)
@@ -224,13 +258,20 @@ static func update(flow:Node,agent:Dictionary,edge:Dictionary,desired:float,dt:f
 	# remains a safe queue rather than lunging toward the stopped player.
 	var approach:=minf(PASS_SPEED,sqrt(2.0*PPM*4.0*maxf(0.0,ahead-min_gap-PPM*1.5)))
 	agent.bypass_approach_cap=approach
-	if ahead>PPM*40.0 or ahead<min_gap or float(agent.speed)>PASS_SPEED+PPM*1.0 or float(agent.bypass_retry)>0.0:return minf(desired,approach)
+	if ahead>PPM*40.0 or float(agent.speed)>PASS_SPEED+PPM*1.0 or float(agent.bypass_retry)>0.0:return minf(desired,approach)
+	var tight:=ahead<min_gap
+	if tight and float(agent.speed)>PPM*.75:return minf(desired,approach)
+	# Once a normal following gap is already closed, waiting for the long
+	# entry distance would deadlock forever. Try a short, slow forward
+	# departure only when the exact physical clearance validates.
+	var out_length:=minf(shifted,maxf(PPM*4.5,ahead-PPM*2.0)) if tight else shifted
+	var pass_speed:=QUEUED_PASS_SPEED if tight else PASS_SPEED
 	var actors:=_actors(flow,agent)
 	for option in options:
-		var proposal:Dictionary={"edge":int(agent.edge),"start":progress,"out":progress+shifted,"back":progress+ahead+_extent(car,heading)+_extent(blocker,heading)+PPM*2.5,"offset":float(option.offset),"opposing":bool(option.opposing),"blocker_progress":progress+ahead,"reserve_gap":min_gap}
+		var proposal:Dictionary={"edge":int(agent.edge),"start":progress,"out":progress+out_length,"back":progress+ahead+_extent(car,heading)+_extent(blocker,heading)+PPM*2.5,"offset":float(option.offset),"opposing":bool(option.opposing),"blocker_progress":progress+ahead,"reserve_gap":min_gap,"speed":pass_speed,"tight":tight}
 		proposal.end=float(proposal.back)+shifted
 		if _safe_plan(flow,agent,edge,proposal,actors,base):
 			agent.bypass=proposal;agent.bypass_approach_cap=INF;agent.path_scan_clock=0.0;agent.obstacle_scan_clock=0.0
-			return minf(desired,PASS_SPEED)
+			return minf(desired,pass_speed)
 	agent.bypass_retry=.75+.03*(int(agent.uid)%4)
 	return minf(desired,approach)

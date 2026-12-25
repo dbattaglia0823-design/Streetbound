@@ -90,6 +90,25 @@ func _run()->void:
 			done=float(agent.progress)/PPM>120.0 and agent.get("bypass",{}).is_empty()
 			if done:break
 		check("native_traffic_passes_actual_host_owned_afk_guest",began and done and safe and max_offset>2.5,{"progress_m":float(agent.progress)/PPM,"lateral_m":max_offset,"safe":safe})
+		# Retain the real admitted, idle guest and start a second car at
+		# its normal stopped following gap. It must recover without forcing
+		# any change of guest pose or collision ownership.
+		flow.clear_traffic();await physics_frame;await physics_frame
+		var close:Dictionary=flow.network.point_on_edge(edge,PPM*103.5)
+		body=CharacterBody2D.new();body.set_script(Car);body.position=close.position;body.rotation=float(close.angle);flow.add_child(body);body.set_lane_grade(world,0,0.0,false)
+		agent={"uid":2,"node":body,"edge":edge,"progress":PPM*103.5,"speed":0.0,"cruise":PPM*10.0,"next":-2,"stop_wait":0.0,"stop_done":false}
+		flow.agents.append(agent)
+		began=false;done=false;safe=true;max_offset=0.0
+		for tick in 1200:
+			await physics_frame
+			if not flow._tick_agent(0,1.0/60.0):break
+			var center:Dictionary=flow.network.point_on_edge(int(agent.edge),float(agent.progress))
+			max_offset=maxf(max_offset,body.position.distance_to(Vector2(center.position))/PPM)
+			began=began or bool(agent.get("bypass",{}).get("tight",false))
+			safe=safe and not body.recovering and remote.position.distance_to(Vector2(stopped.position))<PPM*.2 and remote.linear_velocity.length()<.2
+			done=float(agent.progress)/PPM>120.0 and agent.get("bypass",{}).is_empty()
+			if done:break
+		check("native_traffic_recovers_tight_queue_behind_real_idle_guest",began and done and safe and max_offset>2.5,{"progress_m":float(agent.progress)/PPM,"lateral_m":max_offset,"safe":safe})
 		mark(invite+".done")
 		check("guest_observed_and_left",await poll(func():return FileAccess.file_exists(invite+".left")))
 	else:

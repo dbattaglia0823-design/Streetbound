@@ -224,14 +224,14 @@ func _refresh() -> void:
 func _update_event(shared: bool) -> void:
 	if not is_instance_valid(traffic) or not is_instance_valid(event_sign):return
 	if shared or _busy():
-		traffic.set("event_closed_road",-1)
+		traffic.call("set_road_event",-1)
 		if not event.is_empty():event={}
 		event_slot=-1;return
 	var slot:=floori(seconds/7200.0)
 	if slot==event_slot:return
 	event_slot=slot
 	event={}
-	traffic.set("event_closed_road",-1)
+	traffic.call("set_road_event",-1)
 	var rng:=RandomNumberGenerator.new();rng.seed=seed_value+slot*293
 	if rng.randf()>.45:return
 	var graph: RefCounted=traffic.get("network")
@@ -251,5 +251,5 @@ func _update_event(shared: bool) -> void:
 	var road:=choices[rng.randi_range(0,choices.size()-1)]
 	var title: String=["ROADWORK","DISABLED VEHICLE","ROAD INSPECTION"][rng.randi_range(0,2)]
 	event={"road":road,"title":title+" / "+str(world.data.roads[road].name),"point":locations[road]}
-	traffic.set("event_closed_road",road)
+	traffic.call("set_road_event",road,locations[road])
 	event_sign.position=locations[road]
