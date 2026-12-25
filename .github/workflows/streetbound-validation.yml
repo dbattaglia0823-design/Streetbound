@@ -852,7 +852,9 @@ jobs:
           ! grep -E 'SCRIPT ERROR:|^ERROR:|^FAIL ' /tmp/race-editor.log
       - name: Bake native race setup and verify round-trip
         if: ${{ !cancelled() && steps.race_fixture.outcome == 'success' }}
-        run: python3 -B tests/race_editor_bake_test.py
+        run: |
+          python3 -B tests/race_editor_bake_test.py
+          python3 -B tests/race_objective_shape_bake_test.py
       - name: Verify pause-only race quitting
         if: ${{ !cancelled() && steps.cold_import.outcome == 'success' }}
         run: |

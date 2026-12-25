@@ -42,6 +42,74 @@ def loot_fields(data):
         raise ValueError("Invalid vehicle class")
     return {key:data[key] for key in keys if key in data}
 
+
+# Race objective trigger geometry is the same optional local-offset polygon
+# contract as the native editor and browser. Never simplify authored vertices.
+def race_shape(shape, x, y, width, height):
+    eps = 1e-6
+    def finite(value):
+        if type(value) not in (int,float):
+            return False
+        try:return math.isfinite(value)
+        except OverflowError:return False
+    if any(not finite(v) for v in (x,y,width,height)) or width<=0 or height<=0:
+        raise ValueError("Race trigger center and map bounds must be finite")
+    if not isinstance(shape,list) or not 3 <= len(shape) <= 32:
+        raise ValueError('Race trigger shape needs 3–32 vertices')
+    vertices=[]
+    for v in shape:
+        if not isinstance(v,list) or len(v)!=2 or any(not finite(k) for k in v):
+            raise ValueError('Race trigger vertices need two finite metre offsets')
+        dx,dy=v
+        if dx*dx+dy*dy>3600:
+            raise ValueError('Race trigger vertex outside 60m radius')
+        if not 0<=x+dx<width or not 0<=y+dy<height:
+            raise ValueError('Race trigger vertex outside map')
+        vertices.append([float(dx),float(dy)])
+
+    def cross(a,b,c):
+        return (b[0]-a[0])*(c[1]-a[1])-(b[1]-a[1])*(c[0]-a[0])
+
+    def on_segment(a,b,p):
+        return (abs(cross(a,b,p))<=eps
+                and min(a[0],b[0])-eps<=p[0]<=max(a[0],b[0])+eps
+                and min(a[1],b[1])-eps<=p[1]<=max(a[1],b[1])+eps)
+
+    def intersects(a,b,c,d):
+        abc,abd,cda,cdb=cross(a,b,c),cross(a,b,d),cross(c,d,a),cross(c,d,b)
+        if ((abc>eps and abd< -eps) or (abc< -eps and abd>eps)) and ((cda>eps and cdb< -eps) or (cda< -eps and cdb>eps)):
+            return True
+        return on_segment(a,b,c) or on_segment(a,b,d) or on_segment(c,d,a) or on_segment(c,d,b)
+
+    twice_area=0.0
+    inside=False
+    n=len(vertices)
+    for i,a in enumerate(vertices):
+        b,c=vertices[(i+1)%n],vertices[(i+2)%n]
+        dx,dy=b[0]-a[0],b[1]-a[1]
+        length2=dx*dx+dy*dy
+        if length2<.0625:
+            raise ValueError('Race trigger edge shorter than 0.25m')
+        if abs(cross(a,b,c))<=eps and dx*(c[0]-b[0])+dy*(c[1]-b[1])<0:
+            raise ValueError('Race trigger edges backtrack or overlap')
+        twice_area+=a[0]*b[1]-b[0]*a[1]
+        t=max(0.0,min(1.0,-(a[0]*dx+a[1]*dy)/length2))
+        px,py=a[0]+dx*t,a[1]+dy*t
+        if px*px+py*py<.0625:
+            raise ValueError('Race trigger center too close to edge')
+        if (a[1]>0)!=(b[1]>0) and a[0]+(b[0]-a[0])*(-a[1])/(b[1]-a[1])>0:
+            inside=not inside
+        for j in range(i+1,n):
+            if j==i+1 or (i==0 and j==n-1):
+                continue
+            if intersects(a,b,vertices[j],vertices[(j+1)%n]):
+                raise ValueError('Race trigger boundary crosses or touches itself')
+    if abs(twice_area)<2:
+        raise ValueError('Race trigger area below 1 square metre')
+    if not inside:
+        raise ValueError('Race checkpoint center outside trigger shape')
+    return vertices
+
 def authored_races(doc,width,height):
     races=doc.get('races',[])
     if not isinstance(races,list) or len(races)>64:raise ValueError('At most 64 editor races are supported')
@@ -68,7 +136,8 @@ def authored_races(doc,width,height):
             if clean and math.hypot(x-clean[-1]['x'],y-clean[-1]['y'])<5:raise ValueError('Race checkpoints must be at least 5 m apart')
             layer=p.get('road_layer',0)
             if type(layer) not in (int,float) or layer not in range(-2,3):raise ValueError('Invalid race checkpoint road layer')
-            clean.append({'x':float(x),'y':float(y),**({'road_layer':int(layer)} if layer else {})})
+            clean.append({'x':float(x),'y':float(y),**({'road_layer':int(layer)} if layer else {}),
+                          **({'shape':race_shape(p['shape'],x,y,width,height)} if 'shape' in p else {})})
         entry={'id':identity,'name':name.strip(),'mode':mode,'points':clean}
         if kind is not None:entry['race_kind']=kind
         for key,low,high,default in [('laps',1,20,1),('checkpoint_radius',4,60,16),('start_radius',3,30,8),('time_limit',0,7200,0)]:

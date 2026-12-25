@@ -348,3 +348,17 @@ body.world-page{gap:6px;padding:7px}
 .race-event-config select[multiple]{height:auto;min-height:95px;padding:3px}
 .race-event-config #race-edit-prerequisites option{padding:7px}
 @media(max-width:690px){.race-event-config{padding:9px}.event-summary{font-size:10px}}
+
+#race-shape-config{border-top:1px solid #ffffff20;margin:8px 0;padding-top:8px}
+#race-shape-config summary{cursor:pointer;color:#f4bd8c;font-weight:700;margin:6px 0}
+#race-shape-config .field{margin:6px 0}
+#race-shape-config .inspector-actions{margin:5px 0}
+#race-shape-config .inspector-actions button{min-width:72px;white-space:normal;font-size:11px}
+#race-shape-vertices{font-family:ui-monospace,monospace;resize:vertical;width:100%;min-height:90px;overflow-x:auto;white-space:pre;font-size:11px}
+#race-shape-validation{margin:7px 0;overflow-wrap:anywhere}
+#race-shape-validation.has-errors{color:#ffb6a0}
+.race-shape-resize{align-self:end;margin-bottom:6px}
+
+.context-panel.race-editor-view .context-panel-bar,.context-panel.race-editor-view .context-actions{flex-shrink:0}
+.context-panel.race-editor-view{width:335px}
+.context-panel.race-editor-view .race-event-config{padding:7px;margin-top:0}

@@ -1,3 +1,4 @@
+import {normalizeRaceShape} from "./race-objective-shape.js";
 import {distance, polygonArea, roadAt, scatterPoints, stringSeed} from './world-geometry.js';
 import {placeBesideRoad,roadwayClearance,placementFootprint} from './world-road-placement.js';
 import {GAME_ART_KINDS} from './runtime-preview.js';
@@ -313,6 +314,8 @@ export function normalizeWorld(raw){
         const layer=r.points[i].road_layer??0;
         if(!Number.isInteger(layer)||Math.abs(layer)>2)throw new RangeError('Invalid race checkpoint road layer');
         if(layer)point.road_layer=layer;
+        if(Object.hasOwn(r.points[i],'shape'))
+          point.shape=normalizeRaceShape(r.points[i].shape,point,width,height);
       });
       if(points.some((p,i)=>i>0&&distance(p,points[i-1])<5))throw new RangeError('Race checkpoints must be at least 5 m apart');
       // Preserve native-editor grid and event configuration on browser import/export.

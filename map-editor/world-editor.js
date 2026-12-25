@@ -1,3 +1,4 @@
+import {normalizeRaceShape,rectangleRaceShape,transformRaceShape,formatRaceShape,parseRaceShape,drawRaceObjectiveShapes} from './race-objective-shape.js';
 import {JUMP_FIELDS} from './world-road-jump.js';
 import {LAYER_HEIGHT_M,roadElevation,roadsOnLayer} from './world-road-elevation.js';
 import {
@@ -178,11 +179,12 @@ function render(){
   // The live preview is derived from the CURRENT source, including the road
   // being dragged; no auto geometry modifies the saved map.
   const auto=automationFor();
-  const showClearances=$('show-road-clearances').checked;
+  const editingRace=contextView==='races'&&$('race-event-config').open&&$('race-shape-config').open;
+  const showClearances=$('show-road-clearances').checked&&!editingRace;
   drawLiveAutomation(ctx,auto,{zoom,bounds,
     showJunctions:visibleRoadLayer()==='all'&&$('show-junctions').checked,
-    showLoosePriority:$('show-road-priority').checked,
-    showGaps:$('show-road-gaps').checked,
+    showLoosePriority:!editingRace&&$('show-road-priority').checked,
+    showGaps:!editingRace&&$('show-road-gaps').checked,
     showClearances,clearances:showClearances?clearancesFor():[]});
   const generated=previewPreset();
   if(generated)drawPresetGhost(ctx,generated,doc,zoom,bounds);
@@ -224,6 +226,9 @@ function render(){
     brushPreview:tool==='prop'&&($('scenery-paint').checked||$('scenery-erase').checked)&&hover
       ?{position:hover,radius:Number($('brush-radius').value),erase:$('scenery-erase').checked}:null,
     showBoundaries:$('show-boundaries').checked,auditIssues:auditUI.issues});
+  if(editingRace){
+    drawRaceObjectiveShapes(ctx,(doc.races??[]).find(r=>r.id===selectedRaceId),selectedRacePointIndex,zoom);
+  }
   ctx.restore();
   ctx.setTransform(dpr,0,0,dpr,0,0);
   ctx.strokeStyle='#f5c29699';ctx.lineWidth=1;ctx.strokeRect(offsetX+.5,offsetY+.5,doc.world.width*zoom,doc.world.height*zoom);
@@ -308,8 +313,9 @@ function renderContextPanel(){
   const key=view==='selected'?view+':'+found.type:view;
   const titles={selected:found?.item.name||'Selected item',select:'Select / Edit',
     road:'Draw road',guardrail:'Draw guardrail',terrain:'Terrain region',prop:'Place scenery',marker:'Place marker',
-    pan:'Pan view',layers:'World layers',objects:'Map objects',health:'Map health',world:'World settings'};
+    pan:'Pan view',layers:'World layers',objects:'Map objects',health:'Map health',world:'World settings',races:'Race objectives'};
   $('context-title').textContent=titles[view]||'Properties';
+  $('context-panel').classList.toggle('race-editor-view',view==='races');
   document.querySelectorAll('[data-context-view]').forEach(b=>{
     b.setAttribute('aria-pressed',String(b.dataset.contextView===contextView));
   });
@@ -351,6 +357,9 @@ function renderContextPanel(){
     put($('entities-count').closest('.panel-head'));
     put(field('entities-filter')||$('entities-filter').closest('.filter-row'));
     put($('entity-list'));
+  }else if(view==='races'){
+    put($('race-event-config'));$('race-event-config').open=true;
+    requestRender();
   }else if(view==='world'){
     put($('game-expand-panel'));
     if(!isPublishedEdit())explain('Open Game Map to edit and expand the playable world.');
@@ -732,7 +741,54 @@ function changeContactOffer(updater,message='Updated contact job.'){
     return properties;
   },message);
 }
-let selectedRaceId='';
+let selectedRaceId='',selectedRacePointIndex=0;
+function raceObjectiveName(race,i){
+  return i===0?'Start':i===race.points.length-1&&race.mode==='sprint'?'Finish':'Checkpoint '+i;
+}
+function selectedRaceObjective(){
+  const race=(doc.races??[]).find(r=>r.id===selectedRaceId);
+  return race?{race,point:race.points[selectedRacePointIndex]}:null;
+}
+function raceShapeNotice(message,error=false){
+  const target=$('race-shape-validation');
+  target.textContent=message;
+  target.classList.toggle('has-errors',error);
+}
+function refreshRaceShapeEditor(race){
+  const select=$('race-shape-point');
+  select.replaceChildren();
+  selectedRacePointIndex=Math.min(selectedRacePointIndex,race.points.length-1);
+  race.points.forEach((p,i)=>select.add(new Option(raceObjectiveName(race,i)+' · '+Math.round(p.x)+', '+Math.round(p.y),String(i))));
+  select.value=String(selectedRacePointIndex);
+  const p=race.points[selectedRacePointIndex];
+  $('race-shape-center-x').value=p.x;$('race-shape-center-y').value=p.y;
+  const radius=selectedRacePointIndex===0?race.start_radius??8:race.checkpoint_radius??16;
+  $('race-shape-mode').textContent=p.shape?'POLYGON · '+p.shape.length+' VERTICES':'CIRCLE · '+radius+' m RADIUS';
+  $('race-shape-vertices').value=formatRaceShape(p.shape??rectangleRaceShape(12,8));
+  $('race-shape-rotate').disabled=$('race-shape-resize').disabled=!p.shape;
+  $('race-shape-circle').disabled=!p.shape;
+  raceShapeNotice('Saved trigger outline is shown on the map. Apply to commit a draft.');
+}
+function changeRaceShape(edit,message){
+  const current=selectedRaceObjective();
+  if(!current?.point)return false;
+  try{
+    const next=edit({...current.point});
+    if(Object.hasOwn(next,'shape'))next.shape=normalizeRaceShape(next.shape,next,doc.world.width,doc.world.height);
+    const committed=changeRaceConfiguration({points:current.race.points.map((p,i)=>i===selectedRacePointIndex?next:p)},message);
+    raceShapeNotice(committed?message:'Invalid objective edit; the saved trigger has not changed.',!committed);
+    return committed;
+  }catch(e){raceShapeNotice(e.message,true);errorMessage(e);return false;}
+}
+function focusRaceShape(){
+  const current=selectedRaceObjective();
+  if(!current?.point)return;
+  const p=current.point;
+  const radius=p.shape?Math.max(...p.shape.map(v=>Math.hypot(...v))):selectedRacePointIndex===0?current.race.start_radius??8:current.race.checkpoint_radius??16;
+  zoom=clamp(Math.min(viewport.clientWidth,viewport.clientHeight)/Math.max(65,radius*3.4),minZoom,maxZoom);
+  focusPoint(p);
+}
+
 function refreshRaceEditor(){
   const select=$('race-edit-select'),races=doc.races??[];
   const previous=selectedRaceId;
@@ -740,10 +796,12 @@ function refreshRaceEditor(){
   if(!races.length)select.add(new Option('No authored races loaded',''));
   else races.forEach(r=>select.add(new Option(r.name+' ['+r.id+']',r.id)));
   if(!races.some(r=>r.id===previous))selectedRaceId=races[0]?.id??'';
+  if(previous!==selectedRaceId)selectedRacePointIndex=0;
   select.value=selectedRaceId;
   const race=races.find(r=>r.id===selectedRaceId);
   $('race-edit-form').hidden=!race;
   if(!race)return;
+  refreshRaceShapeEditor(race);
   $('race-edit-summary').textContent=race.mode.toUpperCase()+' / '+
     race.points.length+' CHECKPOINTS / '+(race.laps??1)+' LAPS';
   for(const [id,value] of [
@@ -1895,12 +1953,27 @@ $('contact-offer-kind').addEventListener('change',e=>{
   },'Changed contract type and loaded default difficulty rewards.');
 });
 
-// Race configuration is a separate, optional panel: it never moves
-// checkpoints, replaces race IDs or rewrites the native starting grid.
+// Editing a trigger never rewrites the starting grid or race identity.
+// An explicitly moved center retains its local polygon offsets.
 $('race-edit-select').addEventListener('change',e=>{
   selectedRaceId=e.target.value;
-  refreshRaceEditor();
+  selectedRacePointIndex=0;
+  refreshRaceEditor();requestRender();
 });
+$('race-event-config').addEventListener('toggle',requestRender);
+$('race-shape-config').addEventListener('toggle',requestRender);
+$('race-shape-point').addEventListener('change',e=>{
+  selectedRacePointIndex=Number(e.target.value);
+  const current=selectedRaceObjective();
+  if(current){refreshRaceShapeEditor(current.race);focusRaceShape();}
+});
+$('race-shape-focus').addEventListener('click',focusRaceShape);
+$('race-shape-move').addEventListener('click',()=>changeRaceShape(p=>({...p,x:$('race-shape-center-x').valueAsNumber,y:$('race-shape-center-y').valueAsNumber}),'Moved objective center.'));
+$('race-shape-circle').addEventListener('click',()=>changeRaceShape(p=>{delete p.shape;return p;},'Restored the legacy circular trigger.'));
+$('race-shape-rectangle').addEventListener('click',()=>changeRaceShape(p=>({...p,shape:rectangleRaceShape($('race-shape-width').valueAsNumber,$('race-shape-height').valueAsNumber,$('race-shape-angle').valueAsNumber)}),'Applied rectangular trigger.'));
+$('race-shape-apply').addEventListener('click',()=>changeRaceShape(p=>({...p,shape:parseRaceShape($('race-shape-vertices').value)}),'Applied custom polygon.'));
+$('race-shape-rotate').addEventListener('click',()=>changeRaceShape(p=>({...p,shape:transformRaceShape(p.shape,1,$('race-shape-angle').valueAsNumber)}),'Rotated trigger outline.'));
+$('race-shape-resize').addEventListener('click',()=>changeRaceShape(p=>({...p,shape:transformRaceShape(p.shape,$('race-shape-scale').valueAsNumber,0)}),'Resized trigger outline.'));
 for(const [id,key,format] of [
   ['race-edit-name','name','text'],
   ['race-edit-category','category','text'],
@@ -2153,7 +2226,7 @@ const auditUI=createMapAuditUI({
 document.querySelectorAll('[data-context-view]').forEach(button=>{
   button.addEventListener('click',()=>{
     contextView=button.dataset.contextView;
-    renderContextPanel();
+    renderContextPanel();requestRender();
   });
 });
 $('context-toggle').addEventListener('click',()=>{

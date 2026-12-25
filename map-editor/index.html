@@ -211,6 +211,7 @@
           <button type="button" data-context-view="objects">Objects</button>
           <button type="button" data-context-view="health">Health</button>
           <button type="button" data-context-view="world">World</button>
+          <button type="button" data-context-view="races">Races</button>
         </div>
         <div id="context-body" class="context-body"></div>
       </section>
@@ -408,10 +409,44 @@
     </section>
     <details id="race-event-config" class="race-event-config" aria-label="Authored race settings">
         <summary>Races &amp; Events — Configure</summary>
-        <p class="muted-copy">Edit the settings of existing race routes. The native world editor controls checkpoint placement, starting grids and car pools.</p>
+        <p class="muted-copy">Edit existing races, their objective trigger outlines and rewards. Starting grids and opponent pools remain in the native world editor.</p>
         <div class="field"><label for="race-edit-select">Choose existing race</label><select id="race-edit-select"><option value="">No authored races loaded</option></select></div>
         <div id="race-edit-form" hidden>
           <div class="event-summary" id="race-edit-summary"></div>
+          <details id="race-shape-config" open>
+            <summary>Start &amp; checkpoint shapes</summary>
+            <div class="field"><label for="race-shape-point">Race objective</label><select id="race-shape-point"></select></div>
+            <div id="race-shape-mode" class="event-summary" aria-live="polite"></div>
+            <div class="double-fields">
+              <div class="field"><label for="race-shape-center-x">Center X (m)</label><input type="number" id="race-shape-center-x" step="any"></div>
+              <div class="field"><label for="race-shape-center-y">Center Y (m)</label><input type="number" id="race-shape-center-y" step="any"></div>
+            </div>
+            <div class="inspector-actions">
+              <button id="race-shape-focus" class="gdt-btn" type="button">Focus on map</button>
+              <button id="race-shape-move" class="gdt-btn" type="button">Move center</button>
+              <button id="race-shape-circle" class="gdt-btn" type="button">Reset to circle</button>
+            </div>
+            <div class="double-fields">
+              <div class="field"><label for="race-shape-width">Rectangle width (m)</label><input id="race-shape-width" type="number" min=".5" step="any" value="12"></div>
+              <div class="field"><label for="race-shape-height">Rectangle length (m)</label><input id="race-shape-height" type="number" min=".5" step="any" value="8"></div>
+            </div>
+            <div class="field"><label for="race-shape-angle">Rotation (°)</label><input id="race-shape-angle" type="number" step="any" value="0"></div>
+            <button class="gdt-btn" id="race-shape-rectangle" type="button">Apply rectangle</button>
+            <div class="field">
+              <label for="race-shape-vertices">Custom vertices • local [X, Y] metres</label>
+              <textarea id="race-shape-vertices" rows="6" wrap="off" spellcheck="false"></textarea>
+              <small>One pair per line in boundary order. 3–32 vertices, within 60 m of the center. Concave shapes allowed; no crossing edges.</small>
+            </div>
+            <div class="inspector-actions">
+              <button id="race-shape-apply" class="gdt-btn" type="button">Apply custom shape</button>
+              <button id="race-shape-rotate" class="gdt-btn" type="button">Rotate outline</button>
+            </div>
+            <div class="double-fields">
+              <div class="field"><label for="race-shape-scale">Outline scale</label><input id="race-shape-scale" type="number" min=".01" step="any" value="1"></div>
+              <button id="race-shape-resize" class="gdt-btn race-shape-resize" type="button">Resize outline</button>
+            </div>
+            <div id="race-shape-validation" class="muted-copy" role="status" aria-live="polite">The map preview shows the saved trigger, not an un-applied draft.</div>
+          </details>
           <details><summary>Individual race objective elevations</summary><div id="race-objective-layer-fields"></div></details>
           <div class="double-fields"><div class="field"><label for="race-edit-name">Race name</label><input id="race-edit-name" maxlength="80"></div><div class="field"><label for="race-edit-level">Required driver level (1 = unlocked)</label><input id="race-edit-level" type="number" min="1" max="100" step="1"></div></div>
           <div class="double-fields">
