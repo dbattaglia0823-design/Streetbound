@@ -18,6 +18,10 @@ func run()->void:
 	if profile.is_empty() or not OS.get_user_data_dir().replace("\\","/").simplify_path().to_lower().begins_with(profile+"/"):
 		printerr("FAIL isolated profile required")
 		quit(1);return
+	# Match the real startup viewport rather than the older headless engine
+	# default square; every original row and responsive assertion remains.
+	root.size=Vector2i(1440,900)
+	await frames()
 	var game:Node=load("res://scenes/main.tscn").instantiate()
 	root.add_child(game)
 	await frames(30)
