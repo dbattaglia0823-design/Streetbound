@@ -1390,6 +1390,14 @@ jobs:
           ./Godot_v4.6.3-stable_linux.x86_64 --headless --path . --fixed-fps 60 --script res://tests/race_ai_test.gd 2>&1 | tee /tmp/godot463-racing-ai.log
           grep -q 'AUTHORED HEAD TO HEAD AI: PASS' /tmp/godot463-racing-ai.log
           ! grep -E 'SCRIPT ERROR:|ERROR: Failed to load script|Parse Error:|^FAIL ' /tmp/godot463-racing-ai.log
+      - name: Verify real Dirt Circuit rival ramp launch, landing and ordered gate progression
+        if: ${{ !cancelled() && steps.cold_import.outcome == 'success' }}
+        run: |
+          set -eo pipefail
+          qa="$(mktemp -d)"
+          XDG_DATA_HOME="$qa" timeout --signal=SIGINT --kill-after=5s 100s ./Godot_v4.6.3-stable_linux.x86_64 --headless --path . --fixed-fps 120 --script res://tests/dirt_circuit_jump_test.gd 2>&1 | tee /tmp/godot463-dirt-circuit-jump.log
+          grep -q 'DIRT CIRCUIT JUMP: PASS' /tmp/godot463-dirt-circuit-jump.log
+          ! grep -E 'SCRIPT ERROR:|ERROR: Failed to load script|Parse Error:|^FAIL ' /tmp/godot463-dirt-circuit-jump.log
       - name: Verify slimmer and inset wheels across model changes (Godot 4.6.3)
         if: ${{ !cancelled() && steps.cold_import.outcome == 'success' }}
         run: |
