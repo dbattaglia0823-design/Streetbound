@@ -74,6 +74,12 @@ func _ready() -> void:
 		add_child(mirror)
 		set_process(false)
 		return
+	# The native mirror builds pending chunks in its default-priority
+	# process callback. Record the terrain paint after that callback so a
+	# raster containing its new geometry is not redundantly requested on
+	# the following frame. View projection and immediate resize/rebase
+	# requests remain unchanged.
+	process_priority=1
 	_surface=SubViewport.new()
 	_surface.name="MinimapTerrain"
 	_surface.disable_3d=true

@@ -179,6 +179,7 @@ func _run() -> void:
 		not atlas.miniature and atlas.minimap_shape=="square")
 	if DisplayServer.get_name()!="headless":
 		await _native_crop_pixels(scene,hud)
+		await _native_rebase_order(scene,hud)
 	print("CIRCULAR MINIMAP MASK: ","PASS" if failures.is_empty() else "FAIL")
 	quit(0 if failures.is_empty() else 1)
 
@@ -222,3 +223,53 @@ func _native_crop_pixels(scene:Node,hud:Node)->void:
 		# slightly differently. Strict sparse byte tolerance catches any
 		# projection, material, coverage, or render-order inconsistency.
 		check("same_frame_native_crop_matches_full_pixels_"+str(density),max_delta<=16 and float(changed)/a.size()<=.001 and float(total)/a.size()<=.02,[max_delta,changed,total,a.size()])
+
+
+## A real normal rebase must not issue a second complete raster merely
+## because a child built new cells after the parent's bookkeeping.
+func _native_rebase_order(scene:Node,hud:Node)->void:
+	var ink:Node=hud.mini_view.ink
+	var offscreen:SubViewport=hud.mini_render
+	hud.set_process(false)
+	hud.mini_view.set_process(false)
+	ink.set_process(true)
+	scene.vehicle.set_physics_process(false)
+	scene.living_world.set_process(false)
+	scene.ground.set_rain_intensity(0.0)
+	offscreen.render_target_update_mode=SubViewport.UPDATE_ALWAYS
+	var old:=Vector2(111,580)
+	var ppm:=244.0/460.0
+	var dims:=Vector2(244,244)
+	ink.configure(old,ppm,dims)
+	for i in 30:await process_frame
+	await RenderingServer.frame_post_draw
+	check("rebase_initial_native_geometry_complete",ink.mirror.pending.is_empty() and ink._painted_chunks==ink.mirror.built_count)
+	# A temporary known world coordinate tests real pixel projection
+	# through the native viewport; no source art or map data is edited.
+	var sentinel:=Polygon2D.new()
+	sentinel.position=Vector2(220,580)*20.0
+	sentinel.polygon=PackedVector2Array([Vector2(-150,-150),Vector2(150,-150),Vector2(150,150),Vector2(-150,150)])
+	sentinel.color=Color(1,0,1,1)
+	sentinel.z_as_relative=false
+	sentinel.z_index=96
+	ink.mirror.add_child(sentinel)
+	ink._surface.render_target_update_mode=SubViewport.UPDATE_ONCE
+	await RenderingServer.frame_post_draw
+	var new_center:=Vector2(244,580)
+	var before:int=ink.mirror.built_count
+	var refresh_before:int=ink.full_refreshes
+	ink.configure(new_center,ppm,dims)
+	var expected_cells:int=ink.mirror.pending.size()
+	check("same_scale_rebase_requires_new_native_cells",expected_cells>0,expected_cells)
+	var expected:Vector2=(Vector2(220,580)-new_center)*ppm+dims*.5+Vector2.ONE*85.0
+	for f in 5:
+		await process_frame
+		await RenderingServer.frame_post_draw
+		var density:=float(ink._surface.size.x)/float(ink._surface.size_2d_override.x)
+		var pixels:Image=ink._surface.get_texture().get_image()
+		var at:=Vector2i((expected*density).round())
+		var pixel:Color=pixels.get_pixel(at.x,at.y) if pixels!=null and not pixels.is_empty() else Color.BLACK
+		check("rebase_native_pixel_projection_%d"%f,pixel.r>.85 and pixel.b>.85 and pixel.g<.12 and ink._painted_center==new_center)
+		check("rebase_paint_includes_current_frame_geometry_%d"%f,ink._painted_chunks==ink.mirror.built_count)
+	check("rebase_no_redundant_full_repaint",ink.mirror.pending.is_empty() and ink.mirror.built_count-before==expected_cells and ink.full_refreshes-refresh_before==ceili(float(expected_cells)/3.0),[ink.full_refreshes-refresh_before,expected_cells])
+	sentinel.queue_free()
