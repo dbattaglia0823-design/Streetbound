@@ -1258,8 +1258,9 @@ func _process(_dt: float) -> void:
 			continue
 		var entry: Dictionary = item.entry
 		var path := str(entry.get("texture", ""))
-		if path.is_empty() or not FileAccess.file_exists(path) or \
-				not ResourceLoader.exists(path, "Texture2D"):
+		# Exported textures are remapped resources; their raw PNGs need not
+		# exist in the pack. Match the actual texture loader, not FileAccess.
+		if path.is_empty() or not ResourceLoader.exists(path, "Texture2D"):
 			item["thumb_loaded"]=true
 			continue
 		if not car_thumbnail_cache.has(path):

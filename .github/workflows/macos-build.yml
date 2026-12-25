@@ -137,6 +137,23 @@ jobs:
             exit 1
           fi
 
+      - name: Verify actual packed pause catalog thumbnails without raw source PNGs
+        shell: bash
+        run: |
+          set -euo pipefail
+          PCK="$(find "$GITHUB_WORKSPACE/dist/Streetbound.app/Contents" -name '*.pck' -type f | sed -n '1p')"
+          test -f "$PCK"
+          QA="$RUNNER_TEMP/packed-gallery-profile"
+          mkdir -p "$QA/Library/Application Support/Godot" "$QA/Library/Caches/Godot"
+          cd "$RUNNER_TEMP"
+          HOME="$QA" CFFIXED_USER_HOME="$QA" STREETBOUND_QA_PROFILE="$QA" \
+            "$GODOT_BIN" --headless --audio-driver Dummy --main-pack "$PCK" \
+            --script "$GITHUB_WORKSPACE/tests/exported_vehicle_gallery_probe.gd" 2>&1 | tee macos-packed-gallery.log
+          grep -q 'PACKED GALLERY: PASS' macos-packed-gallery.log
+          if grep -E 'SCRIPT ERROR:|ERROR: Failed to load script|Parse Error:|^FAIL ' macos-packed-gallery.log; then
+            exit 1
+          fi
+
       - name: Package signed macOS app
         shell: bash
         run: |
