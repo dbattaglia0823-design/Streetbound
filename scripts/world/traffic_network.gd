@@ -84,17 +84,19 @@ func _road_cuts(data: Dictionary, road: Dictionary, road_id: int, total: float) 
 		# Leaving the centre as a second endpoint built short lanes INSIDE the
 		# junction, then connected them again: turns cut diagonally over kerbs.
 		var junction: Dictionary=data.junctions[j]
-		if bool(junction.get("alley_access",false)) and not _include_alley_access:continue
+		if bool(junction.get("routing_merged",false)) or (bool(junction.get("alley_access",false)) and not _include_alley_access):continue
 		var includes_road:=false
 		for identity in junction.get("roads",[]):
 			if int(identity)==road_id:includes_road=true;break
 		if junction.has("p") and includes_road:
-			var center:=_raw_point(junction.p)
-			for index in [0,1]:
-				var endpoint: Array=road.points[0] if index==0 else road.points[-1]
-				if _raw_point(endpoint).distance_to(center)<.5:
-					result[index]["junction"]=j
-					result[index]["node"]=""
+			for origin in junction.get("routing_origins",[junction]):
+				if not origin.get("roads",[]).any(func(identity:Variant)->bool:return int(identity)==road_id):continue
+				var center:=_raw_point(origin.p)
+				for index in [0,1]:
+					var endpoint: Array=road.points[0] if index==0 else road.points[-1]
+					if _raw_point(endpoint).distance_to(center)<.5:
+						result[index]["junction"]=j
+						result[index]["node"]=""
 		for arm in data.junctions[j].approaches:
 			if int(arm.road)!=road_id:
 				continue
@@ -126,9 +128,75 @@ static func ambient_allowed(road: Dictionary) -> bool:
 	if road.has("traffic_enabled"):return bool(road.traffic_enabled)
 	return SPEEDS.has(kind) and kind!="alley" and str(road.get("surface","ASPHALT")) not in ["GRAVEL","DIRT","SAND"]
 
+## The compiler keeps separate access polygons for drawing. When two same
+## ground-level alley mouths overlap on a through road, their station cuts
+## cannot form two independent directed junctions: the tiny intervening span
+## is dropped and the through lane is severed. Coalesce only their routing
+## domain, retain original indices and all exterior arms, and fit every
+## connector against the original pavement (not a convex hull).
+func _access_intervals(junction:Dictionary,roads:Array)->Dictionary:
+	var result:Dictionary={}
+	for arm in junction.get("approaches",[]):
+		var id:=int(arm.road)
+		if str(roads[id].kind)=="alley":continue
+		if not result.has(id):result[id]={}
+		var side:=int(arm.side)
+		var station:=float(arm.station)
+		if not result[id].has(side):result[id][side]=station
+		else:result[id][side]=minf(float(result[id][side]),station) if side<0 else maxf(float(result[id][side]),station)
+	return result
+
+func _access_overlap(a:Dictionary,b:Dictionary,roads:Array)->bool:
+	var first:=_access_intervals(a,roads);var second:=_access_intervals(b,roads)
+	for id in first:
+		if not second.has(id) or not first[id].has(-1) or not first[id].has(1) or not second[id].has(-1) or not second[id].has(1):continue
+		if maxf(float(first[id][-1]),float(second[id][-1]))<=minf(float(first[id][1]),float(second[id][1])):return true
+	return false
+
+func _routing_access_domains(data:Dictionary)->Dictionary:
+	var result:=data.duplicate()
+	var junctions:Array=data.junctions.duplicate()
+	var access:Array[int]=[]
+	for i in junctions.size():
+		var j:Dictionary=junctions[i]
+		if bool(j.get("alley_access",false)) and int(j.get("layer",0))==0 and str(j.get("control",""))=="priority" and not bool(j.get("authored_control",false)):access.append(i)
+	for i in access:
+		var a:Dictionary=junctions[i]
+		if bool(a.get("routing_merged",false)):continue
+		var origins:Array=[a]
+		var combined:Dictionary=a.duplicate(true)
+		var changed:=true
+		while changed:
+			changed=false
+			for k in access:
+				if k==i or bool(junctions[k].get("routing_merged",false)):continue
+				var other:Dictionary=junctions[k]
+				if not _access_overlap(combined,other,data.roads):continue
+				# Coincident access branches share the same physical asphalt;
+				# do not combine distinct access controls or grade-separated paths.
+				origins.append(other)
+				for id in other.roads:
+					if id not in combined.roads:combined.roads.append(id)
+				for arm in other.approaches:
+					var replaced:=false
+					for index in combined.approaches.size():
+						var existing:Dictionary=combined.approaches[index]
+						if int(existing.road)!=int(arm.road) or int(existing.side)!=int(arm.side):continue
+						if (float(arm.station)-float(existing.station))*float(arm.side)>0:combined.approaches[index]=arm.duplicate(true)
+						replaced=true;break
+					if not replaced:combined.approaches.append(arm.duplicate(true))
+				junctions[k]={"routing_merged":true,"roads":[],"approaches":[]}
+				changed=true
+		if origins.size()>1:
+			combined["routing_origins"]=origins
+			junctions[i]=combined
+	result["junctions"]=junctions
+	return result
+
 ## Ambient traffic excludes alleys by default. Player navigation and police routes may use them.
 func build(data: Dictionary, for_navigation: bool=false, for_police: bool=false, for_racing: bool=false) -> void:
 	_include_alley_access=for_navigation or for_police
+	if _include_alley_access:data=_routing_access_domains(data)
 	edges.clear()
 	candidate_grid.clear()
 	connector_count=0
@@ -145,17 +213,25 @@ func build(data: Dictionary, for_navigation: bool=false, for_police: bool=false,
 		if not junction.has("polygon"):continue
 		var polygon:=PackedVector2Array()
 		for p in junction.polygon:polygon.append(_raw_point(p)*PPM)
+		var polygons:Array=[polygon]
+		if junction.has("routing_origins"):
+			polygons.clear()
+			for origin in junction.routing_origins:
+				var physical:=PackedVector2Array()
+				for p in origin.polygon:physical.append(_raw_point(p)*PPM)
+				polygons.append(physical)
 		var segments: Array=[]
 		var center:=_raw_point(junction.get("p",[0,0]))*PPM
 		var radius:=0.0
-		for p in polygon:radius=maxf(radius,center.distance_to(p))
+		for physical in polygons:
+			for p in physical:radius=maxf(radius,center.distance_to(p))
 		for identity in junction.get("roads",[]):
 			var road: Dictionary=road_geometry[int(identity)]
 			for k in range(1,road.points.size()):
 				var a: Vector2=road.points[k-1];var b: Vector2=road.points[k]
 				if center.distance_to(Geometry2D.get_closest_point_to_segment(center,a,b))<=radius+road.half_width+PPM*3:
 					segments.append({"a":a,"b":b,"half_width":road.half_width})
-		junction_geometry[i]={"polygon":polygon,"segments":segments,
+		junction_geometry[i]={"polygon":polygon,"polygons":polygons,"segments":segments,
 			"ramp_road":int(junction.get("ramp_road",-1)),"main_road":int(junction.get("main_road",-1)),
 			"merge_side":int(junction.get("merge_side",0)), "through_road":int(junction.get("through_road",junction.get("main_road",-1))),
 			"through_side":int(junction.get("through_side",-int(junction.get("merge_side",0)))),
@@ -557,7 +633,8 @@ func _link_turns(from_ids: Array,to_ids: Array,junction: int,control: String) ->
 			connector_count+=1
 
 func _paved(point: Vector2, domain: Dictionary) -> bool:
-	if Geometry2D.is_point_in_polygon(point,domain.polygon):return true
+	for polygon in domain.get("polygons",[domain.polygon]):
+		if Geometry2D.is_point_in_polygon(point,polygon):return true
 	for segment in domain.segments:
 		if point.distance_to(Geometry2D.get_closest_point_to_segment(point,segment.a,segment.b))<=float(segment.half_width)+.5:return true
 	return false

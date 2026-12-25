@@ -1,6 +1,13 @@
 extends SceneTree
 ## Geometry routing is checked independently of rendering and the real game.
 const Network = preload("res://scripts/world/traffic_network.gd")
+const Planner=preload("res://scripts/world/road_route_planner.gd")
+const Authored=preload("res://scripts/world/authored_race.gd")
+const Navigation=preload("res://scripts/world/race_navigation.gd")
+const Driver=preload("res://scripts/world/race_ai_driver.gd")
+const Grid=preload("res://scripts/world/race_start_grid.gd")
+const Vehicle=preload("res://scenes/vehicle.tscn")
+const Catalog=preload("res://scripts/vehicle/player_vehicle_catalog.gd")
 var failures: Array[String] = []
 
 func _initialize() -> void:
@@ -105,6 +112,7 @@ func run() -> void:
 		check("traffic_bounded",traffic.maximum_vehicles<=20 and traffic.agents.size()<=20)
 		check("cosmetic_traffic_not_mixed_into_player_physics",
 			not traffic.get_node_or_null("TrafficBody"))
+	if str(main.ground.data.get("editor_world_id",""))=="map-1795996713-455-1496614044.world.json":await test_overlapping_access(main)
 	print("TRAFFIC NETWORK: ","PASS" if failures.is_empty() else "FAIL")
 	quit(0 if failures.is_empty() else 1)
 
@@ -133,3 +141,63 @@ func check_live_lane_sides(traffic: Node2D) -> void:
 		if signed_side<=0.1:wrong_side.append(int(edge.id))
 	check("every_live_road_lane_keeps_right_including_curves",checked>0 and wrong_side.is_empty(),
 		{"checked":checked,"wrong_side":wrong_side})
+
+
+## Real Testing Map has two overlapping alley access mouths at x≈495m.
+## The prior graph sent a 62m through leg on an 879m/923m detour.
+func test_overlapping_access(main:Node)->void:
+	var archive:Dictionary=main.ground.data
+	var original:=JSON.stringify(archive.junctions)
+	var graph:=Network.new()
+	graph.build(archive,true,false,true)
+	var planner:=Planner.new();planner.setup(graph,archive)
+	var forward:=planner.plan(Vector2(465,584),Vector2(527,584),Vector2.RIGHT)
+	var reverse:=planner.plan(Vector2(527,577),Vector2(465,577),Vector2.LEFT)
+	for route in [forward,reverse]:
+		check("overlapping_alley_access_keeps_main_lane_continuous",absf(float(route.get("length_m",INF))-62.0)<1.0 and route.get("edges",[]).all(func(id:Variant)->bool:return int(graph.edges[int(id)].road)==0),route.get("length_m"))
+	check("routing_normalization_does_not_mutate_archive",original==JSON.stringify(archive.junctions))
+	var south:=planner.plan(Vector2(465,584),Vector2(493,616),Vector2.DOWN)
+	var north:=planner.plan(Vector2(527,577),Vector2(496,530),Vector2.UP)
+	check("legitimate_south_alley_access_remains",not south.is_empty() and int(graph.edges[int(south.edges[-1])].road)==28,south.get("length_m"))
+	check("legitimate_north_alley_access_remains",not north.is_empty() and int(graph.edges[int(north.edges[-1])].road)==14,north.get("length_m"))
+	var police:=Network.new();police.build(archive,false,true)
+	var police_plan:=Planner.new();police_plan.setup(police,archive)
+	var police_leg:=police_plan.plan(Vector2(465,584),Vector2(527,584),Vector2.RIGHT)
+	check("police_routes_same_physical_continuity",absf(float(police_leg.get("length_m",INF))-62.0)<1.0,police_leg.get("length_m"))
+	if forward.is_empty():return
+	# The actual race navigation and stock physical driver consume this
+	# same graph in single player and multiplayer event specifications.
+	var race:=Authored.new()
+	race.world=main.ground;race.network=graph
+	race.definition={"mode":"sprint","points":[{"x":465.0,"y":584.0,"road_layer":0},{"x":527.0,"y":584.0,"road_layer":0}],"checkpoint_radius":2.5}
+	race.checkpoints=PackedVector2Array([Vector2(465,584),Vector2(527,584)])
+	race.navigation=Navigation.new()
+	check("authored_race_uses_direct_verified_route",race._prepare_guidance() and absf(race.navigation.length_m-62.0)<1.0,race.navigation.length_m)
+	var guide:RefCounted=race.navigation
+	var car:VehicleController2D=Vehicle.instantiate()
+	car.config=Catalog.make_configuration(Catalog.find_by_id("audi-rs3"))
+	car.surface_provider=main.ground;car.external_input=true
+	main.ground.add_child(car)
+	Grid.teleport(car,Grid.pose(guide.points_m[0],Vector2.RIGHT))
+	main.vehicle.global_position=Vector2(440,610)*20.0
+	main.ground.stream_at(car.global_position)
+	await physics_frame
+	var driver:=Driver.new();driver.reaction_seconds=0.0
+	driver.cruise_speed_mps=20.0;driver.pace=.85;driver.throttle_limit=.8
+	root.add_child(driver);driver.setup_navigation(car,guide);driver.launch()
+	race.rivals.append(car)
+	race.rival_progress.append({"next":1,"lap":1,"armed":true,"previous":car.global_position/20.0,"finished":-1.0})
+	var reached:=false
+	var max_deviation:=0.0
+	var contacts:=0
+	for frame in 1800:
+		await physics_frame
+		var pos:=car.global_position/20.0
+		max_deviation=maxf(max_deviation,pos.distance_to(guide.point_at(guide.station_at(pos))))
+		contacts+=car.get_slide_collision_count()
+		race.elapsed=float(frame)/120.0
+		race._update_rivals()
+		if float(race.rival_progress[0].finished)>=0.0:reached=true;break
+		if pos.x<450.0 or pos.x>540.0:break
+	check("real_race_ai_drives_through_overlapping_main_gate",reached and max_deviation<3.0 and contacts==0,{"position":car.global_position/20.0,"deviation_m":max_deviation,"contacts":contacts})
+	driver.stop();driver.queue_free();race.rivals.clear();race.free();car.queue_free()
