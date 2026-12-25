@@ -7,6 +7,9 @@ const Guardrail=preload("res://scripts/world/guardrail_geometry.gd")
 const Elevation=preload("res://scripts/world/road_elevation.gd")
 const Chunk=preload("res://scripts/world/coast_chunk.gd")
 const Health=preload("res://scripts/world/world_render_health.gd")
+const Editor=preload("res://scripts/dev/native_world_editor.gd")
+const Overview=preload("res://scripts/dev/editor_world_overview.gd")
+const Scenery=preload("res://scripts/world/coast_scenery.gd")
 class RailWorld extends MorrowCoast:
 	func _ready()->void:pass
 
@@ -99,6 +102,28 @@ func _graded_chunk_fixture()->void:
 	var second_art:=lower.get_node_or_null("GuardrailClipLayer_2")
 	check("raised_clipped_art_above_correct_deck",is_instance_valid(ground_art) and ground_art.z_index==6 and is_instance_valid(raised_art) and raised_art.z_index==22 and is_instance_valid(second_art) and second_art.z_index==38)
 	check("lower_ramp_art_draws_above_deck_but_collides_ground_only",is_instance_valid(raised_art) and raised_art.get_child(0).prop_list.any(func(p):return p.authoring_id=="lower-art") and _hit_rail(Vector2(70,120),0,"lower-art") and not _hit_rail(Vector2(70,120),1,"lower-art"))
+	# Draft visibility masks must invalidate real nested ground and elevated
+	# canvases and disable the matching baked body shapes only. A mask on an
+	# elevated rail must not remove another grade or neighbouring owner.
+	var draw_counts:Array[int]=[0,0]
+	ground_art.get_child(0).draw.connect(func():draw_counts[0]+=1)
+	raised_art.get_child(0).draw.connect(func():draw_counts[1]+=1)
+	var hidden:Dictionary={"authored:old-ground":true,"authored:raised":true}
+	Scenery.editor_hidden=hidden
+	Overview.redraw_scenery(lower);Overview.redraw_scenery(upper)
+	Editor.apply_baked_prop_mask(lower,hidden);Editor.apply_baked_prop_mask(upper,hidden)
+	for i in 3:await physics_frame
+	check("editor_mask_invalidates_nested_rail_art",draw_counts[0]>0 and draw_counts[1]>0,draw_counts)
+	check("editor_mask_disables_exact_ground_and_graded_shapes",not _hit_rail(Vector2(70,40),0,"old-ground") and not _hit_rail(Vector2(180,80),1,"raised") and not _hit_rail(Vector2(204,80),1,"raised") and _hit_rail(Vector2(70,60),0,"dual-ramp") and _hit_rail(Vector2(70,60),1,"dual-ramp"))
+	Overview.apply_layers(lower,{"terrain":true,"roads":true,"scenery":false})
+	check("scenery_visibility_applies_to_all_rail_clip_holders",not ground_art.visible and not raised_art.visible and not second_art.visible)
+	Overview.apply_layers(lower,{"terrain":true,"roads":true,"scenery":true})
+	check("scenery_toggle_restores_rail_clip_holders",ground_art.visible and raised_art.visible and second_art.visible)
+	Scenery.editor_hidden={}
+	Overview.redraw_scenery(lower);Overview.redraw_scenery(upper)
+	Editor.apply_baked_prop_mask(lower,{},true);Editor.apply_baked_prop_mask(upper,{},true)
+	for i in 3:await physics_frame
+	check("editor_mask_clear_restores_ground_and_graded_collision",_hit_rail(Vector2(70,40),0,"old-ground") and _hit_rail(Vector2(180,80),1,"raised") and _hit_rail(Vector2(204,80),1,"raised") and not _hit_rail(Vector2(180,80),0,"raised"))
 	lower.set_stream_active(false)
 	for i in 3:await physics_frame
 	check("deactivated_chunk_has_no_graded_collider_but_neighbor_survives",not _hit_rail(Vector2(180,80),1,"raised") and not _hit_rail(Vector2(70,60),0,"dual-ramp") and _hit_rail(Vector2(204,80),1,"raised"))

@@ -144,13 +144,28 @@ func _set_render_region(region: Rect2,raster: Vector2i) -> void:
 	viewport.render_target_update_mode=SubViewport.UPDATE_ONCE
 
 
+## Baked parking and guardrail artwork lives inside explicit clip Controls.
+## Queue their actual drawing canvases, not only the non-drawing holders.
+static func is_scenery_clip(node:Node)->bool:
+	var label:=str(node.name)
+	return label.begins_with("AuthoredParkingClip_") or label=="GuardrailClip" or label.begins_with("GuardrailClipLayer_")
+
+static func redraw_scenery(chunk:Node)->void:
+	if not is_instance_valid(chunk):return
+	for child in chunk.get_children():
+		if child.get_script()==Scenery or child.get_script()==preload("res://scripts/world/coast_shadows.gd"):
+			child.queue_redraw()
+		elif is_scenery_clip(child):
+			for art in child.get_children():
+				if art.get_script()==Scenery:art.queue_redraw()
+
 static func apply_layers(chunk: Node2D, flags: Dictionary) -> void:
 	chunk.show_terrain=bool(flags.get("terrain",true))
 	chunk.queue_redraw()
 	for child in chunk.get_children():
 		var script: Script=child.get_script()
 		if script==Roads or child.name in ["StreetDetails","BeachBoardwalk","BridgeDeckClip","BridgeRailsClip"]:child.visible=bool(flags.get("roads",true))
-		elif script==Scenery or script==preload("res://scripts/world/coast_shadows.gd") or str(child.name).begins_with("AuthoredParkingClip_"):child.visible=bool(flags.get("scenery",true))
+		elif script==Scenery or script==preload("res://scripts/world/coast_shadows.gd") or is_scenery_clip(child):child.visible=bool(flags.get("scenery",true))
 		elif child.name=="MountainArtworkClip":child.visible=bool(flags.get("terrain",true))
 		elif script==preload("res://scripts/world/coast_relief.gd"):
 			child.visible=bool(flags.get("terrain",true)) if child.render_stage==0 else bool(flags.get("roads",true))
@@ -171,4 +186,5 @@ func refresh() -> void:
 		full_world.redraw_mountains()
 		for child in full_world.get_children():
 			if child is CanvasItem:child.queue_redraw()
+		redraw_scenery(full_world)
 	viewport.render_target_update_mode=SubViewport.UPDATE_ONCE

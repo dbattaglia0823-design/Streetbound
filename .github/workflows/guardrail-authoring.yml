@@ -16,6 +16,9 @@ on:
       - 'tools/authored_map_import.py'
       - 'tools/build_custom_test_world.py'
       - 'tests/guardrail_authoring_test.gd'
+      - 'tests/native_editor_guardrail_ghost_test.gd'
+      - 'scripts/dev/editor_world_overview.gd'
+      - 'scripts/dev/editor_render_tiles.gd'
       - 'tests/guardrail_bake_test.py'
       - 'map-editor/**'
       - '.github/workflows/guardrail-authoring.yml'
@@ -35,6 +38,9 @@ on:
       - 'tools/authored_map_import.py'
       - 'tools/build_custom_test_world.py'
       - 'tests/guardrail_authoring_test.gd'
+      - 'tests/native_editor_guardrail_ghost_test.gd'
+      - 'scripts/dev/editor_world_overview.gd'
+      - 'scripts/dev/editor_render_tiles.gd'
       - 'tests/guardrail_bake_test.py'
       - 'map-editor/**'
       - '.github/workflows/guardrail-authoring.yml'
@@ -87,6 +93,14 @@ jobs:
           timeout --signal=SIGINT --kill-after=5s 105s ./Godot_v${{ matrix.godot }}-stable_linux.x86_64 --headless --path . --fixed-fps 60 --script res://tests/guardrail_authoring_test.gd 2>&1 | tee /tmp/guardrail-test.log
           grep -q 'GUARDRAIL AUTHORING: PASS' /tmp/guardrail-test.log
           ! grep -E 'SCRIPT ERROR:|ERROR: Failed to load script|Parse Error:|^FAIL ' /tmp/guardrail-test.log
+      - name: Verify native baked guardrail deletion and cache invalidation
+        shell: bash
+        run: |
+          set -o pipefail
+          qa="$(mktemp -d)"
+          XDG_DATA_HOME="$qa" STREETBOUND_QA_PROFILE="$qa" timeout --signal=SIGINT --kill-after=5s 120s ./Godot_v${{ matrix.godot }}-stable_linux.x86_64 --headless --path . --fixed-fps 60 --script res://tests/native_editor_guardrail_ghost_test.gd 2>&1 | tee /tmp/guardrail-editor-ghost.log
+          grep -q 'GUARDRAIL GHOST AUDIT: PASS' /tmp/guardrail-editor-ghost.log
+          ! grep -E 'SCRIPT ERROR:|ERROR: Failed to load script|Parse Error:|^FAIL ' /tmp/guardrail-editor-ghost.log
       - name: Upload guardrail test logs
         if: always()
         uses: actions/upload-artifact@v4
@@ -95,5 +109,6 @@ jobs:
           path: |
             /tmp/guardrail-import.log
             /tmp/guardrail-test.log
+            /tmp/guardrail-editor-ghost.log
           if-no-files-found: warn
           retention-days: 21

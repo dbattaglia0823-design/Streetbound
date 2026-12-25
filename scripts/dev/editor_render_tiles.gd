@@ -161,9 +161,4 @@ func _clear() -> void:
 
 
 func redraw_scenery() -> void:
-	for tile in all_tiles():
-		if not is_instance_valid(tile):
-			continue
-		for node in tile.get_children():
-			if node is CanvasItem:
-				node.queue_redraw()
+	for tile in all_tiles():Overview.redraw_scenery(tile)

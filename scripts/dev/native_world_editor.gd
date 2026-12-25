@@ -815,37 +815,38 @@ func _update_context_panels() -> void:
 	mountain_help.visible=terrain_barrier.button_pressed
 
 
-func _redraw_visible_scenery() -> void:
+func _redraw_visible_scenery(include_gameplay:bool=false) -> void:
 	if not is_instance_valid(world):
 		return
 	var loaded: Array = world.chunks.values()
 	if is_instance_valid(render_tiles):
 		loaded = render_tiles.all_tiles()
-	for chunk in loaded:
-		if not is_instance_valid(chunk):
-			continue
-		var canvases: Array=chunk.get_children()
-		for child in chunk.get_children():
-			if str(child.name).begins_with("AuthoredParkingClip_"):canvases.append_array(child.get_children())
-		for canvas in canvases:
-			if canvas is Node2D and (canvas.get_script() == \
-					preload("res://scripts/world/coast_scenery.gd") or \
-					canvas.get_script() == preload("res://scripts/world/coast_shadows.gd")):
-				canvas.queue_redraw()
+		if include_gameplay:loaded.append_array(world.chunks.values())
+	for chunk in loaded:Overview.redraw_scenery(chunk)
 	_update_overview_mask()
 
 
-func _restore_colliders() -> void:
-	if not is_instance_valid(world):
-		return
-	for chunk in world.chunks.values():
-		if not is_instance_valid(chunk) or not is_instance_valid(chunk.collider_body):
-			continue
-		for collider in chunk.collider_body.get_children():
-			if collider is CollisionShape2D and collider.has_meta("editor_prop_key"):
-				collider.disabled = false
-			if collider is CollisionPolygon2D and collider.has_meta("editor_terrain_key"):collider.disabled=false
+## Guardrail physics can live in an independent elevated/dual-layer body.
+## Update the baked shapes exactly like ordinary authored scenery, without
+## changing the active collision layers or touching unrelated tunnel walls.
+static func baked_prop_bodies(chunk:Node)->Array[StaticBody2D]:
+	var bodies:Array[StaticBody2D]=[]
+	if not is_instance_valid(chunk):return bodies
+	if is_instance_valid(chunk.collider_body):bodies.append(chunk.collider_body)
+	for body in chunk.graded_guardrail_bodies.values():
+		if is_instance_valid(body):bodies.append(body)
+	return bodies
 
+static func apply_baked_prop_mask(chunk:Node,hidden:Dictionary,restore_terrain:bool=false)->void:
+	for body in baked_prop_bodies(chunk):
+		for collider in body.get_children():
+			if collider is CollisionShape2D and collider.has_meta("editor_prop_key"):
+				collider.disabled=hidden.has(str(collider.get_meta("editor_prop_key")))
+			elif restore_terrain and collider is CollisionPolygon2D and collider.has_meta("editor_terrain_key"):collider.disabled=false
+
+func _restore_colliders() -> void:
+	if not is_instance_valid(world):return
+	for chunk in world.chunks.values():apply_baked_prop_mask(chunk,{},true)
 
 func _clear_editor_preview() -> void:
 	Roads.editor_hidden={}
@@ -858,7 +859,7 @@ func _clear_editor_preview() -> void:
 	if not preview_hidden.is_empty():
 		preview_hidden.clear()
 		Scenery.editor_hidden = {}
-		_redraw_visible_scenery()
+		_redraw_visible_scenery(true)
 	_restore_colliders()
 	if is_instance_valid(overview_sprite):
 		overview_sprite.visible = false
@@ -907,13 +908,8 @@ func _sync_editor_preview() -> void:
 		_redraw_visible_scenery()
 	# Source previews have their own real CollisionShape2D, and stale
 	# baked shapes are disabled only for the editing session.
-	for chunk in world.chunks.values():
-		if not is_instance_valid(chunk) or not is_instance_valid(chunk.collider_body):
-			continue
-		for collider in chunk.collider_body.get_children():
-			if collider is CollisionShape2D and collider.has_meta("editor_prop_key"):
-				collider.disabled = preview_hidden.has(
-					str(collider.get_meta("editor_prop_key")))
+	for chunk in world.chunks.values():apply_baked_prop_mask(chunk,preview_hidden)
+
 
 
 func _fit_map() -> void:
