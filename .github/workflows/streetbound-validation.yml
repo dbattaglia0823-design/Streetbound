@@ -1122,17 +1122,21 @@ jobs:
         if: ${{ !cancelled() && steps.cold_import.outcome == 'success' }}
         run: |
           set -eo pipefail
-          qa="$(mktemp -d)"
-          XDG_DATA_HOME="$qa" STREETBOUND_QA_PROFILE="$qa" timeout --signal=SIGINT --kill-after=5s 150s ./Godot_v4.6.3-stable_linux.x86_64 --headless --path . --fixed-fps 60 --script res://tests/parking_saved_occupancy_test.gd 2>&1 | tee /tmp/parking-saved-occupancy.log
-          grep -q 'PARKING SAVED OCCUPANCY: PASS' /tmp/parking-saved-occupancy.log
-          ! grep -E 'SCRIPT ERROR:|ERROR: Failed to load script|Parse Error:|^FAIL ' /tmp/parking-saved-occupancy.log
-          source="$(sed -n 's/^SAVED PRIVATE SOURCE \(.*\) LOT prop-hr-2797 CAR .*$/\1/p' /tmp/parking-saved-occupancy.log)"
-          test -f "$source"
-          archive="$qa/occupied-parking-test-drive.world.json"
-          python3 -B tools/build_custom_test_world.py --source "$source" --output "$archive"
-          XDG_DATA_HOME="$qa" STREETBOUND_QA_PROFILE="$qa" timeout --signal=SIGINT --kill-after=5s 150s ./Godot_v4.6.3-stable_linux.x86_64 --headless --path . --fixed-fps 120 --script res://tests/parking_saved_occupancy_test.gd -- --archive "$archive" 2>&1 | tee /tmp/parking-saved-occupancy-bake.log
-          grep -q 'PARKING SAVED OCCUPANCY BAKE: PASS' /tmp/parking-saved-occupancy-bake.log
-          ! grep -E 'SCRIPT ERROR:|ERROR: Failed to load script|Parse Error:|^FAIL ' /tmp/parking-saved-occupancy-bake.log
+          for scenario in bay entrance; do
+            qa="$(mktemp -d)"
+            args=()
+            if [ "$scenario" = entrance ]; then args=(--entrance); fi
+            XDG_DATA_HOME="$qa" STREETBOUND_QA_PROFILE="$qa" timeout --signal=SIGINT --kill-after=5s 150s ./Godot_v4.6.3-stable_linux.x86_64 --headless --path . --fixed-fps 60 --script res://tests/parking_saved_occupancy_test.gd -- "${args[@]}" 2>&1 | tee "/tmp/parking-saved-occupancy-$scenario.log"
+            grep -q 'PARKING SAVED OCCUPANCY: PASS' "/tmp/parking-saved-occupancy-$scenario.log"
+            ! grep -E 'SCRIPT ERROR:|ERROR: Failed to load script|Parse Error:|^FAIL ' "/tmp/parking-saved-occupancy-$scenario.log"
+            source="$(sed -n 's/^SAVED PRIVATE SOURCE \(.*\) LOT prop-hr-2797 CAR .*$/\1/p' "/tmp/parking-saved-occupancy-$scenario.log")"
+            test -f "$source"
+            archive="$qa/occupied-parking-test-drive.world.json"
+            python3 -B tools/build_custom_test_world.py --source "$source" --output "$archive"
+            XDG_DATA_HOME="$qa" STREETBOUND_QA_PROFILE="$qa" timeout --signal=SIGINT --kill-after=5s 150s ./Godot_v4.6.3-stable_linux.x86_64 --headless --path . --fixed-fps 120 --script res://tests/parking_saved_occupancy_test.gd -- --archive "$archive" "${args[@]}" 2>&1 | tee "/tmp/parking-saved-occupancy-bake-$scenario.log"
+            grep -q 'PARKING SAVED OCCUPANCY BAKE: PASS' "/tmp/parking-saved-occupancy-bake-$scenario.log"
+            ! grep -E 'SCRIPT ERROR:|ERROR: Failed to load script|Parse Error:|^FAIL ' "/tmp/parking-saved-occupancy-bake-$scenario.log"
+          done
       - name: Verify browser-style native workspace, inspector and persistent full-map zoom
         if: ${{ !cancelled() && steps.cold_import.outcome == 'success' }}
         run: |

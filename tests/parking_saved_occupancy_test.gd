@@ -55,6 +55,10 @@ func run()->void:
 			bay=candidate;break
 	if not check("actual_existing_painted_bay",not bay.is_empty(),before.size()):quit(1);return
 	var car_m:Vector2=center+Vector2(bay.head).lerp(Vector2(bay.open),.5).rotated(angle)
+	var bay_m:=car_m
+	var entrance:bool="--entrance" in args
+	if entrance:
+		car_m=center+Access.v(lot.road_access.entry).lerp(Access.v(lot.road_access.road),.5).rotated(angle)
 	var turn:=rad_to_deg(Vector2.UP.angle_to((Vector2(bay.head)-Vector2(bay.open)).rotated(angle).normalized()))
 	await capture("empty",center)
 	var art_before:int=editor.gizmos.scenery_instances_rebuilt
@@ -78,6 +82,31 @@ func run()->void:
 	check("old_saved_occupancy_failure_reproduced" if baseline else "saved_vehicle_preserves_all_exact_bays",reopened.size()<before.size() if baseline else before==placed and before==reopened,[before.size(),placed.size(),reopened.size()])
 	check("vehicle_persists_as_real_solid",not editor.authoring.prop_at_id(id).is_empty() and not editor.gizmos._collision_shapes.get(id,[]).is_empty())
 	await capture("occupied-reopened",center)
+	if entrance:
+		editor.source_id=lot_id;editor._refresh_authoring();await frames(8)
+		var advisory_baseline:bool="--advisory-baseline" in args
+		var message:String=editor.inspector_parking_access.text
+		check("old_false_clear_entrance" if advisory_baseline else "saved_vehicle_entrance_warns",not message.to_lower().contains("vehicle overlaps the entrance") if advisory_baseline else message.to_lower().contains("vehicle overlaps the entrance"),message)
+		if not advisory_baseline:check("marked_bays_label_not_false_clear",message.contains("24 full-size marked bays") and not message.contains("clear bays"),message)
+		var saved_source:String=ProjectSettings.globalize_path(Library.folder().path_join(filename))
+		print("BLOCKED ENTRANCE SOURCE ",saved_source," LOT ",lot_id," CAR ",id)
+		if not advisory_baseline:
+			check("real_disable_vehicle_collision",editor.authoring.edit_entity(id,{"collisionEnabled":false},car_m))
+			editor.source_id=lot_id;editor._refresh_authoring();await frames(8)
+			check("noncolliding_vehicle_does_not_warn",not editor.inspector_parking_access.text.to_lower().contains("vehicle overlaps the entrance") and editor.gizmos._collision_shapes.get(id,[]).is_empty(),editor.inspector_parking_access.text)
+			check("real_restore_vehicle_collision",editor.authoring.edit_entity(id,{"collisionEnabled":true},car_m))
+		check("real_editor_move_car_into_bay",editor.authoring.edit_entity(id,{"rotation":turn},bay_m))
+		editor.source_id=lot_id;editor._refresh_authoring();await frames(8)
+		message=editor.inspector_parking_access.text
+		check("moved_vehicle_entrance_clear",not message.to_lower().contains("vehicle overlaps the entrance"),message)
+		if not advisory_baseline:check("moved_vehicle_counts_occupied_bay",message.contains("1 occupied by authored vehicles"),message)
+		check("entrance_and_occupied_bay_exact_paint",Access.stall_layout(lot_instance(lot_id))==reopened)
+	if entrance and not baseline:
+		var barrier:String=editor.authoring.add_project_prop("Map Building Assets/Buildings/City Buildings/Office1.png","building",car_m,Vector2(4,4),"",[],"solid","Fixed entrance blocker QA")
+		editor.source_id=lot_id;editor._refresh_authoring();await frames(8)
+		check("fixed_structure_entrance_still_warns",not barrier.is_empty() and editor.inspector_parking_access.text.to_lower().contains("solid scenery overlaps the entrance"),editor.inspector_parking_access.text)
+		editor._undo();await frames(8)
+		check("undo_fixed_entrance_restores_exact_paint",Access.stall_layout(lot_instance(lot_id))==reopened)
 	if not baseline:
 		var fixed_bay:Dictionary={}
 		for candidate in reopened:
@@ -115,6 +144,9 @@ func run_baked(path:String,pointer:String)->void:
 			var owner:Node=chunk.collider_body.shape_owner_get_owner(chunk.collider_body.shape_find_owner(int(hit.shape)))
 			if is_instance_valid(owner) and str(owner.get_meta("editor_prop_key","")).contains("prop-native-1"):shape_hit=true
 	check("baked_occupying_vehicle_remains_real_solid",shape_hit)
+	if "--entrance" in OS.get_cmdline_user_args():
+		var local:Vector2=(Access.v(car.p)-Access.v(lot.p)).rotated(-float(lot.angle))
+		check("baked_solid_vehicle_is_inside_real_entrance",Geometry2D.is_point_in_polygon(local,Access.polygon(lot)))
 	var bays:=Access.stall_layout(lot)
 	var previous:bool=bool(car.get("editor_collision_enabled",car.solid))
 	car.editor_collision_enabled=false

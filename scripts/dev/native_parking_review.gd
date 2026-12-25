@@ -3,6 +3,8 @@ extends RefCounted
 ## roads, register traffic lanes or certify clearance from scenery.
 const Access=preload("res://scripts/world/parking_access.gd")
 const Session=preload("res://scripts/dev/native_map_edit_session.gd")
+const Art=preload("res://scripts/world/coast_art.gd")
+const Footprint=preload("res://scripts/dev/building_selection_footprint.gd")
 
 static func road_paths(roads: Array) -> Array[Dictionary]:
 	var result: Array[Dictionary]=[]
@@ -118,6 +120,30 @@ static func source_solids(lot:Dictionary,props:Array,index:Dictionary={})->Array
 		else:result.append(Access.blocker_box(lot,pos,size+Vector2.ONE*.3,angle))
 	return result
 
+## Vehicles retain collision but are NOT permanent paint blockers. Only
+## selected/advisory reviews need these conservative physical footprints.
+static func vehicle_blockers(lot:Dictionary,props:Array)->Array:
+	var result:Array=[]
+	var center:=Access.v(lot.p)
+	var radius:=Access.v(lot.size).length()*.5+Access.MAX_CONNECTION_M+10.0
+	for prop in props:
+		if str(prop.get("type","")) not in ["decorative_vehicle","parked_car"] or bool(prop.get("hidden",false)) or prop.get("collisionEnabled",true)==false:continue
+		var pos:=Vector2(float(prop.x),float(prop.y))
+		var size:=Session.prop_base_size_m(prop)*float(prop.get("scale",1))*Vector2(float(prop.get("scaleX",1)),float(prop.get("scaleY",1)))
+		if center.distance_to(pos)>radius+size.length()*.5:continue
+		var angle:=deg_to_rad(float(prop.get("rotation",0)))
+		var path:=str(prop.get("assetPath",""))
+		var texture:Texture2D
+		if not path.is_empty():texture=Art.project_sprite(path,prop.get("assetRegion",[]))
+		elif prop.get("sourceAppearance") is Dictionary:
+			texture=Art.sprite_for_prop(prop.sourceAppearance)
+		else:texture=Art.sprite(str(prop.type),0)
+		# Same alpha-fitted body and orientation as the preview collider,
+		# with a modest advisory clearance margin, not a physical claim.
+		var fitted:=Footprint.collision_rect(texture,size*Access.PPM,str(prop.type),path)
+		result.append(Access.blocker_box(lot,pos+(fitted.get_center()/Access.PPM).rotated(angle),fitted.size/Access.PPM+Vector2.ONE*.3,angle))
+	return result
+
 static func source_road_blockers(lot:Dictionary,roads:Array[Dictionary])->Array:
 	var result:Array=[]
 	var center:=Access.v(lot.p)
@@ -134,7 +160,7 @@ static func source_road_blockers(lot:Dictionary,roads:Array[Dictionary])->Array:
 			result.append(Access.blocker_box(lot,(a+b)*.5,Vector2(delta.length()+.3,width),delta.angle()))
 	return result
 
-static func review(lot: Dictionary, roads: Array[Dictionary],props:Array=[],solid_candidates:Dictionary={}) -> Dictionary:
+static func review(lot: Dictionary, roads: Array[Dictionary],props:Array=[],solid_candidates:Dictionary={},physical_advisory:bool=true) -> Dictionary:
 	var center:=Access.v(lot.p)
 	var radius:=minf(256.0,Access.v(lot.size).length()*.5+Access.MAX_CONNECTION_M)
 	var candidates: Array[Dictionary]=[]
@@ -176,12 +202,25 @@ static func review(lot: Dictionary, roads: Array[Dictionary],props:Array=[],soli
 		if not Geometry2D.intersect_polygons(throat,obstacle).is_empty():
 			cautions.append("solid scenery overlaps the entrance");break
 	instance.stall_blockers=blockers+source_road_blockers(lot,roads)
-	var count:=Access.stall_layout(instance).size()
+	var bays:=Access.stall_layout(instance)
+	var count:=bays.size()
+	var occupied:=0
+	if physical_advisory:
+		var vehicles:=vehicle_blockers(lot,props)
+		for vehicle in vehicles:
+			if not Geometry2D.intersect_polygons(throat,vehicle).is_empty():
+				cautions.append("vehicle overlaps the entrance");break
+		for bay in bays:
+			for vehicle in vehicles:
+				if not Geometry2D.intersect_polygons(bay.corners,vehicle).is_empty():
+					occupied+=1;break
 	if count==0:cautions.append("no full-size clear stall and aisle fit")
 	var status: String="review" if not cautions.is_empty() else "candidate"
 	var text: String="%s: %s · %.1f m to road centerline."%["Review entrance" if status=="review" else "Entrance preview",road.name,float(access.gap_m)]
 	if not cautions.is_empty():text+=" "+ "; ".join(cautions).capitalize()+"."
-	text+=" %d full-size clear bays. Check driving clearance in Test Drive."%count
+	text+=" %d full-size marked bays."%count
+	if physical_advisory:text+=" %d occupied by authored vehicles."%occupied
+	text+=" Check driving clearance in Test Drive."
 	var polygon:=PackedVector2Array()
 	for p in Access.polygon(instance):
 		polygon.append((center+p.rotated(float(lot.angle)))*Access.PPM)

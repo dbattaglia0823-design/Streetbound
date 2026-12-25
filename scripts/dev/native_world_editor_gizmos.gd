@@ -494,7 +494,7 @@ func _refresh_preview_scenery() -> void:
 					parking_roads=ParkingReview.road_paths(draft_doc.get("roads",[]))
 					parking_roads_ready=true
 				var existing_lot:Dictionary=_scenery_instances[id]
-				var review:=ParkingReview.review(existing_lot,parking_roads,draft_doc.get("props",[]),parking_solids)
+				var review:=ParkingReview.review(existing_lot,parking_roads,draft_doc.get("props",[]),parking_solids,false)
 				existing_lot.erase("road_access")
 				if review.has("access"):existing_lot.road_access=review.access
 				existing_lot["stall_blockers"]=review.stall_blockers if review.has("stall_blockers") else ParkingReview.source_solids(existing_lot,draft_doc.get("props",[]),parking_solids)
@@ -551,7 +551,7 @@ func _refresh_preview_scenery() -> void:
 			if not parking_roads_ready:
 				parking_roads=ParkingReview.road_paths(draft_doc.get("roads",[]))
 				parking_roads_ready=true
-			var access_review:=ParkingReview.review(instance,parking_roads,draft_doc.get("props",[]),parking_solids)
+			var access_review:=ParkingReview.review(instance,parking_roads,draft_doc.get("props",[]),parking_solids,false)
 			instance.erase("road_access")
 			if access_review.has("access"):instance["road_access"]=access_review.access
 			instance["stall_blockers"]=access_review.stall_blockers if access_review.has("stall_blockers") else ParkingReview.source_solids(instance,draft_doc.get("props",[]),parking_solids)
@@ -603,7 +603,7 @@ func _refresh_parking_roads() -> void:
 			paths=ParkingReview.road_paths(draft_doc.get("roads",[]))
 			indexed=ParkingReview.solid_index(draft_doc.get("props",[]));initialized=true
 		instance.erase("road_access")
-		var review:=ParkingReview.review(instance,paths,draft_doc.get("props",[]),indexed)
+		var review:=ParkingReview.review(instance,paths,draft_doc.get("props",[]),indexed,false)
 		if review.has("access"):instance.road_access=review.access
 		instance["stall_blockers"]=review.stall_blockers if review.has("stall_blockers") else ParkingReview.source_solids(instance,draft_doc.get("props",[]),indexed)
 	if initialized:
