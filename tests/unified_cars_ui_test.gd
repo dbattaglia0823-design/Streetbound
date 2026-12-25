@@ -20,8 +20,9 @@ func capture(name:String)->void:
 	check("rendered_"+name,root.get_texture().get_image().save_png(output.path_join(name+".png"))==OK,root.size)
 func press_key(code:int)->void:
 	var e:=InputEventKey.new();e.keycode=code;e.physical_keycode=code;e.pressed=true;root.push_input(e);e.pressed=false;root.push_input(e)
-func back_pad()->void:
-	var e:=InputEventJoypadButton.new();e.button_index=JOY_BUTTON_B;e.pressed=true;root.push_input(e);e.pressed=false;root.push_input(e)
+func press_pad(button:int)->void:
+	var e:=InputEventJoypadButton.new();e.button_index=button;e.pressed=true;root.push_input(e);e.pressed=false;root.push_input(e)
+func back_pad()->void:press_pad(JOY_BUTTON_B)
 func find_card(cards:Array,id:String)->Dictionary:
 	for card in cards:
 		if str(card.entry.id)==id:return card
@@ -93,10 +94,42 @@ func run()->void:
 	var sorted:=true
 	for i in range(1,finder.filtered.size()):sorted=sorted and int(finder.filtered[i-1].price_usd)<=int(finder.filtered[i].price_usd)
 	check("finder_price_sort_and_batch",sorted and finder.rows.size()==18)
+	check("finder_1440_columns",finder.grid.columns==3,[finder.grid.columns,finder.scroller.size,root.size,root.get_visible_rect()])
+	check("finder_1440_equal_card_width",absf(finder.rows[0].row.size.x-finder.rows[1].row.size.x)<=1.0)
+	check("finder_1440_card_content_fits",finder.rows.slice(0,3).all(func(i):return i.row.get_combined_minimum_size().x<=i.row.size.x and i.row.get_global_rect().end.x<=finder.scroller.get_global_rect().end.x))
 	await capture("Cars_Find_1440")
 	root.size=Vector2i(960,600);await settle(20)
 	check("finder_top_tabs_fit_compact",selector.owned_tab_button.get_global_rect().end.x<=root.get_visible_rect().end.x+1 and selector.find_tab_button.get_global_rect().end.x<=root.get_visible_rect().end.x+1)
+	check("finder_960_columns",finder.grid.columns==3,[finder.grid.columns,finder.scroller.size,root.size,root.get_visible_rect()])
+	check("finder_960_equal_card_width",absf(finder.rows[0].row.size.x-finder.rows[1].row.size.x)<=1.0)
+	check("finder_960_card_content_fits",finder.rows.slice(0,3).all(func(i):return i.row.get_combined_minimum_size().x<=i.row.size.x and i.row.get_global_rect().end.x<=finder.scroller.get_global_rect().end.x))
 	await capture("Cars_Find_960")
+	# Real arrow navigation stays in the same physical card row.
+	finder.rows[0].row.grab_focus();press_key(KEY_RIGHT);await settle()
+	check("finder_right_focus_next_card",finder.rows[1].row.has_focus())
+	press_key(KEY_DOWN);await settle()
+	check("finder_down_focus_next_row",finder.rows[4].row.has_focus())
+	press_pad(JOY_BUTTON_DPAD_RIGHT);await settle()
+	check("finder_dpad_right_focus_next_card",finder.rows[5].row.has_focus())
+	check("finder_initial_visible_preview_budget",finder.rows.size()==18 and finder.rows.filter(func(i):return i.photo.texture!=null).size()<=12)
+
+	root.size=Vector2i(680,600);await settle(20)
+	check("finder_2_columns",finder.grid.columns==2,[finder.grid.columns,finder.scroller.size,root.size,root.get_visible_rect()])
+	check("finder_2_equal_card_width",absf(finder.rows[0].row.size.x-finder.rows[1].row.size.x)<=1.0)
+	check("finder_2_card_content_fits",finder.rows.slice(0,2).all(func(i):return i.row.get_combined_minimum_size().x<=i.row.size.x and i.row.get_global_rect().end.x<=finder.scroller.get_global_rect().end.x))
+	check("finder_2_compensates_narrow_card_font",finder.rows[0].row.find_child("CarName",true,false).get_theme_font_size("font_size")>18)
+	await capture("Cars_Find_680")
+	root.size=Vector2i(460,600);await settle(20)
+	check("finder_1_columns",finder.grid.columns==1,[finder.grid.columns,finder.scroller.size,root.size,root.get_visible_rect()])
+	check("finder_1_equal_card_width",absf(finder.rows[0].row.size.x-finder.rows[1].row.size.x)<=1.0)
+	check("finder_1_card_content_fits",finder.rows.slice(0,1).all(func(i):return i.row.get_combined_minimum_size().x<=i.row.size.x and i.row.get_global_rect().end.x<=finder.scroller.get_global_rect().end.x))
+	check("finder_1_compensates_narrow_card_font",finder.rows[0].row.find_child("CarName",true,false).get_theme_font_size("font_size")>=32)
+	await capture("Cars_Find_460")
+	root.size=Vector2i(960,600);await settle(20)
+	finder.scroller.scroll_vertical=int(finder.scroller.get_v_scroll_bar().max_value);await settle(12)
+	check("finder_resized_back_to_normal",finder.grid.columns==3 and finder.rows[0].row.find_child("CarName",true,false).get_theme_font_size("font_size")==18)
+	check("finder_scroll_lazy_loads_next_batch",finder.rows.size()>18 and finder.rows.size()<=36,finder.rows.size())
+
 	search(finder,"qa-no-match-xyz");await settle()
 	check("search_empty_state",finder.filtered.is_empty() and finder.empty.visible)
 	clear_filters(finder);await settle()
@@ -119,6 +152,7 @@ func run()->void:
 	search(finder,str(target.display_name));await settle(12)
 	var found:=find_card(finder.rows,str(target.id))
 	if not check("real_target_visible_and_stock_route_enabled",not found.is_empty() and not found.row.disabled,found.get("site",{})):quit(1);return
+	check("finder_sparse_result_stays_single_card_width",found.row.size.x<finder.scroller.size.x*0.5,[found.row.size,finder.scroller.size])
 	var site:Dictionary=found.site
 	var pre_balance:=wallet.balance
 	found.row.pressed.emit();await settle(15)
