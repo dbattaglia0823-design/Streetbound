@@ -282,10 +282,11 @@ func setup(owner_world: Node2D, index: Vector2i, data: Dictionary) -> void:
 		for junction in junctions_by_layer.get(layer,[]):
 			var junction_z:=4
 			if int(layer)==0 and not bool(junction.get("alley_access",false)):
+				var approach_roads:Dictionary={}
 				for road_id in junction.get("roads",[]):
-					var order:=int(world.data.roads[int(road_id)].get("editor_draw_order",0))
-					junction_z=maxi(junction_z,Roads.surface_draw_z(order,3))
-			if junction_z>4:
+					approach_roads[int(road_id)]=world.data.roads[int(road_id)]
+				junction_z=Roads.junction_draw_z(junction,approach_roads)
+			if junction_z!=4:
 				if not raised_junctions.has(junction_z):raised_junctions[junction_z]=[]
 				raised_junctions[junction_z].append(junction)
 			else:default_junctions.append(junction)
@@ -324,7 +325,9 @@ func setup(owner_world: Node2D, index: Vector2i, data: Dictionary) -> void:
 			ordered.set_script(Roads)
 			ordered.world=world
 			ordered.origin_m=origin_m
-			ordered.road_batches.assign(ordered_roads[order])
+			var alley_batches:Array=ordered_roads[order].filter(func(batch):return str(batch.road.kind)=="alley")
+			var other_batches:Array=ordered_roads[order].filter(func(batch):return str(batch.road.kind)!="alley")
+			ordered.road_batches.assign(alley_batches+other_batches)
 			ordered.render_stage=4
 			ordered.miniature_detail=miniature_detail
 			ordered.extent_px=(Vector2.ONE*world.chunk_m if render_extent_m==Vector2.ZERO else render_extent_m)*PPM

@@ -1022,7 +1022,11 @@ func _rebuild_draft_road_paint(view:Rect2) -> void:
 	road_indices.sort_custom(func(a: int,b: int)->bool:
 		var first:=int(ordered_roads[a].get("drawOrder",0))
 		var second:=int(ordered_roads[b].get("drawOrder",0))
-		return a<b if first==second else first<second)
+		if first!=second:return first<second
+		var a_alley:=str(ordered_roads[a].get("roadClass",""))=="alley"
+		var b_alley:=str(ordered_roads[b].get("roadClass",""))=="alley"
+		if a_alley!=b_alley:return a_alley
+		return a<b)
 	# Each explicit draw-order layer is staged: all sidewalks/foundations,
 	# then pavement, then lane paint. Neighboring sidewalks cannot paint
 	# across a road in the same layer at an intersection.
@@ -1111,6 +1115,10 @@ func _rebuild_draft_road_paint(view:Rect2) -> void:
 			if not groups.has(order):groups[order]=[]
 			groups[order].append(record)
 		overlays.append(record)
+	for order in groups:
+		var alley_rows:Array=groups[order].filter(func(row):return str(row.road.get("roadClass",""))=="alley")
+		var main_rows:Array=groups[order].filter(func(row):return str(row.road.get("roadClass",""))!="alley")
+		groups[order]=alley_rows+main_rows
 	preview_road_groups=groups
 	_draft_road_overlays=overlays
 	for order in preview_road_canvases:
@@ -1373,7 +1381,7 @@ func _ready() -> void:
 		add_child(canvas)
 		preview_road_canvases[order]=canvas
 		_fit_road_sources.append({"kind":"road","order":order,"node":canvas,"paint":_fit_road.bind(order)})
-	for band in [4,7,8,9,10,11,12,13,14,15,16]:
+	for band in [-5,-4,-3,-2,-1,4,7,8,9,10,11,12,13,14,15,16]:
 		for shoulder in [true,false]:
 			var canvas:=Node2D.new()
 			canvas.z_as_relative=false

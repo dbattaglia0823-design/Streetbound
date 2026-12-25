@@ -2870,9 +2870,19 @@ func _sync_road_preview(preview_doc: Dictionary={}) -> void:
 	# arm continues painting its old butt end across the new rounded bend.
 	var directly_changed:=changed_sources.duplicate()
 	var affected_junctions: Array=world.data.get("junctions",[]).duplicate()
-	if traffic_preview.is_current():affected_junctions.append_array(traffic_preview.data.get("junctions",[]))
+	if traffic_preview.is_current():
+		# Preview graph junctions use dense indices; map back to source IDs.
+		var preview_roads:Array=traffic_preview.data.get("roads",[])
+		for raw in traffic_preview.data.get("junctions",[]):
+			var junction:Dictionary=raw.duplicate()
+			var ids:Array=[]
+			for id in raw.roads:ids.append(int(preview_roads[int(id)].id))
+			junction["roads"]=ids
+			affected_junctions.append(junction)
+	# Even an access-only T must compose both live road bands when one
+	# approach changed. A flattened baked overview otherwise sits behind
+	# the entire edited alley, irrespective of its authored drawOrder.
 	for junction in affected_junctions:
-		if bool(junction.get("alley_access",false)):continue
 		var touches:=false
 		for id in junction.roads:
 			if directly_changed.has(int(id)):touches=true;break
