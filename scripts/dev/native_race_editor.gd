@@ -484,7 +484,7 @@ func _build_dialog(e) -> void:
 	var enemy_page:=_dialog_page(tabs,"AI Opponents")
 	var enemies:=_form_column(enemy_page,360)
 	_form_label(enemies,"OPPONENT LINEUP")
-	dialog_opponents=e._number(enemies,"AI opponents (0-6)",0,Grid.MAX_RIVALS,2);dialog_opponents.step=1
+	dialog_opponents=e._number(enemies,"AI opponents (0–%d)"%Grid.MAX_RIVALS,0,Grid.MAX_RIVALS,2);dialog_opponents.step=1
 	dialog_opponents.value_changed.connect(func(_value: float):_update_dialog_type())
 	pool_summary=_form_label(enemies,"")
 	pool_search=LineEdit.new()
@@ -643,7 +643,7 @@ func _update_dialog_type() -> void:
 	dialog_opponents.editable=not solo
 	dialog_formation.disabled=solo
 	pool_list.mouse_filter=Control.MOUSE_FILTER_IGNORE if solo else Control.MOUSE_FILTER_STOP
-	pool_summary.text="Solo time trial — no enemy cars" if solo else ("%d eligible models  /  %d AI per race"%[selected_pool.size(),int(dialog_opponents.value)] if not selected_pool.is_empty() else "Empty pool — opponents copy player car")
+	pool_summary.text="Solo time trial — no enemy cars" if solo else ("%d eligible models  /  %d AI per race"%[selected_pool.size(),int(dialog_opponents.value)] if not selected_pool.is_empty() else "%d AI per race — empty pool copies player car"%int(dialog_opponents.value))
 	pool_search.editable=not solo
 	pool_brand.disabled=solo
 	pool_class.disabled=solo
@@ -869,7 +869,7 @@ func _save_dialog(e) -> void:
 	var points: Array[Vector2]=[]
 	for p in race.points:points.append(Vector2(float(p.x),float(p.y)))
 	if e.authoring.save_race(points,options,dialog_race_id).is_empty():
-		dialog_message.text="Cannot save: "+e.authoring.last_error+" (check prerequisite chain)"
+		dialog_message.text="Cannot save: "+e.authoring.last_error
 		return
 	e.source_id=dialog_race_id
 	e.source_anchor=-1

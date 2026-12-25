@@ -16,6 +16,26 @@ def editor_doc():
     return doc
 
 class AuthoredMapSchemaTests(unittest.TestCase):
+    def test_ten_rivals_bake_and_eleven_or_overlap_reject(self):
+        doc=editor_doc()
+        race=dict(id='race-ten',name='Ten Rival Sprint',mode='sprint',race_kind='point_to_point',
+            points=[dict(x=320,y=200),dict(x=450,y=200),dict(x=780,y=200)],
+            player_start=dict(x=320,y=200,rotation=90),formation='single_file',
+            enemy_starts=[dict(x=320-8*(i+1),y=200,rotation=90) for i in range(10)])
+        doc['races']=[race]
+        result=bake(json.loads(json.dumps(doc)))['editor_races'][0]
+        self.assertEqual(result['enemy_starts'],race['enemy_starts'])
+        self.assertEqual(result['player_start'],race['player_start'])
+        over=copy.deepcopy(doc)
+        over['races'][0]['enemy_starts'].append(dict(x=232,y=200,rotation=90))
+        with self.assertRaisesRegex(ValueError,'at most ten'):bake(over)
+        overlap=copy.deepcopy(doc)
+        overlap['races'][0]['enemy_starts'][-1]=race['enemy_starts'][0]
+        with self.assertRaisesRegex(ValueError,'overlap'):bake(overlap)
+        for count in (0,4):
+            small=copy.deepcopy(doc);small['races'][0]['enemy_starts']=race['enemy_starts'][:count]
+            self.assertEqual(len(bake(small)['editor_races'][0]['enemy_starts']),count)
+
     def test_asset_draw_order_bakes_without_changing_collision_or_transform(self):
         source=dict(id='prop-layer',type='house',x=500,y=600,scale=1,rotation=0)
         normal=_authoring_props({'props':[source]})[0]

@@ -18,6 +18,11 @@ func _run() -> void:
 		"laps":1,"start_radius":8,"checkpoint_radius":16,"time_limit":0}
 	race.merge(grid,true)
 	check("three_distinct_ai_grid_slots",race.enemy_starts.size()==3 and Grid.valid_grid(race,5000,6000))
+	for formation in Grid.FORMATIONS:
+		var ten:=race.duplicate(true);ten.merge(Grid.layout(points,10,formation),true)
+		check("ten_legal_AI_slots_"+formation,ten.enemy_starts.size()==10 and Grid.valid_grid(ten,5000,6000) and Definition.valid(ten,5000,6000))
+		var eleven:=ten.duplicate(true);eleven.enemy_starts.append(Grid.default_enemy(ten.player_start,10,formation))
+		check("eleventh_AI_slot_rejected_"+formation,not Grid.valid_grid(eleven,5000,6000))
 	check("all_rivals_face_first_checkpoint",
 		race.enemy_starts.all(func(slot):return Vector2.UP.rotated(Grid.angle(slot)).dot(Vector2.RIGHT)>.999))
 	var collision: Dictionary=race.duplicate(true)
@@ -68,6 +73,12 @@ func _run() -> void:
 	var saved: Dictionary=session.race_at_id(id)
 	check("editor_creates_two_rivals_and_player_slot",
 		not id.is_empty() and saved.enemy_starts.size()==2 and saved.has("player_start"))
+	var preserved: Array=saved.enemy_starts.duplicate(true)
+	var stamp_before:=JSON.stringify(session.doc)
+	check("over_limit_count_does_not_silently_save_old_grid",session.save_race(route,{"opponent_count":11},id).is_empty() and JSON.stringify(session.doc)==stamp_before and session.last_error.contains("10"))
+	check("fractional_count_is_rejected",session.save_race(route,{"opponent_count":10.5},id).is_empty() and JSON.stringify(session.doc)==stamp_before)
+	check("expand_to_ten_keeps_authored_slots",session.save_race(route,{"opponent_count":10},id)==id and session.race_at_id(id).enemy_starts.size()==10 and session.race_at_id(id).enemy_starts.slice(0,2)==preserved)
+	check("undo_restores_previous_two_rivals",session.undo() and session.race_at_id(id).enemy_starts==preserved)
 	var old_position:=Grid.point(saved.enemy_starts[0])
 	var history: int=session.history.size()
 	check("moving_single_ai_slot_succeeds",session.set_race_grid_slot(id,0,old_position+Vector2(1,0)))

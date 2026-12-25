@@ -568,14 +568,20 @@ func save_race(points_m: Array[Vector2],settings: Dictionary,identity: String=""
 			else:point["road_layer"]=layer
 		race.points.append(point)
 	var default_count: int=prior.get("enemy_starts",[]).size()
-	var count: int=int(race.get("opponent_count",default_count))
+	var requested: Variant=race.get("opponent_count",default_count)
+	if typeof(requested) not in [TYPE_INT,TYPE_FLOAT] or not is_finite(float(requested)) or float(requested)!=floorf(float(requested)) or float(requested)<0 or float(requested)>RaceGrid.MAX_RIVALS:
+		last_error="Choose 0–%d AI opponents."%RaceGrid.MAX_RIVALS;return ""
+	var count:=int(requested)
 	var formation: String=str(race.get("formation",prior.get("formation","single_file")))
 	race.erase("opponent_count")
 	if settings.has("opponent_count") or prior.has("player_start"):
-		if race.points.size()>=2 and count>=0 and count<=RaceGrid.MAX_RIVALS and formation in RaceGrid.FORMATIONS:
-			race.merge(RaceGrid.layout(race.points,count,formation,prior),true)
+		if race.points.size()<2 or formation not in RaceGrid.FORMATIONS:
+			last_error="Select a valid race route and grid formation.";return ""
+		race.merge(RaceGrid.layout(race.points,count,formation,prior),true)
+		if not RaceGrid.valid_grid(race,float(doc.world.width),float(doc.world.height)):
+			last_error="Grid for %d AI does not fit: choose another formation or move starting slots to leave room inside the map."%count;return ""
 	if not RaceDefinition.valid(race,float(doc.world.width),float(doc.world.height)):
-		last_error="Check race checkpoints, grid spacing, starts inside the map and up to six AI rivals.";return ""
+		last_error="Check race checkpoints, grid spacing and settings.";return ""
 	var next:=doc.duplicate(true)
 	if not next.has("races"):next["races"]=[]
 	var replaced:=false
@@ -585,7 +591,7 @@ func save_race(points_m: Array[Vector2],settings: Dictionary,identity: String=""
 	return str(race.id) if _commit(next) else ""
 
 ## Update the designated player's or rival's race-specific starting slot.
-## Index -1 is the player; indices 0..5 are AI starting places.
+## Index -1 is the player; indices 0..9 are AI starting places.
 func set_race_grid_slot(identity: String,index: int,position_m: Vector2,rotation_degrees: float=NAN) -> bool:
 	var next: Dictionary=doc.duplicate(true)
 	for race in next.get("races",[]):

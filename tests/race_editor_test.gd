@@ -211,6 +211,27 @@ func run() -> void:
 	check("time_trial_removes_all_AI_opponents",e.authoring.race_at_id(id).get("enemy_starts",[]).is_empty())
 	form.competition.select(0);form.change_competition(e);form.opponents.value=4
 	check("AI_race_can_have_four_opponents",e.authoring.race_at_id(id).get("enemy_starts",[]).size()==4)
+	check("native_both_rival_inputs_allow_ten",int(form.opponents.max_value)==10 and int(form.dialog_opponents.max_value)==10)
+	var original_four: Array=e.authoring.race_at_id(id).enemy_starts.duplicate(true)
+	form.opponents.value=10
+	var ten: Dictionary=e.authoring.race_at_id(id)
+	check("sidebar_saves_ten_retaining_four_manual_slots",ten.enemy_starts.size()==10 and ten.enemy_starts.slice(0,4)==original_four)
+	check("all_eleven_start_slots_editable",form.grid_slot.item_count==11)
+	form.open_for(e,id)
+	check("dialog_reopens_with_ten_rivals",int(form.dialog_opponents.value)==10)
+	form._save_dialog(e)
+	var ten_file:=FileAccess.open("res://.runtime/race-editor-test/source-ten.json",FileAccess.WRITE)
+	ten_file.store_string(JSON.stringify(e.bridge._python_typed_source(e.authoring.doc)));ten_file.close()
+	var ten_reloaded: Variant=e.authoring.get_script().new()
+	var ten_loaded: bool=ten_reloaded.load_source("res://.runtime/race-editor-test/source-ten.json")
+	var restored_slots: Array=ten_reloaded.race_at_id(id).get("enemy_starts",[])
+	var ten_matches: bool=ten_loaded and restored_slots.size()==10
+	if ten_matches:
+		for i in 10:
+			var expected: Dictionary=ten.enemy_starts[i]
+			var actual: Dictionary=restored_slots[i]
+			ten_matches=ten_matches and is_equal_approx(float(actual.x),float(expected.x)) and is_equal_approx(float(actual.y),float(expected.y)) and is_equal_approx(float(actual.rotation),float(expected.rotation))
+	check("ten_grid_round_trips_reopened_native_source",ten_matches)
 	form.competition.select(1);form.change_competition(e)
 	check("race_can_switch_back_to_solo",e.authoring.race_at_id(id).get("enemy_starts",[]).size()==0)
 	e.source_anchor=1;e._refresh_authoring()

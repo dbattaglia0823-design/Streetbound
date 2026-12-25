@@ -377,9 +377,23 @@ export function normalizeWorld(raw){
       };
       if(r.player_start!==undefined)entry.player_start=pose(r.player_start);
       if(r.enemy_starts!==undefined){
-        if(!Array.isArray(r.enemy_starts)||r.enemy_starts.length>6||r.enemy_starts.length&&!entry.player_start)
+        if(!Array.isArray(r.enemy_starts)||r.enemy_starts.length>10||r.enemy_starts.length&&!entry.player_start)
           throw new TypeError('Invalid race starting grid');
         entry.enemy_starts=r.enemy_starts.map(pose);
+        // Same SAT separation and 0.6m clearance as the native/bake grid.
+        const starts=entry.player_start?[entry.player_start,...entry.enemy_starts]:[];
+        const basis=a=>{const angle=a.rotation*Math.PI/180;
+          return [{x:Math.cos(angle),y:Math.sin(angle)},{x:-Math.sin(angle),y:Math.cos(angle)}];};
+        const dot=(a,b)=>a.x*b.x+a.y*b.y;
+        for(let i=0;i<starts.length;i++)for(let j=0;j<i;j++){
+          const a=starts[i],b=starts[j],aa=basis(a),bb=basis(b),delta={x:b.x-a.x,y:b.y-a.y};
+          const separated=[...aa,...bb].some(axis=>{
+            const ha=Math.abs(dot(axis,aa[0]))*1.1+Math.abs(dot(axis,aa[1]))*2.3;
+            const hb=Math.abs(dot(axis,bb[0]))*1.1+Math.abs(dot(axis,bb[1]))*2.3;
+            return Math.abs(dot(delta,axis))>=ha+hb+0.6;
+          });
+          if(!separated)throw new RangeError('Race grid vehicles overlap');
+        }
       }
       return entry;
     });

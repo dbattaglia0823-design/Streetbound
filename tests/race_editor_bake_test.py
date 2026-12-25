@@ -70,9 +70,19 @@ assert retained['multiplayer_reward_car_xp']==1600000
 print('RACE EDITOR HIGH-PAYOUT VALIDATION: PASS')
 print('RACE EDITOR VALIDATION: PASS')
 
-# The eligible catalog is independent of the six physical grid slots.
+# The eligible catalog is independent of the ten physical grid slots.
 full=json.loads(json.dumps(doc))
 full['races'][selected_index]['opponent_pool']=sorted(vehicle_ids())
 assert len(full['races'][selected_index]['opponent_pool'])>128
 assert authored_races(full,doc['world']['width'],doc['world']['height'])[selected_index]['opponent_pool']==full['races'][selected_index]['opponent_pool']
 print('RACE EDITOR FULL CATALOG POOL: PASS')
+
+# Read the separate actual native ten-opponent editor save, not a synthetic
+# replacement for the existing zero-opponent downstream career fixture.
+ten_doc=json.loads((ROOT/'.runtime/race-editor-test/source-ten.json').read_text())
+ten_source=next(r for r in ten_doc['races'] if r['name']=='Editor Fixture Circuit')
+ten_baked=next(r for r in bake(ten_doc)['editor_races'] if r['id']==ten_source['id'])
+assert len(ten_baked['enemy_starts'])==10
+assert ten_baked['enemy_starts']==ten_source['enemy_starts']
+assert ten_baked['player_start']==ten_source['player_start']
+print('RACE EDITOR TEN AI BAKE: PASS (actual native editor source, 11 physical placements)')

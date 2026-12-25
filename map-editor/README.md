@@ -116,7 +116,7 @@ or rebake is required to see the updated bridges.
   it keeps explicit placements and their collision instead of discarding the
   whole transaction. Invalid source geometry still rolls the transaction back.
 - **Street races & routes** opens native sprint/circuit route editing. Give
-  the race a name, choose **Race vs AI** (1–6 opponents) or **Time trial (solo)**
+  the race a name, choose **Race vs AI** (1–10 opponents) or **Time trial (solo)**
   (zero opponents), and select sprint or circuit, lap count, start-circle
   radius, checkpoint-gate radius and optional time limit (zero disables it).
   Click existing roads in order for the **start, intermediate checkpoints and

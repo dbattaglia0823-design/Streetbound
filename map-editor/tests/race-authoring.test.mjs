@@ -14,6 +14,14 @@ test('Configured race pools, starting grids and payouts round-trip without loss'
   const doc=normalizeWorld({...createWorld(),races:[configured]});
   assert.deepEqual(parseWorld(serializeWorld(doc)).races,[configured]);
 });
+test('Ten independent opponents round-trip; eleven or overlapping slots are refused',()=>{
+  const ten={...configured,enemy_starts:Array.from({length:10},(_,i)=>({x:100,y:118+i*8,rotation:0}))};
+  assert.deepEqual(parseWorld(serializeWorld(normalizeWorld({...createWorld(),races:[ten]}))).races[0],ten);
+  const eleven={...ten,enemy_starts:[...ten.enemy_starts,{x:100,y:198,rotation:0}]};
+  assert.throws(()=>normalizeWorld({...createWorld(),races:[eleven]}),/starting grid/);
+  const overlap=structuredClone(ten);overlap.enemy_starts[9]=overlap.enemy_starts[0];
+  assert.throws(()=>normalizeWorld({...createWorld(),races:[overlap]}),/overlap/);
+});
 test('Native configurable multiplayer prizes survive browser export and import',()=>{
   const custom={...configured,multiplayer_reward_custom:true,
     multiplayer_reward_cash:9600,multiplayer_reward_player_xp:2800,
@@ -57,7 +65,7 @@ test('Invalid race geometry and settings are rejected',()=>{
   for(const changed of [{laps:1.5},{points:[{x:0,y:0},{x:1,y:1}]},
     {opponent_pool:['audi-rs3','audi-rs3']},{reward_cash:-1},
     {reward_player_xp:100001},{race_kind:'time_trial'},
-    {enemy_starts:Array(7).fill({x:100,y:100,rotation:0})}]){
+    {enemy_starts:Array(11).fill({x:100,y:100,rotation:0})}]){
     assert.throws(()=>normalizeWorld({...createWorld(),races:[{...configured,...changed}]}));
   }
   assert.throws(()=>normalizeWorld({...createWorld(),races:[race,race]}));

@@ -1,7 +1,7 @@
 extends RefCounted
 ## Shared metre-space start-grid format used by the editor, bake and race game.
 const PPM:=20.0
-const MAX_RIVALS:=6
+const MAX_RIVALS:=10
 const ROW_M:=8.0
 const SIDE_M:=4.5
 const MIN_GAP_M:=0.6

@@ -80,7 +80,7 @@ def authored_races(doc,width,height):
         if formation not in ('single_file','side_by_side','staggered'):raise ValueError('Invalid grid formation')
         player=race.get('player_start')
         enemies=race.get('enemy_starts',[])
-        if not isinstance(enemies,list) or len(enemies)>6:raise ValueError('Race grid allows at most six rivals')
+        if not isinstance(enemies,list) or len(enemies)>10:raise ValueError('Race grid allows at most ten rivals')
         def slot(value):
             if not isinstance(value,dict) or any(type(value.get(k)) not in (int,float) or not math.isfinite(value[k]) for k in ('x','y','rotation')):raise ValueError('Invalid race grid slot')
             x,y,rotation=value['x'],value['y'],value['rotation']
