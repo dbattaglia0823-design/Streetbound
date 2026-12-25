@@ -37,6 +37,7 @@ var slots_stamp:=""
 # The compact sidebar is for route work; this separate window edits one
 # placed race as a transaction, without committing partial form changes.
 var edit_button: Button
+var direct_shape_button:Button
 var dialog: AcceptDialog
 var dialog_race_id:=""
 var dialog_name: LineEdit
@@ -124,6 +125,13 @@ func build(e,parent: Node) -> void:
 		e._event_focus(id,0))
 	edit_button=e._btn("Edit Race...",panel,func():open_selected(e))
 	edit_button.tooltip_text="Open the full editor for the selected placed race, enemy vehicle pool, race format and rewards."
+	objective_index=e._number(panel,"Gate # (1 = start)",1,100,1)
+	objective_index.name="GateShapeObjective"
+	objective_index.step=1
+	objective_index.tooltip_text="Choose 1 for start/finish or select another checkpoint; clicking a gate on the map also selects its number."
+	direct_shape_button=e._btn("Edit shape on map",panel,func():begin_gate_shape(e))
+	direct_shape_button.name="EditGateShapeOnMap"
+	direct_shape_button.tooltip_text="Edit the selected start or checkpoint directly on the terrain canvas."
 	title=LineEdit.new();title.placeholder_text="Race name";title.text="New race";title.max_length=80;panel.add_child(title)
 	mode=e._options(panel,"Route format",["sprint","circuit"])
 	competition=e._options(panel,"Race type",["ai_race","time_trial"])
@@ -152,13 +160,16 @@ func build(e,parent: Node) -> void:
 	e._btn("Auto-arrange grid",grid_edit_fields,func():auto_grid(e)).tooltip_text="Reset all positions to the selected formation behind/alongside the route start."
 	route_edit_fields=VBoxContainer.new();panel.add_child(route_edit_fields)
 	e._btn("Add checkpoint",route_edit_fields,func():begin_checkpoint(e)).tooltip_text="Select a gate then click a road to insert the next checkpoint in that order. A sprint keeps its finish last."
-	objective_index=e._number(route_edit_fields,"Objective number (1 = start)",1,100,1)
-	objective_index.step=1
 	objective_layer=e._number(route_edit_fields,"Objective road layer (6 m)",-2,2,0)
 	objective_layer.step=1
-	objective_index.value_changed.connect(func(_value: float)->void:_sync_objective_layer(e))
+	objective_index.value_changed.connect(func(_value: float)->void:
+		_sync_objective_layer(e)
+		if not updating and not e.gate_shape_edit.active and not e.authoring.race_at_id(e.source_id).is_empty():
+			e.source_anchor=int(objective_index.value)-1
+			e.gizmos.selected_anchor_index=e.source_anchor
+			e.gizmos.queue_redraw())
 	e._btn("Apply objective layer",route_edit_fields,func():apply_objective_layer(e))
-	e._btn("Edit objective shape...",route_edit_fields,func():open_gate_shape(e)).tooltip_text="Choose a gate number, then draw or resize its custom activation area."
+	e._btn("Advanced shape board…",route_edit_fields,func():open_gate_shape(e)).tooltip_text="Optional local drawing board; the same shape can be edited on the map."
 	e._btn("Move checkpoint earlier",route_edit_fields,func():shift_checkpoint(e,-1))
 	e._btn("Move checkpoint later",route_edit_fields,func():shift_checkpoint(e,1))
 	e._btn("Redraw race route",route_edit_fields,func():begin_route(e,e.source_id if not e.authoring.race_at_id(e.source_id).is_empty() else ""))
@@ -310,6 +321,13 @@ func _sync_objective_layer(e) -> void:
 const GateShape=preload("res://scripts/world/race_gate_shape.gd")
 const GateCanvas=preload("res://scripts/dev/race_gate_shape_canvas.gd")
 
+func begin_gate_shape(e)->void:
+	if e._editing_locked() or not e.source_ready:return
+	var race:Dictionary=e.authoring.race_at_id(e.source_id)
+	if race.is_empty():return
+	var index:=clampi(int(objective_index.value)-1,0,race.points.size()-1)
+	e.gate_shape_edit.begin(e,str(race.id),index)
+
 func open_gate_shape(e)->void:
 	if e._editing_locked() or not e.source_ready:return
 	var race:Dictionary=e.authoring.race_at_id(e.source_id)
@@ -382,6 +400,9 @@ func update(e) -> void:
 	update_gate_controls(e)
 	edit_button.disabled=selected.is_empty() or e._editing_locked()
 	edit_button.visible=not selected.is_empty() and e.tool_name!="draw_race"
+	direct_shape_button.visible=edit_button.visible
+	direct_shape_button.disabled=edit_button.disabled
+	objective_index.visible=edit_button.visible
 	grid_edit_fields.visible=not selected.is_empty() and e.tool_name!="draw_race"
 	route_edit_fields.visible=not selected.is_empty() and e.tool_name!="draw_race"
 	updating=true
@@ -532,7 +553,7 @@ func _build_dialog(e) -> void:
 	# Put the actual career level field on the first page, rather than hiding it.
 	career_level=e._number(basics,"Driver level (1 = unlocked)",1,100,1);career_level.step=1
 	career_level.tooltip_text="Minimum driver level to enter this solo career race."
-	var route_note:=_form_label(basics,"Routes and checkpoint positions are edited on the map. Select a gate and use Edit objective shape to choose a rectangle or custom polygon. Circuits need at least three gates.")
+	var route_note:=_form_label(basics,"Routes and checkpoint positions are edited on the map. Select a gate and use Edit shape on map to draw or adjust a rectangle or custom polygon directly on the road. Circuits need at least three gates.")
 	route_note.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
 	var awards:=_form_column(columns,200)
 	_form_label(awards,"REWARDS ON WIN")

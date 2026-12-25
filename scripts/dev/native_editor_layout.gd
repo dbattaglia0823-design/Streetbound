@@ -114,6 +114,7 @@ static func build(e) -> void:
 	e.guardrail_width.step=.05;e.guardrail_width.value=.65
 	e.tool_options=VBoxContainer.new();settings.add_child(e.tool_options)
 	e.race_settings=column(e.tool_options);e.race_editor.build(e,e.race_settings)
+	e.gate_shape_edit.build(e,e.tool_options)
 	e.dealership_settings=column(e.tool_options);heading(e.dealership_settings,"DEALERSHIP PLACEMENT")
 	e._btn("Dealership areas & stock",e.dealership_settings,e._open_dealership_editor)
 	e.road_settings=column(e.tool_options);heading(e.road_settings,"ROAD DESIGNER")

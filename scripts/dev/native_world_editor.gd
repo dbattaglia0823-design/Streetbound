@@ -139,6 +139,7 @@ var map_switcher=MapSwitcher.new()
 const RaceEditor=preload("res://scripts/dev/native_race_editor.gd")
 const MarkerEditor=preload("res://scripts/dev/native_marker_editor.gd")
 var race_editor=RaceEditor.new()
+var gate_shape_edit=preload("res://scripts/dev/native_race_shape_edit.gd").new()
 var marker_editor=MarkerEditor.new()
 var dealer_editor=DealerEditor.new()
 const RoadShapeTools=preload("res://scripts/dev/native_road_shape_tools.gd")
@@ -746,6 +747,7 @@ func _update_context_panels() -> void:
 	if bool(context.selection_actions):tool_help.text+="\n\nSelected object properties are in the Inspector on the right."
 	road_shapes.update(self)
 	race_editor.update(self)
+	if is_instance_valid(gate_shape_edit.panel):gate_shape_edit.panel.visible=gate_shape_edit.active
 	marker_editor.update(self)
 	marker_editor.edit_button.visible=bool(context.marker) and record.get("category","")=="markers"
 	marker_kind.visible=tool_name=="place_marker"
@@ -1163,6 +1165,8 @@ func _open_dealership_editor() -> void:
 
 
 func _choose_tool(mode: String) -> void:
+	var canceled_gate_shape:bool=gate_shape_edit.active
+	if canceled_gate_shape:gate_shape_edit.reset(self)
 	if _editing_locked():
 		return
 	event_placement.clear()
@@ -1187,12 +1191,12 @@ func _choose_tool(mode: String) -> void:
 		gizmos.source_anchor_mode = mode == "anchor"
 		gizmos.set_pending_shape(draft_points,mode)
 	pending_drag.clear()
-	if mode not in ["move_prop","select_box","anchor","race_grid","race_checkpoint"]:source_id = ""
+	if mode not in ["move_prop","select_box","anchor","race_grid","race_checkpoint","race_shape"]:source_id = ""
 	selected={}
 	gizmos.set_selection({})
 	source_anchor = -1
 	mode_label.text={"select_box":"BOX SELECT","place_circle_road":"CIRCULAR ROAD","draw_race":"RACE ROUTE","draw_sidewalk":"BRANCHING SIDEWALKS","draw_guardrail":"GUARDRAILS","move_prop":"SELECT / EDIT","draw_road":"DRAW ROAD","draw_terrain":"TERRAIN REGION",
-		"place_marker":"GAME MARKER","place_dealership":"PLACE DEALERSHIP","race_grid":"RACE START GRID","race_checkpoint":"ADD RACE CHECKPOINT","anchor":"ROAD / PATH POINTS","pan":"PAN VIEW"}.get(mode,"SCENERY")
+		"place_marker":"GAME MARKER","place_dealership":"PLACE DEALERSHIP","race_grid":"RACE START GRID","race_checkpoint":"ADD RACE CHECKPOINT","race_shape":"RACE GATE SHAPE","anchor":"ROAD / PATH POINTS","pan":"PAN VIEW"}.get(mode,"SCENERY")
 	_update_active_tool_style()
 	_update_context_panels()
 	_notice({"move_prop":"Drag empty space to select several objects, or drag a selection to move it. Use Box Select to start on any object.",
@@ -1203,6 +1207,7 @@ func _choose_tool(mode: String) -> void:
 		"draw_guardrail":"Set rail width, click path points like a road, then Finish/Enter. Solid rails block vehicles; Select/Edit or Road Points reshapes them.",
 		"draw_race":"Click the road for start, checkpoints and finish, in order. Enter saves; a circuit loops back to start.",
 		"race_checkpoint":"Click on a road to insert a checkpoint after the selected gate. Esc returns to Select/Edit.",
+		"race_shape":"Draw or drag a gate shape on the map. Apply or Escape to return.",
 		"race_grid":"Click to place the chosen grid slot. Drag a saved slot to move it; Esc returns to Select/Edit.",
 		"draw_terrain":"Choose a material, click polygon vertices, then FINISH or Enter.",
 		"place_marker":"Choose a marker type and click to place.",
@@ -1211,6 +1216,7 @@ func _choose_tool(mode: String) -> void:
 		"pan":"Drag to pan; the mouse wheel zooms around the cursor.",
 		"anchor":"Drag road or sidewalk anchors to reshape; Alt-drag detaches connected path branches."}.get(mode,"Choose artwork, then click the map to place it."))
 	_refresh_authoring()
+	if canceled_gate_shape:_notice("Unapplied gate shape canceled. "+tool_help.text)
 
 func _refresh_authoring() -> void:
 	if not is_instance_valid(gizmos):
@@ -1275,6 +1281,7 @@ func _refresh_authoring() -> void:
 	last_refresh_ms=(Time.get_ticks_usec()-started)/1000.0
 
 func _editing_locked() -> bool:
+	if gate_shape_edit.active:return true
 	if is_instance_valid(bridge) and bridge.phase != "":
 		_notice("Map rebuild is running. Source edits are locked until it finishes.")
 		return true
@@ -1284,6 +1291,7 @@ func _editing_locked() -> bool:
 	return false
 
 func _undo() -> void:
+	if gate_shape_edit.active:gate_shape_edit.undo(self);return
 	if _editing_locked():
 		return
 	if not event_placement.is_empty():_event_cancel();return
@@ -1296,6 +1304,7 @@ func _undo() -> void:
 		_notice("Undid the previous source edit. Changes remain unbaked.")
 
 func _redo() -> void:
+	if gate_shape_edit.active:gate_shape_edit.redo(self);return
 	if _editing_locked():
 		return
 	if not event_placement.is_empty():_notice("Finish or cancel event placement before redoing.");return
@@ -1306,6 +1315,7 @@ func _redo() -> void:
 		_notice("Redid the source edit. Intersections rebuild only after Apply.")
 
 func _discard_draft() -> void:
+	if gate_shape_edit.active:gate_shape_edit.cancel(self);return
 	if _editing_locked():
 		return
 	event_placement.clear();event_selection.clear()
@@ -1599,6 +1609,7 @@ func _restore_history() -> void:
 
 
 func _delete_selected() -> void:
+	if gate_shape_edit.active:gate_shape_edit.remove(self,gate_shape_edit.selected);return
 	if _editing_locked():
 		return
 	if multi_selection.size()>1:
@@ -1621,6 +1632,7 @@ func _start_backend() -> void:
 		_notice(bridge.last_error)
 
 func _apply_draft() -> void:
+	if gate_shape_edit.active:_notice("Apply or cancel the gate shape before saving.");return
 	if _loading().busy():return
 	if not event_placement.is_empty():_notice("Finish or cancel event placement before saving.");return
 	if map_switcher.custom:
@@ -2330,6 +2342,7 @@ func open_editor() -> bool:
 	return true
 
 func close_editor() -> void:
+	if gate_shape_edit.active:_notice("Apply or cancel the gate shape before leaving.");return
 	if not event_placement.is_empty():_notice("Finish or cancel event placement before closing.");return
 	if not active:
 		return
@@ -2399,6 +2412,7 @@ func _test_drive_from_cursor() -> void:
 	_test_drive({"position":at*PPM,"layer":layer})
 
 func _test_drive(cursor_spawn: Dictionary={}) -> void:
+	if gate_shape_edit.active:_notice("Apply or cancel the gate shape before Test Drive.");return
 	if _loading().busy():return
 	if not event_placement.is_empty():_notice("Finish or cancel event placement before Test Drive.");return
 	if not active:
@@ -2480,7 +2494,7 @@ func _process(dt: float) -> void:
 	traffic_preview.poll()
 	_update_traffic_preview()
 	_asset_refresh_elapsed+=dt
-	if _asset_refresh_elapsed>=_asset_scan_interval and pending_drag.is_empty():
+	if _asset_refresh_elapsed>=_asset_scan_interval and pending_drag.is_empty() and not gate_shape_edit.dragging:
 		_asset_refresh_elapsed=0.0
 		_scan_asset_library()
 	if not map_switcher.custom and is_instance_valid(overview_sprite):overview_sprite.visible=not render_tiles.ready_to_show
@@ -2506,6 +2520,7 @@ func _process(dt: float) -> void:
 func _update_view(force: bool = false) -> void:
 	if not active:
 		return
+	gate_shape_edit.update_view(self)
 	if map_switcher.custom:
 		map_switcher.update_view(self)
 		if performance_stats:_append_performance_stats()
@@ -2656,6 +2671,7 @@ func _unhandled_input(event: InputEvent) -> void:
 				_space_pan=mouse.pressed and tool_name!="pan"
 				_consume_input()
 				return
+			if gate_shape_edit.active:_consume_input();return
 			var hit_position: Vector2 = _event_world_position(mouse.position)
 			if mouse.pressed:
 				if tool_name in ["move_prop","select_box"]:
@@ -2740,6 +2756,7 @@ func _restore_recovery() -> void:
 # used to leave a drag stuck, because _unhandled_input never saw the release.
 func _input(event: InputEvent) -> void:
 	if not active:return
+	if gate_shape_edit.active and gate_shape_edit.handle(self,event):_consume_input();return
 	if event is InputEventKey and event.pressed and not event.echo and event.ctrl_pressed and event.keycode==KEY_F6:
 		_consume_input();_test_drive_from_cursor();return
 	# _input runs before GUI consumption. Marquee must begin here; relying on
@@ -2786,7 +2803,9 @@ func _input(event: InputEvent) -> void:
 
 func _notification(what: int) -> void:
 	if what==NOTIFICATION_WM_CLOSE_REQUEST and active and standalone_mode:
-		if bridge.phase!="":
+		if gate_shape_edit.active:
+			_notice("Apply or cancel the gate shape before closing.")
+		elif bridge.phase!="":
 			_notice("Please wait for Save to Game to finish before closing the editor.")
 		elif not draft_points.is_empty() or not pending_drag.is_empty():
 			_notice("Finish or cancel the unfinished shape or drag before closing.")
@@ -2795,6 +2814,7 @@ func _notification(what: int) -> void:
 		else:
 			_notice("Could not safely close the editor. Retry Save or check disk access before closing.")
 	if what==NOTIFICATION_WM_WINDOW_FOCUS_OUT:
+		if gate_shape_edit.active:gate_shape_edit.cancel_drag(self)
 		_right_drag=false
 		marquee_tracking=false;group_moving=false
 		if is_instance_valid(gizmos):
@@ -4451,7 +4471,7 @@ func _update_source_details() -> void:
 		return
 	var race: Dictionary=authoring.race_at_id(source_id)
 	if not race.is_empty():
-		details.text="RACE / %s\n%s · %d points · %d lap(s)\nDrag checkpoint handles to reshape the route."%[race.name,str(race.mode).capitalize(),race.points.size(),int(race.get("laps",1))];return
+		details.text="RACE / %s\n%s · %d points · %d lap(s)\n%s"%[race.name,str(race.mode).capitalize(),race.points.size(),int(race.get("laps",1)),"Drag cyan corners to edit the activation shape." if gate_shape_edit.active else "Drag checkpoint handles to reshape the route."];return
 	for category in ["regions","markers"]:
 		for item in authoring.doc.get(category,[]):
 			if str(item.id)==source_id:
@@ -4469,6 +4489,7 @@ func _pending_preview_points() -> Array[Vector2]:
 	return draft_points
 
 func _finish_shape() -> void:
+	if gate_shape_edit.active:gate_shape_edit.apply(self);return
 	if _editing_locked() or not source_ready:return
 	if tool_name=="draw_river":
 		if landscape_session!=authoring:return
@@ -4503,6 +4524,7 @@ func _finish_shape() -> void:
 		_notice("Parking lot created. "+str(access_review.text))
 
 func _cancel_gesture() -> void:
+	if gate_shape_edit.active:gate_shape_edit.cancel(self);return
 	if not event_placement.is_empty():_event_cancel();return
 	race_editor.placing_finish=false
 	pending_drag.clear();draft_points.clear();_right_drag=false

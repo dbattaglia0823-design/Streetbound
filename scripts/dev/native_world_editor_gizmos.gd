@@ -319,6 +319,8 @@ var drag_outline: Node2D
 var drag_redraw_count:=0
 var static_redraw_count:=0
 var selected_anchor_index := -1
+var gate_shape_edit_id:=""
+var gate_shape_edit_index:=-1
 var pending_shape: Array[Vector2] = []
 var measurement_points: Array[Vector2]=[]
 var angle_guide_degrees:=0.0
@@ -783,7 +785,7 @@ func _draw_races() -> void:
 		draw_polyline(route,Color(.2,.85,.9,.8 if focused else .28),2/maxf(.003,zoom_level),true)
 		for i in line.size():
 			if not focused and not _visible_point(line[i]):continue
-			if focused and not runtime_playtest and (selected_anchor_index<0 or selected_anchor_index==i):
+			if focused and not runtime_playtest and (selected_anchor_index<0 or selected_anchor_index==i) and not (gate_shape_edit_id==str(race.id) and gate_shape_edit_index==i):
 				var caption:=("START" if i==0 else "GATE") if zoom_level>=RACE_DETAIL_ZOOM and selected_anchor_index==i else ""
 				if race.points[i].has("shape"):GateShape.draw_gate(self,race.points[i],PPM,Color("#4ee8dc"),2/maxf(.003,zoom_level))
 				else:_interaction_circle(line[i],float(race.get("start_radius",8)) if i==0 else float(race.get("checkpoint_radius",16)),caption)

@@ -10,7 +10,7 @@ static func resolve(tool: String, category: String="", prop_kind: String="", sel
 	var race:=tool in ["draw_race","race_grid","race_checkpoint"] or (single and category=="races")
 	var sidewalk:=tool=="draw_sidewalk"
 	var guardrail:=tool=="draw_guardrail"
-	var snap:=tool in ["draw_road","place_circle_road","draw_terrain","place_marker","place_dealership","draw_sidewalk","draw_guardrail","draw_race","race_grid","race_checkpoint","anchor"] or tool.begins_with("place:") or (tool=="move_prop" and (not category.is_empty() or selection_count>1))
+	var snap:=tool in ["draw_road","place_circle_road","draw_terrain","place_marker","place_dealership","draw_sidewalk","draw_guardrail","draw_race","race_grid","race_checkpoint","race_shape","anchor"] or tool.begins_with("place:") or (tool=="move_prop" and (not category.is_empty() or selection_count>1))
 	return {"road":road,"terrain":terrain,"marker":marker,"race":race,
 		"sidewalk":sidewalk,"guardrail":guardrail,"assets":tool.begins_with("place:"),
 		"building_snap":scenery,"snap":snap,"dealership":tool=="place_dealership",
@@ -29,5 +29,6 @@ static func resolve(tool: String, category: String="", prop_kind: String="", sel
 		"draw_race":"Click start, checkpoints and finish on roads.",
 		"race_grid":"Click to position the selected starting slot.",
 		"race_checkpoint":"Click a road to place the next checkpoint.",
+		"race_shape":"Edit the gate on the actual road. Apply or Enter commits; Escape cancels.",
 		"place_marker":"Choose a marker type, then click the map.",
 		"place_dealership":"Click a valid lot center."}.get(tool,"Choose artwork, then click to place." if tool.begins_with("place:") else "Select a tool or map object."))}

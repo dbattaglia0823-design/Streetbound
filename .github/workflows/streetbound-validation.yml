@@ -842,6 +842,15 @@ jobs:
           timeout --signal=SIGINT --kill-after=5s 120s ./Godot_v4.6.3-stable_linux.x86_64 --headless --path . --fixed-fps 60 --script res://tests/native_race_label_test.gd 2>&1 | tee /tmp/native-race-labels.log
           grep -q 'NATIVE RACE LABELS: PASS' /tmp/native-race-labels.log
           ! grep -E 'SCRIPT ERROR:|Parse Error:|^FAIL ' /tmp/native-race-labels.log
+      - name: Verify direct-map race gate editing, pointer gestures and F6 (4.6.3)
+        if: ${{ !cancelled() && steps.cold_import.outcome == 'success' }}
+        run: |
+          set -o pipefail
+          qa="$(mktemp -d)"
+          export XDG_DATA_HOME="$qa" STREETBOUND_QA_PROFILE="$qa"
+          timeout --signal=SIGINT --kill-after=5s 120s ./Godot_v4.6.3-stable_linux.x86_64 --headless --path . --fixed-fps 60 --script res://tests/native_direct_race_shape_test.gd 2>&1 | tee /tmp/native-direct-gate-shape-463.log
+          grep -q 'NATIVE DIRECT GATE SHAPE: PASS' /tmp/native-direct-gate-shape-463.log
+          ! grep -E 'SCRIPT ERROR:|ERROR: Failed to load script|Parse Error:|^FAIL ' /tmp/native-direct-gate-shape-463.log
       - name: Verify actual editable race gate shapes and F6 round trip (4.6.3)
         if: ${{ !cancelled() && steps.cold_import.outcome == 'success' }}
         run: |
@@ -1720,6 +1729,14 @@ jobs:
           timeout --signal=SIGINT --kill-after=5s 120s ./Godot_v4.4.1-stable_linux.x86_64 --headless --path . --fixed-fps 60 --script res://tests/native_map_authoring_test.gd 2>&1 | tee /tmp/native-authoring-441.log
           grep -q 'NATIVE MAP AUTHORING: PASS' /tmp/native-authoring-441.log
           ! grep -E 'SCRIPT ERROR:|ERROR: Failed to load script|Parse Error:|^FAIL ' /tmp/native-authoring-441.log
+      - name: Verify direct-map race gate editing, pointer gestures and F6 (4.4.1)
+        run: |
+          set -o pipefail
+          qa="$(mktemp -d)"
+          export XDG_DATA_HOME="$qa" STREETBOUND_QA_PROFILE="$qa"
+          timeout --signal=SIGINT --kill-after=5s 120s ./Godot_v4.4.1-stable_linux.x86_64 --headless --path . --fixed-fps 60 --script res://tests/native_direct_race_shape_test.gd 2>&1 | tee /tmp/native-direct-gate-shape-441.log
+          grep -q 'NATIVE DIRECT GATE SHAPE: PASS' /tmp/native-direct-gate-shape-441.log
+          ! grep -E 'SCRIPT ERROR:|ERROR: Failed to load script|Parse Error:|^FAIL ' /tmp/native-direct-gate-shape-441.log
       - name: Verify actual editable race gate shapes and F6 round trip (4.4.1)
         run: |
           set -o pipefail

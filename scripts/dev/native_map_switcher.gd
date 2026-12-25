@@ -385,6 +385,7 @@ func reload_list() -> void:
 	for i in selector.item_count:
 		if str(selector.get_item_metadata(i))==current_file:selector.select(i)
 func ready_to_switch(e,preserve_clean: bool=false) -> bool:
+	if e.gate_shape_edit.active:e._notice("Apply or cancel the gate shape before switching maps.");return false
 	if e._editing_locked() or not e.draft_points.is_empty() or not e.pending_drag.is_empty():e._notice("Finish or cancel the current edit before switching maps.");return false
 	if custom:
 		if preserve_clean and not e.authoring.dirty and FileAccess.file_exists(Library.folder().path_join(current_file)):
@@ -703,6 +704,7 @@ static func needs_play_sync(active: Dictionary,file: String,saved_sha: String) -
 	return not published_source.is_empty() and FileAccess.get_sha256(published_source)!=saved_sha
 
 func save_current(e,sync_play: bool=false) -> bool:
+	if e.gate_shape_edit.active:e._notice("Apply or cancel the gate shape before saving.");return false
 	if _publisher_thread!=null:
 		e._notice("Wait for the current map rebuild to finish.");return false
 	if not custom:return true
