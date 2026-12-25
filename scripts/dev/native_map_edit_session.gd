@@ -554,10 +554,20 @@ func save_race(points_m: Array[Vector2],settings: Dictionary,identity: String=""
 		var point := {"x":p.x,"y":p.y}
 		# Settings edits and unchanged gates preserve authored levels;
 		# a fully redrawn route defaults newly placed gates to ground.
-		for previous in prior.get("points",[]):
-			if Vector2(previous.x,previous.y).distance_to(p)<.01 and int(previous.get("road_layer",0))!=0:
-				point["road_layer"]=int(previous.road_layer)
-				break
+		var prior_points:Array=prior.get("points",[])
+		var previous:Dictionary={}
+		# Settings-only edits preserve each occurrence even if a crossover
+		# uses coincident XY anchors on different road layers.
+		if race.points.size()<prior_points.size():
+			var indexed:Dictionary=prior_points[race.points.size()]
+			if Vector2(indexed.x,indexed.y).distance_to(p)<.01:previous=indexed
+		if previous.is_empty():
+			for candidate:Dictionary in prior_points:
+				if Vector2(candidate.x,candidate.y).distance_to(p)<.01:
+					previous=candidate;break
+		if not previous.is_empty():
+			if int(previous.get("road_layer",0))!=0:point["road_layer"]=int(previous.road_layer)
+			if previous.has("shape"):point["shape"]=previous.shape.duplicate(true)
 		if settings.has("objective_layer"):
 			if generated_layer==0:point.erase("road_layer")
 			else:point["road_layer"]=generated_layer
@@ -628,6 +638,19 @@ func reset_race_grid(identity: String,formation: String) -> bool:
 			return false
 		return _commit(next)
 	last_error="Select a race first."
+	return false
+
+func set_race_gate_shape(identity:String,index:int,vertices:Array)->bool:
+	var next:=doc.duplicate(true)
+	for race in next.get("races",[]):
+		if str(race.id)!=identity:continue
+		if index<0 or index>=race.points.size():return false
+		if vertices.is_empty():race.points[index].erase("shape")
+		else:race.points[index]["shape"]=vertices.duplicate(true)
+		if not RaceDefinition.valid(race,float(next.world.width),float(next.world.height)):
+			last_error="Shape must be a simple polygon, surround the gate center and fit within 60 m and the world."
+			return false
+		return _commit(next)
 	return false
 
 func set_race_objective_layer(identity: String,index: int,layer: int) -> bool:
@@ -789,7 +812,7 @@ static func _gate_remap(at: Vector2,layer: int,paths: Array[Dictionary],changed:
 	if not rigid.is_empty():
 		var angle:=float(rigid.angle)
 		var mapped: Vector2=Vector2(rigid.destination)+(at-Vector2(rigid.origin)).rotated(angle)*float(rigid.factor)
-		return {"point":mapped,"angle":angle}
+		return {"point":mapped,"angle":angle,"factor":float(rigid.factor)}
 	var sample:=_gate_sample(entry,attachment.fraction)
 	var turn:=Vector2(attachment.tangent).angle_to(Vector2(sample.tangent))
 	return {"point":Vector2(sample.point)+Vector2(attachment.offset).rotated(turn),"angle":turn}
@@ -827,6 +850,10 @@ func _follow_road_geometry(next: Dictionary) -> void:
 			var mapped:=_gate_remap(at,int(old.get("road_layer",0)),paths,changed)
 			if mapped.is_empty():continue
 			_relocate_gate_record(point,mapped.point)
+			if point.has("shape"):
+				for j in point.shape.size():
+					var v:Vector2=Vector2(point.shape[j][0],point.shape[j][1]).rotated(float(mapped.angle))*float(mapped.get("factor",1.0))
+					point.shape[j]=[v.x,v.y]
 			if i!=0:continue
 			# Starting slots follow the start as a formation, preserving car
 			# spacing even when the track is scaled or a curve is reshaped.

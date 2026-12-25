@@ -8,6 +8,7 @@ const Geometry=preload("res://scripts/world/map_geometry.gd")
 const Planner=preload("res://scripts/world/road_route_planner.gd")
 const Network=preload("res://scripts/world/traffic_network.gd")
 const Grid=preload("res://scripts/world/race_start_grid.gd")
+const GateShape=preload("res://scripts/world/race_gate_shape.gd")
 const Navigation=preload("res://scripts/world/race_navigation.gd")
 const PPM:=20.0
 const FLAT_TOLERANCE:=.06
@@ -135,6 +136,36 @@ static func _leg(world:Node2D,graph:RefCounted,planner:RefCounted,a:Vector2,b:Ve
 	if incoming.length_squared()<.9 or outgoing.length_squared()<.9:return {}
 	return {"path":path,"incoming":incoming,"outgoing":outgoing,"roads":allowed,"length":length}
 
+## A custom thin gate may sit between the directed lane centers. Keep
+## the verified original lane and grade spans, replacing only a short flat
+## end on the same physical track road with a gentle center approach.
+static func _aim_flat_end(world:Node2D,path:PackedVector2Array,point:Dictionary,contact:Dictionary,arrival:bool)->PackedVector2Array:
+	if not point.has("shape") or path.size()<2:return path
+	var ordered:=path.duplicate()
+	if arrival:ordered.reverse()
+	var center:=Grid.point(point)
+	var original:=ordered[0]
+	if center.distance_to(original)<.10:return path
+	var wanted:=clampf(center.distance_to(original)*3.0,5.0,24.0)
+	var traveled:=0.0
+	var result:=PackedVector2Array()
+	for i in range(1,ordered.size()-1):
+		if flat_contact(world,ordered[i],int(contact.layer),int(contact.road)).is_empty():break
+		traveled+=ordered[i-1].distance_to(ordered[i])
+		if traveled<wanted:continue
+		var destination:=ordered[i]
+		var clear:=true
+		var samples:=maxi(1,ceili(center.distance_to(destination)))
+		for j in range(samples+1):
+			if flat_contact(world,center.lerp(destination,float(j)/samples),int(contact.layer),int(contact.road)).is_empty():clear=false;break
+		if not clear:continue
+		result.append(center)
+		for j in range(i,ordered.size()):result.append(ordered[j])
+		if arrival:result.reverse()
+		return result
+	# A wide shape that already contains the legal lane needs no new path.
+	return path if GateShape.contains(point,original,0.0) else PackedVector2Array()
+
 static func build(definition:Dictionary,world:Node2D,graph:RefCounted=null)->Dictionary:
 	if not is_instance_valid(world) or not is_mixed(definition) or str(definition.get("mode",""))!="circuit" or str(definition.get("race_kind","circuit"))!="circuit" or str(definition.get("competition","standard"))!="standard" or definition.get("race_heat",0)!=0:return {}
 	var points:Array=definition.get("points",[])
@@ -172,6 +203,16 @@ static func build(definition:Dictionary,world:Node2D,graph:RefCounted=null)->Dic
 		var leg:=_leg(world,graph,planner,anchors[i],anchors[j],contacts[i],contacts[j])
 		if leg.is_empty():return {}
 		var path:PackedVector2Array=leg.path
+		if points[i].has("shape") or points[j].has("shape"):
+			path=_aim_flat_end(world,path,points[i],contacts[i],false)
+			if path.is_empty():return {}
+			path=_aim_flat_end(world,path,points[j],contacts[j],true)
+			if path.is_empty():return {}
+			leg.path=path
+			leg.incoming=_leg_tangent(path,true);leg.outgoing=_leg_tangent(path,false)
+			leg.length=0.0
+			for k in range(1,path.size()):leg.length+=path[k-1].distance_to(path[k])
+			if float(leg.length)>MAX_LEG_M:return {}
 		if not route.is_empty() and route[-1].distance_to(path[0])>minf(10.0,float(contacts[i].width)*.5):return {}
 		for p in path:
 			if route.is_empty() or route[-1].distance_to(p)>.1:route.append(p)

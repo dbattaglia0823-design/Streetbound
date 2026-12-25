@@ -2,6 +2,7 @@ extends Node2D
 ## Dynamic race route overlay; paints metres in world or map-local space.
 ## Does not create physics or mutate steering/brakes.
 const PPM := 20.0
+const GateShape=preload("res://scripts/world/race_gate_shape.gd")
 const Advice=preload("res://scripts/world/race_player_advice.gd")
 const SAFE := Color(0.11, 0.90, 0.63, 0.93)
 const PREPARE := Color(1.0, 0.76, 0.18, 0.95)
@@ -147,6 +148,17 @@ func _draw() -> void:
 		if clip.has_point(start):
 			draw_circle(start, 5.0 * density, Color(0.02, 0.15, 0.19))
 			draw_circle(start, 3.0 * density, Color(1.0, 0.92, 0.67))
+		var gate:Dictionary=navigation.get("active_gate_shape") if navigation.get("active_gate_shape") is Dictionary else {}
+		if not gate.is_empty() and int(gate.get("road_layer",0))==player.road_layer:
+			var poly:=GateShape.vertices(gate)
+			var center:=Vector2(gate.x,gate.y)
+			for i in poly.size():poly[i]=_on_map(center+poly[i])
+			var bounds:=Rect2(poly[0],Vector2.ZERO)
+			for v in poly:bounds=bounds.expand(v)
+			if clip.intersects(bounds,true):
+				draw_colored_polygon(poly,Color(1,.77,.35,.18))
+				poly.append(poly[0])
+				draw_polyline(poly,Color("#ffcf76"),1.5*density,true)
 		return
 	if not is_finite(_station):_project_player()
 	var station:float=_station

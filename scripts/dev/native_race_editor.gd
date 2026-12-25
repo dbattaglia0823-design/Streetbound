@@ -133,8 +133,8 @@ func build(e,parent: Node) -> void:
 	required_level.step=1
 	required_level.tooltip_text="Players below this driver level cannot start this race in solo career. Level 1 has no level lock."
 	laps=e._number(panel,"Laps",1,20,1)
-	radius=e._number(panel,"Gate radius m",4,60,16)
-	start_radius=e._number(panel,"Start circle m",3,30,8)
+	radius=e._number(panel,"Default gate circle radius m",4,60,16)
+	start_radius=e._number(panel,"Default start circle radius m",3,30,8)
 	time_limit=e._number(panel,"Limit sec (0=none)",0,7200,0)
 	var grid_label:=Label.new();grid_label.text="STARTING GRID";panel.add_child(grid_label)
 	opponents=e._number(panel,"AI opponents",1,Grid.MAX_RIVALS,2)
@@ -158,6 +158,7 @@ func build(e,parent: Node) -> void:
 	objective_layer.step=1
 	objective_index.value_changed.connect(func(_value: float)->void:_sync_objective_layer(e))
 	e._btn("Apply objective layer",route_edit_fields,func():apply_objective_layer(e))
+	e._btn("Edit objective shape...",route_edit_fields,func():open_gate_shape(e)).tooltip_text="Choose a gate number, then draw or resize its custom activation area."
 	e._btn("Move checkpoint earlier",route_edit_fields,func():shift_checkpoint(e,-1))
 	e._btn("Move checkpoint later",route_edit_fields,func():shift_checkpoint(e,1))
 	e._btn("Redraw race route",route_edit_fields,func():begin_route(e,e.source_id if not e.authoring.race_at_id(e.source_id).is_empty() else ""))
@@ -305,6 +306,67 @@ func _sync_objective_layer(e) -> void:
 	if selected.is_empty():return
 	var index:=clampi(int(objective_index.value)-1,0,selected.points.size()-1)
 	objective_layer.value=float(selected.points[index].get("road_layer",0))
+
+const GateShape=preload("res://scripts/world/race_gate_shape.gd")
+const GateCanvas=preload("res://scripts/dev/race_gate_shape_canvas.gd")
+
+func open_gate_shape(e)->void:
+	if e._editing_locked() or not e.source_ready:return
+	var race:Dictionary=e.authoring.race_at_id(e.source_id)
+	if race.is_empty():return
+	var identity:String=str(race.id)
+	var index:=clampi(int(objective_index.value)-1,0,race.points.size()-1)
+	var d:=AcceptDialog.new();d.title=("Start / finish area" if race.mode=="circuit" else "Start area") if index==0 else ("Finish area" if race.mode=="sprint" and index==race.points.size()-1 else "Checkpoint %d area"%index)
+	d.ok_button_text="Apply shape"
+	d.min_size=Vector2i.ZERO
+	d.process_mode=Node.PROCESS_MODE_ALWAYS
+	e.add_child(d)
+	var scroll:=ScrollContainer.new()
+	scroll.horizontal_scroll_mode=ScrollContainer.SCROLL_MODE_DISABLED
+	scroll.vertical_scroll_mode=ScrollContainer.SCROLL_MODE_AUTO
+	d.add_child(scroll)
+	var body:=VBoxContainer.new()
+	body.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+	scroll.add_child(body)
+	var available:Vector2=e.get_viewport().get_visible_rect().size
+	var instructions:=Label.new()
+	instructions.text="Circle is the legacy default. Rectangle: drag corners. Polygon: click vertices in order; drag a corner to edit, right-click to remove. Arrow = race direction. Zoom the grid to draw small details. Start inside the area. Checkpoints clear when crossing the center line inside the outlined shape in the route direction and on the correct level."
+	if index==0 and race.mode=="circuit":instructions.text+=" This area is also the finish gate for each lap."
+	instructions.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
+	body.add_child(instructions)
+	var tools:=HFlowContainer.new();body.add_child(tools)
+	var board=GateCanvas.new();body.add_child(board)
+	board.custom_minimum_size=Vector2(minf(480.0,maxf(280.0,available.x-70.0)),minf(420.0,maxf(240.0,available.y-210.0)))
+	board.heading=GateShape.forward_for(race.points,index,race.mode=="circuit")
+	board.circle_radius=float(race.get("start_radius",8) if index==0 else race.get("checkpoint_radius",16))
+	board.set_vertices(GateShape.vertices(race.points[index]))
+	var status:=Label.new();body.add_child(status)
+	board.change_callback=func():
+		var point:Dictionary=race.points[index].duplicate(true)
+		if board.points.is_empty():point.erase("shape")
+		else:point.shape=board.encoded()
+		var valid:bool=(not board.adding or not board.points.is_empty()) and GateShape.valid(point,float(e.authoring.doc.world.width),float(e.authoring.doc.world.height))
+		d.get_ok_button().disabled=not valid
+		status.text=("Ready — Ctrl+Z undoes the committed shape." if valid else "Draw a simple polygon around the white center, inside the map and 60 m boundary.")
+	e._btn("Circle",tools,func():board.set_vertices(PackedVector2Array()))
+	e._btn("Rectangle",tools,board.rectangle)
+	e._btn("Draw polygon",tools,board.begin_polygon)
+	e._btn("↶ 15°",tools,func():board.transform_vertices(-PI/12,1))
+	e._btn("↷ 15°",tools,func():board.transform_vertices(PI/12,1))
+	e._btn("Smaller",tools,func():board.transform_vertices(0,.8))
+	e._btn("Larger",tools,func():board.transform_vertices(0,1.25))
+	e._btn("Grid zoom +",tools,func():board.zoom_grid(.5))
+	e._btn("Grid zoom −",tools,func():board.zoom_grid(2.0))
+	d.confirmed.connect(func():
+		if e._editing_locked() or not e.authoring.set_race_gate_shape(identity,index,board.encoded()):
+			e._notice(e.authoring.last_error)
+		else:
+			e._refresh_authoring()
+			e._notice("Updated the gate activation shape. Ctrl+Z undoes it.")
+		d.queue_free())
+	d.canceled.connect(d.queue_free)
+	d.popup_centered_clamped(Vector2i(minf(860.0,available.x*.90),minf(690.0,available.y*.86)),.90)
+	board.change_callback.call()
 
 func apply_objective_layer(e) -> void:
 	if e._editing_locked():return
@@ -464,13 +526,13 @@ func _build_dialog(e) -> void:
 	dialog_laps=e._number(basics,"Laps (circuit)",1,20,1);dialog_laps.step=1
 	_form_label(basics,"Starting grid")
 	dialog_formation=e._options(basics,"Formation",Grid.FORMATIONS)
-	dialog_radius=e._number(basics,"Checkpoint radius m",4,60,16)
-	dialog_start_radius=e._number(basics,"Start circle m",3,30,8)
+	dialog_radius=e._number(basics,"Default checkpoint circle radius m",4,60,16)
+	dialog_start_radius=e._number(basics,"Default start circle radius m",3,30,8)
 	dialog_time_limit=e._number(basics,"Time limit sec (0=off)",0,7200,0)
 	# Put the actual career level field on the first page, rather than hiding it.
 	career_level=e._number(basics,"Driver level (1 = unlocked)",1,100,1);career_level.step=1
 	career_level.tooltip_text="Minimum driver level to enter this solo career race."
-	var route_note:=_form_label(basics,"Routes and checkpoint positions are edited on the map. Circuits need at least three gates.")
+	var route_note:=_form_label(basics,"Routes and checkpoint positions are edited on the map. Select a gate and use Edit objective shape to choose a rectangle or custom polygon. Circuits need at least three gates.")
 	route_note.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
 	var awards:=_form_column(columns,200)
 	_form_label(awards,"REWARDS ON WIN")

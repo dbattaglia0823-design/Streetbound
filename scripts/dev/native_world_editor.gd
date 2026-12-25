@@ -2030,6 +2030,8 @@ func _source_click(world_px: Vector2) -> void:
 	if not race_handle.is_empty():
 		selected={};gizmos.set_selection({})
 		source_id=str(race_handle.id);source_anchor=int(race_handle.index);pending_drag=race_handle;pending_drag.grab=world_px;pending_drag.to=race_handle.from
+		race_editor.objective_index.max_value=authoring.race_at_id(source_id).points.size()
+		race_editor.objective_index.set_value_no_signal(source_anchor+1)
 		if is_instance_valid(inspector_tabs):inspector_tabs.current_tab=0
 		_refresh_authoring();return
 	var hit: Dictionary={}
@@ -3792,6 +3794,9 @@ func _event_focus(id: String,gate: int=-1) -> bool:
 	if not source_ready or _editing_locked() or not _workspace_selectable(id):return false
 	_choose_tool("move_prop")
 	source_id=id;source_anchor=gate
+	if gate>=0 and not authoring.race_at_id(id).is_empty():
+		race_editor.objective_index.max_value=authoring.race_at_id(id).points.size()
+		race_editor.objective_index.set_value_no_signal(gate+1)
 	var record:=_selected_record()
 	if record.is_empty():return false
 	# At world-overview zoom, bring the selected objective into useful edit range.

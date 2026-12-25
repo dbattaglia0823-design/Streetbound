@@ -26,7 +26,11 @@ var _material_key: Array = []
 var _last_weather_frame: int = -1
 
 
+# Optional visual gate; never used for navigation progress or scoring.
+var active_gate_shape:Dictionary={}
+
 func setup(raw: PackedVector2Array, loop := false) -> void:
+	active_gate_shape={}
 	_visual_cache.clear()
 	_visual_surface_id=-1
 	_ground_provider=null

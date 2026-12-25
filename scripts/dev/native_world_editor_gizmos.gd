@@ -744,6 +744,8 @@ static func race_gate_label(race: Dictionary,index: int,focused: bool,zoom: floa
 	return str(index)
 
 
+const GateShape=preload("res://scripts/world/race_gate_shape.gd")
+
 func _draw_races() -> void:
 	for race in draft_doc.get("races",[]):
 		var line:=PackedVector2Array()
@@ -757,8 +759,9 @@ func _draw_races() -> void:
 			if not focused and not _visible_point(line[i]):continue
 			if focused and not runtime_playtest and (selected_anchor_index<0 or selected_anchor_index==i):
 				var caption:=("START" if i==0 else "GATE") if zoom_level>=RACE_DETAIL_ZOOM and selected_anchor_index==i else ""
-				_interaction_circle(line[i],float(race.get("start_radius",8)) if i==0 else float(race.get("checkpoint_radius",16)),caption)
-				if i==0 and str(race.mode)=="circuit" and float(race.get("start_radius",8))!=float(race.get("checkpoint_radius",16)):
+				if race.points[i].has("shape"):GateShape.draw_gate(self,race.points[i],PPM,Color("#4ee8dc"),2/maxf(.003,zoom_level))
+				else:_interaction_circle(line[i],float(race.get("start_radius",8)) if i==0 else float(race.get("checkpoint_radius",16)),caption)
+				if i==0 and not race.points[i].has("shape") and str(race.mode)=="circuit" and float(race.get("start_radius",8))!=float(race.get("checkpoint_radius",16)):
 					_interaction_circle(line[i],float(race.get("checkpoint_radius",16)),"FINISH" if not caption.is_empty() else "")
 			draw_set_transform(line[i],0,Vector2.ONE/maxf(.003,zoom_level))
 			draw_circle(Vector2.ZERO,7,Color("#163537"));draw_arc(Vector2.ZERO,6,0,TAU,24,Color("#4ee8dc"),2,true)

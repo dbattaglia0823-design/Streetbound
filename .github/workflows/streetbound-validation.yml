@@ -842,6 +842,19 @@ jobs:
           timeout --signal=SIGINT --kill-after=5s 120s ./Godot_v4.6.3-stable_linux.x86_64 --headless --path . --fixed-fps 60 --script res://tests/native_race_label_test.gd 2>&1 | tee /tmp/native-race-labels.log
           grep -q 'NATIVE RACE LABELS: PASS' /tmp/native-race-labels.log
           ! grep -E 'SCRIPT ERROR:|Parse Error:|^FAIL ' /tmp/native-race-labels.log
+      - name: Verify actual editable race gate shapes and F6 round trip (4.6.3)
+        if: ${{ !cancelled() && steps.cold_import.outcome == 'success' }}
+        run: |
+          set -o pipefail
+          qa="$(mktemp -d)"
+          export XDG_DATA_HOME="$qa" STREETBOUND_QA_PROFILE="$qa"
+          timeout --signal=SIGINT --kill-after=5s 120s ./Godot_v4.6.3-stable_linux.x86_64 --headless --path . --fixed-fps 60 --script res://tests/native_race_gate_shape_test.gd 2>&1 | tee /tmp/native-gate-shapes-463.log
+          grep -q 'NATIVE RACE GATE SHAPES: PASS' /tmp/native-gate-shapes-463.log
+          ! grep -E 'SCRIPT ERROR:|ERROR: Failed to load script|Parse Error:|^FAIL ' /tmp/native-gate-shapes-463.log
+          python3 -B tools/build_custom_test_world.py --source tests/fixtures/mixed-grade-online-race.world.json --output "$qa/mixed.stream.json"
+          timeout --signal=SIGINT --kill-after=5s 60s ./Godot_v4.6.3-stable_linux.x86_64 --headless --path . --script res://tests/native_mixed_gate_shape_test.gd -- "$qa/mixed.stream.json" 2>&1 | tee /tmp/native-mixed-gate-shapes-463.log
+          grep -q 'MIXED CUSTOM GATE SHAPES: PASS' /tmp/native-mixed-gate-shapes-463.log
+          ! grep -E 'SCRIPT ERROR:|ERROR: Failed to load script|Parse Error:|^FAIL ' /tmp/native-mixed-gate-shapes-463.log
       - name: Verify native race setup and write bake fixture
         id: race_fixture
         if: ${{ !cancelled() && steps.cold_import.outcome == 'success' }}
@@ -1707,6 +1720,18 @@ jobs:
           timeout --signal=SIGINT --kill-after=5s 120s ./Godot_v4.4.1-stable_linux.x86_64 --headless --path . --fixed-fps 60 --script res://tests/native_map_authoring_test.gd 2>&1 | tee /tmp/native-authoring-441.log
           grep -q 'NATIVE MAP AUTHORING: PASS' /tmp/native-authoring-441.log
           ! grep -E 'SCRIPT ERROR:|ERROR: Failed to load script|Parse Error:|^FAIL ' /tmp/native-authoring-441.log
+      - name: Verify actual editable race gate shapes and F6 round trip (4.4.1)
+        run: |
+          set -o pipefail
+          qa="$(mktemp -d)"
+          export XDG_DATA_HOME="$qa" STREETBOUND_QA_PROFILE="$qa"
+          timeout --signal=SIGINT --kill-after=5s 120s ./Godot_v4.4.1-stable_linux.x86_64 --headless --path . --fixed-fps 60 --script res://tests/native_race_gate_shape_test.gd 2>&1 | tee /tmp/native-gate-shapes-441.log
+          grep -q 'NATIVE RACE GATE SHAPES: PASS' /tmp/native-gate-shapes-441.log
+          ! grep -E 'SCRIPT ERROR:|ERROR: Failed to load script|Parse Error:|^FAIL ' /tmp/native-gate-shapes-441.log
+          python3 -B tools/build_custom_test_world.py --source tests/fixtures/mixed-grade-online-race.world.json --output "$qa/mixed.stream.json"
+          timeout --signal=SIGINT --kill-after=5s 60s ./Godot_v4.4.1-stable_linux.x86_64 --headless --path . --script res://tests/native_mixed_gate_shape_test.gd -- "$qa/mixed.stream.json" 2>&1 | tee /tmp/native-mixed-gate-shapes-441.log
+          grep -q 'MIXED CUSTOM GATE SHAPES: PASS' /tmp/native-mixed-gate-shapes-441.log
+          ! grep -E 'SCRIPT ERROR:|ERROR: Failed to load script|Parse Error:|^FAIL ' /tmp/native-mixed-gate-shapes-441.log
       - name: Verify native F6 world editor uses real junctions, traffic and restores test drive (4.4.1)
         run: |
           set -o pipefail

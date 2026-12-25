@@ -52,6 +52,7 @@ var race_type:="Sprint · Time Trial"
 var start_m:=Vector2.ZERO
 var finish_m:=Vector2.ZERO
 var heading:=Vector2.UP
+const GateShape=preload("res://scripts/world/race_gate_shape.gd")
 var start_radius_m:=8.0
 var navigation: RefCounted
 var world_guidance: Node2D
@@ -65,6 +66,7 @@ var status_timer:=0.0
 var result:=""
 var _previous_m:=Vector2.ZERO
 var _gate_armed:=true
+var _previous_gate_layer_ok:=false
 var _draw_clock:=0.0
 var _grid_start_m:=Vector2.ZERO
 var rivals: Array[VehicleController2D]=[]
@@ -108,6 +110,11 @@ func _lock_reason() -> String:
 	if int(definition.get("entry_fee",0))>0 and (not is_instance_valid(economy) or economy.balance<int(definition.entry_fee)):return "ENTRY FEE "+OwnershipModel.dollars(int(definition.entry_fee))
 	return EventRules.lock_reason(definition,economy,world_id)
 
+func _gate_crossed(index:int,previous:Vector2,at:Vector2,radius:float)->bool:
+	var point:Dictionary=definition.points[index]
+	if point.has("shape"):return GateShape.crosses(point,previous,at,GateShape.forward_for(definition.points,index,definition.mode=="circuit"))
+	return Geometry2D.get_closest_point_to_segment(checkpoints[index],previous,at).distance_to(checkpoints[index])<=radius
+
 func _gate_layer(index: int) -> int:
 	return ObjectiveLayer.point_layer(definition.points[index])
 
@@ -131,7 +138,7 @@ func _stage_grade(car: VehicleController2D, slot: Dictionary) -> void:
 		car.reconcile_road_contact(-1,0.0)
 
 func can_stage() -> bool:
-	return available and state=="idle" and _lock_reason().is_empty() and not StartArea.busy(self) and is_instance_valid(player) and ObjectiveLayer.matches(player,_gate_layer(0)) and player.global_position.distance_to(start_m*PPM)<=float(definition.get("start_radius",8))*PPM and StartArea.can_stage_at_speed(player.linear_velocity.length()) and Vector2.UP.rotated(player.rotation).dot(heading)>=.35
+	return available and state=="idle" and _lock_reason().is_empty() and not StartArea.busy(self) and is_instance_valid(player) and ObjectiveLayer.matches(player,_gate_layer(0)) and GateShape.contains(definition.points[0],player.global_position/PPM,float(definition.get("start_radius",8))) and StartArea.can_stage_at_speed(player.linear_velocity.length()) and Vector2.UP.rotated(player.rotation).dot(heading)>=.35
 func _dynamic_director() -> Node:
 	return get_tree().get_first_node_in_group("dynamic_events") if is_inside_tree() else null
 
@@ -269,7 +276,7 @@ func _spawn_rivals() -> bool:
 		rivals.append(enemy)
 		rival_drivers.append(driver)
 		rival_progress.append({"next":1,"lap":1,"armed":true,
-			"previous":enemy.global_position/Grid.PPM,"finished":-1.0})
+			"previous":enemy.global_position/Grid.PPM,"finished":-1.0,"previous_layer_ok":ObjectiveLayer.matches(enemy,_gate_layer(1))})
 	return true
 
 func _clear_rivals() -> void:
@@ -296,10 +303,11 @@ func _update_rivals() -> void:
 		var radius:=float(definition.get("checkpoint_radius",16.0))
 		var plausible:=step<=maxf(5.0,car.linear_velocity.length()*.11+4.0)
 		var index:=int(progress.next)
-		var gate: Vector2=checkpoints[index]
-		if not ObjectiveLayer.matches(car,_gate_layer(index)):progress.armed=false
-		elif at.distance_to(gate)>radius:progress.armed=true
-		if bool(progress.armed) and plausible and Geometry2D.get_closest_point_to_segment(gate,previous,at).distance_to(gate)<=radius:
+		var same_layer:=ObjectiveLayer.matches(car,_gate_layer(index))
+		var custom_layer_ok:bool=not definition.points[index].has("shape") or (same_layer and bool(progress.get("previous_layer_ok",false)))
+		if not same_layer:progress.armed=false
+		elif not GateShape.contains(definition.points[index],at,radius):progress.armed=true
+		if bool(progress.armed) and plausible and custom_layer_ok and _gate_crossed(index,previous,at,radius):
 			if index==0 or (definition.mode=="sprint" and index==checkpoints.size()-1):
 				if definition.mode=="circuit" and int(progress.lap)<int(definition.get("laps",1)):
 					progress.lap=int(progress.lap)+1;progress.next=1
@@ -311,6 +319,7 @@ func _update_rivals() -> void:
 			if _course_has_jump_bridge and i<rival_drivers.size() and is_instance_valid(rival_drivers[i]) and float(progress.finished)<0.0:
 				rival_drivers[i].call("set_checkpoint_hint",checkpoints[int(progress.next)],radius)
 		progress.previous=at
+		progress.previous_layer_ok=ObjectiveLayer.matches(car,_gate_layer(int(progress.next)))
 
 func _on_vehicle_reset() -> void:
 	if state in ["countdown","running"]:quit_race()
@@ -417,6 +426,31 @@ var _verified_mixed_route:Dictionary={}
 var _mixed_checked:=false
 var _using_mixed_grade_route:=false
 
+## A lane planner can end several metres beside a narrow authored gate.
+## Replace only a short local approach/departure with a gradual line through
+## its center, rather than adding an abrupt lane-to-center U-turn.
+static func _gate_aim(part:PackedVector2Array,a:Vector2,b:Vector2,aim_a:bool,aim_b:bool)->PackedVector2Array:
+	if part.size()<2 or not (aim_a or aim_b):return part
+	var length:=0.0
+	for j in range(1,part.size()):length+=part[j-1].distance_to(part[j])
+	var first:=0;var last:=part.size()-1
+	if aim_a:
+		var trim:=minf(length*.30,maxf(5.0,a.distance_to(part[0])*3.0))
+		var traveled:=0.0
+		while first<part.size()-2 and traveled<trim:
+			traveled+=part[first].distance_to(part[first+1]);first+=1
+	if aim_b:
+		var trim:=minf(length*.30,maxf(5.0,b.distance_to(part[-1])*3.0))
+		var traveled:=0.0
+		while last>first+1 and traveled<trim:
+			traveled+=part[last].distance_to(part[last-1]);last-=1
+	var result:=PackedVector2Array()
+	if aim_a:result.append(a)
+	for j in range(first,last+1):
+		if result.is_empty() or result[-1].distance_to(part[j])>.1:result.append(part[j])
+	if aim_b and result[-1].distance_to(b)>.1:result.append(b)
+	return result
+
 func _course_route(for_active_guidance:bool=false) -> PackedVector2Array:
 	if for_active_guidance:
 		_course_is_ground_only=false
@@ -465,6 +499,8 @@ func _course_route(for_active_guidance:bool=false) -> PackedVector2Array:
 			if bool(edge.get("grade_road",false)) or bool(edge.get("stunt_jump",false)) or absf(float(edge.get("start_height_m",0)))>.01 or absf(float(edge.get("end_height_m",0)))>.01:
 				verified_ground=false
 		var part: PackedVector2Array=planned.get("points_m",PackedVector2Array([a,b]))
+		var endpoint:Dictionary=definition.points[(i+1)%checkpoints.size()]
+		part=_gate_aim(part,a,b,definition.points[i].has("shape"),endpoint.has("shape"))
 		for p in part:
 			if route.is_empty() or route[-1].distance_to(p)>.1:route.append(p)
 	if for_active_guidance:_course_is_ground_only=verified_ground and route.size()>=2
@@ -537,7 +573,7 @@ func _physics_process(dt: float) -> void:
 				if _effective_heat()>0 and (not is_instance_valid(police) or not bool(police.call("start_pursuit",_effective_heat()))):
 					_finish("DISPATCH UNAVAILABLE / RUN FAILED");return
 				if not dynamic_claim_id.is_empty():_dynamic_pursuit_started=true
-				state="running";_previous_m=at
+				state="running";_previous_m=at;_previous_gate_layer_ok=ObjectiveLayer.matches(player,_gate_layer(next_checkpoint))
 				for driver in rival_drivers:
 					if is_instance_valid(driver):driver.call("launch")
 	elif state=="running":
@@ -545,21 +581,22 @@ func _physics_process(dt: float) -> void:
 		_update_rivals()
 		if definition.get("competition","")=="drift":drift.tick(player,navigation,definition,lap,dt)
 		if definition.get("competition","")=="elimination" and not _eliminate():return
-		var gate: Vector2=checkpoints[next_checkpoint]
 		var radius:=float(definition.get("checkpoint_radius",16))
 		var step:=at.distance_to(_previous_m)
 		if not ObjectiveLayer.matches(player,_gate_layer(next_checkpoint)):
 			_gate_armed=false
 		else:
 			if step>maxf(5,player.linear_velocity.length()*dt*2+3):_gate_armed=false
-			if at.distance_to(gate)>radius:_gate_armed=true
-		if _gate_armed and step<=maxf(5,player.linear_velocity.length()*dt*2+3) and Geometry2D.get_closest_point_to_segment(gate,_previous_m,at).distance_to(gate)<=radius:
+			if not GateShape.contains(definition.points[next_checkpoint],at,radius):_gate_armed=true
+		var custom_layer_ok:bool=not definition.points[next_checkpoint].has("shape") or (_previous_gate_layer_ok and ObjectiveLayer.matches(player,_gate_layer(next_checkpoint)))
+		if _gate_armed and custom_layer_ok and step<=maxf(5,player.linear_velocity.length()*dt*2+3) and _gate_crossed(next_checkpoint,_previous_m,at,radius):
 			if next_checkpoint==0 or (definition.mode=="sprint" and next_checkpoint==checkpoints.size()-1):
 				if definition.mode=="circuit" and lap<int(definition.get("laps",1)):lap+=1;next_checkpoint=1
 				else:_complete_course()
 			else:next_checkpoint=(next_checkpoint+1)%checkpoints.size()
 			_gate_armed=true;queue_redraw()
 		_previous_m=at
+		_previous_gate_layer_ok=ObjectiveLayer.matches(player,_gate_layer(next_checkpoint))
 		var limit:=float(definition.get("time_limit",0))
 		if state=="running" and not awaiting_escape and limit>0 and elapsed>limit:_finish("TIME LIMIT REACHED")
 	elif state=="results":
@@ -576,15 +613,19 @@ func _physics_process(dt: float) -> void:
 	_draw_clock+=dt
 	if _draw_clock>=.1:_draw_clock=0;_refresh();queue_redraw()
 func _refresh() -> void:
+	if navigation!=null:
+		var index:int=next_checkpoint if state=="running" else 0
+		var point:Dictionary=definition.points[index]
+		navigation.active_gate_shape=point if state in ["countdown","running"] and not awaiting_escape and point.has("shape") else {}
 	if not is_instance_valid(status_strip):return
-	var nearby: bool=ObjectiveLayer.matches(player,_gate_layer(0)) and player.global_position.distance_to(start_m*PPM)<30*PPM and StartArea.can_stage_at_speed(player.linear_velocity.length())
+	var nearby: bool=ObjectiveLayer.matches(player,_gate_layer(0)) and player.global_position.distance_to(start_m*PPM)<(65 if definition.points[0].has("shape") else 30)*PPM and StartArea.can_stage_at_speed(player.linear_velocity.length())
 	var message:=result
 	var restriction: String=_lock_reason() if nearby and state=="idle" else ""
 	if awaiting_escape:
 		status_strip.set_status("running",false,"%s%s / FINISH COMPLETE\nLOSE POLICE / %ds / REWARDS PENDING"%["LIVE EVENT / " if not dynamic_claim_id.is_empty() else "",race_title,ceili(escape_remaining)])
 		return
 	match state:
-		"idle":message="%s / %s\n%s"%[race_title,race_type,"LOCKED: "+restriction if not restriction.is_empty() else "[ F ] START" if nearby and can_stage() else "SLOW TO 15 MPH / FACE ROUTE" if not StartArea.can_stage_at_speed(player.linear_velocity.length()) else "ENTER START CIRCLE / FACE ROUTE"]
+		"idle":message="%s / %s\n%s"%[race_title,race_type,"LOCKED: "+restriction if not restriction.is_empty() else "[ F ] START" if nearby and can_stage() else "SLOW TO 15 MPH / FACE ROUTE" if not StartArea.can_stage_at_speed(player.linear_velocity.length()) else "ENTER START AREA / FACE ROUTE"]
 		"countdown":message="%s\nSTART IN %d"%[race_title,maxi(1,ceili(countdown))]
 		"running":message="%s / %.2fs\nLAP %d/%d · NEXT %s · %d AI · Pause to quit"%[race_title,elapsed,lap,int(definition.get("laps",1)),"FINISH" if next_checkpoint==0 or (definition.mode=="sprint" and next_checkpoint==checkpoints.size()-1) else "CHECKPOINT %d"%next_checkpoint,rivals.size()]
 	if state=="running" and definition.get("competition","")=="drift":
@@ -597,14 +638,17 @@ func _refresh() -> void:
 func _draw() -> void:
 	if not available:return
 	if not _using_mixed_grade_route or player.road_layer==_gate_layer(0):
-		draw_set_transform(start_m*PPM)
-		StartArea.draw_zone(self,float(definition.get("start_radius",8)))
-		draw_set_transform(Vector2.ZERO)
+		if definition.points[0].has("shape"):GateShape.draw_gate(self,definition.points[0],PPM,Color("#ffcf76"),4)
+		else:
+			draw_set_transform(start_m*PPM)
+			StartArea.draw_zone(self,float(definition.get("start_radius",8)))
+			draw_set_transform(Vector2.ZERO)
 	if state!="running" or awaiting_escape:return
 	if not ObjectiveLayer.matches(player,_gate_layer(next_checkpoint)):return
 	var gate: Vector2=checkpoints[next_checkpoint]*PPM
 	var radius:=float(definition.get("checkpoint_radius",16))*PPM
-	draw_arc(gate,radius,0,TAU,64,Color("#ffcf76"),5,true)
+	if definition.points[next_checkpoint].has("shape"):GateShape.draw_gate(self,definition.points[next_checkpoint],PPM,Color("#ffcf76"),5)
+	else:draw_arc(gate,radius,0,TAU,64,Color("#ffcf76"),5,true)
 	draw_circle(gate,10,Color("#ffcf76"))
 func _unhandled_input(event: InputEvent) -> void:
 	if event.is_action_pressed("interact") and not event.is_echo() and can_stage():
