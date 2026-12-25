@@ -44,6 +44,9 @@ func configure_driver(difficulty:String,slot:int)->void:
 			steering_gain=2.93
 
 var last_station_px := 0.0
+var _ordered_gate_m:=Vector2.INF
+var _ordered_gate_station_px:=0.0
+var _ordered_gate_radius_m:=0.0
 var _projection_initialized := false
 var _projection_reset := false
 var navigation: RefCounted
@@ -86,6 +89,7 @@ func setup(target: VehicleController2D, waypoints: PackedVector2Array) -> void:
 		stations.append(stations[i - 1] + route[i - 1].distance_to(route[i]))
 	last_station_px = 0.0
 	_projection_initialized = false
+	_ordered_gate_m=Vector2.INF
 	_projection_reset = false
 	active = false
 	if is_instance_valid(car):
@@ -105,6 +109,14 @@ func setup_navigation(target: VehicleController2D, guide: RefCounted) -> void:
 	navigation = guide.call("driver_copy") if guide!=null and guide.has_method("driver_copy") else guide
 	loop_route = bool(guide.get("closed")) if guide!=null else false
 
+
+## Authored rivals must enter ordered checkpoint radii, not simply follow
+## the visually smooth racing line. A long corner lookahead can otherwise
+## cut across a tight gate and leave the rival racing the wrong lap.
+func set_checkpoint_hint(gate:Vector2,radius:float)->void:
+	_ordered_gate_m=gate
+	_ordered_gate_radius_m=radius
+	_ordered_gate_station_px=float(navigation.station_at(gate))*PPM if navigation!=null else 0.0
 
 ## A street racer uses the existing traffic actors as moving obstacles,
 ## not traffic's stop-and-wait driving rules. The planner changes only the
@@ -404,6 +416,20 @@ func _physics_process(dt: float) -> void:
 	if pursuit_mode:
 		_drive_pursuit(dt,station_px,speed)
 		return
+	var checkpoint_speed_cap:=INF
+	if _ordered_gate_m.is_finite() and navigation!=null and not car.is_airborne() and traffic_mode in ["clear","grid_launch"]:
+		var delta:=_ordered_gate_station_px-station_px
+		if loop_route:delta=wrapf(delta,-stations[-1]*.5,stations[-1]*.5)
+		var gate_px:=_ordered_gate_m*PPM
+		# Only near this specific ordered gate on its actual route segment.
+		# Preserve existing obstacle avoidance and normal long straight legs.
+		if delta>=-PPM*20.0 and delta<=PPM*(lookahead_m+5.0) and position_px.distance_to(gate_px)<=PPM*60.0:
+			var miss:=Geometry2D.get_closest_point_to_segment(gate_px,position_px,target).distance_to(gate_px)/PPM
+			if miss>_ordered_gate_radius_m*.65:
+				var aim:=_point_at(_ordered_gate_station_px)
+				if aim.distance_to(gate_px)>_ordered_gate_radius_m*PPM*.7:aim=gate_px
+				target=aim
+				checkpoint_speed_cap=sqrt(maxf(1.0,car.config.tire_grip*car.surface_grip*9.81)*maxf(5.0,_ordered_gate_radius_m))
 	var bearing := target - position_px
 	if bearing.length_squared() < 1.0:
 		car.command = Vector4.ZERO
@@ -426,7 +452,7 @@ func _physics_process(dt: float) -> void:
 	# Reduce demand during a slide before feeding power back in. The
 	# traffic ceiling always wins, even for the latest braking profile.
 	var recovery:=smoothstep(.13,.45,absf(car.slip_angle))
-	desired_speed = minf(desired_speed*pace*(1.0-.16*recovery), traffic_speed_cap)
+	desired_speed = minf(desired_speed*pace*(1.0-.16*recovery), minf(traffic_speed_cap,checkpoint_speed_cap))
 	var throttle_request := (minf(1.0,throttle_limit+.06) if cut_pressure else throttle_limit) * clampf((desired_speed - speed) / 4.0, 0.0, 1.0)
 	var brake_request := clampf((speed - desired_speed) / 7.0, 0.0, 1.0)
 	# Prevent a queued racer from triggering the player's intentional

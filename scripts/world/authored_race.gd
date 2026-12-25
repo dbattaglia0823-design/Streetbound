@@ -1,5 +1,6 @@
 extends Node2D
 const ObjectiveLayer=preload("res://scripts/world/objective_road_layer.gd")
+const RoadJump=preload("res://scripts/world/road_jump.gd")
 const MixedRoute=preload("res://scripts/world/mixed_grade_race.gd")
 ## Ordered checkpoint time trials authored in the map editor. Detours never
 ## cancel a run; only reaching every gate in order can complete it.
@@ -259,6 +260,7 @@ func _spawn_rivals() -> bool:
 		driver.set_script(RivalDriver)
 		add_child(driver)
 		driver.call("setup_navigation",enemy,navigation)
+		if _course_has_jump_bridge:driver.call("set_checkpoint_hint",checkpoints[1],float(definition.get("checkpoint_radius",16.0)))
 		driver.call("enable_race_traffic",world,world.get_node_or_null("AmbientTraffic"),true)
 		# Difficulty alters legal AI input and reaction, never physics,
 		# grip, engine power or vehicle speed beyond the same car stats.
@@ -306,6 +308,8 @@ func _update_rivals() -> void:
 					if i<rival_drivers.size() and is_instance_valid(rival_drivers[i]):rival_drivers[i].call("stop")
 			else:progress.next=(index+1)%checkpoints.size()
 			progress.armed=false
+			if _course_has_jump_bridge and i<rival_drivers.size() and is_instance_valid(rival_drivers[i]) and float(progress.finished)<0.0:
+				rival_drivers[i].call("set_checkpoint_hint",checkpoints[int(progress.next)],radius)
 		progress.previous=at
 
 func _on_vehicle_reset() -> void:
@@ -408,6 +412,7 @@ var _preview_route_resolved:=false
 # Private material-preview flag only for the just-resolved route. No
 # geometry, event gates, timing, reward or enrollment behavior is changed.
 var _course_is_ground_only:=false
+var _course_has_jump_bridge:=false
 var _verified_mixed_route:Dictionary={}
 var _mixed_checked:=false
 var _using_mixed_grade_route:=false
@@ -415,6 +420,7 @@ var _using_mixed_grade_route:=false
 func _course_route(for_active_guidance:bool=false) -> PackedVector2Array:
 	if for_active_guidance:
 		_course_is_ground_only=false
+		_course_has_jump_bridge=false
 		_using_mixed_grade_route=false
 	if MixedRoute.is_mixed(definition) and network!=null:
 		if not _mixed_checked:
@@ -429,11 +435,28 @@ func _course_route(for_active_guidance:bool=false) -> PackedVector2Array:
 		return checkpoints.duplicate()
 	var planner=Planner.new();planner.setup(network,world.data)
 	var route:=PackedVector2Array()
-	var verified_ground: bool=definition.points.all(func(p:Dictionary):return ObjectiveLayer.point_layer(p)==0)
+	var ground_course:bool=definition.points.all(func(p:Dictionary):return ObjectiveLayer.point_layer(p)==0)
+	var verified_ground:=ground_course
 	var count:=checkpoints.size() if definition.mode=="circuit" else checkpoints.size()-1
+	var plans:Array[Dictionary]=[]
 	for i in count:
 		var a:=checkpoints[i];var b:=checkpoints[(i+1)%checkpoints.size()]
-		var planned: Dictionary=planner.plan(a,b,(b-a).normalized(),"","",_gate_layer(i),_gate_layer((i+1)%checkpoints.size()))
+		plans.append(planner.plan(a,b,(b-a).normalized(),"","",_gate_layer(i),_gate_layer((i+1)%checkpoints.size())))
+	for i in count:
+		var a:=checkpoints[i];var b:=checkpoints[(i+1)%checkpoints.size()]
+		var planned:Dictionary=plans[i]
+		# Keep the adjacent true lane geometry instead of snapping to
+		# the centre of a wide gate and creating an artificial tight turn.
+		if ground_course and (planned.is_empty() or float(planned.get("length_m",INF))>a.distance_to(b)*1.8+20.0):
+			var previous:Dictionary=plans[posmod(i-1,count)] if i>0 or definition.mode=="circuit" else {}
+			var following:Dictionary=plans[(i+1)%count] if i+1<count or definition.mode=="circuit" else {}
+			var p0:Vector2=previous.points_m[-1] if not previous.is_empty() else a
+			var p1:Vector2=following.points_m[0] if not following.is_empty() else b
+			var radius:=float(definition.get("checkpoint_radius",16.0))
+			if p0.distance_to(a)<=radius and p1.distance_to(b)<=radius and RoadJump.race_jump_bridge(world,p0,p1):
+				planned={"points_m":PackedVector2Array([p0,p1])}
+				verified_ground=false
+				if for_active_guidance:_course_has_jump_bridge=true
 		if planned.is_empty() and (_gate_layer(i)!=0 or _gate_layer((i+1)%checkpoints.size())!=0):
 			return PackedVector2Array()
 		if planned.is_empty():verified_ground=false

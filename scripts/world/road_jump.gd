@@ -159,3 +159,32 @@ static func draw_footprint(canvas: Node2D, spec: Dictionary, lip: Vector2, direc
 		var a := landing_a+landing_edge*float(side)
 		var b := landing_b+landing_edge*float(side)
 		canvas.draw_dashed_line(a,b,Color(.51,.87,.65,.9),3.0,15.0)
+
+## Ordered ground-race gates sometimes deliberately straddle a scenery ramp
+## and a road-network gap (including both ends of the same dirt circuit).
+## An arbitrary unreachable waypoint is not a jump. Require a real baked
+## object-ramp lip, uphill direction, bounded approach and physical width.
+static func race_jump_bridge(world:Node, start:Vector2, finish:Vector2) -> bool:
+	if not is_instance_valid(world) or not start.is_finite() or not finish.is_finite():return false
+	var span:=finish-start
+	if span.length()<4.0 or span.length()>250.0:return false
+	var bounds:=Rect2(Vector2.ZERO,Vector2(world.data.size[0],world.data.size[1])).grow(-2.6)
+	if not bounds.has_point(start) or not bounds.has_point(finish):return false
+	var direction:=span.normalized()
+	for ramp in world.data.get("jumps",[]):
+		if not bool(ramp.get("object_ramp",false)):continue
+		var uphill:=Vector2(ramp.direction[0],ramp.direction[1]).normalized()
+		if direction.dot(uphill)<.97:continue
+		var lip:=Vector2(ramp.p[0],ramp.p[1])
+		var along:float=(lip-start).dot(uphill)
+		if along<2.0 or along>float(ramp.length_m)+45.0 or (finish-lip).dot(uphill)<3.0:continue
+		var crossing:=start+span*clampf(along/span.dot(uphill),0.0,1.0)
+		if absf((crossing-lip).cross(uphill))>float(ramp.width_m)*.5-1.5:continue
+		# Never suggest a blind water crossing. The actual physics still
+		# decides whether the vehicle launches, collides and lands.
+		var safe:=true
+		var steps:=maxi(1,ceili(span.length()/4.0))
+		for i in range(steps+1):
+			if str(world.surface_at(start.lerp(finish,float(i)/steps)*PPM).get("name","")) in ["","WATER"]:safe=false;break
+		if safe:return true
+	return false
