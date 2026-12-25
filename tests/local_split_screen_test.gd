@@ -78,6 +78,12 @@ func _run() -> void:
 		not game.get_node("DrivingHUD").visible and game.pause_menu.visible)
 	check("independent_bottom_left_clusters_use_real_local_cars",manager.player_dashboards.size()==2 and manager.player_dashboards[0].vehicle==p1 and manager.player_dashboards[1].vehicle==p2 and manager.player_dashboards[0].get_viewport()==manager.split_views[0] and manager.player_dashboards[1].get_viewport()==manager.split_views[1])
 	check("no_fabricated_split_resources",manager.player_dashboards.all(func(dash):return not dash.resources_available and not dash.engine_label.visible and not dash.fuel_label.visible))
+	if p1.config.boost_max_psi>.05 and p2.config.boost_max_psi>.05:
+		p1.boost_psi=p1.config.boost_max_psi*.25
+		p2.boost_psi=p2.config.boost_max_psi*.75
+		manager.player_dashboards[0]._process(0.0)
+		manager.player_dashboards[1]._process(0.0)
+		check("split_pressure_meters_read_independent_local_cars",is_equal_approx(float(manager.player_dashboards[0].boost_meter.value),.25) and is_equal_approx(float(manager.player_dashboards[1].boost_meter.value),.75))
 	for sample in [Vector2i(1440,900),Vector2i(960,540)]:
 		root.size=sample
 		for i in 5:await process_frame

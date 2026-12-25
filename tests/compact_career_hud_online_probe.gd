@@ -54,6 +54,22 @@ func run()->void:
 	var dash:Control=hud.dashboard
 	check("online_cluster_is_local_and_not_remote",dash.vehicle==game.vehicle and dash.get_viewport()==root and game.online_world.peer_cars.values().all(func(remote):return dash.vehicle!=remote))
 	check("online_unsupported_resources_not_invented",not dash.resources_available and not dash.engine_label.visible and not dash.fuel_label.visible and game.vehicle_damage_service==null)
+	# Each participant displays its own locally simulated pressure and tank
+	# only. No remote reserve is inferred from the shared exhaust state.
+	var physical_boost:float=game.vehicle.boost_psi
+	var physical_reserve:float=game.vehicle.nitrous_fuel_seconds
+	var capacity:float=game.vehicle.config.nitrous_capacity_seconds
+	var pressure_limit:float=game.vehicle.config.boost_max_psi
+	if pressure_limit>0.05:
+		game.vehicle.boost_psi=pressure_limit*(.25 if host else .75)
+		game.vehicle.config.nitrous_capacity_seconds=4.0
+		game.vehicle.nitrous_fuel_seconds=1.0 if host else 3.0
+		hud._process(0.0)
+		check("distinct_peer_aux_meters_read_own_controller",dash.boost_meter.visible and dash.nitrous_meter.visible and is_equal_approx(float(dash.boost_meter.value),.25 if host else .75) and is_equal_approx(float(dash.nitrous_meter.value),.25 if host else .75))
+		game.vehicle.boost_psi=physical_boost
+		game.vehicle.nitrous_fuel_seconds=physical_reserve
+		game.vehicle.config.nitrous_capacity_seconds=capacity
+	else:check("online_NA_has_no_false_pressure",not dash.boost_meter.visible)
 	var physical_speed:Vector2=game.vehicle.linear_velocity
 	game.vehicle.linear_velocity=Vector2.UP*(20.0 if host else 30.0)
 	game.vehicle.transmission.gear=2 if host else 3

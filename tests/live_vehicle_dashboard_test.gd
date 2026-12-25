@@ -127,7 +127,7 @@ func run() -> void:
 		if item==dash.speed_label:continue # slanted speed glyph box ends at y76, bar y80
 		clear_tracks=clear_tracks and not _text_ink_rect(item).intersects(tracks[0])
 	check("segmented_rpm_strip_below_speed_avoids_other_text",clear_tracks,tracks)
-	check("primary_dashboard_omits_nonessential_telemetry",not dash.diagnostics_panel.visible and not dash.model_label.visible and not dash.throttle_value.visible and not dash.brake_value.visible and not dash.tire_value.visible and not dash.boost_flash.visible)
+	check("primary_dashboard_omits_nonessential_telemetry",not dash.diagnostics_panel.visible and not dash.model_label.visible and not dash.throttle_value.visible and not dash.brake_value.visible and not dash.tire_value.visible and dash.boost_meter.visible==dash.boost_visible and not dash.nitrous_meter.visible)
 	var evt:=InputEventKey.new();evt.physical_keycode=KEY_F8;evt.pressed=true
 	dash._unhandled_key_input(evt)
 	check("F8_restores_optional_telemetry",dash.diagnostics_requested and dash.diagnostics_panel.visible)
@@ -166,16 +166,25 @@ func run() -> void:
 	check("dash_reads_actual_rpm_and_shift_lights",
 		dash.rpm_label.text == "6700 RPM" and \
 		absf(dash.rpm_bar.value - 6700.0 / car.config.redline_rpm * 100.0) < 0.1)
+	var main_geometry:=[dash.position,dash.size,dash.scale,dash.speed_label.position,dash.speed_unit_label.position,dash.gear_label.position,dash.rpm_label.position,dash.fuel_label.position,dash.engine_label.position]
 	var stock_capacity: float=car.config.nitrous_capacity_seconds
 	var stock_fuel: float=car.nitrous_fuel_seconds
 	car.config.nitrous_capacity_seconds=10.0
 	car.nitrous_fuel_seconds=4.0
 	car.nitrous_requested=true
 	hud._process(0.0)
-	check("digital_nitrous_meter_reads_actual_remaining_tank",dash.boost_flash.visible and dash.boost_flash.text.contains("N2O 40%") and is_equal_approx(float(dash.nitrous_fraction),.4))
+	check("digital_nitrous_meter_reads_actual_remaining_tank",dash.nitrous_meter.visible and dash.nitrous_meter_label.text=="N2O 40%" and is_equal_approx(float(dash.nitrous_meter.value),.4) and is_equal_approx(float(dash.nitrous_fraction),.4))
+	check("dual_aux_bars_fit_original_row_without_overlap",DashboardScript.AUX_ROW.encloses(dash.boost_meter.get_rect()) and DashboardScript.AUX_ROW.encloses(dash.nitrous_meter.get_rect()) and not dash.boost_meter.get_rect().intersects(dash.nitrous_meter.get_rect()))
+	check("auxiliary_gauges_do_not_move_primary_cluster",main_geometry==[dash.position,dash.size,dash.scale,dash.speed_label.position,dash.speed_unit_label.position,dash.gear_label.position,dash.rpm_label.position,dash.fuel_label.position,dash.engine_label.position])
+	var primary_redraws:int=dash.meter_redraw_requests
+	car.nitrous_fuel_seconds=10.0;hud._process(0.0)
+	check("full_nitrous_reserve_matches_actual_tank",dash.nitrous_meter.value==1.0 and dash.nitrous_meter_label.text=="N2O 100%")
+	check("reserve_changes_do_not_redraw_primary_geometry",dash.meter_redraw_requests==primary_redraws)
+	car.nitrous_requested=false;car.nitrous_fuel_seconds=0.0;hud._process(0.0)
+	check("depleted_nitrous_still_visible_at_zero",dash.nitrous_meter.visible and dash.nitrous_meter.value==0.0 and dash.nitrous_meter_label.text=="N2O 0%")
 	car.config.nitrous_capacity_seconds=0.0
 	hud._process(0.0)
-	check("digital_nitrous_meter_hidden_without_installed_tank",not dash.boost_flash.text.contains("N2O"))
+	check("digital_nitrous_meter_hidden_without_installed_tank",not dash.nitrous_meter.visible and not dash.nitrous_meter_label.visible)
 	car.config.nitrous_capacity_seconds=stock_capacity
 	car.nitrous_fuel_seconds=stock_fuel
 	car.nitrous_requested=false
@@ -215,6 +224,13 @@ func run() -> void:
 	hud._process(0.0)
 	check("boost_hides_for_naturally_aspirated_engine",
 		not bool(dash.boost_visible) and dash.boost_label.text == "LOAD")
+	var same_config:=car.config
+	car.config.boost_max_psi=10.0;car.config.boost_type="supercharger";car.boost_psi=0.0;hud._process(0.0)
+	check("in_place_induction_upgrade_immediately_shows_empty_gauge",car.config==same_config and dash.boost_meter.visible and dash.boost_meter.value==0.0)
+	car.boost_psi=10.0;hud._process(0.0)
+	check("full_charge_fills_pressure_meter",dash.boost_meter.value==1.0)
+	car.config.boost_max_psi=0.0;car.config.boost_type="none";car.boost_psi=0.0;hud._process(0.0)
+	check("in_place_induction_removal_hides_pressure_meter",car.config==same_config and not dash.boost_meter.visible)
 	# Test the actual pressure model using an isolated, unobstructed car.
 	var stand: VehicleController2D = load("res://scenes/vehicle.tscn").instantiate()
 	root.add_child(stand)
@@ -230,11 +246,38 @@ func run() -> void:
 	check("boost_grows_under_load",
 		stand.boost_psi > 1.0 and stand.boost_psi <= stand.config.boost_max_psi + 0.01,
 		stand.boost_psi)
+	var stand_dash:Control=DashboardScript.new()
+	stand_dash.vehicle=stand
+	root.add_child(stand_dash)
+	stand_dash.set_process(false)
+	stand_dash._process(0.0)
+	check("physical_turbo_meter_builds_with_actual_pressure",stand_dash.boost_meter.visible and is_equal_approx(float(stand_dash.boost_meter.value),stand.boost_psi/stand.config.boost_max_psi))
 	var loaded_boost := stand.boost_psi
 	for i in range(25):
 		stand.step_vehicle(0.025,Vector4.ZERO)
 	check("boost_bleeds_off_after_throttle_lift",
 		stand.boost_psi < loaded_boost * 0.25,stand.boost_psi)
+	stand_dash._process(0.0)
+	check("physical_turbo_meter_falls_on_lift",stand_dash.boost_meter.value<loaded_boost/stand.config.boost_max_psi*.25)
+	stand.config.nitrous_capacity_seconds=4.0;stand.config.nitrous_recharge_seconds=8.0;stand.nitrous_fuel_seconds=0.0
+	for i in 40:stand.step_vehicle(.025,Vector4.ZERO)
+	stand_dash._process(0.0)
+	var reserve_before:float=stand.nitrous_fuel_seconds
+	check("actual_nitrous_recharge_fills_reserve_meter",reserve_before>0.0 and stand_dash.nitrous_meter.visible and is_equal_approx(float(stand_dash.nitrous_meter.value),reserve_before/4.0))
+	stand.nitrous_requested=true;stand.transmission.shift_timer=0.0;stand.linear_velocity=Vector2.UP*20.0
+	stand.step_vehicle(.025,Vector4(1.0,0.0,0.0,0.0))
+	stand_dash._process(0.0)
+	check("actual_nitrous_use_drains_reserve_meter",stand.nitrous_active and stand.nitrous_fuel_seconds<reserve_before and is_equal_approx(float(stand_dash.nitrous_meter.value),stand.nitrous_fuel_seconds/4.0))
+	check("active_nitrous_uses_distinct_fill",stand_dash.nitrous_meter.get_theme_stylebox("fill").bg_color==DashboardScript.LIGHT)
+	stand.nitrous_requested=false
+	stand.step_vehicle(.025,Vector4.ZERO);stand_dash._process(0.0)
+	check("released_nitrous_restores_recharging_fill",not stand.nitrous_active and stand_dash.nitrous_meter.get_theme_stylebox("fill").bg_color==DashboardScript.CYAN)
+	check("stock_supercharger_equips",Catalog.select(stand,Catalog.find_by_id("chevrolet-camaro-zl1")) and stand.config.boost_type=="supercharger")
+	stand.linear_velocity=Vector2.UP*20.0
+	for i in 35:stand.step_vehicle(.025,Vector4(1.0,0.0,0.0,0.0))
+	stand_dash._process(0.0)
+	check("actual_supercharger_pressure_fills_same_gauge",stand.boost_psi>0.0 and stand_dash.boost_meter.visible and is_equal_approx(float(stand_dash.boost_meter.value),stand.boost_psi/stand.config.boost_max_psi))
+	stand_dash.queue_free()
 	# Validate a real equipped turbo car displays its actual live reading.
 	check("catalog_selects_turbo_car_into_live_hud",
 		Catalog.select(car,boosted))
@@ -244,7 +287,7 @@ func run() -> void:
 	hud._process(0.0)
 	check("turbo_instruments_enabled_after_car_swap",
 		dash.boost_visible and dash.boost_label.text == "BOOST" and \
-		dash.boost_value.text == "9.2 PSI" and dash.boost_flash.visible and dash.boost_flash.text.contains("9.2 PSI"))
+		dash.boost_value.text == "9.2 PSI" and dash.boost_meter.visible and is_equal_approx(float(dash.boost_meter.value),9.2/car.config.boost_max_psi))
 	check("boost_follows_physical_charge_pressure",
 		absf(dash.boost_fraction - 9.2 / car.config.boost_max_psi) < 0.001)
 	check("switching_back_clears_optional_turbo_gauge",
@@ -252,7 +295,7 @@ func run() -> void:
 	hud.on_vehicle_selected(na)
 	hud._process(0.0)
 	check("non_turbo_does_not_retain_old_boost",
-		not dash.boost_visible and not dash.boost_flash.visible and car.boost_psi == 0.0 and \
+		not dash.boost_visible and not dash.boost_meter.visible and not dash.boost_meter_label.visible and car.boost_psi == 0.0 and \
 		dash.boost_label.text == "LOAD")
 	car.reversing = true
 	car.transmission.automatic = true

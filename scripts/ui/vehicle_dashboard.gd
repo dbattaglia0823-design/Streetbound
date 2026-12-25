@@ -9,6 +9,7 @@ const Style=preload("res://scripts/ui/racing_menu_style.gd")
 const BASE_SIZE:=Vector2(250,116)
 const SIZE:=Vector2(438,116)
 const RPM_STRIP:=Rect2(12,80,231,11)
+const AUX_ROW:=Rect2(12,-23,231,23)
 const FUEL_CENTER:=Vector2(310,61)
 const CONDITION_CENTER:=Vector2(397,61)
 const RING_RADIUS:=36.0
@@ -35,7 +36,6 @@ var tire_value: Label
 var surface_value: Label
 var race_value: Label
 var rpm_bar: ProgressBar
-var nitrous_label: Label
 var nitrous_fraction:=0.0
 var _backing: GradientTexture2D
 var _detail_style: StyleBoxFlat
@@ -43,7 +43,12 @@ var diagnostics_panel: Panel
 var diagnostics_text: Label
 var diagnostic_resources: String = "RESOURCES UNAVAILABLE"
 var diagnostics_requested:=false
-var boost_flash: Label
+var boost_meter_label: Label
+var boost_meter: ProgressBar
+var nitrous_meter_label: Label
+var nitrous_meter: ProgressBar
+var _auxiliary_mode:=-1
+var _nitrous_burning:=false
 var timing_flash: Label
 var _speed_digits:=0
 var engine_label: Label
@@ -135,10 +140,16 @@ func _build_labels() -> void:
 	engine_label.name="EngineHealth"
 	engine_label.hide()
 	fuel_label.hide()
-	# Optional pressure/nitrous and live legacy race timing occupy only a
-	# single narrow row above the primary cluster while actively relevant.
-	boost_flash=_label("",Vector2(12,-23),Vector2(250,23),13,CYAN)
-	boost_flash.hide()
+	# Keep both physical boost gauges in the former transient flash row.
+	# They use independent ProgressBars so charging doesn't redraw the
+	# primary RPM/rings geometry or move any existing instrument.
+	boost_meter_label=_label("BOOST",AUX_ROW.position,Vector2(44,21),12,LIGHT)
+	boost_meter_label.name="BoostPressureLabel"
+	boost_meter=_auxiliary_meter("BoostPressure",GOLD)
+	nitrous_meter_label=_label("N2O",AUX_ROW.position,Vector2(62,21),12,CYAN)
+	nitrous_meter_label.name="NitrousReserveLabel"
+	nitrous_meter=_auxiliary_meter("NitrousReserve",CYAN)
+	_layout_auxiliary(false,false)
 	timing_flash=_label("",Vector2(12,-46),Vector2(250,23),13,LIGHT)
 	timing_flash.hide()
 	# Detailed instrumentation still updates from real physics, but remains
@@ -152,8 +163,7 @@ func _build_labels() -> void:
 	tire_value=_label("",Vector2.ZERO,Vector2(1,1),10,LIGHT)
 	surface_value=_label("",Vector2.ZERO,Vector2(1,1),10,LIGHT)
 	race_value=_label("",Vector2.ZERO,Vector2(1,1),10,LIGHT)
-	nitrous_label=_label("N2O",Vector2.ZERO,Vector2(1,1),10,CYAN)
-	for detail in [model_label,mode_label,boost_label,boost_value,throttle_value,brake_value,tire_value,surface_value,race_value,nitrous_label]:detail.hide()
+	for detail in [model_label,mode_label,boost_label,boost_value,throttle_value,brake_value,tire_value,surface_value,race_value]:detail.hide()
 	rpm_bar=ProgressBar.new()
 	rpm_bar.name="RPMBar"
 	rpm_bar.max_value=100.0
@@ -188,6 +198,43 @@ func _build_labels() -> void:
 	diagnostics_text.mouse_filter=Control.MOUSE_FILTER_IGNORE
 	diagnostics_panel.add_child(diagnostics_text)
 	diagnostics_panel.hide()
+
+func _auxiliary_meter(node_name:String,color:Color)->ProgressBar:
+	var meter:=ProgressBar.new()
+	meter.name=node_name
+	meter.max_value=1.0
+	meter.step=0.0
+	meter.show_percentage=false
+	meter.mouse_filter=Control.MOUSE_FILTER_IGNORE
+	var track:=StyleBoxFlat.new()
+	track.bg_color=Color("#343e48")
+	track.border_color=Color("#87939c")
+	track.set_border_width_all(1)
+	track.set_corner_radius_all(3)
+	track.set_content_margin_all(0)
+	var fill:=StyleBoxFlat.new()
+	fill.bg_color=color
+	fill.set_corner_radius_all(3)
+	fill.set_content_margin_all(0)
+	meter.add_theme_stylebox_override("background",track)
+	meter.add_theme_stylebox_override("fill",fill)
+	add_child(meter)
+	return meter
+
+func _layout_auxiliary(has_boost:bool,has_nitrous:bool)->void:
+	var mode:=(1 if has_boost else 0)+(2 if has_nitrous else 0)
+	if mode==_auxiliary_mode:return
+	_auxiliary_mode=mode
+	boost_meter_label.visible=has_boost
+	boost_meter.visible=has_boost
+	nitrous_meter_label.visible=has_nitrous
+	nitrous_meter.visible=has_nitrous
+	boost_meter.position=Vector2(58,-15)
+	boost_meter.size=Vector2(65 if has_nitrous else 185,9)
+	var nx:=132.0 if has_boost else AUX_ROW.position.x
+	nitrous_meter_label.position=Vector2(nx,AUX_ROW.position.y)
+	nitrous_meter.position=Vector2(nx+64,-15)
+	nitrous_meter.size=Vector2(AUX_ROW.end.x-nitrous_meter.position.x,9)
 
 func set_diagnostics_requested(value: bool) -> void:
 	diagnostics_requested=value
@@ -304,6 +351,9 @@ func _update_readouts(dt: float) -> void:
 		["FWD","RWD","AWD"][clampi(int(vehicle.config.drivetrain),0,2)]]
 	throttle_value.text = "%d%%" % roundi(vehicle.throttle*100.0)
 	brake_value.text = "%d%%" % roundi(vehicle.brake*100.0)
+	# Upgrades can change the existing config resource in place.
+	boost_visible=vehicle.config.boost_max_psi>0.05
+	boost_label.text="BOOST" if boost_visible else "LOAD"
 	if boost_visible:
 		var limit := maxf(0.1,vehicle.config.boost_max_psi)
 		boost_fraction = clampf(vehicle.boost_psi/limit,0.0,1.0)
@@ -333,11 +383,17 @@ func _update_readouts(dt: float) -> void:
 		"%d HP  /  %d LB-FT" % [
 			roundi(vehicle.config.engine_power_kw*1.34102),
 			roundi(vehicle.config.engine_torque_nm*0.73756)]
-	var flashes:PackedStringArray=[]
-	if boost_visible and vehicle.boost_psi>maxf(1.0,vehicle.config.boost_max_psi*.1):flashes.append("BOOST %.1f PSI"%vehicle.boost_psi)
-	if has_nitrous and (vehicle.nitrous_requested or vehicle.nitrous_active):flashes.append("N2O %d%%"%roundi(nitrous_fraction*100.0))
-	boost_flash.text="   /   ".join(flashes)
-	boost_flash.visible=not flashes.is_empty()
+	_layout_auxiliary(boost_visible,has_nitrous)
+	if boost_visible:boost_meter.value=boost_fraction
+	if has_nitrous:
+		nitrous_meter.value=nitrous_fraction
+		var reserve_text:="N2O %d%%"%roundi(nitrous_fraction*100.0)
+		if nitrous_meter_label.text!=reserve_text:nitrous_meter_label.text=reserve_text
+	if _nitrous_burning!=vehicle.nitrous_active:
+		_nitrous_burning=vehicle.nitrous_active
+		nitrous_meter_label.add_theme_color_override("font_color",LIGHT if _nitrous_burning else CYAN)
+		var fill:=nitrous_meter.get_theme_stylebox("fill") as StyleBoxFlat
+		fill.bg_color=LIGHT if _nitrous_burning else CYAN
 	timing_flash.text=race_value.text
 	timing_flash.visible=race_state in ["running","countdown","results","aborted"]
 	if diagnostics_panel.visible:
