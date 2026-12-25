@@ -361,6 +361,53 @@ static func sprite(kind: String, seed_value: int) -> Texture2D:
 ## scenery and shadow passes. Never alter authored art, landmarks or footprints.
 const TOOLKIT_WAREHOUSE = preload("res://assets/ToolkitArt/warehouse_01.png")
 const TOOLKIT_TREES = [preload("res://assets/ToolkitArt/tree_01.png"),preload("res://assets/ToolkitArt/tree_02.png")]
+## Production-only draw textures for implicit oak, pine and palm props.
+## The original two Toolkit textures remain authoritative for editor selection,
+## project asset resolution, collision, legacy/preview paths and all other art.
+const FOLIAGE_DETAIL := [
+ preload("res://assets/environment/foliage/oak.png"),
+ preload("res://assets/environment/foliage/broadleaf.png"),
+ preload("res://assets/environment/foliage/pine.png"),
+ preload("res://assets/environment/foliage/palm.png")]
+# Alpha extents at the existing scenery shader's .12 cutout edge, measured
+# from imported PNGs. Fitting is O(1) on each static draw; no image readback.
+const TOOLKIT_FOLIAGE_BOUNDS := [
+ Rect2(4.0/104.0,5.0/98.0,95.0/104.0,89.0/98.0),
+ Rect2(5.0/100.0,9.0/94.0,85.0/100.0,80.0/94.0)]
+const DETAIL_FOLIAGE_BOUNDS := [
+ Rect2(17.0/384.0,16.0/384.0,349.0/384.0,351.0/384.0),
+ Rect2(18.0/384.0,17.0/384.0,347.0/384.0,350.0/384.0),
+ Rect2(17.0/384.0,18.0/384.0,349.0/384.0,347.0/384.0),
+ Rect2(17.0/384.0,27.0/384.0,349.0/384.0,328.0/384.0)]
+
+
+static func foliage_display_sprite(prop:Dictionary,authored:Texture2D)->Texture2D:
+ # Explicit artwork, landmarks, opting into alternative Skyline art, and
+ # unknown source texture identities are untouched. This resolver is called
+ # only by the scenery and matching shadow draw passes.
+ if authored==null or not TOOLKIT_TREES.has(authored):return authored
+ if prop.has("asset_path") or prop.has("poi") or prop.has("downtown_pilot_style") or Skyline.preview_enabled():return authored
+ var kind:=str(prop.get("kind",""))
+ match kind:
+  "tree":return FOLIAGE_DETAIL[posmod(int(prop.get("seed",0)),2)]
+  "pine":return FOLIAGE_DETAIL[2]
+  "palm":return FOLIAGE_DETAIL[3]
+ return authored
+
+
+static func foliage_display_rect(authored:Texture2D,displayed:Texture2D,size:Vector2)->Rect2:
+ if displayed==authored:return Rect2(-size*.5,size)
+ var original:=TOOLKIT_TREES.find(authored)
+ var replacement:=FOLIAGE_DETAIL.find(displayed)
+ if original<0 or replacement<0:return Rect2(-size*.5,size)
+ var target:Rect2=TOOLKIT_FOLIAGE_BOUNDS[original]
+ var source:Rect2=DETAIL_FOLIAGE_BOUNDS[replacement]
+ var extent:=target.size*size/source.size
+ # Exact old visible alpha bounds in the original prop's local axes and
+ # center; only leaf detail/silhouette changes, not world-space footprint.
+ return Rect2(-size*.5+target.position*size-source.position*extent,extent)
+
+
 static var toolkit_art_enabled := true
 
 static func toolkit_sprite(prop: Dictionary) -> Texture2D:

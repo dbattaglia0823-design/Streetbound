@@ -68,6 +68,12 @@ func _draw() -> void:
 				center+=fitted.get_center().rotated(angle)
 				size=fitted.size
 				artwork=skin
+		var foliage:=Art.foliage_display_sprite(prop,artwork)
+		if foliage!=artwork:
+			var fitted:=Art.foliage_display_rect(artwork,foliage,size)
+			center+=fitted.get_center().rotated(angle)
+			size=fitted.size
+			artwork=foliage
 		var rect:=Rect2(-size*.5,size)
 		var soft_margin:=clampf(span*.13,6.0,28.0)
 		var ink:=Color(.055,.070,.082,1.0)

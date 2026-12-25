@@ -676,7 +676,8 @@ func _draw_prop(prop: Dictionary) -> void:
 			tint=Color(.83,.91,.88).lerp(Color(1.0,.985,.87),growth)
 		if kind in ["house","building","warehouse"]:
 			tint = Color(1.0,0.98,0.94) if seed_value%2==0 else Color(0.94,0.98,1.0)
-		draw_texture_rect(sprite,Rect2(-size/2,size),false,tint)
+		var foliage:=Art.foliage_display_sprite(prop,sprite)
+		draw_texture_rect(foliage,Art.foliage_display_rect(sprite,foliage,size),false,tint)
 		if prop.has("poi"):
 			_landmark_sign(kind,size,str(prop.poi))
 			_destination_roof_details(size,str(prop.poi))

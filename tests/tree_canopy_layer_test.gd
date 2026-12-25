@@ -1,6 +1,7 @@
 extends SceneTree
 ## Actual streamed native batches, signed grade bands and collision shape proof.
 const Scenery=preload("res://scripts/world/coast_scenery.gd")
+const Art=preload("res://scripts/world/coast_art.gd")
 const Chunk=preload("res://scripts/world/coast_chunk.gd")
 const Elevation=preload("res://scripts/world/road_elevation.gd")
 const Traffic=preload("res://scripts/world/traffic_car.gd")
@@ -22,11 +23,67 @@ func effective_z(node:CanvasItem)->int:
 	var ancestor:=node.get_parent()
 	if node.z_as_relative and ancestor is CanvasItem:z+=effective_z(ancestor)
 	return z
+func visible_alpha_rect(texture:Texture2D)->Rect2:
+	var image:=texture.get_image()
+	if image==null:return Rect2()
+	if image.is_compressed() and image.decompress()!=OK:return Rect2()
+	var lo:=image.get_size();var hi:=Vector2i(-1,-1)
+	for y in image.get_height():
+		for x in image.get_width():
+			if image.get_pixel(x,y).a>=31.0/255.0:
+				lo=Vector2i(mini(lo.x,x),mini(lo.y,y));hi=Vector2i(maxi(hi.x,x),maxi(hi.y,y))
+	if hi.x<lo.x or hi.y<lo.y:return Rect2()
+	return Rect2(Vector2(lo)/Vector2(image.get_size()),Vector2(hi-lo+Vector2i.ONE)/Vector2(image.get_size()))
+
+
+func inspect_foliage_display()->void:
+	# New art is never a collision or serialized-asset source. Independently
+	# validate the actual imported alpha bounds hard-coded in the draw-only fit.
+	var bounds:Dictionary={};var imports_ok:=true
+	for i in Art.TOOLKIT_TREES.size():
+		var texture:Texture2D=Art.TOOLKIT_TREES[i]
+		var measured:=visible_alpha_rect(texture);bounds[texture]=measured
+		imports_ok=imports_ok and measured.position.is_equal_approx(Art.TOOLKIT_FOLIAGE_BOUNDS[i].position) and measured.size.is_equal_approx(Art.TOOLKIT_FOLIAGE_BOUNDS[i].size)
+	for i in Art.FOLIAGE_DETAIL.size():
+		var texture:Texture2D=Art.FOLIAGE_DETAIL[i]
+		var measured:=visible_alpha_rect(texture);bounds[texture]=measured
+		var image:=texture.get_image()
+		imports_ok=imports_ok and image!=null and image.has_mipmaps() and texture.get_size()==Vector2(384,384) and measured.position.is_equal_approx(Art.DETAIL_FOLIAGE_BOUNDS[i].position) and measured.size.is_equal_approx(Art.DETAIL_FOLIAGE_BOUNDS[i].size)
+	check("four_original_mipmapped_foliage_textures_match_measured_visible_bounds",imports_ok)
+	var counts:Dictionary={};var errors:Array=[]
+	var candidate:Dictionary=Pub.resolve_manifest(JSON.parse_string(FileAccess.get_file_as_string("res://worlds/crown-harbor.json")))
+	var data:Dictionary=JSON.parse_string(FileAccess.get_file_as_string(str(candidate.archive)))
+	for prop in data.props:
+		var kind:=str(prop.kind)
+		if kind not in ["tree","pine","palm"] or prop.has("asset_path"):continue
+		var authored:=Art.sprite_for_prop(prop)
+		var displayed:=Art.foliage_display_sprite(prop,authored)
+		if not bounds.has(authored) or not bounds.has(displayed) or displayed==authored:
+			errors.append([prop.get("authoring_id",""),"route"]);continue
+		var size:=Vector2(float(prop.size[0]),float(prop.size[1]))*PPM
+		var fit:=Art.foliage_display_rect(authored,displayed,size)
+		var prior:Rect2=bounds[authored];var new:Rect2=bounds[displayed]
+		var expected:=Rect2(-size*.5+prior.position*size,prior.size*size)
+		var actual:=Rect2(fit.position+new.position*fit.size,new.size*fit.size)
+		var expected_texture:Texture2D=Art.FOLIAGE_DETAIL[2] if kind=="pine" else (Art.FOLIAGE_DETAIL[3] if kind=="palm" else Art.FOLIAGE_DETAIL[posmod(int(prop.seed),2)])
+		if actual.position.distance_to(expected.position)>.001 or actual.size.distance_to(expected.size)>.001 or displayed!=expected_texture or Art.sprite_for_prop(prop)!=authored:
+			errors.append([prop.get("authoring_id",""),"extent/source",actual,expected])
+		counts[kind]=int(counts.get(kind,0))+1
+	check("actual_Crown_implicit_foliage_preserves_every_authored_visible_extent_and_original_source",int(counts.get("tree",0))>0 and int(counts.get("pine",0))>0 and int(counts.get("palm",0))>0 and errors.is_empty(),[counts,errors.slice(0,5)])
+	for name in ["OakTree.png","PalmTree.png","Oak.svg","Palm.svg","Pine.svg"]:
+		var path:String="Map Building Assets/Nature/"+str(name)
+		var explicit:=Art.project_sprite(path)
+		check("explicit_original_tree_art_untouched_"+str(name),explicit!=null and Art.foliage_display_sprite({"kind":"tree","asset_path":path},explicit)==explicit)
+	var fallback:Texture2D=Art.TOOLKIT_TREES[0]
+	check("other_scenery_and_legacy_explicit_route_untouched",Art.foliage_display_sprite({"kind":"planter"},fallback)==fallback and Art.foliage_display_sprite({"kind":"tree","poi":"landmark"},fallback)==fallback)
+
+
 func run()->void:
 	var profile:=OS.get_environment("STREETBOUND_QA_PROFILE").simplify_path().to_lower()
 	if profile.is_empty() or not OS.get_user_data_dir().simplify_path().to_lower().begins_with(profile+"/"):
 		printerr("FAIL isolated QA profile required");quit(1);return
 	var original_sha:=FileAccess.get_sha256(Pub.MANIFEST)
+	inspect_foliage_display()
 	var game:Node=load("res://scenes/main.tscn").instantiate();root.add_child(game);await frames(25)
 	var world:Node=game.ground;var car:VehicleController2D=game.vehicle
 	game.vehicle_ownership.persist_enabled=false;car.set_physics_process(false)
