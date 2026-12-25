@@ -69,6 +69,64 @@ static func runtime_path_m(prop: Dictionary) -> PackedVector2Array:
 	return path
 
 
+## Artwork only: stationary posts are five metres apart along the complete
+## path, not restarted at every densely sampled auto-rail vertex. Physics
+## continues to use the original path, widths and chunk ownership.
+const ART_POST_SPACING_PX:=5.0*PPM
+
+static func art_post_segments(points:PackedVector2Array,width_px:float,phase_px:float=0.0,scale_axes:Vector2=Vector2.ONE)->PackedVector2Array:
+	var lines:=PackedVector2Array()
+	var phase:=fposmod(phase_px,ART_POST_SPACING_PX)
+	var station:=0.0
+	var next_post:=0.0 if phase<.02 or ART_POST_SPACING_PX-phase<.02 else ART_POST_SPACING_PX-phase
+	for i in range(1,points.size()):
+		var first:=points[i-1];var delta:=points[i]-first
+		var local_length:=delta.length()
+		var length:=(delta*scale_axes).length()
+		if local_length<.001 or length<.001:continue
+		var forward:=delta/local_length;var normal:=Vector2(-forward.y,forward.x)
+		# An exact endpoint belongs to the following span, never both.
+		while next_post<station+length-.02:
+			var at:=first+delta*(maxf(0.0,next_post-station)/length)
+			lines.append(at-normal*width_px*.65);lines.append(at+normal*width_px*.65)
+			next_post+=ART_POST_SPACING_PX
+		station+=length
+	return lines
+
+## The compiler splits long generated runs into 100-point props, sharing a
+## real endpoint. Continue the visual post phase across those splits only;
+## a real opening begins a new phase. This metadata is derived in memory,
+## never baked into maps or consulted by collision geometry.
+static func auto_art_post_phases(props:Array)->Dictionary:
+	var result:Dictionary={}
+	var groups:Dictionary={}
+	for prop:Dictionary in props:
+		if str(prop.get("kind",""))!="guardrail":continue
+		var id:=str(prop.get("authoring_id",""))
+		if not id.begins_with("prop-auto-rail-"):continue
+		var split:=id.rfind("-")
+		var serial:=id.substr(split+1)
+		if split<0 or not serial.is_valid_int():continue
+		var group:=id.substr(0,split)
+		if not groups.has(group):groups[group]=[]
+		groups[group].append({"serial":int(serial),"prop":prop})
+	for entries in groups.values():
+		entries.sort_custom(func(a:Dictionary,b:Dictionary)->bool:return int(a.serial)<int(b.serial))
+		var previous_end:=Vector2.INF
+		var previous_serial:=-2
+		var phase:=0.0
+		for record:Dictionary in entries:
+			var prop:Dictionary=record.prop
+			var path:=runtime_path_m(prop)
+			if path.size()<2:continue
+			if int(record.serial)!=previous_serial+1 or not previous_end.is_finite() or previous_end.distance_to(path[0])>.02:phase=0.0
+			result[str(prop.authoring_id)]=phase
+			var length:=0.0
+			for i in range(1,path.size()):length+=path[i-1].distance_to(path[i])*PPM
+			phase=fposmod(phase+length,ART_POST_SPACING_PX)
+			previous_end=path[-1];previous_serial=int(record.serial)
+	return result
+
 static func collision_shapes(body: StaticBody2D, world_points_m: PackedVector2Array,
 		width_m: float, origin_m: Vector2 = Vector2.ZERO,
 		chunk_bounds_m: Rect2 = Rect2(), editor_id: String = "") -> int:

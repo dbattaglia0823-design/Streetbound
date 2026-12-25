@@ -495,6 +495,8 @@ func setup(owner_world: Node2D, index: Vector2i, data: Dictionary) -> void:
 			var rail_art:=Node2D.new()
 			rail_art.set_script(Scenery)
 			rail_art.prop_list.assign(rail_props[layer])
+			var post_phases:Variant=world.get("guardrail_art_post_phases")
+			if post_phases is Dictionary:rail_art.guardrail_art_post_phases=post_phases
 			rail_art.origin_m=origin_m
 			rail_clip.add_child(rail_art)
 		if not shadow_props.is_empty():

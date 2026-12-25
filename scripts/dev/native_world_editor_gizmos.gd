@@ -311,6 +311,8 @@ var _moving_collision_id:=""
 var _parking_road_stamp:=-1
 var _auto_rail_stamp:=-1
 var _auto_rail_preview: Array[PackedVector2Array]=[]
+var auto_rail_scenery:Node2D
+var _auto_rail_view:=Rect2()
 var _collision_stamp:=-1
 var drag_scenery: Node2D
 var drag_outline: Node2D
@@ -416,6 +418,51 @@ func refresh_auto_rails(source: Dictionary,baseline: Dictionary) -> void:
 			for road in roads:paths[str(road.id)]=EditSession.road_path(road)
 			var size:=Vector2(float(source.world.width),float(source.world.height))
 			_auto_rail_preview=EditSession.AutoRails.preview(roads,paths,Rect2(Vector2.ZERO,size),road_width_scale,joins)
+
+		_refresh_auto_rail_art()
+
+## Render the existing generated safe paths through the exact same artwork
+## canvas and real metre width as independent guardrail props. Match the
+## compiler's bounded 100-point paint batches, without changing path data.
+func _refresh_auto_rail_art()->void:
+	if not is_instance_valid(auto_rail_scenery):
+		if _auto_rail_preview.is_empty():return
+		auto_rail_scenery=Node2D.new()
+		auto_rail_scenery.name="AutoGuardrailArtwork"
+		auto_rail_scenery.set_script(HitboxScenery)
+		auto_rail_scenery.ignore_editor_mask=true
+		auto_rail_scenery.z_as_relative=false
+		auto_rail_scenery.z_index=Guardrails.artwork_z({})
+		add_child(auto_rail_scenery)
+	var props:Array[Dictionary]=[]
+	for run_index in _auto_rail_preview.size():
+		var path:PackedVector2Array=_auto_rail_preview[run_index]
+		var serial:=0
+		for first in range(0,path.size()-1,99):
+			var points:=path.slice(first,mini(first+100,path.size()))
+			if points.size()<2:continue
+			var bounds:=Rect2(points[0],Vector2.ZERO)
+			for point in points:bounds=bounds.expand(point)
+			var center:=bounds.get_center()
+			var local:Array=[]
+			for point in points:local.append([point.x-center.x,point.y-center.y])
+			props.append({"kind":"guardrail","authoring_id":"prop-auto-rail-preview-%d-right-%d"%[run_index,serial],"p":[center.x,center.y],"size":[bounds.size.x+EditSession.AutoRails.WIDTH,bounds.size.y+EditSession.AutoRails.WIDTH],"angle":0.0,"guardrail_points":local,"guardrail_width":EditSession.AutoRails.WIDTH,"guardrail_scale":[1.0,1.0]})
+			serial+=1
+	auto_rail_scenery.guardrail_art_post_phases=Guardrails.auto_art_post_phases(props)
+	auto_rail_scenery.prop_list=props
+	_update_auto_rail_view()
+	_sync_auto_rail_visibility()
+	auto_rail_scenery.queue_redraw()
+
+func _sync_auto_rail_visibility()->void:
+	if is_instance_valid(auto_rail_scenery):auto_rail_scenery.visible=not runtime_playtest and bool(layer_flags.get("roads",true)) and not auto_rail_scenery.prop_list.is_empty()
+
+func _update_auto_rail_view()->void:
+	if not is_instance_valid(auto_rail_scenery) or not is_inside_tree():return
+	var view:=_actual_scenery_view()
+	var padded:=view.grow(96.0/maxf(.003,zoom_level))
+	if _cull_region_stale(_auto_rail_view,view,padded):_auto_rail_view=padded
+	auto_rail_scenery.set_editor_cull(_auto_rail_view,true)
 
 
 func set_pending_shape(points: Array[Vector2], tool: String) -> void:
@@ -1424,6 +1471,7 @@ func set_view(center: Vector2, screen_size: Vector2, zoom_level: float) -> void:
 	camera_center = center
 	viewport_extents = extents
 	self.zoom_level = zoom_level
+	_update_auto_rail_view()
 	_live_scenery_cull(_actual_scenery_view(),custom_terrain and not runtime_playtest)
 	queue_redraw()
 
@@ -1638,12 +1686,7 @@ func _draw() -> void:
 	_draw_draft()
 	_draw_selected_parking_access()
 	if show_hitboxes and not runtime_playtest and layer_flags.get("scenery",true):_draw_hitbox_view()
-	if not runtime_playtest and layer_flags.get("roads",true):
-		for path in _auto_rail_preview:
-			var pixels:=PackedVector2Array()
-			for p in path:pixels.append(p*PPM)
-			draw_polyline(pixels,Color("#252f39"),maxf(13.0,4.0/maxf(.003,zoom_level)),true)
-			draw_polyline(pixels,Color("#c6dfef"),maxf(6.0,2.0/maxf(.003,zoom_level)),true)
+	_sync_auto_rail_visibility()
 	if zoom_level<.035:
 		# Preserve the original full-fit vector/raster compositing order;
 		# close-only optimization must not alter the established fit view.

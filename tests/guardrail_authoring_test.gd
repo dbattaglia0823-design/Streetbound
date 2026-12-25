@@ -22,6 +22,33 @@ func check(label: String, ok: bool, detail: Variant="") -> void:
 	print("%s %s: %s"%["PASS" if ok else "FAIL",label,str(detail)])
 	if not ok:failures.append(label)
 
+func _art_post_fixture()->void:
+	var straight:=PackedVector2Array([Vector2.ZERO,Vector2(1500,0)])
+	var divided:=PackedVector2Array()
+	for i in range(51):divided.append(Vector2(i*30,0))
+	var manual:=Guardrail.art_post_segments(straight,13.0)
+	var sampled:=Guardrail.art_post_segments(divided,13.0)
+	var same:=manual.size()==sampled.size() and manual.size()==30
+	if same:
+		for i in manual.size():same=same and manual[i].distance_to(sampled[i])<.001
+	check("art_posts_independent_of_manual_vs_dense_auto_control_points",same,[manual.size(),sampled.size()])
+	var scaled:=Guardrail.art_post_segments(straight,13.0,0.0,Vector2(2,1))
+	check("art_post_spacing_remains_five_world_metres_even_when_manually_scaled",scaled.size()==60 and scaled[2].lerp(scaled[3],.5).is_equal_approx(Vector2(50,0)))
+	var corner:=Guardrail.art_post_segments(PackedVector2Array([Vector2.ZERO,Vector2(150,0),Vector2(150,150)]),13.0)
+	check("art_posts_follow_continuous_station_through_bends",corner.size()==6 and corner[4].lerp(corner[5],.5).is_equal_approx(Vector2(150,50)),corner)
+	var props:Array=[
+		{"kind":"guardrail","authoring_id":"prop-auto-rail-1-right-0","p":[0,0],"guardrail_points":[[0,0],[7.5,0]]},
+		{"kind":"guardrail","authoring_id":"prop-auto-rail-1-right-1","p":[7.5,0],"guardrail_points":[[0,0],[8,0]]},
+		{"kind":"guardrail","authoring_id":"prop-auto-rail-1-right-2","p":[25,0],"guardrail_points":[[0,0],[8,0]]},
+		{"kind":"guardrail","authoring_id":"prop-auto-rail-1-left-0","p":[7.5,0],"guardrail_points":[[0,0],[8,0]]},
+		{"kind":"guardrail","authoring_id":"manual-rail","p":[7.5,0],"guardrail_points":[[0,0],[8,0]]}]
+	var original:=JSON.stringify(props)
+	var phases:=Guardrail.auto_art_post_phases(props)
+	check("art_split_phase_continues_only_for_exact_touching_owner_side",phases.get("prop-auto-rail-1-right-0")==0.0 and is_equal_approx(float(phases.get("prop-auto-rail-1-right-1",-1)),50.0) and phases.get("prop-auto-rail-1-right-2")==0.0 and phases.get("prop-auto-rail-1-left-0")==0.0 and not phases.has("manual-rail"),phases)
+	var continuation:=Guardrail.art_post_segments(PackedVector2Array([Vector2.ZERO,Vector2(160,0)]),13.0,float(phases.get("prop-auto-rail-1-right-1",0)))
+	check("art_split_has_no_duplicate_or_crowded_seam_post",continuation.size()==4 and continuation[0].lerp(continuation[1],.5).is_equal_approx(Vector2(50,0)) and continuation[2].lerp(continuation[3],.5).is_equal_approx(Vector2(150,0)))
+	check("art_phase_index_does_not_mutate_source_or_runtime_props",JSON.stringify(props)==original)
+
 func _corner_fixture() -> void:
 	var rail:=Session.AutoRails
 	var roads: Array=[{"id":"road-20","width":10.0,"autoGuardrails":{"left":[0,100,0],"right":[0,100,0]}},{"id":"road-21","width":10.0,"autoGuardrails":{"left":[0,100,0],"right":[0,100,0]}}]
@@ -134,6 +161,7 @@ func _graded_chunk_fixture()->void:
 	for i in 2:await physics_frame
 
 func run() -> void:
+	_art_post_fixture()
 	_corner_fixture()
 	var session=Session.new()
 	check("loads_existing_source",session.load_source(),session.last_error)

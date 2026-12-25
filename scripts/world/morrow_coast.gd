@@ -1,6 +1,7 @@
 class_name MorrowCoast
 extends Node2D
 ## Metre-authored world; cached 192m chunks, a 64m surface index and local blockers.
+const Guardrails=preload("res://scripts/world/guardrail_geometry.gd")
 const RoadJump = preload("res://scripts/world/road_jump.gd")
 const Elevation = preload("res://scripts/world/road_elevation.gd")
 const TunnelTerrainArt = preload("res://scripts/world/coast_tunnel_terrain.gd")
@@ -24,6 +25,8 @@ const QAReport = preload("res://scripts/dev/qa_report.gd")
 const FinishRules=preload("res://scripts/world/environment_finishing_rules.gd")
 const PPM := 20.0
 var data: Dictionary
+## Artwork-only post phases, indexed once; never part of canonical archive props.
+var guardrail_art_post_phases:Dictionary={}
 # Override is set before add_child(): either an isolated Test Drive in
 # user:// or the checked-in published custom world in res://.
 var archive_override_path: String=""
@@ -343,6 +346,7 @@ func _initialize_archive(parsed: Variant, testing: bool, published: bool, prepar
 	# Above asphalt and lane paint, below roadside props and player cars.
 	tire_marks.z_index = 4
 	add_child(tire_marks)
+	guardrail_art_post_phases=Guardrails.auto_art_post_phases(data.props)
 	initialization_complete=true
 	# Standalone map editing uses render-only tiles managed by the camera.
 	if editor_render_only:

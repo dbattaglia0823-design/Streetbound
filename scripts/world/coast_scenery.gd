@@ -28,6 +28,7 @@ static func is_tree_canopy(prop: Dictionary) -> bool:
 		"map building assets/nature/palm.svg"]
 
 var prop_list: Array[Dictionary] = []
+var guardrail_art_post_phases:Dictionary={}
 var ignore_editor_mask:=false
 var suppressed_preview_id:=""
 ## Only the editor uses this filter; runtime batches already contain one layer.
@@ -145,18 +146,9 @@ func _draw_guardrail(prop: Dictionary) -> void:
 	draw_polyline(points,Color("#242d33"),width_px+7.0,true)
 	draw_polyline(points,Color("#a9b9bf"),width_px,true)
 	draw_polyline(points,Color("#e6ebeb"),maxf(2.0,width_px*.22),true)
-	for i in range(1,points.size()):
-		var first: Vector2=points[i-1]
-		var last: Vector2=points[i]
-		var delta:=last-first
-		var length_px:=delta.length()
-		if length_px<1.0:continue
-		var forward:=delta/length_px
-		var normal:=Vector2(-forward.y,forward.x)
-		for position_px in range(0,ceili(length_px),100):
-			var at:=first+forward*float(position_px)
-			draw_line(at-normal*width_px*.65,at+normal*width_px*.65,
-				Color("#4d656d"),4.0,true)
+	var posts:=Rails.art_post_segments(points,width_px,float(guardrail_art_post_phases.get(str(prop.get("authoring_id","")),0.0)),Vector2(sx,sy))
+	for i in range(0,posts.size(),2):
+		draw_line(posts[i],posts[i+1],Color("#4d656d"),4.0,true)
 	draw_set_transform(Vector2.ZERO)
 
 

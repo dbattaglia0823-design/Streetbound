@@ -17,6 +17,8 @@ on:
       - 'tools/build_custom_test_world.py'
       - 'tests/guardrail_authoring_test.gd'
       - 'tests/native_editor_guardrail_ghost_test.gd'
+      - 'tests/native_editor_auto_guardrail_art_test.gd'
+      - 'scripts/world/morrow_coast.gd'
       - 'scripts/dev/editor_world_overview.gd'
       - 'scripts/dev/editor_render_tiles.gd'
       - 'tests/guardrail_bake_test.py'
@@ -39,6 +41,8 @@ on:
       - 'tools/build_custom_test_world.py'
       - 'tests/guardrail_authoring_test.gd'
       - 'tests/native_editor_guardrail_ghost_test.gd'
+      - 'tests/native_editor_auto_guardrail_art_test.gd'
+      - 'scripts/world/morrow_coast.gd'
       - 'scripts/dev/editor_world_overview.gd'
       - 'scripts/dev/editor_render_tiles.gd'
       - 'tests/guardrail_bake_test.py'
@@ -101,6 +105,14 @@ jobs:
           XDG_DATA_HOME="$qa" STREETBOUND_QA_PROFILE="$qa" timeout --signal=SIGINT --kill-after=5s 120s ./Godot_v${{ matrix.godot }}-stable_linux.x86_64 --headless --path . --fixed-fps 60 --script res://tests/native_editor_guardrail_ghost_test.gd 2>&1 | tee /tmp/guardrail-editor-ghost.log
           grep -q 'GUARDRAIL GHOST AUDIT: PASS' /tmp/guardrail-editor-ghost.log
           ! grep -E 'SCRIPT ERROR:|ERROR: Failed to load script|Parse Error:|^FAIL ' /tmp/guardrail-editor-ghost.log
+      - name: Verify native shared manual/automatic artwork and continuous F6 post spacing
+        shell: bash
+        run: |
+          set -o pipefail
+          qa="$(mktemp -d)"
+          XDG_DATA_HOME="$qa" STREETBOUND_QA_PROFILE="$qa" timeout --signal=SIGINT --kill-after=5s 120s ./Godot_v${{ matrix.godot }}-stable_linux.x86_64 --headless --path . --fixed-fps 60 --script res://tests/native_editor_auto_guardrail_art_test.gd 2>&1 | tee /tmp/guardrail-auto-art.log
+          grep -q 'AUTO RAIL ART AUDIT: PASS' /tmp/guardrail-auto-art.log
+          ! grep -E 'SCRIPT ERROR:|ERROR: Failed to load script|Parse Error:|^FAIL ' /tmp/guardrail-auto-art.log
       - name: Upload guardrail test logs
         if: always()
         uses: actions/upload-artifact@v4
@@ -110,5 +122,6 @@ jobs:
             /tmp/guardrail-import.log
             /tmp/guardrail-test.log
             /tmp/guardrail-editor-ghost.log
+            /tmp/guardrail-auto-art.log
           if-no-files-found: warn
           retention-days: 21
