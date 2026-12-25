@@ -2,6 +2,8 @@ extends SceneTree
 ## Test real service interactions without modifying a player's normal save.
 const PlayerScene = preload("res://scenes/vehicle.tscn")
 const Service = preload("res://scripts/world/vehicle_damage_service.gd")
+const Dashboard = preload("res://scripts/ui/vehicle_dashboard.gd")
+const Damage = preload("res://scripts/vehicle/vehicle_damage.gd")
 const Markers = preload("res://scripts/world/authored_map_markers.gd")
 const Ownership = preload("res://scripts/vehicle/vehicle_ownership.gd")
 const Rules = preload("res://scripts/vehicle/vehicle_service_rules.gd")
@@ -33,7 +35,11 @@ func run() -> void:
 	var station: Dictionary = {"type":"fuel","name":"Service Test","x":0.0,"y":0.0,
 		"properties":{"radius_m":12.0}}
 	marker_node.markers.append(station)
+	var dash:=Dashboard.new()
+	dash.vehicle=player
+	root.add_child(dash)
 	var service = Service.new()
+	service.dashboard=dash
 	service.player = player
 	service.economy = inventory
 	service.authored_markers = marker_node
@@ -46,6 +52,53 @@ func run() -> void:
 	await process_frame
 	service.set_physics_process(false)
 	check("station_detected", service._location_type() == "station")
+	# Actual controller/barrier collision (normal impulse above 30 MPH),
+	# through the real connected service and the real driving HUD ring.
+	player.set_physics_process(false)
+	var barrier:=StaticBody2D.new()
+	barrier.position=Vector2(270,1000)
+	var blocker:=CollisionShape2D.new()
+	var box:=RectangleShape2D.new()
+	box.size=Vector2(20,320)
+	blocker.shape=box
+	barrier.add_child(blocker)
+	root.add_child(barrier)
+	await physics_frame
+	var contacts:Array[float]=[]
+	var record:=func(speed:float,_point:Vector2,_normal:Vector2,_velocity:Vector2):contacts.append(speed)
+	player.damage_contact.connect(record)
+	for prior_notice in ["","LOW FUEL"]:
+		contacts.clear()
+		player.reset_vehicle()
+		player.position=Vector2(200,1000)
+		player.rotation=PI*.5
+		player.linear_velocity=Vector2.RIGHT*60.0*Damage.MPS_PER_MPH
+		service.damage.repair()
+		service._apply_drive_condition()
+		service.notice=prior_notice
+		service.notice_remaining=0.0 if prior_notice.is_empty() else 3.0
+		for frame in 40:
+			await physics_frame
+			player.step_vehicle(1.0/120.0,Vector4.ZERO)
+			if not contacts.is_empty():break
+		service._process(0.0)
+		check("real_60mph_contact_damages_and_updates_actual_ring_"+prior_notice,not contacts.is_empty() and contacts[0]>Damage.MIN_DAMAGING_IMPACT_MPS and service.damage.integrity<100.0 and is_equal_approx(dash.engine_fraction,service.damage.health_fraction()) and dash.engine_label.text=="%d%%"%roundi(service.damage.integrity) and dash.engine_label.text!="100%")
+		check("impact_never_creates_or_overwrites_top_left_toast_"+prior_notice,service.notice==prior_notice and not service.readout.text.contains("IMPACT") and (not service.notice_panel.visible if prior_notice.is_empty() else service.notice_panel.visible and service.readout.text.contains(prior_notice)))
+		check("world_anchored_damage_number_preserved_"+prior_notice,is_instance_valid(player.get_node_or_null("DamageNumbers")))
+	player.damage_contact.disconnect(record)
+	barrier.queue_free()
+	service.notice="";service.notice_remaining=0.0
+	service.damage.integrity=0.0
+	service._apply_drive_condition();service._process(0.0)
+	check("critical_engine_disabled_status_remains",service.notice_panel.visible and service.readout.text.contains("ENGINE DISABLED") and dash.engine_label.text=="0%" and player.damage_drive_fraction==0.0)
+	service.damage.repair();service.fuel.remaining=0.0
+	service._apply_drive_condition();service._process(0.0)
+	check("empty_fuel_or_charge_status_remains",service.notice_panel.visible and service.readout.text.contains("OUT OF ") and dash.fuel_label.text=="0%" and player.fuel_drive_fraction==0.0)
+	service.fuel.refill();service._apply_drive_condition();service._update_gauges()
+	player.reset_vehicle()
+	player.position=Vector2.ZERO
+	player.set_physics_process(true)
+	await physics_frame
 	var original_capacity: int = service.damage.max_health_points
 	service.damage.max_health_points = 3600
 	service.damage.integrity = 15.0
