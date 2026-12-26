@@ -42,6 +42,10 @@ const PATCH_MARGIN_PX:=24
 var _patch_surface:SubViewport
 var _patch_sheet:Sprite2D
 var _patch_rect:=Rect2()
+# Automatic driving rebases paint only the exact native crop. The padded
+# geometry cache still covers the full translation window, but the stale
+# base raster from the previous projection is never shown.
+var _motion_crop_only:=false
 var patch_refreshes:=0
 var full_refreshes:=0
 var _painted_chunks := -1
@@ -150,7 +154,7 @@ func _resize_surface() -> void:
 func _visible_padded_crop()->Rect2:
 	return Rect2(Vector2.ONE*Mirror.CACHE_PADDING_PX-position,viewport_size)
 
-func _request_patch_repaint()->void:
+func _request_patch_repaint(count:=true)->void:
 	# Snap the new viewport origin to the exact same logical pixel grid as
 	# the full padded texture. Same CanvasItems + world_2d + density;
 	# only the canvas crop differs, including native signed grade/z layers.
@@ -162,7 +166,7 @@ func _request_patch_repaint()->void:
 	_patch_sheet.position=top-Vector2.ONE*Mirror.CACHE_PADDING_PX
 	_patch_sheet.show()
 	_patch_surface.render_target_update_mode=SubViewport.UPDATE_ONCE
-	patch_refreshes+=1
+	if count:patch_refreshes+=1
 
 static func ground_requires_repaint(previous:PackedFloat32Array,current:PackedFloat32Array,animated:bool)->bool:
 	if animated or previous.size()!=current.size():return true
@@ -204,7 +208,7 @@ func _process(dt:float)->void:
 	# A previously painted dynamic crop must continue covering every
 	# displayed pixel. Fast movement can consume its margin before the
 	# ordinary .5s weather sample; request a new exact crop immediately.
-	var crop_escape:bool=_patch_sheet.visible and not _patch_rect.encloses(_visible_padded_crop().grow(1.0))
+	var crop_escape:bool=(_patch_sheet.visible or _motion_crop_only) and not _patch_rect.encloses(_visible_padded_crop().grow(1.0))
 	if not geometry_changed and not water_entered and not crop_escape and _sample_time<.5:return
 	if get_viewport() is SubViewport and get_viewport().render_target_update_mode==SubViewport.UPDATE_DISABLED:return
 	var current:=_ground_sample()
@@ -212,13 +216,20 @@ func _process(dt:float)->void:
 	_sample_time=0.0
 	# If animation has left the visible view and the padded base still
 	# matches the material inputs, it already contains every dry pixel.
-	if not geometry_changed and not animated and _patch_sheet.visible and not ground_requires_repaint(_base_ground_sample,current,false):
+	if not _motion_crop_only and not geometry_changed and not animated and _patch_sheet.visible and not ground_requires_repaint(_base_ground_sample,current,false):
 		_patch_sheet.hide()
 		_patch_rect=Rect2()
 		_last_ground_sample=current
 		return
 	if not geometry_changed and not crop_escape and not ground_requires_repaint(_last_ground_sample,current,animated):return
-	if geometry_changed:
+	if _motion_crop_only:
+		# Never draw a 414px padded sheet at a moving rebase. All map
+		# layers, shaders, density and grade are unchanged; only the
+		# framebuffer crop is smaller. Keep it covering live translation.
+		_sheet.hide()
+		_surface.render_target_update_mode=SubViewport.UPDATE_DISABLED
+		_request_patch_repaint()
+	elif geometry_changed:
 		# New geometry/projection/grade has to repaint the whole padded base.
 		_patch_sheet.hide()
 		_patch_rect=Rect2()
@@ -244,7 +255,7 @@ func mapped(path: PackedVector2Array) -> PackedVector2Array:
 	for p in path: result.append(point(p))
 	return result
 
-func configure(next_center: Vector2, scale_value: float, dimensions: Vector2) -> void:
+func configure(next_center: Vector2, scale_value: float, dimensions: Vector2, motion_rebase:=false) -> void:
 	center=next_center
 	ppm=scale_value
 	viewport_size=dimensions
@@ -255,7 +266,8 @@ func configure(next_center: Vector2, scale_value: float, dimensions: Vector2) ->
 	# data. Both views use this identical mirror and therefore agree.
 	mirror_enabled=mirror.configure(center,ppm,viewport_size,model.extent)
 	if _surface!=null:
-		_sheet.visible=mirror_enabled
+		_motion_crop_only=motion_rebase and mirror_enabled
+		_sheet.visible=mirror_enabled and not _motion_crop_only
 		_patch_sheet.hide()
 		_patch_rect=Rect2()
 		_resize_surface()
@@ -264,7 +276,10 @@ func configure(next_center: Vector2, scale_value: float, dimensions: Vector2) ->
 		# adopted, even if there are no new chunks or weather changes. Never
 		# display the previous terrain raster under a newly centered cursor.
 		if mirror_enabled and get_viewport().render_target_update_mode != SubViewport.UPDATE_DISABLED:
-			_surface.render_target_update_mode=SubViewport.UPDATE_ONCE
+			if _motion_crop_only:
+				_surface.render_target_update_mode=SubViewport.UPDATE_DISABLED
+				_request_patch_repaint(false)
+			else:_surface.render_target_update_mode=SubViewport.UPDATE_ONCE
 	queue_redraw()
 
 func label(value: String, at: Vector2, size: int, color: Color, angle := 0.0) -> bool:

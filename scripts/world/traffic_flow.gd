@@ -100,6 +100,9 @@ func _ready() -> void:
 	name = "AmbientTraffic"
 	random.seed = 260822
 	network = Network.new()
+	# Actual display startup already sits behind the loading overlay. Cache
+	# all spawnable art now rather than block physics when a new model appears.
+	if DisplayServer.get_name() != "headless":Car.prepare_spawn_art()
 	if world != null:
 		network.build(world.data)
 		if world.data.get("junctions",[]).any(func(j: Dictionary)->bool:return int(j.get("signal_count",0))>0):

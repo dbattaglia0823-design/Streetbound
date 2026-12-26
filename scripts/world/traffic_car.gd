@@ -85,6 +85,16 @@ static func patrol_models() -> Array[Dictionary]:
 	return _patrol_models.duplicate(true)
 
 
+## Resolve the fixed civilian and configured patrol art caches before the
+## loading screen leaves. First-use PNG decompression, alpha bounds scans
+## and GPU image readback must not occur while a car spawns mid-physics tick.
+static func prepare_spawn_art() -> void:
+	for index in MODEL_PATHS.size():
+		appearance_for(index)
+	for model in patrol_models():
+		patrol_appearance(model)
+
+
 static func civilian_display_size_px(index: int) -> Vector2:
 	var original := Vector2(BASE_WIDTH_PX,BASE_LENGTH_PX)*TRAFFIC_SIZE_MULTIPLIER
 	var art := appearance_for(index)

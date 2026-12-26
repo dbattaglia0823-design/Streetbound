@@ -178,8 +178,16 @@ func _run() -> void:
 	check("atlas_shape_never_changes",
 		not atlas.miniature and atlas.minimap_shape=="square")
 	if DisplayServer.get_name()!="headless":
+		var Car=load("res://scripts/world/traffic_car.gd")
+		var cached:=true
+		for i in Car.MODEL_PATHS.size():
+			cached=cached and Car.art_cache.has(i) and not Car.art_cache[i].is_empty()
+		for model in Car.patrol_models():
+			cached=cached and Car.art_cache.has(str(model.texture))
+		check("display_startup_warms_all_spawnable_traffic_art",cached)
 		await _native_crop_pixels(scene,hud)
 		await _native_rebase_order(scene,hud)
+		await _native_motion_rebase(scene,hud)
 	print("CIRCULAR MINIMAP MASK: ","PASS" if failures.is_empty() else "FAIL")
 	quit(0 if failures.is_empty() else 1)
 
@@ -272,4 +280,49 @@ func _native_rebase_order(scene:Node,hud:Node)->void:
 		check("rebase_native_pixel_projection_%d"%f,pixel.r>.85 and pixel.b>.85 and pixel.g<.12 and ink._painted_center==new_center)
 		check("rebase_paint_includes_current_frame_geometry_%d"%f,ink._painted_chunks==ink.mirror.built_count)
 	check("rebase_no_redundant_full_repaint",ink.mirror.pending.is_empty() and ink.mirror.built_count-before==expected_cells and ink.full_refreshes-refresh_before==ceili(float(expected_cells)/3.0),[ink.full_refreshes-refresh_before,expected_cells])
+	sentinel.queue_free()
+
+## Real follow input must use a cropped native render at a moving rebase
+## without leaving stale base pixels or gaps when the live crop moves.
+func _native_motion_rebase(scene:Node,hud:Node)->void:
+	var mini:Control=hud.mini_view
+	var ink:Node=mini.ink
+	var offscreen:SubViewport=hud.mini_render
+	var ppm:=244.0/460.0
+	var dims:=Vector2(244,244)
+	var old:=Vector2(111,580)
+	mini.pixels_per_m=ppm
+	mini.center_m=old
+	mini.player_m=old
+	ink.configure(old,ppm,dims)
+	for i in 30:await process_frame
+	var sentinel:=Polygon2D.new()
+	sentinel.position=Vector2(220,580)*20.0
+	sentinel.polygon=PackedVector2Array([Vector2(-150,-150),Vector2(150,-150),Vector2(150,150),Vector2(-150,150)])
+	sentinel.color=Color(1,0,1,1)
+	sentinel.z_as_relative=false
+	sentinel.z_index=96
+	ink.mirror.add_child(sentinel)
+	var count:int=ink.full_refreshes
+	var before:int=ink.patch_refreshes
+	var follow:=Vector2(246,580)
+	mini.player_m=follow
+	mini.update_view_pose()
+	for i in 5:
+		await process_frame
+		await RenderingServer.frame_post_draw
+		check("motion_crop_rebase_%d"%i,ink._motion_crop_only and ink._painted_center==follow and ink._patch_sheet.visible and not ink._sheet.visible and ink._surface.render_target_update_mode==SubViewport.UPDATE_DISABLED)
+		var factor:=float(ink._patch_surface.size.x)/float(ink._patch_surface.size_2d_override.x)
+		var expected:Vector2=(Vector2(220,580)-follow)*ppm+dims*.5+Vector2.ONE*85.0-ink._patch_rect.position
+		var pixel_at:=Vector2i((expected*factor).round())
+		var pixels:Image=ink._patch_surface.get_texture().get_image()
+		var pixel:Color=pixels.get_pixel(pixel_at.x,pixel_at.y) if pixels!=null and not pixels.is_empty() else Color.BLACK
+		check("motion_crop_native_pixel_%d"%i,pixel.r>.85 and pixel.b>.85 and pixel.g<.12)
+	check("motion_crop_rebase_avoids_padded_repaints",ink.full_refreshes==count and ink.patch_refreshes>before and ink._painted_chunks==ink.mirror.built_count)
+	# Move farther than the crop margin, but not enough to change projection.
+	mini.player_m=follow+Vector2(45.0/ppm,0)
+	mini.update_view_pose()
+	await process_frame
+	await RenderingServer.frame_post_draw
+	check("motion_crop_escape_covered_without_padded_repaint",ink._painted_center==follow and ink._patch_rect.encloses(ink._visible_padded_crop().grow(1.0)) and ink.full_refreshes==count)
 	sentinel.queue_free()

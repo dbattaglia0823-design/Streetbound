@@ -99,9 +99,9 @@ func _ready() -> void:
 		center_m=model.extent*.5
 	redraw_map()
 
-func redraw_map() -> void:
+func redraw_map(motion_rebase:=false) -> void:
 	if ink==null: return
-	ink.configure(center_m,pixels_per_m,custom_minimum_size)
+	ink.configure(center_m,pixels_per_m,custom_minimum_size,motion_rebase)
 	scale_bar.ppm=pixels_per_m
 	scale_bar.queue_redraw()
 	view_changed.emit()
@@ -177,4 +177,4 @@ func _update_translation() -> void:
 	var overview := not miniature and pixels_per_m<.35
 	if not overview:
 		var drift: Vector2 = (center_m-ink.center)*pixels_per_m
-		if absf(drift.x)>70 or absf(drift.y)>70: redraw_map()
+		if absf(drift.x)>70 or absf(drift.y)>70: redraw_map(miniature)
