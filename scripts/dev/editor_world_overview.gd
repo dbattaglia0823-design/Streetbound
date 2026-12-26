@@ -127,6 +127,15 @@ func configure_view(center_px: Vector2,screen_px: Vector2,zoom: float,display_sc
 	_set_render_region(plan.region,plan.size)
 
 
+# While a zoomed detail tile is arriving, keep the whole-world texture.
+# A camera-sized high-density atlas is expensive and would be thrown away
+# by the very next completed native tile. If the previous view was itself
+# an overview crop, restore the complete fallback once, not on each pan.
+func ensure_whole_fallback()->void:
+	if not is_instance_valid(full_world) or not is_instance_valid(viewport) or render_region_px==whole_region_px:return
+	var full_density:=float(MAX_TEXTURE_SIZE)/maxf(whole_region_px.size.x,whole_region_px.size.y)
+	_set_render_region(whole_region_px,Vector2i((whole_region_px.size*full_density).ceil()))
+
 func _set_render_region(region: Rect2,raster: Vector2i) -> void:
 	if region==render_region_px and viewport.size==raster:return
 	render_region_px=region

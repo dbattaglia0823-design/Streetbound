@@ -27,19 +27,30 @@ static func is_tree_canopy(prop: Dictionary) -> bool:
 		"map building assets/nature/pine.svg",
 		"map building assets/nature/palm.svg"]
 
-var prop_list: Array[Dictionary] = []
+var prop_list: Array[Dictionary] = []:
+	set(value):
+		prop_list=value
+		_editor_bounds_valid=false
 var guardrail_art_post_phases:Dictionary={}
 var guardrail_art_terminal_ends:Dictionary={}
 var ignore_editor_mask:=false
 var suppressed_preview_id:=""
 ## Only the editor uses this filter; runtime batches already contain one layer.
 var filter_default_draw_order:=false
-var origin_m := Vector2.ZERO
+var origin_m := Vector2.ZERO:
+	set(value):
+		origin_m=value
+		_editor_bounds_valid=false
 # Editor-only render subset; authoritative prop_list and runtime chunks
 # remain untouched. Culling is opt-in and overdraws a conservative margin.
 var editor_cull_region:=Rect2()
 var editor_cull_enabled:=false
 var editor_draw_prop_count:=0
+var _editor_bounds_valid:=false
+var _editor_bounds:Array[Rect2]=[]
+var _editor_visible_indices:=PackedInt32Array()
+var _editor_visible_props:Array[Dictionary]=[]
+var editor_bounds_rebuild_count:=0
 # The padded native minimap has its own conservative render-only bounds.
 # Never mutate its source prop inventory or the editor/live-world filter.
 var map_render_cull_region:=Rect2()
@@ -47,45 +58,74 @@ var map_render_cull_enabled:=false
 func set_map_render_cull(view:Rect2,enabled:bool)->void:
 	if map_render_cull_enabled==enabled and (not enabled or map_render_cull_region==view):return
 	map_render_cull_enabled=enabled;map_render_cull_region=view;queue_redraw()
+func invalidate_editor_bounds()->void:
+	_editor_bounds_valid=false
+	if editor_cull_enabled:queue_redraw()
+
+func _update_editor_visible()->bool:
+	var rebuilt:=not _editor_bounds_valid
+	if rebuilt:
+		_editor_bounds.clear()
+		for prop in prop_list:_editor_bounds.append(editor_prop_bounds(prop,origin_m))
+		_editor_bounds_valid=true
+		editor_bounds_rebuild_count+=1
+		_editor_visible_indices=PackedInt32Array()
+		_editor_visible_props=[]
+	var indices:=PackedInt32Array()
+	for i in _editor_bounds.size():
+		var bounds:Rect2=_editor_bounds[i]
+		if not bounds.has_area() or editor_cull_region.intersects(bounds,true):indices.append(i)
+	if indices==_editor_visible_indices:return rebuilt
+	_editor_visible_indices=indices
+	_editor_visible_props=[]
+	for i in indices:_editor_visible_props.append(prop_list[i])
+	return true
+
 func set_editor_cull(view:Rect2,enabled:bool)->void:
 	if editor_cull_enabled==enabled and (not enabled or editor_cull_region==view):return
-	editor_cull_enabled=enabled;editor_cull_region=view;queue_redraw()
+	var switched:=editor_cull_enabled!=enabled
+	editor_cull_enabled=enabled;editor_cull_region=view
+	if not enabled or _update_editor_visible() or switched:queue_redraw()
 
 static func editor_prop_may_render_in(prop:Dictionary,region:Rect2,origin:Vector2=Vector2.ZERO)->bool:
+	var bounds:=editor_prop_bounds(prop,origin)
+	return not bounds.has_area() or region.intersects(bounds,true)
+
+static func editor_prop_bounds(prop:Dictionary,origin:Vector2=Vector2.ZERO)->Rect2:
 	var raw:Array=prop.get("p",[])
-	if raw.size()!=2:return true
+	if raw.size()!=2:return Rect2()
 	var center:Vector2=(Vector2(float(raw[0]),float(raw[1]))-origin)*PPM
 	var kind:String=str(prop.get("kind",""))
 	var size:Array=prop.get("size",[])
-	if size.size()!=2 and kind not in ["sidewalk","guardrail"]:return true
+	if size.size()!=2 and kind not in ["sidewalk","guardrail"]:return Rect2()
 	var reach:=Vector2(float(size[0]),float(size[1])).length()*PPM+64.0 if size.size()==2 else 0.0
 	if prop.has("asset_path") and (str(prop.asset_path).begins_with("Map Building Assets/") or str(prop.asset_path).begins_with("Vehicles/")) and not prop.has("facade_path") and not Art.Skyline.preview_enabled() and Art.Skyline.display_route(str(prop.asset_path)).is_empty():
 		# Original artwork draw_rect is exactly the nominal authored rectangle.
-		return region.grow(reach).has_point(center)
+		return Rect2(center-Vector2.ONE*reach,Vector2.ONE*reach*2.0)
 	if kind in ["tree","pine","palm","lamp"] and not prop.has("asset_path") and not prop.has("poi") and not prop.has("downtown_pilot_style"):
-		return region.grow(reach).has_point(center)
+		return Rect2(center-Vector2.ONE*reach,Vector2.ONE*reach*2.0)
 	if kind in ["lot","forecourt"] and not prop.has("asset_path"):
 		# Include the actual native parking throat as well as rotated apron.
 		var bounds:=Rect2(center-Vector2.ONE*reach,Vector2.ONE*reach*2.0)
 		var angle:=float(prop.get("angle",0.0))
 		for p in ParkingAccess.lot_outline(prop):bounds=bounds.expand(center+(p*PPM).rotated(angle))
 		for p in ParkingAccess.polygon(prop):bounds=bounds.expand(center+(p*PPM).rotated(angle))
-		return region.intersects(bounds.grow(64.0),true)
+		return bounds.grow(64.0)
 	if kind in ["sidewalk","guardrail"]:
 		var raw_points:Array=prop.get(kind+"_points",[])
 		var axes:Array=prop.get(kind+"_scale",[1.0,1.0])
-		if raw_points.size()<2 or axes.size()!=2:return true
+		if raw_points.size()<2 or axes.size()!=2:return Rect2()
 		var scale_axes:=Vector2(float(axes[0]),float(axes[1]))
 		var angle:=float(prop.get("angle",0.0))
 		var bounds:=Rect2(center,Vector2.ZERO)
 		for raw_point in raw_points:
-			if not raw_point is Array or raw_point.size()!=2:return true
+			if not raw_point is Array or raw_point.size()!=2:return Rect2()
 			bounds=bounds.expand((Vector2(float(raw_point[0]),float(raw_point[1]))*PPM*scale_axes).rotated(angle)+center)
 		var width:float=float(prop.get(kind+"_width",3.0 if kind=="sidewalk" else .65))
 		var margin:float=(absf(width)*PPM*1.12+32.0)*maxf(1.0,maxf(absf(scale_axes.x),absf(scale_axes.y)))
-		return region.intersects(bounds.grow(margin),true)
+		return bounds.grow(margin)
 	# Unknown/pilot or substituted art can have arbitrary visual overhang.
-	return true
+	return Rect2()
 
 func _ready() -> void:
 	texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
@@ -97,11 +137,13 @@ func _draw() -> void:
 	# each branch's dark border AFTER its neighbor's pale paving would leave
 	# an artificial stripe across T and X junctions.
 	var visible_props:=prop_list
-	if editor_cull_enabled or map_render_cull_enabled:
+	if editor_cull_enabled:
+		if not _editor_bounds_valid:_update_editor_visible()
+		visible_props=_editor_visible_props
+	elif map_render_cull_enabled:
 		visible_props=[]
-		var cull_region:=editor_cull_region if editor_cull_enabled else map_render_cull_region
 		for prop in prop_list:
-			if editor_prop_may_render_in(prop,cull_region,origin_m):visible_props.append(prop)
+			if editor_prop_may_render_in(prop,map_render_cull_region,origin_m):visible_props.append(prop)
 	editor_draw_prop_count=visible_props.size()
 	var walks: Array[Dictionary]=[]
 	for prop in visible_props:

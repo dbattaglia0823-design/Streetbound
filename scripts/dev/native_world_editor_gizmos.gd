@@ -100,7 +100,7 @@ func _close_diagnostics_update()->void:
 		close_diagnostic_source.hide();_close_diagnostic_key=[];return
 	var key:Array=[world.get_instance_id() if is_instance_valid(world) else 0,network.get_instance_id() if is_instance_valid(network) else 0,_visual_context_stamp,_baseline_stamp,_visual_road_stamp,preview_network_stamp,_local_visual_valid,network_is_draft,show_lanes,show_junctions,int(layer_flags.get("road_isolation_layer",99)),hash(Roads.editor_hidden),selected.get("kind",""),selected.get("index",-1)]
 	var visible:=_camera_paint_rect()
-	var padded:=visible.grow(64.0/maxf(.003,zoom_level)+PPM*4.0)
+	var padded:=visible.grow(160.0/maxf(.003,zoom_level)+PPM*4.0)
 	if _close_diagnostic_key!=key or _cull_region_stale(_close_diagnostic_view,visible,padded):
 		_close_diagnostic_key=key;_close_diagnostic_view=padded
 		close_diagnostic_redraw_count+=1;close_diagnostic_source.queue_redraw()
@@ -118,7 +118,7 @@ func _actual_scenery_view()->Rect2:
 
 func _live_scenery_cull(view:Rect2,enabled:bool)->void:
 	if not is_instance_valid(preview_scenery):return
-	var padded:=view.grow(96.0/maxf(.003,zoom_level))
+	var padded:=view.grow(240.0/maxf(.003,zoom_level))
 	if not enabled:_live_scenery_view=Rect2()
 	elif _cull_region_stale(_live_scenery_view,view,padded):_live_scenery_view=padded
 	preview_scenery.set_editor_cull(_live_scenery_view,enabled)
@@ -463,7 +463,7 @@ func _sync_auto_rail_visibility()->void:
 func _update_auto_rail_view()->void:
 	if not is_instance_valid(auto_rail_scenery) or not is_inside_tree():return
 	var view:=_actual_scenery_view()
-	var padded:=view.grow(96.0/maxf(.003,zoom_level))
+	var padded:=view.grow(240.0/maxf(.003,zoom_level))
 	if _cull_region_stale(_auto_rail_view,view,padded):_auto_rail_view=padded
 	auto_rail_scenery.set_editor_cull(_auto_rail_view,true)
 
@@ -682,8 +682,8 @@ func _refresh_parking_roads() -> void:
 		if review.has("access"):instance.road_access=review.access
 		instance["stall_blockers"]=review.stall_blockers if review.has("stall_blockers") else ParkingReview.source_solids(instance,draft_doc.get("props",[]),indexed)
 	if initialized:
-		preview_scenery.queue_redraw()
-		for art in preview_order_batches:art.queue_redraw()
+		preview_scenery.invalidate_editor_bounds();preview_scenery.queue_redraw()
+		for art in preview_order_batches:art.invalidate_editor_bounds();art.queue_redraw()
 
 
 func _refresh_drag_canvases() -> void:
@@ -1034,35 +1034,42 @@ static func draft_sidewalk_width(road: Dictionary) -> float:
 	return AutoWalkways.width_px(road)
 
 
-func _draw_preview_sidewalks(line: PackedVector2Array, road_width: float, width: float, canvas: Node2D = null) -> void:
+func _draw_preview_sidewalks(line: PackedVector2Array, road_width: float, width: float, canvas: Node2D = null, clip_view:Rect2=Rect2()) -> void:
 	if canvas==null:canvas=self
 	if width<=0.0 or line.size()<2:return
 	for side in [-1.0,1.0]:
+		# Compute the true offset curve before clipping it. Slab seams use the
+		# cumulative station on that very curve, not the centerline distance.
+		# Consequently neither miters nor seam phase jump when panning.
 		var walk := AutoWalkways.urban_sidewalk_center(line,road_width,float(side),width)
-		canvas.draw_polyline(walk,AutoWalkways.SIDEWALK_EDGE,width+8.0,true)
-		canvas.draw_polyline(walk,AutoWalkways.SIDEWALK_BASE,width+2.0,true)
 		var outside := AutoWalkways.urban_sidewalk_outer(line,road_width,float(side),width)
-		canvas.draw_polyline(outside,Color("aaa99e"),3.0,true)
+		var runs:=viewport_runs(walk,0.0,clip_view)
+		for run in runs:
+			canvas.draw_polyline(run.path,AutoWalkways.SIDEWALK_EDGE,width+8.0,true)
+			canvas.draw_polyline(run.path,AutoWalkways.SIDEWALK_BASE,width+2.0,true)
+		for run in viewport_runs(outside,0.0,clip_view):canvas.draw_polyline(run.path,Color("aaa99e"),3.0,true)
 		# At distant zoom the slab seams are subpixel; keep the sidewalk
 		# itself visible and add the actual slab spacing when zoomed in.
 		if zoom_level<.12 or width<8.0:continue
 		var spacing := clampf(width,PPM*1.2,PPM*2.4)
-		var passed := 0.0
 		var seams := PackedVector2Array()
-		for i in range(1,walk.size()):
-			var length := walk[i-1].distance_to(walk[i])
-			if length<.001:continue
-			var tangent := (walk[i]-walk[i-1])/length
-			var normal := tangent.orthogonal()
-			for station in Roads.wear_stations(passed,length,spacing):
-				var p := walk[i-1]+tangent*(station-passed)
-				var seam_view:=_draft_junction_paint_view if preview_junction_canvases.has(canvas) else _draft_road_paint_view
-				if canvas==self:
-					if not _visible_point(p):continue
-				elif not seam_view.grow(PPM*5.0+width).has_point(p):continue
-				seams.append(p-normal*(width*.5-3.0))
-				seams.append(p+normal*(width*.5-3.0))
-			passed+=length
+		for run in runs:
+			var path:PackedVector2Array=run.path
+			var passed:float=run.phase
+			for i in range(1,path.size()):
+				var length := path[i-1].distance_to(path[i])
+				if length<.001:continue
+				var tangent := (path[i]-path[i-1])/length
+				var normal := tangent.orthogonal()
+				for station in Roads.wear_stations(passed,length,spacing):
+					var p := path[i-1]+tangent*(station-passed)
+					var seam_view:=_draft_junction_paint_view if preview_junction_canvases.has(canvas) else _draft_road_paint_view
+					if canvas==self:
+						if not _visible_point(p):continue
+					elif not seam_view.grow(PPM*5.0+width).has_point(p):continue
+					seams.append(p-normal*(width*.5-3.0))
+					seams.append(p+normal*(width*.5-3.0))
+				passed+=length
 		if not seams.is_empty():canvas.draw_multiline(seams,AutoWalkways.SIDEWALK_SEAM,2.4,true)
 
 
@@ -1093,8 +1100,30 @@ static func railway_gaps(path: PackedVector2Array, rails: Array, sidewalk: float
 	return gaps
 
 
-func _rebuild_draft_road_paint(view:Rect2) -> void:
-	draft_road_rebuild_count+=1
+var _prepared_road_key:Array=[]
+var _prepared_road_records:Array[Dictionary]=[]
+var _prepared_junctions_by_road:Dictionary={}
+var _prepared_source_roads:Dictionary={}
+var _prepared_source_lines:Dictionary={}
+var road_plan_rebuild_count:=0
+
+func _prepared_line(road:Dictionary,baked:bool=false)->PackedVector2Array:
+	var id:=str(road.id)+("|baked" if baked else "|source")
+	if not _prepared_source_lines.has(id):_prepared_source_lines[id]=_draft_line(road,baked)
+	return _prepared_source_lines[id]
+
+func _prepare_road_records(key:Array) -> void:
+	if _prepared_road_key==key:return
+	_prepared_road_key=key
+	_prepared_road_records.clear();_prepared_junctions_by_road.clear();_prepared_source_roads.clear();_prepared_source_lines.clear()
+	road_plan_rebuild_count+=1
+	for road in draft_doc.get("roads",[]):_prepared_source_roads[int(str(road.id).trim_prefix("road-"))]=road
+	for junction in visual_junctions():
+		if bool(junction.get("alley_access",false)):continue
+		for arm in junction.approaches:
+			var id:=int(arm.road)
+			if not _prepared_junctions_by_road.has(id):_prepared_junctions_by_road[id]=[]
+			_prepared_junctions_by_road[id].append({"junction":junction,"arm":arm})
 	var ordered_roads: Array=draft_doc.get("roads",[]).duplicate()
 	var road_indices: Array=range(ordered_roads.size())
 	road_indices.sort_custom(func(a: int,b: int)->bool:
@@ -1108,12 +1137,10 @@ func _rebuild_draft_road_paint(view:Rect2) -> void:
 	# Each explicit draw-order layer is staged: all sidewalks/foundations,
 	# then pavement, then lane paint. Neighboring sidewalks cannot paint
 	# across a road in the same layer at an intersection.
-	var groups: Dictionary={}
-	var overlays: Array[Dictionary]=[]
 	var rail_paths: Array=[]
 	for rail in ordered_roads:
 		if str(rail.get("roadClass",""))!="railway":continue
-		var line := _draft_line(rail,false)
+		var line := _prepared_line(rail,false)
 		if line.size()<2:continue
 		var bounds := Rect2(line[0],Vector2.ZERO)
 		for p in line:bounds=bounds.expand(p)
@@ -1141,10 +1168,9 @@ func _rebuild_draft_road_paint(view:Rect2) -> void:
 		var changed: bool=geometry_changed or bridge_redraw_roads.has(int(id.trim_prefix("road-"))) or Roads.editor_hidden.has(int(id.trim_prefix("road-")))
 		var focused: bool = selected_source_id == id or group_selected_lookup.has(id)
 		if not changed and not focused:continue
-		var line := _draft_line(road,not geometry_changed)
+		var line := _prepared_line(road,not geometry_changed)
 		if line.size()<2:continue
 		var road_width := float(road.get("width",10))*road_width_scale*PPM
-		if not focused and not _path_visible_in(line,road_width*.5+PPM*30,view):continue
 		var gaps: Array=[]
 		if changed and str(road.get("roadClass",""))!="railway" and EditSession.road_touches_layer(road,0) and not road.has("elevation") and not rail_paths.is_empty():
 			gaps=railway_gaps(line,rail_paths,draft_sidewalk_width(road))
@@ -1153,43 +1179,65 @@ func _rebuild_draft_road_paint(view:Rect2) -> void:
 			var numeric_id := int(id.trim_prefix("road-"))
 			var total := 0.0
 			for i in range(1,line.size()):total+=line[i-1].distance_to(line[i])/PPM
-			for junction in visual_junctions():
-				if bool(junction.get("alley_access",false)):continue
-				for arm in junction.approaches:
-					if int(arm.road)!=numeric_id:continue
-					var station:=float(arm.station)
-					var origin:=float(arm.get("origin_station",-1.0))
-					if origin<0.0:
-						var center:=Vector2(junction.p[0],junction.p[1])*PPM
-						var along:=0.0
-						var nearest:=INF
-						origin=0.0
-						for i in range(1,line.size()):
-							var q:=Geometry2D.get_closest_point_to_segment(center,line[i-1],line[i])
-							var d:=q.distance_squared_to(center)
-							if d<nearest:
-								nearest=d
-								origin=along+line[i-1].distance_to(q)/PPM
-							along+=line[i-1].distance_to(line[i])/PPM
-					gaps.append([maxf(0.0,minf(origin,station)-.5),minf(total,maxf(origin,station)+.5)])
-					if bool(junction.get("continuous_bend",false)) or bool(junction.get("road_end_join",false)):
-						bend_gaps.append([0.0,station] if int(arm.side)>0 else [station,total])
+			for pair in _prepared_junctions_by_road.get(numeric_id,[]):
+				var junction:Dictionary=pair.junction
+				var arm:Dictionary=pair.arm
+				var station:=float(arm.station)
+				var origin:=float(arm.get("origin_station",-1.0))
+				if origin<0.0:
+					var center:=Vector2(junction.p[0],junction.p[1])*PPM
+					var along:=0.0
+					var nearest:=INF
+					origin=0.0
+					for i in range(1,line.size()):
+						var q:=Geometry2D.get_closest_point_to_segment(center,line[i-1],line[i])
+						var d:=q.distance_squared_to(center)
+						if d<nearest:
+							nearest=d
+							origin=along+line[i-1].distance_to(q)/PPM
+						along+=line[i-1].distance_to(line[i])/PPM
+				gaps.append([maxf(0.0,minf(origin,station)-.5),minf(total,maxf(origin,station)+.5)])
+				if bool(junction.get("continuous_bend",false)) or bool(junction.get("road_end_join",false)):
+					bend_gaps.append([0.0,station] if int(arm.side)>0 else [station,total])
 		bend_gaps.sort_custom(func(a: Array,b: Array)->bool:return float(a[0])<float(b[0]))
 		gaps.append_array(bend_gaps)
 		gaps.sort_custom(func(a: Array,b: Array)->bool:return float(a[0])<float(b[0]))
 		var record := {"road":road,"id":id,"line":line,"width":road_width,"focused":focused,"rail_gaps":gaps,"bend_gaps":bend_gaps}
+		var bounds:=Rect2(line[0],Vector2.ZERO)
+		for point in line:bounds=bounds.expand(point)
+		record["bounds"]=bounds.grow(road_width*.5+PPM*30.0)
+		record["changed"]=changed
 		if changed:
-			var clip_view:=Rect2() if _draft_road_paint_key.size()>3 and bool(_draft_road_paint_key[3]) else view.grow(road_width*.5+draft_sidewalk_width(road)+PPM*10.0)
-			var bend_parts:Array[Dictionary]=[];var mark_parts:Array[Dictionary]=[];var railway_parts:Array[Dictionary]=[]
-			for part in RailClip.parts(line,0.0,bend_gaps):bend_parts.append_array(viewport_runs(part.path,float(part.phase),clip_view))
+			var railway_parts:Array[Dictionary]=[]
+			if str(road.get("roadClass",""))=="railway":railway_parts.assign(_visible_rail_parts(road,line))
 			var walk_parts:=RailClip.parts(line,0.0,gaps)
-			for part in walk_parts:mark_parts.append_array(viewport_runs(part.path,float(part.phase),clip_view))
-			if str(road.get("roadClass",""))=="railway":
-				for part in _visible_rail_parts(road,line):railway_parts.append_array(viewport_runs(part.path,float(part.phase),clip_view))
-			record.merge({"bend_parts":bend_parts,"mark_parts":mark_parts,"walk_parts":walk_parts,"railway_parts":railway_parts})
-		if changed:
-			var order := int(road.get("drawOrder",0))
-			if str(road.get("roadClass",""))=="alley" and order==0:order=-1
+			record.merge({"bend_parts":RailClip.parts(line,0.0,bend_gaps),"mark_parts":walk_parts,"walk_parts":walk_parts,"railway_parts":railway_parts})
+			var order:=int(road.get("drawOrder",0))
+			record["order"]=-1 if str(road.get("roadClass",""))=="alley" and order==0 else order
+		_prepared_road_records.append(record)
+
+func _rebuild_draft_road_paint(view:Rect2) -> void:
+	draft_road_rebuild_count+=1
+	# Selection only affects highlighted records; topology and path station
+	# tables remain stable while the camera crosses the map.
+	var key:Array=[_road_geometry_key(),selected_source_id,hash(group_selected_ids)]
+	_prepare_road_records(key)
+	var groups:Dictionary={}
+	var overlays:Array[Dictionary]=[]
+	var whole:bool=_draft_road_paint_key.size()>3 and bool(_draft_road_paint_key[3])
+	for prepared in _prepared_road_records:
+		var bounds:Rect2=prepared.bounds
+		if not bool(prepared.focused) and not view.intersects(bounds,true):continue
+		var record:Dictionary=prepared.duplicate(false)
+		if bool(record.changed):
+			if not whole:
+				var clip_view:=view.grow(float(record.width)*.5+draft_sidewalk_width(record.road)+PPM*10.0)
+				for field in ["bend_parts","mark_parts","railway_parts"]:
+					var parts:Array[Dictionary]=[]
+					for part in prepared[field]:parts.append_array(viewport_runs(part.path,float(part.phase),clip_view))
+					record[field]=parts
+				record.walk_clip=clip_view
+			var order:int=record.order
 			if not groups.has(order):groups[order]=[]
 			groups[order].append(record)
 		overlays.append(record)
@@ -1222,7 +1270,7 @@ func _prepare_static_road_paint()->void:
 	# At full fit, source roads are in the authored extent; retain their
 	# complete exact draw list even if the user pans past the map boundary.
 	var whole:bool=zoom_level<.10 and world_rect.has_area() and visible.size.x>=world_rect.size.x and visible.size.y>=world_rect.size.y
-	var padded:=world_rect.grow(PPM*100.0) if whole else visible.grow(64.0/maxf(.003,zoom_level))
+	var padded:=world_rect.grow(PPM*100.0) if whole else visible.grow(160.0/maxf(.003,zoom_level))
 	var junction_key:Array=[geometry_key,zoom_level>=.12,whole]
 	# Continuous bend sidewalks only paint their fine slab seams at detail
 	# zoom. Their seam coverage uses the same padded rect as road art.
@@ -1260,10 +1308,10 @@ func _draw_draft() -> void:
 				var spec: Dictionary = road.jump.merged(preview,true)
 				RoadJump.draw_footprint(self,spec,Vector2(preview.lip)*PPM,preview.direction,true)
 		draw_polyline(entry.line,Color("#ffb653"),3.0,true)
-	for road in draft_doc.get("roads",[]):
+	for road in draft_doc.get("roads",[]) if not selected_source_id.is_empty() else []:
+		if str(road.id)!=selected_source_id:continue
 		if not layer_flags.get("roads",true):continue
 		if not EditSession.road_touches_layer(road,int(layer_flags.get("road_isolation_layer",99))):continue
-		if str(road.id)!=selected_source_id:continue
 		var handles:=_draft_anchors(road)
 		for i in handles.size():
 			var active:=anchor_style(str(road.id),selected_source_id,i,selected_anchor_index)=="active"
@@ -1522,6 +1570,8 @@ func _cached_walk_junctions()->Array[Dictionary]:
 
 func invalidate_scenery_raster()->void:
 	if is_instance_valid(scenery_cache):scenery_cache.invalidate()
+	if is_instance_valid(preview_scenery):preview_scenery.invalidate_editor_bounds()
+	for art in preview_order_batches:art.invalidate_editor_bounds()
 
 func _process(_dt:float)->void:
 	_update_fit_diagnostics()
@@ -1559,8 +1609,7 @@ func _visible_point(p: Vector2) -> bool:
 
 func _draw_draft_junctions(shoulder: bool, canvas: Node2D, band: int) -> void:
 	if not has_visual_topology() or not layer_flags.get("roads",true):return
-	var source_roads: Dictionary={}
-	for road in draft_doc.get("roads",[]):source_roads[int(str(road.id).trim_prefix("road-"))]=road
+	var source_roads:Dictionary=_prepared_source_roads
 	for junction in visual_junctions():
 		if bool(junction.get("alley_access",false)):continue
 		if Roads.junction_draw_z(junction,source_roads)!=band:continue
@@ -1584,9 +1633,7 @@ func _draw_draft_junctions(shoulder: bool, canvas: Node2D, band: int) -> void:
 				Roads.junction_pavement(canvas,outline,junction,source_roads,Vector2.ZERO,true)
 			continue
 		if bool(junction.get("continuous_bend",false)):
-			var main: Dictionary={}
-			for road in draft_doc.get("roads",[]):
-				if int(str(road.id).trim_prefix("road-"))==int(junction.approaches[0].road):main=road;break
+			var main:Dictionary=source_roads.get(int(junction.approaches[0].road),{})
 			var bend:=PackedVector2Array()
 			for p in junction.bend_path:bend.append(Vector2(p[0],p[1])*PPM)
 			var width:=float(junction.approaches[0].width)*PPM
@@ -1734,7 +1781,7 @@ func _draw() -> void:
 				draw_polyline(path,Color(1.0,0.92,0.28,0.91),6.0,true)
 	# Group selection and drag rectangle are purely editor overlays.
 	if not runtime_playtest:
-		for category in ["roads","regions","markers"]:
+		for category in (["roads","regions","markers"] if not group_selected_lookup.is_empty() else []):
 			var layer_name: String={"roads":"roads","regions":"terrain","markers":"markers"}[category]
 			if not bool(layer_flags.get(layer_name,true)):continue
 			for item in draft_doc.get(category,[]):
@@ -1884,7 +1931,9 @@ func _paint_draft_road_band(order: int, canvas: Node2D) -> void:
 		var sidewalk_px := draft_sidewalk_width(road)
 		if sidewalk_px>0.0:
 			for section in entry.walk_parts:
-				_draw_preview_sidewalks(section.path,road_width,sidewalk_px,canvas)
+				var clip_view:Rect2=entry.get("walk_clip",Rect2())
+				if clip_view.has_area() and not _path_visible_in(section.path,road_width*.5+sidewalk_px,clip_view):continue
+				_draw_preview_sidewalks(section.path,road_width,sidewalk_px,canvas,clip_view)
 		elif alley:
 			for section in entry.bend_parts:canvas.draw_polyline(section.path,Color("#77736b"),road_width+10.0,true)
 		elif str(road.get("roadClass","city"))!="city":
@@ -1929,7 +1978,7 @@ func _paint_draft_alley_access(order: int,canvas: CanvasItem) -> void:
 	var alleys: Array=[]
 	for road in draft_doc.get("roads",[]):
 		if str(road.get("roadClass",""))!="alley" or not EditSession.road_touches_layer(road,0):continue
-		var line:=_draft_line(road,false)
+		var line:=_prepared_line(road,false)
 		var width:=float(road.width)*road_width_scale*PPM
 		if line.size()>=2 and _path_visible_in(line,width*.5+PPM*15,_draft_alley_paint_view):alleys.append({"line":line,"width":width})
 	if alleys.is_empty():return
@@ -1937,9 +1986,7 @@ func _paint_draft_alley_access(order: int,canvas: CanvasItem) -> void:
 	var gaps_by_road: Dictionary={}
 	for junction in bends:
 		if not bool(junction.get("continuous_bend",false)):continue
-		var main: Dictionary={}
-		for road in draft_doc.roads:
-			if int(str(road.id).trim_prefix("road-"))==int(junction.approaches[0].road):main=road;break
+		var main:Dictionary=_prepared_source_roads.get(int(junction.approaches[0].road),{})
 		if main.is_empty() or int(main.get("drawOrder",0))!=order:continue
 		var bend:=PackedVector2Array()
 		for raw in junction.bend_path:bend.append(Vector2(raw[0],raw[1])*PPM)
@@ -1953,7 +2000,7 @@ func _paint_draft_alley_access(order: int,canvas: CanvasItem) -> void:
 		if int(road.get("drawOrder",0))!=order:continue
 		var walk:=draft_sidewalk_width(road)
 		if walk<=0.0:continue
-		var line:=_draft_line(road,false)
+		var line:=_prepared_line(road,false)
 		var width:=float(road.width)*road_width_scale*PPM
 		if line.size()<2 or not _path_visible_in(line,width*.5+walk,_draft_alley_paint_view):continue
 		var gaps: Array=gaps_by_road.get(int(str(road.id).trim_prefix("road-")),[])

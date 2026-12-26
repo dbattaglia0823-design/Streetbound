@@ -41,6 +41,7 @@ func run()->void:
 	var editor:Node=scene.native_world_editor
 	check("actual_standalone_editor_opens",editor.active and editor.source_ready)
 	check("opens_immutable_haven_as_separate_draft",editor.map_switcher.open_catalog(editor,"haven-reach.world.json"))
+	check("source_draft_cancels_hidden_baked_tile_work",editor.render_tiles.pending.is_empty() and editor.render_tiles.tiles.is_empty() and not editor.render_tiles.is_processing())
 	if not editor.map_switcher.custom:quit(1);return
 	var deadline:=Time.get_ticks_msec()+30000
 	while not editor.traffic_preview.is_current() and Time.get_ticks_msec()<deadline:await process_frame
@@ -61,8 +62,10 @@ func run()->void:
 	before=counts(g)
 	view_at(g,close+Vector2(20,10)/.13,screen,.13)
 	check("detail_small_pan_retains_padded_exact_art",counts(g)==before,[before,counts(g)])
-	view_at(g,close+Vector2(220,0)/.13,screen,.13)
+	var road_plans:int=g.road_plan_rebuild_count
+	view_at(g,close+Vector2(440,0)/.13,screen,.13)
 	check("detail_pan_leaving_padding_rebuilds_all_visible_geometry",counts(g).x>before.x and counts(g).y>before.y and counts(g).z>before.z,[before,counts(g)])
+	check("detail_pan_reuses_geometry_plan_without_recomputing_topology",g.road_plan_rebuild_count==road_plans,[road_plans,g.road_plan_rebuild_count])
 	view_at(g,world_center,screen,.012)
 	before=counts(g)
 	g.layer_flags["road_isolation_layer"]=-1;g._prepare_static_road_paint()

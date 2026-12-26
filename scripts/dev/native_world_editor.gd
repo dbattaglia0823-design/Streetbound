@@ -2525,7 +2525,7 @@ func _process(dt: float) -> void:
 	traffic_preview.poll()
 	_update_traffic_preview()
 	_asset_refresh_elapsed+=dt
-	if _asset_refresh_elapsed>=_asset_scan_interval and pending_drag.is_empty() and not gate_shape_edit.dragging:
+	if _asset_refresh_elapsed>=_asset_scan_interval and pending_drag.is_empty() and not gate_shape_edit.dragging and not _right_drag and not Input.is_physical_key_pressed(KEY_W) and not Input.is_physical_key_pressed(KEY_A) and not Input.is_physical_key_pressed(KEY_S) and not Input.is_physical_key_pressed(KEY_D) and not Input.is_physical_key_pressed(KEY_UP) and not Input.is_physical_key_pressed(KEY_LEFT) and not Input.is_physical_key_pressed(KEY_DOWN) and not Input.is_physical_key_pressed(KEY_RIGHT):
 		_asset_refresh_elapsed=0.0
 		_scan_asset_library()
 	if not map_switcher.custom and is_instance_valid(overview_sprite):overview_sprite.visible=not render_tiles.ready_to_show
@@ -2572,8 +2572,11 @@ func _update_view(force: bool = false) -> void:
 		render_tiles.configure(editor_camera.get_screen_center_position(),get_viewport().get_visible_rect().size,editor_camera.zoom.x)
 		if is_instance_valid(overview_sprite):overview_sprite.visible=not render_tiles.ready_to_show
 		if not render_tiles.ready_to_show and is_instance_valid(overview_renderer):
-			var display_scale:=get_viewport().get_stretch_transform().get_scale()
-			overview_renderer.configure_view(editor_camera.get_screen_center_position(),get_viewport().get_visible_rect().size,editor_camera.zoom.x,maxf(display_scale.x,display_scale.y))
+			if render_tiles.detailed:
+				overview_renderer.ensure_whole_fallback()
+			else:
+				var display_scale:=get_viewport().get_stretch_transform().get_scale()
+				overview_renderer.configure_view(editor_camera.get_screen_center_position(),get_viewport().get_visible_rect().size,editor_camera.zoom.x,maxf(display_scale.x,display_scale.y))
 	_sync_editor_preview()
 	# Configure the current zoom's tile coverage and update the preview mask
 	# first. Otherwise a detail-to-overview transition uses the previous

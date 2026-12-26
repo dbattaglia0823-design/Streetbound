@@ -772,7 +772,11 @@ func refresh(e) -> void:
 	terrain.visible=e.layer_flags.terrain
 func update_view(e) -> void:
 	if is_instance_valid(e.overview_renderer):e.overview_renderer.visible=false
-	if is_instance_valid(e.render_tiles):e.render_tiles.visible=false
+	if is_instance_valid(e.render_tiles):
+		# A custom draft has its own static native art; do not continue
+		# constructing hidden baked-map detail tiles behind that editor.
+		if not e.render_tiles.tiles.is_empty() or not e.render_tiles.pending.is_empty():e.render_tiles._suspend_tiles()
+		e.render_tiles.visible=false
 	e.gizmos.set_view(e.editor_camera.global_position,e.get_viewport().get_visible_rect().size,e.editor_camera.zoom.x)
 	e.zoom_label.text="%.1f%%"%(e.editor_camera.zoom.x*100)
 	e.status.text="%s  |  %d × %d m  |  %d roads · %d regions · %d objects"%[e.authoring.doc.name,e.authoring.doc.world.width,e.authoring.doc.world.height,e.authoring.doc.roads.size(),e.authoring.doc.regions.size(),e.authoring.doc.props.size()]

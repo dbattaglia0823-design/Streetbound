@@ -1,6 +1,7 @@
 extends SceneTree
 ## Pure conservative render-ink broad phase. Actual native pixel equality
 ## is separately checked by native_editor_scenery_capture_parity.gd (real GL).
+const Scenery=preload("res://scripts/world/coast_scenery.gd")
 const Cache=preload("res://scripts/dev/editor_draft_scenery_cache.gd")
 var failures:=0
 func _initialize()->void:
@@ -31,6 +32,17 @@ func _initialize()->void:
 	var snapshot:=source.duplicate(true)
 	var captured:=Cache.capture_props(source,region,Vector2.ZERO)
 	check("capture_preserves_exact_source_order_and_records",captured==[leaves,texture,crossing,rotated] and source==snapshot)
+	var canvas:=Scenery.new()
+	canvas.prop_list=source
+	canvas.set_editor_cull(region,true)
+	check("cached_editor_cull_matches_reference_order",canvas._editor_visible_props==captured)
+	var builds:=canvas.editor_bounds_rebuild_count
+	canvas.set_editor_cull(region.grow(2),true)
+	check("panning_reuses_conservative_bounds",canvas.editor_bounds_rebuild_count==builds and canvas._editor_visible_props==captured)
+	canvas.prop_list=[far]
+	canvas.set_editor_cull(region.grow(4),true)
+	check("new_source_invalidates_render_bounds",canvas.editor_bounds_rebuild_count==builds+1 and canvas._editor_visible_props.is_empty())
+	canvas.free()
 	print("NATIVE EDITOR SCENERY CAPTURE BOUNDS: ","PASS" if failures==0 else "FAIL")
 	quit(0 if failures==0 else 1)
 func check(label:String,ok:bool)->void:

@@ -38,6 +38,7 @@ func _ready() -> void:
 	map_tiles.name = "CameraBoundEditorTiles"
 	map_tiles.set_script(Tiles)
 	map_tiles.world = ground
+	map_tiles.prewarm_compact_world=true
 	add_child(map_tiles)
 	editor_origin_camera = Camera2D.new()
 	editor_origin_camera.name = "EditorOriginCamera"
@@ -71,6 +72,13 @@ func _ready() -> void:
 
 
 func _editor_ready()->void:
+	# Small maps fit the existing bounded detail budget in their entirety.
+	# Warm the static native canvases under the loading overlay rather than
+	# creating them during the first user drag. Larger maps remain streamed.
+	var deadline:=Time.get_ticks_msec()+60000
+	while is_instance_valid(map_tiles) and map_tiles.compact_world_warming() and Time.get_ticks_msec()<deadline:
+		_loading().set_stage("Preparing detailed map artwork.")
+		await get_tree().process_frame
 	_loading().scene_ready("res://scenes/world_editor.tscn")
 
 func _resume_custom_map(file: String) -> void:
