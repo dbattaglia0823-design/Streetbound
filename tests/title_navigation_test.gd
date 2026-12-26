@@ -191,6 +191,8 @@ func _run() -> void:
 		check("standalone_editor_exits_to_title",
 			returned_title != null and returned_title != standalone and
 			returned_title.actions.has("single_player"))
+		check("exiting_during_editor_warmup_releases_only_its_own_loading_overlay",
+			not root.get_node("LoadingOverlay").busy())
 		returned_title.settings_adapter._set_developer_mode(true)
 		returned_title.actions["single_player"].pressed.emit()
 		# The title now polls real asynchronous IO; fixed-fps tests can

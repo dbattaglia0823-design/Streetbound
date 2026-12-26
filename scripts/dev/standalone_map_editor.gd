@@ -75,11 +75,20 @@ func _editor_ready()->void:
 	# Small maps fit the existing bounded detail budget in their entirety.
 	# Warm the static native canvases under the loading overlay rather than
 	# creating them during the first user drag. Larger maps remain streamed.
+	# A scene replacement can remove this node before its coroutine resumes.
+	# Keep an operation token so returning to the menu or starting Test Drive
+	# cannot let an older warmup change or finish the replacement overlay.
+	if not is_inside_tree():return
+	var tree:=get_tree()
+	var loading:=_loading()
+	var token:=loading.generation
 	var deadline:=Time.get_ticks_msec()+60000
-	while is_instance_valid(map_tiles) and map_tiles.compact_world_warming() and Time.get_ticks_msec()<deadline:
-		_loading().set_stage("Preparing detailed map artwork.")
-		await get_tree().process_frame
-	_loading().scene_ready("res://scenes/world_editor.tscn")
+	while is_inside_tree() and is_instance_valid(map_tiles) and map_tiles.compact_world_warming() and Time.get_ticks_msec()<deadline:
+		if loading.generation!=token:return
+		loading.set_stage("Preparing detailed map artwork.",token)
+		await tree.process_frame
+	if not is_inside_tree() or loading.generation!=token:return
+	loading.scene_ready("res://scenes/world_editor.tscn")
 
 func _resume_custom_map(file: String) -> void:
 	# Leave the shield up until the actual saved map and camera are restored.
