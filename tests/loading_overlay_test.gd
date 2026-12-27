@@ -67,6 +67,7 @@ func run()->void:
 	if not check("actual_play_launch_finishes_only_when_world_ready",await poll(func():return current_scene!=null and current_scene.scene_file_path.ends_with("main.tscn") and not overlay.busy())):finish();return
 	var game:Node=current_scene
 	check("play_world_driver_and_initialization_ready",game.ground.initialization_complete and is_instance_valid(game.vehicle))
+	check("initial_stream_ring_ready_before_loading_shield_closes",game.ground.pending.is_empty() and game.vehicle.is_physics_processing())
 	game.pause_menu.pause_game();game.pause_menu.pause_screen.controls["map_editor"].pressed.emit()
 	if not check("map_builder_launch_shield_visible",overlay.busy()):finish();return
 	await capture("map_builder")

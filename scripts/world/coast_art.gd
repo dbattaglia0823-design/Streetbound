@@ -241,8 +241,32 @@ static func standalone_path(relative: String) -> String:
 # Start a bounded batch of imported texture decodes. Only the main thread
 # reads or edits the cache and constructs the cropped vehicle ImageTexture.
 static var loading: Dictionary={}
+# Retain completed speculative resources without blocking the driving thread.
+# Otherwise abandoned predictions fill all ten loader slots indefinitely.
+static var prefetched: Dictionary={}
+static func collect_prefetched() -> void:
+ for path in loading.keys():
+  var status:=ResourceLoader.load_threaded_get_status(path)
+  if status==ResourceLoader.THREAD_LOAD_LOADED:
+   var resource:=ResourceLoader.load_threaded_get(path) as Texture2D
+   loading.erase(path)
+   if resource!=null:
+    if prefetched.size()>=48:prefetched.erase(prefetched.keys()[0])
+    prefetched[path]=resource
+  elif status==ResourceLoader.THREAD_LOAD_FAILED or status==ResourceLoader.THREAD_LOAD_INVALID_RESOURCE:
+   loading.erase(path)
+
+static func _take_import(path:String) -> Texture2D:
+ if prefetched.has(path):
+  var ready:Texture2D=prefetched[path]
+  prefetched.erase(path)
+  return ready
+ if loading.erase(path):return ResourceLoader.load_threaded_get(path) as Texture2D
+ return load(path) as Texture2D
+
 static func prefetch(props:Array,indices:Array) -> void:
  if OS.has_feature("web") or DisplayServer.get_name()=="headless":return
+ collect_prefetched()
  for index in indices:
   if loading.size()>=10:return
   var relative:=str(props[int(index)].get("asset_path",""))
@@ -251,7 +275,7 @@ static func prefetch(props:Array,indices:Array) -> void:
   if path.is_empty() or project_textures.has(path):continue
   var variant:=prepared_path(relative,path)
   if not variant.is_empty():path=variant
-  if loading.has(path) or ResourceLoader.has_cached(path):continue
+  if loading.has(path) or prefetched.has(path) or ResourceLoader.has_cached(path):continue
   if ResourceLoader.exists(path,"Texture2D") and ResourceLoader.load_threaded_request(path,"Texture2D")==OK:
    loading[path]=true
 
@@ -259,6 +283,7 @@ static func finish_prefetch() -> void:
  for path in loading.keys():
   ResourceLoader.load_threaded_get(path)
   loading.erase(path)
+ prefetched.clear()
 
 ## Draw-only previews. Selection, transforms and collision always use project_sprite.
 const Skyline=preload("res://scripts/visual/skyline_assets.gd")
@@ -315,7 +340,7 @@ static func project_sprite(relative: String, region: Array = []) -> Texture2D:
  var variant:=prepared_path(relative,path)
  if not variant.is_empty():
   var start:=Time.get_ticks_usec() if measure else 0
-  var baked:Texture2D=ResourceLoader.load_threaded_get(variant) as Texture2D if loading.erase(variant) else load(variant) as Texture2D
+  var baked:Texture2D=_take_import(variant)
   if measure:_sample("prepared_vehicle",start)
   var size:Variant=_manifest[relative].get("size")
   if baked!=null and size is Array and size.size()==2 and baked.get_width()==int(size[0]) and baked.get_height()==int(size[1]):
@@ -324,12 +349,9 @@ static func project_sprite(relative: String, region: Array = []) -> Texture2D:
  if ResourceLoader.exists(path,"Texture2D"):
   var imported:Texture2D
   var mark:=Time.get_ticks_usec() if measure else 0
-  if loading.erase(path):
-   imported=ResourceLoader.load_threaded_get(path) as Texture2D
-   if measure:_sample("threaded_get",mark)
-  else:
-   imported=load(path) as Texture2D
-   if measure:_sample("load_sprite",mark)
+  var was_loading:=loading.has(path) or prefetched.has(path)
+  imported=_take_import(path)
+  if measure:_sample("threaded_get" if was_loading else "load_sprite",mark)
   if imported!=null:
    var texture:=_vehicle_image(relative,imported,512) if relative.begins_with("Vehicles/") else imported
    project_textures[path]=texture

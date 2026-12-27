@@ -69,7 +69,7 @@ func _measure_frames(game: Node,label: String,count: int,drive: bool=false) -> D
 		"static_memory_mb":Performance.get_monitor(Performance.MEMORY_STATIC)/1048576.0,
 		"distance_m":game.vehicle.global_position.distance_to(origin)/20.0,
 		"traffic":world.get_node("AmbientTraffic").agents.size(),
-		"chunk_builds":world.chunk_build_count,"chunk_reuses":world.cached_chunk_reuses,
+		"chunk_builds":world.chunk_build_count,"chunk_reuses":world.cached_chunk_reuses,"max_stream_slice_ms":float(world.max_stream_slice_usec)/1000.0,
 		"slowest_chunk":world.slowest_chunk,"worst_chunk_ms":float(world.max_chunk_build_usec)/1000.0}
 
 func _run() -> void:

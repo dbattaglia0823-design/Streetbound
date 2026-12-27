@@ -164,6 +164,9 @@ var show_terrain:=true:
 var collider_body: StaticBody2D
 var collision_shape_count := 0
 var setup_complete := false
+var geometry_ready := false
+var _art_warm_cursor:=0
+var art_warm_complete:=false
 var build_phases:Dictionary={}
 var setup_error := ""
 var environment_lights: Node2D
@@ -172,7 +175,7 @@ var environment_lights: Node2D
 func point(raw: Array) -> Vector2:
 	return (Vector2(float(raw[0]), float(raw[1])) - origin_m) * PPM
 
-func setup(owner_world: Node2D, index: Vector2i, data: Dictionary) -> void:
+func setup(owner_world: Node2D, index: Vector2i, data: Dictionary, geometry_only: bool=false) -> void:
 	var started := Time.get_ticks_usec()
 	world = owner_world
 	cell = index
@@ -604,16 +607,43 @@ func setup(owner_world: Node2D, index: Vector2i, data: Dictionary) -> void:
 	geometry_overlay.z_index = 45
 	geometry_overlay.visible = bool(world.debug_geometry_enabled)
 	add_child(geometry_overlay)
+	build_phases["geometry_us"]=Time.get_ticks_usec()-started
+	geometry_ready=true
+	if not geometry_only:finish_setup()
+
+## Warm actual artwork and exact collision footprint caches before attaching
+## a speculative chunk. A single expensive cache miss cannot be preempted,
+## but never batch multiple cold image transforms into one render frame.
+func warm_art_slice(budget_usec: int=1200) -> void:
+	if not geometry_ready or art_warm_complete:return
+	var started:=Time.get_ticks_usec()
+	while _art_warm_cursor<prop_list.size():
+		var prop:=prop_list[_art_warm_cursor]
+		_art_warm_cursor+=1
+		var kind:=str(prop.get("kind",""))
+		var path:=str(prop.get("asset_path",""))
+		var fit:=_prop_has_collision(prop) and CollisionFootprint.uses_collision_fit(kind,path) and not prop.has("downtown_pilot_style")
+		if not path.is_empty() or fit:
+			var texture:=CollisionArt.project_sprite(path,prop.get("asset_region",[])) if not path.is_empty() else CollisionArt.sprite_for_prop(prop)
+			if fit and texture!=null:
+				CollisionFootprint.collision_rect(texture,Vector2.ONE,kind,path)
+		if Time.get_ticks_usec()-started>=budget_usec:break
+	art_warm_complete=_art_warm_cursor>=prop_list.size()
+	build_phases["warm_art_us"]=int(build_phases.get("warm_art_us",0))+Time.get_ticks_usec()-started
+
+## Keep detached visual geometry and collision creation in separate frame slices.
+## Regular spawn, teleport and editor callers retain synchronous setup.
+func finish_setup() -> void:
+	if not geometry_ready or setup_complete:return
 	var coll_start:=Time.get_ticks_usec()
-	build_phases["geometry_us"]=coll_start-started
 	if not map_render_only:
 		_build_collisions()
 		_build_excavation_walls()
 		_build_excavation_caps()
 		_build_rail_portal_barriers()
 		_build_rail_terminal_barriers()
-	build_microseconds = Time.get_ticks_usec() - started
 	build_phases["collision_us"]=Time.get_ticks_usec()-coll_start
+	build_microseconds=int(build_phases.geometry_us)+int(build_phases.collision_us)
 	setup_complete=true
 
 func update_grade_visibility(layer: int, overhead: int) -> void:
@@ -649,6 +679,7 @@ func set_scenery_shadows(enabled: bool) -> void:
 		if child.get_script()==preload("res://scripts/world/coast_shadows.gd"):child.visible=enabled
 
 func set_stream_active(active: bool) -> void:
+	if stream_active==active and visible==active:return
 	stream_active = active
 	visible = active
 	if not active:set_environment_night(0.0)

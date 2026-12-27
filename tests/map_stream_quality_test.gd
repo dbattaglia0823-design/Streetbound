@@ -67,7 +67,16 @@ func run() -> void:
 	var predicted: Vector2i=world._predict_chunk()
 	if predicted.x!=-999:
 		check("predicted_chunk_in_dormant_ring",world._stream_cell_distance(predicted,world.current_cell,world.secondary_current_cell)==2)
-		world._build_chunk(predicted)
+		world._staged_cell=predicted
+		world._staged_chunk=world._new_detached_chunk(predicted,true)
+		var staged:Node2D=world._staged_chunk
+		check("prediction_geometry_is_detached",staged.geometry_ready and not staged.setup_complete and not staged.is_inside_tree() and not world.chunks.has(predicted))
+		while not staged.art_warm_complete:world._advance_staged_chunk()
+		check("prediction_art_is_warmed_while_detached",staged.art_warm_complete and not staged.setup_complete and not staged.is_inside_tree())
+		world._advance_staged_chunk()
+		check("prediction_collision_is_detached",staged.setup_complete and not staged.is_inside_tree() and not world.chunks.has(predicted))
+		world._advance_staged_chunk()
+		check("prediction_attaches_only_after_complete",world.chunks.get(predicted)==staged and not is_instance_valid(world._staged_chunk))
 		check("prefetched_chunk_inactive",world.chunks.has(predicted) and not world.chunks[predicted].stream_active)
 		check("prefetch_preserves_cache_bound",world.chunks.size()<=25)
 	else:
@@ -138,6 +147,16 @@ func run() -> void:
 	check("performance_panel_can_be_hidden",not world.performance_debug_enabled and
 		not world.performance_hud.visible)
 	blank.queue_free()
+	# Test the actual gameplay loading gate without saving or publishing maps.
+	main.vehicle_ownership.persist_enabled=false
+	main.vehicle.set_physics_process(true)
+	var overlay:Node=root.get_node("LoadingOverlay")
+	var token:int=overlay.begin("Stream regression","Prepare world")
+	overlay.expected_scene="res://scenes/main.tscn"
+	await main._finish_initial_world_load()
+	await process_frame
+	check("loading_gate_releases_after_pending_ring",not overlay.busy() and world.pending.is_empty() and main.vehicle.is_physics_processing())
+	overlay.finish(token)
 	main.queue_free()
 	await process_frame
 	await process_frame

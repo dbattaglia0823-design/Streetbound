@@ -485,7 +485,22 @@ func _ready() -> void:
 		if online_session.active and not online_session.hosting:
 			_loading().set_stage("Synchronizing your vehicle with the host…")
 			_loading().set_cancel(_cancel_initial_sync,30000)
-		else:_loading().scene_ready("res://scenes/main.tscn")
+		else:call_deferred("_finish_initial_world_load")
+
+## Keep expensive first-use art/collision work behind the already-visible
+## loading shield. No artificial wait, and no changes to network launch.
+func _finish_initial_world_load() -> void:
+	var overlay:=_loading()
+	if overlay.busy() and not proving_ground and not online_session.active and is_instance_valid(ground) and is_instance_valid(vehicle):
+		var token:int=overlay.generation
+		var driving:bool=vehicle.is_physics_processing()
+		vehicle.set_physics_process(false)
+		while overlay.busy() and overlay.generation==token and not ground.pending.is_empty():
+			overlay.set_stage("Preparing nearby roads and scenery…",token)
+			await get_tree().process_frame
+		vehicle.set_physics_process(driving)
+		if not overlay.busy() or overlay.generation!=token:return
+	_loading().scene_ready("res://scenes/main.tscn")
 
 
 func _cancel_initial_sync()->void:

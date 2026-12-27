@@ -135,6 +135,10 @@ var _frame_cursor:=0
 var _last_frame_usec:=0
 var _prefetch_budget_ms:=20.0
 var _warm_predicted_cell:=Vector2i(-999,-999)
+var _staged_cell:=Vector2i(-999,-999)
+var _staged_chunk: Node2D
+var _environment_updates: Array[Vector2i]=[]
+var max_stream_slice_usec:=0
 
 func _ready() -> void:
 	var startup_started:=Time.get_ticks_usec()
@@ -547,7 +551,7 @@ func _update_performance_display() -> void:
 		"Unexpected empty %d | Valid terrain-only %d\n"%[health.unexpected_empty,health.empty] + \
 		"Active/cached chunks %d/%d | Traffic %d\n"%[active_chunk_count(),chunks.size(),traffic_count] + \
 		"FPS %.0f | CPU %.2f ms | Physics %.2f ms\n"%[fps,frame_ms,physics_ms] + \
-		"Draw calls %d | Textures %.1f MB | Max build %.2f ms"%[draws,texture_mb,float(max_chunk_build_usec)/1000]
+		"Draw calls %d | Textures %.1f MB | Max build %.2f ms | Slice %.2f ms"%[draws,texture_mb,float(max_chunk_build_usec)/1000,float(max_stream_slice_usec)/1000]
 	var stats:=frame_statistics()
 	performance_label.text+="\nFrame p95 %.2f ms | 1%% low %.1f FPS | %d samples"%[stats.p95_ms,stats.one_percent_low,stats.samples]
 	performance_label.text+="\n144 FPS target / 6.94 ms | Avg %.1f FPS | %.1f%% frames on budget"%[stats.average_fps,stats.within_budget_pct]
@@ -588,6 +592,7 @@ func active_chunk_count() -> int:
 const StreamArt=preload("res://scripts/world/coast_art.gd")
 
 func _exit_tree() -> void:
+	_discard_staged_chunk()
 	StreamArt.finish_prefetch()
 
 func _prefetch_art(index:Vector2i) -> void:
@@ -603,10 +608,52 @@ func _build_chunk(index: Vector2i) -> void:
 		return
 	var started := Time.get_ticks_usec()
 	_prefetch_art(index)
-	var instance := Node2D.new()
+	var instance: Node2D
+	var prior_usec:=0
+	if is_instance_valid(_staged_chunk) and _staged_cell==index:
+		instance=_staged_chunk
+		prior_usec=int(instance.build_microseconds) if instance.setup_complete else int(instance.build_phases.get("geometry_us",0))
+		prior_usec+=int(instance.build_phases.get("warm_art_us",0))
+		_staged_chunk=null
+		_staged_cell=Vector2i(-999,-999)
+		instance.finish_setup()
+	else:
+		instance=_new_detached_chunk(index,false)
+	_attach_chunk(index,instance,started,prior_usec)
+
+func _new_detached_chunk(index: Vector2i, geometry_only: bool) -> Node2D:
+	var instance:=Node2D.new()
 	instance.set_script(Chunk)
-	instance.z_index = -6
-	instance.setup(self,index,data.chunks[key])
+	instance.z_index=-6
+	instance.setup(self,index,data.chunks["%d,%d"%[index.x,index.y]],geometry_only)
+	return instance
+
+func _discard_staged_chunk() -> void:
+	if is_instance_valid(_staged_chunk):_staged_chunk.free()
+	_staged_chunk=null
+	_staged_cell=Vector2i(-999,-999)
+
+## Each speculative phase runs on a different render frame. Detached nodes
+## never draw or collide; an urgent active-cell request can finish immediately.
+func _advance_staged_chunk() -> void:
+	var started:=Time.get_ticks_usec()
+	if not is_instance_valid(_staged_chunk):return
+	if not _staged_chunk.art_warm_complete:
+		_prefetch_art(_staged_cell)
+		_staged_chunk.warm_art_slice()
+	elif not _staged_chunk.setup_complete:
+		_staged_chunk.finish_setup()
+	else:
+		var index:=_staged_cell
+		var instance:=_staged_chunk
+		_staged_chunk=null
+		_staged_cell=Vector2i(-999,-999)
+		_attach_chunk(index,instance,started,int(instance.build_microseconds)+int(instance.build_phases.get("warm_art_us",0)))
+		if chunks.has(index):predicted_chunk_builds+=1
+	max_stream_slice_usec=maxi(max_stream_slice_usec,Time.get_ticks_usec()-started)
+
+func _attach_chunk(index: Vector2i,instance: Node2D,started: int,prior_usec: int=0) -> void:
+	var key: String="%d,%d"%[index.x,index.y]
 	if not instance.setup_complete:
 		failed_chunks[index]=instance.setup_error
 		push_error("World chunk %s failed: %s"%[key,instance.setup_error])
@@ -622,11 +669,14 @@ func _build_chunk(index: Vector2i) -> void:
 	instance.set_environment_night(_environment_night,_environment_wetness)
 	instance.set_scenery_shadows(scenery_shadows or editor_render_only)
 	chunk_build_count += 1
-	instance.build_microseconds=Time.get_ticks_usec()-started
+	var attach_usec:=Time.get_ticks_usec()-started
+	max_stream_slice_usec=maxi(max_stream_slice_usec,attach_usec)
+	# Include detached phases in total work even when they ran earlier.
+	instance.build_microseconds=prior_usec+attach_usec
 	if instance.build_microseconds>max_chunk_build_usec:
 		slowest_chunk=instance.build_phases.duplicate()
 		slowest_chunk["cell"]=key
-		slowest_chunk["attach_us"]=instance.build_microseconds-int(slowest_chunk.geometry_us)-int(slowest_chunk.collision_us)
+		slowest_chunk["attach_us"]=instance.build_microseconds-int(slowest_chunk.geometry_us)-int(slowest_chunk.collision_us)-int(slowest_chunk.get("warm_art_us",0))
 	max_chunk_build_usec = maxi(max_chunk_build_usec,instance.build_microseconds)
 	stream_build_usec += instance.build_microseconds
 	if profile_enabled:
@@ -659,6 +709,7 @@ func stream_at(position_px: Vector2) -> void:
 		return
 	current_cell = center
 	secondary_current_cell = second
+	if is_instance_valid(_staged_chunk) and _stream_cell_distance(_staged_cell,center,second)>2:_discard_staged_chunk()
 	pending.clear()
 	# Single-player is unchanged: 3x3 active and one-cell hysteresis.
 	# Split-screen loads the UNION of both neighborhoods, never thrashes
@@ -696,8 +747,9 @@ func stream_at(position_px: Vector2) -> void:
 			chunks[index].queue_free()
 			chunks.erase(index)
 		else:
+			var was_active: bool=chunks[index].stream_active
 			chunks[index].set_stream_active(cell_delta <= 1)
-			if cell_delta<=1:chunks[index].set_environment_night(_environment_night,_environment_wetness)
+			if cell_delta<=1 and not was_active:chunks[index].set_environment_night(_environment_night,_environment_wetness)
 
 ## Index real open trenches after final road width adaptation. Leave legacy
 ## maps byte-for-byte unchanged on disk and covered tunnel roofs intact.
@@ -924,12 +976,21 @@ func _process(dt: float) -> void:
 		if not is_instance_valid(ambient):ambient=_finish_preview
 		_environment_night=FinishRules.darkness(ambient.color) if is_instance_valid(ambient) and not editor_render_only else 0.0
 		_environment_wetness=float(atmosphere_at(vehicle.global_position).get("wetness",0.0)) if is_instance_valid(vehicle) and not editor_render_only and viewed_road_layer>=0 else 0.0
-		for chunk in chunks.values():
-			if chunk.stream_active:chunk.set_environment_night(_environment_night,_environment_wetness)
+		if _environment_updates.is_empty():
+			for index in chunks:
+				if chunks[index].stream_active:_environment_updates.append(index)
+	# Shadow redraws and lazy light meshes used to wake the entire active ring
+	# on the same frame. Keep the same detail and spread updates over frames.
+	if not _environment_updates.is_empty():
+		var index: Vector2i=_environment_updates.pop_front()
+		if chunks.has(index) and chunks[index].stream_active:
+			chunks[index].set_environment_night(_environment_night,_environment_wetness)
 	# At most one fresh chunk per render frame; the ring is ~200m ahead.
 	if not pending.is_empty():
 		_build_chunk(pending.pop_front())
 		if not pending.is_empty():_prefetch_art(pending[0])
+	elif is_instance_valid(_staged_chunk):
+		if not adaptive_streaming or dt*1000.0<_prefetch_budget_ms:_advance_staged_chunk()
 	else:
 		_prefetch_clock+=dt
 		if predictive_streaming and _prefetch_clock>=.15 and (not adaptive_streaming or dt*1000.0<_prefetch_budget_ms):
@@ -942,9 +1003,14 @@ func _process(dt: float) -> void:
 					_prefetch_art(predicted)
 					_warm_predicted_cell=predicted
 				else:
-					_build_chunk(predicted)
+					var started:=Time.get_ticks_usec()
+					_staged_cell=predicted
+					_staged_chunk=_new_detached_chunk(predicted,true)
+					max_stream_slice_usec=maxi(max_stream_slice_usec,Time.get_ticks_usec()-started)
+					if not _staged_chunk.geometry_ready:
+						failed_chunks[predicted]=_staged_chunk.setup_error
+						_discard_staged_chunk()
 					_warm_predicted_cell=Vector2i(-999,-999)
-					if chunks.has(predicted):predicted_chunk_builds+=1
 			else:_warm_predicted_cell=Vector2i(-999,-999)
 	if performance_debug_enabled:
 		_performance_clock += dt
