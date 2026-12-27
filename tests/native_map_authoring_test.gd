@@ -202,6 +202,25 @@ func _run() -> void:
 	check("whole_tunnel_two_portals",not tunnel.has("error") and tunnel.elevation.point_layers==[0,-1,-1,0] and tunnel.points.size()==4 and sample_road.points.size()==2)
 	var preset: Dictionary=Elevation.structure_profile(sample_road,"overpass")
 	check("automatic_overpass_profile",preset.has("road") and preset.road.elevation.point_layers==[0,1,1,0])
+	# Exact geometry of the reported curved 13-point highway. Every
+	# original control anchor survives the editor's Apply Road Structure.
+	var curved:Dictionary={"roadClass":"highway","surface":"asphalt","points":[{"x":1327,"y":137},{"x":1279,"y":98},{"x":1248,"y":77},{"x":1231,"y":70},{"x":1180,"y":64},{"x":1144,"y":64},{"x":1113,"y":67},{"x":1075,"y":74},{"x":1050,"y":82},{"x":1012,"y":100},{"x":989,"y":116},{"x":983,"y":124},{"x":977,"y":136}],"width":15,"lanes":2,"smooth":true}
+	var curved_result:Dictionary=Elevation.structure_profile(curved,"tunnel")
+	check("curved_tunnel_preserves_all_anchors",curved_result.has("road") and curved_result.road.points==curved.points and curved_result.road.elevation.get("auto_ramps",false))
+	var curve_session=Session.new()
+	curve_session.doc=section_session.doc.duplicate(true)
+	curve_session.doc.world.width=1800
+	curve_session.doc.roads.clear()
+	var curve_points:Array[Vector2]=[]
+	for p in curved.points:curve_points.append(Vector2(p.x,p.y))
+	var curve_id:=curve_session.add_road_path(curve_points,{"roadClass":"highway","surface":"asphalt","width":15,"lanes":2})
+	var original_curve:Dictionary=curve_session.road_at_id(curve_id).duplicate(true)
+	check("curved_tunnel_apply_editor_preserves_source",not curve_id.is_empty() and curve_session.set_road_structure(curve_id,"tunnel") and curve_session.road_at_id(curve_id).points==original_curve.points and curve_session.road_at_id(curve_id).elevation.auto_ramps)
+	check("curved_tunnel_switch_to_overpass_keeps_anchors",curve_session.set_road_structure(curve_id,"overpass") and curve_session.road_at_id(curve_id).points==original_curve.points and Elevation.structure_kind(curve_session.road_at_id(curve_id))=="overpass")
+	check("curved_tunnel_reset_undo_preserves_anchors",curve_session.set_road_structure(curve_id,"regular") and curve_session.road_at_id(curve_id).points==original_curve.points and not curve_session.road_at_id(curve_id).has("elevation"))
+	var short_curve:=curved.duplicate(true)
+	short_curve.points=[{"x":20,"y":20},{"x":40,"y":22},{"x":60,"y":20}]
+	check("curved_tunnel_rejects_insufficient_approach",Elevation.structure_profile(short_curve,"tunnel").has("error"))
 	var underground: Dictionary=Elevation.structure_profile(sample_road,"underground")
 	check("automatic_underground_area",underground.has("road") and underground.road.width>=36 and underground.road.elevation=={"start_layer":-1,"end_layer":-1})
 	check("regular_road_removes_height",not Elevation.structure_profile(underground.road,"regular").road.has("elevation"))

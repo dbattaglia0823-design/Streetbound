@@ -379,13 +379,16 @@ static func lateral_grip_budget(load_n: float, grip: float, longitudinal_n: floa
 
 # Sliding through loose ground scrubs speed in every direction, not
 # just along the nose. Near-zero slip keeps normal off-road driving.
-static func loose_surface_slide_drag(ground: String, motion: Vector2, sideways: float, dt: float) -> Vector2:
+static func loose_surface_slide_drag(ground: String, motion: Vector2, sideways: float, dt: float, on_road: bool=false) -> Vector2:
 	if ground not in ["GRASS","DIRT","GRAVEL","SAND","MUD","DESERT"]:return motion
 	var speed := motion.length()
 	if speed < .1 or dt <= 0.0:return motion
 	var slip := absf(sideways)/maxf(speed,.1)
 	var blend := smoothstep(.12,.70,slip)*smoothstep(2.0,9.0,speed)
 	var strength := 1.8 if ground in ["GRASS","MUD","SAND","DESERT"] else 1.05
+	# Compacted gravel roads should sustain momentum. Keep the loose-grip
+	# tire model intact and retain full scrub resistance on gravel terrain.
+	if ground=="GRAVEL" and on_road:strength=.12
 	# Exponential damping is frame-rate independent and cannot reverse motion.
 	return motion*exp(-strength*blend*dt)
 
@@ -923,6 +926,7 @@ func step_vehicle(dt: float, controls: Vector4) -> void:
 	lateral_speed = linear_velocity.dot(right)
 	slip_angle = atan2(lateral_speed, maxf(absf(longitudinal_speed), 1.0))
 	var grade_accel := 0.0
+	var on_road:=false
 	if surface_provider:
 		var contact: Dictionary = {}
 		if surface_provider.has_method("elevation_at") and bool(surface_provider.get("has_road_elevation")):
@@ -947,6 +951,7 @@ func step_vehicle(dt: float, controls: Vector4) -> void:
 			_set_elevation_contact({})
 		var info: Dictionary = surface_provider.surface_at(global_position) if contact.is_empty() else contact
 		surface = info.name
+		on_road=bool(info.get("on_road",false))
 		surface_grip = config.effective_surface_grip(surface,float(info.grip)) * Weather.grip_multiplier(surface, Weather.rain_at(surface_provider,global_position))
 	else:
 		surface = "ASPHALT"
@@ -1346,7 +1351,7 @@ func step_vehicle(dt: float, controls: Vector4) -> void:
 	elif drift_exit_contact>0.0 and absf(steer_input)<MANUAL_STEER_DEADZONE:
 		new_lateral=drift_recovery_lateral(new_lateral,drift_exit_contact,dt)
 	var prior_motion:=linear_velocity
-	linear_velocity = loose_surface_slide_drag(surface,forward * new_long + right * new_lateral,maxf(absf(lateral_speed),absf(new_lateral)),dt)
+	linear_velocity = loose_surface_slide_drag(surface,forward * new_long + right * new_lateral,maxf(absf(lateral_speed),absf(new_lateral)),dt,on_road)
 	if awd_power_slide>0.0 and handbrake<.05 and stopping_input<.10 and linear_velocity.length()>5.0 and new_long>0.0:
 		var travel_rate:=clampf(prior_motion.angle_to(linear_velocity)/maxf(dt,.0001),-2.4,2.4)
 		yaw_rate=_awd_slide_yaw(yaw_rate,previous_yaw,travel_rate,steer_input,drive_input,dt)

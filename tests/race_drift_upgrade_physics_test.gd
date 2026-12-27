@@ -2,6 +2,7 @@ extends "res://tests/driving_test.gd"
 ## Exercising the real 120 Hz driving model, not a hand-made handling score.
 const Catalog=preload("res://scripts/vehicle/player_vehicle_catalog.gd")
 const Parts=preload("res://scripts/vehicle/upgrade_parts.gd")
+const Coast=preload("res://scripts/world/morrow_coast.gd")
 const MODELS=["acura-integra","mclaren-570s","cadillac-escalade"]
 
 func simulate_turn(settings: VehicleConfig,road_speed: float) -> Vector3:
@@ -223,11 +224,59 @@ func verify_driver_priority() -> void:
 	car.reset_vehicle()
 
 
+# Real step_vehicle traces with the same material contact but distinct
+# maintained-road vs terrain source. Start in a moderate drift (rather
+# than testing differences in handbrake entry and steering assistance).
+class DriftContactFixture extends Node:
+	var material: String="ASPHALT"
+	var maintained: bool=true
+	func surface_at(_p:Vector2)->Dictionary:
+		return Coast.road_contact(material,maintained) if material!="GRASS" else Coast.terrain_contact("grass")
+	func get_rain_intensity()->float:return 0.0
+
+func drift_contact_trace(provider:DriftContactFixture,settings:VehicleConfig,material:String,on_road:bool,pedal:float)->Vector3:
+	car.config=settings.duplicate(true)
+	car.transmission.reset(car.config)
+	fresh(23.0)
+	car.linear_velocity.x=13.0
+	provider.material=material
+	provider.maintained=on_road
+	car.surface_provider=provider
+	var peak:=0.0
+	for i in 120:
+		car.step_vehicle(1.0/120.0,Vector4(pedal,0.0,-.42,0.0))
+		peak=maxf(peak,absf(car.slip_angle))
+	return Vector3(car.linear_velocity.length(),car.surface_grip,peak)
+
+func verify_gravel_road_momentum()->void:
+	var provider:=DriftContactFixture.new()
+	root.add_child(provider)
+	for model in ["mclaren-570s","ford-mustang"]:
+		var stock:=Catalog.make_configuration(Catalog.find_by_id(model))
+		var drift:=stock.duplicate(true)
+		Parts.apply_to_config(drift,[Parts.get_part("tires-drift-legendary")])
+		for settings in [stock,drift]:
+			var paved:=drift_contact_trace(provider,settings,"ASPHALT",true,.42)
+			var gravel:=drift_contact_trace(provider,settings,"GRAVEL",true,.42)
+			var terrain:=drift_contact_trace(provider,settings,"GRAVEL",false,.42)
+			var grass:=drift_contact_trace(provider,settings,"GRASS",false,.42)
+			check("maintained_gravel_retains_near_paved_velocity_"+model+"_"+settings.tire_tread_style,
+				gravel.x>=paved.x*.80 and gravel.x>terrain.x*1.15 and gravel.x>grass.x*1.15 and gravel.z>.20,[paved,gravel,terrain,grass])
+			check("road_gravel_keeps_reduced_material_grip_"+model+"_"+settings.tire_tread_style,
+				is_equal_approx(gravel.y,terrain.y) and gravel.y<paved.y,[paved.y,gravel.y,terrain.y])
+	car.surface_provider=null
+	provider.queue_free()
+
 func run() -> void:
 	var slide := Vector2(12.0,16.0)
 	var grass := VehicleController2D.loose_surface_slide_drag("GRASS",slide,16.0,1.0)
 	var gravel := VehicleController2D.loose_surface_slide_drag("GRAVEL",slide,16.0,1.0)
 	check("loose_ground_sliding_scrubs_speed",grass.length()<gravel.length() and gravel.length()<slide.length()*.5,grass.length())
+	var road:=VehicleController2D.loose_surface_slide_drag("GRAVEL",slide,16.0,1.0,true)
+	check("compacted_gravel_slide_only_lightly_damped",road.length()<slide.length() and road.length()>slide.length()*.85,road.length())
+	check("gravel_road_only_damping_applies_to_sliding",VehicleController2D.loose_surface_slide_drag("GRAVEL",slide,0.0,1.0,true)==slide,slide)
+	check("terrain_and_road_gravel_distinct",Coast.road_contact("GRAVEL").on_road and not Coast.terrain_contact("gravel").on_road,road)
+	check("offroad_slip_damping_unchanged",VehicleController2D.loose_surface_slide_drag("DIRT",slide,16.0,1.0,true)==gravel,gravel)
 	check("asphalt_slide_drag_unchanged",VehicleController2D.loose_surface_slide_drag("ASPHALT",slide,16.0,1.0)==slide,slide)
 	check("straight_grass_driving_unchanged",VehicleController2D.loose_surface_slide_drag("GRASS",slide,0.0,1.0)==slide,slide)
 	check("offroad_drag_cannot_reverse_motion",grass.dot(slide)>0.0,grass)
@@ -235,6 +284,7 @@ func run() -> void:
 	root.add_child(car)
 	car.set_physics_process(false)
 	await physics_frame
+	verify_gravel_road_momentum()
 	verify_driver_priority()
 	verify_handling_personalities()
 	verify_assisted_drift()

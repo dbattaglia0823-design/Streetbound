@@ -23,13 +23,37 @@ static func authoring_error(road: Dictionary) -> String:
 	if not road.has("elevation"):
 		return ""
 	var raw: Variant = road.elevation
-	if not raw is Dictionary or raw.size() not in [2,3]:
+	if not raw is Dictionary or raw.size() not in [2,3,4]:
 		return "Road elevation needs start and end layers."
 	for key in ["start_layer", "end_layer"]:
 		var value: Variant = raw.get(key)
 		if not (value is int or value is float) or not is_finite(float(value)) \
 				or absf(float(value)) > MAX_LAYER or float(value) != floorf(float(value)):
 			return "Road layers must be integers from -2 to 2."
+	# Automatic whole-road structures keep the original spline anchors.
+	# The baker derives end ramps by distance along the actual spline;
+	# point_layers only records the levels touched for editor visibility.
+	if raw.has("auto_ramps"):
+		if raw.size()!=4 or raw.auto_ramps!=true or not raw.auto_ramps is bool or not raw.get("point_layers") is Array:
+			return "Invalid automatic road ramp profile."
+		var layers:Array=raw.point_layers
+		var points:Array=road.points
+		if points.size()<3 or layers.size()!=points.size() or endpoint_layer(road,true)!=0 or endpoint_layer(road,false)!=0:
+			return "Automatic ramps need two ground endpoints and an interior deck."
+		var deck:Variant=layers[1]
+		if typeof(deck) not in [TYPE_INT,TYPE_FLOAT] or deck not in [-1,1] or typeof(layers[0]) not in [TYPE_INT,TYPE_FLOAT] or typeof(layers[-1]) not in [TYPE_INT,TYPE_FLOAT] or layers[0]!=0 or layers[-1]!=0:
+			return "Automatic ramps need a single adjacent deck."
+		for i in range(1,layers.size()-1):
+			if typeof(layers[i]) not in [TYPE_INT,TYPE_FLOAT] or layers[i]!=deck:
+				return "Automatic ramps need a single adjacent deck."
+		if road.has("jump") or road.has("autoGuardrails") or str(road.get("roadClass","")) in ["onramp","railway"] or str(road.get("surface","")) not in ["asphalt","concrete"]:
+			return "Use a regular paved road without jumps or auto guardrails."
+		if Vector2(points[0].x,points[0].y).distance_to(Vector2(points[-1].x,points[-1].y))<.12:
+			return "Open a closed road before converting it."
+		if control_path_length(points)<110.0:
+			return "A tunnel or overpass needs at least 110 m along its road."
+		return ""
+	if raw.size()==4:return "Invalid road elevation profile."
 	if raw.has("point_layers"):
 		var layers: Variant=raw.point_layers
 		if not layers is Array or layers.size()!=road.points.size():return "Choose a layer for every road point."
@@ -321,8 +345,38 @@ static func masked_material(base: ShaderMaterial, mask: Texture2D, bounds: Rect2
 	instance.set_shader_parameter("terrain_cut_rect",Vector4(bounds.position.x,bounds.position.y,bounds.size.x,bounds.size.y))
 	return instance
 
+## Polyline length is a conservative authoring check: the production
+## spline passes through these anchors and cannot be shorter than its chords.
+static func control_path_length(points:Array)->float:
+	var length:=0.0
+	for i in range(1,points.size()):
+		length+=Vector2(points[i-1].x,points[i-1].y).distance_to(Vector2(points[i].x,points[i].y))
+	return length
+
+
+static func auto_ramp_length(length_m:float)->float:
+	return minf(75.0,(length_m-10.0)*.5)
+
+
+## Approximation for editor metrics/selection; the runtime uses baked station.
+static func auto_grade_height(road:Dictionary,station:float,length_m:float)->float:
+	var ramp:=maxf(.001,auto_ramp_length(length_m))
+	var t:=clampf(minf(station,length_m-station)/ramp,0.0,1.0)
+	var blend:=clampf(2.0*(.12*ramp/HEIGHT_M-1.0),0.0,1.0)
+	return HEIGHT_M*float(road.elevation.point_layers[1])*lerpf(t,t*t*(3.0-2.0*t),blend)
+
+
+static func auto_grade_profile(points:Array,deck:int)->Dictionary:
+	var layers:Array=[]
+	layers.resize(points.size())
+	layers.fill(deck)
+	layers[0]=0
+	layers[-1]=0
+	return {"start_layer":0,"end_layer":0,"point_layers":layers,"auto_ramps":true}
+
+
 ## One authored road, two ground-level portals and a covered -1 section.
-## Keep all existing control points; insert portal points on the end chords.
+## Curved paths retain every control point, with portals placed by spline station.
 ## The existing bake derives connected ramps and tunnel sections.
 static func whole_tunnel_profile(road: Dictionary) -> Dictionary:
 	return whole_grade_profile(road,-1)
@@ -343,40 +397,24 @@ static func whole_grade_profile(road: Dictionary, deck_layer: int) -> Dictionary
 	var finish:=Vector2(points[-1].x,points[-1].y)
 	if start.distance_to(finish)<.12:
 		return {"error":"Open a closed road before converting it."}
-	var first_length:=start.distance_to(Vector2(points[1].x,points[1].y))
-	var last_length:=finish.distance_to(Vector2(points[-2].x,points[-2].y))
-	if first_length<50.0 or last_length<50.0:
-		return {"error":"Each end of the road needs a straight control-point span of at least 50 m for a tunnel ramp."}
-	var first_ramp:=minf(75.0,maxf(50.0,first_length-5.0))
-	var last_ramp:=minf(75.0,maxf(50.0,last_length-5.0))
-	if points.size()==2:
-		if first_length<110.0:
-			return {"error":"A tunnel or overpass needs at least 110 m for both ramps and the interior road."}
-		first_ramp=minf(75.0,(first_length-10.0)*.5)
-		# Reserve a small numerical margin where the 4 m covered minimum allows it.
-		first_ramp=minf((first_length-4.1)*.5,maxf(50.02,first_ramp))
-		last_ramp=first_ramp
-	var entry:=start.lerp(Vector2(points[1].x,points[1].y),first_ramp/first_length)
-	var exit:=finish.lerp(Vector2(points[-2].x,points[-2].y),last_ramp/last_length)
-	if points.size()==2:
-		points.insert(1,{"x":entry.x,"y":entry.y})
-		points.insert(2,{"x":exit.x,"y":exit.y})
-	else:
-		if first_length-first_ramp>.001:points.insert(1,{"x":entry.x,"y":entry.y})
-		if last_length-last_ramp>.001:points.insert(points.size()-1,{"x":exit.x,"y":exit.y})
-	if points.size()<4 or points.size()>100:
-		return {"error":"Tunnel needs distinct portals and at most 100 control points."}
-	var covered_length:=0.0
-	for i in range(2,points.size()-1):
-		covered_length+=Vector2(points[i-1].x,points[i-1].y).distance_to(Vector2(points[i].x,points[i].y))
-	if covered_length<4.0:
-		return {"error":"Leave at least 4 m of covered pavement between the tunnel ramps."}
-	var layers: Array=[]
-	layers.resize(points.size())
-	layers.fill(deck_layer)
-	layers[0]=0
-	layers[-1]=0
-	var profile:={"start_layer":0,"end_layer":0,"point_layers":layers}
+	# A curved road's end may contain several short spans. Reserve the
+	# ramps over the complete arc instead of requiring a single straight.
+	if points.size()>2:
+		var candidate:=road.duplicate(true)
+		candidate.elevation=auto_grade_profile(points,deck_layer)
+		var validation:=authoring_error(candidate)
+		if not validation.is_empty():return {"error":validation}
+		return {"points":points,"elevation":candidate.elevation}
+	# A two-anchor straight retains the legacy portal-anchor representation.
+	var length_m:=start.distance_to(finish)
+	if length_m<110.0:
+		return {"error":"A tunnel or overpass needs at least 110 m for both ramps and the interior road."}
+	var ramp:=minf((length_m-4.1)*.5,maxf(50.02,auto_ramp_length(length_m)))
+	var entry:=start.lerp(finish,ramp/length_m)
+	var exit:=finish.lerp(start,ramp/length_m)
+	points.insert(1,{"x":entry.x,"y":entry.y})
+	points.insert(2,{"x":exit.x,"y":exit.y})
+	var profile:={"start_layer":0,"end_layer":0,"point_layers":[0,deck_layer,deck_layer,0]}
 	var candidate:=road.duplicate(true)
 	candidate.points=points
 	candidate.elevation=profile

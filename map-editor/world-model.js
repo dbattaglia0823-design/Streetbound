@@ -4,7 +4,7 @@ import {placeBesideRoad,roadwayClearance,placementFootprint} from './world-road-
 import {GAME_ART_KINDS} from './runtime-preview.js';
 import {projectArtwork,projectAssetId} from './world-project-assets.js';
 import {normalizeRoadJump} from './world-road-jump.js';
-import {normalizeRoadElevation} from './world-road-elevation.js';
+import {normalizeRoadElevation,automaticGradeProfile} from './world-road-elevation.js';
 import {validateMountainRegion} from './world-mountain-barriers.js';
 
 export const WORLD_FORMAT='gdt.racing-world';
@@ -64,6 +64,8 @@ function validEntity(item,type,w,h){
     if(points.every(p=>distance(p,points[0])<1))throw new RangeError('Road must have length');
     if(item.roadClass==='onramp'&&(!['asphalt','concrete'].includes(item.surface)||![1,2].includes(item.lanes)))throw new RangeError('Ramp must be paved and have one or two lanes');
     const elevation=normalizeRoadElevation(item.elevation,points);
+    if(elevation?.auto_ramps&&(['onramp','railway'].includes(item.roadClass)||!['asphalt','concrete'].includes(item.surface)||item.jump||item.autoGuardrails))
+      throw new RangeError('Automatic ramps require a regular paved road');
     if(item.roadClass==='onramp'&&elevation?.point_layers?.length>2&&elevation.point_layers.some(l=>l!==elevation.point_layers[0]))throw new RangeError('Use a regular road for a multi-grade on-ramp');
     const road={id:item.id,name:title(item.name,'Road'),roadClass:oneOf(item.roadClass,[...ROAD_CLASSES,...LEGACY_ROAD_CLASSES],'road class'),
       surface:oneOf(item.surface,SURFACES,'road surface'),width:real(item.width,6,160,'road width'),
@@ -649,6 +651,8 @@ export function insertControlPoint(doc,id,index,pos){
   if(!Number.isInteger(index)||index<0||index>points.length)throw new RangeError('Invalid insertion index');
   points.splice(index,0,(found.type==='regions'?terrainPoint:point)(pos,doc.world.width,doc.world.height));
   const patch={points};
+  if(found.type==='roads'&&found.item.elevation?.auto_ramps)
+    return updateEntity(doc,id,{points,elevation:automaticGradeProfile(points,found.item.elevation.point_layers[1])});
   if(found.type==='roads'&&found.item.elevation?.point_layers){
     const layers=[...found.item.elevation.point_layers];
     const a=layers[Math.max(0,index-1)],b=layers[Math.min(index,layers.length-1)];
@@ -667,6 +671,10 @@ export function deleteControlPoint(doc,id,index){
   if(!found||!['roads','regions'].includes(found.type))return doc;
   if(found.item.points.length<=(found.type==='roads'?2:3))throw new RangeError('Too few control points');
   const points=found.item.points.filter((_,i)=>i!==index);
+  if(found.type==='roads'&&found.item.elevation?.auto_ramps){
+    if(points.length<3)throw new RangeError('Reset the road structure before removing its last interior point');
+    return updateEntity(doc,id,{points,elevation:automaticGradeProfile(points,found.item.elevation.point_layers[1])});
+  }
   if(found.type==='roads'&&found.item.elevation?.point_layers){
     const layers=found.item.elevation.point_layers.filter((_,i)=>i!==index);
     return updateEntity(doc,id,{points,elevation:{start_layer:layers[0],end_layer:layers.at(-1),point_layers:layers}});

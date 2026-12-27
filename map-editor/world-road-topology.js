@@ -4,7 +4,7 @@
  * T junctions and crossings remain separate roads and retain their branches.
  */
 import {createEntity,updateEntity,removeEntity} from './world-model.js';
-import {junctionLayer,roadElevation} from './world-road-elevation.js';
+import {junctionLayer,roadElevation,automaticGradeProfile} from './world-road-elevation.js';
 import {distance} from './world-geometry.js';
 import {roadInsertCandidate} from './world-edit-tools.js';
 
@@ -165,23 +165,14 @@ function convertRoadToGrade(doc,roadId,deckLayer){
     throw new RangeError('Select a regular paved road for a tunnel');
   const points=[...road.points],start=points[0],finish=points.at(-1);
   if(distance(start,finish)<.12)throw new RangeError('Open a closed road before converting to a tunnel');
-  const firstLength=distance(start,points[1]),lastLength=distance(finish,points.at(-2));
-  if(firstLength<50||lastLength<50)throw new RangeError('Each road end needs a control-point span of at least 50 m');
-  let firstRamp=Math.min(75,Math.max(50,firstLength-5)),lastRamp=Math.min(75,Math.max(50,lastLength-5));
-  if(points.length===2){
-    if(firstLength<110)throw new RangeError('A tunnel needs at least 110 m for both ramps and the covered road');
-    firstRamp=lastRamp=Math.min(75,(firstLength-10)/2);
-  }
+  // Curved roads keep their exact source anchors; portals are cut at
+  // runtime spline stations and may span multiple short control segments.
+  if(points.length>2)return updateEntity(doc,roadId,{elevation:automaticGradeProfile(points,deckLayer)});
+  const length=distance(start,finish);
+  if(length<110)throw new RangeError('A tunnel needs at least 110 m for both ramps and the covered road');
+  const ramp=Math.min((length-4.1)/2,Math.max(50.02,Math.min(75,(length-10)/2)));
   const interpolate=(a,b,t)=>({x:a.x+(b.x-a.x)*t,y:a.y+(b.y-a.y)*t});
-  const entry=interpolate(start,points[1],firstRamp/firstLength);
-  const exit=interpolate(finish,points.at(-2),lastRamp/lastLength);
-  if(points.length===2)points.splice(1,0,entry,exit);
-  else{
-    if(firstLength-firstRamp>.001)points.splice(1,0,entry);
-    if(lastLength-lastRamp>.001)points.splice(points.length-1,0,exit);
-  }
-  if(points.length<4||points.length>100||roadLength(points.slice(1,-1))<4)
-    throw new RangeError('Tunnel needs distinct portals, at least 4 m of covered road and at most 100 control points');
+  points.splice(1,0,interpolate(start,finish,ramp/length),interpolate(finish,start,ramp/length));
   const layers=points.map((_,i)=>i===0||i===points.length-1?0:deckLayer);
   return updateEntity(doc,roadId,{points,elevation:{start_layer:0,end_layer:0,point_layers:layers}});
 }
@@ -214,6 +205,6 @@ export function setRoadStructure(doc,roadId,kind){
   if(endpoints.some(Boolean))return updateEntity(doc,roadId,{elevation:{start_layer:endpoints[0],end_layer:endpoints[1]}});
   if(kind===previous)return doc;
   if(['tunnel','overpass'].includes(previous)&&road.elevation.point_layers&&road.elevation.start_layer===0&&road.elevation.end_layer===0)
-    return updateEntity(doc,roadId,{elevation:{start_layer:0,end_layer:0,point_layers:road.elevation.point_layers.map(v=>v===0?0:-v)}});
+    return updateEntity(doc,roadId,{elevation:{...road.elevation,point_layers:road.elevation.point_layers.map(v=>v===0?0:-v)}});
   return convertRoadToGrade(updateEntity(doc,roadId,{elevation:undefined}),roadId,kind==='tunnel'?-1:1);
 }

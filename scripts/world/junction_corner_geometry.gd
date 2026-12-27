@@ -348,14 +348,22 @@ static func _clip_runs(junction: Dictionary,runs: Array,roads: Array) -> Array:
 		if id<0 or id>=roads.size():continue
 		var road: Dictionary=roads[id]
 		var half:=float(road.width)*.5-.075
+		var run_path:=PackedVector2Array()
+		# Clip against complete, connected road ribbons. A pile of short
+		# rectangles leaves triangular slivers between curved segments.
 		for i in range(1,road.points.size()):
 			var a:=_point(road.points[i-1])
 			var b:=_point(road.points[i])
 			if a.distance_to(b)<.001:continue
-			if center.distance_to(Geometry2D.get_closest_point_to_segment(center,a,b))>radius+half+2.0:continue
-			var d:=(b-a).normalized()
-			var n:=Vector2(-d.y,d.x)*half
-			strips.append(PackedVector2Array([a-n,b-n,b+n,a+n]))
+			var nearby:=center.distance_to(Geometry2D.get_closest_point_to_segment(center,a,b))<=radius+half+2.0
+			if nearby:
+				if run_path.is_empty():run_path.append(a)
+				run_path.append(b)
+			elif run_path.size()>=2:
+				strips.append_array(Geometry2D.offset_polyline(run_path,half,Geometry2D.JOIN_MITER,Geometry2D.END_BUTT))
+				run_path=PackedVector2Array()
+		if run_path.size()>=2:
+			strips.append_array(Geometry2D.offset_polyline(run_path,half,Geometry2D.JOIN_MITER,Geometry2D.END_BUTT))
 	var output: Array=[]
 	for run in runs:
 		var source:=PackedVector2Array()
@@ -373,9 +381,13 @@ static func _clip_runs(junction: Dictionary,runs: Array,roads: Array) -> Array:
 			var path: Array=[]
 			for p in piece:path.append(_raw(p))
 			if piece[0].distance_to(piece[-1])<.01 and piece.size()==2:continue
+			var starts:=bool(run.start) and piece[0].distance_to(source[0])<.01
+			var ends:=bool(run.end) and piece[-1].distance_to(source[-1])<.01
+			# An isolated clipped piece of an otherwise mouth-connected
+			# curb is not a separate sidewalk/island in live traffic.
+			if bool(run.aligned) and not starts and not ends:continue
 			output.append({"points":path,"first":run.first,"second":run.second,"aligned":run.aligned,
-				"start":bool(run.start) and piece[0].distance_to(source[0])<.01,
-				"end":bool(run.end) and piece[-1].distance_to(source[-1])<.01})
+				"start":starts,"end":ends})
 	return output
 
 
@@ -388,6 +400,7 @@ static func apply_visual_curbs(junction: Dictionary,roads: Array) -> void:
 		if not _embedded_arm(arms[i],junction,roads):
 			filtered.append(arms[i])
 			indices.append(i)
+	junction.erase("corner_visual_runs")
 	var runs:=curb_runs(junction)
 	var embedded:=filtered.size()>=3 and filtered.size()<arms.size()
 	if embedded:
@@ -399,8 +412,14 @@ static func apply_visual_curbs(junction: Dictionary,roads: Array) -> void:
 			for i in shape.curbs.size():
 				runs.append({"points":shape.curbs[i],"first":indices[i],"second":indices[(i+1)%indices.size()],"aligned":true,"start":true,"end":true})
 		else:embedded=false
-	if embedded or int(junction.get("corner_geometry_version",0))!=VERSION:
-		junction["corner_visual_runs"]=_clip_runs(junction,runs,roads)
+	# Even a successfully compacted polygon can overlap the curved approach
+	# ribbon at an acute angle. Exterior artwork must use the real lane
+	# outline rather than treating an accepted polygon as a paint mask.
+	junction["corner_visual_runs"]=_clip_runs(junction,runs,roads)
+	junction["corner_hidden_arms"]=[]
+	if embedded:
+		for i in arms.size():
+			if not indices.has(i):junction.corner_hidden_arms.append(i)
 
 
 static func repair_world(data: Dictionary) -> Dictionary:

@@ -32,6 +32,14 @@ func _run() -> void:
 		road(0,"East West",[[100,500],[1100,500]]),
 		road(1,"North South",[[500,100],[500,900]]),
 		road(2,"T Branch",[[840,500],[840,780]])]
+	# Two maintained gravel tracks inside the rocky terrain exercise the
+	# baked world query and junction contact, not just synthetic fixtures.
+	var gravel_track:=road(3,"Gravel track",[[255,680],[345,680]])
+	gravel_track.surface="gravel"
+	var gravel_branch:=road(4,"Gravel branch",[[290,660],[290,695]])
+	gravel_branch.surface="gravel"
+	doc.roads.append(gravel_track)
+	doc.roads.append(gravel_branch)
 	# Overlapping and distant authored polygons exercise the real surface
 	# broad phase without changing the source-order grip semantics.
 	doc["regions"]=[
@@ -63,7 +71,7 @@ func _run() -> void:
 	var source_path: String=Library.folder().path_join(file)
 	var archive: String=Library.folder().path_join(file+".test-drive.stream.json")
 	var process_output: Array=[]
-	var result: int=OS.execute("python3",PackedStringArray([
+	var result: int=OS.execute("python" if OS.get_name()=="Windows" else "python3",PackedStringArray([
 		ProjectSettings.globalize_path("res://tools/build_custom_test_world.py"),
 		"--source",ProjectSettings.globalize_path(source_path),
 		"--output",ProjectSettings.globalize_path(archive)]),process_output,true)
@@ -92,10 +100,13 @@ func _run() -> void:
 		var contact: Dictionary=world.surface_at(Vector2(sample[0])*20.0)
 		var material: String=sample[1]
 		var road: Dictionary=Coast.road_contact(material)
-		check("terrain_matches_road_contact_"+material,contact==road and is_equal_approx(float(contact.grip),float(sample[2])),contact)
+		check("terrain_matches_road_contact_"+material,contact.name==road.name and is_equal_approx(float(contact.grip),float(sample[2])) and not contact.get("on_road",false) and road.on_road,contact)
 		check("terrain_matches_road_equipment_and_rain_"+material,is_equal_approx(terrain_config.effective_surface_grip(str(contact.name),float(contact.grip))*Weather.grip_multiplier(str(contact.name),1.0),terrain_config.effective_surface_grip(material,float(road.grip))*Weather.grip_multiplier(material,1.0)))
 	for pair in [["sand","SAND"],["beach","SAND"],["gravel","GRAVEL"],["mountain","GRAVEL"]]:
-		check("terrain_alias_"+str(pair[0]),Coast.terrain_contact(str(pair[0]))==Coast.road_contact(str(pair[1])))
+		check("terrain_alias_"+str(pair[0]),Coast.terrain_contact(str(pair[0]))==Coast.road_contact(str(pair[1]),false))
+	for point in [Vector2(320,680),Vector2(290,680)]:
+		var road_sample:Dictionary=world.surface_at(point*20.0)
+		check("maintained_gravel_road_and_junction_contact_"+str(point),road_sample.name=="GRAVEL" and road_sample.get("on_road",false) and is_equal_approx(float(road_sample.grip),.58),road_sample)
 	check("roads_override_underlying_terrain",world.surface_at(Vector2(500,500)*20.0).name=="ASPHALT")
 	check("terrain_query_preserves_underlying_water",world.surface_at(Vector2(45,45)*20).name=="WATER")
 	check("terrain_query_cross_cell_remains_correct",world.surface_at(Vector2(1050,850)*20).name=="WATER")
@@ -148,9 +159,14 @@ func _run() -> void:
 	mark._nearby=mark.nearest_marker()
 	check("mission_marker_detects_nearby_race",str(mark._nearby.get("type",""))=="mission")
 	mark.activate()
+	var mission_race:Node=main.extra_races[0]
+	var chooser:Control=mission_race.status_strip.start_panel
+	check("mission_opens_actual_race_difficulty_at_grid",mission_race.state=="idle" and chooser.is_visible_in_tree() and chooser.difficulty_block.visible and main.vehicle.global_position.distance_to(Vector2(200,500)*20)<400)
+	chooser.difficulty_buttons.hard.pressed.emit()
+	chooser.start_button.pressed.emit()
 	check("mission_launches_actual_authored_race",
-		main.extra_races[0].state=="countdown" and main.vehicle.global_position.distance_to(Vector2(200,500)*20)<400)
-	main.extra_races[0].quit_race()
+		mission_race.state=="countdown" and mission_race.run_difficulty=="hard" and main.vehicle.global_position.distance_to(Vector2(200,500)*20)<400)
+	mission_race.quit_race()
 	main.vehicle.global_position=Vector2(500,500)*20
 	main.vehicle.linear_velocity=Vector2.ZERO
 	mark._nearby=mark.nearest_marker()

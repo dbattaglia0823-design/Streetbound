@@ -131,12 +131,13 @@ func _fit_road_band_sources()->Dictionary:
 	var groups:Dictionary={}
 	var source_roads:Dictionary={}
 	for road in draft_doc.get("roads",[]):source_roads[int(str(road.id).trim_prefix("road-"))]=road
+	var visual_orders:=Roads.visual_road_orders(visual_junctions(),source_roads)
 	var junction_bands:Dictionary={}
 	for junction in visual_junctions():
 		if bool(junction.get("alley_access",false)):continue
 		for id in junction.roads:
 			if Roads.editor_hidden.has(int(id)) or int(id)>=world.data.roads.size():
-				junction_bands[Roads.junction_draw_z(junction,source_roads)]=true;break
+				junction_bands[Roads.junction_draw_z(junction,source_roads,visual_orders)]=true;break
 	var alley_orders:Dictionary={}
 	var has_alley:=false
 	for road in draft_doc.get("roads",[]):
@@ -1105,6 +1106,7 @@ var _prepared_road_records:Array[Dictionary]=[]
 var _prepared_junctions_by_road:Dictionary={}
 var _prepared_source_roads:Dictionary={}
 var _prepared_source_lines:Dictionary={}
+var _prepared_visual_orders:Dictionary={}
 var road_plan_rebuild_count:=0
 
 func _prepared_line(road:Dictionary,baked:bool=false)->PackedVector2Array:
@@ -1118,6 +1120,7 @@ func _prepare_road_records(key:Array) -> void:
 	_prepared_road_records.clear();_prepared_junctions_by_road.clear();_prepared_source_roads.clear();_prepared_source_lines.clear()
 	road_plan_rebuild_count+=1
 	for road in draft_doc.get("roads",[]):_prepared_source_roads[int(str(road.id).trim_prefix("road-"))]=road
+	_prepared_visual_orders=Roads.visual_road_orders(visual_junctions(),_prepared_source_roads)
 	for junction in visual_junctions():
 		if bool(junction.get("alley_access",false)):continue
 		for arm in junction.approaches:
@@ -1127,8 +1130,8 @@ func _prepare_road_records(key:Array) -> void:
 	var ordered_roads: Array=draft_doc.get("roads",[]).duplicate()
 	var road_indices: Array=range(ordered_roads.size())
 	road_indices.sort_custom(func(a: int,b: int)->bool:
-		var first:=int(ordered_roads[a].get("drawOrder",0))
-		var second:=int(ordered_roads[b].get("drawOrder",0))
+		var first:=int(_prepared_visual_orders.get(int(str(ordered_roads[a].id).trim_prefix("road-")),Roads.road_order(ordered_roads[a])))
+		var second:=int(_prepared_visual_orders.get(int(str(ordered_roads[b].id).trim_prefix("road-")),Roads.road_order(ordered_roads[b])))
 		if first!=second:return first<second
 		var a_alley:=str(ordered_roads[a].get("roadClass",""))=="alley"
 		var b_alley:=str(ordered_roads[b].get("roadClass",""))=="alley"
@@ -1212,8 +1215,7 @@ func _prepare_road_records(key:Array) -> void:
 			if str(road.get("roadClass",""))=="railway":railway_parts.assign(_visible_rail_parts(road,line))
 			var walk_parts:=RailClip.parts(line,0.0,gaps)
 			record.merge({"bend_parts":RailClip.parts(line,0.0,bend_gaps),"mark_parts":walk_parts,"walk_parts":walk_parts,"railway_parts":railway_parts})
-			var order:=int(road.get("drawOrder",0))
-			record["order"]=-1 if str(road.get("roadClass",""))=="alley" and order==0 else order
+			record["order"]=int(_prepared_visual_orders.get(int(id.trim_prefix("road-")),Roads.road_order(road)))
 		_prepared_road_records.append(record)
 
 func _rebuild_draft_road_paint(view:Rect2) -> void:
@@ -1612,7 +1614,7 @@ func _draw_draft_junctions(shoulder: bool, canvas: Node2D, band: int) -> void:
 	var source_roads:Dictionary=_prepared_source_roads
 	for junction in visual_junctions():
 		if bool(junction.get("alley_access",false)):continue
-		if Roads.junction_draw_z(junction,source_roads)!=band:continue
+		if Roads.junction_draw_z(junction,source_roads,_prepared_visual_orders)!=band:continue
 		var filter_layer:=int(layer_flags.get("road_isolation_layer",99))
 		if filter_layer!=99 and int(junction.get("road_layer",0))!=filter_layer:continue
 		var changed:=false
@@ -1631,7 +1633,7 @@ func _draw_draft_junctions(shoulder: bool, canvas: Node2D, band: int) -> void:
 		if shoulder and has_loose:
 			for outline in Geometry2D.offset_polygon(polygon,Roads.LOOSE_SHOULDER_PX,Geometry2D.JOIN_ROUND):
 				Roads.junction_pavement(canvas,outline,junction,source_roads,Vector2.ZERO,true)
-			continue
+			if bool(junction.get("continuous_bend",false)):continue
 		if bool(junction.get("continuous_bend",false)):
 			var main:Dictionary=source_roads.get(int(junction.approaches[0].road),{})
 			var bend:=PackedVector2Array()
@@ -1658,13 +1660,14 @@ func _draw_draft_junctions(shoulder: bool, canvas: Node2D, band: int) -> void:
 				if arms.is_empty():continue
 				var first: Dictionary=source_roads.get(int(arms[int(run.first)].road),{})
 				var second: Dictionary=source_roads.get(int(arms[int(run.second)].road),{})
-				var walk:=maxf(draft_sidewalk_width(first),draft_sidewalk_width(second))
-				if walk<=0.0:continue
+				var first_walk:=draft_sidewalk_width(first) if bool(run.start) else 0.0
+				var second_walk:=draft_sidewalk_width(second) if bool(run.end) else 0.0
+				if maxf(first_walk,second_walk)<=0.0:continue
 				var corner:=PackedVector2Array()
 				for p in run.points:corner.append(Vector2(p[0],p[1])*PPM)
-				if corner.size()>=2:canvas.draw_polyline(corner,Color("#ccc4ab"),walk*2.0,true)
+				if corner.size()>=2:Roads.draw_junction_sidewalk(canvas,corner,first_walk,second_walk,false)
 		else:Roads.junction_pavement(canvas,polygon,junction,source_roads)
-		if not shoulder and not has_loose:JunctionFurniture.draw_junction(canvas,junction)
+		if not shoulder and not has_loose:JunctionFurniture.draw_junction(canvas,junction,Vector2.ZERO,PPM,source_roads)
 
 # Draw world-space geometry only on this editor canvas. No global physics
 # debug flag: Test Drive and ordinary gameplay never inherit the overlay.

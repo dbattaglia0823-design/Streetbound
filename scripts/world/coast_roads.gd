@@ -200,8 +200,8 @@ static func junction_pavement(canvas: CanvasItem,polygon: PackedVector2Array,jun
 	var fill:=_junction_material(surface,shoulder)
 	if arms.size()!=2:
 		if fill.a>0.0:canvas.draw_colored_polygon(polygon,fill)
-		if not shoulder and shoulder_color(surface).a==0.0:
-			_blend_loose_mouths(canvas,arms,roads,origin)
+		if not shoulder:
+			_blend_loose_mouths(canvas,polygon,arms,roads,surface,origin)
 		return
 	var second: Dictionary=roads.get(int(arms[1].road),{})
 	var other:=str(second.get("surface","ASPHALT")).to_upper()
@@ -232,31 +232,35 @@ static func junction_pavement(canvas: CanvasItem,polygon: PackedVector2Array,jun
 
 ## A short graded transition on the paved side of mixed-material T and X
 ## junctions. The centre of the crossing and all stop controls stay clear.
-static func _blend_loose_mouths(canvas: CanvasItem,arms: Array,roads: Dictionary,origin: Vector2) -> void:
+static func _blend_loose_mouths(canvas: CanvasItem,polygon:PackedVector2Array,arms: Array,roads: Dictionary,base_surface:String,origin: Vector2) -> void:
 	for arm in arms:
 		var road: Dictionary=roads.get(int(arm.road),{})
-		if not Walkways.is_loose(road) or not arm.has("direction"):continue
+		if not Walkways.is_loose(road) or not arm.has("direction") or str(road.surface).to_upper()==base_surface:continue
 		var axis:=Vector2(float(arm.direction[0]),float(arm.direction[1])).normalized()
 		var mouth: Vector2=(Vector2(arm.p[0],arm.p[1])-origin)*PPM
 		var depth:=minf(2.65,float(arm.get("setback",4.0))*.4)*PPM
 		var half:=float(arm.width)*.5*PPM
 		if axis==Vector2.ZERO or half<=0.0 or depth<1.0:continue
 		var ink:=pavement_color(str(road.surface))
-		var vertices:=PackedVector2Array()
-		var colors:=PackedColorArray()
-		var indices:=PackedInt32Array()
-		for i in 13:
-			var t:=float(i)/12.0
-			var at:=mouth+axis.orthogonal()*lerpf(-half,half,t)
-			var reach:=depth*(.78+.20*sin(t*19.0)+.09*cos(t*33.0))
-			vertices.append(at+axis*2.0)
-			vertices.append(at-axis*reach)
-			colors.append(ink)
-			colors.append(Color(ink,0.0))
-			if i>0:
-				var n:=2*i
-				indices.append_array(PackedInt32Array([n-2,n-1,n,n,n-1,n+1]))
-		RenderingServer.canvas_item_add_triangle_array(canvas.get_canvas_item(),indices,vertices,colors)
+		# Geometry of the graded apron is restricted to the junction.
+		# The old unbounded triangle strip could trespass onto adjacent
+		# sidewalks and dirt approaches at inexact or acute mouths.
+		for i in 12:
+			var t0:=float(i)/12.0
+			var t1:=float(i+1)/12.0
+			var a:=mouth+axis.orthogonal()*lerpf(-half,half,t0)
+			var b:=mouth+axis.orthogonal()*lerpf(-half,half,t1)
+			var reach0:=depth*(.78+.20*sin(t0*19.0)+.09*cos(t0*33.0))
+			var reach1:=depth*(.78+.20*sin(t1*19.0)+.09*cos(t1*33.0))
+			var strip:=PackedVector2Array([a+axis*2.0,b+axis*2.0,b-axis*reach1,a-axis*reach0])
+			for patch in Geometry2D.intersect_polygons(polygon,strip):
+				if patch.size()<3 or Geometry2D.triangulate_polygon(patch).is_empty():continue
+				var colors:=PackedColorArray()
+				for p in patch:
+					var cross_fraction:=clampf((p-a).dot(axis.orthogonal())/maxf(a.distance_to(b),.01),0.0,1.0)
+					var reach:=lerpf(reach0,reach1,cross_fraction)
+					colors.append(Color(ink,clampf(1.0+(p-mouth).dot(axis)/maxf(reach,1.0),0.0,1.0)))
+				canvas.draw_polygon(patch,colors)
 
 ## Metric paint plan from the actual directional lane layout.
 static func marking_plan(road: Dictionary, width_px: float, include_edges: bool = true) -> Array[Dictionary]:
@@ -921,8 +925,12 @@ func _corner_joints(curve: PackedVector2Array,center: Vector2,width: float) -> v
 		station+=dist
 	DetailBatch.draw(self,lines,PackedColorArray([Color(.31,.32,.28,.49)]),1.65)
 
+static func urban_sidewalk(road:Dictionary)->bool:
+	return str(road.get("kind",road.get("roadClass",""))) in ["arterial","local","city"] and Walkways.width_px(road)>0.0
+
+
 static func painted_urban_edge(road:Dictionary)->bool:
-	return road.get("kind","") in ["arterial","local"] and bool(road.get("markings",true)) and Walkways.width_px(road)>0.0
+	return urban_sidewalk(road) and bool(road.get("markings",true))
 
 ## Interpolate authored widths by distance along the outside of the fillet.
 ## Mixed corners fade to zero before the start of a loose shoulder.
@@ -969,12 +977,14 @@ static func taper_geometry(curve:PackedVector2Array,a:float,b:float)->Dictionary
 			next_joint+=48.0
 	return {"points":pts,"colors":inks,"indices":indices,"joints":joints}
 
-func _tapered_walk(curve:PackedVector2Array,a:float,b:float) -> void:
+static func draw_junction_sidewalk(canvas:CanvasItem,curve:PackedVector2Array,a:float,b:float,detail:bool=true) -> void:
+	# Explicit one-sided ribbon, not a centered stroke that protrudes into
+	# a lower draw-order approach when foundations span mixed draw bands.
 	var mesh:=taper_geometry(curve,a,b)
 	if mesh.is_empty():return
-	RenderingServer.canvas_item_add_triangle_array(get_canvas_item(),mesh.indices,mesh.points,mesh.colors)
-	if not miniature_detail:
-		DetailBatch.draw(self,mesh.joints,PackedColorArray([Color(.31,.32,.28,.49)]),1.65)
+	RenderingServer.canvas_item_add_triangle_array(canvas.get_canvas_item(),mesh.indices,mesh.points,mesh.colors)
+	if detail:
+		DetailBatch.draw(canvas,mesh.joints,PackedColorArray([Color(.31,.32,.28,.49)]),1.65)
 
 func _junction_sidewalk_foundations() -> void:
 	for j in junction_list:
@@ -1023,26 +1033,21 @@ func _junction_sidewalk_foundations() -> void:
 			var second: Dictionary = j.approaches[int(run.second)]
 			var a_urban: bool = world.data.roads[int(first.road)].kind in ["local", "arterial"]
 			var b_urban: bool = world.data.roads[int(second.road)].kind in ["local", "arterial"]
-			var start_width:=Walkways.width_px(world.data.roads[int(first.road)]) if a_urban else 0.0
-			var end_width:=Walkways.width_px(world.data.roads[int(second.road)]) if b_urban else 0.0
+			var start_width:=Walkways.width_px(world.data.roads[int(first.road)]) if a_urban and bool(run.start) else 0.0
+			var end_width:=Walkways.width_px(world.data.roads[int(second.road)]) if b_urban and bool(run.end) else 0.0
 			var corner_width:=maxf(start_width,end_width)
 			if corner_width <= 0.0:continue
 			var corner := PackedVector2Array()
 			for p in run.points: corner.append(point(p))
 			if corner.size() < 2:
 				continue
-			# Extend to the clipped straight sidewalks. The pavement pass
-			# masks the inside half, leaving the same width as the road.
+			# Road marking gaps end half a metre beyond the mouth. Join
+			# that exact end instead of overshooting it with a thick cap.
 			var lead:=Vector2(first.direction[0],first.direction[1]).normalized()
 			var trail:=Vector2(second.direction[0],second.direction[1]).normalized()
-			if bool(run.start):corner.insert(0,corner[0]+lead*maxf(18.0,start_width*.44))
-			if bool(run.end):corner.append(corner[-1]+trail*maxf(18.0,end_width*.44))
-			if not is_equal_approx(start_width,end_width):
-				_tapered_walk(corner,start_width,end_width)
-				continue
-			draw_polyline(corner, Walkways.SIDEWALK_EDGE,corner_width*2.0+8.0,true)
-			draw_polyline(corner, Walkways.SIDEWALK_BASE,corner_width*2.0+2.0,true)
-			if not miniature_detail:_corner_joints(corner,point(j.p),corner_width)
+			if bool(run.start) and start_width>0.0:corner.insert(0,corner[0]+lead*10.0)
+			if bool(run.end) and end_width>0.0:corner.append(corner[-1]+trail*10.0)
+			draw_junction_sidewalk(self,corner,start_width,end_width,not miniature_detail)
 
 
 ## Shared signed visual bands for roads and scenery on the surface.
@@ -1053,12 +1058,38 @@ static func surface_draw_z(order: int, default_z: int) -> int:
 
 # Connected surface junctions inherit the highest approach's visual band.
 # Physical elevation is deliberately independent of authored draw order.
-static func junction_draw_z(junction: Dictionary,roads: Dictionary) -> int:
+static func road_order(road:Dictionary) -> int:
+	var order:=int(road.get("editor_draw_order",road.get("drawOrder",0)))
+	if str(road.get("kind",road.get("roadClass","")))=="alley" and order==0:return -1
+	return order
+
+
+## Draw order is still authored; only connected alleys are lowered as needed
+## to avoid stamping the middle of an at-grade through street, including
+## across streamed chunk boundaries where sibling draw order can differ.
+static func visual_road_orders(junctions:Array,roads:Dictionary) -> Dictionary:
+	var orders:Dictionary={}
+	for id in roads:orders[id]=road_order(roads[id])
+	for junction in junctions:
+		if int(junction.get("road_layer",0))!=0 or not bool(junction.get("alley_access",false)):continue
+		var main_order:=4096
+		for id in junction.get("roads",[]):
+			var row:Dictionary=roads.get(int(id),{})
+			if not row.is_empty() and str(row.get("kind",row.get("roadClass","")))!="alley":
+				main_order=mini(main_order,road_order(row))
+		if main_order==4096:continue
+		for id in junction.get("roads",[]):
+			var row:Dictionary=roads.get(int(id),{})
+			if str(row.get("kind",row.get("roadClass","")))=="alley":
+				orders[int(id)]=mini(int(orders.get(int(id),road_order(row))),maxi(-5,main_order-1))
+	return orders
+
+
+static func junction_draw_z(junction: Dictionary,roads: Dictionary,orders:Dictionary={}) -> int:
 	var z:=-4096
 	for id in junction.get("roads",[]):
 		var road: Dictionary=roads.get(int(id),{})
-		var order:=int(road.get("editor_draw_order",road.get("drawOrder",0)))
-		if str(road.get("kind",road.get("roadClass","")))=="alley" and order==0:order=-1
+		var order:=int(orders.get(int(id),road_order(road)))
 		z=maxi(z,surface_draw_z(order,4))
 	return 4 if z==-4096 else z
 
@@ -1146,7 +1177,7 @@ func _draw() -> void:
 			draw_road_end_join(self,j,approach_roads,origin_m)
 			continue
 		junction_pavement(self,polygon,j,approach_roads,origin_m)
-		if bool(j.get("track_access",false)) or has_loose:continue
+		if bool(j.get("track_access",false)):continue
 		if bool(j.get("continuous_bend",false)):
 			var bend := PackedVector2Array()
 			for p in j.get("bend_path",[]):bend.append(point(p))
@@ -1180,8 +1211,13 @@ func _draw() -> void:
 			if bool(run.aligned):
 				var first:Array=j.approaches[int(run.first)].direction
 				var second:Array=j.approaches[int(run.second)].direction
-				if bool(run.start):path.insert(0,path[0]+Vector2(first[0],first[1]).normalized()*8.0)
-				if bool(run.end):path.append(path[-1]+Vector2(second[0],second[1]).normalized()*8.0)
+				if bool(run.start):path.insert(0,path[0]+Vector2(first[0],first[1]).normalized()*10.0)
+				if bool(run.end):path.append(path[-1]+Vector2(second[0],second[1]).normalized()*10.0)
+			var incoming:Dictionary=approach_roads.get(int(j.approaches[int(run.first)].road),{})
+			var outgoing:Dictionary=approach_roads.get(int(j.approaches[int(run.second)].road),{})
+			# A shoulder is not a kerb. This prevents thin white/concrete
+			# slivers on rural, dirt or unmarked access intersections.
+			if not urban_sidewalk(incoming) or not urban_sidewalk(outgoing) or not bool(run.start) or not bool(run.end):continue
 			if miniature_detail:
 				draw_polyline(Walkways.offset(path,1.5),Color("c8c5b9"),4.0,true)
 			else:
@@ -1189,17 +1225,18 @@ func _draw() -> void:
 			# A clipped city road has its white edge 7 px inside the lip.
 			# Continue it around the solid corner only, never across a mouth.
 			if not bool(run.aligned) or bool(j.get("continuous_bend",false)):continue
-			var incoming:Dictionary=approach_roads.get(int(j.approaches[int(run.first)].road),{})
-			var outgoing:Dictionary=approach_roads.get(int(j.approaches[int(run.second)].road),{})
 			if not painted_urban_edge(incoming) or not painted_urban_edge(outgoing):continue
 			var stripe_width:=3.0 if incoming.kind=="arterial" and outgoing.kind=="arterial" else 2.4
 			draw_polyline(Walkways.offset(path,-7.0),PAINT_WHITE,stripe_width,true)
-		JunctionFurniture.draw_junction(self,j,origin_m,PPM,world.data.roads)
-		for arm in j.approaches:
-			if str(arm.get("control","")) not in ["stop","yield"]:continue
-			var direction:=Vector2(arm.direction[0],arm.direction[1])
-			var normal:=Vector2(-direction.y,direction.x)
-			_sign(point(arm.p)+direction*30-normal*(float(arm.width)*PPM*.5+32),direction,str(arm.control)=="yield")
+		if not has_loose:
+			JunctionFurniture.draw_junction(self,j,origin_m,PPM,world.data.roads)
+			for index in j.approaches.size():
+				if j.get("corner_hidden_arms",[]).has(index):continue
+				var arm:Dictionary=j.approaches[index]
+				if str(arm.get("control","")) not in ["stop","yield"]:continue
+				var direction:=Vector2(arm.direction[0],arm.direction[1])
+				var anchor:=JunctionFurniture.pole_anchor(j,arm,world.data.roads)
+				if anchor.is_finite():_sign((anchor-origin_m)*PPM,direction,str(arm.control)=="yield")
 	draw_set_transform(Vector2.ZERO)
 	# Rails cross even the final junction asphalt, never receive road paint.
 	var drawn_signs: Dictionary={}

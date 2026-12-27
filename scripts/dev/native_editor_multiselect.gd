@@ -30,6 +30,23 @@ static func road_point_matches_layer(road: Dictionary,point: Vector2,layer: int)
 	if not road_matches_layer(road,layer):return false
 	var profile: Dictionary=road.get("elevation",{})
 	var values: Array=profile.get("point_layers",[])
+	# Ramps are visible/selectable on both endpoint layers, while the
+	# covered interior belongs only to its deck. Project onto the same
+	# smoothed path the native editor uses instead of the control labels.
+	if profile.get("auto_ramps",false):
+		var path:=Session.road_path(road)
+		var nearest:=INF
+		var station:=0.0
+		var at:=0.0
+		for i in range(1,path.size()):
+			var projected:=Geometry2D.get_closest_point_to_segment(point,path[i-1],path[i])
+			var length:=path[i-1].distance_to(path[i])
+			if projected.distance_to(point)<nearest:
+				nearest=projected.distance_to(point)
+				at=station+path[i-1].distance_to(projected)
+			station+=length
+		var ramp:=preload("res://scripts/world/road_elevation.gd").auto_ramp_length(station)
+		return layer==int(values[1]) or (layer==0 and minf(at,station-at)<=ramp+.12)
 	if values.is_empty():return true
 	var best:=INF
 	var matched:=false

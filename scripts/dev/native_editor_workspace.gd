@@ -102,20 +102,25 @@ static func road_metrics(road: Dictionary) -> Dictionary:
 	for i in range(1,points.size()):
 		var span:=Vector2(points[i-1].x,points[i-1].y).distance_to(Vector2(points[i].x,points[i].y))
 		length+=span
-		if layers.size()==points.size():grade=maxf(grade,absf(float(layers[i])-float(layers[i-1]))*600.0/maxf(.001,span))
-	if layers.is_empty():grade=absf(float(profile.get("end_layer",0))-float(profile.get("start_layer",0)))*600.0/maxf(.001,length)
+		if not profile.get("auto_ramps",false) and layers.size()==points.size():grade=maxf(grade,absf(float(layers[i])-float(layers[i-1]))*600.0/maxf(.001,span))
+	if profile.get("auto_ramps",false):
+		var ramp:=preload("res://scripts/world/road_elevation.gd").auto_ramp_length(length)
+		var blend:=clampf(2.0*(.12*ramp/6.0-1.0),0.0,1.0)
+		grade=600.0*(1.0+.5*blend)/maxf(.001,ramp)
+	elif layers.is_empty():grade=absf(float(profile.get("end_layer",0))-float(profile.get("start_layer",0)))*600.0/maxf(.001,length)
 	return {"length":length,"grade":grade}
 
 static func _segment_height(road: Dictionary,index: int,t: float) -> float:
 	var profile: Dictionary=road.get("elevation",{})
 	var layers: Array=profile.get("point_layers",[])
-	if layers.size()==road.points.size():return lerpf(float(layers[index-1]),float(layers[index]),t)*6.0
+	if not profile.get("auto_ramps",false) and layers.size()==road.points.size():return lerpf(float(layers[index-1]),float(layers[index]),t)*6.0
 	var total:=0.0;var station:=0.0
 	for i in range(1,road.points.size()):
 		var length:=Vector2(road.points[i-1].x,road.points[i-1].y).distance_to(Vector2(road.points[i].x,road.points[i].y))
 		total+=length
 		if i<index:station+=length
 		elif i==index:station+=length*t
+	if profile.get("auto_ramps",false):return preload("res://scripts/world/road_elevation.gd").auto_grade_height(road,station,total)
 	return lerpf(float(profile.get("start_layer",0)),float(profile.get("end_layer",0)),station/maxf(.001,total))*6.0
 
 static func crossing_clearance(a: Dictionary,b: Dictionary) -> float:

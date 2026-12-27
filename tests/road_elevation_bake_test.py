@@ -335,6 +335,40 @@ class ElevationBakeTests(unittest.TestCase):
         for r in sections:
             if r.get("grade_smooth") is not None:self.assertAlmostEqual(r["grade_smooth"],1.0)
 
+    def test_automatic_curved_road_ramps_use_spline_distance(self):
+        import math
+        from road_elevation import validate_profile
+        source=fixture()
+        points=[{"x":x-400,"y":y+100} for x,y in [(1327, 137), (1279, 98), (1248, 77), (1231, 70), (1180, 64), (1144, 64), (1113, 67), (1075, 74), (1050, 82), (1012, 100), (989, 116), (983, 124), (977, 136)]]
+        road=copy.deepcopy(source["roads"][0])
+        road.update(points=points,roadClass="highway",surface="asphalt",smooth=True,width=15,lanes=2)
+        road.pop("elevation",None)
+        source["roads"]=[road]
+        flat=make_archive(source)["roads"][0]
+        road["elevation"]={"start_layer":0,"end_layer":0,"point_layers":[0]+[-1]*(len(points)-2)+[0],"auto_ramps":True}
+        before=copy.deepcopy(source)
+        result=make_archive(source)
+        self.assertEqual(source,before)
+        sections=result["roads"]
+        self.assertEqual(len(sections),3)
+        self.assertEqual(sections[0]["editor_grade_source"]["elevation"],road["elevation"])
+        self.assertEqual(sections[0]["editor_grade_source"]["anchors"],flat["anchors"])
+        self.assertEqual([r["elevation"] for r in sections],[{"start_layer":0,"end_layer":-1},{"start_layer":-1,"end_layer":-1},{"start_layer":-1,"end_layer":0}])
+        for a,b in zip(sections,sections[1:]):
+            self.assertEqual(a["points"][-1],b["points"][0])
+            self.assertEqual(a["end"],b["start"])
+        length=lambda p:sum(math.dist(a,b) for a,b in zip(p,p[1:]))
+        self.assertAlmostEqual(sum(length(r["points"]) for r in sections),length(flat["points"]),places=3)
+        self.assertTrue(all(p in [q for section in sections for q in section["points"]] for p in flat["points"]))
+        for r in sections:
+            validate_profile(r,length(r["points"]))
+        self.assertGreaterEqual(length(sections[0]["points"]),50)
+        self.assertGreaterEqual(length(sections[-1]["points"]),50)
+        self.assertGreater(len(sections[-1]["points"]),2)
+        self.assertGreaterEqual(length(sections[1]["points"]),4)
+        road["elevation"]["auto_ramps"]=False
+        with self.assertRaises(ValueError):make_archive(source)
+
     def test_incremental_scenery_bake_matches_clean_build(self):
         doc=fixture()
         initial=make_archive(doc)

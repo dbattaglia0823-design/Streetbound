@@ -111,10 +111,28 @@ test('whole-road tunnel conversion retains identity and creates two ground-level
   const curved=updateEntity(source,'road-0',{points:[{x:100,y:700},{x:200,y:700},{x:300,y:750},{x:500,y:750}]});
   const converted=convertRoadToTunnel(curved,'road-0').roads[0];
   assert.ok(curved.roads[0].points.every(p=>converted.points.some(q=>p.x===q.x&&p.y===q.y)));
-  assert.deepEqual(converted.elevation.point_layers,[0,-1,-1,-1,-1,0]);
+  assert.deepEqual(converted.points,curved.roads[0].points);
+  assert.deepEqual(converted.elevation,{start_layer:0,end_layer:0,point_layers:[0,-1,-1,0],auto_ramps:true});
 });
 
 
+test('automatic curved ramps preserve all short control spans and round trip',()=>{
+  const doc=fixture();
+  const points=[{x:1327,y:137},{x:1279,y:98},{x:1248,y:77},{x:1231,y:70},{x:1180,y:64},{x:1144,y:64},{x:1113,y:67},{x:1075,y:74},{x:1050,y:82},{x:1012,y:100},{x:989,y:116},{x:983,y:124},{x:977,y:136}].map(p=>({x:p.x-400,y:p.y+100}));
+  const source=normalizeWorld({...doc,roads:[{...doc.roads[0],points,smooth:true,roadClass:'highway',width:15}]});
+  const tunnel=setRoadStructure(source,'road-0','tunnel');
+  assert.deepEqual(tunnel.roads[0].points,source.roads[0].points);
+  assert.equal(tunnel.roads[0].elevation.auto_ramps,true);
+  assert.deepEqual(normalizeWorld(JSON.parse(JSON.stringify(tunnel))).roads,tunnel.roads);
+  const bridge=setRoadStructure(tunnel,'road-0','overpass');
+  assert.deepEqual(bridge.roads[0].points,points);
+  assert.equal(bridge.roads[0].elevation.auto_ramps,true);
+  assert.equal(bridge.roads[0].elevation.point_layers[1],1);
+  const regular=setRoadStructure(bridge,'road-0','regular');
+  assert.deepEqual(regular.roads[0],source.roads[0]);
+  const short=updateEntity(source,'road-0',{points:[{x:20,y:20},{x:40,y:22},{x:60,y:20}]});
+  assert.throws(()=>setRoadStructure(short,'road-0','tunnel'),/110 m/);
+});
 test('simple road structures derive heights and retain stable identity',()=>{
   const doc=fixture();
   const source=normalizeWorld({...doc,roads:[{...doc.roads[0],points:[{x:100,y:700},{x:500,y:700}]}]});

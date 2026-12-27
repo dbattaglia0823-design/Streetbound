@@ -1012,7 +1012,7 @@ func elevation_at(position_px: Vector2, active_road: int, height_m: float) -> Di
 		nearest = score
 		fallback = {"road":road_id,"height_m":grade_height,"gradient":direction*slope,
 			"road_layer":Elevation.layer_for_height(grade_height),"is_mouth":is_mouth,
-			"name":str(road_contact(str(road.surface)).name),"grip":float(road_contact(str(road.surface)).grip)}
+			"name":str(road_contact(str(road.surface)).name),"grip":float(road_contact(str(road.surface)).grip),"on_road":true}
 	if not fallback.is_empty():
 		return fallback
 	if layer != 0:
@@ -1115,20 +1115,21 @@ func _terrain_candidates(point: Vector2) -> PackedInt32Array:
 	_terrain_cell_candidates[cell]=indices
 	return indices
 
-static func road_contact(surface: String) -> Dictionary:
+static func road_contact(surface: String, on_road: bool=true) -> Dictionary:
 	match surface.to_upper():
-		"GRAVEL":return {"name":"GRAVEL","grip":.58}
-		"DIRT":return {"name":"DIRT","grip":.48}
-		"SAND":return {"name":"SAND","grip":.40}
-	return {"name":"ASPHALT","grip":1.0}
+		"GRAVEL":return {"name":"GRAVEL","grip":.58,"on_road":on_road}
+		"DIRT":return {"name":"DIRT","grip":.48,"on_road":on_road}
+		"SAND":return {"name":"SAND","grip":.40,"on_road":on_road}
+	return {"name":"ASPHALT","grip":1.0,"on_road":on_road}
 
-## Terrain and roads share the same physical surface identifiers and grip.
+## Terrain and roads share material grip, but only a maintained road gets
+## reduced slide resistance. Terrain must never inherit the road flag.
 ## Cosmetic shoreline overlays do not override the underlying material.
 static func terrain_contact(kind: String) -> Dictionary:
 	match kind.to_lower():
-		"dirt":return road_contact("DIRT")
-		"gravel","rock","mountain":return road_contact("GRAVEL")
-		"sand","beach","desert":return road_contact("SAND")
+		"dirt":return road_contact("DIRT",false)
+		"gravel","rock","mountain":return road_contact("GRAVEL",false)
+		"sand","beach","desert":return road_contact("SAND",false)
 		"water","lake","ocean":return {"name":"WATER","grip":0.20}
 		"asphalt","city":return {"name":"ASPHALT","grip":0.93}
 		"foam","riverbank":return {}

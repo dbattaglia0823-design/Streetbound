@@ -3186,14 +3186,22 @@ func _refresh_point_elevation_fields(road: Dictionary) -> void:
 		if i>0:station+=Vector2(points[i-1].x,points[i-1].y).distance_to(Vector2(points[i].x,points[i].y))
 		var values: Array=road.get("elevation",{}).get("point_layers",[])
 		var layer:=float(values[i]) if values.size()==points.size() else floorf(lerpf(road_start_layer.value,road_end_layer.value,station/maxf(total,.001))+.5)
+		var automatic:bool=road.get("elevation",{}).get("auto_ramps",false)
+		if automatic:layer=roundf(preload("res://scripts/world/road_elevation.gd").auto_grade_height(road,station,total)/6.0)
 		var spin:=_number(road_point_elevation_fields,"Point %d (%.0f, %.0f)"%[i+1,float(points[i].x),float(points[i].y)],-2,2,layer)
 		spin.step=1.0
 		spin.value=layer
+		if automatic:
+			spin.editable=false
+			spin.tooltip_text="Automatic spline-length approaches. Select Regular Road to use manual point heights."
 		road_point_layer_inputs.append(spin)
 
 
 func _apply_point_elevations() -> void:
 	if not source_ready or _editing_locked():return
+	if authoring.road_at_id(source_id).get("elevation",{}).get("auto_ramps",false):
+		_notice("Automatic ramp heights follow the curve. Select Regular Road to edit individual heights.")
+		return
 	var layers: Array = []
 	for spin in road_point_layer_inputs:layers.append(int(spin.value))
 	if authoring.apply_point_elevations(source_id,layers):

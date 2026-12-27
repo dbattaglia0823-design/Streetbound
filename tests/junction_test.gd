@@ -41,6 +41,41 @@ func run() -> void:
 		check("continuous mixed sidewalk "+str(pair),sound and is_equal_approx(ribbon.points[4].length(),pair[0]) and is_equal_approx(ribbon.points[22].distance_to(turn[-1]),pair[1]) and (ribbon.colors[0].a==0)==(pair[0]==0) and (ribbon.colors[-2].a==0)==(pair[1]==0))
 	check("no pavement for vanished or collapsed paths",roads.taper_geometry(turn,0,0).is_empty() and roads.taper_geometry(PackedVector2Array([Vector2.ZERO,Vector2.ZERO]),10,30).is_empty())
 
+	# Explicit draw height on scenery alleys must not put their pavement
+	# on top of a connected street; independent overpasses stay untouched.
+	var ordering_roads:Dictionary={
+		0:{"kind":"local","editor_draw_order":1},
+		1:{"kind":"alley","editor_draw_order":3},
+		2:{"kind":"local","editor_draw_order":0},
+		3:{"kind":"alley","editor_draw_order":2},
+		4:{"kind":"alley","editor_draw_order":-2},
+		5:{"kind":"alley","editor_draw_order":4}}
+	var ordering_junctions:Array=[{"roads":[0,1],"alley_access":true},
+		{"roads":[2,3],"alley_access":true},{"roads":[0,4],"alley_access":true},
+		{"roads":[2,5],"alley_access":true,"road_layer":1}]
+	var order:Dictionary=roads.visual_road_orders(ordering_junctions,ordering_roads)
+	check("connected_only_at_grade_alley_is_drawn_below_or_before_main_street",
+		order=={0:1,1:0,2:0,3:-1,4:-2,5:4},order)
+	check("alley_order_does_not_mutate_authored_height",ordering_roads[1].editor_draw_order==3)
+	var corner:=PackedVector2Array([Vector2(0,0),Vector2(100,0),Vector2(100,100)])
+	var mesh:Dictionary=roads.taper_geometry(corner,40.0,40.0)
+	var outside:=not mesh.is_empty()
+	for p in mesh.points:
+		outside=outside and (p.y<=.01 or p.x>=99.99)
+	check("corner_walk_is_outward_only_even_when_widths_are_equal",outside)
+	# A diagonal/short approach can place its nominal signal/crosswalk on
+	# a different branch. Exercise real segment footprints, not just radius.
+	var branch_roads: Array=[
+		{"width":12.0,"points":[[-30,0],[40,0]]},
+		{"width":12.0,"points":[[0,0],[30,20]]}]
+	var junction:Dictionary={"roads":[0,1],"polygon":[[-6,-6],[12,-6],[15,9],[-6,6]]}
+	var acute_arm:Dictionary={"road":1,"p":[6,4],"direction":[.83205,.5547],"width":12.0}
+	check("acute_crosswalk_overlapping_another_approach_is_rejected",
+		not Furniture.clear_of_other_approaches(junction,branch_roads,1,PackedVector2Array([Vector2(6,4),Vector2(5,-1)])))
+	check("clear_distant_approach_can_keep_lane_paint",
+		Furniture.clear_of_other_approaches(junction,branch_roads,1,PackedVector2Array([Vector2(26,20),Vector2(30,15)])))
+	var pole:=Furniture.pole_anchor(junction,acute_arm,branch_roads,1.4)
+	check("fixture_does_not_land_in_another_lane_or_junction",not pole.is_finite() or (not Furniture._road_contains(branch_roads[0],pole,.16) and not Furniture._road_contains(branch_roads[1],pole,.16)))
 	var data: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://worlds/published/world-8cc1cb9d88a1457b9b53.world.json"))
 	preload("res://scripts/world/road_width_adaptation.gd").adapt(data)
 	var before: Dictionary=data.duplicate(true)

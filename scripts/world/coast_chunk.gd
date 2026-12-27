@@ -262,6 +262,14 @@ func setup(owner_world: Node2D, index: Vector2i, data: Dictionary) -> void:
 		var layer := int(junction.get("road_layer",0))
 		if not junctions_by_layer.has(layer):junctions_by_layer[layer] = []
 		junctions_by_layer[layer].append(junction)
+	# Resolve once per world in the detached preparation pass when possible.
+	# Local fixture worlds can use the same deterministic helper.
+	var visual_orders:Dictionary=world.data.get("visual_road_orders",{})
+	if visual_orders.is_empty():
+		var all_roads:Dictionary={}
+		for road in world.data.roads:all_roads[int(road.id)]=road
+		visual_orders=Roads.visual_road_orders(world.data.junctions,all_roads)
+		world.data["visual_road_orders"]=visual_orders
 	var layers := batches_by_layer.keys()
 	for layer in junctions_by_layer:
 		if not layers.has(layer):layers.append(layer)
@@ -269,8 +277,7 @@ func setup(owner_world: Node2D, index: Vector2i, data: Dictionary) -> void:
 		var default_batches: Array[Dictionary]=[]
 		var ordered_roads: Dictionary={}
 		for batch in batches_by_layer.get(layer,[]):
-			var order:=int(batch.road.get("editor_draw_order",0))
-			if int(layer)==0 and str(batch.road.kind)=="alley" and order==0:order=-1
+			var order:=int(visual_orders.get(int(batch.road.id),Roads.road_order(batch.road)))
 			if int(layer)==0 and order!=0:
 				if not ordered_roads.has(order):ordered_roads[order]=[]
 				ordered_roads[order].append(batch)
@@ -285,7 +292,7 @@ func setup(owner_world: Node2D, index: Vector2i, data: Dictionary) -> void:
 				var approach_roads:Dictionary={}
 				for road_id in junction.get("roads",[]):
 					approach_roads[int(road_id)]=world.data.roads[int(road_id)]
-				junction_z=Roads.junction_draw_z(junction,approach_roads)
+				junction_z=Roads.junction_draw_z(junction,approach_roads,visual_orders)
 			if junction_z!=4:
 				if not raised_junctions.has(junction_z):raised_junctions[junction_z]=[]
 				raised_junctions[junction_z].append(junction)

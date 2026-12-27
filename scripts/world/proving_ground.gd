@@ -73,7 +73,7 @@ func surface_at(point: Vector2) -> Dictionary:
 		if Geometry2D.get_closest_point_to_segment(point, road[i], road[i + 1]).distance_squared_to(point) < ROAD_WIDTH * ROAD_WIDTH * 0.25:
 			return {"name": "ASPHALT", "grip": 1.0}
 	if gravel.has_point(point):
-		return {"name": "GRAVEL", "grip": 0.55}
+		return {"name": "GRAVEL", "grip": 0.55, "on_road": true}
 	return {"name": "GRASS", "grip": 0.38}
 
 func _physics_process(dt: float) -> void:

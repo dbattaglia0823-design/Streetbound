@@ -1810,6 +1810,9 @@ func insert_road_point(identity: String, position_m: Vector2) -> bool:
 			var distance:=Geometry2D.get_closest_point_to_segment(position_m,a,b).distance_to(position_m)
 			if distance<nearest:nearest=distance;at=i
 		road.points.insert(at,{"x":position_m.x,"y":position_m.y})
+		if road.get("elevation",{}).get("auto_ramps",false):
+			road.elevation=Elevation.auto_grade_profile(road.points,int(road.elevation.point_layers[1]))
+			return _commit(next)
 		if road.get("elevation",{}).has("point_layers"):
 			var values: Array=road.elevation.point_layers
 			for layer in [values[at-1],values[at]]:
@@ -2811,6 +2814,12 @@ func remove_road_point(identity: String,index: int) -> bool:
 		if index<0 or index>=road.points.size() or road.points.size()<=2:
 			last_error="A road needs two points. Add a point before removing one.";return false
 		road.points.remove_at(index)
+		if road.get("elevation",{}).get("auto_ramps",false):
+			if road.points.size()<3:
+				last_error="Reset the road structure before removing its last interior point."
+				return false
+			road.elevation=Elevation.auto_grade_profile(road.points,int(road.elevation.point_layers[1]))
+			return _commit(next)
 		if road.get("elevation",{}).has("point_layers"):
 			var values: Array=road.elevation.point_layers
 			values.remove_at(index)

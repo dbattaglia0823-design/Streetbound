@@ -34,12 +34,27 @@ def set_profile(road, source):
     if "elevation" not in source:
         return
     profile = source["elevation"]
-    if not isinstance(profile, dict) or set(profile) not in ({"start_layer","end_layer"},{"start_layer","end_layer","point_layers"}):
+    if not isinstance(profile, dict) or set(profile) not in ({"start_layer","end_layer"},{"start_layer","end_layer","point_layers"},{"start_layer","end_layer","point_layers","auto_ramps"}):
         raise ValueError("Road elevation needs start_layer and end_layer")
     layers = [profile[k] for k in ("start_layer", "end_layer")]
     # Godot emits integral JSON numbers as floats.
     if any(type(layer) not in (int, float) or layer not in LAYERS for layer in layers):
         raise ValueError("Road layers must be integers from -2 to 2")
+    if "auto_ramps" in profile:
+        points=source.get("points",[])
+        values=profile.get("point_layers")
+        if (profile["auto_ramps"] is not True or layers!=[0,0] or not isinstance(values,list)
+                or len(values)!=len(points) or len(points)<3 or values[0]!=0 or values[-1]!=0
+                or any(type(v) not in (int,float) or v not in LAYERS for v in values)
+                or values[1] not in (-1,1) or any(v!=values[1] for v in values[1:-1])):
+            raise ValueError("Invalid automatic road ramp profile")
+        if source.get("roadClass") in ("onramp","railway") or source.get("surface") not in ("asphalt","concrete") or "jump" in source or "autoGuardrails" in source:
+            raise ValueError("Automatic ramps require a regular paved road")
+        length=sum(math.hypot(b["x"]-a["x"],b["y"]-a["y"]) for a,b in zip(points,points[1:]))
+        if math.hypot(points[0]["x"]-points[-1]["x"],points[0]["y"]-points[-1]["y"])<.12 or length<110:
+            raise ValueError("Automatic ramps need an open road at least 110 m long")
+        road["elevation"]={"start_layer":0,"end_layer":0,"point_layers":list(map(int,values)),"auto_ramps":True}
+        return
     if "point_layers" in profile:
         values=profile["point_layers"]
         points=source.get("points",[])
@@ -223,6 +238,60 @@ def expand_rail_sections(road,roads,nodes,extent):
         else:roads.append(section)
 
 
+def expand_auto_ramps(road,roads,nodes):
+    """Slice the original flattened spline at its two portal stations.
+
+    A 50–75m approach can span any number of bends/control points. The
+    precise original flattened path is preserved, with only split samples
+    inserted; no source anchor or heading is rewritten.
+    """
+    from copy import deepcopy
+    original=deepcopy(road)
+    profile=original["elevation"]
+    deck=profile["point_layers"][1]
+    path=original["points"]
+    stations=[0.0]
+    for a,b in zip(path,path[1:]):
+        stations.append(stations[-1]+math.dist(a,b))
+    length=stations[-1]
+    if length<110-1e-5:
+        raise ValueError(f"{road['name']}: automatic ramps need 110 m of pavement")
+    ramp=min(75.0,(length-10.0)*.5)
+    cuts=[(0.0,0),(ramp,deck),(length-ramp,deck),(length,0)]
+    def at(s):
+        if s<=0:return list(path[0])
+        if s>=length:return list(path[-1])
+        for i in range(1,len(path)):
+            if stations[i]>=s:
+                span=stations[i]-stations[i-1]
+                t=(s-stations[i-1])/span if span else 0
+                return [path[i-1][k]+t*(path[i][k]-path[i-1][k]) for k in (0,1)]
+        return list(path[-1])
+    if len(roads)+2>1800:
+        raise ValueError("Runtime grade-section safety limit exceeded")
+    for n,((a,first),(b,last)) in enumerate(zip(cuts,cuts[1:])):
+        section=deepcopy(original)
+        section["id"]=original["id"] if n==0 else len(roads)
+        section["points"]=[at(a)]+[p for p,s in zip(path,stations) if a+1e-5<s<b-1e-5]+[at(b)]
+        section["anchors"]=[section["points"][0],section["points"][-1]]
+        section["start"]=original["start"] if n==0 else f"auto-grade-{original['id']}-{n}"
+        section["end"]=original["end"] if n==2 else f"auto-grade-{original['id']}-{n+1}"
+        nodes[section["start"]]=section["points"][0]
+        nodes[section["end"]]=section["points"][-1]
+        section["elevation"]={"start_layer":first,"end_layer":last}
+        section["editor_grade_source_id"]=original["id"]
+        if first!=last:
+            span=sum(math.dist(p,q) for p,q in zip(section["points"],section["points"][1:]))
+            section["grade_smooth"]=max(0.0,min(1.0,2*(MAX_SLOPE*span/LAYER_HEIGHT_M-1)))
+        if n!=0:section.pop("junctionStart",None)
+        if n!=2:section.pop("junctionEnd",None)
+        if n==0:
+            section["editor_grade_source"]={"anchors":original["anchors"],"elevation":profile}
+            road.clear();road.update(section)
+        else:
+            roads.append(section)
+
+
 def expand_point_profiles(roads,nodes,extent=None):
     """Keep stable source IDs, append derived sections only in the runtime archive.
     Slice the already flattened full spline, preserving its horizontal tangents.
@@ -238,6 +307,9 @@ def expand_point_profiles(roads,nodes,extent=None):
             expand_rail_tunnel(road,roads,nodes)
             continue
         profile=road.get("elevation",{})
+        if profile.get("auto_ramps"):
+            expand_auto_ramps(road,roads,nodes)
+            continue
         values=profile.get("point_layers")
         if values is None:
             continue
