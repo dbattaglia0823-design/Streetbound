@@ -32,3 +32,12 @@ equipped engine model. Dirt/gravel tire playback remains unchanged.
 See `engines/generic_cc0/README.md`. Six CC0 pitch variants of **one**
 public-domain-derived car-engine recording are blended in a quiet recorded
 texture layer only when a combustion car lacks a dedicated recording.
+
+## Recorded rainfall (public domain)
+
+- Runtime file: `rain_field_recorded_pd.wav`
+- Recording: **Rain** by **ezwa**, PDSounds record 682 (November 13, 2008).
+- Source and license: https://commons.wikimedia.org/wiki/File:Rain_(1).ogg (public-domain dedication by the author).
+- Source SHA-1: `893284b4d41ea06c68133e46f12af29b506ea640`.
+- Processing: mono 32 kHz PCM, original 7–35 second region, smooth 220 Hz high-pass, one-second constant-power loop overlap and fixed -23 dBFS RMS normalization. No added effects or music.
+- Playback is a cached 27-second loop with independent weather gain, no runtime resynthesis.

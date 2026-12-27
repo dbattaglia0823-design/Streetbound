@@ -10,11 +10,11 @@ const FRAMES := RATE * 8
 const FADE_FRAMES := 1024
 const SILENT_DB := -80.0
 const BEDS := ["city","wind","surf","rain"]
-# Rain has its own quieter, gently filtered mix. The legacy source
-# remains unchanged until a suitable recorded weather bed is supplied.
+# Rain uses one real field-recorded, seamless cached loop with its own mix.
+const RAIN_RECORDING = preload("res://assets/audio/rain_field_recorded_pd.wav")
 const RAIN_BUS := "Streetbound Rain"
 const RAIN_GAIN := .21
-const RAIN_CUTOFF_HZ := 3800.0
+const RAIN_CUTOFF_HZ := 6500.0
 # Menu-specific gain staging: featured car first, street ambience behind it.
 const MENU_IDLE_DB := -12.0
 const MENU_CITY_GAIN := .105
@@ -42,6 +42,13 @@ var _rng := RandomNumberGenerator.new()
 
 static func bed_stream(kind: String) -> AudioStreamWAV:
 	if _beds.has(kind):return _beds[kind]
+	if kind=="rain":
+		var recording:=RAIN_RECORDING.duplicate() as AudioStreamWAV
+		recording.loop_mode=AudioStreamWAV.LOOP_FORWARD
+		recording.loop_begin=0
+		recording.loop_end=roundi(recording.get_length()*recording.mix_rate)
+		_beds[kind]=recording
+		return recording
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 56102 + kind.hash()
 	var rate:=MENU_RATE if kind=="menu_city" else RATE
@@ -79,8 +86,6 @@ static func bed_stream(kind: String) -> AudioStreamWAV:
 			"surf":
 				var wave := pow(.5+.5*sin(TAU*t/4.0-.8),2.0)
 				value=(middle*.70+low*1.2+white*.08)*(.17+.72*wave)
-			"rain":
-				value=white*.10+middle*.32+low*.28
 		samples[i]=clampf(value,-.85,.85)
 	# Crossfade the extra tail onto the loop beginning. The first sample
 	# continues the last sample's waveform instead of jumping to a new noise seed.
@@ -192,8 +197,10 @@ func _update_targets() -> void:
 		elif world.has_method("get_rain_intensity"):
 			wet=clampf(float(world.call("get_rain_intensity")),0.0,1.0)
 	targets.city=.25 if style=="downtown" else (.18 if style=="industrial" else (.11 if style=="residential" else .035))
-	targets.wind=.22 if style in ["rural","coastal"] else .10
-	targets.surf=.24 if style=="coastal" else 0.0
+	targets.wind=(.22 if style in ["rural","coastal"] else .10)*lerpf(1.0,.70,wet)
+	# Actual coastline surf is still audible in dry weather, but during rain
+	# it recedes behind the distinct close rainfall rather than impersonating it.
+	targets.surf=.24*lerpf(1.0,.18,wet) if style=="coastal" else 0.0
 	targets.rain=wet*RAIN_GAIN
 
 func set_muted(value: bool) -> void:

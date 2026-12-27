@@ -1,13 +1,13 @@
 extends SceneTree
-## Native mixer control using the checked-in authorized CC0 tire sustain
-## strictly as a playback sentinel, not as a production rain recording.
-## Avoid calling the legacy procedural bed generator during this test.
+## Verify the recorded production rain source plus native looping/mixing.
+## A short authorized tire sample is only the playback-timing sentinel.
 const Ambient=preload("res://scripts/audio/ambient_audio.gd")
 const Fixture=preload("res://assets/audio/tire_screech_sustain_cc0.wav")
 class WeatherFixture extends Node:
 	var wet:=0.0
+	var style:="downtown"
 	var observed_position:=Vector2.ZERO
-	func environment_style_at(_pos:Vector2,_fallback:String)->String:return "downtown"
+	func environment_style_at(_pos:Vector2,_fallback:String)->String:return style
 	func rain_at_position(pos:Vector2)->float:
 		observed_position=pos
 		return wet
@@ -31,6 +31,9 @@ func check(label:String,result:bool,detail:Variant="")->void:
 	print("PASS " if result else "FAIL ",label," ",detail)
 	if not result:failures+=1
 func run()->void:
+	var recorded:=Ambient.bed_stream("rain")
+	check("production rain uses cached, full-length recorded WAV",recorded==Ambient.bed_stream("rain") and recorded.data==Ambient.RAIN_RECORDING.data and recorded.mix_rate==32000 and recorded.get_length()>25.0)
+	check("recorded rain loops across all samples",recorded.loop_mode==AudioStreamWAV.LOOP_FORWARD and recorded.loop_begin==0 and recorded.loop_end==recorded.data.size()/2)
 	var weather:=WeatherFixture.new()
 	root.add_child(weather)
 	var listener:=Node2D.new()
@@ -61,6 +64,15 @@ func run()->void:
 	weather.wet=1.0
 	ambient._update_targets()
 	check("full rain gain 2.18dB quieter",is_equal_approx(ambient.targets.rain,.21) and absf(linear_to_db(.21/.27)+2.182889)<.01,linear_to_db(.21/.27))
+	weather.style="coastal"
+	ambient._update_targets()
+	check("wet coastline surf recedes behind rain",ambient.targets.surf<ambient.targets.rain*.25)
+	weather.wet=0.0
+	ambient._update_targets()
+	check("dry coastline keeps original surf",is_equal_approx(ambient.targets.surf,.24) and ambient.targets.rain==0.0)
+	weather.style="downtown"
+	weather.wet=1.0
+	ambient._update_targets()
 	var playback:=rain.get_stream_playback()
 	ambient._process(.1)
 	check("weather onset smooth not instant",ambient.gains.rain>0.0 and ambient.gains.rain<.21)

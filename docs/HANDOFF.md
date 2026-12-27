@@ -1,5 +1,9 @@
 # Streetbound — current development handoff
 
+## Rain audio - 2026-12-27
+
+Replaced the synthetic rain noise with a 27-second seamless field recording (public-domain source, documented in audio credits). Standalone rain gain and local weather response are retained; wind and coastline surf recede with rain. The stable loop is imported as PCM and reused without per-frame synthesis. Windows Godot 4.6.3 import, rain mixer, vehicle sound design, and actual driving-scene smoke tests passed; audible gameplay mix still needs listening on the target PC. No map, progression or weather-visual changes.
+
 ## Breakwater • road and terrain integration • 2026-12-21
 
 [Surface measurements](ENVIRONMENT_FINISHING.md) · [Godot regression](https://github.com/dbattaglia0823-design/Streetbound/actions/runs/50831658572) · [Driving and staged maps](https://github.com/dbattaglia0823-design/Streetbound/actions/runs/50831817227) · [Blender review](https://github.com/dbattaglia0823-design/Streetbound/actions/runs/50831713416)
