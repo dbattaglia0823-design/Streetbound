@@ -15,6 +15,8 @@ const Planner=preload("res://scripts/world/road_route_planner.gd")
 const Grid=preload("res://scripts/world/race_start_grid.gd")
 const VehicleScene=preload("res://scenes/vehicle.tscn")
 const RivalDriver=preload("res://scripts/world/race_ai_driver.gd")
+const Difficulty=preload("res://scripts/world/race_difficulty.gd")
+const Parts=preload("res://scripts/vehicle/upgrade_parts.gd")
 const Catalog=preload("res://scripts/vehicle/player_vehicle_catalog.gd")
 const OwnershipModel=preload("res://scripts/vehicle/vehicle_ownership.gd")
 const EventRules=preload("res://scripts/world/authored_event_rules.gd")
@@ -72,6 +74,12 @@ var _grid_start_m:=Vector2.ZERO
 var rivals: Array[VehicleController2D]=[]
 var rival_drivers: Array[Node]=[]
 var rival_progress: Array[Dictionary]=[]
+var selected_difficulty: String=Difficulty.DEFAULT
+var run_difficulty: String=Difficulty.DEFAULT
+var _run_settings: Dictionary={}
+var _rival_build_rng:=RandomNumberGenerator.new()
+var rival_surface: String="Paved"
+
 func _ready() -> void:
 	if not is_instance_valid(world) or not is_instance_valid(player):return
 	if not Definition.valid(definition,float(world.data.size[0]),float(world.data.size[1])):return
@@ -162,6 +170,18 @@ func set_dynamic_race_displayed(identity:String) -> void:
 func dynamic_start_feedback() -> String:
 	return _dynamic_feedback if _dynamic_feedback_seconds>0.0 else ""
 
+func set_selected_difficulty(value:String) -> bool:
+	if state!="idle" or not Difficulty.valid(value):return false
+	selected_difficulty=value
+	return true
+
+func difficulty_description(length_m:float=-1.0) -> String:
+	return Difficulty.challenge_text(definition,selected_difficulty,length_m if length_m>=0.0 else float(navigation.get("length_m")))
+
+func open_start_selection() -> void:
+	_refresh()
+	if is_instance_valid(status_strip):status_strip.restore()
+
 func start_displayed_race() -> bool:
 	return start_race(_displayed_dynamic_id)
 
@@ -196,6 +216,8 @@ func start_race(dynamic_token:String="") -> bool:
 		result="UNSUPPORTED OBJECTIVE LAYER OR NO CONNECTED ROUTE"
 		_refresh()
 		return false
+	run_difficulty=selected_difficulty
+	_run_settings=Difficulty.challenge_settings(definition,run_difficulty,float(navigation.get("length_m")))
 	if not _spawn_rivals():return false
 	if not dynamic_token.is_empty():
 		var director:=_dynamic_director()
@@ -230,6 +252,10 @@ func _spawn_rivals() -> bool:
 	# Shuffle once per race; cycle only when more rivals than catalog choices.
 	var pool: Array=definition.get("opponent_pool",[]).duplicate()
 	pool.shuffle()
+	# Fresh local RNG for every starting grid; no networked or persisted inventory.
+	_rival_build_rng.randomize()
+	var same_layer:bool=definition.points.all(func(p:Dictionary)->bool:return ObjectiveLayer.point_layer(p)==_gate_layer(0))
+	rival_surface=Difficulty.surface_profile(world,navigation.points_m,same_layer and _gate_layer(0)==0,str(definition.get("competition","standard")),_gate_layer(0) if same_layer else 0)
 	for i in definition.enemy_starts.size():
 		var enemy: VehicleController2D=VehicleScene.instantiate() as VehicleController2D
 		if enemy==null:
@@ -253,7 +279,11 @@ func _spawn_rivals() -> bool:
 				enemy.queue_free()
 				return false
 		else:
-			# Unconfigured legacy races still clone the player's vehicle.
+			# Legacy empty pool retains the player's model and appearance,
+			# but starts from catalog stock rather than copying owned upgrades.
+			catalog_vehicle=Catalog.find_by_id(str(player.config.audio_sample_id))
+			if not catalog_vehicle.is_empty():enemy.config=Catalog.make_configuration(catalog_vehicle)
+			else:enemy.config=(load("res://resources/sport_coupe.tres") as VehicleConfig).duplicate(true)
 			var player_wheels:=player.get_node_or_null("Art/Wheels")
 			var enemy_wheels:=enemy.get_node_or_null("Art/Wheels")
 			if player_wheels!=null and enemy_wheels!=null:
@@ -265,6 +295,11 @@ func _spawn_rivals() -> bool:
 				target_shape.shape=source_shape.shape.duplicate(true)
 			var sprite:=enemy.get_node_or_null("Art/Sprite") as Sprite2D
 			if sprite!=null:sprite.modulate=Color.from_hsv(fmod(0.6+float(i)*.17,1.0),.34,1.0)
+		var build:=Difficulty.roll_parts(catalog_vehicle,run_difficulty,rival_surface,definition,_rival_build_rng)
+		Parts.apply_to_config(enemy.config,build)
+		enemy.reset_vehicle(true)
+		enemy.set_meta("race_upgrade_build",build)
+		enemy.set_meta("race_difficulty",run_difficulty)
 		_stage_grade(enemy,definition.enemy_starts[i])
 		if not enemy.lock_race_grid(self):
 			enemy.queue_free();_clear_rivals();return false
@@ -275,10 +310,10 @@ func _spawn_rivals() -> bool:
 		driver.call("setup_navigation",enemy,navigation)
 		if _course_has_jump_bridge:driver.call("set_checkpoint_hint",checkpoints[1],float(definition.get("checkpoint_radius",16.0)))
 		driver.call("enable_race_traffic",world,world.get_node_or_null("AmbientTraffic"),true)
-		# Difficulty alters legal AI input and reaction, never physics,
-		# grip, engine power or vehicle speed beyond the same car stats.
-		var difficulty: String=str(definition.get("difficulty","amateur"))
-		driver.call("configure_driver",difficulty,i)
+		# Only native upgrades alter physical capability. Driver skill remains
+		# legal pedal and steering requests, never catch-up power or teleport.
+		driver.call("configure_driver",str(Difficulty.DRIVER[run_difficulty]),i)
+		driver.set("use_race_nitrous",true)
 		rivals.append(enemy)
 		rival_drivers.append(driver)
 		rival_progress.append({"next":1,"lap":1,"armed":true,
@@ -354,7 +389,7 @@ func _award_finish() -> String:
 	var hud:=ResultsHUD.find_for(self)
 	var before:=ResultsHUD.snapshot(economy,staged_car_id if not staged_car_id.is_empty() else economy.active_id)
 	if is_instance_valid(hud):hud.begin_receipt()
-	var awarded: Dictionary=economy.record_authored_race(_run_id,elapsed,definition,
+	var awarded: Dictionary=economy.record_authored_race(_run_id,elapsed,_run_settings if not _run_settings.is_empty() else definition,
 		EventRules.event_key(world_id,str(definition.id)),_effective_heat()==0 or (is_instance_valid(police) and int(police.get("wanted_level"))==0 and float(police.get("bust_timer"))<=0.0 and (dynamic_claim_id.is_empty() or _dynamic_clean_escape)),floori(drift.total),cut_place,not dynamic_claim_id.is_empty())
 	if is_instance_valid(hud):_result_metadata=hud.end_receipt()
 	_result_receipt=ResultsHUD.actual_receipt(awarded,before,economy,staged_car_id if not staged_car_id.is_empty() else economy.active_id)
@@ -392,8 +427,9 @@ func _completed_outcome()->void:
 		_result_outcome="VICTORY" if _result_place==1 else "DEFEAT"
 
 func _complete_course() -> void:
-	if definition.get("competition","")=="drift" and drift.total<definition.get("drift_goal",500):
-		_finish("DRIFT   %d / %d   TARGET MISSED"%[floori(drift.total),definition.get("drift_goal",500)],"TARGET MISSED",0,"%d / %d DRIFT POINTS · NO REWARDS"%[floori(drift.total),definition.get("drift_goal",500)])
+	var target:=int(_run_settings.get("drift_goal",definition.get("drift_goal",500)))
+	if definition.get("competition","")=="drift" and drift.total<target:
+		_finish("DRIFT   %d / %d   TARGET MISSED"%[floori(drift.total),target],"TARGET MISSED",0,"%d / %d DRIFT POINTS · NO REWARDS"%[floori(drift.total),target])
 		return
 	if cut_place==1 and definition.get("competition")=="elimination":
 		cut_place=1+rival_progress.filter(func(row:Dictionary):return row.finished>=0 and row.finished<=elapsed).size()
@@ -611,7 +647,7 @@ func _physics_process(dt: float) -> void:
 			_gate_armed=true;queue_redraw()
 		_previous_m=at
 		_previous_gate_layer_ok=ObjectiveLayer.matches(player,_gate_layer(next_checkpoint))
-		var limit:=float(definition.get("time_limit",0))
+		var limit:=float(_run_settings.get("time_limit",definition.get("time_limit",0)))
 		if state=="running" and not awaiting_escape and limit>0 and elapsed>limit:_finish("TIME LIMIT REACHED")
 	elif state=="results":
 		status_timer-=dt
@@ -645,8 +681,11 @@ func _refresh() -> void:
 	if state=="running" and definition.get("competition","")=="drift":
 		var key:=EventRules.event_key(world_id,str(definition.id))+"@"+staged_car_id
 		var best:=int(economy.tour.drift.get(key,0)) if is_instance_valid(economy) else 0
-		message=drift.hud()+"\nTarget %d   /   PB %d   /   Gate %d"%[definition.get("drift_goal",500),best,next_checkpoint]
+		message=drift.hud()+"\nTarget %d   /   PB %d   /   Gate %d"%[_run_settings.get("drift_goal",definition.get("drift_goal",500)),best,next_checkpoint]
 	if state=="running" and definition.get("competition","")=="elimination":message=elimination_line+"\n"+message.get_slice("\n",1)
+	if state=="running" and definition.get("enemy_starts",[]).is_empty() and definition.get("competition","")!="drift" and float(_run_settings.get("time_limit",0))>0.0:
+		message+=" / %ds LEFT"%ceili(maxf(0.0,float(_run_settings.time_limit)-elapsed))
+	if state in ["countdown","running"]:message=run_difficulty.to_upper()+" / "+message
 	if state in ["countdown","running"] and not dynamic_claim_id.is_empty():message="LIVE EVENT / "+message
 	status_strip.set_status(state,nearby,message)
 func _draw() -> void:
@@ -665,6 +704,21 @@ func _draw() -> void:
 	else:draw_arc(gate,radius,0,TAU,64,Color("#ffcf76"),5,true)
 	draw_circle(gate,10,Color("#ffcf76"))
 func _unhandled_input(event: InputEvent) -> void:
+	if can_stage() and is_instance_valid(status_strip) and status_strip.start_panel.is_visible_in_tree():
+		var choice:=""
+		if event is InputEventKey and event.pressed and not event.echo:
+			var key:int=event.physical_keycode if event.physical_keycode!=0 else event.keycode
+			match key:
+				KEY_1:choice="easy"
+				KEY_2:choice="medium"
+				KEY_3:choice="hard"
+		elif event is InputEventJoypadButton and event.pressed and event.button_index==JOY_BUTTON_LEFT_STICK:
+			choice=str(Difficulty.CHOICES[(Difficulty.CHOICES.find(selected_difficulty)+1)%Difficulty.CHOICES.size()])
+		if not choice.is_empty():
+			set_selected_difficulty(choice)
+			status_strip.start_panel.call("refresh_difficulty")
+			get_viewport().set_input_as_handled()
+			return
 	if event.is_action_pressed("interact") and not event.is_echo() and can_stage():
 		var requested:=_displayed_dynamic_id
 		if start_displayed_race() or not requested.is_empty():get_viewport().set_input_as_handled()

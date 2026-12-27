@@ -21,6 +21,7 @@ var cut_pressure:=false
 var pace:=1.0
 var anticipation:=.35
 var steering_gain:=2.8
+var use_race_nitrous:=false
 
 # Start reaction, pedal budget, pace below safe speed, preview seconds.
 const SKILL:={
@@ -143,6 +144,7 @@ func stop() -> void:
 	active = false
 	if is_instance_valid(car):
 		car.command = Vector4.ZERO
+		if use_race_nitrous:car.nitrous_requested=false
 
 
 ## Replanning must not introduce another reaction delay or clear the pedals.
@@ -361,6 +363,7 @@ func _grid_corridor_clear(position_px: Vector2,station_px: float,lookahead_m: fl
 func _physics_process(dt: float) -> void:
 	if not active or not is_instance_valid(car):
 		return
+	if use_race_nitrous:car.nitrous_requested=false
 	if route.size() < 2:
 		stop()
 		return
@@ -462,3 +465,7 @@ func _physics_process(dt: float) -> void:
 		return
 	# Never override the car's position, velocity, RPM, power or physics stats.
 	car.command = Vector4(throttle_request, brake_request, steer, 0.0)
+	# Ordinary kit consumption, straight clear acceleration only: no extra
+	# power or nitrous refills outside the same vehicle physics as players.
+	if use_race_nitrous:
+		car.nitrous_requested=traffic_mode=="clear" and throttle_request>.7 and brake_request<.05 and absf(steer)<.12 and absf(car.slip_angle)<.10 and speed>9.0 and desired_speed-speed>7.0 and not car.is_airborne()

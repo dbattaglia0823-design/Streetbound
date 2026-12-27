@@ -2,6 +2,7 @@ extends RefCounted
 ## Per-race routes and starting slots share native world-editor undo and saved data.
 const Grid=preload("res://scripts/world/race_start_grid.gd")
 const Catalog=preload("res://scripts/vehicle/player_vehicle_catalog.gd")
+const SelectionMetadata=preload("res://scripts/vehicle/vehicle_selection_metadata.gd")
 const EventRules=preload("res://scripts/world/authored_event_rules.gd")
 const OnlineRewards=preload("res://scripts/network/online_race_rewards.gd")
 const VehicleOwnership=preload("res://scripts/vehicle/vehicle_ownership.gd")
@@ -85,6 +86,7 @@ func _add_eligible_class() -> void:
 		if ids.has(career_require_cars.get_item_metadata(i)):career_require_cars.select(i,false)
 
 var pool_brand: OptionButton
+var pool_type: OptionButton
 var pool_sort: OptionButton
 var pool_selected_only: CheckBox
 var pool_actions: HBoxContainer
@@ -97,7 +99,8 @@ var pool_syncing:=false
 var career_category: OptionButton
 const LootControls=preload("res://scripts/dev/loot_controls.gd")
 var loot_ui:LootControls
-var career_difficulty: OptionButton
+## Legacy map tier is retained for prize/loot calculations, not AI difficulty.
+var legacy_difficulty: String="rookie"
 var career_level: SpinBox
 var career_car_level: SpinBox
 var career_repeatable: CheckBox
@@ -577,7 +580,7 @@ func _build_dialog(e) -> void:
 	dialog_opponents.value_changed.connect(func(_value: float):_update_dialog_type())
 	pool_summary=_form_label(enemies,"")
 	pool_search=LineEdit.new()
-	pool_search.placeholder_text="Search manufacturer or model..."
+	pool_search.placeholder_text="Search manufacturer, model or type..."
 	pool_search.text_changed.connect(func(_value: String)->void:_refresh_pool())
 	enemies.add_child(pool_search)
 	pool_brand=OptionButton.new()
@@ -598,6 +601,22 @@ func _build_dialog(e) -> void:
 	for grade in ["All classes","E","D","C","B","A","S"]:pool_class.add_item(grade)
 	pool_class.item_selected.connect(func(_index:int):_refresh_pool())
 	pool_brand.item_selected.connect(func(_index: int):_refresh_pool())
+	pool_type=OptionButton.new()
+	pool_type.name="OpponentVehicleType"
+	pool_type.fit_to_longest_item=false
+	pool_type.tooltip_text="Filter AI models by body type or segment. Filters never change selected opponents."
+	pool_type.add_item("All vehicle types")
+	pool_type.set_item_metadata(0,"")
+	var types: Array[String]=[]
+	for car in Catalog.all():
+		for tag in SelectionMetadata.tags(car):
+			if tag not in types:types.append(tag)
+	types.sort()
+	for tag in types:
+		pool_type.add_item(tag)
+		pool_type.set_item_metadata(pool_type.item_count-1,tag)
+	enemies.add_child(pool_type)
+	pool_type.item_selected.connect(func(_index:int):_refresh_pool())
 	pool_sort=OptionButton.new()
 	for caption in ["Name A–Z","Name Z–A","Power: high to low","Weight: low to high","Price: low to high","Price: high to low"]:pool_sort.add_item(caption)
 	enemies.add_child(pool_sort)
@@ -615,12 +634,13 @@ func _build_dialog(e) -> void:
 	pool_actions=HBoxContainer.new();enemies.add_child(pool_actions)
 	e._btn("Select shown",pool_actions,_select_visible_pool)
 	e._btn("Clear pool",pool_actions,_clear_pool)
-	_form_label(enemies,"Click vehicles to toggle selection. Filters never clear the pool. Each new race randomly draws its AI lineup from the selected models.")
+	_form_label(enemies,"Click vehicles to toggle selection. Filters never clear the pool. Each run draws its AI lineup from the selected models and rolls upgrades for the chosen difficulty.")
 	var career:=_dialog_page(tabs,"Career & Unlocks")
 	var rules:=_form_column(career,260)
 	_form_label(rules,"CAREER PROGRESSION")
 	career_category=e._options(rules,"Event category",EventRules.CATEGORIES)
-	career_difficulty=e._options(rules,"Difficulty",EventRules.DIFFICULTIES)
+	var difficulty_note:=_form_label(rules,"Difficulty: Easy / Medium / Hard is chosen by the player at race start. Existing reward tiers are preserved.")
+	difficulty_note.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
 	var level_note:=_form_label(rules,"Required driver level is on the Race Setup tab. Level 1 leaves the race unlocked by driver level.")
 	level_note.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
 	career_car_level=e._number(rules,"Minimum car level",1,50,1);career_car_level.step=1
@@ -677,9 +697,8 @@ func _build_dialog(e) -> void:
 	_form_label(loot_column,"PARTS & CLASS")
 	loot_ui=LootControls.new()
 	loot_column.add_child(loot_ui)
-	loot_ui.setup(true,func()->Dictionary:return {"difficulty":str(career_difficulty.get_selected_metadata()),"required_player_level":int(career_level.value),"race_heat":int(career_heat.value)})
+	loot_ui.setup(true,func()->Dictionary:return {"difficulty":legacy_difficulty,"required_player_level":int(career_level.value),"race_heat":int(career_heat.value)})
 	career_level.value_changed.connect(loot_ui.refresh)
-	career_difficulty.item_selected.connect(loot_ui.refresh)
 	career_heat.value_changed.connect(loot_ui.refresh)
 	var online_fields:=_form_column(multiplayer_tab,280)
 	_form_label(online_fields,"FRIEND RACE REWARDS")
@@ -702,10 +721,9 @@ func _build_dialog(e) -> void:
 	_form_label(online_right,"LIVE 1ST–4TH PLACE PREVIEW")
 	online_preview=_form_label(online_right,"")
 	online_preview.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
-	var online_notice:=_form_label(online_right,"Multiplayer prizes are separate from the solo race rewards and career first-win bonuses. Uncheck custom prizes for game-owned values that scale with event difficulty. Save Race Settings, then Save to Game / publish the map. Every online player must run the same published world build.")
+	var online_notice:=_form_label(online_right,"Multiplayer prizes are separate from the solo race rewards and career first-win bonuses. Uncheck custom prizes for game-owned values that scale with the career reward tier and unlock requirements. Save Race Settings, then Save to Game / publish the map. Every online player must run the same published world build.")
 	online_notice.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
 	online_use_custom.toggled.connect(func(_enabled: bool):_update_online_rewards())
-	career_difficulty.item_selected.connect(func(_index: int):_update_online_rewards())
 	for field in [career_level,career_heat]:
 		field.value_changed.connect(func(_value: float):_update_online_rewards())
 	for spin in [online_cash,online_driver_xp,online_car_xp,online_part_chance]:
@@ -736,6 +754,7 @@ func _update_dialog_type() -> void:
 	pool_search.editable=not solo
 	pool_brand.disabled=solo
 	pool_class.disabled=solo
+	pool_type.disabled=solo
 	pool_sort.disabled=solo
 	pool_selected_only.disabled=solo
 	for action in pool_actions.get_children():action.disabled=solo
@@ -754,8 +773,8 @@ func _update_online_rewards() -> void:
 		"multiplayer_reward_player_xp":int(online_driver_xp.value),
 		"multiplayer_reward_car_xp":int(online_car_xp.value),
 		"multiplayer_reward_part_chance":int(online_part_chance.value)}
-	if is_instance_valid(career_difficulty) and is_instance_valid(career_level) and is_instance_valid(career_heat):
-		rules["difficulty"]=str(career_difficulty.get_selected_metadata())
+	if is_instance_valid(career_level) and is_instance_valid(career_heat):
+		rules["difficulty"]=legacy_difficulty
 		rules["required_player_level"]=int(career_level.value)
 		rules["race_heat"]=int(career_heat.value)
 	online_preview.text="Custom first-place prizes" if custom else "Career-balanced default prizes ("+Loot.NAMES[Loot.band(rules,kind)]+")"
@@ -803,8 +822,7 @@ func open_for(e,id: String) -> void:
 	online_part_chance.set_value_no_signal(0 if int(race.get("multiplayer_reward_part_chance",100))==0 else 100)
 	for i in career_category.item_count:
 		if str(career_category.get_item_metadata(i))==str(race.get("category","street")):career_category.select(i)
-	for i in career_difficulty.item_count:
-		if str(career_difficulty.get_item_metadata(i))==str(race.get("difficulty","rookie")):career_difficulty.select(i)
+	legacy_difficulty=str(race.get("difficulty","rookie"))
 	career_level.value=float(race.get("required_player_level",1))
 	career_car_level.value=float(race.get("required_car_level",1))
 	career_repeatable.button_pressed=bool(race.get("repeatable",true))
@@ -839,6 +857,7 @@ func open_for(e,id: String) -> void:
 		selected_pool.append(str(vehicle_id))
 	pool_brand.select(0)
 	pool_class.select(0)
+	pool_type.select(0)
 	pool_sort.select(0)
 	pool_selected_only.set_pressed_no_signal(false)
 	pool_search.clear()
@@ -852,19 +871,24 @@ func _refresh_pool() -> void:
 	if not is_instance_valid(pool_list) or not is_instance_valid(pool_sort):return
 	pool_syncing=true
 	pool_list.clear()
-	var query:=pool_search.text.to_lower().strip_edges()
+	var query:=SelectionMetadata.normalized(pool_search.text)
+	var vehicle_type:=str(pool_type.get_selected_metadata())
 	var vehicles:=Catalog.all().duplicate()
 	vehicles.sort_custom(_pool_less)
 	for vehicle in vehicles:
 		var id:=str(vehicle.get("id",""))
 		if pool_brand.selected>0 and str(vehicle.get("brand",""))!=pool_brand.get_item_text(pool_brand.selected):continue
 		if pool_selected_only.button_pressed and not selected_pool.has(id):continue
+		var tags:=SelectionMetadata.tags(vehicle)
+		if not vehicle_type.is_empty() and vehicle_type not in tags:continue
 		var label_text:=str(vehicle.get("display_name",id))
-		if not query.is_empty() and not (label_text+" "+id).to_lower().contains(query):
+		if not query.is_empty() and query not in SelectionMetadata.normalized(label_text+" "+id+" "+" ".join(tags)):
 			continue
 		var grade:=_grade(vehicle)
 		if pool_class.selected>0 and grade!=pool_class.get_item_text(pool_class.selected):continue
-		pool_list.add_item(label_text+"   ["+grade+"]" if pool_class.selected>0 else label_text)
+		if pool_class.selected>0:label_text+="   ["+grade+"]"
+		if not tags.is_empty():label_text+="   ("+", ".join(tags)+")"
+		pool_list.add_item(label_text)
 		var index:=pool_list.item_count-1
 		pool_list.set_item_metadata(index,id)
 		if selected_pool.has(id):pool_list.select(index,false)
@@ -939,7 +963,7 @@ func _save_dialog(e) -> void:
 		"multiplayer_reward_car_xp":int(online_car_xp.value),
 		"multiplayer_reward_part_chance":int(online_part_chance.value),
 		"category":str(career_category.get_selected_metadata()),
-		"difficulty":str(career_difficulty.get_selected_metadata()),
+		"difficulty":legacy_difficulty,
 		"required_player_level":int(career_level.value),
 		"required_car_level":int(career_car_level.value),
 		"repeatable":career_repeatable.button_pressed,

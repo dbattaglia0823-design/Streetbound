@@ -1,7 +1,10 @@
 extends SceneTree
-## First hands-on race regression: drive-up trigger, identical physical vehicle
-## capabilities, AI inputs without rubber-banding, and win/loss accounting.
+## Drive-up trigger, selected opponent difficulty with authentic parts,
+## AI inputs without rubber-banding, and win/loss accounting.
 const Ownership = preload("res://scripts/vehicle/vehicle_ownership.gd")
+const Difficulty=preload("res://scripts/world/race_difficulty.gd")
+const Parts=preload("res://scripts/vehicle/upgrade_parts.gd")
+const Catalog=preload("res://scripts/vehicle/player_vehicle_catalog.gd")
 var failures: Array[String] = []
 
 
@@ -45,7 +48,55 @@ func _run() -> void:
 	player.linear_velocity = Vector2.ZERO
 	player.velocity = Vector2.ZERO
 	check("driving_to_strip_allows_staging",race.can_stage())
-	check("F_action_starts_one_race_only",race.start_race() and not race.start_race())
+	# Every selected challenge uses six canonical parts; rolls stay on rivals.
+	var original:Dictionary=race.definition.duplicate(true)
+	var trial:={"enemy_starts":[],"laps":1,"time_limit":0}
+	var easy_trial:=Difficulty.challenge_settings(trial,"easy",300)
+	var hard_trial:=Difficulty.challenge_settings(trial,"hard",300)
+	check("solo_time_trial_challenge_scales",easy_trial.time_limit>hard_trial.time_limit and hard_trial.time_limit>0 and trial.time_limit==0)
+	var drift_settings:={"competition":"drift","enemy_starts":[],"drift_goal":500}
+	check("solo_drift_challenge_scales",Difficulty.challenge_settings(drift_settings,"easy",300).drift_goal<500 and Difficulty.challenge_settings(drift_settings,"hard",300).drift_goal>500)
+	var rng:=RandomNumberGenerator.new();rng.seed=1
+	for surface in ["Dirt","Gravel","Sand"]:
+		var fit:=Difficulty.roll_parts({},"hard",surface,{"mode":"circuit"},rng)
+		check("native_surface_parts_"+surface,fit.filter(func(part):return part.slot in ["tires","suspension"] and part.specialty==surface).size()==2)
+	var paved:=Difficulty.roll_parts({},"hard","Paved",{"mode":"circuit"},rng)
+	check("paved_track_parts",paved.filter(func(part):return part.slot=="tires" and part.specialty=="Grip").size()==1)
+	var owned_inventory:=money.upgrade_inventory.duplicate(true)
+	var player_config:=player.config.duplicate(true) as VehicleConfig
+	# Real input dispatch uses otherwise-unused 1/2/3 and controller L3.
+	race._refresh()
+	var key:=InputEventKey.new();key.physical_keycode=KEY_1;key.pressed=true
+	root.push_input(key,true)
+	check("keyboard_selects_easy",race.selected_difficulty=="easy")
+	var pad:=InputEventJoypadButton.new();pad.button_index=JOY_BUTTON_LEFT_STICK;pad.pressed=true
+	root.push_input(pad,true)
+	check("controller_cycles_to_medium",race.selected_difficulty=="medium")
+	var fingerprints:Array[String]=[]
+	var tire_rolls:Array[Dictionary]=[]
+	var driver_skills:Array[float]=[]
+	for choice in ["easy","hard","hard"]:
+		race.status_strip.start_panel.difficulty_buttons[choice].pressed.emit()
+		check("UI_selected_"+choice,race.selected_difficulty==choice)
+		if not race.start_race():
+			check("actual_staging_"+choice,false)
+			quit(1);return
+		var opponent:VehicleController2D=race.rivals[0]
+		var build:Array=opponent.get_meta("race_upgrade_build",[])
+		check("real_six_native_"+choice,build.size()==Parts.SLOTS.size() and build.all(func(part):return part.rarity in Difficulty.TIERS[choice] and part.rolled))
+		check("dirt_tires_and_suspension_"+choice,build.filter(func(part):return part.slot in ["tires","suspension"]).all(func(part):return part.specialty=="Dirt"))
+		fingerprints.append(JSON.stringify(build))
+		tire_rolls.append(build.filter(func(part):return part.slot=="tires")[0].modifiers.duplicate(true))
+		driver_skills.append(float(race.rival_drivers[0].throttle_limit))
+		check("run_difficulty_cannot_change_"+choice,not race.set_selected_difficulty("medium"))
+		check("quit_releases_"+choice,race.quit_race())
+		player.global_position=race.start_m*20.0
+		player.linear_velocity=Vector2.ZERO
+	check("same_hard_race_new_stat_roll",fingerprints[1]!=fingerprints[2] and tire_rolls[1]!=tire_rolls[2])
+	check("hard_driver_faster_than_easy",driver_skills[1]>driver_skills[0])
+	check("no_owned_parts_or_authored_definition_mutated",money.upgrade_inventory==owned_inventory and race.definition==original and player.config.engine_torque_nm==player_config.engine_torque_nm and player.config.tire_grip==player_config.tire_grip)
+	race.status_strip.start_panel.difficulty_buttons.medium.pressed.emit()
+	check("F_action_starts_one_race_only",race.selected_difficulty=="medium" and race.start_race() and not race.start_race())
 	var rival: VehicleController2D = race.rivals[0] if not race.rivals.is_empty() else null
 	var driver: Node = race.rival_drivers[0] if not race.rival_drivers.is_empty() else null
 	check("real_rival_vehicle_and_waypoint_driver_spawned",
@@ -62,12 +113,17 @@ func _run() -> void:
 	check("real_rival_owns_independent_speed_envelope",
 		driver.navigation!=race.navigation and driver.navigation._ground_provider==main.ground and
 		driver.navigation._material_names==race.navigation._material_names)
-	check("rival_has_independent_identical_vehicle_specs",
-		rival.config != player.config and
-		is_equal_approx(rival.config.engine_torque_nm,player.config.engine_torque_nm) and
-		is_equal_approx(rival.config.engine_power_kw,player.config.engine_power_kw) and
-		is_equal_approx(rival.config.tire_grip,player.config.tire_grip) and
-		is_equal_approx(rival.config.mass_kg,player.config.mass_kg))
+	var real_build: Array[Dictionary]=[]
+	real_build.assign(rival.get_meta("race_upgrade_build"))
+	var entry:=Catalog.find_by_id(str(player.config.audio_sample_id))
+	var expected:VehicleConfig=Catalog.make_configuration(entry) if not entry.is_empty() else (load("res://resources/sport_coupe.tres") as VehicleConfig).duplicate(true)
+	Parts.apply_to_config(expected,real_build)
+	check("rival_has_independent_native_rolled_vehicle_specs",
+		rival.config != player.config and real_build.all(func(part):return part.rarity in Difficulty.TIERS.medium and part.rolled) and
+		is_equal_approx(rival.config.engine_torque_nm,expected.engine_torque_nm) and
+		is_equal_approx(rival.config.engine_power_kw,expected.engine_power_kw) and
+		is_equal_approx(rival.config.tire_grip,expected.tire_grip) and
+		is_equal_approx(rival.config.mass_kg,expected.mass_kg))
 	check("rival_is_on_separate_authored_grid",
 		rival.global_position.distance_to(player.global_position) > 3.0 * 20.0 and
 		str(main.ground.surface_at(rival.global_position).name)=="DIRT")
@@ -101,8 +157,8 @@ func _run() -> void:
 	print("AUTHORED DEFICIT CONTROL: ",rival.command," throttle limit ",driver.throttle_limit," specs ",rival.config.engine_torque_nm,"/",player.config.engine_torque_nm)
 	check("no_rubberband_after_falling_behind",
 		rival.command.x>=0.0 and rival.command.x<=float(driver.throttle_limit)+.0001 and
-		is_equal_approx(rival.config.engine_torque_nm,player.config.engine_torque_nm) and
-		is_equal_approx(rival.config.tire_grip,player.config.tire_grip))
+		is_equal_approx(rival.config.engine_torque_nm,expected.engine_torque_nm) and
+		is_equal_approx(rival.config.tire_grip,expected.tire_grip))
 	var cash_before := money.balance
 	race.elapsed = 14.0
 	race.rival_progress[0].finished=12.5

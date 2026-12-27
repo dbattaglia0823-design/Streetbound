@@ -360,6 +360,12 @@ func _unhandled_input(event: InputEvent) -> void:
 		return
 	if event.is_action_pressed("interact") and not _dialog_open and not _nearby.is_empty() and \
 			not get_tree().paused and not _is_busy() and InteractionSpeed.allowed(player.linear_velocity.length()):
+		# If a mission marker and its actual race grid overlap, the grid
+		# owns the second Interact press after the chooser is visible.
+		# Do not keep teleporting the driver to the same staging position.
+		if str(_nearby.get("type",""))=="mission":
+			var linked:=_linked_race(str(_nearby.get("properties",{}).get("race_id","")))
+			if is_instance_valid(linked) and linked.has_method("can_stage") and bool(linked.call("can_stage")):return
 		activate()
 		get_viewport().set_input_as_handled()
 
@@ -421,8 +427,10 @@ func _activate_marker(marker:Dictionary)->void:
 			if StartArea.busy(race):return
 			if race.has_method("_lock_reason") and not str(race.call("_lock_reason")).is_empty():return
 			world.stream_at(Grid.point(Grid.player_slot(race.definition))*PPM)
-			Grid.teleport(player,Grid.player_slot(race.definition))
-			race.call("start_race")
+			if race.has_method("_stage_grade"):race.call("_stage_grade",player,Grid.player_slot(race.definition))
+			else:Grid.teleport(player,Grid.player_slot(race.definition))
+			# Arrive at the physical grid, but choose a challenge before start.
+			if race.has_method("open_start_selection"):race.call("open_start_selection")
 		"fast_travel":_open_travel()
 		"contract_contact":_open_contact(_nearby)
 		"contract":

@@ -13,6 +13,7 @@ func run() -> void:
 	for i in 6:await process_frame
 	var e=scene.native_world_editor;var form=e.race_editor
 	var original_race_count: int=e.authoring.doc.races.size()
+	var metadata=preload("res://scripts/vehicle/vehicle_selection_metadata.gd")
 	form.begin_route(e);form.title.text="Editor Fixture Circuit";form.mode.select(1);form.laps.value=3;form.required_level.value=12
 	e.draft_points.assign([Vector2(519.43,219.97),Vector2(772.43,217.57),Vector2(791.98,113.10)])
 	e._update_context_panels();check("race_drawing_has_finish_control",not e.finish_button.disabled and form.panel.visible)
@@ -21,6 +22,13 @@ func run() -> void:
 	check("editor_creates_named_circuit_with_laps",not race.is_empty() and race.name=="Editor Fixture Circuit" and race.mode=="circuit" and int(race.laps)==3)
 	check("race_setup_opens_automatically_after_placement",form.dialog_race_id==id and form.dialog.visible)
 	check("required_driver_level_saved_during_creation",int(race.get("required_player_level",1))==12 and int(form.career_level.value)==12)
+	# Simulate a legacy authored race: its prize tier is still metadata, not
+	# a designer-selected opponent difficulty.
+	var legacy_points: Array[Vector2]=[]
+	for point in race.points:legacy_points.append(Vector2(float(point.x),float(point.y)))
+	check("legacy_race_difficulty_still_valid",e.authoring.save_race(legacy_points,{"difficulty":"pro"},id)==id)
+	form.open_for(e,id)
+	check("legacy_tier_retained_without_fixed_difficulty_picker",form.legacy_difficulty=="pro" and not form.get("career_difficulty"))
 	form.career_level.value=18
 	var session_script: GDScript=e.authoring.get_script()
 	var start_gate: Dictionary=session_script.race_gate_marker(race,0)
@@ -73,7 +81,6 @@ func run() -> void:
 		form.online_driver_xp.max_value>=1000000000 and
 		form.online_car_xp.max_value>=1000000000)
 	form.online_use_custom.button_pressed=false
-	form.career_difficulty.select(2)
 	form.career_level.value=18
 	form._update_online_rewards()
 	check("default_multiplayer_preview_uses_authored_career_band",
@@ -118,6 +125,37 @@ func run() -> void:
 	for index in form.pool_list.item_count:
 		if not form.pool_list.get_item_text(index).begins_with("Audi "):only_audi=false
 	check("manufacturer_filter_limits_visible_models",only_audi)
+	form.pool_brand.select(0)
+	form._clear_pool()
+	for index in form.pool_type.item_count:
+		if form.pool_type.get_item_text(index)=="Truck":form.pool_type.select(index);break
+	form._refresh_pool()
+	var only_trucks: bool=form.pool_list.item_count>0 and form.pool_type.get_selected_metadata()=="Truck"
+	for index in form.pool_list.item_count:
+		var model: Dictionary=form.Catalog.find_by_id(str(form.pool_list.get_item_metadata(index)))
+		only_trucks=only_trucks and "Truck" in metadata.tags(model)
+	form._select_visible_pool()
+	var trucks: Array[String]=form.selected_pool.duplicate()
+	for index in form.pool_type.item_count:
+		if form.pool_type.get_item_text(index)=="SUV":form.pool_type.select(index);break
+	form._refresh_pool()
+	var only_suvs: bool=form.pool_list.item_count>0 and form.pool_type.get_selected_metadata()=="SUV"
+	for index in form.pool_list.item_count:
+		var model: Dictionary=form.Catalog.find_by_id(str(form.pool_list.get_item_metadata(index)))
+		only_suvs=only_suvs and "SUV" in metadata.tags(model)
+	form._select_visible_pool()
+	var trucks_preserved: bool=trucks.size()>0 and form.selected_pool.size()>trucks.size()
+	for model in trucks:trucks_preserved=trucks_preserved and form.selected_pool.has(model)
+	check("vehicle_type_filter_selects_trucks_and_suvs_without_losing_hidden_models",only_trucks and only_suvs and trucks_preserved)
+	form.pool_type.select(0)
+	form._refresh_pool()
+	form.pool_selected_only.set_pressed_no_signal(true)
+	form._refresh_pool()
+	check("selected_only_shows_union_of_type_filters",form.pool_list.item_count==form.selected_pool.size())
+	form.pool_selected_only.set_pressed_no_signal(false)
+	form._clear_pool()
+	for index in form.pool_brand.item_count:
+		if form.pool_brand.get_item_text(index)=="Audi":form.pool_brand.select(index);break
 	form.pool_sort.select(1)
 	form._refresh_pool()
 	var descending:=true
@@ -156,6 +194,7 @@ func run() -> void:
 			" payout=",configured.get("reward_cash",-1),"/",configured.get("reward_player_xp",-1),"/",
 			configured.get("reward_car_xp",-1)," error=",form.dialog_message.text)
 	check("edit_race_saves_pool_enemy_count_and_revenue",saved_ok)
+	check("legacy_reward_tier_preserved_on_save",configured.get("difficulty","")=="pro")
 	check("race_setup_level_edit_saved",int(configured.get("required_player_level",1))==18 and int(form.required_level.value)==18)
 	e._undo()
 	check("race_edit_settings_are_undoable",not e.authoring.race_at_id(id).has("opponent_pool") or e.authoring.race_at_id(id).get("opponent_pool",[]).is_empty())
@@ -163,6 +202,7 @@ func run() -> void:
 	e._redo()
 	form.open_for(e,id)
 	check("redo_restores_driver_level_lock",int(form.career_level.value)==18)
+	check("race_editor_resets_type_filter_on_reopen",form.pool_type.selected==0)
 	check("race_editor_reopens_with_saved_multiplayer_prizes",
 		form.online_use_custom.button_pressed and int(form.online_cash.value)==250000000 and
 		int(form.online_driver_xp.value)==2800000 and int(form.online_part_chance.value)==100)

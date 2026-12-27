@@ -3,6 +3,7 @@ extends PanelContainer
 ## of can_stage/start_race; this view never bypasses game or speed conditions.
 signal hide_requested
 const Preview = preload("res://scripts/ui/race_route_preview.gd")
+const Difficulty = preload("res://scripts/world/race_difficulty.gd")
 const RacingStyle = preload("res://scripts/ui/racing_menu_style.gd")
 const WIDTH := 338.0
 var host: Node
@@ -22,6 +23,12 @@ var close_button: Button
 var dynamic_notice:Label
 var standard_start_button:Button
 var _displayed_dynamic_id:=""
+var difficulty_block: VBoxContainer
+var difficulty_hint: Label
+var difficulty_buttons: Dictionary={}
+var _difficulty_course_m: float=-1.0
+var _shown_difficulty: String=""
+var _described_course_m: float=-2.0
 
 func _ready() -> void:
 	name = "RaceStartSidePanel"
@@ -90,6 +97,26 @@ func _ready() -> void:
 	description_label.max_lines_visible = 2
 	description_label.custom_minimum_size.y = 36
 	description_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	difficulty_block=VBoxContainer.new()
+	difficulty_block.name="RaceDifficultySelector"
+	difficulty_block.add_theme_constant_override("separation",3)
+	body.add_child(difficulty_block)
+	_label(difficulty_block,"DIFFICULTY  /  1  2  3  •  L3 CYCLE",10,Color("#8fa8b8"))
+	var difficulty_row:=HBoxContainer.new()
+	difficulty_row.add_theme_constant_override("separation",4)
+	difficulty_block.add_child(difficulty_row)
+	for value in Difficulty.CHOICES:
+		var button:=Button.new()
+		button.name="Difficulty"+str(value).capitalize()
+		button.text=str(value).to_upper()
+		button.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+		button.custom_minimum_size.y=29
+		RacingStyle.button(button,value==Difficulty.DEFAULT,12)
+		button.pressed.connect(_on_difficulty.bind(value))
+		difficulty_row.add_child(button)
+		difficulty_buttons[value]=button
+	difficulty_hint=_label(difficulty_block,"",11,RacingStyle.MUTED)
+	difficulty_block.hide()
 	dynamic_notice=_label(body,"",12,Color("#ffad54"))
 	dynamic_notice.name="DynamicRaceNotice"
 	dynamic_notice.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
@@ -154,6 +181,9 @@ func _fact(parent: GridContainer, title: String) -> Label:
 func configure_event(race: Node, info: Dictionary) -> void:
 	host = race
 	_map_loaded=false
+	_shown_difficulty=""
+	_difficulty_course_m=-1.0
+	_described_course_m=-2.0
 	data = info.duplicate(true)
 	name_label.text = str(data.get("title", "Street Race"))
 	kind_label.text = str(data.get("type", "Street Event")).to_upper()
@@ -167,9 +197,29 @@ func configure_event(race: Node, info: Dictionary) -> void:
 	best_label.text = "BEST  %.2fs" % best if best > 0.0 else "BEST  —"
 	start_button.text = "START LAP   [F / R3]" if bool(data.get("lap", false)) else "START RACE   [F / R3]"
 	_refresh_course(false)
+	refresh_difficulty()
 	update_eligibility()
 
 var _map_loaded:=false
+
+func _on_difficulty(value:String) -> void:
+	if is_instance_valid(host) and host.has_method("set_selected_difficulty"):
+		if bool(host.call("set_selected_difficulty",value)):refresh_difficulty()
+
+func refresh_difficulty() -> void:
+	if not is_instance_valid(difficulty_block):return
+	var supported:=is_instance_valid(host) and host.has_method("set_selected_difficulty")
+	difficulty_block.visible=supported
+	if not supported:return
+	var selected:=str(host.get("selected_difficulty"))
+	var selection_changed:=selected!=_shown_difficulty
+	if selection_changed:
+		for key in difficulty_buttons:
+			RacingStyle.button(difficulty_buttons[key],key==selected,12)
+		_shown_difficulty=selected
+	if host.has_method("difficulty_description") and (selection_changed or _described_course_m!=_difficulty_course_m):
+		difficulty_hint.text=str(host.call("difficulty_description",_difficulty_course_m))
+		_described_course_m=_difficulty_course_m
 
 func _refresh_course(resolve_authored: bool) -> void:
 	if not is_instance_valid(host) or not is_instance_valid(route_preview):return
@@ -189,10 +239,12 @@ func _refresh_course(resolve_authored: bool) -> void:
 			var length:=0.0
 			for i in range(1,course.size()):length+=course[i-1].distance_to(course[i])
 			if bool(data.get("closed",false)):length+=course[-1].distance_to(course[0])
+			_difficulty_course_m=length
 			var definition: Variant=host.get("definition")
 			if definition is Dictionary:length*=float(definition.get("laps",1))
 			distance_label.text="%.2f MI"%(length/1609.344)
 		else:distance_label.text="ROUTE UNAVAILABLE"
+		refresh_difficulty()
 
 func update_eligibility() -> void:
 	if not is_instance_valid(start_button):
@@ -209,6 +261,7 @@ func update_eligibility() -> void:
 	if can_start:
 		can_start = bool(host.call("can_stage"))
 	start_button.disabled = not can_start
+	refresh_difficulty()
 	_displayed_dynamic_id=""
 	dynamic_notice.hide()
 	standard_start_button.hide()
