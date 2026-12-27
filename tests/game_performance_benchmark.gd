@@ -73,6 +73,8 @@ func _measure_frames(game: Node,label: String,count: int,drive: bool=false) -> D
 		"slowest_chunk":world.slowest_chunk,"worst_chunk_ms":float(world.max_chunk_build_usec)/1000.0}
 
 func _run() -> void:
+	if "--native-minimap" in OS.get_cmdline_user_args():set_meta("streetbound_test_native_minimap",true)
+	report["native_minimap"]=has_meta("streetbound_test_native_minimap")
 	report["adapter"]=RenderingServer.get_video_adapter_name()
 	report["viewport"]=str(root.size)
 	report["processor"]=OS.get_processor_name()

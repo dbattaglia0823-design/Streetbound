@@ -26,6 +26,7 @@ func native_scenery_nodes(node:Node)->Array[Node]:
 
 
 func run() -> void:
+	set_meta("streetbound_test_native_minimap",true)
 	var static_ground:=PackedFloat32Array([.65,.76,0,0,0,0,1,1])
 	var slight_shift:=static_ground.duplicate()
 	slight_shift[0]+=.0001
@@ -186,6 +187,8 @@ func run() -> void:
 	# switch to the same native renderer and update from the same world.
 	check("full_region_overview_remains_bounded",
 		atlas.ink.mirror.chunks.size()<=Mirror.MAX_CACHED_CELLS)
+	hud.large=true
+	hud._process(0.0)
 	atlas.focus_on(Vector2(500,575), atlas.fit_scale * 18.0)
 	check("downtown_atlas_switches_to_native_chunk_art",
 		atlas.ink.mirror_enabled and atlas.ink.mirror.available,
@@ -241,6 +244,8 @@ func run() -> void:
 				pair[1].get_node_or_null("BuildingCollision") == null)
 	# Player movement across streamed cells must update the actual art,
 	# instead of retaining an empty snapshot or leaving drawn roads behind.
+	hud.large=false
+	hud._process(0.0)
 	var previously_built: int = live_mirror.built_count
 	scene.vehicle.global_position = Vector2(1060,580) * 20.0
 	scene.vehicle.reset_physics_interpolation()

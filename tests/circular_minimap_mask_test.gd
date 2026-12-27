@@ -12,6 +12,7 @@ func check(label: String, success: bool, detail: Variant="") -> void:
 		failures.append(label)
 
 func _run() -> void:
+	set_meta("streetbound_test_native_minimap",true)
 	var scene: Node=load("res://scenes/main.tscn").instantiate()
 	root.add_child(scene)
 	await process_frame

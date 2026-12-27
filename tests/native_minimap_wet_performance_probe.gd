@@ -11,6 +11,7 @@ const Planner=preload("res://scripts/world/road_route_planner.gd")
 const Network=preload("res://scripts/world/traffic_network.gd")
 func v(raw:Array)->Vector2:return Vector2(float(raw[0]),float(raw[1]))
 func _run()->void:
+	set_meta("streetbound_test_native_minimap",true)
 	var profile:=OS.get_environment("STREETBOUND_QA_PROFILE").simplify_path().to_lower()
 	if profile.is_empty() or not OS.get_user_data_dir().simplify_path().to_lower().begins_with(profile+"/") or DisplayServer.get_name()=="headless":printerr("FAIL real display and isolated profile required");quit(1);return
 	var args:=OS.get_cmdline_user_args();var haven:bool="--haven" in args;var ambient:bool="--ambient" in args

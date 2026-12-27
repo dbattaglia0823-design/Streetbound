@@ -12,6 +12,7 @@ func check(name: String, passed: bool) -> void:
 	if not passed: failures.append(name)
 
 func run() -> void:
+	set_meta("streetbound_test_native_minimap",true)
 	# Check camera-sized raster planning independently of GPU availability.
 	var extent:=Rect2(Vector2.ZERO,Vector2(128000,96000))
 	var resolution_ok:=true

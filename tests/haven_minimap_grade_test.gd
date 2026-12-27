@@ -3,6 +3,7 @@ extends SceneTree
 const Elevation=preload("res://scripts/world/road_elevation.gd")
 func _initialize()->void:call_deferred("run")
 func run()->void:
+	set_meta("streetbound_test_native_minimap",true)
 	var profile:=OS.get_environment("STREETBOUND_QA_PROFILE").replace("\\","/").simplify_path().to_lower()
 	if profile.is_empty() or not OS.get_user_data_dir().replace("\\","/").simplify_path().to_lower().begins_with(profile+"/"):quit(2);return
 	var game:Node=load("res://scenes/main.tscn").instantiate()

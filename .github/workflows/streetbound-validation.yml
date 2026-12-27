@@ -538,6 +538,13 @@ jobs:
           LIBGL_ALWAYS_SOFTWARE=1 timeout --signal=SIGINT --kill-after=5s 100s xvfb-run -a ./Godot_v4.6.3-stable_linux.x86_64 --audio-driver Dummy --path . --fixed-fps 60 --script res://tests/circular_minimap_mask_test.gd 2>&1 | tee /tmp/circular-mini-463.log
           grep -q 'CIRCULAR MINIMAP MASK: PASS' /tmp/circular-mini-463.log
           ! grep -E 'SCRIPT ERROR:|ERROR: Failed to load script|Parse Error:|^FAIL ' /tmp/circular-mini-463.log
+      - name: Verify asynchronous driving minimap does not clone terrain (4.6.3)
+        if: ${{ !cancelled() && steps.cold_import.outcome == 'success' }}
+        run: |
+          set -o pipefail
+          timeout --signal=SIGINT --kill-after=5s 90s ./Godot_v4.6.3-stable_linux.x86_64 --headless --audio-driver Dummy --path . --fixed-fps 60 --script res://tests/minimap_background_tiles_test.gd 2>&1 | tee /tmp/minimap-tiles-463.log
+          grep -q 'BACKGROUND MINIMAP: PASS' /tmp/minimap-tiles-463.log
+          ! grep -E 'SCRIPT ERROR:|ERROR: Failed to load script|Parse Error:|^FAIL ' /tmp/minimap-tiles-463.log
       - name: Verify compact race start hero, real route info and start button (4.6.3)
         if: ${{ !cancelled() && steps.cold_import.outcome == 'success' }}
         run: |

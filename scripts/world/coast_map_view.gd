@@ -17,6 +17,7 @@ var center_m := Vector2.ZERO
 var pixels_per_m := 0.15
 var fit_scale := 0.15
 var miniature := false
+var detailed_minimap:=false
 var minimap_shape := "square"
 var minimap_border: Line2D
 var follow_car := false
@@ -54,16 +55,7 @@ func _ready() -> void:
 	physics_interpolation_mode=Node.PHYSICS_INTERPOLATION_MODE_OFF
 	clip_contents=true
 	mouse_filter=Control.MOUSE_FILTER_STOP
-	ink=Node2D.new()
-	ink.set_script(Ink)
-	ink.model=model
-	ink.world=world
-	ink.miniature=miniature
-	# Map background is drawn by this Control at z=0. The actual streamed
-	# world mirror is absolute z=1, its road/scenery goes up to z=8, and
-	# atlas ink labels live at z=15 so they cannot be hidden behind roofs.
-	ink.z_index=15
-	add_child(ink)
+	_make_ink()
 	race_overlay = Node2D.new()
 	race_overlay.name = "RaceMapRoute"
 	race_overlay.set_script(RaceGuidance)
@@ -97,6 +89,29 @@ func _ready() -> void:
 	else:
 		pixels_per_m=fit_scale
 		center_m=model.extent*.5
+	redraw_map()
+
+func _make_ink()->void:
+	ink=Node2D.new()
+	ink.set_script(Ink)
+	ink.model=model
+	ink.world=world
+	ink.miniature=miniature
+	ink.lightweight=miniature and not detailed_minimap
+	# Map background is drawn by this Control at z=0. The actual streamed
+	# world mirror is absolute z=1, its road/scenery goes up to z=8, and
+	# atlas ink labels live at z=15 so they cannot be hidden behind roofs.
+	ink.z_index=15
+	add_child(ink)
+
+func set_detailed_minimap(value:bool)->void:
+	if not miniature or detailed_minimap==value:return
+	detailed_minimap=value
+	if is_instance_valid(ink):
+		remove_child(ink)
+		ink.queue_free()
+	_make_ink()
+	move_child(ink,0)
 	redraw_map()
 
 func redraw_map(motion_rebase:=false) -> void:
@@ -174,6 +189,7 @@ func update_view_pose() -> void:
 func _update_translation() -> void:
 	if ink==null: return
 	ink.position=(ink.center-center_m)*pixels_per_m
+	if ink.lightweight:ink.project_tiles(center_m)
 	var overview := not miniature and pixels_per_m<.35
 	if not overview:
 		var drift: Vector2 = (center_m-ink.center)*pixels_per_m

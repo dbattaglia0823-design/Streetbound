@@ -55,7 +55,7 @@ var context_title: Label
 var context_copy: Label
 var volume_readout: Label
 var graphics_controls: Dictionary={}
-const GRAPHICS_DEFAULTS: Dictionary={"edge_aa":false,"lighting":100,"particles":100,"vegetation":true,"reflections":true,"grading":true,"camera_fx":true,"fps_limit":0,"vsync":true,"minimap_fps":60,"scenery_shadows":true,"world_detail":100,"rain_effects":100,"traffic_density":100,"adaptive_streaming":true,"optimized_ai":true,"performance_overlay":false}
+const GRAPHICS_DEFAULTS: Dictionary={"edge_aa":false,"lighting":100,"particles":100,"vegetation":true,"reflections":true,"grading":true,"camera_fx":true,"fps_limit":0,"vsync":true,"minimap_fps":30,"detailed_minimap":false,"scenery_shadows":true,"world_detail":100,"rain_effects":100,"traffic_density":100,"adaptive_streaming":true,"optimized_ai":true,"performance_overlay":false}
 var display_mode_label: Label
 var display_mode_select: OptionButton
 var controls_page: Control
@@ -610,7 +610,7 @@ func _build_graphics_page() -> void:
 	_graphics_option(column,"Rain visual density","rain_effects",[["100%",100],["75%",75],["50%",50],["25%",25]])
 	_graphics_option(column,"Lighting","lighting",[["Full",100],["Soft",65],["Minimal",25]])
 	_graphics_option(column,"Driving particles","particles",[["Ultra",125],["High",100],["Medium",65],["Low",35]])
-	for entry in [["Reflections","reflections"],["Ground foliage","vegetation"],["Paint and storm effects","grading"],["Camera shake","camera_fx"],["2× edge smoothing","edge_aa"],["Vertical sync","vsync"],["Scenery shadows","scenery_shadows"],["Adaptive streaming","adaptive_streaming"],["Optimized remote AI scans","optimized_ai"],["Performance overlay (F7)","performance_overlay"]]:
+	for entry in [["Reflections","reflections"],["Ground foliage","vegetation"],["Paint and storm effects","grading"],["Camera shake","camera_fx"],["2× edge smoothing","edge_aa"],["Vertical sync","vsync"],["Scenery shadows","scenery_shadows"],["Adaptive streaming","adaptive_streaming"],["Optimized remote AI scans","optimized_ai"],["Detailed live minimap (higher cost)","detailed_minimap"],["Performance overlay (F7)","performance_overlay"]]:
 		var toggle:=CheckButton.new()
 		toggle.text=str(entry[0]);toggle.name=str(entry[1])
 		toggle.toggled.connect(_graphics_toggle.bind(str(entry[1])))
@@ -688,7 +688,9 @@ func _apply_graphics_settings() -> void:
 	if DisplayServer.get_name()!="headless" and not OS.has_feature("web"):
 		DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_ENABLED if bool(settings_store.get_setting("vsync")) else DisplayServer.VSYNC_DISABLED)
 	var map_hud: Node=get_tree().get_first_node_in_group("streetbound_world_map_hud")
-	if is_instance_valid(map_hud):map_hud.set("minimap_fps_limit",clampi(int(settings_store.get_setting("minimap_fps")),0,60))
+	if is_instance_valid(map_hud):
+		map_hud.set("minimap_fps_limit",clampi(int(settings_store.get_setting("minimap_fps")),0,60))
+		map_hud.set_detailed_minimap(bool(settings_store.get_setting("detailed_minimap")))
 	if not is_instance_valid(player_vehicle):return
 	var ground: Node=(player_vehicle as VehicleController2D).surface_provider if player_vehicle is VehicleController2D else null
 	if not is_instance_valid(ground):return

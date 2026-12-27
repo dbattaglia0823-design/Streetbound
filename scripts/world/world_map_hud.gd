@@ -73,6 +73,7 @@ var full_cursor: Polygon2D
 var atlas_scale_label: Label
 var large := false
 var minimap_shape := "square"
+var detailed_minimap:=false
 var waypoints: Node
 var waypoint_label: Label
 var clear_waypoint_button: Button
@@ -117,6 +118,7 @@ func map_view(parent: Node, dimensions: Vector2, miniature: bool) -> Control:
 	node.model=model
 	node.world=world
 	node.miniature=miniature
+	node.detailed_minimap=miniature and detailed_minimap
 	node.process_mode=Node.PROCESS_MODE_PAUSABLE
 	# Avoid briefly building/rendering an unrelated (0,0) region before
 	# the first player-follow frame arrives at game startup.
@@ -161,6 +163,13 @@ func _ready() -> void:
 	# level/status popover cannot cover roads, map controls or search results.
 	# The small minimap remains in the regular HUD drawing layer.
 	layer=2
+	# Read the same persisted option before constructing the minimap so the
+	# default path never creates native mirror chunks even at startup.
+	var config:=ConfigFile.new()
+	if config.load("user://streetbound_pause_settings.cfg")==OK:
+		detailed_minimap=bool(config.get_value("settings","detailed_minimap",false))
+	if get_tree().has_meta("streetbound_test_native_minimap"):
+		detailed_minimap=true
 	model=Model.new(world.data)
 	waypoints=Waypoints.new();waypoints.world=world;waypoints.player=vehicle
 	waypoints.process_mode=Node.PROCESS_MODE_PAUSABLE
@@ -818,6 +827,13 @@ func _update_minimap_resolution() -> void:
 		mini_render.render_target_update_mode=SubViewport.UPDATE_ONCE
 
 
+func set_detailed_minimap(value:bool)->void:
+	# Dedicated QA of the optional native renderer uses its actual entry path.
+	if get_tree().has_meta("streetbound_test_native_minimap"):value=true
+	if detailed_minimap==value:return
+	detailed_minimap=value
+	if is_instance_valid(mini_view):mini_view.set_detailed_minimap(value)
+
 func set_minimap_shape(shape: String) -> void:
 	minimap_shape = "circle" if shape == "circle" else "square"
 	if is_instance_valid(mini_view):
@@ -877,6 +893,10 @@ var _mini_last_limit:=-1
 func _process(_dt: float) -> void:
 	mini.visible=not large and not get_tree().paused
 	full.visible=large and not get_tree().paused
+	# SubViewport UPDATE_DISABLED alone does not stop child CPU callbacks.
+	# Suspend both invisible map trees; the visible map keeps live overlays.
+	mini_view.process_mode=Node.PROCESS_MODE_PAUSABLE if mini.visible else Node.PROCESS_MODE_DISABLED
+	full_view.process_mode=Node.PROCESS_MODE_PAUSABLE if full.visible else Node.PROCESS_MODE_DISABLED
 	_dynamic_clock+=_dt
 	if _dynamic_clock>=.5:
 		_dynamic_clock=0.0

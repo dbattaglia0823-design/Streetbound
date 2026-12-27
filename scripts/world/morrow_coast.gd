@@ -134,6 +134,7 @@ var _frame_times:=PackedFloat32Array()
 var _frame_cursor:=0
 var _last_frame_usec:=0
 var _prefetch_budget_ms:=20.0
+var _warm_predicted_cell:=Vector2i(-999,-999)
 
 func _ready() -> void:
 	var startup_started:=Time.get_ticks_usec()
@@ -800,12 +801,28 @@ func _predict_chunk() -> Vector2i:
 	if secondary_current_cell.x!=-999:return none
 	var direction:=vehicle.linear_velocity.normalized()
 	var position_m:=vehicle.global_position/PPM
-	var lookahead:=clampf(vehicle.linear_velocity.length()*5.0,chunk_m*1.5,chunk_m*1.9)
-	var predicted:=Vector2i(((position_m+direction*lookahead)/chunk_m).floor())
-	if _stream_cell_distance(predicted,current_cell,secondary_current_cell)!=2:return none
-	var key: String="%d,%d"%[predicted.x,predicted.y]
-	if chunks.has(predicted) or failed_chunks.has(predicted) or not data.chunks.has(key):return none
-	return predicted
+	# Predict the next active neighborhood rather than just one central
+	# tile. Prebuild its entire entering edge one at a time, while it is
+	# still dormant and the vehicle cannot interact with those colliders.
+	var projected:=position_m+direction*chunk_m*1.25
+	var next:=Vector2i((projected/chunk_m).floor())
+	next=current_cell+(next-current_cell).clamp(Vector2i(-1,-1),Vector2i(1,1))
+	if next==current_cell:return none
+	var best:=none
+	var best_score:=INF
+	for x in range(next.x-1,next.x+2):
+		for y in range(next.y-1,next.y+2):
+			var index:=Vector2i(x,y)
+			if _stream_cell_distance(index,current_cell,secondary_current_cell)!=2:continue
+			var key: String="%d,%d"%[x,y]
+			if chunks.has(index) or failed_chunks.has(index) or not data.chunks.has(key):continue
+			var midpoint:Vector2=(Vector2(index)+Vector2.ONE*.5)*chunk_m
+			var score:=midpoint.distance_squared_to(projected)
+			if score<best_score:
+				best_score=score
+				best=index
+	return best
+
 
 ## Open excavations remain outdoors until the car reaches the covered road.
 func visual_road_layer(road_id: int, physical_layer: int) -> int:
@@ -919,8 +936,16 @@ func _process(dt: float) -> void:
 			_prefetch_clock=0.0
 			var predicted:=_predict_chunk()
 			if predicted.x!=-999:
-				_build_chunk(predicted)
-				if chunks.has(predicted):predicted_chunk_builds+=1
+				if predicted!=_warm_predicted_cell:
+					# Let threaded texture IO start on an earlier frame; a
+					# load_threaded_get in chunk construction otherwise waits.
+					_prefetch_art(predicted)
+					_warm_predicted_cell=predicted
+				else:
+					_build_chunk(predicted)
+					_warm_predicted_cell=Vector2i(-999,-999)
+					if chunks.has(predicted):predicted_chunk_builds+=1
+			else:_warm_predicted_cell=Vector2i(-999,-999)
 	if performance_debug_enabled:
 		_performance_clock += dt
 		if _performance_clock >= 0.45:

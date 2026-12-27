@@ -29,6 +29,10 @@ var _mountain_cache: Dictionary={}
 var world: MorrowCoast
 var mirror: Node2D
 var mirror_enabled := false
+var lightweight:=false
+var tiles:Node2D
+var _last_gameplay_chunk_builds:=-1
+const TileRenderer=preload("res://scripts/world/coast_minimap_tiles.gd")
 
 # Keep the native world underlay separate from the live player, traffic,
 # route and marker layers. The existing translation window is 70 pixels.
@@ -69,6 +73,12 @@ const GROUND_INPUT_EPSILON:=.0025
 func _ready() -> void:
 	physics_interpolation_mode=Node.PHYSICS_INTERPOLATION_MODE_OFF
 	texture_filter=CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+	if lightweight:
+		tiles=TileRenderer.new()
+		tiles.setup(model.data)
+		add_child(tiles)
+		set_process(false)
+		return
 	mirror=Node2D.new()
 	mirror.set_script(Mirror)
 	mirror.world=world
@@ -262,6 +272,12 @@ func configure(next_center: Vector2, scale_value: float, dimensions: Vector2, mo
 	var overview := not miniature and ppm<.35
 	cache_area=Rect2(-Vector2.ONE*100,model.extent+Vector2.ONE*200) if overview else Rect2(center-viewport_size*.5/ppm,viewport_size/ppm).grow(120/ppm)
 	position=Vector2.ZERO
+	if lightweight:
+		# Only labels rebase. Tiles use stable world coordinates and never
+		# recreate a terrain viewport or synchronously build road chunks.
+		project_tiles(center)
+		queue_redraw()
+		return
 	# No saved image: regenerate visible cells from current startup world
 	# data. Both views use this identical mirror and therefore agree.
 	mirror_enabled=mirror.configure(center,ppm,viewport_size,model.extent)
@@ -281,6 +297,14 @@ func configure(next_center: Vector2, scale_value: float, dimensions: Vector2, mo
 				_request_patch_repaint(false)
 			else:_surface.render_target_update_mode=SubViewport.UPDATE_ONCE
 	queue_redraw()
+
+func project_tiles(view_center:Vector2)->void:
+	if is_instance_valid(tiles):
+		var grade:int=world.viewed_road_layer if is_instance_valid(world) else 0
+		if is_instance_valid(world):
+			tiles.gameplay_busy=not world.pending.is_empty() or (_last_gameplay_chunk_builds>=0 and world.chunk_build_count!=_last_gameplay_chunk_builds)
+			_last_gameplay_chunk_builds=world.chunk_build_count
+		tiles.project(center,view_center,ppm,viewport_size,grade)
 
 func label(value: String, at: Vector2, size: int, color: Color, angle := 0.0) -> bool:
 	size = maxi(1, roundi(size * label_scale))
@@ -308,7 +332,7 @@ func _draw() -> void:
 	drawn_props=0
 	road_label_count=0
 	label_boxes.clear()
-	if mirror_enabled:
+	if lightweight or mirror_enabled:
 		_draw_map_labels()
 		return
 	var overview := not miniature and ppm<.35
