@@ -83,11 +83,11 @@ func _run() -> void:
 		return
 	var track: Dictionary = race.race_events["race-0"]
 	var prizes: Dictionary = track.get("reward_settings",{})
-	check("both_processes_load_the_exact_published_multiplayer_reward_override",
+	check("both_processes_load_shared_winner_rewards_despite_legacy_override",
 		bool(prizes.get("multiplayer_reward_custom",false)) and
-		int(prizes.get("multiplayer_reward_cash",0))==8600 and
-		int(prizes.get("multiplayer_reward_player_xp",0))==2600 and
-		int(prizes.get("multiplayer_reward_car_xp",0))==1300 and
+		int(prizes.get("reward_cash",0))==8600 and int(prizes.get("multiplayer_reward_cash",0))==9600 and
+		int(prizes.get("reward_player_xp",0))==2600 and
+		int(prizes.get("reward_car_xp",0))==1300 and
 		int(prizes.get("multiplayer_reward_part_chance",0))==100)
 	var start: Vector2 = track["start"]
 	var direction: Vector2 = track["direction"]
@@ -142,7 +142,7 @@ func _run() -> void:
 						return economy.balance>prior_cash and \
 							economy.player_xp>prior_driver_xp)
 					check("winning_host_earns_real_money_and_driver_xp",credited)
-					check("host_receives_exact_custom_first_place_cash_and_xp",
+					check("host_receives_full_shared_first_place_cash_and_xp",
 						economy.balance==prior_cash+8600 and
 						economy.player_xp==prior_driver_xp+2600 and
 						int(economy.car_xp.get(economy.active_id,0))==prior_car_xp+1300)
@@ -198,11 +198,11 @@ func _run() -> void:
 						return economy.balance>prior_cash and \
 							economy.player_xp>prior_driver_xp)
 					check("second_place_guest_receives_cash_and_driver_xp",credited)
-					check("guest_receives_scaled_custom_second_place_prize",
-						economy.balance==prior_cash+roundi(8600.0*1100.0/1800.0) and
-						economy.player_xp==prior_driver_xp+roundi(2600.0*490.0/780.0) and
+					check("guest_receives_65_percent_of_shared_winner_reward",
+						economy.balance==prior_cash+5590 and
+						economy.player_xp==prior_driver_xp+1690 and
 						int(economy.car_xp.get(economy.active_id,0))==
-							prior_car_xp+roundi(1300.0*360.0/560.0))
+							prior_car_xp+845)
 					check("guest_receives_exact_single_part_only_for_valid_finish",economy.upgrade_inventory.size()==prior_parts+(0 if drive else 1))
 					check("guest_receives_correct_raced_car_xp",
 						int(economy.car_xp.get(economy.active_id,0))>prior_car_xp)

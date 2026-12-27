@@ -1785,7 +1785,7 @@ func _reward_preview(key: String) -> String:
 	return "1st: %s / %d DRIVER XP / %d CAR XP / %s" % [
 		VehicleOwnership.dollars(int(top.get("cash",0))),
 		int(top.get("player_xp",0)),int(top.get("car_xp",0)),
-		preload("res://scripts/vehicle/activity_loot.gd").preview(rules,kind,true,Rewards.part_chance(1,rules) if rules.get("multiplayer_reward_custom",false) else -1)]
+		preload("res://scripts/vehicle/activity_loot.gd").preview(rules,kind,true,Rewards.part_chance(1,rules))]
 
 func _session_standings_line() -> String:
 	var ranked: Array = Standings.ranked(standings)

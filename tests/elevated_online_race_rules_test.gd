@@ -151,7 +151,7 @@ func _exercise_custom(controller:Node2D,car:VehicleController2D)->void:
 
 
 func _run() -> void:
-	check("matching_protocol_only",Session.PROTOCOL_VERSION==31 and Session.compatible_protocol(31) and not Session.compatible_protocol(30) and not Session.compatible_protocol(29) and not Session.compatible_protocol(28) and not Session.compatible_protocol(27))
+	check("matching_protocol_only",Session.PROTOCOL_VERSION==32 and Session.compatible_protocol(32) and not Session.compatible_protocol(31) and not Session.compatible_protocol(30) and not Session.compatible_protocol(29) and not Session.compatible_protocol(28) and not Session.compatible_protocol(27))
 	var args := OS.get_cmdline_user_args()
 	if args.size()!=1:
 		quit(1)

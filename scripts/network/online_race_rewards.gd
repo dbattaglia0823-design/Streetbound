@@ -6,6 +6,7 @@ const Cash := [1800, 1100, 700, 400]
 const DriverXp := [780, 490, 310, 190]
 const CarXp := [560, 360, 220, 130]
 const Types := ["drag","circuit","street"]
+const PLACEMENT_PERCENT := [100,65,40,25]
 const AUTHORED_CASH_BY_BAND := [.85,1.0,1.20,1.40,1.55]
 const AUTHORED_XP_BY_BAND := [.80,.92,1.06,1.20,1.30]
 const Loot=preload("res://scripts/vehicle/activity_loot.gd")
@@ -14,11 +15,17 @@ const Loot=preload("res://scripts/vehicle/activity_loot.gd")
 ## silently change while exporting or importing a published world.
 const MAX_EXACT_REWARD := 9007199254740991
 
-## Optional, published Map Builder fields. Explicit custom prizes remain
-## exact. Built-in tracks without authored difficulty retain their original
-## defaults; authored default prizes scale by validated event band.
-## All fields are validated again at runtime before local career saves.
+## Legacy fields remain validated for safe loading of older maps.
+## Authored races use the same repeatable winner rewards in both modes.
+## Old standalone routes without shared rewards retain their legacy defaults.
+static func uses_shared_rewards(settings:Dictionary)->bool:
+	return settings.has("reward_cash") or settings.has("reward_player_xp") or settings.has("reward_car_xp")
+
 static func valid_settings(settings: Dictionary) -> bool:
+	for rule in [["reward_cash",1000000],["reward_player_xp",100000],["reward_car_xp",100000]]:
+		var amount:Variant=settings.get(rule[0],0)
+		if typeof(amount) not in [TYPE_INT,TYPE_FLOAT] or not is_finite(float(amount)) or float(amount)!=floorf(float(amount)) or amount<0 or amount>rule[1]:
+			return false
 	if settings.has("multiplayer_reward_custom") and \
 			typeof(settings["multiplayer_reward_custom"]) != TYPE_BOOL:
 		return false
@@ -50,8 +57,13 @@ static func payouts(kind: String, place: int, settings: Dictionary = {}) -> Dict
 	if not Types.has(kind) or place < 1 or place > 4 or not valid_settings(settings):
 		return {}
 	var i := place - 1
+	if uses_shared_rewards(settings):
+		var fraction:float=float(PLACEMENT_PERCENT[i])/100.0
+		return {"cash":roundi(float(settings.get("reward_cash",0))*fraction),
+			"player_xp":roundi(float(settings.get("reward_player_xp",0))*fraction),
+			"car_xp":roundi(float(settings.get("reward_car_xp",0))*fraction)}
 	if bool(settings.get("multiplayer_reward_custom", false)):
-		# The author configures first-place prizes. Other places use the
+		# Legacy explicit-only payout records retain their original values. Other places use the
 		# established individual cash/driver XP/car XP finishing ratios.
 		# First place uses the authored integer exactly, even near the
 		# largest JSON-safe integer. Lower placements use existing ratios.
@@ -82,7 +94,7 @@ static func payouts(kind: String, place: int, settings: Dictionary = {}) -> Dict
 static func part_chance(place: int, settings: Dictionary = {}) -> int:
 	if place < 1 or place > 4 or not valid_settings(settings) or int(settings.get("loot_max",1))==0:
 		return 0
-	return 0 if bool(settings.get("multiplayer_reward_custom",false)) and int(settings["multiplayer_reward_part_chance"])==0 else 100
+	return 0 if not uses_shared_rewards(settings) and bool(settings.get("multiplayer_reward_custom",false)) and int(settings["multiplayer_reward_part_chance"])==0 else 100
 
 static func part_roll(_session_id: String, _race_id: int, _car_id: String,
 		place: int, settings: Dictionary = {}) -> bool:

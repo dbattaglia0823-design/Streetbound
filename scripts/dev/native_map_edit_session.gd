@@ -543,6 +543,10 @@ func save_race(points_m: Array[Vector2],settings: Dictionary,identity: String=""
 			race.erase(key)
 	race.merge(settings,true)
 	race.erase("_update_loot")
+	if settings.get("_shared_race_rewards",false):
+		for key in ["multiplayer_reward_custom","multiplayer_reward_cash","multiplayer_reward_player_xp","multiplayer_reward_car_xp","multiplayer_reward_part_chance"]:
+			race.erase(key)
+	race.erase("_shared_race_rewards")
 	var generated_layer: int=int(settings.get("objective_layer",0))
 	race.erase("objective_layer")
 	var generated_layers: Array=settings.get("objective_layers",[])

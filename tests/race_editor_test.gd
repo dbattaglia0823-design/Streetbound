@@ -66,35 +66,21 @@ func run() -> void:
 	var tab_titles: Array[String]=[]
 	for index in form.dialog_tabs.get_tab_count():
 		tab_titles.append(form.dialog_tabs.get_tab_title(index))
-	check("race_editor_has_multiplayer_rewards_tab_and_default_controls",
+	check("race_editor_has_read_only_multiplayer_rewards_preview",
 		tab_titles.has("Race Setup") and tab_titles.has("Career & Unlocks") and
 		tab_titles.has("Underground & Stakes") and tab_titles.has("Multiplayer Rewards") and
-		not form.online_use_custom.button_pressed and not form.online_cash.editable)
-	# Exercise the actual shortcut button: the new Underground tab displaced
-	# the old multiplayer index, so index-based navigation opened the wrong page.
+		not form.get("online_use_custom") and not form.get("online_cash"))
 	form.multiplayer_rewards_button.pressed.emit()
 	check("multiplayer_rewards_shortcut_opens_correct_tab",
 		form.dialog_tabs.get_tab_title(form.dialog_tabs.current_tab)=="Multiplayer Rewards")
 	form.dialog_tabs.current_tab=0
-	check("multiplayer_reward_inputs_have_no_gameplay_caps",
-		form.online_cash.max_value>=1000000000 and
-		form.online_driver_xp.max_value>=1000000000 and
-		form.online_car_xp.max_value>=1000000000)
-	form.online_use_custom.button_pressed=false
-	form.career_level.value=18
-	form._update_online_rewards()
-	check("default_multiplayer_preview_uses_authored_career_band",
-		not form.online_cash.editable and form.online_preview.text.contains("Advanced"))
-	form.online_use_custom.button_pressed=true
-	form.online_cash.value=250000000
-	form.online_driver_xp.value=2800000
-	form.online_car_xp.value=1600000
-	form.online_part_chance.value=100
-	form._update_online_rewards()
-	check("multiplayer_rewards_preview_first_place_and_part_chance",
-		form.online_cash.editable and
-		form.online_preview.text.contains("$250,000,000") and
-		form.online_preview.text.contains("100% PART"))
+	check("multiplayer_preview_uses_same_winner_rewards_and_percentages",
+		form.online_preview.text.contains("$12,500") and form.online_preview.text.contains("$8,125") and
+		form.online_preview.text.contains("$5,000") and form.online_preview.text.contains("$3,125") and
+		form.online_preview.text.contains("65%") and form.online_preview.text.contains("100% PART"))
+	form.dialog_cash.value=20000
+	check("multiplayer_preview_updates_live",form.online_preview.text.contains("$13,000"))
+	form.dialog_cash.value=12500
 	check("race_editor_has_dedicated_ai_tab",tab_titles.has("AI Opponents"))
 	form.pool_search.clear()
 	form.pool_brand.select(0)
@@ -185,9 +171,7 @@ func run() -> void:
 	var saved_ok: bool=e.authoring.history.size()==history_before+1 and configured.enemy_starts.size()==3 and \
 		configured.get("opponent_pool",[]).has("audi-rs3") and configured.get("opponent_pool",[]).has("acura-integra") and \
 		int(configured.get("reward_cash",0))==12500 and int(configured.get("reward_player_xp",0))==275 and int(configured.get("reward_car_xp",0))==150 and \
-		bool(configured.get("multiplayer_reward_custom",false)) and int(configured.get("multiplayer_reward_cash",0))==250000000 and \
-		int(configured.get("multiplayer_reward_player_xp",0))==2800000 and int(configured.get("multiplayer_reward_car_xp",0))==1600000 and \
-		int(configured.get("multiplayer_reward_part_chance",0))==100
+		not configured.has("multiplayer_reward_custom") and not configured.has("multiplayer_reward_cash") and not configured.has("_shared_race_rewards")
 	if not saved_ok:
 		print("RACE SAVE AUDIT: history ",history_before,"=>",e.authoring.history.size(),
 			" rivals=",configured.get("enemy_starts",[]).size()," pool=",configured.get("opponent_pool",[]),
@@ -203,9 +187,8 @@ func run() -> void:
 	form.open_for(e,id)
 	check("redo_restores_driver_level_lock",int(form.career_level.value)==18)
 	check("race_editor_resets_type_filter_on_reopen",form.pool_type.selected==0)
-	check("race_editor_reopens_with_saved_multiplayer_prizes",
-		form.online_use_custom.button_pressed and int(form.online_cash.value)==250000000 and
-		int(form.online_driver_xp.value)==2800000 and int(form.online_part_chance.value)==100)
+	check("race_editor_reopens_with_derived_multiplayer_prizes",
+		form.online_preview.text.contains("$12,500") and form.online_preview.text.contains("$8,125"))
 	check("custom_parts_survive_redo",form.loot_ui.policy.selected==0 and form.loot_ui.mode.selected==2)
 	# Leave the shared bake fixture open to the starter car for the driving tests.
 	form.loot_ui.grade.select(0)
@@ -289,7 +272,7 @@ func run() -> void:
 	var file=FileAccess.open("res://.runtime/race-editor-test/source.json",FileAccess.WRITE)
 	file.store_string(JSON.stringify(e.bridge._python_typed_source(e.authoring.doc)));file.close()
 	var restored=e.authoring.get_script().new();check("race_source_can_be_reopened",restored.load_source("res://.runtime/race-editor-test/source.json") and restored.race_at_id(id).name==race.name and
-		int(restored.race_at_id(id).get("multiplayer_reward_cash",0))==250000000 and int(restored.race_at_id(id).get("required_player_level",1))==18)
+		int(restored.race_at_id(id).get("reward_cash",0))==12500 and not restored.race_at_id(id).has("multiplayer_reward_cash") and int(restored.race_at_id(id).get("required_player_level",1))==18)
 	var stamp:=JSON.stringify(e.authoring.doc)
 	var bad: Array[Vector2]=[Vector2(2000,2000),Vector2(2001,2000)]
 	check("invalid_race_does_not_modify_draft",e.authoring.save_race(bad,{"name":"Bad","mode":"sprint"}).is_empty() and stamp==JSON.stringify(e.authoring.doc))

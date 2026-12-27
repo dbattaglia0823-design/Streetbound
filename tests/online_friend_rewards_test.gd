@@ -101,6 +101,25 @@ func _run() -> void:
 		not Rewards.valid_settings({"multiplayer_reward_custom":1}) and
 		not Rewards.valid_settings({"multiplayer_reward_custom":true}) and
 		Rewards.payouts("street",1,{}).get("cash",0)>0)
+	var shared:=custom.duplicate(true)
+	shared.merge({"reward_cash":10000,"reward_player_xp":1000,"reward_car_xp":400,"first_win_reward_cash":8000},true)
+	var placement_ok:=true
+	for place in range(1,5):
+		var expected:float=float([100,65,40,25][place-1])/100.0
+		var result:=Rewards.payouts("circuit",place,shared)
+		placement_ok=placement_ok and result=={"cash":roundi(10000*expected),"player_xp":roundi(1000*expected),"car_xp":roundi(400*expected)}
+	check("shared_authored_payouts_override_legacy_inputs_and_exclude_first_win_bonus",placement_ok)
+	check("shared_part_policy_preserves_guaranteed_drop",Rewards.part_chance(4,shared)==100)
+	var no_parts:=shared.duplicate(true)
+	no_parts["loot_max"]=0
+	check("shared_loot_off_respected",Rewards.part_chance(1,no_parts)==0)
+	var malformed:=shared.duplicate(true)
+	malformed["reward_cash"]=-1
+	check("invalid_shared_rewards_are_rejected",Rewards.payouts("street",1,malformed).is_empty())
+	var shared_wallet:=Ownership.new(false)
+	var shared_before:=shared_wallet.balance
+	var shared_receipt:=shared_wallet.record_multiplayer_race("9".repeat(48),1,2,32000,"street",Ownership.STARTER_ID,shared)
+	check("career_credits_actual_shared_second_place_reward",shared_receipt.get("result")=="completed" and shared_wallet.balance==shared_before+6500 and shared_receipt.get("player_xp")==650 and shared_receipt.get("car_xp")==260 and shared_wallet.upgrade_inventory.size()==1)
 	var large: Dictionary=custom.duplicate(true)
 	large["multiplayer_reward_cash"]=250000000
 	large["multiplayer_reward_player_xp"]=2800000
