@@ -69,7 +69,11 @@ func _initialize()->void:
 	check(places.record_authored_race("solo-cut-11",20,heat,"map::race-knockout",false,0,2).result=="invalid_or_duplicate","duplicate solo placement blocked")
 	var ticket:="d".repeat(48)
 	var placed:=places.record_multiplayer_race(ticket,1,2,20000,"street",places.active_id,heat,0,"map",true)
-	check(placed.get("cash")==1210 and places.tour.victories==0 and places.workshop.races==0 and places.tour.times.is_empty(),"online placement uses local second-place curve, no false PB")
+	# Shared authored race rewards use 65% of the repeatable winner amount for second
+	# place. The 700 first-win bonus and the old standalone street multiplier
+	# are deliberately excluded. A cut earns placement cash/XP but no finish,
+	# first-win progression, record, or part.
+	check(placed.get("result")=="completed" and placed.get("cash")==1170 and placed.get("player_xp")==507 and placed.get("car_xp")==0 and placed.get("parts",[]).is_empty() and places.balance==before+1100+1170 and places.player_xp==490+507 and places.tour.victories==0 and places.workshop.races==0 and places.completed_events.is_empty() and places.tour.times.is_empty(),"online cut uses shared 65% second-place curve, no false completion/PB/part")
 	check(places.record_multiplayer_race(ticket,1,2,20000,"street",places.active_id,heat,0,"map",true).result=="already_claimed","repeated placement packet cannot pay twice")
 	check(places.record_authored_race("solo-win-12",40,heat,"map::race-knockout").get("cash")==2500,"first-win bonus remains available")
 	var nav:=preload("res://scripts/world/race_navigation.gd").new()

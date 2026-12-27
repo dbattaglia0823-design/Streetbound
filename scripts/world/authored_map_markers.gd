@@ -145,6 +145,11 @@ func _enabled(marker: Dictionary) -> bool:
 	return bool(marker.get("properties",{}).get("enabled",true)) and Rules.unlocked(marker,economy,world_id)
 
 func _is_busy() -> bool:
+	# Contact/travel panels pause the world. Never open them while initial
+	# streaming still needs processing behind the loading shield, even if a
+	# deferred activation from the previous frame reaches this controller.
+	var loading:=get_node_or_null("/root/LoadingOverlay")
+	if is_instance_valid(loading) and bool(loading.call("busy")):return true
 	var network:=get_parent().get_node_or_null("OnlineWorld")
 	if is_instance_valid(network):
 		var robbery: Node=network.get("friend_robbery")

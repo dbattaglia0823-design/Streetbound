@@ -215,10 +215,11 @@ func verify_candidate(e:Node,pointer:String,career:String,testing:Dictionary)->v
 	check("actual native Save completed local draft",await wait_for(func():return not e.authoring.dirty and not e._loading().busy()),e.authoring.dirty)
 	var saved_sha:=FileAccess.get_sha256(saved_path);check("actual private source saved",saved_sha!=sha)
 	if not check("actual top Test Drive button",await press_named(e,"TestDriveButton")):done();return
-	if not check("real F6 custom runtime launched",await wait_for(func():return current_scene!=null and current_scene.scene_file_path=="res://scenes/main.tscn" and current_scene.get("ground")!=null and current_scene.ground.initialization_complete)):done();return
-	var game:Node=current_scene;check("actual sandbox",game.map_test_drive and not game.vehicle_ownership.persist_enabled)
+	if not check("real F6 custom runtime launched",await wait_for(func():return current_scene!=null and current_scene.scene_file_path=="res://scenes/main.tscn" and current_scene.get("ground")!=null and current_scene.ground.initialization_complete and not root.get_node("LoadingOverlay").busy())):done();return
+	var game:Node=current_scene
+	check("initial_stream_ready_before_F6_input",game.ground.pending.is_empty() and game.vehicle.is_physics_processing());check("actual sandbox",game.map_test_drive and not game.vehicle_ownership.persist_enabled)
 	await key_code(KEY_F6)
-	if not check("actual F6 returns to same saved map",await wait_for(func():return current_scene!=null and current_scene.get("native_world_editor")!=null and current_scene.native_world_editor.source_ready)):done();return
+	if not check("actual F6 returns to same saved map",await wait_for(func():return current_scene!=null and current_scene.get("native_world_editor")!=null and current_scene.native_world_editor.source_ready and not root.get_node("LoadingOverlay").busy())):done();return
 	e=current_scene.native_world_editor;await frames(12)
 	check("saved map reopens exact new prop",e.map_switcher.current_file==file and not e.authoring.prop_at_id(wanted_prop).is_empty() and FileAccess.get_sha256(saved_path)==saved_sha)
 	sha=saved_sha

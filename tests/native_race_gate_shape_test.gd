@@ -128,8 +128,9 @@ func run()->void:
 	check("save_disposable_map",switch.save_current(e,false))
 	var saved_sha:=FileAccess.get_sha256(Library.folder().path_join(switch.current_file))
 	await f6()
-	if not check("real_private_F6",await wait_for(func():return current_scene!=null and current_scene.scene_file_path=="res://scenes/main.tscn" and current_scene.get("ground")!=null and current_scene.ground.initialization_complete)):quit(1);return
+	if not check("real_private_F6",await wait_for(func():return current_scene!=null and current_scene.scene_file_path=="res://scenes/main.tscn" and current_scene.get("ground")!=null and current_scene.ground.initialization_complete and not root.get_node("LoadingOverlay").busy())):quit(1);return
 	var game:Node=current_scene
+	check("initial_stream_ready_before_F6_input",game.ground.pending.is_empty() and game.vehicle.is_physics_processing())
 	await wait_for(func():return not game.extra_races.is_empty())
 	var race:Node=null
 	for candidate in game.extra_races:
@@ -145,7 +146,7 @@ func run()->void:
 	check("legacy_finish_still_circle",race._gate_crossed(2,Vector2(740,410),Vector2(755,410),16))
 	race.quit_race()
 	await f6()
-	if not check("actual_F6_return",await wait_for(func():return current_scene!=null and current_scene.get("native_world_editor")!=null and current_scene.native_world_editor.source_ready)):quit(1);return
+	if not check("actual_F6_return",await wait_for(func():return current_scene!=null and current_scene.get("native_world_editor")!=null and current_scene.native_world_editor.source_ready and not root.get_node("LoadingOverlay").busy())):quit(1);return
 	e=current_scene.native_world_editor
 	check("shape_reopened_and_saved_bytes_unchanged",e.authoring.race_at_id(identity).points[1].shape==custom and FileAccess.get_sha256(Library.folder().path_join(e.map_switcher.current_file))==saved_sha)
 	check("normal_play_pointer_unchanged",FileAccess.get_sha256(Pub.MANIFEST)==pointer)

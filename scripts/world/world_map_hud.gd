@@ -112,13 +112,13 @@ func button(parent: Node, title: String, callback: Callable) -> Button:
 	parent.add_child(node)
 	return node
 
-func map_view(parent: Node, dimensions: Vector2, miniature: bool) -> Control:
+func map_view(parent: Node, dimensions: Vector2, miniature: bool, force_native_detail:=false) -> Control:
 	var node := Control.new()
 	node.set_script(MapView)
 	node.model=model
 	node.world=world
 	node.miniature=miniature
-	node.detailed_minimap=miniature and detailed_minimap
+	node.detailed_minimap=miniature and (detailed_minimap or force_native_detail)
 	node.process_mode=Node.PROCESS_MODE_PAUSABLE
 	# Avoid briefly building/rendering an unrelated (0,0) region before
 	# the first player-follow frame arrives at game startup.

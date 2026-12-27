@@ -158,8 +158,9 @@ func run()->void:
 	check("save_private_map",switch.save_current(e,false))
 	var saved:=FileAccess.get_sha256(Library.folder().path_join(switch.current_file))
 	await key(KEY_F6)
-	if not check("real_F6",await wait_for(func():return current_scene!=null and current_scene.scene_file_path=="res://scenes/main.tscn" and current_scene.get("ground")!=null and current_scene.ground.initialization_complete)):quit(1);return
+	if not check("real_F6",await wait_for(func():return current_scene!=null and current_scene.scene_file_path=="res://scenes/main.tscn" and current_scene.get("ground")!=null and current_scene.ground.initialization_complete and not root.get_node("LoadingOverlay").busy())):quit(1);return
 	var game:Node=current_scene
+	check("initial_stream_ready_before_F6_input",game.ground.pending.is_empty() and game.vehicle.is_physics_processing())
 	await wait_for(func():return not game.extra_races.is_empty())
 	var race:Node=null
 	for candidate in game.extra_races:
@@ -167,7 +168,7 @@ func run()->void:
 	if not check("rebaked_exact_gate_shapes",race!=null and same(race.definition.points[0].shape,start) and same(race.definition.points[1].shape,checkpoint)):quit(1);return
 	check("real_runtime_directional_crossing",race._gate_crossed(1,Vector2(451,400),Vector2(469,400),16) and not race._gate_crossed(1,Vector2(451,407),Vector2(469,407),16))
 	await key(KEY_F6)
-	if not check("return_real_editor",await wait_for(func():return current_scene!=null and current_scene.get("native_world_editor")!=null and current_scene.native_world_editor.source_ready)):quit(1);return
+	if not check("return_real_editor",await wait_for(func():return current_scene!=null and current_scene.get("native_world_editor")!=null and current_scene.native_world_editor.source_ready and not root.get_node("LoadingOverlay").busy())):quit(1);return
 	e=current_scene.native_world_editor
 	check("reopen_exact_source_unchanged",same(e.authoring.race_at_id(id).points[1].shape,checkpoint) and FileAccess.get_sha256(Library.folder().path_join(e.map_switcher.current_file))==saved)
 	check("active_play_pointer_unchanged",FileAccess.get_sha256(Pub.MANIFEST)==pointer)

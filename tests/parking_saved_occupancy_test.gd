@@ -3,7 +3,7 @@ extends SceneTree
 ## Optional actual display before/after captures; all writes private profile.
 const Pub=preload("res://scripts/world/world_publication.gd")
 const Access=preload("res://scripts/world/parking_access.gd")
-const Catalog=preload("res://scripts/vehicle/player_vehicle_catalog.gd")
+const Session=preload("res://scripts/dev/native_map_edit_session.gd")
 const Library=preload("res://scripts/dev/native_map_library.gd")
 var failures:=0
 var editor:Node
@@ -30,8 +30,8 @@ func capture(label:String,at:Vector2)->void:
 	await frames(30);await RenderingServer.frame_post_draw
 	check("native_capture_"+label,root.get_texture().get_image().save_png(folder.path_join(label+".png"))==OK)
 func run()->void:
-	var profile:=OS.get_environment("STREETBOUND_QA_PROFILE").simplify_path().to_lower()
-	if profile.is_empty() or not OS.get_user_data_dir().simplify_path().to_lower().begins_with(profile+"/"):quit(1);return
+	var profile:=OS.get_environment("STREETBOUND_QA_PROFILE").replace("\\","/").simplify_path().to_lower()
+	if profile.is_empty() or not OS.get_user_data_dir().replace("\\","/").simplify_path().to_lower().begins_with(profile+"/"):quit(1);return
 	var pointer:=FileAccess.get_sha256(Pub.MANIFEST)
 	var args:=OS.get_cmdline_user_args()
 	if "--archive" in args:
@@ -62,9 +62,22 @@ func run()->void:
 	var turn:=rad_to_deg(Vector2.UP.angle_to((Vector2(bay.head)-Vector2(bay.open)).rotated(angle).normalized()))
 	await capture("empty",center)
 	var art_before:int=editor.gizmos.scenery_instances_rebuilt
-	var size:=Catalog.display_size_px(Catalog.find_by_id("acura-integra"))/20.0
-	var id:String=editor.authoring.add_project_prop("Vehicles/Acura/Integra.png","decorative_vehicle",car_m,size,"",[],"solid","Occupied QA car")
+	# Place the same unscaled catalog dimensions used by the actual palette.
+	# Player-car display_size_px already applies its own driving scale;
+	# passing it as a base would scale the fixture twice and span three
+	# parking bays even though a normal scenery placement fits one.
+	var asset:Dictionary={}
+	for candidate in editor.asset_entries:
+		if str(candidate.get("path",""))=="Vehicles/Acura/Integra.png":
+			asset=candidate;break
+	if not check("actual_scenery_palette_vehicle",not asset.is_empty() and asset.get("world_size",[]).size()==2):quit(1);return
+	var size:=Access.v(asset.world_size)
+	var id:String=editor.authoring.add_project_prop(str(asset.path),str(asset.kind),car_m,size,str(asset.project_id),asset.region,str(asset.collision),"Occupied QA car")
 	if not check("real_editor_vehicle_placed",not id.is_empty() and editor.authoring.edit_entity(id,{"rotation":turn},car_m)):quit(1);return
+	var car:Dictionary=editor.authoring.prop_at_id(id)
+	check("normal_palette_placement_uses_current_vehicle_scales",Access.v(car.assetSize).is_equal_approx(size)
+		and is_equal_approx(float(car.get("scale",0)),Session.DEFAULT_VEHICLE_SCENERY_SCALE)
+		and is_equal_approx(float(car.get("scaleX",0)),Session.DEFAULT_VEHICLE_SCENERY_WIDTH_SCALE))
 	editor._refresh_authoring();await frames(10)
 	check("real_occupying_car_has_physical_preview_shape",not editor.gizmos._collision_shapes.get(id,[]).is_empty())
 	var placed:=Access.stall_layout(lot_instance(lot_id))
@@ -99,7 +112,20 @@ func run()->void:
 		editor.source_id=lot_id;editor._refresh_authoring();await frames(8)
 		message=editor.inspector_parking_access.text
 		check("moved_vehicle_entrance_clear",not message.to_lower().contains("vehicle overlaps the entrance"),message)
-		if not advisory_baseline:check("moved_vehicle_counts_occupied_bay",message.contains("1 occupied by authored vehicles"),message)
+		if not advisory_baseline:
+			check("moved_vehicle_counts_occupied_bay",message.contains("1 occupied by authored vehicles"),message)
+			# A deliberately widened car really blocks adjacent bays. The
+			# advisory must still count overlapping physical footprints;
+			# do not "fix" normal placement by counting only car centers.
+			var normal_width:float=float(editor.authoring.prop_at_id(id).scaleX)
+			check("real_editor_widen_car",editor.authoring.edit_entity(id,{"scaleX":2.2},bay_m))
+			editor.source_id=lot_id;editor._refresh_authoring();await frames(8)
+			message=editor.inspector_parking_access.text
+			check("oversize_vehicle_counts_multiple_bays",message.contains("3 occupied by authored vehicles"),message)
+			check("oversize_vehicle_preserves_all_exact_bays",Access.stall_layout(lot_instance(lot_id))==reopened)
+			check("restore_normal_vehicle_width",editor.authoring.edit_entity(id,{"scaleX":normal_width},bay_m))
+			editor.source_id=lot_id;editor._refresh_authoring();await frames(8)
+			check("restored_width_counts_one_bay",editor.inspector_parking_access.text.contains("1 occupied by authored vehicles"),editor.inspector_parking_access.text)
 		check("entrance_and_occupied_bay_exact_paint",Access.stall_layout(lot_instance(lot_id))==reopened)
 	if entrance and not baseline:
 		var barrier:String=editor.authoring.add_project_prop("Map Building Assets/Buildings/City Buildings/Office1.png","building",car_m,Vector2(4,4),"",[],"solid","Fixed entrance blocker QA")

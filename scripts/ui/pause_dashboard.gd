@@ -292,7 +292,9 @@ func _build_detail_map() -> void:
 	detail_render.transparent_bg = false
 	detail_render.render_target_update_mode = SubViewport.UPDATE_DISABLED
 	add_child(detail_render)
-	detail_view = map_hud.call("map_view", detail_render, Vector2(960, 880), true) as Control
+	# The pause preview follows the vehicle like the compact driving map, but
+	# it is a separate high-resolution native render, not the lightweight tiles.
+	detail_view = map_hud.call("map_view", detail_render, Vector2(960, 880), true, true) as Control
 	if is_instance_valid(detail_view):
 		# Map chunk streaming must continue while the game is paused.
 		# Stream map chunks only while the pause hub is visible.

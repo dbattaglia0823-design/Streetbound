@@ -72,7 +72,12 @@ func _run()->void:
 	else:
 		if not check("normal_selected_haven",Publication.current().id=="haven-reach.world.json"):finish();return
 		change_scene_to_file("res://scenes/main.tscn")
+	# Construction of the main scene precedes the initial streaming gate.
+	# Wait for the exact same loading shield that protects real player input;
+	# otherwise a direct marker activation could pause the loader mid-flight.
+	var loading:Node=root.get_node("LoadingOverlay")
 	if not check("actual_main_scene_ready",await poll(func():return current_scene!=null and current_scene.get("driving_contracts")!=null)):finish();return
+	if not check("actual_main_loading_gate_released",await poll(func():return not bool(loading.call("busy"))) and not paused):finish();return
 	var game:Node=current_scene
 	var driver:VehicleController2D=game.vehicle
 	var actual_wallet:VehicleOwnership=game.vehicle_ownership
@@ -111,6 +116,13 @@ func _run()->void:
 		if str(marker.get("name",""))=="Blackline Fixer":contact=marker;break
 	if not check("blackline_fixer_loaded",not contact.is_empty(),markers.world_id):finish();return
 	Grid.teleport(driver,Grid.pose(Vector2(float(contact.x),float(contact.y)),Vector2.RIGHT))
+	driver.linear_velocity=Vector2.ZERO
+	# A callback already queued when loading begins must not acquire a modal
+	# pause while the world's streaming process still needs to run.
+	var loading_token:int=loading.call("begin","Regression loading shield","Checking deferred marker activation")
+	markers.activate()
+	check("loading_shield_rejects_marker_activation",not board.is_open and contracts.active.is_empty() and not paused and bool(loading.call("busy")))
+	loading.call("finish",loading_token)
 	# The general interact threshold is 15 mph, while contract starts require
 	# stopped/creeping. An open paused board must not falsely say AVAILABLE.
 	driver.linear_velocity=Vector2(4.0,0.0)

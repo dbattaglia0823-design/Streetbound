@@ -18,9 +18,12 @@ func _run() -> void:
 	var pause = game.pause_menu
 	var dash = pause.dashboard
 	check("hi_res_pause_map_is_lazy_at_game_start", dash.detail_render == null)
+	# The pause render must remain native even with compact driving tiles.
+	var hud: Variant = get_first_node_in_group("streetbound_world_map_hud")
+	hud.set_detailed_minimap(false)
+	check("driving_minimap_uses_compact_tiles", hud.mini_view.ink.lightweight and hud.mini_view.ink.mirror == null)
 	pause.pause_game()
 	await process_frame
-	var hud: Variant = get_first_node_in_group("streetbound_world_map_hud")
 	check("pause_hub_replaces_visible_legacy_layout",
 		paused and dash.visible and pause.pause_screen.visible and
 		is_zero_approx(pause.pause_screen.modulate.a))
@@ -53,8 +56,19 @@ func _run() -> void:
 		dash.detail_render != null and dash.detail_view != null and
 		dash.detail_render.size == Vector2i(960,880) and
 		dash.detail_view.get_viewport() == dash.detail_render and
-		dash.detail_view.ink.mirror_enabled and
+		dash.detail_view.ink.mirror_enabled and not dash.detail_view.ink.lightweight and
+		dash.detail_view.ink.mirror != hud.mini_view.ink.mirror and
 		dash.detail_render.render_target_update_mode == SubViewport.UPDATE_ALWAYS)
+	# Verify actual native world chunks arrive in the independently rendered
+	# pause viewport, rather than just accepting a renderer-mode flag.
+	for i in 12:
+		if not dash.detail_view.ink.mirror.chunks.is_empty():break
+		await process_frame
+	check("pause_map_streams_real_native_chunks",
+		dash.detail_view.ink.mirror.built_count>0 and not dash.detail_view.ink.mirror.chunks.is_empty())
+	check("full_atlas_remains_native_with_compact_driving_tiles",
+		not hud.full_view.ink.lightweight and hud.full_view.ink.mirror != null and
+		hud.full_view.ink.mirror != dash.detail_view.ink.mirror)
 	check("pause_map_scales_geography_and_icons_consistently",
 		is_equal_approx(
 			dash.detail_view.pixels_per_m / hud.mini_view.pixels_per_m,
