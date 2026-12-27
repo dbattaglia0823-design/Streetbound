@@ -3397,6 +3397,13 @@ func _set_default_asset_size() -> void:
 
 func _refresh_inspector() -> void:
 	if not is_instance_valid(inspector_name):return
+	if not source_ready:
+		# A rejected source is not an empty editable map.
+		selection_fields.hide();group_transform_panel.hide()
+		details.text="Map source could not load. Your saved map is unchanged. "+authoring.last_error
+		if is_instance_valid(apply_button):apply_button.disabled=true
+		_updating_inspector=false
+		return
 	_updating_inspector=true
 	var record:=_selected_record()
 	var context:=EditorContext.resolve(tool_name,str(record.get("category","")),str(record.get("item",{}).get("type","")),multi_selection.size())

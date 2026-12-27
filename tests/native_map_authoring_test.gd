@@ -216,6 +216,13 @@ func _run() -> void:
 	var curve_id:=curve_session.add_road_path(curve_points,{"roadClass":"highway","surface":"asphalt","width":15,"lanes":2})
 	var original_curve:Dictionary=curve_session.road_at_id(curve_id).duplicate(true)
 	check("curved_tunnel_apply_editor_preserves_source",not curve_id.is_empty() and curve_session.set_road_structure(curve_id,"tunnel") and curve_session.road_at_id(curve_id).points==original_curve.points and curve_session.road_at_id(curve_id).elevation.auto_ramps)
+	# JSON numeric values return as floats in Godot. Saved curved tunnels
+	# must validate exactly as the unsaved integer-valued authoring draft.
+	var reopened_curve:Dictionary=JSON.parse_string(JSON.stringify(curve_session.doc))
+	check("saved_curved_tunnel_round_trip_keeps_entire_map_editable",curve_session._valid_source(reopened_curve) and Elevation.authoring_error(reopened_curve.roads[0]).is_empty() and reopened_curve.roads[0].points.size()==13)
+	var invalid_deck:Dictionary=reopened_curve.roads[0].duplicate(true)
+	invalid_deck.elevation.point_layers[1]=-.5
+	check("saved_curved_tunnel_rejects_fractional_deck",not Elevation.authoring_error(invalid_deck).is_empty())
 	check("curved_tunnel_switch_to_overpass_keeps_anchors",curve_session.set_road_structure(curve_id,"overpass") and curve_session.road_at_id(curve_id).points==original_curve.points and Elevation.structure_kind(curve_session.road_at_id(curve_id))=="overpass")
 	check("curved_tunnel_reset_undo_preserves_anchors",curve_session.set_road_structure(curve_id,"regular") and curve_session.road_at_id(curve_id).points==original_curve.points and not curve_session.road_at_id(curve_id).has("elevation"))
 	var short_curve:=curved.duplicate(true)
@@ -561,6 +568,9 @@ func _run() -> void:
 	check("actual_native_editor_opens_in_game",opened)
 	if not opened:
 		quit(1);return
+	var published_source:Dictionary=JSON.parse_string(FileAccess.get_file_as_string(str(preload("res://scripts/world/world_publication.gd").current().source)))
+	check("native_editor_retains_all_saved_races_and_markers",editor.source_ready and editor.authoring.doc.races==published_source.get("races",[]) and editor.authoring.doc.markers==published_source.markers and editor.gizmos.draft_doc.races==published_source.get("races",[]) and editor.gizmos.draft_doc.markers==published_source.markers)
+	var editor_before_count:int=editor.authoring.doc.props.size()
 	check("draft_sprite_seed_matches_python_world_baker",
 		editor.gizmos._source_seed("prop-native-1")==648520850 and
 		editor.gizmos._source_seed("prop-native-2")==1068430632)
@@ -599,8 +609,8 @@ func _run() -> void:
 	editor._choose_tool("place:house")
 	editor._source_click(Vector2(200,1100)*20.0)
 	check("editor_placement_creates_undoable_source_preview",
-		editor.authoring.dirty and editor.authoring.doc.props.size()==before_count+1 and
-		editor.gizmos.draft_doc.props.size()==before_count+1)
+		editor.authoring.dirty and editor.authoring.doc.props.size()==editor_before_count+1 and
+		editor.gizmos.draft_doc.props.size()==editor_before_count+1)
 	check("runtime_map_and_traffic_unchanged_before_rebake",
 		game.ground.data.roads.size()==runtime_road_count and
 		game.ground.data.props.size()==runtime_prop_count and
@@ -621,7 +631,7 @@ func _run() -> void:
 		editor._update_selection({"kind":"prop","index":authored_idx})
 		editor._adopt_selected()
 		var preview_asset: Dictionary=editor.authoring.prop_at_id(editor.source_id)
-		check("authored_scenery_keeps_identity_and_never_duplicates",editor.source_id==str(runtime_asset.authoring_id) and not preview_asset.is_empty() and editor.authoring.doc.props.size()==before_count)
+		check("authored_scenery_keeps_identity_and_never_duplicates",editor.source_id==str(runtime_asset.authoring_id) and not preview_asset.is_empty() and editor.authoring.doc.props.size()==editor_before_count)
 		check("draft_asset_uses_real_game_artwork",editor.gizmos._prop_texture(preview_asset)!=null)
 		check("draft_asset_has_collision_preview_node",is_instance_valid(editor.gizmos.preview_body))
 		check("selection_does_not_modify_live_tree_traffic_or_physics",game.ground.data.props.size()==runtime_prop_count and editor.traffic_network.connector_count>0)
@@ -631,7 +641,7 @@ func _run() -> void:
 	editor._undo()
 	check("native_undo_returns_to_original_authoring_source",
 		not editor.authoring.dirty and
-		editor.authoring.doc.props.size()==before_count)
+		editor.authoring.doc.props.size()==editor_before_count)
 	editor._redo()
 	check("native_redo_restores_pending_asset",editor.authoring.dirty)
 	editor.close_editor()
@@ -641,7 +651,7 @@ func _run() -> void:
 	editor._discard_draft()
 	check("discard_removes_ghosts_and_disables_apply",
 		not editor.authoring.dirty and editor.apply_button.disabled and
-		editor.authoring.doc.props.size()==before_count)
+		editor.authoring.doc.props.size()==editor_before_count)
 	editor.close_editor()
 	game.queue_free()
 	paused = false

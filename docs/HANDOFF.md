@@ -1,5 +1,9 @@
 # Streetbound — current development handoff
 
+## Testing Map source recovery - 2026-12-27
+
+Fixed native automatic-ramp validation rejecting JSON-loaded +/-1 decks as floats. This prevented the whole source from loading, making markers and races appear missing; it did not delete them. The editor now avoids presenting a rejected source as an empty editable map. The actual latest owner snapshot loaded unchanged with four races, 14 markers and 1,145 props. No map or active publication files are part of this change. Regression checks reopen a curved profile through JSON and compare the live editor against its selected published source instead of a separate fixture.
+
 ## Rain audio - 2026-12-27
 
 Replaced the synthetic rain noise with a 27-second seamless field recording (public-domain source, documented in audio credits). Standalone rain gain and local weather response are retained; wind and coastline surf recede with rain. The stable loop is imported as PCM and reused without per-frame synthesis. Windows Godot 4.6.3 import, rain mixer, vehicle sound design, and actual driving-scene smoke tests passed; audible gameplay mix still needs listening on the target PC. No map, progression or weather-visual changes.

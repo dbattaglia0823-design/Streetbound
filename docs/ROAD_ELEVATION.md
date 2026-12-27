@@ -193,3 +193,9 @@ The surface-to-underground ramp now derives an independent visual plan from its 
 
 ## Continuous tunnel entrances and covered view
 Two-arm shallow tunnel joins now bake an uncontrolled lane-transition apron even when widths and lane counts match. The apron closes the wedge between angled road ends and carries median, edge and lane markings into the approach. Surface ramps use ordinary pavement material and depth-dependent retaining banks; covered interiors remain independently lit. The view layer follows actual baked road contact: descending open cuts remain outdoors even below the physical collision-band boundary, covered roads reveal only on entry, and exiting to the open ramp restores the surface view. Terrain remains the roof above covered sections; a textured brow marks connected portals without covering unrelated surface roads. Ambient traffic follows the same visibility rule. Physical grades and authored points remain unchanged. Rebuild existing custom maps with Test Drive or Save to Game to receive the updated junction bake. Tests cover angled joins and the covered approach. CI and live visual validation pending.
+
+## Saved curved-road profiles
+Automatic ramp decks use a numeric comparison after Godot JSON reload, which
+returns numbers as floats. Valid +/-1 decks remain editable after saving and
+reopening; fractional decks are still rejected. The Testing Map source was
+not changed. The native authoring regression covers this round trip.

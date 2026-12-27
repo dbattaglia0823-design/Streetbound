@@ -41,7 +41,7 @@ static func authoring_error(road: Dictionary) -> String:
 		if points.size()<3 or layers.size()!=points.size() or endpoint_layer(road,true)!=0 or endpoint_layer(road,false)!=0:
 			return "Automatic ramps need two ground endpoints and an interior deck."
 		var deck:Variant=layers[1]
-		if typeof(deck) not in [TYPE_INT,TYPE_FLOAT] or deck not in [-1,1] or typeof(layers[0]) not in [TYPE_INT,TYPE_FLOAT] or typeof(layers[-1]) not in [TYPE_INT,TYPE_FLOAT] or layers[0]!=0 or layers[-1]!=0:
+		if typeof(deck) not in [TYPE_INT,TYPE_FLOAT] or (float(deck)!=-1.0 and float(deck)!=1.0) or typeof(layers[0]) not in [TYPE_INT,TYPE_FLOAT] or typeof(layers[-1]) not in [TYPE_INT,TYPE_FLOAT] or layers[0]!=0 or layers[-1]!=0:
 			return "Automatic ramps need a single adjacent deck."
 		for i in range(1,layers.size()-1):
 			if typeof(layers[i]) not in [TYPE_INT,TYPE_FLOAT] or layers[i]!=deck:
