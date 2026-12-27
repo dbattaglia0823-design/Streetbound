@@ -25,7 +25,8 @@ const MAX_ROADS := 180
 const MAX_PROPS := 4000
 # Default for newly placed library artwork, not existing or drawn geometry.
 const DEFAULT_ASSET_SCALE := 2.0
-const DEFAULT_VEHICLE_SCENERY_SCALE := 1.0
+const DEFAULT_VEHICLE_SCENERY_SCALE := 1.2
+const DEFAULT_VEHICLE_SCENERY_WIDTH_SCALE := 1.2
 const CUSTOM_MAX_ROADS := 360
 const CUSTOM_MAX_PROPS := 8000
 const ART: Dictionary = {
@@ -962,10 +963,10 @@ static func apply_asset_size_default(prop: Dictionary, config_path: String=ASSET
 	var config:=ConfigFile.new()
 	if config.load(config_path)!=OK:return
 	var stored: Variant=config.get_value("sizes",key.sha256_text(),{})
-	if not stored is Dictionary:return
+	if not stored is Dictionary or stored.is_empty():return
 	var candidate:=prop.duplicate(true)
 	for field in ["scale","scaleX","scaleY"]:
-		var value: Variant=stored.get(field,1.0)
+		var value: Variant=stored.get(field,prop.get(field,1.0))
 		if not (value is float or value is int) or not is_finite(float(value)) or float(value)<.2 or float(value)>5.0:return
 		candidate[field]=float(value)
 	var size: Variant=stored.get("assetSize",[])
@@ -998,7 +999,7 @@ func add_prop(art_kind: String, position_m: Vector2) -> String:
 ## These paths are relative to res://assets, never arbitrary external files.
 func add_project_prop(relative_path: String, art_type: String, position_m: Vector2,
 		footprint: Vector2, sprite_id: String = "", sprite_region: Array = [],
-		collision_mode: String = "solid", asset_name: String = "") -> String:
+		collision_mode: String = "solid", asset_name: String = "", size_defaults_path: String=ASSET_SIZE_DEFAULTS_PATH) -> String:
 	if not (relative_path.begins_with("Buildings/") or relative_path.begins_with("Map Building Assets/") or relative_path.begins_with("Vehicles/")) or \
 			"\\" in relative_path or ":" in relative_path or ".." in relative_path or \
 			art_type not in ["house","building","warehouse","garage","gas_station",
@@ -1029,7 +1030,8 @@ func add_project_prop(relative_path: String, art_type: String, position_m: Vecto
 		"assetPath":relative_path,"assetSize":[footprint.x,footprint.y],
 		"assetCollision":"solid" if art_type=="decorative_vehicle" else collision_mode
 	}
-	apply_asset_size_default(prop)
+	if art_type=="decorative_vehicle":prop["scaleX"]=DEFAULT_VEHICLE_SCENERY_WIDTH_SCALE
+	apply_asset_size_default(prop,size_defaults_path)
 	draft.props.append(prop)
 	return identity if _commit(draft) else ""
 

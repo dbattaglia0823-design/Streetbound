@@ -4,7 +4,7 @@ import {LAYER_HEIGHT_M,roadElevation,roadsOnLayer} from './world-road-elevation.
 import {
   createWorld,parseWorld,serializeWorld,normalizeWorld,getEntity,
   createEntity,addSpriteAsset,updateEntity,removeEntity,reorderEntity,moveControlPoint,insertControlPoint,
-  deleteControlPoint,scatterVegetation,displayedRoadClass
+  deleteControlPoint,scatterVegetation,displayedRoadClass,propPlacementScale
 } from './world-model.js';
 import {
   roadInsertCandidate,regionInsertCandidate,insertShapePoint,translateEntity,duplicateEntity,
@@ -192,7 +192,7 @@ function render(){
   if(tool==='prop'&&hover&&!$('scenery-paint').checked&&!$('scenery-erase').checked){
     try{
       const proposed={type:$('prop-type').value,assetId:$('prop-asset').value,
-        x:hover.x,y:hover.y,rotation:0,scale:2};
+        x:hover.x,y:hover.y,rotation:0,...propPlacementScale($("prop-type").value)};
       // Preview the exact cursor position; there is no automatic move.
       roadsidePreview={...proposed,radius:placementFootprint(doc,proposed)};
     }catch{/* Invalid placements do not render a misleading ghost. */}
@@ -1339,7 +1339,7 @@ canvas.addEventListener('pointerdown',event=>{
     if($('scenery-paint').checked||$('scenery-erase').checked){beginSpray(event,p);return;}
     const type=$('prop-type').value;
     const before=doc;
-    if(change(d=>createEntity(d,'props',{type,name:projectAssets().find(a=>a.id===$('prop-asset').value)?.name||type.replace(/_/g,' '),x:p.x,y:p.y,scale:2,rotation:0,assetId:$('prop-asset').value}),
+    if(change(d=>createEntity(d,'props',{type,name:projectAssets().find(a=>a.id===$('prop-asset').value)?.name||type.replace(/_/g,' '),x:p.x,y:p.y,...propPlacementScale(type),rotation:0,assetId:$('prop-asset').value}),
       'Placed '+type.replace(/_/g,' ')+' beside the nearest road (if nearby).')&&doc!==before)
       setSelection(doc.props.at(-1)?.id);
     return;

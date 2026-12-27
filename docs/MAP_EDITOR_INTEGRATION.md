@@ -11,3 +11,7 @@ Check before release: author a neighborhood, inspect validation, drive a flat ro
 Integrated regression `tests/integrated_map_editor_test.gd` checks a real generated neighborhood, source audit, authored home marker, finishing props, save backup and comparison, day/night response, and production preflight/export/verification without activation. The rest dialog uses compact two-column options; the stopped tolerance is 1 m/s. Save paths and temporary source checksums are validated before replacement.
 
 The first combined CI run exposed a second real-map round-trip failure: stock terrain display names were still being persisted. Metadata is now emitted only for new authored Morrow parcels, not legacy terrain. The exact unchanged-map test remains intact.
+
+## Scenery vehicle placement defaults (2026-12-27)
+
+Fresh player, police and traffic scenery vehicles use a uniform scale of 1.2, an additional X/width factor of 1.2, and the unchanged Y factor of 1.0. Base catalog dimensions remain unchanged: effective width is 1.44 times catalog width and length is 1.2 times catalog length. Both editors use the same placement defaults; existing saved props and their collision dimensions are not migrated. Native explicit per-asset size preferences still take precedence, and an unrelated saved preference no longer resets the default. The native editor, source serialization and bake all preserve the effective dimensions.

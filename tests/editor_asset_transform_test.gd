@@ -5,7 +5,37 @@ func _initialize() -> void:call_deferred("run")
 func check(label: String,ok: bool) -> void:
 	print("%s %s"%["PASS" if ok else "FAIL",label])
 	if not ok:failures.append(label)
+func _check_vehicle_placement_defaults() -> void:
+	# Use the checked-in authoring fixture, not a user's in-progress map.
+	var session:=Session.new()
+	check("bundled_vehicle_placement_source_loads",session.load_source(Session.SOURCE))
+	if session.doc.is_empty():return
+	var fixture_path:="res://.runtime/road-edit-audit/size-default-fixture.cfg"
+	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path("res://.runtime/road-edit-audit"))
+	var fixture:=ConfigFile.new()
+	fixture.set_value("sizes","unrelated",{"scale":3.0,"scaleX":1.0,"scaleY":1.0})
+	check("write_isolated_default_fixture",fixture.save(fixture_path)==OK)
+	var path:="Vehicles/Acura/Integra.png"
+	var original:=session.doc.duplicate(true)
+	var at:=Vector2(250,250)
+	var id:=session.add_project_prop(path,"decorative_vehicle",at,Vector2(2,5),"",[],"none","Test car",fixture_path)
+	var car:=session.prop_at_id(id)
+	check("fresh_vehicle_uniform_and_width_default",not id.is_empty() and is_equal_approx(float(car.get("scale",0)),1.2) and is_equal_approx(float(car.get("scaleX",0)),1.2) and is_equal_approx(float(car.get("scaleY",1)),1.0))
+	check("fresh_vehicle_keeps_solid_collision",str(car.get("assetCollision",""))=="solid")
+	check("fresh_vehicle_does_not_resize_existing_props",session.doc.props.slice(0,original.props.size())==original.props)
+	check("fresh_vehicle_dimensions_match_preview", (Session.prop_base_size_m(car)*float(car.get("scale",1))*Vector2(float(car.get("scaleX",1)),float(car.get("scaleY",1)))).is_equal_approx(Vector2(2.88,6.0)))
+	check("explicit_vehicle_default_can_still_override",Session.save_asset_size_default({"assetPath":path,"scale":1.6,"scaleX":1.1},fixture_path))
+	var second:=session.add_project_prop(path,"decorative_vehicle",at+Vector2(10,0),Vector2(2,5),"",[],"solid","Custom car",fixture_path)
+	var custom:=session.prop_at_id(second)
+	check("manual_saved_scale_override_retained",is_equal_approx(float(custom.get("scale",0)),1.6) and is_equal_approx(float(custom.get("scaleX",0)),1.1))
+	check("new_placement_undo_keeps_earlier_vehicle",session.undo() and session.prop_at_id(id)==car and session.prop_at_id(second).is_empty())
+
 func run() -> void:
+	_check_vehicle_placement_defaults()
+	if "--vehicle-defaults-only" in OS.get_cmdline_user_args():
+		print("SCENERY VEHICLE DEFAULTS: ","PASS" if failures.is_empty() else str(failures))
+		quit(0 if failures.is_empty() else 1)
+		return
 	OS.set_environment("STREETBOUND_EDITOR_RECOVERY_PATH","res://.runtime/road-edit-audit/asset-recovery.json")
 	DirAccess.remove_absolute(ProjectSettings.globalize_path("res://.runtime/road-edit-audit/asset-recovery.json"))
 	var scene=load("res://scenes/world_editor.tscn").instantiate();root.add_child(scene)
@@ -139,7 +169,14 @@ func run() -> void:
 	if not vehicle_entry.is_empty():
 		var size_m: Array=vehicle_entry.world_size
 		var car_id: String=e.authoring.add_project_prop(str(vehicle_entry.path),"decorative_vehicle",at+Vector2(3,0),Vector2(size_m[0],size_m[1]),str(vehicle_entry.project_id),[],"none",str(vehicle_entry.name))
-		check("individual_police_car_places_as_solid_scenery",not car_id.is_empty() and str(e.authoring.prop_at_id(car_id).get("assetCollision",""))=="solid" and is_equal_approx(float(e.authoring.prop_at_id(car_id).scale),1.0))
+		var car:Dictionary=e.authoring.prop_at_id(car_id)
+		check("individual_police_car_places_as_solid_scenery",not car_id.is_empty() and str(car.get("assetCollision",""))=="solid")
+		var expected:Dictionary={"assetPath":str(vehicle_entry.path),"assetSize":size_m.duplicate(),"scale":1.2,"scaleX":1.2}
+		Session.apply_asset_size_default(expected)
+		check("vehicle_default_scale_and_width",is_equal_approx(float(car.get("scale",0)),float(expected.scale)) and is_equal_approx(float(car.get("scaleX",0)),float(expected.scaleX)))
+		var car_base:=Session.prop_base_size_m(car)
+		var rendered:Vector2=e.gizmos._prop_size(car)
+		check("vehicle_preview_matches_scaled_width_and_length",rendered.is_equal_approx(Vector2(car_base.x*float(expected.scale)*float(expected.scaleX),car_base.y*float(expected.scale)*float(expected.get("scaleY",1.0)))*20.0))
 		check("vehicle_project_texture_is_available",preload("res://scripts/world/coast_art.gd").project_sprite(str(vehicle_entry.path))!=null)
 	# Browser and inspector show reviewed art. Bounds still use the original image.
 	const Art=preload("res://scripts/world/coast_art.gd")

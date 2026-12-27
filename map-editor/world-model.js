@@ -579,6 +579,10 @@ export function getEntity(doc,id){
   }
   return null;
 }
+// Fresh placement defaults only; existing imported/duplicated props retain their authored transforms.
+export function propPlacementScale(kind){
+  return kind==="decorative_vehicle"?{scale:1.2,scaleX:1.2}:{scale:2};
+}
 export function createEntity(doc,type,input){
   if(!['roads','regions','props','markers'].includes(type))throw new TypeError('Unsupported entity collection');
   if(doc[type].length>=entityLimit(doc,type))throw new RangeError('Maximum '+type+' reached');

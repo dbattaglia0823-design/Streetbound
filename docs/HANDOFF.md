@@ -183,3 +183,7 @@ mobile, audio and multiplayer checks are not certified by these runs.
 ## Crown Harbor candidate (2026-12-24)
 
 Separate original-art 4.2×3.0 km bundled catalog map; authoring and native validation in [CROWN_HARBOR.md](CROWN_HARBOR.md). Testing Map's active pointer, Haven Reach, and personal drafts are unchanged. Deterministic authored source is `map-editor/maps/crown-harbor.world.json`; do not rebake or switch the user's active world merely to inspect it.
+
+## Scenery vehicle placement (2026-12-27)
+
+New decorative vehicle props default to 1.2 uniform scale and 1.2 X/width scale (1.44 effective width). Existing props and saved per-asset preferences are preserved. Focused native fixture (9 assertions), browser axis-transform (3 tests), and Python project-asset catalog (7 tests) passed locally. Full browser suite had four existing active-map fixture mismatches on the user-edited Testing Map; the full native editor test could not initialize that edited authoring fixture. CI on the checked-in map remains the broader verification.

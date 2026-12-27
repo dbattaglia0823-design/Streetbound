@@ -65,6 +65,13 @@ class ProjectAssetTests(unittest.TestCase):
                 vehicle,lot=_authoring_props(doc)
                 self.assertTrue(vehicle['solid'])
                 self.assertEqual(vehicle['size'],[2,5])
+                # A fresh placement is 1.2 uniform and another 1.2 on width.
+                doc['props'][0].update(scale=1.2,scaleX=1.2)
+                enlarged=_authoring_props(doc)[0]
+                self.assertAlmostEqual(enlarged['size'][0],2*1.2*1.2)
+                self.assertAlmostEqual(enlarged['size'][1],5*1.2)
+                self.assertTrue(enlarged['solid'])
+                doc['props'][0].update(scale=1,scaleX=1)
                 self.assertEqual(vehicle['asset_collision'],'solid')
                 self.assertEqual(vehicle['asset_path'],relative)
                 self.assertEqual(vehicle['editor_draw_order'],3)
