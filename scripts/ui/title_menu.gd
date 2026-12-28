@@ -602,7 +602,26 @@ func _ensure_starter(continuation:Callable) -> bool:
 	# only the content on the same design grid as the main menu.
 	starter_screen=ColorRect.new()
 	starter_screen.name="StarterCarSelection"
-	(starter_screen as ColorRect).color=Color("#303133")
+	(starter_screen as ColorRect).color=Color("#303b47")
+	# Static full-bleed studio lighting: no scenery, texture or animation.
+	# A single smooth fade adds soft light along the frame perimeter.
+	var studio_shader:=Shader.new()
+	studio_shader.code="""
+shader_type canvas_item;
+render_mode unshaded;
+void fragment() {
+	vec3 base = mix(vec3(0.205, 0.256, 0.310), vec3(0.125, 0.163, 0.208), smoothstep(0.0, 1.0, UV.y));
+	vec2 edge = min(UV, vec2(1.0) - UV);
+	float horizontal = 1.0 - smoothstep(0.0, 0.25, edge.x);
+	float vertical = 1.0 - smoothstep(0.0, 0.24, edge.y);
+	float light = 1.0 - (1.0 - horizontal * 0.92) * (1.0 - vertical * 0.74);
+	vec3 lighting = vec3(0.135, 0.166, 0.196) * light;
+	COLOR = vec4(base + lighting, 1.0);
+}
+"""
+	var studio_material:=ShaderMaterial.new()
+	studio_material.shader=studio_shader
+	starter_screen.material=studio_material
 	add_child(starter_screen)
 	starter_screen.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	shell.hide()

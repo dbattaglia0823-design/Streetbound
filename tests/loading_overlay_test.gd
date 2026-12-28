@@ -71,7 +71,7 @@ func run()->void:
 	await process_frame
 	var scope:Rect2=title.starter_screen.get_global_rect()
 	check("starter_title_white_and_centered",title.starter_content.get_node("StarterHeading").text=="Select Your Car" and title.starter_content.get_node("StarterHeading").get_theme_color("font_color")==Color.WHITE)
-	check("starter_full_screen_dark_gray",scope.size.is_equal_approx(root.get_visible_rect().size) and title.starter_screen.color==Color("#303133"))
+	check("starter_full_screen_blue_gray_lighting",scope.size.is_equal_approx(root.get_visible_rect().size) and title.starter_screen.color==Color("#303b47") and title.starter_screen.material is ShaderMaterial)
 	check("starter_footer_fits_viewport",scope.encloses(title.starter_content.get_node("StarterFooter").get_global_rect()))
 	for entry in Wallet.starter_choices():
 		var card:Control=title.starter_content.get_node("StarterCars/Starter_"+str(entry.id))

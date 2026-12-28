@@ -2,7 +2,7 @@
 
 ## First-career starter car choice - 2026-12-27
 
-A first real career launch presents three free stock E-class cars (Ford Fiesta compact, Mazda RX-8 sports car, GMC Jimmy SUV), with actual catalog art and performance/capacity ratings. Saves only the selected vehicle and retains starting cash. The selection is committed before solo or multiplayer entry; cancel creates no career. Existing and legacy profiles are never replaced. Map Builder/Test Drive and offline developer mode remain sandboxed. The full-screen charcoal showroom places large native car sprites above centered white names and directly comparable ratings; actual 1600x900 NVIDIA render inspected, with all buttons and footer visible. See [Workshop](WORKSHOP.md) for verification.
+A first real career launch presents three free stock E-class cars (Ford Fiesta compact, Mazda RX-8 sports car, GMC Jimmy SUV), with actual catalog art and performance/capacity ratings. Saves only the selected vehicle and retains starting cash. The selection is committed before solo or multiplayer entry; cancel creates no career. Existing and legacy profiles are never replaced. Map Builder/Test Drive and offline developer mode remain sandboxed. The full-screen blue-gray showroom with smooth perimeter lighting places large native car sprites above centered white names and directly comparable ratings; actual 1600x900 NVIDIA render inspected, with all buttons and footer visible. See [Workshop](WORKSHOP.md) for verification.
 
 ## Testing Map source recovery - 2026-12-27
 
