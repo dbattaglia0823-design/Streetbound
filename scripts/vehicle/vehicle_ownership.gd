@@ -12,7 +12,10 @@ const OnlineRewards=preload("res://scripts/network/online_race_rewards.gd")
 const DynamicBonus=preload("res://scripts/world/dynamic_event_bonus.gd")
 const SAVE_PATH := "user://streetbound_vehicle_ownership.cfg"
 const OLD_SELECTION_PATH := "user://streetbound_selected_vehicle.cfg"
+# Legacy/default for old careers and non-persistent development fixtures.
 const STARTER_ID := "audi-rs3"
+const STARTER_CHOICES := ["ford-fiesta","mazda-rx-8","gmc-jimmy"]
+const SelectionMeta=preload("res://scripts/vehicle/vehicle_selection_metadata.gd")
 const STARTING_CASH := 32000
 const DEVELOPER_CASH := 100000000
 const DEVELOPER_PART_COPIES := 2
@@ -281,6 +284,41 @@ func _init(enable_persistence: bool = true) -> void:
 		if not Catalog.find_by_id(prior_id).is_empty():
 			owned[prior_id] = true
 			active_id = prior_id
+
+
+## Existing profiles (including legacy selection and unreadable saves) must
+## never be replaced by onboarding. A choice is committed before entering play.
+static func needs_starter_choice() -> bool:
+	return not FileAccess.file_exists(SAVE_PATH) and not FileAccess.file_exists(OLD_SELECTION_PATH)
+
+static func starter_choices() -> Array[Dictionary]:
+	var result:Array[Dictionary]=[]
+	var kinds:Dictionary={}
+	for id in STARTER_CHOICES:
+		var entry:=Catalog.find_by_id(id)
+		var kind:=str(entry.get("kind",""))
+		if entry.is_empty() or kinds.has(kind) or SelectionMeta.stock_class(entry)!="E":continue
+		result.append(entry)
+		kinds[kind]=true
+	return result
+
+func choose_starter(id:String) -> bool:
+	# The save file is the durable one-time receipt. No grants, purchases,
+	# or replacing a garage on subsequent starts or stale UI callbacks.
+	if not persist_enabled or developer_mode or _save_blocked or not needs_starter_choice():return false
+	if balance!=STARTING_CASH or player_xp!=0 or owned.size()!=1 or not owned.has(STARTER_ID):return false
+	var choices:=starter_choices()
+	if choices.size()!=3 or not choices.any(func(entry):return str(entry.id)==id):return false
+	var previous_owned:=owned.duplicate()
+	var previous_id:=active_id
+	owned={id:true}
+	active_id=id
+	if not save():
+		owned=previous_owned
+		active_id=previous_id
+		return false
+	changed.emit()
+	return true
 
 
 ## Read the same preference used by Settings before the gameplay UI is built.

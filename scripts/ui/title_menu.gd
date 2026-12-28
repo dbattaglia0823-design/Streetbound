@@ -10,6 +10,11 @@ const PreparedArt=preload("res://scripts/world/coast_art.gd")
 const PauseMenuScript = preload("res://scripts/ui/pause_menu.gd")
 const AmbientAudio = preload("res://scripts/audio/ambient_audio.gd")
 const RacingStyle = preload("res://scripts/ui/racing_menu_style.gd")
+const Ownership=preload("res://scripts/vehicle/vehicle_ownership.gd")
+const StarterThumb=preload("res://scripts/ui/vehicle_thumbnail.gd")
+const StarterStatPanel=preload("res://scripts/ui/vehicle_stat_panel.gd")
+const StarterStats=preload("res://scripts/vehicle/vehicle_performance_stats.gd")
+const StarterCatalog=preload("res://scripts/vehicle/player_vehicle_catalog.gd")
 const BackgroundTexture = preload("res://assets/ui/title_rainy_intersection.svg")
 const WeatherArt=preload("res://scripts/ui/title_weather_art.gd")
 # Lane center in the background's rotated intersection coordinate system.
@@ -58,6 +63,11 @@ var _online_launch_error:=""
 var featured: TextureRect
 var weather_art: Control
 var launch_fade: ColorRect
+var starter_screen: Control
+var starter_buttons: Dictionary={}
+var starter_message: Label
+var _starter_continue: Callable
+var _starter_focus: Control
 
 func _ready() -> void:
 	name = "StreetboundMainMenu"
@@ -358,6 +368,7 @@ func _on_lan_scan_finished() -> void:
 		lan_message.text = "No LAN hosts found. Check Wi-Fi, guest network and firewall."
 
 func _host_lan_game() -> void:
+	if not _ensure_starter(_host_lan_game):return
 	if not online_session.host_session(lan_name.text, online_session.DEFAULT_PORT,
 			LanDiscoveryScript.local_ipv4()):
 		lan_message.text = str(online_session.last_message)
@@ -376,6 +387,7 @@ func _scan_lan_games() -> void:
 		lan_message.text = str(lan_discovery.last_message)
 
 func _join_selected_lan_game() -> void:
+	if not _ensure_starter(_join_selected_lan_game):return
 	var chosen: PackedInt32Array = lan_games.get_selected_items()
 	if chosen.is_empty() or int(chosen[0]) >= lan_records.size():
 		lan_message.text = "Select a LAN game first."
@@ -399,6 +411,7 @@ func _online_joined() -> void:
 		_start_game("online")
 
 func _start_friends(host: bool) -> void:
+	if not _ensure_starter(_start_friends.bind(host)):return
 	if host:
 		if not friend_port.text.is_valid_int():
 			friend_message.text = "Enter a valid UDP port."
@@ -496,6 +509,8 @@ func _show_lan() -> void:
 	actions["scan_lan_games"].grab_focus()
 
 func _controller_back() -> void:
+	if is_instance_valid(starter_screen):
+		_close_starter();return
 	if _launch_thread!=null or _scene_entering or _loading().busy():return
 	if friends_page.visible or lan_page.visible:
 		lan_discovery.cancel_scan()
@@ -505,6 +520,10 @@ func _controller_back() -> void:
 		_show_main_menu()
 
 func _unhandled_input(event: InputEvent) -> void:
+	if is_instance_valid(starter_screen):
+		if event.is_action_pressed("ui_cancel"):
+			_close_starter();get_viewport().set_input_as_handled()
+		return
 	if _launch_thread!=null or _scene_entering or _loading().busy():return
 	if not get_tree().paused and event.is_action_pressed("ui_cancel"):
 		if friends_page.visible or lan_page.visible:
@@ -517,6 +536,7 @@ func _unhandled_input(event: InputEvent) -> void:
 			get_viewport().set_input_as_handled()
 
 func _activate(mode: String) -> void:
+	if is_instance_valid(starter_screen):return
 	if _launch_thread!=null or _scene_entering or _loading().busy():return
 	match mode:
 		"settings":
@@ -567,8 +587,108 @@ func _activate(mode: String) -> void:
 		"single_player":
 			_start_game(mode)
 
+## Gate only real career entry, not Settings or Map Builder. The pending
+## continuation resumes the exact requested mode after a durable selection.
+func _ensure_starter(continuation:Callable) -> bool:
+	if not Ownership.needs_starter_choice():return true
+	if is_instance_valid(starter_screen):return false
+	_starter_continue=continuation
+	_starter_focus=get_viewport().gui_get_focus_owner()
+	starter_screen=ColorRect.new()
+	starter_screen.name="StarterCarSelection"
+	(starter_screen as ColorRect).color=Color("#101318")
+	starter_screen.position=Vector2(48,48)
+	starter_screen.size=Vector2(1504,804)
+	shell.add_child(starter_screen)
+	card.hide()
+	var body:=VBoxContainer.new()
+	body.position=Vector2(32,24)
+	body.size=Vector2(1440,756)
+	body.add_theme_constant_override("separation",14)
+	starter_screen.add_child(body)
+	body.add_child(_label("CHOOSE YOUR FIRST CAR",38,WHITE))
+	body.add_child(_label("Three E-class starters. Pick one free car to begin your career.",20,MUTED))
+	var row:=HBoxContainer.new()
+	row.add_theme_constant_override("separation",18)
+	row.size_flags_vertical=Control.SIZE_EXPAND_FILL
+	body.add_child(row)
+	var choices:=Ownership.starter_choices()
+	var types:Dictionary={"compact":"COMPACT / CITY","sport":"SPORTS CAR / DRIFT","suv":"SUV / OFF-ROAD"}
+	for entry in choices:
+		var id:=str(entry.id)
+		var panel:=PanelContainer.new()
+		panel.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+		panel.custom_minimum_size=Vector2(450,0)
+		var skin:=RacingStyle.surface(RacingStyle.PANEL,RacingStyle.EDGE,8)
+		skin.set_content_margin_all(20)
+		panel.add_theme_stylebox_override("panel",skin)
+		row.add_child(panel)
+		var column:=VBoxContainer.new()
+		column.add_theme_constant_override("separation",10)
+		panel.add_child(column)
+		column.add_child(_label("E CLASS  /  "+str(types.get(entry.kind,str(entry.kind).to_upper())),17,ACCENT))
+		column.add_child(_label(str(entry.display_name),31,WHITE))
+		var art:=TextureRect.new()
+		art.custom_minimum_size=Vector2(0,190)
+		art.size_flags_vertical=Control.SIZE_EXPAND_FILL
+		art.expand_mode=TextureRect.EXPAND_IGNORE_SIZE
+		art.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		art.texture=StarterThumb.texture(str(entry.texture),Vector2(380,230))
+		column.add_child(art)
+		column.add_child(_label(str(entry.drivetrain)+"  /  "+StarterCatalog.capacity_label(entry),16,MUTED))
+		var stats:=StarterStatPanel.new()
+		stats.configure(true,true)
+		column.add_child(stats)
+		stats.show_stats(StarterStats.stock(entry),"STOCK",true)
+		var pick:=Button.new()
+		pick.name="Choose_"+id
+		pick.text="CHOOSE  /  FREE"
+		pick.custom_minimum_size.y=56
+		RacingStyle.button(pick,true,20)
+		pick.pressed.connect(_choose_starter.bind(id))
+		pick.disabled=choices.size()!=3
+		column.add_child(pick)
+		starter_buttons[id]=pick
+	starter_message=_label("Your selection is permanent. Starting cash stays the same." if choices.size()==3 else "Starter cars are unavailable. Please return and try again.",18,MUTED)
+	body.add_child(starter_message)
+	var back:=Button.new()
+	back.text="BACK"
+	back.custom_minimum_size=Vector2(180,50)
+	back.size_flags_horizontal=Control.SIZE_SHRINK_BEGIN
+	RacingStyle.button(back,false,18)
+	back.pressed.connect(_close_starter)
+	body.add_child(back)
+	get_node("/root/MenuNavigation").register_scope(starter_screen,10,_close_starter)
+	if choices.size()==3:starter_buttons[str(choices[0].id)].grab_focus()
+	else:back.grab_focus()
+	return false
+
+func _close_starter() -> void:
+	if not is_instance_valid(starter_screen):return
+	starter_screen.hide()
+	starter_screen.queue_free()
+	starter_screen=null
+	starter_buttons.clear()
+	_starter_continue=Callable()
+	card.show()
+	if is_instance_valid(_starter_focus):_starter_focus.grab_focus()
+
+func _choose_starter(id:String) -> void:
+	if not is_instance_valid(starter_screen):return
+	var wallet:=Ownership.new()
+	if not wallet.choose_starter(id):
+		starter_message.text="Could not save the starter car. Please retry or return."
+		return
+	var next:=_starter_continue
+	_close_starter()
+	if next.is_valid():next.call()
+
 func _start_game(mode: String) -> void:
 	if _launch_thread!=null or _scene_entering:return
+	# Online onboarding is done before opening a network session. Offline
+	# developer mode remains an isolated sandbox, not a new career.
+	if mode!="online" and not Ownership.developer_mode_requested():
+		if not _ensure_starter(_start_game.bind(mode)):return
 	if _join_token!=0:
 		_load_token=_loading().begin("Joining online", "Preparing the shared world…")
 		_join_token=0

@@ -82,6 +82,7 @@ func _run()->void:
 	var start:=stamp()
 	var title:=current_scene
 	title.actions.single_player.pressed.emit()
+	if is_instance_valid(title.starter_screen):title.starter_buttons["mazda-rx-8"].pressed.emit()
 	var game:Node
 	while stamp()-start<30000000:
 		await RenderingServer.frame_post_draw

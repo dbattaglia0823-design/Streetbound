@@ -25,15 +25,22 @@ func run()->void:
 	var title:Node=current_scene;title._show_friends();title.friend_name.text="Loading QA "+role
 	if role=="host":
 		title.friend_port.text=str(port);title.friend_address.text="127.0.0.1";title._start_friends(true)
+		if is_instance_valid(title.starter_screen):
+			check("host_waits_for_selection",not session.active)
+			title.starter_buttons["gmc-jimmy"].pressed.emit()
 		if not check("actual_title_host_started",session.active and session.hosting):finish(role);return
 		var out:=FileAccess.open(invite,FileAccess.WRITE);out.store_string(session.get_invite_code());out.close()
 	else:
 		if not await poll(func():return FileAccess.file_exists(invite)):finish(role);return
 		title.friend_code.text=FileAccess.get_file_as_string(invite);title._start_friends(false)
+		if is_instance_valid(title.starter_screen):
+			check("guest_waits_for_selection",not session.joining)
+			title.starter_buttons["ford-fiesta"].pressed.emit()
 		check("guest_real_title_pending_admission_overlay",loading.busy() and loading.operation=="Connecting online" and loading.cancel_button.visible)
 	if not check("title_preparation_and_real_world_ready",await poll(func():return current_scene!=null and current_scene.scene_file_path.ends_with("main.tscn") and not loading.busy())):finish(role);return
 	var game:Node=current_scene;var world:Node=game.online_world
 	check("driver_scene_and_actual_session_live",session.active and is_instance_valid(world) and game.ground.initialization_complete)
+	check("online_uses_own_selected_starter",game.vehicle_ownership.active_id==("gmc-jimmy" if role=="host" else "ford-fiesta"))
 	if role=="guest":
 		check("guest_overlay_clears_only_after_host_vehicle_snapshot",not world._first_authoritative_state and world.targets.has(session.own_id()))
 		var original:=game.vehicle as VehicleController2D

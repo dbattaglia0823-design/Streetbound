@@ -40,6 +40,9 @@ func _run() -> void:
 	title.friend_name.text = "Test Driver"
 	title.friend_port.text = "28163"
 	title._activate("host_friend_session")
+	if is_instance_valid(title.starter_screen):
+		check("host_waits_for_first_car",not session.active)
+		title.starter_buttons["ford-fiesta"].pressed.emit()
 	# Wait for the actual threaded archive/scene handoff, not simulated frames.
 	var deadline:=Time.get_ticks_msec()+30000
 	while (current_scene==title or current_scene==null) and Time.get_ticks_msec()<deadline:

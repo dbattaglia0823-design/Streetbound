@@ -4,6 +4,8 @@ extends SceneTree
 const Library=preload("res://scripts/dev/native_map_library.gd")
 const Pub=preload("res://scripts/world/world_publication.gd")
 const Screen=preload("res://scripts/ui/loading_overlay.gd")
+const Wallet=preload("res://scripts/vehicle/vehicle_ownership.gd")
+const Meta=preload("res://scripts/vehicle/vehicle_selection_metadata.gd")
 var failures:Array[String]=[]
 var overlay:Screen
 var stages:Array[String]=[]
@@ -49,9 +51,42 @@ func run()->void:
 	if not check("real_title_ready",await poll(func():return current_scene!=null and current_scene.scene_file_path.ends_with("title_menu.tscn"))):finish();return
 	var title:Node=current_scene
 	check("no_overlay_on_ready_title",not overlay.busy())
+	# Fresh player can cancel without a save. Verify the exact three live
+	# stock classes/body types before committing a selected vehicle.
+	check("fresh_career_needs_starter",Wallet.needs_starter_choice())
+	var legacy:=ConfigFile.new()
+	legacy.set_value("vehicle","selected_id","audi-rs3")
+	check("legacy_fixture_saved",legacy.save(Wallet.OLD_SELECTION_PATH)==OK)
+	var before_legacy:=FileAccess.get_sha256(Wallet.OLD_SELECTION_PATH)
+	check("legacy_career_not_replaced",not Wallet.needs_starter_choice() and not Wallet.new().choose_starter("ford-fiesta") and FileAccess.get_sha256(Wallet.OLD_SELECTION_PATH)==before_legacy)
+	check("remove_isolated_legacy_fixture",DirAccess.remove_absolute(ProjectSettings.globalize_path(Wallet.OLD_SELECTION_PATH))==OK)
+	check("starter_rejects_non_choice",not Wallet.new().choose_starter("audi-rs3"))
+	title.actions["single_player"].pressed.emit()
+	check("first_play_opens_three_car_picker",is_instance_valid(title.starter_screen) and title.starter_buttons.size()==3 and not overlay.busy())
+	var kinds:Dictionary={}
+	for entry in Wallet.starter_choices():
+		kinds[entry.kind]=true
+		check("starter_is_class_e_"+str(entry.id),Meta.stock_class(entry)=="E")
+	check("starter_choices_distinct_types",kinds.size()==3)
+	await process_frame
+	var scope:Rect2=title.starter_screen.get_global_rect()
+	for button:Button in title.starter_buttons.values():
+		check("starter_button_fits_panel_"+str(button.name),scope.encloses(button.get_global_rect()))
+	await capture("starter_choice")
+	title._controller_back()
+	check("cancel_starter_does_not_create_profile",Wallet.needs_starter_choice() and not is_instance_valid(title.starter_screen))
+	title._start_game("multiplayer")
+	check("local_multiplayer_uses_same_starter_picker",is_instance_valid(title.starter_screen) and title.starter_buttons.size()==3)
+	title._controller_back()
 	# Real invalid invite leaves controls usable, and actual loopback ENet
 	# connection with no host can be cancelled without waiting for failure.
 	title._show_friends();title.friend_code.text="not an invite";title._start_friends(false)
+	check("online_requires_starter_before_connection",is_instance_valid(title.starter_screen) and not title.online_session.joining)
+	title.starter_buttons["mazda-rx-8"].pressed.emit()
+	var saved:=Wallet.new()
+	check("free_choice_saved_once",saved.owned_count()==1 and saved.owns("mazda-rx-8") and saved.active_id=="mazda-rx-8" and saved.balance==Wallet.STARTING_CASH)
+	var saved_hash:=FileAccess.get_sha256(Wallet.SAVE_PATH)
+	check("second_choice_rejected",not saved.choose_starter("gmc-jimmy") and not Wallet.needs_starter_choice() and FileAccess.get_sha256(Wallet.SAVE_PATH)==saved_hash)
 	check("bad_invite_rejected_without_stale_overlay",not overlay.busy() and not title.online_session.joining)
 	var port:=39281
 	var code: String=title.online_session.encode_invite("127.0.0.1",port,"a".repeat(48))
@@ -67,6 +102,7 @@ func run()->void:
 	if not check("actual_play_launch_finishes_only_when_world_ready",await poll(func():return current_scene!=null and current_scene.scene_file_path.ends_with("main.tscn") and not overlay.busy())):finish();return
 	var game:Node=current_scene
 	check("play_world_driver_and_initialization_ready",game.ground.initialization_complete and is_instance_valid(game.vehicle))
+	check("play_uses_saved_starter_without_reprompt",game.vehicle_ownership.active_id=="mazda-rx-8" and game.vehicle.config.audio_sample_id=="mazda-rx-8")
 	check("initial_stream_ring_ready_before_loading_shield_closes",game.ground.pending.is_empty() and game.vehicle.is_physics_processing())
 	game.pause_menu.pause_game();game.pause_menu.pause_screen.controls["map_editor"].pressed.emit()
 	if not check("map_builder_launch_shield_visible",overlay.busy()):finish();return

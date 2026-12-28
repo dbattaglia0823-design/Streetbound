@@ -4,6 +4,12 @@ Historical Phase 5 baseline. [Redline](REDLINE.md) supersedes part rates, new-co
 
 Use the same published Testing Map. Existing cars, controls, world geometry and grip data stay in place. No map conversion is required.
 
+## Starter car selection
+
+On the first normal Play, local split-screen, or private/LAN online host/join, choose one free stock E-class car: Ford Fiesta (compact/FWD), Mazda RX-8 (sports/RWD), or GMC Jimmy (SUV/AWD). Cards compare the canonical stock ratings, cargo and seats. The selected car is saved and equipped; cash remains $32,000, and the other two are not granted. Back leaves a new profile untouched. Existing ownership files and legacy vehicle selection files bypass onboarding; unreadable profiles cannot be overwritten. Developer sandbox and standalone Map Builder/Test Drive do not create a new career. Online players choose their own local career before joining, and split-screen continues to share the primary profile.
+
+Godot 4.6.3 isolated loading-overlay and online friend-session tests exercise first launch, cancellation, save/restore and host/join flows. The two-process loading-overlay online probe exercised real loopback admission and reconnect. No production map or player save is modified by the feature.
+
 ## Play and author
 
 - Earn exactly one randomized part from each eligible completed race or paid driving job. Getaways draw street parts. Rarity varies by the existing event band; explicit authored off and failed/aborted events do not grant parts. The career screen counts completed jobs, races, first discoveries and distinct escapes from this update forward.

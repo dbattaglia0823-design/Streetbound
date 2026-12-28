@@ -1,5 +1,9 @@
 # Streetbound — current development handoff
 
+## First-career starter car choice - 2026-12-27
+
+A first real career launch presents three free stock E-class cars (Ford Fiesta compact, Mazda RX-8 sports car, GMC Jimmy SUV), with actual catalog art and performance/capacity ratings. Saves only the selected vehicle and retains starting cash. The selection is committed before solo or multiplayer entry; cancel creates no career. Existing and legacy profiles are never replaced. Map Builder/Test Drive and offline developer mode remain sandboxed. See [Workshop](WORKSHOP.md) for verification.
+
 ## Testing Map source recovery - 2026-12-27
 
 Fixed native automatic-ramp validation rejecting JSON-loaded +/-1 decks as floats. This prevented the whole source from loading, making markers and races appear missing; it did not delete them. The editor now avoids presenting a rejected source as an empty editable map. The actual latest owner snapshot loaded unchanged with four races, 14 markers and 1,145 props. No map or active publication files are part of this change. Regression checks reopen a curved profile through JSON and compare the live editor against its selected published source instead of a separate fixture.
