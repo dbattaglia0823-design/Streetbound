@@ -602,7 +602,7 @@ func _ensure_starter(continuation:Callable) -> bool:
 	# only the content on the same design grid as the main menu.
 	starter_screen=ColorRect.new()
 	starter_screen.name="StarterCarSelection"
-	(starter_screen as ColorRect).color=Color("#303b47")
+	(starter_screen as ColorRect).color=Color("#18191c")
 	# Static full-bleed studio lighting: no scenery, texture or animation.
 	# A single smooth fade adds soft light along the frame perimeter.
 	var studio_shader:=Shader.new()
@@ -610,12 +610,12 @@ func _ensure_starter(continuation:Callable) -> bool:
 shader_type canvas_item;
 render_mode unshaded;
 void fragment() {
-	vec3 base = mix(vec3(0.205, 0.256, 0.310), vec3(0.125, 0.163, 0.208), smoothstep(0.0, 1.0, UV.y));
+	vec3 base = mix(vec3(0.090, 0.092, 0.098), vec3(0.042, 0.044, 0.050), smoothstep(0.0, 1.0, UV.y));
 	vec2 edge = min(UV, vec2(1.0) - UV);
-	float horizontal = 1.0 - smoothstep(0.0, 0.25, edge.x);
-	float vertical = 1.0 - smoothstep(0.0, 0.24, edge.y);
-	float light = 1.0 - (1.0 - horizontal * 0.92) * (1.0 - vertical * 0.74);
-	vec3 lighting = vec3(0.135, 0.166, 0.196) * light;
+	float horizontal = pow(1.0 - smoothstep(0.0, 0.42, edge.x), 2.8);
+	float vertical = pow(1.0 - smoothstep(0.0, 0.34, edge.y), 2.8);
+	float light = 1.0 - (1.0 - horizontal * 0.96) * (1.0 - vertical * 0.72);
+	vec3 lighting = vec3(0.090, 0.160, 0.230) * light;
 	COLOR = vec4(base + lighting, 1.0);
 }
 """
@@ -704,7 +704,7 @@ void fragment() {
 	RacingStyle.button(back,false,18)
 	back.pressed.connect(_close_starter)
 	footer.add_child(back)
-	starter_message=_label("One-time free selection  •  Keep your $32,000 starting cash." if choices.size()==3 else "Starter cars are unavailable. Please return and try again.",18,Color("#d2d4d6"),HORIZONTAL_ALIGNMENT_CENTER)
+	starter_message=_label("One-time free selection  •  Start with "+Ownership.dollars(Ownership.NEW_CAREER_STARTING_CASH)+" cash." if choices.size()==3 else "Starter cars are unavailable. Please return and try again.",18,Color("#d2d4d6"),HORIZONTAL_ALIGNMENT_CENTER)
 	starter_message.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 	footer.add_child(starter_message)
 	var footer_balance:=_label("STARTER PRICE: $0",17,Color("#d2d4d6"),HORIZONTAL_ALIGNMENT_RIGHT)

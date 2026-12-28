@@ -71,8 +71,9 @@ func run()->void:
 	await process_frame
 	var scope:Rect2=title.starter_screen.get_global_rect()
 	check("starter_title_white_and_centered",title.starter_content.get_node("StarterHeading").text=="Select Your Car" and title.starter_content.get_node("StarterHeading").get_theme_color("font_color")==Color.WHITE)
-	check("starter_full_screen_blue_gray_lighting",scope.size.is_equal_approx(root.get_visible_rect().size) and title.starter_screen.color==Color("#303b47") and title.starter_screen.material is ShaderMaterial)
+	check("starter_full_screen_blue_gray_lighting",scope.size.is_equal_approx(root.get_visible_rect().size) and title.starter_screen.color==Color("#18191c") and title.starter_screen.material is ShaderMaterial)
 	check("starter_footer_fits_viewport",scope.encloses(title.starter_content.get_node("StarterFooter").get_global_rect()))
+	check("starter_screen_shows_zero_starting_cash",title.starter_message.text.contains("$0 cash"))
 	for entry in Wallet.starter_choices():
 		var card:Control=title.starter_content.get_node("StarterCars/Starter_"+str(entry.id))
 		var art:TextureRect=card.find_child("CarModel",true,false)
@@ -93,7 +94,7 @@ func run()->void:
 	check("online_requires_starter_before_connection",is_instance_valid(title.starter_screen) and not title.online_session.joining)
 	title.starter_buttons["mazda-rx-8"].pressed.emit()
 	var saved:=Wallet.new()
-	check("free_choice_saved_once",saved.owned_count()==1 and saved.owns("mazda-rx-8") and saved.active_id=="mazda-rx-8" and saved.balance==Wallet.STARTING_CASH)
+	check("free_choice_saved_once",saved.owned_count()==1 and saved.owns("mazda-rx-8") and saved.active_id=="mazda-rx-8" and saved.balance==0 and saved.balance==Wallet.NEW_CAREER_STARTING_CASH)
 	var saved_hash:=FileAccess.get_sha256(Wallet.SAVE_PATH)
 	check("second_choice_rejected",not saved.choose_starter("gmc-jimmy") and not Wallet.needs_starter_choice() and FileAccess.get_sha256(Wallet.SAVE_PATH)==saved_hash)
 	check("bad_invite_rejected_without_stale_overlay",not overlay.busy() and not title.online_session.joining)

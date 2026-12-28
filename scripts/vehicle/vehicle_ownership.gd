@@ -16,7 +16,9 @@ const OLD_SELECTION_PATH := "user://streetbound_selected_vehicle.cfg"
 const STARTER_ID := "audi-rs3"
 const STARTER_CHOICES := ["ford-fiesta","mazda-rx-8","gmc-jimmy"]
 const SelectionMeta=preload("res://scripts/vehicle/vehicle_selection_metadata.gd")
+# Original fallback for legacy profiles and existing non-career fixtures.
 const STARTING_CASH := 32000
+const NEW_CAREER_STARTING_CASH := 0
 const DEVELOPER_CASH := 100000000
 const DEVELOPER_PART_COPIES := 2
 const SETTINGS_PATH := "user://streetbound_pause_settings.cfg"
@@ -311,11 +313,14 @@ func choose_starter(id:String) -> bool:
 	if choices.size()!=3 or not choices.any(func(entry):return str(entry.id)==id):return false
 	var previous_owned:=owned.duplicate()
 	var previous_id:=active_id
+	var previous_balance:=balance
 	owned={id:true}
 	active_id=id
+	balance=NEW_CAREER_STARTING_CASH
 	if not save():
 		owned=previous_owned
 		active_id=previous_id
+		balance=previous_balance
 		return false
 	changed.emit()
 	return true
