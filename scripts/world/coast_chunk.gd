@@ -520,12 +520,18 @@ func setup(owner_world: Node2D, index: Vector2i, data: Dictionary, geometry_only
 			sun_shadows=shadows
 			add_child(shadows)
 		if not above_road_props.is_empty():
-			var scenery := Node2D.new()
-			scenery.set_script(preload("res://scripts/world/coast_scenery.gd"))
-			scenery.prop_list = above_road_props
-			scenery.origin_m = origin_m
-			scenery.z_index = 6
-			add_child(scenery)
+			# Keep the exact contiguous source draw order at the same Z.
+			# Smaller static canvas bounds let Godot skip offscreen clusters
+			# in dense blocks without per-frame culling/redraw or missing art.
+			var group_size:=8 if not map_render_only and not bool(world.editor_render_only) and render_extent_m==Vector2.ZERO and above_road_props.size()>=24 else above_road_props.size()
+			for start in range(0,above_road_props.size(),group_size):
+				var scenery:=Node2D.new()
+				scenery.name="AboveRoadScenery_%d"%start
+				scenery.set_script(Scenery)
+				scenery.prop_list=above_road_props.slice(start,mini(start+group_size,above_road_props.size()))
+				scenery.origin_m=origin_m
+				scenery.z_index=6
+				add_child(scenery)
 		if not canopy_props.is_empty():
 			var canopy:=Node2D.new()
 			canopy.name="TreeCanopies"
@@ -619,9 +625,10 @@ func warm_art_slice(budget_usec: int=1200) -> void:
 	var started:=Time.get_ticks_usec()
 	while _art_warm_cursor<prop_list.size():
 		var prop:=prop_list[_art_warm_cursor]
-		_art_warm_cursor+=1
 		var kind:=str(prop.get("kind",""))
 		var path:=str(prop.get("asset_path",""))
+		if CollisionArt.warm_sprite_pending(path):break
+		_art_warm_cursor+=1
 		var fit:=_prop_has_collision(prop) and CollisionFootprint.uses_collision_fit(kind,path) and not prop.has("downtown_pilot_style")
 		if not path.is_empty() or fit:
 			var texture:=CollisionArt.project_sprite(path,prop.get("asset_region",[])) if not path.is_empty() else CollisionArt.sprite_for_prop(prop)

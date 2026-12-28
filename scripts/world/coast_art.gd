@@ -152,7 +152,16 @@ static func prepared_world_identities(data:Dictionary)->Dictionary:
   if not relative.begins_with("Vehicles/") or ".." in relative or "\\" in relative or ":" in relative or not index.has(relative):continue
   var source:="res://assets/"+relative
   if not result.has(source):
-   result[source]=_prepared_source_memo(source)
+   var memo:=_prepared_source_memo(source)
+   # The title already hashes source/import bytes in its detached worker.
+   # Validate the exact prepared gameplay derivative there too, so large
+   # first-use batches do not run dozens of SHA reads in driving frames.
+   var row:Variant=index.get(relative)
+   if not memo.is_empty() and row is Dictionary and row.get("source_identity")==memo.identity:
+    var artifact:=PREPARED+relative.sha256_text()+".res"
+    var proof:=_prepared_blob_memo(artifact,row.get("sha256"))
+    if not proof.is_empty():memo["gameplay_blob"]=proof
+   result[source]=memo
    if result.size()>=PREPARED_MAX_ENTRIES:break
  return result
 
@@ -163,6 +172,17 @@ static func _valid_prepared_blob(path:String,expected:Variant)->bool:
  var size:=file.get_length()
  file.close()
  return size>0 and size<=PREPARED_MAX_FILE_BYTES and FileAccess.get_sha256(path)==expected
+
+# The proof is session-local and always includes a real SHA-256 read. A
+# changed length, timestamp, expected digest or path uses ordinary validation.
+# No persistent timestamp-only trust and no weakening of missing-cache fallback.
+static func _prepared_blob_memo(path:String,expected:Variant)->Dictionary:
+ var stamp:=_file_stamp(path)
+ if stamp.is_empty() or not _valid_prepared_blob(path,expected) or _file_stamp(path)!=stamp:return {}
+ return {"path":path,"sha256":expected,"stamp":stamp}
+
+static func _prepared_blob_current(proof:Dictionary,path:String,expected:Variant)->bool:
+ return not proof.is_empty() and proof.get("path")==path and proof.get("sha256")==expected and _file_stamp(path)==proof.get("stamp")
 
 static func recipe_key(relative:String)->String:
  var meta:=vehicle_metadata(relative)
@@ -197,7 +217,9 @@ static func prepared_path(relative:String,source:String,preview:=false)->String:
   if str(memo.get("identity","")).is_empty() or info.get("source_identity")!=memo.identity:return ""
  var path:=PREPARED+cache_key.sha256_text()+".res"
  var stamp:=Time.get_ticks_usec() if measure else 0
- if _valid_prepared_blob(path,info.get("preview_sha256" if preview else "sha256")) and ResourceLoader.exists(path,"Texture2D"):
+ var expected:Variant=info.get("preview_sha256" if preview else "sha256")
+ var proof:Dictionary=_verified_sources.get(source,{}).get("gameplay_blob",{}) if not preview and OS.has_feature("editor") else {}
+ if (_prepared_blob_current(proof,path,expected) or _valid_prepared_blob(path,expected)) and ResourceLoader.exists(path,"Texture2D"):
   _resolved[cache_key]=path
  if measure:_sample("prepared_blob_check",stamp)
  return _resolved[cache_key]
@@ -278,6 +300,30 @@ static func prefetch(props:Array,indices:Array) -> void:
   if loading.has(path) or prefetched.has(path) or ResourceLoader.has_cached(path):continue
   if ResourceLoader.exists(path,"Texture2D") and ResourceLoader.load_threaded_request(path,"Texture2D")==OK:
    loading[path]=true
+
+## A speculative stream slice must never synchronously wait for an import
+## that is already being decoded. Required active-cell builds still call
+## project_sprite directly and can finish immediately for collision safety.
+static func warm_sprite_pending(relative:String)->bool:
+ if OS.has_feature("web") or DisplayServer.get_name()=="headless" or relative.is_empty():return false
+ var source:=standalone_path(relative)
+ if source.is_empty() or project_textures.has(source):return false
+ var variant:=prepared_path(relative,source)
+ var path:=source if variant.is_empty() else variant
+ if prefetched.has(path):return false
+ if loading.has(path):
+  var status:=ResourceLoader.load_threaded_get_status(path)
+  if status==ResourceLoader.THREAD_LOAD_IN_PROGRESS:return true
+  if status==ResourceLoader.THREAD_LOAD_LOADED:return false
+  loading.erase(path)
+  return false
+ if ResourceLoader.has_cached(path):return false
+ if not ResourceLoader.exists(path,"Texture2D"):return false
+ if loading.size()>=10:return true
+ if ResourceLoader.load_threaded_request(path,"Texture2D")==OK:
+  loading[path]=true
+  return true
+ return false
 
 static func finish_prefetch() -> void:
  for path in loading.keys():

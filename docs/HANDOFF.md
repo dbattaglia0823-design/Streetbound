@@ -1,5 +1,20 @@
 # Streetbound — current development handoff
 
+## Exact road contact, rain batching and speculative scenery - 2026-12-28
+
+The fine spatial road-contact cache preserved all 26,065 sampled contacts
+and cut query runtime 4.21s to 0.54s. Wet driving on the current local map
+improved from 248 to 266 FPS, 1% lows from 63 to 84 FPS; repeat wet samples
+were 254 to 265 FPS. No reduced physics rate, material or art detail.
+Streaks are batched; speculative imports wait off the gameplay thread;
+prepared vehicle derivatives are hashed by the existing loading worker.
+Focused native regressions passed. Eight-prop static scenery batches improved
+dense Crown Harbor from 145 to 151 FPS and p95 10.03 to 9.28 ms without
+reducing scenery detail. The Testing Map throttle workload reaches a
+guardrail; these are not guaranteed racing FPS. See
+[performance maintenance](performance-maintenance.md) for the measured
+setup, exact parity checks, and remaining scope.
+
 ## Gravel Sprint tunnel and opponent difficulty - 2026-12-28
 
 Fixed checkpoint 8 in the owner's current local Testing Map from default

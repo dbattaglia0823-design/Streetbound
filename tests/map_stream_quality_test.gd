@@ -18,12 +18,91 @@ func _chunk_body(chunk: Node) -> StaticBody2D:
 			return child
 	return null
 
+# Independent pre-cache strip resolver. Retains coarse-index visit order,
+# the actual geometry and road/sidewalk tie-breaking of the previous runtime.
+func _reference_strip(world:MorrowCoast,point:Vector2,key:String,work:Array[int])->Dictionary:
+	var sidewalk:=false
+	var nearest:=INF
+	var loose:Dictionary={}
+	for raw in world.data.surface_index.get(key,[]):
+		work[0]+=1
+		var segment:Dictionary=world.data.segments[int(raw)]
+		var road:Dictionary=world.data.roads[int(segment.road)]
+		if road.has("elevation") or bool(road.get("rail_hidden",false)):continue
+		var a:=Vector2(float(segment.a[0]),float(segment.a[1]))
+		var b:=Vector2(float(segment.b[0]),float(segment.b[1]))
+		var distance:=Geometry2D.get_closest_point_to_segment(point,a,b).distance_squared_to(point)
+		var radius:=float(road.width)*.5
+		if distance<=radius*radius:
+			var contact:=MorrowCoast.road_contact(str(road.surface))
+			if contact.name=="ASPHALT":return contact
+			if distance<nearest:nearest=distance;loose=contact
+		if road.kind in ["local","arterial"] and not MorrowCoast.WalkwayDimensions.is_loose(road):
+			var walk:=radius+MorrowCoast.WalkwayDimensions.width_px(road)/20.0
+			if distance<=walk*walk:sidewalk=true
+	if not loose.is_empty():return loose
+	if sidewalk:return {"name":"ASPHALT","grip":.93}
+	return {}
+
+func _assert_strip_cache(world:MorrowCoast)->void:
+	var samples:=PackedVector2Array()
+	for i in range(0,world.data.segments.size(),5):
+		var segment:Dictionary=world.data.segments[i]
+		var a:=Vector2(float(segment.a[0]),float(segment.a[1]))
+		var b:=Vector2(float(segment.b[0]),float(segment.b[1]))
+		var center:=a.lerp(b,.5);var normal:=(b-a).normalized().orthogonal()
+		var radius:=float(world.data.roads[int(segment.road)].width)*.5
+		for offset in [0.0,radius-.001,radius+.001,radius+1.5,-radius-1.5]:
+			samples.append(center+normal*float(offset))
+	var rng:=RandomNumberGenerator.new();rng.seed=61742
+	for i in 1000:
+		samples.append(Vector2(rng.randf_range(-5.0,float(world.data.size[0])+5.0),rng.randf_range(-5.0,float(world.data.size[1])+5.0)))
+	var original_work:Array[int]=[0]
+	var baseline_tests:=world.segment_tests
+	var mismatches:=0
+	for point in samples:
+		var key:="%d,%d"%[floori(point.x/float(world.data.surface_cell)),floori(point.y/float(world.data.surface_cell))]
+		if world._ground_strip_contact(point,key)!=_reference_strip(world,point,key,original_work):mismatches+=1
+	check("fine road-strip index preserves all exact overlap, edge and sidewalk results",mismatches==0,[samples.size(),mismatches])
+	check("fine road-strip cache reduces work and remains bounded",world.segment_tests-baseline_tests<original_work[0] and world._strip_candidates.size()<=MorrowCoast.STRIP_CACHE_LIMIT,[world.segment_tests-baseline_tests,original_work[0],world._strip_candidates.size()])
+
+# A dense detached production chunk must retain every prop in exactly
+# its previous drawing order, with no visibility or collision filtering.
+func _assert_scenery_batch_order(world:MorrowCoast)->void:
+	var peak:=""
+	var peak_count:=0
+	var scenery_script=preload("res://scripts/world/coast_scenery.gd")
+	for key in world.data.chunks:
+		var count:=0
+		for index in world.data.chunks[key].get("props",[]):
+			var prop:Dictionary=world.data.props[int(index)]
+			if int(prop.get("editor_draw_order",0))==0 and str(prop.kind) not in ["sidewalk","guardrail","lot","forecourt"] and not scenery_script.is_tree_canopy(prop):count+=1
+		if count>peak_count:peak_count=count;peak=str(key)
+	if peak.is_empty():return
+	var xy:=peak.split(",");var cell:=Vector2i(int(xy[0]),int(xy[1]))
+	var chunk:Node=world._new_detached_chunk(cell,true)
+	var expected:Array[Dictionary]=[]
+	for prop in chunk.prop_list:
+		if int(prop.get("editor_draw_order",0))==0 and str(prop.kind) not in ["sidewalk","guardrail","lot","forecourt"] and not scenery_script.is_tree_canopy(prop):expected.append(prop)
+	var actual:Array[Dictionary]=[]
+	var groups:=0
+	var valid:=true
+	for child in chunk.get_children():
+		if not str(child.name).begins_with("AboveRoadScenery_"):continue
+		groups+=1
+		actual.append_array(child.prop_list)
+		valid=valid and child.z_index==6 and child.visible and child.get_script()==scenery_script and (child.prop_list.size()<=8 or expected.size()<24)
+	check("dense scenery batches retain exact original draw order and coverage",valid and actual==expected and (expected.size()<24 or groups>1),[expected.size(),groups,actual.size()])
+	chunk.free()
+
 func run() -> void:
 	var main: Node = load("res://scenes/main.tscn").instantiate()
 	root.add_child(main)
 	var world: MorrowCoast = main.ground
 	main.vehicle.set_physics_process(false)
 	await physics_frame
+	_assert_strip_cache(world)
+	_assert_scenery_batch_order(world)
 	var start: Vector2 = world.spawn_position()
 	var old_cell := Vector2i((start / (world.chunk_m * 20.0)).floor())
 	check("spawn_chunk_loaded",world.chunks.has(old_cell))

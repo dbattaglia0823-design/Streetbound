@@ -96,6 +96,20 @@ var _finish_preview: CanvasModulate
 var _junction_grid: Dictionary = {}
 var _junction_polygons: Array[PackedVector2Array] = []
 var _apron_grid: Dictionary = {}
+# Immutable road-strip geometry plus a bounded fine-cell candidate cache.
+# The baked coarse index stays authoritative; fine buckets only eliminate
+# capsules that cannot touch the query cell, preserving original priority.
+const STRIP_CACHE_LIMIT:=4096
+var _strip_a:=PackedVector2Array()
+var _strip_b:=PackedVector2Array()
+var _strip_radius_sq:=PackedFloat64Array()
+var _strip_walk_sq:=PackedFloat64Array()
+var _strip_surface:=PackedStringArray()
+var _strip_bounds:Array[Rect2]=[]
+var _strip_candidates:Dictionary={}
+var _strip_ring:Array[Vector4i]=[]
+var _strip_ring_cursor:=0
+
 ## Per-road indexed curb cutouts for authored parking lots.
 var parking_road_openings: Dictionary = {}
 var boardwalk_path := PackedVector2Array()
@@ -342,6 +356,7 @@ func _initialize_archive(parsed: Variant, testing: bool, published: bool, prepar
 				if not _junction_grid.has(key):
 					_junction_grid[key] = []
 				_junction_grid[key].append(i)
+	_rebuild_strip_cache()
 	authored_height_texture=AuthoredHeight.texture(data.get("terrainHeight",{}))
 	# Optional art metadata runs only after the core spatial indices are ready.
 	var pilot_center: Variant=data.get("downtown_pilot_center",[])
@@ -1250,6 +1265,63 @@ func _junction_contact(junction: Dictionary,at_m: Vector2) -> Dictionary:
 		if first:contact=candidate;first=false
 	return contact
 
+func _rebuild_strip_cache()->void:
+	_strip_a.clear();_strip_b.clear();_strip_radius_sq.clear();_strip_walk_sq.clear()
+	_strip_surface.clear();_strip_bounds.clear();_strip_candidates.clear()
+	_strip_ring.clear();_strip_ring_cursor=0
+	for segment in data.segments:
+		var a:=Vector2(float(segment.a[0]),float(segment.a[1]))
+		var b:=Vector2(float(segment.b[0]),float(segment.b[1]))
+		var road:Dictionary=data.roads[int(segment.road)]
+		var eligible:=not road.has("elevation") and not bool(road.get("rail_hidden",false))
+		var radius:=float(road.width)*.5
+		var walk:=radius+WalkwayDimensions.width_px(road)/PPM if road.kind in ["local","arterial"] and not WalkwayDimensions.is_loose(road) else 0.0
+		_strip_a.append(a);_strip_b.append(b)
+		_strip_radius_sq.append(radius*radius if eligible else -1.0)
+		_strip_walk_sq.append(walk*walk if eligible and walk>0.0 else -1.0)
+		_strip_surface.append(str(road.surface))
+		_strip_bounds.append(Rect2(a,Vector2.ZERO).expand(b).grow(maxf(radius,walk)+.01))
+
+func _fine_strip_candidates(point:Vector2,coarse_key:String)->PackedInt32Array:
+	if not data.surface_index.has(coarse_key):return PackedInt32Array()
+	var coarse_size:=float(data.surface_cell)
+	var coarse:=Vector2i((point/coarse_size).floor())
+	var span:=coarse_size*.25
+	var fine:=Vector2i((point/span).floor())
+	var cache_key:=Vector4i(coarse.x,coarse.y,fine.x,fine.y)
+	if _strip_candidates.has(cache_key):return _strip_candidates[cache_key]
+	var bounds:=Rect2(Vector2(fine)*span,Vector2.ONE*span).grow(.01)
+	var result:=PackedInt32Array()
+	for raw_index in data.surface_index.get(coarse_key,[]):
+		var index:=int(raw_index)
+		if _strip_radius_sq[index]>=0.0 and _strip_bounds[index].intersects(bounds,true):result.append(index)
+	# Evict one old cell instead of periodically freeing thousands in a frame.
+	if _strip_ring.size()>=STRIP_CACHE_LIMIT:
+		_strip_candidates.erase(_strip_ring[_strip_ring_cursor])
+		_strip_ring[_strip_ring_cursor]=cache_key
+		_strip_ring_cursor=(_strip_ring_cursor+1)%STRIP_CACHE_LIMIT
+	else:_strip_ring.append(cache_key)
+	_strip_candidates[cache_key]=result
+	return result
+
+func _ground_strip_contact(point:Vector2,key:String)->Dictionary:
+	var on_sidewalk:=false
+	var nearest_loose:=INF
+	var nearest_index:=-1
+	for index in _fine_strip_candidates(point,key):
+		segment_tests+=1
+		var distance_sq:=Geometry2D.get_closest_point_to_segment(point,_strip_a[index],_strip_b[index]).distance_squared_to(point)
+		if distance_sq<=_strip_radius_sq[index]:
+			var contact:=road_contact(_strip_surface[index])
+			if contact.name=="ASPHALT":return contact
+			if distance_sq<nearest_loose:
+				nearest_loose=distance_sq
+				nearest_index=index
+		if distance_sq<=_strip_walk_sq[index]:on_sidewalk=true
+	if nearest_index>=0:return road_contact(_strip_surface[nearest_index])
+	if on_sidewalk:return {"name":"ASPHALT","grip":0.93}
+	return {}
+
 func surface_at(position_px: Vector2) -> Dictionary:
 	surface_queries += 1
 	var point := position_px/PPM
@@ -1276,37 +1348,10 @@ func surface_at(position_px: Vector2) -> Dictionary:
 		var j: Dictionary = data.junctions[index]
 		if int(j.get("road_layer",0)) == 0 and Geometry2D.is_point_in_polygon(point,_junction_polygons[index]):
 			return _junction_contact(j,point)
-	# Check ALL indexed road strips before assigning sidewalk or gravel grip.
-	# Otherwise an adjacent sidewalk can win simply because its segment was
-	# indexed earlier, even when the contact point is on full-width asphalt.
-	var on_sidewalk := false
-	var loose_contact: Dictionary={}
-	var nearest_loose:=INF
-	for index in data.surface_index.get(key,[]):
-		segment_tests += 1
-		var segment: Dictionary = data.segments[int(index)]
-		var a := Vector2(float(segment.a[0]),float(segment.a[1]))
-		var b := Vector2(float(segment.b[0]),float(segment.b[1]))
-		var r: Dictionary = data.roads[int(segment.road)]
-		if r.has("elevation") or bool(r.get("rail_hidden",false)):
-			continue
-		var distance_sq := Geometry2D.get_closest_point_to_segment(point,a,b).distance_squared_to(point)
-		var road_radius := float(r.width) * 0.5
-		if distance_sq <= road_radius * road_radius:
-			var contact:=road_contact(str(r.surface))
-			if contact.name=="ASPHALT":return contact
-			if distance_sq<nearest_loose:
-				nearest_loose=distance_sq
-				loose_contact=contact
-		# Urban sidewalks remain drivable, but are lower-priority than an
-		# overlapping full-grip road and must not mask widened lanes.
-		if r.kind in ["local", "arterial"] and not WalkwayDimensions.is_loose(r):
-			var walk_radius := road_radius + WalkwayDimensions.width_px(r) / PPM
-			if distance_sq <= walk_radius * walk_radius:
-				on_sidewalk = true
-	if not loose_contact.is_empty():return loose_contact
-	if on_sidewalk:
-		return {"name":"ASPHALT","grip":0.93}
+	# Road priority and exact capsule tests are unchanged. The fine index
+	# excludes only strips whose expanded AABB cannot touch this subcell.
+	var strip:=_ground_strip_contact(point,key)
+	if not strip.is_empty():return strip
 	# Source-order terrain contact is independent of rendering/chunk clipping.
 	# Road strips and paved parking retain priority over underlying terrain.
 	for i in _terrain_candidates(point):

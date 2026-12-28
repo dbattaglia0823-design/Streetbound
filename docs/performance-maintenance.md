@@ -1,5 +1,73 @@
 # Streetbound: performance and loading maintenance
 
+## Exact road contact and rain batching - 2026-12-28
+
+Keep all 120 Hz physics, road grip, traffic, visual quality and rain particle
+limits. Immutable road capsule endpoints, radii and conservative bounds are
+prepared once. A four-way subdivision of the existing coarse spatial index
+preserves original source-order candidates, exact geometry tests, elevation
+exclusions, asphalt priority, nearest loose material and sidewalk behavior.
+The 4096-cell FIFO evicts one old entry at a time, never clears the entire
+driving cache on a full-cache frame.
+
+Testing Map (owner's active local five-race publication), 26,065 sampled
+points at centerlines, edges, sidewalks and random world positions; three
+repeat queries on the same inputs. All three exact material/grip/road-flag
+hashes match the baseline. Before/after median total: 4206 ms -> 537 ms
+(7.8x faster), capsule visits 864,600 -> 205,382 (76.2% fewer). This is a
+contact-query microbenchmark, **not** a 7.8x FPS claim. The native streaming
+regression independently compares thousands of exact results to the original
+coarse-index implementation, checks fewer candidate visits and bounded memory.
+
+Rain retains the same world-space streak texture, opacity, dimensions,
+density, motion, mist, reflections and detailed splash arcs. Streak quads
+are submitted as one indexed textured batch; stable in-place compaction
+removes expired drops without repeated array shifts. An actual rendered rain
+frame was inspected. Optional detached scenery warming now defers a tile
+when an import is still decoding rather than waiting on it mid-frame.
+Required active-cell collision builds remain synchronous and authoritative.
+The existing title/archive worker also hashes each exact prepared gameplay
+derivative, handing back a session-local path, digest and file stamp.
+A changed stamp, path or expected hash falls back to the ordinary full
+checksum check. Original pixels and stale/corrupt fallbacks remain covered.
+On this map 94 artifacts were verified; the summed first warmup blob checks
+on the main thread were 54.7 ms without the proof vs 9.5 ms with it.
+The work is shifted earlier into the loading worker, not eliminated;
+its detached preparation took roughly 1.2 s in the measured run.
+
+Windows i9-14900KF / RTX 4080, Godot 4.6.3 Compatibility, real 1280x800
+display, same active publication, 120 Hz physics, identical quality,
+uncapped FPS, ambient traffic on. Two eight-second samples (first / repeat).
+Measured baseline and optimized ground-index/rain pass:
+
+| Workload | Average FPS before / after | p95 ms before / after | 1%-low FPS before / after |
+|---|---:|---:|---:|
+| Stationary, first | 516.4 / 519.3 | 2.44 / 2.39 | 243.1 / 247.9 |
+| Stationary, repeat | 512.9 / 522.6 | 2.50 / 2.37 | 321.6 / 322.8 |
+| Wet throttle, first | 247.9 / 265.8 | 5.12 / 4.77 | 62.5 / 83.8 |
+| Wet throttle, repeat | 254.1 / 265.1 | 5.07 / 4.87 | 116.0 / 121.3 |
+
+The identical throttle route traveled ~143.69 m then reached a guardrail.
+It is not a full race, nor a guarantee of minimum FPS. First wet mean
+draw calls fell from 670 to 649; physics monitor median from 1.59 to
+1.30 ms. The final prepared-title path passed real display validation.
+Local native elevation, streaming, mixed-surface AI, race integration,
+rain FX and prepared-image integrity suites passed.
+
+Dense Crown Harbor real display at 1440x900, 14-15 ambient cars and three
+eight-second native route samples. After the road/rain changes, compare
+the additional render-only static scenery subdivision: contiguous batches
+of eight preserve original prop draw order/Z/detail and give Godot smaller
+automatic canvas culling bounds. Editor and map mirrors stay unchanged.
+A four-prop grouping did not improve the downtown tail further, so eight
+was chosen. Matched downtown averaged 145.3 -> 151.4 FPS, p95 10.03 ->
+9.28 ms, mean draw calls 1971 -> 1841. Harbor 389.5 -> 390.1 FPS and worst
+road-segment area 212.1 -> 214.8 FPS. All three drove 73-75 m with no failed
+chunks, bounded resident/active rings, unchanged active map. Downtown still
+has occasional long frames (1% low about 38 FPS); do not claim stutter-free
+or locked 144 FPS. Low-end hardware and live multiplayer remain unmeasured.
+
+
 This project uses Godot 4.4.1 and 4.6.3 in CI. Performance work must
 preserve driving physics (120 Hz), predictable map streaming, accurate
 vehicle assets, and deterministic navigation.

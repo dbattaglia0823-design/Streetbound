@@ -25,6 +25,16 @@ func _initialize()->void:
 	check("source identity stored as content hash",Art.prepared_source_identity(source)==row.source_identity and str(row.source_identity).length()==64)
 	var detached:=Art.prepared_world_identities({"props":[{"asset_path":key},{"asset_path":key},{"asset_path":"Vehicles/../outside.png"}]})
 	check("data-only title worker deduplicates and validates selected map assets",detached.size()==1 and detached.get(source,{}).get("identity")==row.source_identity)
+	var proof:Dictionary=detached[source].get("gameplay_blob",{})
+	check("detached worker verifies exact gameplay artifact",Art._prepared_blob_current(proof,artifact,row.sha256))
+	check("different expected checksum invalidates worker artifact proof",not Art._prepared_blob_current(proof,artifact,"0".repeat(64)))
+	var changed_proof:=proof.duplicate(true);changed_proof.stamp=[0,0]
+	check("changed artifact metadata invalidates worker proof",not Art._prepared_blob_current(changed_proof,artifact,row.sha256))
+	# Consume a real detached-worker proof before exercising the existing
+	# corruption and exact-pixel fallback checks below.
+	Art._verified_sources[source]=detached[source]
+	Art._resolved.clear()
+	check("worker proof uses verified exact artifact",Art.prepared_path(key,source)==artifact)
 	var mock_memo:Dictionary=detached[source].duplicate(true)
 	mock_memo.stamps[source]=[0,0]
 	check("changed file metadata invalidates detached worker result",not Art._source_memo_current(mock_memo))

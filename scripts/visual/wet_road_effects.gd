@@ -199,16 +199,17 @@ func _process(delta: float) -> void:
 		drops.clear()
 		_budget=0.0
 	else:
-		for i in range(drops.size()-1,-1,-1):
+		var keep:=0
+		for i in drops.size():
 			var drop: Dictionary=drops[i]
 			drop.age=float(drop.age)+dt
-			if float(drop.age)>=float(drop.life):
-				drops.remove_at(i)
-				continue
+			if float(drop.age)>=float(drop.life):continue
 			var flight:=float(drop.life)*.76 if bool(drop.impact) else float(drop.life)
 			var flight_dt:=clampf(flight-(float(drop.age)-dt),0.0,dt)
 			drop.point=Vector2(drop.point)+Vector2(drop.velocity)*flight_dt
-			drops[i]=drop
+			drops[keep]=drop
+			keep+=1
+		if keep<drops.size():drops.resize(keep)
 		var limit:=drop_limit(_rain,effects_scale)
 		var view:=get_viewport().get_visible_rect()
 		var inverse:=get_viewport().get_canvas_transform().affine_inverse()
@@ -273,7 +274,14 @@ func _draw() -> void:
 			var p:=anchor.to_global(local)-forward*16.0
 			var tint:=Color(.90,.94,1.0,opacity) if reversing else Color(1.0,.12,.18,opacity*(1.0 if brake_on else .48))
 			_glint(p,angle,15.0,44.0,tint)
-	var detailed:=0
+	# Streaks share one texture, material and canvas layer. Submit their
+	# exact previous transformed quads as one indexed draw, not hundreds of
+	# transform/draw/reset commands. Splash arcs retain their full detail.
+	var vertices:=PackedVector2Array()
+	var colors:=PackedColorArray()
+	var uvs:=PackedVector2Array()
+	var indices:=PackedInt32Array()
+	var splashes:Array[Dictionary]=[]
 	for drop in drops:
 		var life:=float(drop.age)/float(drop.life)
 		var p: Vector2=drop.point
@@ -283,8 +291,23 @@ func _draw() -> void:
 		if life<flight:
 			var at:=life/flight
 			tint.a=sin(at*PI)*lerpf(.14,.52,depth)*lerpf(.55,1.0,_rain)
-			RainArt.streak(self,p,drop.velocity,float(drop.length),float(drop.width),tint)
+			var velocity:Vector2=drop.velocity
+			if tint.a<=.005 or velocity.length_squared()<.001:continue
+			var angle:=velocity.angle()-PI*.5
+			var across:=Vector2.RIGHT.rotated(angle)*float(drop.width)*.5
+			var along:=Vector2.DOWN.rotated(angle)*float(drop.length)
+			var base:=vertices.size()
+			vertices.append(p-across-along);vertices.append(p+across-along)
+			vertices.append(p+across);vertices.append(p-across)
+			uvs.append(Vector2.ZERO);uvs.append(Vector2.RIGHT);uvs.append(Vector2.ONE);uvs.append(Vector2.DOWN)
+			for corner in 4:colors.append(tint)
+			indices.append(base);indices.append(base+1);indices.append(base+2)
+			indices.append(base);indices.append(base+2);indices.append(base+3)
 		else:
 			tint.a=.32*_rain
-			RainArt.splash(self,p,(life-flight)/(1.0-flight),float(drop.radius),tint,detailed<MAX_DETAILED_SPLASHES and effects_scale>=.75)
-			detailed+=1
+			splashes.append({"point":p,"progress":(life-flight)/(1.0-flight),"radius":float(drop.radius),"tint":tint})
+	if not indices.is_empty():
+		RenderingServer.canvas_item_add_triangle_array(get_canvas_item(),indices,vertices,colors,uvs,PackedInt32Array(),PackedFloat32Array(),RainArt.streak_texture().get_rid())
+	for i in splashes.size():
+		var splash:Dictionary=splashes[i]
+		RainArt.splash(self,splash.point,float(splash.progress),float(splash.radius),splash.tint,i<MAX_DETAILED_SPLASHES and effects_scale>=.75)
