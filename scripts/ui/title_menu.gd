@@ -64,6 +64,7 @@ var featured: TextureRect
 var weather_art: Control
 var launch_fade: ColorRect
 var starter_screen: Control
+var starter_content: Control
 var starter_buttons: Dictionary={}
 var starter_message: Label
 var _starter_continue: Callable
@@ -464,6 +465,9 @@ func _resize_layout() -> void:
 		viewport_size.y / DESIGN_SIZE.y))
 	shell.scale = Vector2.ONE * factor
 	shell.position = (viewport_size - DESIGN_SIZE * factor) * 0.5
+	if is_instance_valid(starter_content):
+		starter_content.scale=Vector2.ONE*factor
+		starter_content.position=shell.position+Vector2(70,35)*factor
 
 func _refresh_buttons() -> void:
 	var editor_mode := OS.has_feature("debug") or OS.has_feature("editor")
@@ -594,70 +598,99 @@ func _ensure_starter(continuation:Callable) -> bool:
 	if is_instance_valid(starter_screen):return false
 	_starter_continue=continuation
 	_starter_focus=get_viewport().gui_get_focus_owner()
+	# Keep the showroom background full-bleed at any aspect ratio. Scale
+	# only the content on the same design grid as the main menu.
 	starter_screen=ColorRect.new()
 	starter_screen.name="StarterCarSelection"
-	(starter_screen as ColorRect).color=Color("#101318")
-	starter_screen.position=Vector2(48,48)
-	starter_screen.size=Vector2(1504,804)
-	shell.add_child(starter_screen)
+	(starter_screen as ColorRect).color=Color("#303133")
+	add_child(starter_screen)
+	starter_screen.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	shell.hide()
 	card.hide()
 	var body:=VBoxContainer.new()
-	body.position=Vector2(32,24)
-	body.size=Vector2(1440,756)
-	body.add_theme_constant_override("separation",14)
+	body.name="StarterShowroom"
+	body.size=Vector2(1460,830)
+	body.add_theme_constant_override("separation",12)
 	starter_screen.add_child(body)
-	body.add_child(_label("CHOOSE YOUR FIRST CAR",38,WHITE))
-	body.add_child(_label("Three E-class starters. Pick one free car to begin your career.",20,MUTED))
+	starter_content=body
+	_resize_layout()
+	var heading:=_label("Select Your Car",48,Color.WHITE,HORIZONTAL_ALIGNMENT_CENTER)
+	heading.name="StarterHeading"
+	body.add_child(heading)
+	body.add_child(_label("Choose one free E-class starter to begin your career.",21,Color("#d2d4d6"),HORIZONTAL_ALIGNMENT_CENTER))
 	var row:=HBoxContainer.new()
-	row.add_theme_constant_override("separation",18)
+	row.name="StarterCars"
+	row.add_theme_constant_override("separation",24)
 	row.size_flags_vertical=Control.SIZE_EXPAND_FILL
 	body.add_child(row)
 	var choices:=Ownership.starter_choices()
-	var types:Dictionary={"compact":"COMPACT / CITY","sport":"SPORTS CAR / DRIFT","suv":"SUV / OFF-ROAD"}
+	var types:Dictionary={"compact":"COMPACT","sport":"SPORTS CAR","suv":"SUV"}
 	for entry in choices:
 		var id:=str(entry.id)
 		var panel:=PanelContainer.new()
+		panel.name="Starter_"+id
 		panel.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 		panel.custom_minimum_size=Vector2(450,0)
-		var skin:=RacingStyle.surface(RacingStyle.PANEL,RacingStyle.EDGE,8)
-		skin.set_content_margin_all(20)
+		var skin:=RacingStyle.surface(Color("#3b3d40"),Color("#595b5f"),12)
+		skin.set_content_margin_all(18)
 		panel.add_theme_stylebox_override("panel",skin)
 		row.add_child(panel)
 		var column:=VBoxContainer.new()
-		column.add_theme_constant_override("separation",10)
+		column.add_theme_constant_override("separation",7)
 		panel.add_child(column)
-		column.add_child(_label("E CLASS  /  "+str(types.get(entry.kind,str(entry.kind).to_upper())),17,ACCENT))
-		column.add_child(_label(str(entry.display_name),31,WHITE))
+		# Use the actual roster sprite rather than a generic illustration.
+		# The large neutral stage leaves the model unobstructed.
+		var stage:=PanelContainer.new()
+		stage.name="ModelStage"
+		stage.custom_minimum_size.y=240
+		stage.size_flags_vertical=Control.SIZE_EXPAND_FILL
+		var stage_skin:=RacingStyle.surface(Color("#2a2b2d"),Color("#424447"),8)
+		stage_skin.set_content_margin_all(9)
+		stage.add_theme_stylebox_override("panel",stage_skin)
+		column.add_child(stage)
 		var art:=TextureRect.new()
-		art.custom_minimum_size=Vector2(0,190)
-		art.size_flags_vertical=Control.SIZE_EXPAND_FILL
+		art.name="CarModel"
 		art.expand_mode=TextureRect.EXPAND_IGNORE_SIZE
 		art.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-		art.texture=StarterThumb.texture(str(entry.texture),Vector2(380,230))
-		column.add_child(art)
-		column.add_child(_label(str(entry.drivetrain)+"  /  "+StarterCatalog.capacity_label(entry),16,MUTED))
+		art.texture=StarterThumb.texture(str(entry.texture),Vector2(420,285))
+		art.mouse_filter=Control.MOUSE_FILTER_IGNORE
+		stage.add_child(art)
+		var model_name:=_label(str(entry.display_name),31,Color.WHITE,HORIZONTAL_ALIGNMENT_CENTER)
+		model_name.name="CarName"
+		column.add_child(model_name)
+		var class_line:="E CLASS  /  "+str(types.get(entry.kind,str(entry.kind).to_upper()))+"  /  "+str(entry.drivetrain)
+		column.add_child(_label(class_line,18,Color("#dbdde0"),HORIZONTAL_ALIGNMENT_CENTER))
 		var stats:=StarterStatPanel.new()
 		stats.configure(true,true)
+		stats.set_readable_scale(1.2)
 		column.add_child(stats)
 		stats.show_stats(StarterStats.stock(entry),"STOCK",true)
+		column.add_child(_label(StarterCatalog.capacity_label(entry),16,Color("#c9cccf"),HORIZONTAL_ALIGNMENT_CENTER))
 		var pick:=Button.new()
 		pick.name="Choose_"+id
-		pick.text="CHOOSE  /  FREE"
-		pick.custom_minimum_size.y=56
-		RacingStyle.button(pick,true,20)
+		pick.text="SELECT   /   FREE"
+		pick.custom_minimum_size.y=50
+		RacingStyle.button(pick,false,20)
 		pick.pressed.connect(_choose_starter.bind(id))
 		pick.disabled=choices.size()!=3
 		column.add_child(pick)
 		starter_buttons[id]=pick
-	starter_message=_label("Your selection is permanent. Starting cash stays the same." if choices.size()==3 else "Starter cars are unavailable. Please return and try again.",18,MUTED)
-	body.add_child(starter_message)
+	var footer:=HBoxContainer.new()
+	footer.name="StarterFooter"
+	footer.add_theme_constant_override("separation",20)
+	body.add_child(footer)
 	var back:=Button.new()
 	back.text="BACK"
-	back.custom_minimum_size=Vector2(180,50)
-	back.size_flags_horizontal=Control.SIZE_SHRINK_BEGIN
+	back.custom_minimum_size=Vector2(160,44)
 	RacingStyle.button(back,false,18)
 	back.pressed.connect(_close_starter)
-	body.add_child(back)
+	footer.add_child(back)
+	starter_message=_label("One-time free selection  •  Keep your $32,000 starting cash." if choices.size()==3 else "Starter cars are unavailable. Please return and try again.",18,Color("#d2d4d6"),HORIZONTAL_ALIGNMENT_CENTER)
+	starter_message.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+	footer.add_child(starter_message)
+	var footer_balance:=_label("STARTER PRICE: $0",17,Color("#d2d4d6"),HORIZONTAL_ALIGNMENT_RIGHT)
+	footer_balance.custom_minimum_size.x=160
+	footer.add_child(footer_balance)
 	get_node("/root/MenuNavigation").register_scope(starter_screen,10,_close_starter)
 	if choices.size()==3:starter_buttons[str(choices[0].id)].grab_focus()
 	else:back.grab_focus()
@@ -668,8 +701,10 @@ func _close_starter() -> void:
 	starter_screen.hide()
 	starter_screen.queue_free()
 	starter_screen=null
+	starter_content=null
 	starter_buttons.clear()
 	_starter_continue=Callable()
+	shell.show()
 	card.show()
 	if is_instance_valid(_starter_focus):_starter_focus.grab_focus()
 

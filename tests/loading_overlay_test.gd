@@ -70,6 +70,15 @@ func run()->void:
 	check("starter_choices_distinct_types",kinds.size()==3)
 	await process_frame
 	var scope:Rect2=title.starter_screen.get_global_rect()
+	check("starter_title_white_and_centered",title.starter_content.get_node("StarterHeading").text=="Select Your Car" and title.starter_content.get_node("StarterHeading").get_theme_color("font_color")==Color.WHITE)
+	check("starter_full_screen_dark_gray",scope.size.is_equal_approx(root.get_visible_rect().size) and title.starter_screen.color==Color("#303133"))
+	check("starter_footer_fits_viewport",scope.encloses(title.starter_content.get_node("StarterFooter").get_global_rect()))
+	for entry in Wallet.starter_choices():
+		var card:Control=title.starter_content.get_node("StarterCars/Starter_"+str(entry.id))
+		var art:TextureRect=card.find_child("CarModel",true,false)
+		var car_name:Label=card.find_child("CarName",true,false)
+		var stats:Control=card.find_child("VehiclePerformanceStats",true,false)
+		check("model_name_stats_order_"+str(entry.id),art.texture!=null and art.get_global_rect().end.y<=car_name.get_global_rect().position.y and car_name.get_global_rect().end.y<=stats.get_global_rect().position.y and scope.encloses(stats.get_global_rect()))
 	for button:Button in title.starter_buttons.values():
 		check("starter_button_fits_panel_"+str(button.name),scope.encloses(button.get_global_rect()))
 	await capture("starter_choice")
