@@ -22,11 +22,14 @@ var pace:=1.0
 var anticipation:=.35
 var steering_gain:=2.8
 var use_race_nitrous:=false
+var pedal_response_mps:=4.0
+var brake_response_mps:=7.0
+var turn_preview_scale:=1.0
 
 # Start reaction, pedal budget, pace below safe speed, preview seconds.
 const SKILL:={
-	"rookie":[.95,.78,.88,.56], "amateur":[.55,.87,.94,.46],
-	"pro":[.35,.94,.98,.39], "elite":[.20,1.0,1.0,.32]}
+	"rookie":[.95,.78,.88,.56], "amateur":[.40,.95,.97,.40],
+	"pro":[.35,.94,.98,.39], "elite":[.12,1.0,1.0,.25]}
 func configure_driver(difficulty:String,slot:int)->void:
 	var skill:Array=SKILL.get(difficulty,SKILL.amateur)
 	reaction_seconds=float(skill[0])+.10*slot
@@ -34,6 +37,11 @@ func configure_driver(difficulty:String,slot:int)->void:
 	pace=float(skill[2])
 	anticipation=float(skill[3])
 	steering_gain=2.8
+	# Skilled rivals modulate pedals more decisively and track the intended
+	# curve rather than cutting the long chord through a sharp junction.
+	pedal_response_mps=3.2 if difficulty=="amateur" else 1.5 if difficulty=="elite" else 4.0
+	brake_response_mps=5.5 if difficulty=="amateur" else 3.5 if difficulty=="elite" else 7.0
+	turn_preview_scale=.90 if difficulty=="amateur" else .86 if difficulty=="elite" else 1.0
 	# Stable grid personalities: neutral, patient on entry, late turn-in.
 	match slot%3:
 		1:
@@ -381,7 +389,8 @@ func _physics_process(dt: float) -> void:
 	if pursuit_mode and not is_instance_valid(pit_target):
 		_drive_pursuit(dt,station_px,speed)
 		return
-	var lookahead_m := clampf(12.0 + speed * 0.65, 12.0, 45.0 if flexible_racing else 65.0)
+	var preview_scale:=lerpf(turn_preview_scale,1.0,clampf((1.0-car.surface_grip)*.7,0.0,.65))
+	var lookahead_m := clampf((12.0 + speed * 0.65)*preview_scale, 12.0*preview_scale, (45.0 if flexible_racing else 65.0)*preview_scale)
 	var target_station := station_px + lookahead_m * PPM
 	var target := _point_at(target_station)
 	var traffic_speed_cap := INF
@@ -456,8 +465,8 @@ func _physics_process(dt: float) -> void:
 	# traffic ceiling always wins, even for the latest braking profile.
 	var recovery:=smoothstep(.13,.45,absf(car.slip_angle))
 	desired_speed = minf(desired_speed*pace*(1.0-.16*recovery), minf(traffic_speed_cap,checkpoint_speed_cap))
-	var throttle_request := (minf(1.0,throttle_limit+.06) if cut_pressure else throttle_limit) * clampf((desired_speed - speed) / 4.0, 0.0, 1.0)
-	var brake_request := clampf((speed - desired_speed) / 7.0, 0.0, 1.0)
+	var throttle_request := (minf(1.0,throttle_limit+.06) if cut_pressure else throttle_limit) * clampf((desired_speed - speed) / pedal_response_mps, 0.0, 1.0)
+	var brake_request := clampf((speed - desired_speed) / brake_response_mps, 0.0, 1.0)
 	# Prevent a queued racer from triggering the player's intentional
 	# brake-to-reverse latch. Do not reverse to find a gap in live traffic.
 	if traffic_speed_cap<.35 and speed<1.0:

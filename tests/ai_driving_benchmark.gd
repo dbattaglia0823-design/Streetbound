@@ -64,6 +64,15 @@ func _run() -> void:
 	if not _failures.is_empty():
 		quit(1)
 		return
+	if "--difficulty-probe" in args:
+		# Compare drivers on identical stock vehicles, starting positions and
+		# live authored routes; no part rolls, no changes to standard reports.
+		for layout in [LAYOUTS[1],LAYOUTS[2]]:
+			for skill in ["rookie","amateur","elite"]:
+				var sample:Dictionary=await _run_case(main,world,layout,"acura-integra",false,skill)
+				print("DIFFICULTY AUTHORED CASE ",skill," ",str(layout.id)," ",JSON.stringify(sample))
+		quit(0 if _failures.is_empty() else 1)
+		return
 	var rows: Array[Dictionary] = []
 	# The smoke matrix remains representative of three different real cars
 	# and all three actual layouts; the full matrix covers every pairing.
@@ -119,7 +128,7 @@ func _authored_race(main: Node,id: String) -> Node:
 
 
 func _run_case(main: Node, world: Node, layout: Dictionary,
-		vehicle_id: String, obstructed: bool) -> Dictionary:
+		vehicle_id: String, obstructed: bool, skill: String="") -> Dictionary:
 	var race: Node = _authored_race(main,str(layout.race_id))
 	var navigation: RefCounted = race.get("navigation") as RefCounted
 	var entry: Dictionary = Catalog.find_by_id(vehicle_id)
@@ -156,6 +165,9 @@ func _run_case(main: Node, world: Node, layout: Dictionary,
 	driver.set("throttle_limit", 0.90)
 	main.add_child(driver)
 	driver.call("setup_navigation", car, navigation)
+	if not skill.is_empty():
+		driver.call("configure_driver",skill,0)
+		driver.call("enable_race_traffic", world, world.get_node_or_null("AmbientTraffic"),true)
 	driver.call("launch")
 	var obstacle: StaticBody2D
 	if obstructed:

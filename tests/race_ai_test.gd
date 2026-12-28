@@ -19,6 +19,12 @@ func check(label: String, value: bool) -> void:
 
 
 func _run() -> void:
+	var grade_roads:Array=[{"surface":"GRAVEL"},{"surface":"ASPHALT"}]
+	var grade_edges:Array=[{"road":0},{"road":1}]
+	var grade_plans:Array=[{"spans":[{"edge":0,"begin":100.0,"end":2100.0},{"edge":1,"begin":0.0,"end":500.0}]}]
+	check("mixed_grade_actual_road_distance_selects_gravel",Difficulty.surface_profile_from_plans(grade_roads,grade_edges,grade_plans)=="Gravel")
+	var paved_plans:Array=[{"spans":[{"edge":1,"begin":30.0,"end":2030.0}]}]
+	check("raised_paved_path_retains_paved_parts",Difficulty.surface_profile_from_plans(grade_roads,grade_edges,paved_plans)=="Paved")
 	var scene := load("res://scenes/main.tscn") as PackedScene
 	check("main_scene_exists", scene != null)
 	if scene == null:

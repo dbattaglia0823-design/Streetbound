@@ -40,3 +40,26 @@ No synthetic speed/traction multipliers, target teleporting or side effects that
 ### Ambient dead-end turnarounds
 
 The ambient graph now generates a low-speed (up to 7.2 km/h) continuous U-turn at genuine two-way flat road ends, including new Map Builder roads using the same native traffic preview. A unique endpoint, sufficient straight terminal length and pavement clearance for a nominal 5.4 m by 2.1 m car are required. The incoming and opposing outgoing lanes end/start before the road cap, leaving room for the tangent-matched cubic connector. The terminal graph remains routable rather than being pruned. Ordinary junction rules, closed loops, one-way ramps, graded roads, GPS and police graph construction remain unchanged. Traffic waits for the shared turnaround area and receiving lane to clear, then uses the normal collision-aware body movement and yaw controller. Narrow or curved ends that fail the footprint check retain terminal behavior; no three-point reverse maneuver or automatic pavement enlargement is introduced. Regression coverage checks route connectivity, pavement clearance, normal lane alignment and occupied turns. CI and in-game verification pending.
+
+### Selected race difficulty: driver controls
+
+Medium (amateur) and Hard (elite) now use quicker legal throttle/brake response,
+shorter launch reactions, and a more precise turn preview (tempered on loose
+surfaces). Easy and the default driver remain unchanged. The familiar speed
+envelope, slip recovery, checkpoint correction and obstacle speed caps stay
+in charge. Vehicle upgrades, stats and nitrous availability remain native.
+
+Godot 4.6.3, 120 Hz, same stock RS3 and same grid slot, controlled 64-checkpoint
+physical ellipse. Run redline_drive.gd with -- --difficulty-probe for a bounded
+regression: every gate must be reached; times must improve from Easy to Medium
+to Hard on both surfaces, with Medium and Hard cross-track error < 3m.
+
+| Surface | Easy (unchanged) | Medium before / after | Hard before / after |
+|---|---:|---:|---:|
+| Asphalt | 28.41 s | 26.35 / 25.56 s | 24.56 / 24.48 s |
+| Gravel | 32.54 s | 30.16 / 29.05 s | 28.16 / 27.85 s |
+
+All six runs completed; Hard gravel error rose from 2.05m to 2.48m. The fixture
+does not establish competitive lap times for every authored map or traffic
+scenario. The authored-world benchmark supports an additional
+-- --difficulty-probe comparison without changing the standard report.

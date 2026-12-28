@@ -94,6 +94,24 @@ func measure()->Dictionary:
 	for ground in ["ASPHALT","DIRT","GRAVEL"]:r[ground]=lap(ground)
 	return r
 
+
+# Identical stock car/route and initial state: changing difficulty must
+# improve actual completed lap time, not just a configuration number.
+func difficulty_probe()->bool:
+	var report_by_skill:Dictionary={}
+	var skill_ok:=true
+	for ground in ["ASPHALT","GRAVEL"]:
+		var times:Dictionary={}
+		for skill in ["rookie","amateur","elite"]:
+			times[skill]=lap(ground,skill)
+		report_by_skill[ground]=times
+		skill_ok=skill_ok and times.rookie.gates==64 and times.amateur.gates==64 and times.elite.gates==64
+		skill_ok=skill_ok and times.rookie.s>times.amateur.s and times.amateur.s>times.elite.s
+		skill_ok=skill_ok and times.amateur.error_m<3.0 and times.elite.error_m<3.0
+	print("DIFFICULTY DRIVE ",JSON.stringify(report_by_skill))
+	if not skill_ok:push_error("Difficulty driver failed physical lap/cross-track regression")
+	return skill_ok
+
 func run()->void:
 	root.add_child(track)
 	car.config=Catalog.make_configuration(Catalog.find_by_id("audi-rs3"))
@@ -101,6 +119,12 @@ func run()->void:
 	car.surface_provider=track
 	root.add_child(car)
 	car.set_physics_process(false)
+	var skill_ok:=difficulty_probe()
+	if "--difficulty-probe" in OS.get_cmdline_user_args() or not skill_ok:
+		car.free()
+		track.free()
+		quit(0 if skill_ok else 1)
+		return
 	var report:Dictionary={}
 	for name in ["Stock","acura-integra","mclaren-570s","cadillac-escalade"]+Profiles.keys():
 		var id:=str(name) if str(name).contains("-") else "audi-rs3"

@@ -1,5 +1,25 @@
 # Streetbound — current development handoff
 
+## Gravel Sprint tunnel and opponent difficulty - 2026-12-28
+
+Fixed checkpoint 8 in the owner's current local Testing Map from default
+ground level to the actual -1 tunnel deck. Recompiled and published locally;
+five races and fourteen markers preserved, prior active selection and
+editable draft backed up. Godot native PLAY and editor loaders passed, all
+ten directed legs resolved, and a real vehicle passed the tunnel and exit
+checkpoints. The owner-specific map package remains local. Mixed-elevation
+rival builds now weight actual planned road materials, selecting gravel
+equipment for this course. Medium and Hard use faster legal driver response
+without rubber-banding; Easy and randomized native rarity tiers unchanged.
+The same-car 64-gate asphalt/gravel comparisons completed in difficulty
+order; race AI integration and online race-rule tests passed. Native route
+benchmark on the actual paved Circuit: Easy 75.71s, Medium 69.91s, Hard
+69.81s, no collisions/offroad/stuck in any run. Dirt Circuit did not
+complete within 165s for any difficulty; medium and hard covered more
+distance with less tracking error. This route-following benchmark does not
+prove authored checkpoint completion or live multiplayer. See
+[Races](RACES_AND_WAYPOINTS.md) and [Racing AI](systems/RACING_AI.md).
+
 ## First-career starter car choice - 2026-12-27
 
 A first real career launch presents three free stock E-class cars (Ford Fiesta compact, Mazda RX-8 sports car, GMC Jimmy SUV), with actual catalog art and performance/capacity ratings. Saves only the selected vehicle and starts a new career with $0 cash; legacy and existing wallets stay untouched. The selection is committed before solo or multiplayer entry; cancel creates no career. Existing and legacy profiles are never replaced. Map Builder/Test Drive and offline developer mode remain sandboxed. The full-screen dark charcoal showroom with a stronger blue perimeter-to-gray center lighting fade places large native car sprites above centered white names and directly comparable ratings; actual 1600x900 NVIDIA render inspected, with all buttons and footer visible. See [Workshop](WORKSHOP.md) for verification.

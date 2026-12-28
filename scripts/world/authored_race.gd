@@ -256,6 +256,7 @@ func _spawn_rivals() -> bool:
 	_rival_build_rng.randomize()
 	var same_layer:bool=definition.points.all(func(p:Dictionary)->bool:return ObjectiveLayer.point_layer(p)==_gate_layer(0))
 	rival_surface=Difficulty.surface_profile(world,navigation.points_m,same_layer and _gate_layer(0)==0,str(definition.get("competition","standard")),_gate_layer(0) if same_layer else 0)
+	if not same_layer and not _course_mixed_surface.is_empty():rival_surface=_course_mixed_surface
 	for i in definition.enemy_starts.size():
 		var enemy: VehicleController2D=VehicleScene.instantiate() as VehicleController2D
 		if enemy==null:
@@ -465,6 +466,7 @@ var _preview_route_resolved:=false
 # geometry, event gates, timing, reward or enrollment behavior is changed.
 var _course_is_ground_only:=false
 var _course_has_jump_bridge:=false
+var _course_mixed_surface: String=""
 var _verified_mixed_route:Dictionary={}
 var _mixed_checked:=false
 var _using_mixed_grade_route:=false
@@ -499,6 +501,7 @@ func _course_route(for_active_guidance:bool=false) -> PackedVector2Array:
 		_course_is_ground_only=false
 		_course_has_jump_bridge=false
 		_using_mixed_grade_route=false
+		_course_mixed_surface=""
 	if MixedRoute.is_mixed(definition) and network!=null:
 		if not _mixed_checked:
 			_verified_mixed_route=MixedRoute.build(definition,world,network)
@@ -546,7 +549,10 @@ func _course_route(for_active_guidance:bool=false) -> PackedVector2Array:
 		part=_gate_aim(part,a,b,definition.points[i].has("shape"),endpoint.has("shape"))
 		for p in part:
 			if route.is_empty() or route[-1].distance_to(p)>.1:route.append(p)
-	if for_active_guidance:_course_is_ground_only=verified_ground and route.size()>=2
+	if for_active_guidance:
+		_course_is_ground_only=verified_ground and route.size()>=2
+		if not ground_course and MixedRoute.is_mixed(definition):
+			_course_mixed_surface=Difficulty.surface_profile_from_plans(world.data.roads,network.edges,plans,str(definition.get("competition","standard")))
 	return route
 
 func preview_course() -> PackedVector2Array:

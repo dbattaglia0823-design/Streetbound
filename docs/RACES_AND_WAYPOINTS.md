@@ -37,3 +37,23 @@ The mini map is now a 244px map inside a 4px border (252px overall); circular an
 ### Searchable career atlas
 
 The full atlas includes category, status and name filters, plus colored selectable pins for races, contact offers, garages, services, travel and places. Clicking a row or filtered pin uses the real road GPS with the authored road layer; unlocked and completed states derive from career rules, while online authored entries are navigation/local-career previews rather than host admission guarantees. Hover a row for authored rewards, difficulty, heat, price and requirements where applicable. Baked background POI graphics and minimap behavior remain unchanged. Multiple offers sharing one contact may overlap on the map; the individual list rows remain selectable. Added focused atlas filtering tests; CI and visual verification pending.
+
+
+## Gravel Sprint and mixed-grade builds
+
+The locally authored Testing Map's Gravel Sprint checkpoint 8 was centered on
+the flat tunnel but omitted its road layer. The corrected authored objective
+is -1 (six metres below ground); checkpoint 9 remains on ground. The local
+PLAY publication was rebuilt without changing any other source geometry or
+race/marker data. The five races and fourteen markers were retained, and the
+older editable map was backed up and synchronized to the corrected published
+source. This local authored map is not part of the code commit.
+
+Mixed-elevation loose-surface courses now choose opponent upgrades from the
+distance-weighted materials of their actual directed route spans. This avoids
+defaulting a largely gravel sprint to paved tires merely because a tunnel
+interrupts it. Corrected publication: all ten legal directed race legs,
+native editor source validation, ordinary PLAY scene loading and a physical
+vehicle traversing checkpoints 8 and 9 in order passed in Godot 4.6.3. The
+test isolated the tunnel section, not a full race. No rewards, upgrade rarity
+bands, or ground/elevation checkpoint checks were relaxed.

@@ -42,6 +42,30 @@ static func surface_profile(world: Node, route: PackedVector2Array, ground: bool
 				weights[key]+=1.0
 				carry+=interval
 			carry-=span
+	return _classify_surface(weights,competition)
+
+## Mixed-elevation routes must use the actual directed lane spans, never
+## the XY surface above a tunnel. Span begin/end are in world pixels;
+## their common unit cancels in the distance-weighted classification.
+static func surface_profile_from_plans(roads:Array, edges:Array, plans:Array, competition:String="standard") -> String:
+	var weights:={"Dirt":0.0,"Gravel":0.0,"Sand":0.0,"Paved":0.0}
+	if plans.is_empty():return _classify_surface(weights,competition)
+	for plan in plans:
+		var spans:Array=plan.get("spans",[])
+		if spans.is_empty():return _classify_surface({"Dirt":0.0,"Gravel":0.0,"Sand":0.0,"Paved":0.0},competition)
+		for span in spans:
+			var edge_id:=int(span.get("edge",-1))
+			if edge_id<0 or edge_id>=edges.size():continue
+			var road_id:=int(edges[edge_id].get("road",-1))
+			if road_id<0 or road_id>=roads.size():continue
+			var distance:=maxf(0.0,float(span.get("end",0.0))-float(span.get("begin",0.0)))
+			if not is_finite(distance):continue
+			var material:=str(roads[road_id].get("surface","ASPHALT")).to_upper()
+			var key:=str({"GRAVEL":"Gravel","DIRT":"Dirt","SAND":"Sand","GRASS":"Dirt","MUD":"Dirt","MUDDY":"Dirt"}.get(material,"Paved"))
+			weights[key]+=distance
+	return _classify_surface(weights,competition)
+
+static func _classify_surface(weights:Dictionary,competition:String)->String:
 	var loose:=float(weights.Dirt)+float(weights.Gravel)+float(weights.Sand)
 	var total:=loose+float(weights.Paved)
 	var loose_kind:="Dirt"
