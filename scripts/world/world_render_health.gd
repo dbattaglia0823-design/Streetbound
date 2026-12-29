@@ -62,7 +62,7 @@ static func audit(data: Dictionary) -> Dictionary:
 static func snapshot(world: Node2D) -> Dictionary:
 	var out := {"segments":0,"props":0,"batches":0,"road_nodes":0,"scenery_nodes":0,
 		"visible_batches":0,"visible_props":0,"render_failures":0,
-		"visible_road_nodes":0,"visible_scenery_nodes":0,"empty":0,"unexpected_empty":0,
+		"visible_road_nodes":0,"visible_scenery_nodes":0,"warming_road_nodes":0,"warming_scenery_nodes":0,"empty":0,"unexpected_empty":0,
 		"failed":world.failed_chunks.size(),"status":"READY"}
 	for chunk in world.chunks.values():
 		if not chunk.stream_active: continue
@@ -74,6 +74,11 @@ static func snapshot(world: Node2D) -> Dictionary:
 			out.unexpected_empty+=1
 		var rendered_batches: Array=[]
 		var rendered_props: Array=[]
+		var warming_batches: Array=[]
+		var warming_props: Array=[]
+		# Count deliberate offscreen staging separately; it is not a missing
+		# renderer or a hidden active road in the current camera's view.
+		var safe_warm:bool=chunk.has_pending_visual_warmup() and chunk.offscreen_visual_safe()
 		# Do not traverse private partition children: their parent owns the
 		# entire batch. The explicitly layered stage-4 roads own complete
 		# road rendering, while ordinary roads use stage 1 for pavement.
@@ -85,6 +90,7 @@ static func snapshot(world: Node2D) -> Dictionary:
 				for clipped in child.get_children():
 					if clipped.get_script()==preload("res://scripts/world/coast_scenery.gd"):canvases.append(clipped)
 		for child in canvases:
+			var staged:bool=safe_warm and child is CanvasItem and (chunk._visual_warm_pending.has(child) or (child.get_parent() is CanvasItem and chunk._visual_warm_pending.has(child.get_parent())))
 			if child.get_script()==preload("res://scripts/world/coast_roads.gd"):
 				out.road_nodes+=1
 				if child.is_visible_in_tree():
@@ -92,22 +98,28 @@ static func snapshot(world: Node2D) -> Dictionary:
 					if child.render_stage in [1,4]:
 						for batch in child.road_batches:
 							if not rendered_batches.has(batch):rendered_batches.append(batch)
+				elif staged:
+					out.warming_road_nodes+=1
+					if child.render_stage in [1,4]:warming_batches.append_array(child.road_batches)
 			elif child.get_script()==preload("res://scripts/world/coast_scenery.gd"):
 				out.scenery_nodes+=1
 				if child.is_visible_in_tree():
 					out.visible_scenery_nodes+=1
 					for prop in child.prop_list:
 						if not rendered_props.has(prop):rendered_props.append(prop)
+				elif staged:
+					out.warming_scenery_nodes+=1
+					warming_props.append_array(child.prop_list)
 		out.visible_batches+=rendered_batches.size()
 		out.visible_props+=rendered_props.size()
-		var missing_batch: bool=chunk.road_batches.any(func(batch):return not rendered_batches.has(batch))
-		var missing_prop: bool=chunk.prop_list.any(func(prop):return not rendered_props.has(prop))
+		var missing_batch: bool=chunk.road_batches.any(func(batch):return not rendered_batches.has(batch) and not warming_batches.has(batch))
+		var missing_prop: bool=chunk.prop_list.any(func(prop):return not rendered_props.has(prop) and not warming_props.has(prop))
 		if chunk.visible and (missing_batch or missing_prop):out.render_failures+=1
 	if not world.archive_audit.get("compatible",false): out.status=world.archive_audit.get("status","ARCHIVE DATA MISSING")
 	elif not world.initialization_complete: out.status="WORLD INITIALIZATION FAILED"
 	elif out.failed>0 or out.unexpected_empty>0: out.status="CHUNK CONSTRUCTION FAILED"
 	elif (out.segments>0 and out.road_nodes==0) or (out.props>0 and out.scenery_nodes==0): out.status="RENDER NODES MISSING"
-	elif out.road_nodes!=out.visible_road_nodes or out.scenery_nodes!=out.visible_scenery_nodes: out.status="RENDER LAYERS HIDDEN"
+	elif out.road_nodes!=out.visible_road_nodes+out.warming_road_nodes or out.scenery_nodes!=out.visible_scenery_nodes+out.warming_scenery_nodes: out.status="RENDER LAYERS HIDDEN"
 	elif out.render_failures>0: out.status="RENDER CONTENT MISSING"
 	elif out.segments==0 and out.props==0: out.status="TERRAIN-ONLY AREA"
 	return out

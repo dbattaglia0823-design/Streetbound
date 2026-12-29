@@ -74,7 +74,7 @@ func _run() -> void:
 	if world != null and not world.data.is_empty():
 		baked_assets = world.data.props.size()
 		for chunk in world.chunks.values():
-			if not chunk.visible:
+			if not chunk.stream_active or not chunk.visible or chunk.visibility_layer==0:
 				continue
 			for art in chunk.get_children():
 				if art.get_script() == load("res://scripts/world/coast_scenery.gd") and art.visible:

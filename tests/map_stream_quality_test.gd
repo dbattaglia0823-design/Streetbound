@@ -108,7 +108,7 @@ func run() -> void:
 	check("spawn_chunk_loaded",world.chunks.has(old_cell))
 	var old_chunk: Node = world.chunks[old_cell]
 	var old_body := _chunk_body(old_chunk)
-	check("player_chunk_active",old_chunk.visible and bool(old_chunk.stream_active))
+	check("player_chunk_active",old_chunk.visible and old_chunk.visibility_layer==1 and bool(old_chunk.stream_active))
 	check("active_collision_present",old_body != null and old_body.collision_layer == 1)
 	# Step two cells east: old chunk stays in the streaming hysteresis cache,
 	# but must stop drawing and stop intercepting physical queries.
@@ -116,11 +116,11 @@ func run() -> void:
 	var far_point := (Vector2(far_cell) + Vector2(.5,.5)) * world.chunk_m * 20.0
 	world.stream_at(far_point)
 	check("outer_ring_kept_for_reuse",world.chunks.has(old_cell))
-	check("dormant_chunk_not_drawn",not old_chunk.visible and not bool(old_chunk.stream_active))
+	check("dormant_chunk_not_drawn",old_chunk.visibility_layer==0 and not bool(old_chunk.stream_active))
 	check("dormant_collision_disabled",old_body == null or old_body.collision_layer == 0)
 	world._build_chunk(far_cell)
 	check("new_center_is_visible",world.chunks.has(far_cell) and
-		world.chunks[far_cell].visible)
+		world.chunks[far_cell].visible and world.chunks[far_cell].visibility_layer==1)
 	var next_chunk: Node = world.chunks[far_cell]
 	var next_body := _chunk_body(next_chunk)
 	check("new_center_collision_active",next_body == null or next_body.collision_layer == 1)
@@ -130,9 +130,27 @@ func run() -> void:
 	world.stream_at(start)
 	check("previous_player_chunk_reused",world.chunks[old_cell] == old_chunk and
 		world.chunk_build_count == builds_before,[world.chunk_build_count,builds_before])
-	check("previous_chunk_reactivated",old_chunk.visible and bool(old_chunk.stream_active))
+	check("previous_chunk_reactivated",old_chunk.visible and old_chunk.visibility_layer==1 and bool(old_chunk.stream_active))
 	check("previous_collision_reactivated",old_body == null or old_body.collision_layer == 1)
-	check("outer_ring_now_dormant",not next_chunk.visible and
+	# A previously active real chunk can be staged only while all of its
+	# static roads and clips are conservatively outside the camera. Force a
+	# camera jump back into the area and require restoration in the same tick.
+	var camera:Camera2D=root.get_camera_2d()
+	if is_instance_valid(camera):
+		var saved_camera:=camera.global_position
+		camera.global_position=old_chunk.global_position+Vector2(100000,100000)
+		camera.reset_physics_interpolation();camera.force_update_scroll()
+		old_chunk.prepare_active_offscreen_visuals()
+		var staged_nodes:Array=old_chunk._visual_warm_pending.duplicate()
+		check("active_offscreen_roads_can_warm_with_full_collision",not staged_nodes.is_empty() and old_chunk.offscreen_visual_safe() and old_chunk.stream_active and old_chunk.visibility_layer==1 and (old_body==null or old_body.collision_layer==1))
+		if not staged_nodes.is_empty():
+			if not world._visual_warm_cells.has(old_cell):world._visual_warm_cells.append(old_cell)
+			camera.global_position=old_chunk.global_position+Vector2.ONE*world.chunk_m*10.0
+			camera.reset_physics_interpolation();camera.force_update_scroll()
+			world._ensure_view_ready()
+			check("camera_jump_restores_all_pending_art_before_render",not old_chunk.offscreen_visual_safe() and not old_chunk.has_pending_visual_warmup() and staged_nodes.all(func(item):return item.visible) and (old_body==null or old_body.collision_layer==1))
+		camera.global_position=saved_camera;camera.reset_physics_interpolation();camera.force_update_scroll()
+	check("outer_ring_now_dormant",next_chunk.visibility_layer==0 and
 		(next_body == null or next_body.collision_layer == 0))
 	check("streaming_pool_bounded",world.chunks.size() <= 25,world.chunks.size())
 	# Explicitly exercise predictive selection with the actual archive, not
@@ -156,7 +174,18 @@ func run() -> void:
 		check("prediction_collision_is_detached",staged.setup_complete and not staged.is_inside_tree() and not world.chunks.has(predicted))
 		world._advance_staged_chunk()
 		check("prediction_attaches_only_after_complete",world.chunks.get(predicted)==staged and not is_instance_valid(world._staged_chunk))
-		check("prefetched_chunk_inactive",world.chunks.has(predicted) and not world.chunks[predicted].stream_active)
+		check("prefetched_chunk_inactive",world.chunks.has(predicted) and not world.chunks[predicted].stream_active and staged.visibility_layer==0)
+		var queued: int=staged._visual_warm_pending.size()
+		if queued>0:
+			var first:CanvasItem=staged._visual_warm_pending[0]
+			check("dormant_canvas_is_render_masked_while_preparing",staged.visible and not first.visible and staged.visibility_layer==0)
+			staged.warm_visual_slice()
+			check("one_dormant_canvas_warmed_without_enabling_render_or_collision",first.visible and staged._visual_warm_pending.size()==queued-1 and staged.visual_warm_steps==1 and staged.visibility_layer==0 and not staged.stream_active and (_chunk_body(staged)==null or _chunk_body(staged).collision_layer==0))
+			var remaining:Array=staged._visual_warm_pending.duplicate()
+			staged.set_stream_active(true)
+			check("urgent_activation_restores_all_pending_art_and_collision",staged.visibility_layer==1 and staged.visible and not staged.has_pending_visual_warmup() and staged.visual_urgent_steps==remaining.size() and remaining.all(func(node):return node.visible) and (_chunk_body(staged)==null or _chunk_body(staged).collision_layer==1))
+			staged.set_stream_active(false)
+			check("deactivation_retains_canvas_commands_while_masking_render",staged.visible and staged.visibility_layer==0 and not staged.has_pending_visual_warmup())
 		check("prefetch_preserves_cache_bound",world.chunks.size()<=25)
 	else:
 		check("no_prediction_when_target_already_cached_or_missing",true)

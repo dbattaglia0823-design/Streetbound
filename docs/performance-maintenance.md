@@ -254,3 +254,25 @@ Native RTX 4080, 1440x900 OpenGL compatibility, uncapped rendering, default ligh
 - Terrain: strict four-corner axis-aligned raster rectangles have the same byte distance field using the exact nearest outside edge and reusable rows. General/sub-texel/ambiguous cases retain the old chamfer transform. 202 parity cases, including 88 Crown polygons, matched; cold mask computation across the four sampled chunk transitions dropped from 49.84/74.37/102.33/113.10 ms to 1.08/2.10/3.56/3.80 ms in isolated measurements. No art resolution change.
 - Remaining: cold chunk transition frames still peaked near 204 ms versus 296 ms baseline, and downtown draw calls remain ~1,967 average; 144 Hz is not locked. First-draw texture/material/geometry upload and large static scenery canvas costs need per-draw attribution. Do not assume remaining spikes originate in the minimap. Normal career autosave and high-refresh ambient traffic interpolation require separate confirmation.
 - Actual Crown Map Builder pan: 684 pointer events over 14 s, 192 average FPS, p99 29.61 ms, 12 frames >=33.33 ms; 41 synchronized road/junction/alley rebuilds and zero baked tile builds. Next target is independent cached rendering passes, not reducing visible map detail.
+
+## Chunk transition visual preparation (2026-12-28 follow-up)
+
+Instrumented the same 30-second wet Crown Harbor drive at 1440x900. At the five worst cell changes, three previously constructed chunks simultaneously regenerated ordered road/junction, parking, scenery and shadow draw commands when `visible` became true. The ordered-junction passes alone took 17–38 ms **per chunk**. This was absent from detached geometry/collision timers. A separate ~91 ms police dispatch event was not a chunk transition.
+
+- Dormant live chunks now use the viewport's visibility layer mask (zero), not repeated Node2D hide/show. A native render probe confirmed layer zero produces no visible pixels but prepares draw commands once, layer one reveals them without `_draw` reentry, and hide/show invalidated them. Dormant colliders remain disabled and the 3x3/5x5 active/resident bounds do not change.
+- After detached geometry, collision and art preparation, warm one static canvas each eligible render frame. The OrderedJunction pass is split only into contiguous same-Z per-junction sections, preserving paint/kerb/furniture order and full detail. Camera/grade-dependent terrain, shadow, lighting and deck visibility stay under their original systems. Required art and collision are restored immediately if prediction is outrun.
+- For an unexpectedly required active outer cell, only road and clipped static art can warm gradually when the actual road/junction geometry and a generous world-space guard are entirely outside the camera (including zoom, screen center, rotation, offset and travel margin). Every active warming cell is checked before rendering, and camera teleport/zoom or split-screen forces the original synchronous visual path. Physics activation stays immediate. Diagnostics distinguish expected offscreen warming from missing render content.
+
+Matched 30-second display results (single run each, ~446 m, same seeded traffic/Acura, weather and physics; route had incidental contacts):
+
+| Metric | Instrumented baseline eb3fda05 | Staged canvas and guarded outer cells |
+| --- | ---: | ---: |
+| Worst chunk-transition frame | 204.61 ms | 35.98 ms |
+| Frames >100 ms (whole route) | 5 | 0 |
+| Frames >50 ms (whole route) | 6 | 1 (police dispatch) |
+| Average FPS | 126.09 | 126.40 |
+| 1% low FPS | 24.62 | 34.04 |
+| p99 frame time | 15.80 ms | 17.96 ms |
+
+Work is distributed rather than magically removed: more small warmup frames and similar average FPS, but repeatable multi-chunk freezes are gone from this scenario. Peak resident count remained bounded, no failed chunks, full graphics/120Hz physics; no guarantee of zero hitches for fast teleports or every map. Draw calls remain the next steady-state cost. The separately tested broader side-cell prefetch did not materially help and was not retained. No authored maps/career data changed. Resource UID for the prior terrain regression helper was generated using the native Godot ResourceUID API and validated.
+Local Godot 4.6.3: map-stream/visual-quality (including active-camera jump and collision), terrain detail/pixel parity, road-elevation drive, guardrail authoring, native alley draw-order, and resource-UID contract pass. The real framebuffer contract on the user's edited Testing Map produced the identical three legacy fixture failures on both the exact eb3fda05 baseline and this candidate (station count against an older archive, road 15 pavement sample, and empty stage-1 handoff). All six sampled districts reported render health READY in the candidate; five asphalt samples passed. No new failure observed in that comparison.

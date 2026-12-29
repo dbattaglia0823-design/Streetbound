@@ -152,6 +152,7 @@ var _warm_predicted_cell:=Vector2i(-999,-999)
 var _staged_cell:=Vector2i(-999,-999)
 var _staged_chunk: Node2D
 var _environment_updates: Array[Vector2i]=[]
+var _visual_warm_cells: Array[Vector2i]=[]
 var max_stream_slice_usec:=0
 
 func _ready() -> void:
@@ -683,6 +684,13 @@ func _attach_chunk(index: Vector2i,instance: Node2D,started: int,prior_usec: int
 	chunks[index] = instance
 	instance.set_environment_night(_environment_night,_environment_wetness)
 	instance.set_scenery_shadows(scenery_shadows or editor_render_only)
+	if not instance.stream_active:
+		instance.prepare_dormant_visuals()
+		if instance.has_pending_visual_warmup():_visual_warm_cells.append(index)
+	else:
+		# Collision is already active regardless of the artwork warmup.
+		instance.prepare_active_offscreen_visuals()
+		if instance.has_pending_visual_warmup():_visual_warm_cells.push_front(index)
 	chunk_build_count += 1
 	var attach_usec:=Time.get_ticks_usec()-started
 	max_stream_slice_usec=maxi(max_stream_slice_usec,attach_usec)
@@ -698,6 +706,27 @@ func _attach_chunk(index: Vector2i,instance: Node2D,started: int,prior_usec: int
 		var row:=_profile_cell(index)
 		row.build_usec=maxi(int(row.build_usec),instance.build_microseconds)
 		row.builds+=1
+
+func _advance_visual_warmup()->bool:
+	while not _visual_warm_cells.is_empty():
+		var index:Vector2i=_visual_warm_cells[0]
+		var chunk:Node2D=chunks.get(index)
+		if not is_instance_valid(chunk) or not chunk.has_pending_visual_warmup():
+			_visual_warm_cells.pop_front()
+			continue
+		chunk.warm_visual_slice()
+		if not chunk.has_pending_visual_warmup():_visual_warm_cells.pop_front()
+		return true
+	return false
+
+func _ensure_view_ready()->void:
+	# Independently verify every active warming cell, even when a required
+	# chunk build takes this frame. Camera zoom/teleport or another view must
+	# restore the original draw passes before any affected frame is rendered.
+	for index in _visual_warm_cells:
+		var chunk:Node2D=chunks.get(index)
+		if is_instance_valid(chunk) and chunk.stream_active and chunk.has_pending_visual_warmup() and not chunk.offscreen_visual_safe():
+			chunk._finish_visual_warmup()
 
 func set_secondary_stream_vehicle(target: VehicleController2D) -> void:
 	secondary_stream_vehicle = target
@@ -760,6 +789,7 @@ func stream_at(position_px: Vector2) -> void:
 		if cell_delta > 2:
 			chunks[index].set_stream_active(false)
 			chunks[index].queue_free()
+			_visual_warm_cells.erase(index)
 			chunks.erase(index)
 		else:
 			var was_active: bool=chunks[index].stream_active
@@ -1000,10 +1030,13 @@ func _process(dt: float) -> void:
 		var index: Vector2i=_environment_updates.pop_front()
 		if chunks.has(index) and chunks[index].stream_active:
 			chunks[index].set_environment_night(_environment_night,_environment_wetness)
+	_ensure_view_ready()
 	# At most one fresh chunk per render frame; the ring is ~200m ahead.
 	if not pending.is_empty():
 		_build_chunk(pending.pop_front())
 		if not pending.is_empty():_prefetch_art(pending[0])
+	elif (not adaptive_streaming or dt*1000.0<_prefetch_budget_ms) and _advance_visual_warmup():
+		pass # Reserve a frame for one retained canvas; active work wins.
 	elif is_instance_valid(_staged_chunk):
 		if not adaptive_streaming or dt*1000.0<_prefetch_budget_ms:_advance_staged_chunk()
 	else:

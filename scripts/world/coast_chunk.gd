@@ -214,6 +214,13 @@ var build_microseconds := 0
 ## Retained streaming cells keep prebuilt geometry but aren't submitted to
 ## the renderer or queried by physics until they enter the playable 3x3 ring.
 var stream_active := true
+# Gameplay-only dormant canvases remain in the tree at visibility layer 0:
+# Godot prepares draw commands while the viewport submits no dormant art.
+# Toggling Node2D.visible off/on instead invalidates every _draw at once.
+var _visual_warm_pending: Array[CanvasItem]=[]
+var visual_warm_steps:=0
+var visual_urgent_steps:=0
+var _offscreen_road_guard:=Rect2()
 ## True only for the read-only map's duplicate render chunks. Never allocate
 ## physics bodies in a map viewport: the real world already owns collisions.
 var map_render_only := false
@@ -420,6 +427,7 @@ func setup(owner_world: Node2D, index: Vector2i, data: Dictionary, geometry_only
 			join.world=world;join.origin_m=origin_m
 			join.junction_list.assign(raised_junctions[junction_z])
 			join.render_stage=6
+			join.partition_static=not map_render_only and not bool(world.editor_render_only) and render_extent_m==Vector2.ZERO
 			join.miniature_detail=miniature_detail
 			join.extent_px=(Vector2.ONE*world.chunk_m if render_extent_m==Vector2.ZERO else render_extent_m)*PPM
 			join.z_index=int(junction_z)
@@ -755,10 +763,91 @@ func set_scenery_shadows(enabled: bool) -> void:
 	for child in get_children():
 		if child.get_script()==preload("res://scripts/world/coast_shadows.gd"):child.visible=enabled
 
+func _uses_stream_canvas_mask()->bool:
+	return is_instance_valid(world) and not map_render_only and not bool(world.editor_render_only) and render_extent_m==Vector2.ZERO
+
+func prepare_dormant_visuals()->void:
+	if stream_active or not _uses_stream_canvas_mask() or not _visual_warm_pending.is_empty():return
+	_queue_static_visuals(false)
+
+func prepare_active_offscreen_visuals()->void:
+	if not stream_active or not _uses_stream_canvas_mask() or not _visual_warm_pending.is_empty():return
+	if not is_instance_valid(world) or world.secondary_current_cell.x!=-999 or is_instance_valid(world.secondary_stream_vehicle):return
+	# For an unexpectedly required outer cell, defer only static roads and
+	# clipped artwork known to be well outside the current camera. Include
+	# the actual extended segment and intersection vertices, not just the
+	# nominal 192m cell. Forty metres of margin covers shoulders/furniture.
+	var bounds:=Rect2(origin_m*PPM,Vector2.ONE*world.chunk_m*PPM)
+	var margin:=PPM*40.0
+	for batch in road_batches:
+		margin=maxf(margin,PPM*(float(batch.road.width)+40.0))
+		for p in batch.path:bounds=bounds.expand(origin_m*PPM+Vector2(p))
+	for junction in junction_list:
+		for p in junction.get("polygon",[]):bounds=bounds.expand(Vector2(float(p[0]),float(p[1]))*PPM)
+		for arm in junction.get("approaches",[]):
+			var p: Array=arm.get("p",[])
+			if p.size()>=2:bounds=bounds.expand(Vector2(float(p[0]),float(p[1]))*PPM)
+	_offscreen_road_guard=bounds.grow(margin)
+	if not offscreen_visual_safe():return
+	_queue_static_visuals(true)
+
+func offscreen_visual_safe()->bool:
+	if not _offscreen_road_guard.has_area() or not is_inside_tree():return false
+	if world.secondary_current_cell.x!=-999 or is_instance_valid(world.secondary_stream_vehicle):return false
+	var camera:Camera2D=get_viewport().get_camera_2d()
+	if not is_instance_valid(camera) or not camera.is_current():return false
+	var viewport:=camera.get_viewport()
+	var zoom_min:=minf(absf(camera.zoom.x),absf(camera.zoom.y))
+	if zoom_min<.001:return false
+	# Conservative circle includes all four rotated screen corners, actual
+	# screen center, camera transform, offset, interpolation and travel lead.
+	var radius:=viewport.get_visible_rect().size.length()*.5/zoom_min+camera.offset.length()+PPM*20.0
+	var safety:=_offscreen_road_guard.grow(radius)
+	return not safety.has_point(camera.global_position) and not safety.has_point(camera.get_screen_center_position())
+
+func _queue_static_visuals(roads_only:bool)->void:
+	# Called once, before the new detached chunk's first render. Dynamic
+	# grade, terrain, lighting and shadow visibility remain owned by their
+	# existing systems. Warm independent static road and scenery canvases.
+	for node in get_children():
+		if not node is CanvasItem or not node.visible or node is CollisionObject2D:continue
+		if node==terrain_canvas or node in terrain_bands.values() or node==sun_shadows or node==environment_lights:continue
+		if node is Node2D and (node in tunnel_art or node in deck_art):continue
+		if roads_only and node.get_script()!=Roads and not (node is Control and node.clip_contents):continue
+		if node.get_script()==Roads and not node._sections.is_empty():
+			for section in node._sections:
+				if section.visible:
+					section.hide();_visual_warm_pending.append(section)
+		elif node.get_script()!=null or node is Control:
+			node.hide();_visual_warm_pending.append(node)
+
+func has_pending_visual_warmup()->bool:
+	return not _visual_warm_pending.is_empty()
+
+func warm_visual_slice()->void:
+	if _visual_warm_pending.is_empty():return
+	# One canvas per frame. Render commands are generated at frame end,
+	# even at visibility layer zero, but the viewport cannot submit them.
+	var node:CanvasItem=_visual_warm_pending.pop_front()
+	if is_instance_valid(node):node.show();visual_warm_steps+=1
+
+func _finish_visual_warmup()->void:
+	# A sudden turn, teleport or high-speed entry may outrun speculation.
+	# Never delay the required visible art or activate incomplete collision.
+	for node in _visual_warm_pending:
+		if is_instance_valid(node):node.show();visual_urgent_steps+=1
+	_visual_warm_pending.clear()
+
 func set_stream_active(active: bool) -> void:
-	if stream_active==active and visible==active:return
+	var use_mask:=_uses_stream_canvas_mask()
+	var target_mask:=1 if active else 0
+	if stream_active==active and (visible and visibility_layer==target_mask if use_mask else visible==active):return
 	stream_active = active
-	visible = active
+	if use_mask:
+		if active:_finish_visual_warmup()
+		visibility_layer=target_mask
+		visible=true
+	else:visible=active
 	if not active:set_environment_night(0.0)
 	if is_instance_valid(collider_body):
 		collider_body.collision_layer = 1 if active else 0

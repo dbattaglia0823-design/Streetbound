@@ -44,7 +44,15 @@ func _section(batch:Dictionary,junction:Dictionary)->void:
 	add_child(section)
 
 func _partition()->void:
-	if not partition_static or has_meta("road_layer") or render_stage>3:return
+	if not partition_static or has_meta("road_layer"):return
+	# Stage 6 paints the whole junction in source order. Each section keeps
+	# the original Z and order while allowing its draw commands to be warmed
+	# separately; do not reorder the stage-4 road foundation/paint passes.
+	if render_stage==6:
+		if junction_list.size()>1 and junction_list.size()<=MAX_SECTIONS_PER_PASS:
+			for junction in junction_list:_section({},junction)
+		return
+	if render_stage>3:return
 	for batch in road_batches:
 		if batch.road.kind=="railway" or int(batch.road.get("editor_draw_order",0))!=0:return
 		if render_stage==3 and world.jumps_by_road.has(int(batch.road.id)):return
