@@ -31,9 +31,9 @@ static func terrain_uvs(count: int, kind: String) -> PackedVector2Array:
 # Shared world-space feather masks, generated once per source polygon rather
 # than per clipped chunk. RGB remains white; red stores normalized distance.
 static var _feather_cache: Dictionary={}
-static func feather_field(points: PackedVector2Array) -> Dictionary:
+static func feather_field(points: PackedVector2Array,fade_m: float=6.0) -> Dictionary:
 	if points.size()<3:return {}
-	var key:=var_to_str(points)
+	var key:=var_to_str([points,fade_m])
 	if _feather_cache.has(key):return _feather_cache[key]
 	var bounds:=Rect2(points[0],Vector2.ZERO)
 	for p in points:bounds=bounds.expand(p)
@@ -45,7 +45,7 @@ static func feather_field(points: PackedVector2Array) -> Dictionary:
 	# A full axis-aligned raster rectangle has integer distance to its
 	# nearest outside edge. Diagonal steps cannot shorten that distance.
 	# Keep the general chamfer transform for all other authored polygons.
-	var rectangle_pixels:=_rectangle_feather_pixels(points,bounds,cell,w,h)
+	var rectangle_pixels:=_rectangle_feather_pixels(points,bounds,cell,w,h,fade_m)
 	if not rectangle_pixels.is_empty():
 		return _cache_feather_pixels(key,bounds,w,h,rectangle_pixels)
 	var distances:=PackedFloat32Array()
@@ -71,10 +71,10 @@ static func feather_field(points: PackedVector2Array) -> Dictionary:
 			var i:=y*w+x
 			distances[i]=minf(distances[i],minf(minf(distances[i+1],distances[i+w])+1.0,minf(distances[i+w-1],distances[i+w+1])+1.4142))
 			inner_cells=maxf(inner_cells,distances[i]-.5)
-	# A fixed eighteen-metre falloff erased the centre of narrow dirt strips.
-	# Cap by the actual inradius, and keep thin slivers opaque if sub-texel.
+	# Cap the requested falloff by the actual inradius, and keep thin
+	# slivers opaque if sub-texel. Legacy parity uses the default six metres.
 	if inner_cells<=0.0:return {}
-	var fade_cells:=minf(6.0/cell,maxf(.5,inner_cells*.48))
+	var fade_cells:=minf(fade_m/cell,maxf(.5,inner_cells*.48))
 	var pixels:=PackedByteArray()
 	pixels.resize(w*h)
 	for i in pixels.size():
@@ -84,7 +84,7 @@ static func feather_field(points: PackedVector2Array) -> Dictionary:
 ## Exact specialization of the legacy scanline + chamfer field for a
 ## four-corner rectangle. Return empty on every ambiguous case so the
 ## original transform handles it without changing a single pixel.
-static func _rectangle_feather_pixels(points: PackedVector2Array,bounds: Rect2,cell: float,w: int,h: int) -> PackedByteArray:
+static func _rectangle_feather_pixels(points: PackedVector2Array,bounds: Rect2,cell: float,w: int,h: int,fade_m: float=6.0) -> PackedByteArray:
 	if points.size()!=4:return PackedByteArray()
 	var xs: Array[float]=[]
 	var ys: Array[float]=[]
@@ -118,7 +118,7 @@ static func _rectangle_feather_pixels(points: PackedVector2Array,bounds: Rect2,c
 	if x0<1 or y0<1 or x1>w-1 or y1>h-1 or x0>=x1 or y0>=y1:return PackedByteArray()
 	var inner_cells:=ceilf(float(mini(x1-x0,y1-y0))*.5)-.5
 	if inner_cells<=0.0:return PackedByteArray()
-	var fade_cells:=minf(6.0/cell,maxf(.5,inner_cells*.48))
+	var fade_cells:=minf(fade_m/cell,maxf(.5,inner_cells*.48))
 	# Rows become identical once their vertical distance is beyond the
 	# fade radius. Reuse those exact byte rows instead of recalculating
 	# all interior samples individually for each of the ~260 rows.
@@ -152,34 +152,106 @@ static func _cache_feather_pixels(key: String,bounds: Rect2,w: int,h: int,pixels
 static func feathered_kind(kind: String) -> bool:
 	return kind in ["grass","meadow","town","forest","mountain","rock","beach","sand","farmland","field","desert","dirt","gravel","highland"]
 
-static func draw_feathered_terrain(canvas: CanvasItem,polygon: PackedVector2Array,color: Color,kind: String,source: PackedVector2Array,origin: Vector2) -> void:
+## Terrain strokes represent authored surfaces, not translucent paint. Urban
+## grass blocks, compacted dirt, gravel and fields have physical boundaries.
+## Blend only irregular natural biome outlines; never fade a geometric pad.
+static func terrain_transition_width(kind: String,source: PackedVector2Array) -> float:
+	if source.size()<3 or kind not in ["meadow","forest","mountain","rock","beach","sand","desert","highland"]:return 0.0
+	if source.size()==4:
+		var axis_aligned:=true
+		for i in 4:
+			var a:=source[i];var b:=source[(i+1)%4]
+			axis_aligned=axis_aligned and ((a.x==b.x)!=(a.y==b.y))
+		if axis_aligned:return 0.0
+	var bounds:=Rect2(source[0],Vector2.ZERO)
+	for point in source:bounds=bounds.expand(point)
+	# Submetre/sliver regions should not become mostly transparent.
+	if minf(bounds.size.x,bounds.size.y)<4.0:return 0.0
+	return 2.0 if kind in ["forest","mountain","meadow","highland"] else 1.25
+
+## Return one shared decision per authored region for both editor and streamed
+## game. A soft outline is only appropriate if its boundary meets another
+## compatible natural ground material. Completely same-material outlines
+## or outlines backed by paving, water or compacted surfaces stay solid.
+## Mixed natural edges remain soft: identical material shares the very same
+## world-space shader, while the actual boundary retains its short blend.
+static func terrain_transition_widths(source: Array) -> Dictionary:
+	var indices: Array=range(source.size())
+	indices.sort_custom(func(a: int,b: int)->bool:
+		var base_a:=a==0 or bool(source[a].get("editor_base_terrain",false))
+		var base_b:=b==0 or bool(source[b].get("editor_base_terrain",false))
+		if base_a!=base_b:return base_a
+		var first:=int(source[a].get("editor_draw_order",-1))
+		var second:=int(source[b].get("editor_draw_order",-1))
+		return a<b if first==second else first<second)
+	var lower: Array[Dictionary]=[]
+	var widths: Dictionary={}
+	for index in indices:
+		var region: Dictionary=source[index]
+		var kind:=str(region.get("kind","grass"))
+		var shape:=PackedVector2Array()
+		for point in region.get("points",[]):shape.append(Vector2(point[0],point[1]))
+		if shape.size()<3:continue
+		var bounds:=Rect2(shape[0],Vector2.ZERO)
+		for point in shape:bounds=bounds.expand(point)
+		var width:=terrain_transition_width(kind,shape) if index!=0 and not region.get("editor_base_terrain",false) else 0.0
+		if width>0.0:
+			var compatible:=true
+			var distinct:=false
+			for edge in shape.size():
+				var a:=shape[edge];var b:=shape[(edge+1)%shape.size()]
+				for fraction in [.0,.25,.5,.75]:
+					var point:=a.lerp(b,fraction)
+					var beneath:="grass"
+					for j in range(lower.size()-1,-1,-1):
+						# Bounds grown slightly to include shared polygon edges.
+						if lower[j].bounds.has_point(point) and Geometry2D.is_point_in_polygon(point,lower[j].shape):
+							beneath=str(lower[j].kind);break
+					distinct=distinct or TERRAIN_TAGS.get(beneath,2)!=TERRAIN_TAGS.get(kind,2)
+					if beneath not in ["grass","meadow","forest","mountain","rock","beach","sand","desert","highland"]:
+						compatible=false
+						break
+				if not compatible:break
+			if not compatible or not distinct:width=0.0
+		widths[index]=width
+		lower.append({"shape":shape,"kind":kind,"bounds":bounds.grow(.001)})
+	return widths
+
+static func draw_feathered_terrain(canvas: CanvasItem,polygon: PackedVector2Array,color: Color,kind: String,source: PackedVector2Array,_origin: Vector2,force_mesh: bool=false,width_override: float=-1.0,source_index: int=-1) -> bool:
 	# Preserve the known-working one-texel material tag. The distance mask
 	# lives in a separate sampler, never in the polygon's primary texture.
-	var field:=feather_field(source) if feathered_kind(kind) else {}
-	if field.is_empty():
+	var width:=terrain_transition_width(kind,source) if width_override<0.0 else width_override
+	var field:=feather_field(source,width) if width>0.0 else {}
+	if field.is_empty() and not force_mesh:
 		canvas.draw_polygon(polygon,PackedColorArray([color]),terrain_uvs(polygon.size(),kind),terrain_texture())
-		return
+		return false
 	var parent_material: ShaderMaterial=canvas.material as ShaderMaterial
 	if parent_material==null and canvas.use_parent_material:
 		parent_material=canvas.get_parent().material as ShaderMaterial
 	if parent_material==null:
 		canvas.draw_polygon(polygon,PackedColorArray([color]),terrain_uvs(polygon.size(),kind),terrain_texture())
-		return
-	var mesh_name: String="FeatheredTerrain_%s"%str(hash([polygon,kind,color,source]))
-	if canvas.has_node(NodePath(mesh_name)):return
+		return false
+	# Once a band uses a child mesh, every following region must also be a
+	# child; otherwise later opaque paint would be drawn beneath that mesh.
+	var mesh_name: String="OrderedTerrain_%s"%str(hash([polygon,kind,color,source,source_index]))
+	if canvas.has_node(NodePath(mesh_name)):return true
 	var mesh:=Polygon2D.new()
 	mesh.name=mesh_name
 	mesh.polygon=polygon
 	mesh.color=color
 	mesh.texture=terrain_texture()
 	mesh.uv=terrain_uvs(polygon.size(),kind)
-	var shader:=parent_material.duplicate() as ShaderMaterial
-	var bounds: Rect2=field.bounds
-	shader.set_shader_parameter("terrain_feather_enabled",true)
-	shader.set_shader_parameter("terrain_feather_mask",field.texture)
-	shader.set_shader_parameter("terrain_feather_rect",Vector4(bounds.position.x,bounds.position.y,bounds.size.x,bounds.size.y))
-	mesh.material=shader
+	if field.is_empty():
+		mesh.material=parent_material
+	else:
+		var shader:=parent_material.duplicate() as ShaderMaterial
+		var bounds: Rect2=field.bounds
+		shader.set_shader_parameter("terrain_feather_enabled",true)
+		shader.set_shader_parameter("terrain_feather_mask",field.texture)
+		shader.set_shader_parameter("terrain_feather_rect",Vector4(bounds.position.x,bounds.position.y,bounds.size.x,bounds.size.y))
+		mesh.material=shader
 	canvas.add_child.call_deferred(mesh)
+	return true
 
 const GarageGeometry = preload("res://scripts/world/garage_geometry.gd")
 const Scenery = preload("res://scripts/world/coast_scenery.gd")
@@ -299,14 +371,19 @@ func setup(owner_world: Node2D, index: Vector2i, data: Dictionary, geometry_only
 			road_batches.append({"path": path, "road": world.data.roads[road_id],"phase":phase})
 	for batch in road_batches:
 		batch["markings"]=preload("res://scripts/world/road_marking_clip.gd").parts(batch.path,float(batch.phase),batch.road.get("marking_gaps",[]))
-	for terrain in data.get("terrain", []):
+	var terrain_records: Array=data.get("terrain",[])
+	# The whole-map editor supplies the original terrain array directly,
+	# whereas streamed chunks carry source_index on every clipped record.
+	var full_terrain:=is_same(terrain_records,world.data.terrain)
+	for record_index in terrain_records.size():
+		var terrain: Dictionary=terrain_records[record_index]
 		var polygon := PackedVector2Array()
 		for p in terrain.points:
 			polygon.append(point(p))
 		ground_polys.append({"points": polygon, "color": Color(terrain.color),"kind":terrain.kind,
 			"uvs":terrain_uvs(polygon.size(),str(terrain.kind)),
 			"draw_order":int(terrain.get("editor_draw_order",-1)),
-			"source_index":int(terrain.get("source_index",-1)),
+			"source_index":int(terrain.get("source_index",record_index if full_terrain else -1)),
 			"base_layer":bool(terrain.get("editor_base_terrain",false)) or (ground_polys.is_empty() and bool(world.data.get("editor_custom_world",false)))})
 	for prop_index in data.get("props", []):
 		var prop: Dictionary=world.data.props[int(prop_index)]
@@ -813,7 +890,7 @@ func _queue_static_visuals(roads_only:bool)->void:
 		if not node is CanvasItem or not node.visible or node is CollisionObject2D:continue
 		if node==terrain_canvas or node in terrain_bands.values() or node==sun_shadows or node==environment_lights:continue
 		if node is Node2D and (node in tunnel_art or node in deck_art):continue
-		if roads_only and node.get_script()!=Roads and not (node is Control and node.clip_contents):continue
+		if roads_only and node.get_script()!=Roads and not (node is Control and node.clip_contents and node.name!=&"SidewalkClip"):continue
 		if node.get_script()==Roads and not node._sections.is_empty():
 			for section in node._sections:
 				if section.visible:
@@ -1153,13 +1230,17 @@ func _draw_terrain() -> void:
 
 
 func _draw_terrain_band(canvas: Node2D,records: Array) -> void:
+	var child_meshes:=false
+	if not world.has_meta("terrain_transition_widths"):
+		world.set_meta("terrain_transition_widths",terrain_transition_widths(world.data.terrain))
+	var widths: Dictionary=world.get_meta("terrain_transition_widths")
 	for terrain in records:
 		if terrain.points.size()>=3:
 			var source:=PackedVector2Array()
 			var index:=int(terrain.get("source_index",-1))
 			if index>=0 and index<world.data.terrain.size():
 				for p in world.data.terrain[index].points:source.append(Vector2(p[0],p[1]))
-			draw_feathered_terrain(canvas,terrain.points,terrain.color,str(terrain.kind),source,origin_m)
+			child_meshes=draw_feathered_terrain(canvas,terrain.points,terrain.color,str(terrain.kind),source,origin_m,child_meshes,float(widths.get(index,0.0)),index)
 
 
 func ground_kind_at(local_point: Vector2) -> String:

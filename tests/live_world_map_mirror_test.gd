@@ -142,7 +142,7 @@ func run() -> void:
 				batches.append_array(section.road_batches)
 				joins.append_array(section.junction_list)
 			ordered = ordered and batches == (layer.road_batches if layer.render_stage < 3 else []) and \
-				joins == (layer.junction_list if layer.render_stage in [0, 3] else [])
+				joins == (layer.junction_list if layer.render_stage in [0, 3, 6] else [])
 	check("culled_road_passes_preserve_geometry_and_order", ordered and section_count > 0, section_count)
 	var visible_roads := 0
 	var visible_props := 0

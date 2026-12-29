@@ -190,7 +190,7 @@ static func _local_path(road: Dictionary,arm: Dictionary) -> Array[Vector2]:
 	return path
 
 
-static func _ribbon(path: Array[Vector2],arm: Dictionary) -> PackedVector2Array:
+static func _ribbon(path: Array[Vector2],arm: Dictionary,start_direction:Vector2=Vector2.ZERO) -> PackedVector2Array:
 	var half:=float(arm.width)*.5
 	var left: Array[Vector2]=[]
 	var right: Array[Vector2]=[]
@@ -198,6 +198,7 @@ static func _ribbon(path: Array[Vector2],arm: Dictionary) -> PackedVector2Array:
 		var p:=path[i]
 		var before: Vector2=(p-path[i-1]).normalized() if i else (path[1]-p).normalized()
 		var after: Vector2=(path[i+1]-p).normalized() if i+1<path.size() else _point(arm.direction).normalized()
+		if i==0 and start_direction!=Vector2.ZERO:before=start_direction;after=start_direction
 		if i==path.size()-1:before=after
 		var normal:=Vector2(-before.y-after.y,before.x+after.x).normalized()
 		var side:=Vector2(-after.y,after.x)
@@ -441,3 +442,223 @@ static func repair_world(data: Dictionary) -> Dictionary:
 					else:alley_unions+=1
 		apply_visual_curbs(j,data.get("roads",[]))
 	return {"repaired":repaired,"retained":retained,"track_unions":unions,"alley_unions":alley_unions}
+
+
+## Drop only redundant centreline samples that lie on a straight segment.
+## A short sample beside a 90-degree miter can otherwise reverse its inside
+## edge, even though the actual authored path is a perfectly valid elbow.
+static func _simplify_path(path:Array[Vector2])->Array[Vector2]:
+	var output:Array[Vector2]=[]
+	for p in path:
+		while output.size()>=2 and Geometry2D.get_closest_point_to_segment(output[-1],output[-2],p).distance_to(output[-1])<.002:
+			output.pop_back()
+		output.append(p)
+	return output
+
+
+static func _short_terminal(arm:Dictionary,road:Dictionary,roads:Array,arms:Array)->bool:
+	var path:=_path_data(road)
+	var points:Array[Vector2]=path.points
+	var lengths:Array[float]=path.lengths
+	if points.size()<2 or points[0].distance_to(points[-1])<.12:return false
+	var side:=int(arm.side)
+	var origin:=float(arm.get("origin_station",float(arm.station)-side*float(arm.get("setback",0.0))))
+	var length:=lengths[-1]-origin if side>0 else origin
+	if length<0.0:return false
+	var center:=_sample(path,clampf(origin,0.0,lengths[-1]))
+	var terminal:=points[-1] if side>0 else points[0]
+	for other in arms:
+		if int(other.road)==int(arm.road):continue
+		var width:=float(other.width)
+		var direction:=_point(other.direction).normalized()
+		var lateral:=Vector2(-direction.y,direction.x)
+		if length<=width*.5+.08 and absf((terminal-center).dot(lateral))<=width*.5+.08 and absf(_point(arm.direction).dot(direction))<.35:return true
+	return false
+
+
+static func _flat_road(road:Dictionary)->bool:
+	if int(road.get("grade",0))!=0:return false
+	var elevation:Dictionary=road.get("elevation",{})
+	if int(elevation.get("start_layer",0))!=0 or int(elevation.get("end_layer",0))!=0:return false
+	for layer in elevation.get("point_layers",[]):
+		if int(layer)!=0:return false
+	return true
+
+
+## Exact same-grade surface mesh assembled from the authored road ribbons.
+## Not a synthetic connector: every edge belongs to a sampled lane strip.
+## Accept only a single contiguous same-grade contour; cuts require exposed mouths.
+## The established specialized bend/merge/seam/track geometry handles those
+## situations. This is derived at load/preview, never edits the saved roads.
+static func connected_surface(junction:Dictionary,roads:Array)->Dictionary:
+	if int(junction.get("road_layer",0))!=0:return {}
+	var arms:Array=junction.get("approaches",[])
+	var end_join:=arms.size()==2 and not bool(junction.get("continuous_bend",false)) and not bool(junction.get("road_end_join",false)) and not bool(junction.get("tunnel_continuation",false)) and str(junction.get("kind","")) not in ["merge","lane_transition"]
+	if not eligible(junction) and not end_join:return {}
+	if bool(junction.get("track_access",false)) or bool(junction.get("alley_access",false)):return {}
+	var center:=_point(junction.p)
+	var radius:=float(junction.radius)
+	var paths:Array=[]
+	var intervals:Array=[]
+	var surface:=""
+	var homogeneous:=true
+	for arm in arms:
+		var id:=int(arm.road)
+		if id<0 or id>=roads.size():return {}
+		var road:Dictionary=roads[id]
+		var kind:=str(road.get("kind",""))
+		var material:=str(road.get("surface","" )).to_upper()
+		# Ramps, tracks, dirt and alleys need their own shoulder/height rules.
+		if kind in ["track","railway"] or not material in ["ASPHALT","CONCRETE","GRAVEL","DIRT","SAND"] or not _flat_road(road):return {}
+		if surface.is_empty():surface=material
+		if material!=surface:homogeneous=false
+		if not is_equal_approx(float(arm.width),float(road.width)):return {}
+		var path:=_local_path(road,arm)
+		if path.size()<2:return {}
+		paths.append(path)
+		var end:=float(arm.station)
+		var begin:=float(arm.get("origin_station",end-float(arm.side)*float(arm.get("setback",0.0))))
+		intervals.append({"road":id,"from":minf(begin,end),"to":maxf(begin,end)})
+	var parts:Array[PackedVector2Array]=[]
+	var used:Dictionary={}
+	for i in arms.size():
+		if used.has(i):continue
+		var arm:Dictionary=arms[i]
+		var path:Array[Vector2]=paths[i]
+		var joined:=false
+		for k in range(i+1,arms.size()):
+			if used.has(k):continue
+			if end_join:
+				if not homogeneous or not is_equal_approx(float(arms[k].width),float(arm.width)):continue
+			elif int(arms[k].road)!=int(arm.road) or int(arms[k].side)!=-int(arm.side):continue
+			var other:Array[Vector2]=paths[k]
+			if path[0].distance_to(other[0])>(.05 if end_join else .001):continue
+			var continuous:Array[Vector2]=path.duplicate()
+			continuous.reverse()
+			for n in range(1,other.size()):continuous.append(other[n])
+			var ribbon:=_ribbon(_simplify_path(continuous),arms[k],-_point(arm.direction))
+			if ribbon.size()<3:continue
+			parts.append(ribbon);used[k]=true;joined=true;break
+		if not joined:
+			if end_join:return {}
+			var ribbon:=_ribbon(_simplify_path(path),arm)
+			if ribbon.size()<3:return {}
+			parts.append(ribbon)
+	# Two roads may each extend a few centimetres into the other lane and
+	# generate a nominal four-arm crossing although the real streets form an
+	# L. Join the two surviving arms as a continuous miter, then union with
+	# their actual short terminal ribbons. No phantom rectangular apron.
+	var mitered:=false
+	if arms.size()>2 and homogeneous:
+		var through:Array[int]=[]
+		for i in arms.size():
+			if not _short_terminal(arms[i],roads[int(arms[i].road)],roads,arms):through.append(i)
+		if through.size()==2:
+			var a:Dictionary=arms[through[0]]
+			var b:Dictionary=arms[through[1]]
+			var first:Array[Vector2]=paths[through[0]]
+			var second:Array[Vector2]=paths[through[1]]
+			if int(a.road)!=int(b.road) and is_equal_approx(float(a.width),float(b.width)) and absf(_point(a.direction).dot(_point(b.direction)))<.35 and first[0].distance_to(second[0])<.15:
+				var merged_path:Array[Vector2]=first.duplicate()
+				merged_path.reverse()
+				for n in range(1,second.size()):merged_path.append(second[n])
+				var elbow:=_ribbon(_simplify_path(merged_path),b,-_point(a.direction))
+				if elbow.size()>=3:parts.append(elbow);mitered=true
+	# Clip in a junction-local coordinate system for stable float precision
+	# at widely separated map locations. There must be precisely one contour.
+	for i in parts.size():
+		for n in parts[i].size():parts[i][n]-=center
+	while parts.size()>1:
+		var combined:=false
+		for i in parts.size():
+			for k in range(i+1,parts.size()):
+				var merged:=Geometry2D.merge_polygons(parts[i],parts[k])
+				if merged.size()!=1:continue
+				parts[i]=merged[0];parts.remove_at(k);combined=true;break
+			if combined:break
+		if not combined:return {}
+	var outline:Array[Vector2]=[]
+	for p in parts[0]:outline.append(p+center)
+	outline=_dedupe(outline)
+	if outline.size()>1 and outline[0].distance_to(outline[-1])<.001:outline.pop_back()
+	if not _valid_polygon(center,outline):return {}
+	var signed_area:=0.0
+	for i in outline.size():signed_area+=(outline[i]-center).cross(outline[(i+1)%outline.size()]-center)
+	if signed_area<0: outline.reverse()
+	var polygon:=PackedVector2Array(outline)
+	for p in outline:
+		if p.distance_to(center)>radius+.001:return {}
+	for path in paths:
+		for p in path:
+			if not _contains(p,polygon):return {}
+	# Every cut is an exposed complete butt edge. If a mouth is buried or
+	# overlaps another, keep legacy artwork rather than leave a visual hole.
+	var mouths:Array[int]=[]
+	var complete:=true
+	for arm in arms:
+		var p:=_point(arm.p)
+		var d:=_point(arm.direction).normalized()
+		var n:=Vector2(-d.y,d.x)*float(arm.width)*.5
+		var start:=-1
+		for i in outline.size():
+			if outline[i].distance_to(p-n)<.015 and outline[(i+1)%outline.size()].distance_to(p+n)<.015:start=i;break
+		if start<0 or mouths.has(start):complete=false;break
+		mouths.append(start)
+	var curbs:Array=[]
+	for i in (mouths.size() if complete else 0):
+		var n:=(mouths[i]+1)%outline.size()
+		var end:=mouths[(i+1)%mouths.size()]
+		var run:Array=[_raw(outline[n])]
+		while n!=end:
+			if mouths.has(n):complete=false;break
+			n=(n+1)%outline.size()
+			run.append(_raw(outline[n]))
+		if not complete or run.size()<2:complete=false;break
+		curbs.append(run)
+	var raw_outline:Array=[]
+	for p in outline:raw_outline.append(_raw(p))
+	# In a cramped joint, an approach mouth can lie inside another strip.
+	# Keep its road artwork and existing exterior-curb resolution; the
+	# exact union still replaces the old convex/rounded apron footprint.
+	if not complete:curbs=junction.get("curbs",[])
+	return {"polygon":raw_outline,"curbs":curbs,"surface_intervals":intervals if complete and homogeneous and surface in ["ASPHALT","CONCRETE"] else [],"connected_surface":true,"connected_miter":mitered or end_join}
+
+
+## Apply the unified mesh after the legacy archive's width/corner migration.
+## A road may have several junctions. Reject ambiguous overlapping cuts
+## to keep the intervening authored pavement and all special joins intact.
+static func apply_connected_surfaces(data:Dictionary)->int:
+	var roads:Array=data.get("roads",[])
+	var candidates:Array=[]
+	var reserved:Dictionary={}
+	for j in data.get("junctions",[]):
+		var shape:=connected_surface(j,roads)
+		if not shape.is_empty():candidates.append({"junction":j,"shape":shape})
+		for arm in j.get("approaches",[]):
+			var id:=int(arm.road)
+			var end:=float(arm.station)
+			var begin:=float(arm.get("origin_station",end-float(arm.side)*float(arm.get("setback",0.0))))
+			if not reserved.has(id):reserved[id]=[]
+			reserved[id].append({"from":minf(begin,end),"to":maxf(begin,end),"junction":j})
+	var count:=0
+	var cuts:Dictionary={}
+	for candidate in candidates:
+		var j:Dictionary=candidate.junction
+		var shape:Dictionary=candidate.shape
+		var safe:=true
+		for span in shape.surface_intervals:
+			for prior in reserved.get(int(span.road),[]):
+				if is_same(prior.junction,j):continue
+				if minf(float(span.to),float(prior.to))-maxf(float(span.from),float(prior.from))>.001:safe=false;break
+			if not safe:break
+		if not safe:continue
+		j.merge(shape,true)
+		j.erase("corner_visual_runs")
+		apply_visual_curbs(j,roads)
+		for span in shape.surface_intervals:
+			var id:=int(span.road)
+			if not cuts.has(id):cuts[id]=[]
+			cuts[id].append({"gap":[span.from,span.to],"roads":j.roads})
+		count+=1
+	data["connected_surface_cuts"]=cuts
+	return count

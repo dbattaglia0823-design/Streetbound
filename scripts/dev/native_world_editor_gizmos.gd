@@ -1178,6 +1178,7 @@ func _prepare_road_records(key:Array) -> void:
 		if changed and str(road.get("roadClass",""))!="railway" and EditSession.road_touches_layer(road,0) and not road.has("elevation") and not rail_paths.is_empty():
 			gaps=railway_gaps(line,rail_paths,draft_sidewalk_width(road))
 		var bend_gaps: Array=[]
+		var connected_gaps:Array=[]
 		if has_visual_topology():
 			var numeric_id := int(id.trim_prefix("road-"))
 			var total := 0.0
@@ -1200,6 +1201,8 @@ func _prepare_road_records(key:Array) -> void:
 							origin=along+line[i-1].distance_to(q)/PPM
 						along+=line[i-1].distance_to(line[i])/PPM
 				gaps.append([maxf(0.0,minf(origin,station)-.5),minf(total,maxf(origin,station)+.5)])
+				for span in junction.get("surface_intervals",[]):
+					if int(span.road)==numeric_id:connected_gaps.append([span.from,span.to])
 				if bool(junction.get("continuous_bend",false)) or bool(junction.get("road_end_join",false)):
 					bend_gaps.append([0.0,station] if int(arm.side)>0 else [station,total])
 		bend_gaps.sort_custom(func(a: Array,b: Array)->bool:return float(a[0])<float(b[0]))
@@ -1214,7 +1217,9 @@ func _prepare_road_records(key:Array) -> void:
 			var railway_parts:Array[Dictionary]=[]
 			if str(road.get("roadClass",""))=="railway":railway_parts.assign(_visible_rail_parts(road,line))
 			var walk_parts:=RailClip.parts(line,0.0,gaps)
-			record.merge({"bend_parts":RailClip.parts(line,0.0,bend_gaps),"mark_parts":walk_parts,"walk_parts":walk_parts,"railway_parts":railway_parts})
+			connected_gaps.append_array(bend_gaps)
+			connected_gaps.sort_custom(func(a:Array,b:Array)->bool:return float(a[0])<float(b[0]))
+			record.merge({"pavement_parts":RailClip.parts(line,0.0,connected_gaps),"bend_parts":RailClip.parts(line,0.0,bend_gaps),"mark_parts":walk_parts,"walk_parts":walk_parts,"railway_parts":railway_parts})
 			record["order"]=int(_prepared_visual_orders.get(int(id.trim_prefix("road-")),Roads.road_order(road)))
 		_prepared_road_records.append(record)
 
@@ -1234,7 +1239,7 @@ func _rebuild_draft_road_paint(view:Rect2) -> void:
 		if bool(record.changed):
 			if not whole:
 				var clip_view:=view.grow(float(record.width)*.5+draft_sidewalk_width(record.road)+PPM*10.0)
-				for field in ["bend_parts","mark_parts","railway_parts"]:
+				for field in ["pavement_parts","bend_parts","mark_parts","railway_parts"]:
 					var parts:Array[Dictionary]=[]
 					for part in prepared[field]:parts.append_array(viewport_runs(part.path,float(part.phase),clip_view))
 					record[field]=parts
@@ -1630,6 +1635,7 @@ func _draw_draft_junctions(shoulder: bool, canvas: Node2D, band: int) -> void:
 		if bool(junction.get("road_end_join",false)):
 			Roads.draw_road_end_join(canvas,junction,source_roads,Vector2.ZERO,shoulder)
 			continue
+		if shoulder and Roads.connected_alley_shoulder(canvas,polygon,junction,source_roads):continue
 		if shoulder and has_loose:
 			for outline in Geometry2D.offset_polygon(polygon,Roads.LOOSE_SHOULDER_PX,Geometry2D.JOIN_ROUND):
 				Roads.junction_pavement(canvas,outline,junction,source_roads,Vector2.ZERO,true)
@@ -1948,7 +1954,7 @@ func _paint_draft_road_band(order: int, canvas: Node2D) -> void:
 		var line: PackedVector2Array=entry.line
 		var road_width: float=entry.width
 		if str(road.get("roadClass",""))=="railway":continue
-		for section in entry.bend_parts:
+		for section in entry.pavement_parts:
 			if AutoWalkways.is_loose(road) and zoom_level>=.10:
 				Roads.draw_loose_top(canvas,section.path,road_width,str(road.surface))
 			else:

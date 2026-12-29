@@ -742,8 +742,13 @@ func _roads(stage: int, batches: Array[Dictionary]) -> void:
 					draw_polyline(section.path,Color("777a70"),width+35,true)
 					draw_polyline(section.path,Color("96958a"),width+23,true)
 		elif stage == 1:
-			if r.has("bend_gaps"):
-				for section in Clip.parts(path,float(batch.phase),r.bend_gaps):
+			var connected_cuts:Array=r.get("bend_gaps",[]).duplicate()
+			for entry in world.data.get("connected_surface_cuts",{}).get(int(r.id),[]):
+				if entry.roads.any(func(id:Variant)->bool:return editor_hidden.has(int(id))):continue
+				connected_cuts.append(entry.gap)
+			if not connected_cuts.is_empty():
+				connected_cuts.sort_custom(func(a:Array,b:Array)->bool:return float(a[0])<float(b[0]))
+				for section in Clip.parts(path,float(batch.phase),connected_cuts):
 					if gravel and not miniature_detail and layer==0 and not open_cut:
 						draw_loose_top(self,section.path,width,str(r.surface))
 					else:
@@ -994,6 +999,38 @@ static func draw_junction_sidewalk(canvas:CanvasItem,curve:PackedVector2Array,a:
 	if detail:
 		DetailBatch.draw(canvas,mesh.joints,PackedColorArray([Color(.31,.32,.28,.49)]),1.65)
 
+## The exact connected alley elbow derives its thin shoulder from the same
+## mitered outline instead of ending the two approach shoulders separately.
+static func connected_alley_shoulder(canvas:CanvasItem,polygon:PackedVector2Array,junction:Dictionary,roads:Dictionary,origin:Vector2=Vector2.ZERO)->bool:
+	if not bool(junction.get("connected_miter",false)) or polygon.size()<3:return false
+	for id in junction.get("roads",[]):
+		var road:Dictionary=roads.get(int(id),{})
+		if str(road.get("kind",road.get("roadClass","")))!="alley":return false
+	# Only exterior perimeter edges receive a shoulder. Expanding the whole
+	# polygon would also stroke each open approach cap across the driving lane.
+	var caps:Dictionary={}
+	for i in polygon.size():
+		var a:=polygon[i]
+		var b:=polygon[(i+1)%polygon.size()]
+		for arm in junction.get("approaches",[]):
+			var mouth:Vector2=(Vector2(arm.p[0],arm.p[1])-origin)*PPM
+			var axis:=Vector2(arm.direction[0],arm.direction[1]).normalized()
+			if absf((a-mouth).dot(axis))<1.0 and absf((b-mouth).dot(axis))<1.0:
+				caps[i]=true;break
+	if caps.is_empty():return false
+	var first:=int(caps.keys()[0])
+	var path:=PackedVector2Array()
+	for n in range(1,polygon.size()+1):
+		var i:=(first+n)%polygon.size()
+		if caps.has(i):
+			if path.size()>=2:canvas.draw_polyline(path,Color("77736b"),10.0,true)
+			path=PackedVector2Array()
+		else:
+			if path.is_empty():path.append(polygon[i])
+			path.append(polygon[(i+1)%polygon.size()])
+	return true
+
+
 func _junction_sidewalk_foundations() -> void:
 	for j in junction_list:
 		if bool(j.get("alley_access",false)) or bool(j.get("track_access",false)):continue
@@ -1004,6 +1041,12 @@ func _junction_sidewalk_foundations() -> void:
 				hidden=true
 				break
 		if hidden:continue
+		if bool(j.get("connected_miter",false)):
+			var alley_polygon:=PackedVector2Array()
+			for p in j.polygon:alley_polygon.append(point(p))
+			var alley_roads:Dictionary={}
+			for id in j.roads:alley_roads[int(id)]=world.data.roads[int(id)]
+			if connected_alley_shoulder(self,alley_polygon,j,alley_roads,origin_m):continue
 		# Loose arms never inherit urban sidewalk aprons from the junction.
 		var has_loose:=false
 		for road_id in j.get("roads",[]):

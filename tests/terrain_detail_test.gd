@@ -47,8 +47,34 @@ func check_edge_extension() -> void:
 	check("unpainted_map_edges_default_to_grass",edge_style_at(blank,Vector2(-20,100))=="grass")
 
 
+func check_transition_policy() -> void:
+	var Ground=preload("res://scripts/world/coast_chunk.gd")
+	var rectangle:=PackedVector2Array([Vector2(0,0),Vector2(60,0),Vector2(60,60),Vector2(0,60)])
+	var natural:=PackedVector2Array([Vector2(5,10),Vector2(30,5),Vector2(50,12),Vector2(55,45),Vector2(16,55)])
+	var raw: Array=[]
+	for point in natural:raw.append([point.x,point.y])
+	var base: Dictionary={"kind":"grass","points":[[0,0],[100,0],[100,100],[0,100]],"editor_base_terrain":true}
+	var forest: Dictionary={"kind":"forest","points":raw,"editor_draw_order":1}
+	check("intentional_hard_ground_and_rectangular_biomes",Ground.terrain_transition_width("grass",rectangle)==0.0 and Ground.terrain_transition_width("forest",rectangle)==0.0 and Ground.terrain_transition_width("dirt",natural)==0.0 and Ground.terrain_transition_width("gravel",natural)==0.0 and Ground.terrain_transition_width("farmland",natural)==0.0 and Ground.terrain_transition_width("city",natural)==0.0)
+	check("distinct_natural_boundary_retains_short_feather",Ground.terrain_transition_widths([base,forest])[1]==2.0 and Ground.terrain_transition_width("beach",natural)==1.25)
+	var paved:=base.duplicate();paved.kind="city"
+	var water:=base.duplicate();water.kind="ocean"
+	var duplicate:=base.duplicate();duplicate.kind="forest"
+	check("incompatible_and_same_material_underlays_do_not_bleed",Ground.terrain_transition_widths([paved,forest])[1]==0.0 and Ground.terrain_transition_widths([water,forest])[1]==0.0 and Ground.terrain_transition_widths([duplicate,forest])[1]==0.0)
+	var later: Dictionary={"kind":"city","points":base.points,"editor_draw_order":2}
+	check("later_paint_does_not_affect_boundary_policy",Ground.terrain_transition_widths([base,later,forest])[2]==2.0)
+	var crown: Dictionary=JSON.parse_string(FileAccess.get_file_as_string("res://worlds/published/world-27a2516999ca967e3cf0.world.json"))
+	var policies:=Ground.terrain_transition_widths(crown.terrain)
+	var grass_count:=0;var soft_count:=0
+	for i in crown.terrain.size():
+		if str(crown.terrain[i].kind)=="grass" and float(policies.get(i,-1))==0.0:grass_count+=1
+		if float(policies.get(i,0))>0.0:soft_count+=1
+	check("production_rectangles_no_longer_fade",grass_count>=88 and soft_count>0 and soft_count<15,[grass_count,soft_count])
+
+
 func run() -> void:
 	check_edge_extension()
+	check_transition_policy()
 	var feather_parity: Dictionary=preload("res://tests/terrain_feather_parity.gd").run()
 	check("rectangle_feather_masks_identical_to_legacy_for_all_pixels",
 		feather_parity.failures==0 and feather_parity.case_count==202 and feather_parity.Crown_rectangles==88 and feather_parity.fast_paths>=88,feather_parity)

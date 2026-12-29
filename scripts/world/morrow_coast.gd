@@ -213,6 +213,9 @@ func _initialize_archive(parsed: Variant, testing: bool, published: bool, prepar
 		push_error("World archive rejected: %s"%[str(archive_audit.errors)])
 		set_performance_debug(true)
 		return
+	# The decision cache belongs to the selected archive, not the lifetime of
+	# the node. Refresh after fallback/validation and before rendering any cell.
+	set_meta("terrain_transition_widths",Chunk.terrain_transition_widths(data.terrain))
 	# Road geometry, junction curvature, sidewalk placement and physical
 	# surfaces must agree before ANY chunks, traffic, parking or map are built.
 	# Runtime adapts the checked-in legacy archive; a newly rebaked archive

@@ -40,7 +40,15 @@ func update_map(source: Dictionary) -> void:
   return a<b if first==second else first<second)
  var layers: Array=[base]
  for index in indices:layers.append(ordered[index])
+ # Use the exact same material-boundary decisions as the playable archive.
+ var policy_source: Array=[]
  for region in layers:
+  var raw: Array=[]
+  for point in region.points:raw.append([point.x,point.y])
+  policy_source.append({"kind":region.biome,"points":raw,"editor_base_terrain":bool(region.get("base_layer",false)),"editor_draw_order":int(region.get("drawOrder",-1))})
+ var widths:=Ground.terrain_transition_widths(policy_source)
+ for region_index in layers.size():
+  var region: Dictionary=layers[region_index]
   var points:=PackedVector2Array()
   for p in region.points:points.append(Vector2(p.x,p.y)*PPM)
   if points.size()<3 or Geometry2D.triangulate_polygon(points).is_empty():continue
@@ -72,7 +80,8 @@ func update_map(source: Dictionary) -> void:
    var source_points:=PackedVector2Array()
    if not bool(region.get("base_layer",false)):
     for p in points:source_points.append(p/PPM)
-   canvas.draw.connect(func():Ground.draw_feathered_terrain(canvas,points,ink,biome,source_points,Vector2.ZERO))
+   var width:=float(widths.get(region_index,0.0))
+   canvas.draw.connect(func():Ground.draw_feathered_terrain(canvas,points,ink,biome,source_points,Vector2.ZERO,false,width))
 
 func shore_field(points: Array,holes: Array) -> Dictionary:
  var bounds:=Rect2(Vector2(points[0].x,points[0].y),Vector2.ZERO)

@@ -12,6 +12,7 @@ static func adapt(data: Dictionary) -> Dictionary:
 	var legacy: Array=data.get("bridges",[]).duplicate(true)
 	Widths.adapt(data)
 	var corners:=Corners.repair_world(data)
+	corners["connected_surfaces"]=Corners.apply_connected_surfaces(data)
 	var bridges:=Bridges.apply(data,legacy)
 	var mountains:=Mountains.apply(data)
 	return {"bridges":bridges,"mountains":mountains,"junction_corners":corners}

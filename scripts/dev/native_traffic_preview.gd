@@ -455,6 +455,7 @@ static func _junctions(roads: Array) -> Array:
 		Corners.apply_visual_curbs(junction,roads)
 		junctions.append(junction)
 	for road in roads:road.erase("_stations")
+	Corners.apply_connected_surfaces({"roads":roads,"junctions":junctions})
 	return junctions
 
 
