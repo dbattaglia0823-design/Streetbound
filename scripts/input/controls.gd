@@ -53,6 +53,7 @@ const AXES := {
 # Track the source of steering, not the last unrelated button press.
 # Rebound keyboard, mouse, gamepad buttons and stick axes all work.
 var steering_uses_analog := false
+var _shortcut_cache:Dictionary={}
 
 func _input(event: InputEvent) -> void:
 	if not (event.is_action_pressed("left") or event.is_action_pressed("right")):return
@@ -118,6 +119,7 @@ func _axis_event(axis_id: int, direction: float) -> InputEventJoypadMotion:
 
 
 func restore_defaults(save: bool = true) -> bool:
+	_shortcut_cache.clear()
 	for action in ACTIONS:
 		if not InputMap.has_action(action):
 			InputMap.add_action(action,0.15)
@@ -205,6 +207,32 @@ func binding_text(action: String, kind: String) -> String:
 	return "Unbound"
 
 
+## Compact, current control hints for the HUD. Keep the Settings page's
+## descriptive binding_text() unchanged; unbound actions never claim a key.
+func shortcut_hint(action: String, both_devices:=false) -> String:
+	if not _shortcut_cache.has(action):
+		var keyboard:=binding_text(action,"keyboard")
+		if keyboard=="Unbound":keyboard=""
+		if keyboard=="Escape":keyboard="Esc"
+		keyboard={"Mouse Left":"LMB","Mouse Right":"RMB","Mouse Middle":"MMB","Mouse Back":"M4","Mouse Forward":"M5","Mouse Wheel Up":"Wheel Up","Mouse Wheel Down":"Wheel Down","Mouse Wheel Left":"Wheel Left","Mouse Wheel Right":"Wheel Right"}.get(keyboard,keyboard)
+		var pad:=binding_text(action,"controller")
+		if pad=="Unbound":pad=""
+		pad={"A / Cross":"A / ✕","B / Circle":"B / ○","X / Square":"X / □","Y / Triangle":"Y / △","LB / L1":"LB / L1","RB / R1":"RB / R1","Left Stick Press":"L3","Right Stick Press":"R3","View / Select":"View","Menu / Start":"Menu"}.get(pad,pad)
+		_shortcut_cache[action]=[keyboard,pad]
+	var hints:Array=_shortcut_cache[action]
+	var keyboard:String=hints[0]
+	var pad:String=hints[1]
+	if both_devices and not keyboard.is_empty() and not pad.is_empty():return keyboard+" / "+pad
+	var navigation:=get_node_or_null("/root/MenuNavigation")
+	if is_instance_valid(navigation) and bool(navigation.get("using_gamepad")) and not pad.is_empty():return pad
+	return keyboard if not keyboard.is_empty() else pad
+
+
+func shortcut_suffix(action: String, both_devices:=false) -> String:
+	var hint:=shortcut_hint(action,both_devices)
+	return "" if hint.is_empty() else " ["+hint+"]"
+
+
 func _signature(event: InputEvent) -> String:
 	if event is InputEventKey:
 		var key: InputEventKey = event
@@ -223,6 +251,7 @@ func _signature(event: InputEvent) -> String:
 
 
 func _replace_kind(action: String, kind: String, event: InputEvent) -> void:
+	_shortcut_cache.erase(action)
 	for prior in InputMap.action_get_events(action):
 		if device_kind(prior) == kind:
 			InputMap.action_erase_event(action,prior)

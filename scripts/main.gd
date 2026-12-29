@@ -654,7 +654,7 @@ func _show_loot(items:Array,held:int,excess:int)->void:
 	rows.mouse_filter=Control.MOUSE_FILTER_IGNORE
 	_loot_panel.add_child(rows)
 	var title:=Label.new()
-	title.text="PARTS  +%d     /     U   COMPARE"%items.size()
+	title.text="PARTS  +%d     /     COMPARE"%items.size()+get_node("/root/Controls").shortcut_suffix("upgrades")
 	title.add_theme_font_size_override("font_size",13)
 	title.mouse_filter=Control.MOUSE_FILTER_IGNORE
 	rows.add_child(title)
@@ -683,7 +683,7 @@ func _show_loot(items:Array,held:int,excess:int)->void:
 	if held>0 or excess>0 or vehicle_ownership.upgrade_inventory.size()>=2450:
 		var warning:=Label.new()
 		warning.text="Space left %d · Held %d"%[2500-vehicle_ownership.upgrade_inventory.size(),held]
-		if excess>0:warning.text+=" · %d in Inbox [U]"%excess
+		if excess>0:warning.text+=(" · %d in Inbox"%excess)+get_node("/root/Controls").shortcut_suffix("upgrades")
 		warning.mouse_filter=Control.MOUSE_FILTER_IGNORE
 		rows.add_child(warning)
 	_loot_timer=create_tween()

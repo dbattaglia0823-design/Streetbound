@@ -124,7 +124,7 @@ func _ready() -> void:
 	dynamic_notice.hide()
 	start_button = Button.new()
 	start_button.name = "StartRaceButton"
-	start_button.text = "START RACE   [F / R3]"
+	start_button.text = _start_text("START RACE")
 	start_button.custom_minimum_size.y = 44
 	RacingStyle.button(start_button,true,16)
 
@@ -138,7 +138,7 @@ func _ready() -> void:
 	standard_start_button.pressed.connect(_on_start.bind(true))
 	body.add_child(standard_start_button)
 	standard_start_button.hide()
-	hint_label = _label(body, "F / R3 START   •   H HIDE", 10, Color("#9fb3c1"))
+	hint_label = _label(body, "", 10, Color("#9fb3c1"))
 	hint_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	hint_label.custom_minimum_size.y = 19
 	hint_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -178,6 +178,24 @@ func _fact(parent: GridContainer, title: String) -> Label:
 	value.custom_minimum_size.y = 23
 	return value
 
+func _start_shortcut_hint()->String:
+	var controls:=get_node_or_null("/root/Controls")
+	return str(controls.call("shortcut_hint","interact",true)) if is_instance_valid(controls) and controls.has_method("shortcut_hint") else "F / R3"
+
+func _start_text(prefix:String)->String:
+	var shortcut:=_start_shortcut_hint()
+	return prefix+("   ["+shortcut+"]" if not shortcut.is_empty() else "")
+
+func _refresh_best()->void:
+	var seconds:=float(data.get("best_seconds",0.0))
+	if is_instance_valid(host):
+		if host.has_method("personal_best_seconds"):seconds=float(host.call("personal_best_seconds"))
+		elif data.has("best_seconds"):
+			var economy:Object=host.get("economy") as Object
+			if is_instance_valid(economy):seconds=float(economy.get("best_quarter_mile"))
+	var label_text:="BEST  %.2fs"%seconds if seconds>0.0 else "BEST  —"
+	if best_label.text!=label_text:best_label.text=label_text
+
 func configure_event(race: Node, info: Dictionary) -> void:
 	host = race
 	_map_loaded=false
@@ -193,9 +211,8 @@ func configure_event(race: Node, info: Dictionary) -> void:
 	entry_label.text = str(data.get("entry", "FREE"))
 	rewards_label.text = str(data.get("rewards", "PRACTICE"))
 	description_label.text = str(data.get("description", "Complete the course."))
-	var best: float = float(data.get("best_seconds", 0.0))
-	best_label.text = "BEST  %.2fs" % best if best > 0.0 else "BEST  —"
-	start_button.text = "START LAP   [F / R3]" if bool(data.get("lap", false)) else "START RACE   [F / R3]"
+	_refresh_best()
+	start_button.text = _start_text("START LAP" if bool(data.get("lap",false)) else "START RACE")
 	_refresh_course(false)
 	refresh_difficulty()
 	update_eligibility()
@@ -250,13 +267,8 @@ func update_eligibility() -> void:
 	if not is_instance_valid(start_button):
 		return
 	if not _map_loaded and is_instance_valid(host) and is_visible_in_tree():_refresh_course(true)
-	# The one supported stored best is the persistent quarter-mile record.
-	# Update it on revisiting the start instead of freezing the launch value.
-	if data.has("best_seconds") and is_instance_valid(host):
-		var economy: Object = host.get("economy") as Object
-		if is_instance_valid(economy):
-			var best_seconds: float = float(economy.get("best_quarter_mile"))
-			best_label.text = "BEST  %.2fs" % best_seconds if best_seconds > 0.0 else "BEST  —"
+	# Query the authoritative event record whenever the card is revisited.
+	_refresh_best()
 	var can_start: bool = is_instance_valid(host) and host.has_method("can_stage") and not get_tree().paused
 	if can_start:
 		can_start = bool(host.call("can_stage"))
@@ -265,7 +277,7 @@ func update_eligibility() -> void:
 	_displayed_dynamic_id=""
 	dynamic_notice.hide()
 	standard_start_button.hide()
-	start_button.text="START LAP   [F / R3]" if bool(data.get("lap",false)) else "START RACE   [F / R3]"
+	start_button.text=_start_text("START LAP" if bool(data.get("lap",false)) else "START RACE")
 	if is_instance_valid(host) and host.has_method("dynamic_race_offer") and host.has_method("dynamic_race_notice") and host.has_method("set_dynamic_race_displayed"):
 		var row:Dictionary=host.call("dynamic_race_offer") if can_start and is_visible_in_tree() else {}
 		_displayed_dynamic_id=str(row.get("id",""))
@@ -273,7 +285,7 @@ func update_eligibility() -> void:
 		if not _displayed_dynamic_id.is_empty():
 			dynamic_notice.text=str(host.call("dynamic_race_notice"))
 			dynamic_notice.show()
-			start_button.text="START LIVE EVENT  [F / R3]"
+			start_button.text=_start_text("START LIVE EVENT")
 			standard_start_button.show()
 			standard_start_button.disabled=false
 		elif host.has_method("dynamic_start_feedback"):
@@ -281,7 +293,8 @@ func update_eligibility() -> void:
 			if not feedback.is_empty() and is_visible_in_tree():
 				dynamic_notice.text=feedback
 				dynamic_notice.show()
-	hint_label.text = "F / R3 START   •   H HIDE" if can_start else "START ZONE  •  15 MPH MAX"
+	var shortcut:=_start_shortcut_hint()
+	hint_label.text = (shortcut+" START   ·   H HIDE" if not shortcut.is_empty() else "CLICK START   ·   H HIDE") if can_start else "START ZONE  ·  15 MPH MAX"
 
 func _on_start(standard:bool=false) -> void:
 	if not is_instance_valid(host) or get_tree().paused:

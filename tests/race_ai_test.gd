@@ -5,6 +5,7 @@ const Ownership = preload("res://scripts/vehicle/vehicle_ownership.gd")
 const Difficulty=preload("res://scripts/world/race_difficulty.gd")
 const Parts=preload("res://scripts/vehicle/upgrade_parts.gd")
 const Catalog=preload("res://scripts/vehicle/player_vehicle_catalog.gd")
+const SelectionMeta=preload("res://scripts/vehicle/vehicle_selection_metadata.gd")
 var failures: Array[String] = []
 
 
@@ -42,9 +43,16 @@ func _run() -> void:
 	var money := Ownership.new(false)
 	race.economy = money
 	# Use the authored route and real grid, but exercise same-spec opponent
-	# parity with an explicit test-only empty opponent pool.
+	# parity with an explicit same-model opponent pool.
 	race.definition=race.definition.duplicate(true)
-	race.definition.opponent_pool=[]
+	var selected:=Catalog.find_by_id(str(player.config.audio_sample_id))
+	var stock_class:=SelectionMeta.stock_class(selected)
+	var automatic:=Difficulty.fallback_opponents(selected,player.config,4)
+	var distinct:= {}
+	for id in automatic:distinct[id]=true
+	check("automatic_opponent_grid_is_diverse_and_stock_class_compatible",automatic.size()>=4 and distinct.size()==automatic.size() and str(selected.id) not in automatic and automatic.all(func(id):return SelectionMeta.stock_class(Catalog.find_by_id(id))==stock_class))
+	race.definition.opponent_pool=[str(player.config.audio_sample_id)]
+	check("explicit_authored_grid_preserved",race._effective_opponent_pool()==race.definition.opponent_pool)
 	player.set_physics_process(false)
 	race.set_physics_process(false)
 	check("rival_does_not_spawn_during_free_roam",race.rivals.is_empty())

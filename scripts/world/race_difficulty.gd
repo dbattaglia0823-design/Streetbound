@@ -1,6 +1,8 @@
 extends RefCounted
 ## Runtime race challenge: independent of map-editor metadata and career inventory.
 const Parts = preload("res://scripts/vehicle/upgrade_parts.gd")
+const Catalog=preload("res://scripts/vehicle/player_vehicle_catalog.gd")
+const SelectionMeta=preload("res://scripts/vehicle/vehicle_selection_metadata.gd")
 const ObjectiveLayer=preload("res://scripts/world/objective_road_layer.gd")
 const CHOICES := ["easy", "medium", "hard"]
 const DEFAULT := "medium"
@@ -9,6 +11,40 @@ const TIERS := {"easy":["Common","Uncommon"], "medium":["Rare","Epic"], "hard":[
 
 static func valid(value: String) -> bool:
 	return value in CHOICES
+
+## An omitted authored opponent pool is an automatic grid, not a clone
+## race. Pick stock performance peers of the player's selected model;
+## installed upgrades, ownership and price never alter the stock class.
+## Use nearest classes only when the exact class cannot fill the grid.
+static func fallback_opponents(selected:Dictionary,config:VehicleConfig,count:int)->Array[String]:
+	var ids:Array[String]=[]
+	if config==null or count<=0:return ids
+	var wanted:Dictionary=SelectionMeta.stock_rating(selected) if not selected.is_empty() else Parts.rating(config)
+	var order:=["E","D","C","B","A","S"]
+	var target_class:=order.find(str(wanted.get("class","")))
+	if target_class<0:return ids
+	var player_id:=str(selected.get("id",config.audio_sample_id))
+	var target_score:=int(wanted.get("score",0))
+	var ranked:Array[Dictionary]=[]
+	for entry in Catalog.all():
+		var id:=str(entry.get("id",""))
+		if id.is_empty() or id==player_id:continue
+		var rating:=SelectionMeta.stock_rating(entry)
+		var grade:=order.find(str(rating.get("class","")))
+		if grade<0:continue
+		ranked.append({"id":id,"class_delta":absi(target_class-grade),"score_delta":absi(target_score-int(rating.get("score",0)))})
+	ranked.sort_custom(func(a:Dictionary,b:Dictionary)->bool:
+		if int(a.class_delta)!=int(b.class_delta):return int(a.class_delta)<int(b.class_delta)
+		if int(a.score_delta)!=int(b.score_delta):return int(a.score_delta)<int(b.score_delta)
+		return str(a.id)<str(b.id))
+	# A small, close-performing pool gives repeatable fairness and variety
+	# between starts. The race shuffles once and cannot repeat a model until
+	# the selected pool has been exhausted.
+	var exact:=ranked.filter(func(row:Dictionary)->bool:return int(row.class_delta)==0)
+	var limit:=mini(ranked.size(),maxi(count,mini(exact.size(),maxi(12,count*3))))
+	for i in limit:ids.append(str(ranked[i].id))
+	if ids.is_empty() and not selected.is_empty():ids.append(player_id)
+	return ids
 
 ## Read the routed course once at staging; not every frame or per rival.
 ## A single-layer raised/depressed route samples its physical deck, never

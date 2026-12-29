@@ -5,6 +5,7 @@ const ObjectiveLayer=preload("res://scripts/world/objective_road_layer.gd")
 ## garage selector, race coordinator, dealerships, and streamed road network.
 ## No duplicate economy, no fake race completion and no off-road fast travel.
 const Rules=preload("res://scripts/world/authored_marker_rules.gd")
+const LivingRules=preload("res://scripts/world/living_world_rules.gd")
 const ContractRules=preload("res://scripts/world/driving_contract_rules.gd")
 const EventRules=preload("res://scripts/world/authored_event_rules.gd")
 const Grid=preload("res://scripts/world/race_start_grid.gd")
@@ -315,8 +316,9 @@ func _process(dt: float) -> void:
 			"race_start":"RACE ROUTE","checkpoint":"CHECKPOINT",
 			"finish":"FINISH","custom":("SPEED GATE  /  %d MPH"%int(_nearby.get("properties",{}).get("speed_gate_mph",0))) if gates.has(str(_nearby.get("id",""))) else "MAP WAYPOINT","contract":"DRIVING JOB","contract_contact":"TALK TO CONTACT"}.get(kind,"INTERACT")
 		if kind=="garage" and not _enabled(_nearby):hint="GARAGE FOR SALE / INFO"
-		prompt.text=str(_nearby.get("name",kind)).to_upper()+"  /  "+hint+"  [ F ]"
-		if _overlapping_jobs(nearby):prompt.text="NEARBY LOCATIONS  /  CHOOSE  [ F ]"
+		var shortcut:String=get_node("/root/Controls").shortcut_suffix("interact")
+		prompt.text=str(_nearby.get("name",kind)).to_upper()+"  /  "+hint+shortcut
+		if _overlapping_jobs(nearby):prompt.text="NEARBY LOCATIONS  /  CHOOSE"+shortcut
 		prompt.disabled=not InteractionSpeed.allowed(player.linear_velocity.length())
 	_layout_marker_prompt()
 
@@ -408,11 +410,14 @@ func _activate_marker(marker:Dictionary)->void:
 				if is_instance_valid(selector):selector.open_hub()
 			else:_open_garage_purchase(_nearby)
 		"dealership":
+			if is_instance_valid(world) and not world.business_open("dealership"):
+				_show_info(_nearby,"Dealership closed. Open daily %s. Return during opening hours or rest at an owned garage."%LivingRules.dealership_hours_text(),true)
+				return
 			if properties.has("dealer_inventory") and str(properties.get("dealer_id","")).is_empty() and is_instance_valid(dealer_menu):
 				var point: Dictionary=_nearby
 				var shop: Dictionary={"id":"point-"+str(point.id),"name":str(point.name),"tier":"CUSTOM SHOWROOM","region":"Map dealership","inventory_mode":"manual","inventory":properties.dealer_inventory}
 				if _marker_dealer_access(point):dealer_menu.open_marker_menu(shop,_marker_dealer_access.bind(point))
-				else:_show_info(point,"Dealership closed or outside the browsing area.")
+				else:_show_info(point,"Park within the dealership browsing area to view its inventory.",true)
 				return
 			# Never let a marker tied to one dealer open a different shop.
 			# The real forecourt/collision and parking speed rules remain
@@ -423,7 +428,7 @@ func _activate_marker(marker:Dictionary)->void:
 				if required.is_empty() or str(closest.get("id",""))==required:
 					dealer_menu.open_menu()
 				else:
-					_show_info(_nearby,"Drive into the linked dealership's real parking forecourt to browse its inventory.")
+					_show_info(_nearby,"Drive into the linked dealership's real parking forecourt to browse its inventory.",true)
 		"mission":
 			var race:=_linked_race(str(properties.get("race_id","")))
 			if race==null or not bool(race.get("available")):
@@ -527,12 +532,13 @@ func _buy_garage(identity: String) -> void:
 		selector.remote_garage_allowed=true
 		selector.open_hub()
 
-func _show_info(marker: Dictionary,fallback: String) -> void:
+func _show_info(marker: Dictionary,fallback: String,show_reason:bool=false) -> void:
 	if _dialog_open:return
 	for child in destinations.get_children():
 		destinations.remove_child(child);child.queue_free()
 	dialog_title.text=str(marker.get("name","MAP MARKER")).to_upper()
-	message.text=str(marker.get("properties",{}).get("description",fallback))
+	var description:=str(marker.get("properties",{}).get("description","")).strip_edges()
+	message.text=fallback if description.is_empty() else (fallback+"\n\n"+description if show_reason else description)
 	panel.visible=true
 	_dialog_open=true
 	get_tree().paused=true

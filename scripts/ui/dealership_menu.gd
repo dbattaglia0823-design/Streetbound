@@ -1,6 +1,6 @@
 extends CanvasLayer
 ## Location-gated dealership storefront. Browse only while parked at the
-## relevant real shop; purchases unlock vehicles in the Laurel garage.
+## relevant real shop; purchases unlock vehicles for use from an owned garage.
 # Explicit script dependency: class_name lookups are not reliable before Godot imports.
 const OwnershipModel = preload("res://scripts/vehicle/vehicle_ownership.gd")
 const VehicleThumbnail=preload("res://scripts/ui/vehicle_thumbnail.gd")
@@ -55,7 +55,7 @@ func _ready() -> void:
 	launch_button.name = "OpenDealership"
 	launch_button.position = Vector2(410,72)
 	launch_button.custom_minimum_size = Vector2(345,42)
-	launch_button.text = "DEALERSHIP [ F ]"
+	launch_button.text = "DEALERSHIP"+str(get_node("/root/Controls").shortcut_suffix("interact"))
 	RacingStyle.button(launch_button,true,16)
 	launch_button.pressed.connect(open_menu)
 	add_child(launch_button)
@@ -259,6 +259,7 @@ func _show_shop(site: Dictionary) -> void:
 	heading.tooltip_text=heading.text
 	tier_label.text="CLASS  /  "+str(site.tier).to_upper()
 	feedback.text = "Select a vehicle to purchase."
+	feedback.tooltip_text=feedback.text
 	_paused_here = true
 	get_tree().paused = true
 	overlay.visible = true
@@ -471,7 +472,7 @@ func _purchase(id: String) -> void:
 	var result := economy.purchase(id)
 	match result:
 		"purchased":
-			feedback.text = "PURCHASED: %s. Drive to Laurel Motor House to equip it." % str(entry.display_name)
+			feedback.text = "PURCHASED: %s. Equip at an owned garage (Map > Garages)." % str(entry.display_name)
 		"insufficient":
 			feedback.text = "Not enough funds for " + str(entry.display_name)
 		"level_locked":
@@ -481,6 +482,7 @@ func _purchase(id: String) -> void:
 			feedback.text = "Already owned."
 		_:
 			feedback.text = "Unable to complete purchase: " + result
+	feedback.tooltip_text=feedback.text
 	_refresh_cards()
 
 

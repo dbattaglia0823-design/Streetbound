@@ -32,6 +32,9 @@ var custom:=false
 var current_file:=""
 var loaded_label:=""
 var loaded_identity:=""
+var loaded_archive:=""
+var loaded_race_count:=-1
+var publication_counts: Dictionary={}
 var original_session
 var original_world: Dictionary={}
 var original_world_node: MorrowCoast
@@ -58,10 +61,12 @@ var _publisher_loading_token:=0
 func build(e,parent: Node) -> void:
 	loaded_label=str(e.world.data.get("name","Current world"))
 	loaded_identity=str(e.world.data.get("editor_world_id",WorldPublication.current().id))
+	loaded_archive=str(e.world.loaded_archive_path)
+	loaded_race_count=e.world.data.get("editor_races",[]).size()
 	var row:=HBoxContainer.new();parent.add_child(row)
 	selector=OptionButton.new();selector.name="MapPicker";selector.custom_minimum_size=Vector2(150,28)
 	selector.fit_to_longest_item=false;selector.size_flags_horizontal=Control.SIZE_EXPAND_FILL;row.add_child(selector)
-	selector.tooltip_text="Choose a bundled map or personal draft."
+	selector.tooltip_text="PLAY snapshot = compiled map currently loaded. Editable draft = your local source. Bundled baseline = the original packaged map."
 	selector.item_selected.connect(func(index):_select_with_loading(e,index))
 	reload_list()
 	dialog=ConfirmationDialog.new();dialog.title="Create a new map";dialog.ok_button_text="Create map";dialog.min_size=Vector2i(390,280);dialog.process_mode=Node.PROCESS_MODE_ALWAYS;e.add_child(dialog)
@@ -112,10 +117,10 @@ func build_publish_ui(e,parent: Node) -> void:
 	publish_button.tooltip_text="Package the selected saved custom map as the main playable world. Test Drive remains a sandbox."
 	var activate_button=e._btn("Activate bundled PLAY map...",parent,func():_show_catalog_activation(e))
 	activate_button.tooltip_text="Choose the exact verified bundled publication, without overwriting local drafts."
-	import_published_button=e._btn("Open Published Source...",parent,func():_open_published_with_loading(e))
-	import_published_button.tooltip_text="Restore the compiled game's editable source snapshot into your map library without overwriting different local edits."
-	restore_button=e._btn("Restore Testing Map...",parent,func():_show_restore(e))
-	restore_button.tooltip_text="Set Testing Map as the active game without deleting your published map or editing source."
+	import_published_button=e._btn("Open Current PLAY Source...",parent,func():_open_published_with_loading(e))
+	import_published_button.tooltip_text="Open the exact current PLAY version as an editable map. A separate copy is created if the local draft differs."
+	restore_button=e._btn("Restore Bundled Testing Map...",parent,func():_show_restore(e))
+	restore_button.tooltip_text="Switch PLAY to the original bundled Testing Map, not the current edited version. Drafts and history are preserved."
 	publish_dialog=ConfirmationDialog.new()
 	publish_dialog.title="Build selected map as main game world"
 	publish_dialog.ok_button_text="Validate & Publish"
@@ -124,33 +129,58 @@ func build_publish_ui(e,parent: Node) -> void:
 	publish_dialog.confirmed.connect(func():_publish_with_loading(e,false))
 	e.add_child(publish_dialog)
 	restore_dialog=ConfirmationDialog.new()
-	restore_dialog.title="Restore original Testing Map game world?"
-	restore_dialog.dialog_text="Set Testing Map as the active PLAY world. Your published map, source copy, and backups remain intact."
-	restore_dialog.ok_button_text="Restore Testing Map"
+	restore_dialog.title="Restore bundled Testing Map baseline?"
+	restore_dialog.dialog_text="Only the PLAY selection changes. Drafts, published maps and backups are kept."
+	restore_dialog.ok_button_text="Restore bundled baseline"
+	restore_dialog.min_size=Vector2i(550,260)
 	restore_dialog.process_mode=Node.PROCESS_MODE_ALWAYS
 	restore_dialog.confirmed.connect(func():_publish_with_loading(e,true))
 	e.add_child(restore_dialog)
 	_refresh_publication_ui()
 
+## Count races from the immutable source identity, never from a same-named
+## draft. Cache verified publication metadata instead of reparsing on each save.
+func publication_race_count(map:Dictionary)->int:
+	var key:=str(map.get("source",""))+"|"+str(map.get("source_sha256",""))
+	if publication_counts.has(key):return int(publication_counts[key])
+	var source:Variant=JSON.parse_string(FileAccess.get_file_as_string(str(map.get("source",""))))
+	var count:int=source.get("races",[]).size() if source is Dictionary and source.get("races",[]) is Array else -1
+	if count>=0:publication_counts[key]=count
+	return count
+
+static func race_count_text(count:int)->String:
+	if count<0:return "race count unavailable"
+	return "%d race%s"%[count,"" if count==1 else "s"]
+
+func publication_label(map:Dictionary)->String:
+	var kind: String="bundled baseline" if str(map.get("archive",""))==WorldPublication.DEFAULT_ARCHIVE else "published snapshot"
+	return "%s (%s, %s)"%[str(map.get("name","Map")),kind,race_count_text(publication_race_count(map))]
+
 func _refresh_publication_ui() -> void:
 	if not is_instance_valid(publication_status):return
 	var active: Dictionary=WorldPublication.current()
-	var status_text := "\nSelect a saved custom map to publish."
+	var status_text := "\nEditor: loaded PLAY snapshot."
+	if not custom and loaded_archive!=str(active.get("archive","")):
+		status_text="\nEditor: "+loaded_label+" ("+race_count_text(loaded_race_count)+", previously loaded snapshot). Reopen Map Builder to load the current PLAY version."
+	elif not custom:
+		status_text+="\nOpen Current PLAY Source to edit a separate local draft."
 	if custom:
-		status_text="\nCustom map ready to publish."
+		status_text="\nEditor: separate editable draft. Build Game World changes PLAY."
 		if bool(active.get("published",false)) and current_file==str(active.get("id","")):
-			status_text="\nSaved source differs from PLAY. Save to update." if needs_play_sync(active,current_file,FileAccess.get_sha256(Library.folder().path_join(current_file))) else "\nSaved source matches PLAY. Save updates this world."
-	publication_status.text="PLAY loads: "+str(active.name)+status_text
+			status_text="\nEditor: editable PLAY source. Saved source differs from PLAY. Save to update." if needs_play_sync(active,current_file,FileAccess.get_sha256(Library.folder().path_join(current_file))) else "\nEditor: editable PLAY source. Saved revision matches PLAY. Unsaved edits stay local until saved."
+	publication_status.text="PLAY loads: "+publication_label(active)+status_text
 	publish_button.disabled=not custom
 	import_published_button.disabled=not bool(active.get("published",false))
 	if is_instance_valid(delete_button):delete_button.disabled=not custom or current_file==str(active.get("id",""))
+	var baseline:=WorldPublication.default_world()
+	restore_button.text="Restore Bundled Testing Map ("+race_count_text(publication_race_count(baseline))+")..."
 	restore_button.disabled=str(active.get("archive",""))==WorldPublication.DEFAULT_ARCHIVE
 
 func _can_delete(e) -> bool:
 	if not e.active or not e.source_ready or not custom or current_file.is_empty():
 		e._notice("Select a saved custom map. The bundled Testing Map cannot be deleted.");return false
 	if current_file==str(WorldPublication.current().get("id","")):
-		e._notice("Restore Testing Map or publish another world before deleting the active game's source.");return false
+		e._notice("Restore the bundled baseline or publish another world before deleting the active game's source.");return false
 	if e._editing_locked() or not e.draft_points.is_empty() or not e.pending_drag.is_empty():
 		e._notice("Finish or cancel the current edit before deleting a map.");return false
 	return true
@@ -163,7 +193,7 @@ func _show_delete(e) -> void:
 	delete_sha=FileAccess.get_sha256(Library.folder().path_join(current_file))
 	if delete_sha.is_empty():
 		e._notice("The saved map could not be read.");return
-	delete_dialog.dialog_text="Remove '%s' from your map library?\n\nThe map and its current edits will be moved to a recovery folder. Existing backups, bundled presets, published archives and career saves are kept. The editor will return to Testing Map."%str(e.authoring.doc.get("name",current_file))
+	delete_dialog.dialog_text="Remove '%s' from your map library?\n\nThe map and its current edits will be moved to a recovery folder. Existing backups, bundled presets, published archives and career saves are kept. The editor will return to the previously loaded snapshot."%str(e.authoring.doc.get("name",current_file))
 	delete_dialog.popup_centered()
 
 func _delete_current(e) -> void:
@@ -228,7 +258,7 @@ func _show_catalog_activation(e) -> void:
 	dialog.dialog_text="The current PLAY selection will be backed up. Local drafts, career saves and published map history remain unchanged."
 	var choices:=OptionButton.new()
 	for map in WorldPublication.catalog():
-		choices.add_item(str(map.name));choices.set_item_metadata(choices.item_count-1,str(map.id))
+		choices.add_item(str(map.name)+" (bundled, "+race_count_text(publication_race_count(map))+")");choices.set_item_metadata(choices.item_count-1,str(map.id))
 	dialog.add_child(choices)
 	e.add_child(dialog)
 	dialog.get_ok_button().disabled=choices.item_count==0
@@ -256,6 +286,9 @@ func _show_restore(e) -> void:
 	if e._editing_locked() or not e.draft_points.is_empty() or not e.pending_drag.is_empty():
 		e._notice("Finish or cancel your current edit before changing the game world.")
 		return
+	var active:=WorldPublication.current()
+	var baseline:=WorldPublication.default_world()
+	restore_dialog.dialog_text="Current PLAY: "+publication_label(active)+".\n\nReplace with: "+publication_label(baseline)+".\n\nThis switches to the original bundled archive, not your edited map. Local drafts, published archives, backups and career saves remain intact. Return to the title menu to play the restored map."
 	restore_dialog.popup_centered()
 
 func _can_publish(e) -> bool:
@@ -338,12 +371,13 @@ func poll_publisher(e)->void:
 		return
 	var detail:Variant=JSON.parse_string(str(result.output).strip_edges())
 	if _publisher_restore:
-		e._notice("Testing Map is the active game world. Published maps and backups were preserved.")
+		e._notice("Bundled Testing Map ("+race_count_text(publication_race_count(WorldPublication.default_world()))+") is now the active PLAY world. Published maps and backups were preserved.")
 	else:
 		var summary:Dictionary=detail if detail is Dictionary else {}
 		e._notice("Published %s to PLAY: %d roads, %d junctions, %d races. Return to the title menu to play it."%[
 			str(summary.get("name",e.authoring.doc.name)),int(summary.get("roads",0)),
 			int(summary.get("junctions",0)),int(summary.get("races",0))])
+	reload_list()
 
 func _change_weather(e,index: int) -> void:
 	if not custom or not e.source_ready or e._editing_locked():
@@ -375,12 +409,25 @@ func _sync_weather(e) -> void:
 
 func reload_list() -> void:
 	var active:=WorldPublication.current()
-	selector.clear();selector.add_item(loaded_label+(" (PLAY)" if loaded_identity==str(active.id) else " (loaded)"));selector.set_item_metadata(0,"")
+	var loaded_is_play:bool=loaded_archive==str(active.get("archive",""))
+	selector.clear()
+	selector.add_item(loaded_label+(" (PLAY snapshot, " if loaded_is_play else " (loaded snapshot, ")+race_count_text(loaded_race_count)+")")
+	selector.set_item_metadata(0,"")
 	for map in WorldPublication.catalog():
-		if str(map.id)==loaded_identity:continue
-		selector.add_item(str(map.name)+" (bundled)");selector.set_item_metadata(selector.item_count-1,"catalog:"+str(map.id))
+		# A matching map ID is not enough: the user's newer PLAY archive
+		# can have the original bundled ID but completely different races.
+		if str(map.archive)==loaded_archive:continue
+		var baseline_copy:bool=str(map.archive)==WorldPublication.DEFAULT_ARCHIVE
+		if baseline_copy:
+			selector.add_item(str(map.name)+" (bundled baseline, "+race_count_text(publication_race_count(map))+", new copy)")
+			selector.set_item_metadata(selector.item_count-1,"catalog-copy:"+str(map.id))
+		else:
+			selector.add_item(str(map.name)+" (bundled)");selector.set_item_metadata(selector.item_count-1,"catalog:"+str(map.id))
 	for map in Library.list_maps():
-		selector.add_item(map.name);selector.set_item_metadata(selector.item_count-1,map.file)
+		var role: String="editable draft"
+		if str(map.file)==str(active.get("id","")):
+			role="editable PLAY source" if FileAccess.get_sha256(Library.folder().path_join(str(map.file)))==str(active.get("source_sha256","")) else "editable PLAY source, saved revision differs"
+		selector.add_item(str(map.name)+" ("+role+")");selector.set_item_metadata(selector.item_count-1,map.file)
 	for i in selector.item_count:
 		if str(selector.get_item_metadata(i))==current_file:selector.select(i)
 func ready_to_switch(e,preserve_clean: bool=false) -> bool:
@@ -415,7 +462,7 @@ func show_fresh_copy(e) -> void:
 	fresh_copy_dialog.process_mode=Node.PROCESS_MODE_ALWAYS
 	fresh_copy_choices=OptionButton.new()
 	for map in WorldPublication.catalog():
-		fresh_copy_choices.add_item(str(map.name))
+		fresh_copy_choices.add_item(str(map.name)+" (bundled, "+race_count_text(publication_race_count(map))+")")
 		fresh_copy_choices.set_item_metadata(fresh_copy_choices.item_count-1,str(map.id))
 	fresh_copy_dialog.add_child(fresh_copy_choices)
 	e.add_child(fresh_copy_dialog)
@@ -523,6 +570,9 @@ func select(e,index: int) -> void:
 	if file==current_file:return
 	if not ready_to_switch(e):reload_list();return
 	if file.is_empty():restore(e);e._refresh_authoring();e._fit_map();return
+	if file.begins_with("catalog-copy:"):
+		if not import_fresh_copy(e,file.trim_prefix("catalog-copy:")):reload_list()
+		return
 	if file.begins_with("catalog:"):
 		if not open_catalog(e,file.trim_prefix("catalog:")):reload_list()
 		return
@@ -814,7 +864,7 @@ func update_view(e) -> void:
 		e.render_tiles.visible=false
 	e.gizmos.set_view(e.editor_camera.global_position,e.get_viewport().get_visible_rect().size,e.editor_camera.zoom.x)
 	e.zoom_label.text="%.1f%%"%(e.editor_camera.zoom.x*100)
-	e.status.text="%s  |  %d × %d m  |  %d roads · %d regions · %d objects"%[e.authoring.doc.name,e.authoring.doc.world.width,e.authoring.doc.world.height,e.authoring.doc.roads.size(),e.authoring.doc.regions.size(),e.authoring.doc.props.size()]
+	e.status.text="EDITING %s  |  %d x %d m  |  %d roads  |  %d regions  |  %d objects  |  %s"%[e.authoring.doc.name,e.authoring.doc.world.width,e.authoring.doc.world.height,e.authoring.doc.roads.size(),e.authoring.doc.regions.size(),e.authoring.doc.props.size(),race_count_text(e.authoring.doc.get("races",[]).size())]
 func restore(e) -> void:
 	if not custom:return
 	e.world=original_world_node;e.gizmos.world=e.world;e.authoring=original_session;custom=false;current_file="";recovery_error="";recovery_note="";recovery_conflict=false
@@ -892,7 +942,7 @@ func open_release_center(e) -> void:
 				if valid.call():
 					var backup_root:=Library.folder().path_join("publish-backups")
 					show_result.call(_release_command(["--install",path,"--backup-dir",ProjectSettings.globalize_path(backup_root)]))
-					_refresh_publication_ui()
+					_refresh_publication_ui();reload_list()
 				confirm.queue_free())
 			confirm.canceled.connect(confirm.queue_free);confirm.popup_centered())
 		picker.canceled.connect(picker.queue_free);picker.popup_centered_ratio(.7))
@@ -928,7 +978,7 @@ func open_release_center(e) -> void:
 		window.add_child(confirm);confirm.confirmed.connect(func():
 			if valid.call():
 				show_result.call(_release_command(["--rollback",ProjectSettings.globalize_path(path),"--backup-dir",ProjectSettings.globalize_path(backups_path)]))
-				_refresh_publication_ui()
+				_refresh_publication_ui();reload_list()
 			confirm.queue_free())
 		confirm.canceled.connect(confirm.queue_free);confirm.popup_centered())
 	rollback_button.disabled=published.item_count==0

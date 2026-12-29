@@ -246,11 +246,23 @@ func start_race(dynamic_token:String="") -> bool:
 	state="countdown";countdown=3;elapsed=0;next_checkpoint=1;lap=1;result="";_gate_armed=true
 	_previous_m=player.global_position/PPM;player.add_to_group("race_participant");_refresh();return true
 
+func personal_best_seconds()->float:
+	if not is_instance_valid(economy) or not economy.workshop.has("records"):return 0.0
+	var key:=EventRules.event_key(world_id,str(definition.get("id","")))
+	return maxf(0.0,float(economy.workshop.records.get(key,0))*.001)
+
+func _effective_opponent_pool()->Array:
+	var explicit:Array=definition.get("opponent_pool",[])
+	if not explicit.is_empty():return explicit.duplicate()
+	if definition.get("enemy_starts",[]).is_empty() or not is_instance_valid(player):return []
+	var entry:=Catalog.find_by_id(str(player.config.audio_sample_id))
+	return Difficulty.fallback_opponents(entry,player.config,definition.enemy_starts.size())
+
 func _spawn_rivals() -> bool:
 	_clear_rivals()
 	if definition.get("enemy_starts",[]).is_empty():return true
 	# Shuffle once per race; cycle only when more rivals than catalog choices.
-	var pool: Array=definition.get("opponent_pool",[]).duplicate()
+	var pool: Array=_effective_opponent_pool()
 	pool.shuffle()
 	# Fresh local RNG for every starting grid; no networked or persisted inventory.
 	_rival_build_rng.randomize()
@@ -280,8 +292,8 @@ func _spawn_rivals() -> bool:
 				enemy.queue_free()
 				return false
 		else:
-			# Legacy empty pool retains the player's model and appearance,
-			# but starts from catalog stock rather than copying owned upgrades.
+			# Emergency fallback if no compatible catalog model can be loaded,
+			# still starts from stock rather than copying owned upgrades.
 			catalog_vehicle=Catalog.find_by_id(str(player.config.audio_sample_id))
 			if not catalog_vehicle.is_empty():enemy.config=Catalog.make_configuration(catalog_vehicle)
 			else:enemy.config=(load("res://resources/sport_coupe.tres") as VehicleConfig).duplicate(true)
@@ -690,6 +702,11 @@ func _physics_process(dt: float) -> void:
 	world_guidance.set_guidance(navigation,player,state in ["countdown","running"] and not awaiting_escape and not _using_mixed_grade_route)
 	_draw_clock+=dt
 	if _draw_clock>=.1:_draw_clock=0;_refresh();queue_redraw()
+func _start_prompt()->String:
+	var controls:=get_node_or_null("/root/Controls")
+	var hint:=str(controls.call("shortcut_hint","interact",true)) if is_instance_valid(controls) and controls.has_method("shortcut_hint") else "F / R3"
+	return "[ "+hint+" ] START" if not hint.is_empty() else "START AVAILABLE"
+
 func _refresh() -> void:
 	if navigation!=null:
 		var index:int=next_checkpoint if state=="running" else 0
@@ -703,7 +720,7 @@ func _refresh() -> void:
 		status_strip.set_status("running",false,"%s%s / FINISH COMPLETE\nLOSE POLICE / %ds / REWARDS PENDING"%["LIVE EVENT / " if not dynamic_claim_id.is_empty() else "",race_title,ceili(escape_remaining)])
 		return
 	match state:
-		"idle":message="%s / %s\n%s"%[race_title,race_type,"LOCKED: "+restriction if not restriction.is_empty() else "[ F ] START" if nearby and can_stage() else "SLOW TO 15 MPH" if not StartArea.can_stage_at_speed(player.linear_velocity.length()) else "ENTER START AREA"]
+		"idle":message="%s / %s\n%s"%[race_title,race_type,"LOCKED: "+restriction if not restriction.is_empty() else _start_prompt() if nearby and can_stage() else "SLOW TO 15 MPH" if not StartArea.can_stage_at_speed(player.linear_velocity.length()) else "ENTER START AREA"]
 		"countdown":message="%s\nWAIT FOR GREEN"%race_title
 		"running":message="%s / %.2fs\nLAP %d/%d · NEXT %s · %d AI · Pause to quit"%[race_title,elapsed,lap,int(definition.get("laps",1)),"FINISH" if next_checkpoint==0 or (definition.mode=="sprint" and next_checkpoint==checkpoints.size()-1) else "CHECKPOINT %d"%next_checkpoint,rivals.size()]
 	if state=="running" and definition.get("competition","")=="drift":

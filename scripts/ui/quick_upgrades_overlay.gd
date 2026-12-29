@@ -96,6 +96,7 @@ var _online_input_lock:=false
 var _prior_external_input:=false
 @onready var online_session: Node=get_node_or_null("/root/OnlineSession")
 var last_result := ""
+var _shortcut_clock:=0.0
 
 
 func _ready() -> void:
@@ -104,8 +105,7 @@ func _ready() -> void:
 	layer = 18
 	launch_button = Button.new()
 	launch_button.name = "OpenQuickUpgrades"
-	launch_button.text = "UPGRADES [U]"
-	launch_button.tooltip_text="Open quick upgrades [U]"
+	_update_launch_shortcut()
 	launch_button.add_theme_font_size_override("font_size", 13)
 	launch_button.pressed.connect(open_menu)
 	_style_button(launch_button, false)
@@ -901,7 +901,20 @@ func _unhandled_input(event: InputEvent) -> void:
 		get_viewport().set_input_as_handled()
 
 
+func _update_launch_shortcut()->void:
+	if not is_instance_valid(launch_button):return
+	var controls:=get_node("/root/Controls")
+	var text:="UPGRADES"+str(controls.shortcut_suffix("upgrades"))
+	if launch_button.text!=text:launch_button.text=text
+	var tooltip:="Open quick upgrades"+str(controls.shortcut_suffix("upgrades",true))
+	if launch_button.tooltip_text!=tooltip:launch_button.tooltip_text=tooltip
+
+
 func _process(_dt: float) -> void:
+	_shortcut_clock-= _dt
+	if _shortcut_clock<=0.0:
+		_shortcut_clock=.12
+		_update_launch_shortcut()
 	# The shortcut belongs to free-roam gameplay, not above the existing
 	# garage, pause/settings, dealership or other modal menus.
 	if not overlay.visible and is_instance_valid(launch_button):

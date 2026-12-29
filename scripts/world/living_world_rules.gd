@@ -4,6 +4,8 @@ const RATE:=36.0
 const DAY:=86400.0
 const START:=43200.0
 const MAX_TIME:=315360000.0
+const DEALERSHIP_OPEN_HOUR:=8
+const DEALERSHIP_CLOSE_HOUR:=20
 
 static func valid_time(value: Variant) -> bool:
 	return (value is int or value is float) and is_finite(float(value)) and float(value)>=0.0 and float(value)<=MAX_TIME
@@ -25,9 +27,12 @@ static func until_hour(seconds: float,target: int) -> float:
 static func open_at(seconds: float,kind: String) -> bool:
 	var h:=hour(seconds)
 	match kind:
-		"dealership":return h>=8.0 and h<20.0
+		"dealership":return h>=float(DEALERSHIP_OPEN_HOUR) and h<float(DEALERSHIP_CLOSE_HOUR)
 		"workshop":return h>=7.0 and h<19.0
 		_:return true
+
+static func dealership_hours_text() -> String:
+	return "%02d:00-%02d:00" % [DEALERSHIP_OPEN_HOUR,DEALERSHIP_CLOSE_HOUR]
 
 static func traffic_factor(seconds: float) -> float:
 	var h:=hour(seconds)

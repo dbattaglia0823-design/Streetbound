@@ -911,7 +911,7 @@ func _event_card(race: Node) -> void:
 	_label(row, "EventName", heading, Rect2(273, 12, 292, 36), 20)
 	var label_type: String=str(race.get("race_type")).to_upper()
 	if not definition.is_empty():
-		label_type=str(definition.get("category","street")).to_upper()+"  /  "+str(definition.get("difficulty","rookie")).to_upper()
+		label_type=str(definition.get("category","street")).to_upper()+"  /  CHOOSE DIFFICULTY"
 	_label(row, "EventType",label_type,
 		Rect2(273, 51, 291, 22), 12, LIME)
 	var length_m:=0.0

@@ -71,6 +71,8 @@ var full_view: Control
 var mini_cursor: Polygon2D
 var full_cursor: Polygon2D
 var atlas_scale_label: Label
+var atlas_close_button:Button
+var atlas_control_hint:Label
 var large := false
 var minimap_shape := "square"
 var detailed_minimap:=false
@@ -257,7 +259,7 @@ func _ready() -> void:
 	button(header,"Find car",func():
 		full_view.focus_on(vehicle.position/20,full_view.fit_scale*5)
 		full_view.follow_car=true)
-	button(header,"Close [Tab]",func()->void:large=false)
+	atlas_close_button=button(header,"Close",_controller_close_atlas)
 	var contents := HBoxContainer.new()
 	contents.add_theme_constant_override("separation",14)
 	body.add_child(contents)
@@ -317,7 +319,8 @@ func _ready() -> void:
 	full_cursor=full_view.cursor
 	atlas_scale_label=text(right,"N ↑  NORTH UP  /  Wheel to zoom · Drag to pan",12)
 	full_view.view_changed.connect(_update_scale)
-	text(body,"TAB close · Hover G for garage travel · Click destinations for GPS · Right-click clears · Drag to pan · Wheel to zoom",12,Color("c5d0ba"))
+	atlas_control_hint=text(body,"",12,Color("c5d0ba"))
+	_update_atlas_controls()
 	full.visible=false
 	get_node("/root/MenuNavigation").register_scope(full,17,_controller_close_atlas)
 	set_minimap_shape(minimap_shape)
@@ -862,6 +865,20 @@ func _update_scale() -> void:
 	if atlas_scale_label==null or full_view==null: return
 	atlas_scale_label.text="NORTH UP    ·    %.1f× detail    ·    Scroll to zoom / drag to pan"%[full_view.pixels_per_m/full_view.fit_scale]
 
+func _update_atlas_controls()->void:
+	if not is_instance_valid(atlas_close_button) or not is_instance_valid(atlas_control_hint):return
+	var controls:=get_node_or_null("/root/Controls")
+	var shortcut:String=controls.shortcut_hint("map",true) if is_instance_valid(controls) else ""
+	# Escape and the controller's fixed Back controls remain reachable even
+	# if the map action is unbound, shared with a text field, or remapped.
+	var close:="Close [Esc / B]"
+	if atlas_close_button.text!=close:atlas_close_button.text=close
+	var help:="Esc / controller B close"
+	if not shortcut.is_empty():help+=" · Map shortcut: "+shortcut
+	help+=" · Hover garage icon to travel · Click destination for GPS · Right-click clears · Drag / wheel"
+	if atlas_control_hint.text!=help:atlas_control_hint.text=help
+
+
 func _controller_close_atlas() -> void:
 	_hide_garage_popup()
 	large=false
@@ -869,12 +886,44 @@ func _controller_close_atlas() -> void:
 	get_viewport().gui_release_focus()
 
 func _input(event: InputEvent) -> void:
-	# The F1 input-capture menu no longer exists. Map toggling is only
-	# gated by the pause state, which still protects Settings input.
-	if event.is_action_pressed("map") and not get_tree().paused:
-		large=not large
-		full.visible=large
-		get_viewport().set_input_as_handled()
+	if get_tree().paused or not is_instance_valid(full):return
+	var key:=event as InputEventKey
+	var escape:=is_instance_valid(key) and key.pressed and not key.echo and (key.keycode==KEY_ESCAPE or key.physical_keycode==KEY_ESCAPE)
+	var map_pressed:=event.is_action_pressed("map")
+	if not escape and not map_pressed:return
+	var navigation:=get_node_or_null("/root/MenuNavigation")
+	var scope:Dictionary=navigation.active_scope() if is_instance_valid(navigation) else {}
+	var owns_atlas:bool=large and full.visible and (scope.is_empty() or scope.root.get_ref()==full)
+	# Leave modal menus alone even in multiplayer, where the tree isn't
+	# paused. A focused native popup must also retain its own Back action.
+	if not scope.is_empty() and not owns_atlas:return
+	if owns_atlas:
+		for field:OptionButton in [atlas_category,atlas_state,atlas_band,atlas_class,atlas_focus]:
+			if is_instance_valid(field) and field.get_popup().visible:return
+	if is_instance_valid(key):
+		if not key.pressed or key.echo:return
+		if owns_atlas and escape:
+			_controller_close_atlas()
+			get_viewport().set_input_as_handled()
+			return
+		# Let the search field receive ordinary text (including a remapped
+		# map key). Tab is explicitly retained as a non-text map shortcut.
+		var focused:=get_viewport().gui_get_focus_owner()
+		if owns_atlas and ((focused is LineEdit and focused.editable) or (focused is TextEdit and focused.editable)) and key.keycode!=KEY_TAB and key.physical_keycode!=KEY_TAB:return
+	if not map_pressed:return
+	# Keep fixed controller navigation usable when a player maps the
+	# atlas action to A, B, the D-pad, shoulder buttons or the left stick.
+	if owns_atlas and event is InputEventJoypadButton and event.button_index in [JOY_BUTTON_A,JOY_BUTTON_B,JOY_BUTTON_START,JOY_BUTTON_DPAD_LEFT,JOY_BUTTON_DPAD_RIGHT,JOY_BUTTON_DPAD_UP,JOY_BUTTON_DPAD_DOWN,JOY_BUTTON_LEFT_SHOULDER,JOY_BUTTON_RIGHT_SHOULDER]:return
+	if owns_atlas and event is InputEventJoypadMotion and event.axis in [JOY_AXIS_LEFT_X,JOY_AXIS_LEFT_Y]:return
+	# An atlas click, right-click, or scroll always belongs to its UI. A
+	# user who binds Map to one of these can close it with Esc or Close.
+	if owns_atlas and event is InputEventMouseButton and event.button_index in [MOUSE_BUTTON_LEFT,MOUSE_BUTTON_RIGHT,MOUSE_BUTTON_MIDDLE,MOUSE_BUTTON_WHEEL_UP,MOUSE_BUTTON_WHEEL_DOWN,MOUSE_BUTTON_WHEEL_LEFT,MOUSE_BUTTON_WHEEL_RIGHT]:return
+	if owns_atlas:_controller_close_atlas()
+	else:
+		large=true
+		full.show()
+		_update_atlas_controls()
+	get_viewport().set_input_as_handled()
 
 func _active_race_navigation() -> RefCounted:
 	for race in races:
@@ -906,7 +955,9 @@ func _process(_dt: float) -> void:
 	if is_instance_valid(marker_source) and marker_source!=_connected_marker_source:
 		_connected_marker_source=marker_source
 		marker_source.owned_travel_completed.connect(_atlas_travel_completed)
-	if full.visible and not _atlas_was_open:_refresh_atlas()
+	if full.visible and not _atlas_was_open:
+		_refresh_atlas()
+		_update_atlas_controls()
 	if not full.visible and garage_popup.visible:_hide_garage_popup()
 	if full.visible and garage_popup.visible:
 		if _garage_popup_hide_at>=0 and Time.get_ticks_msec()>=_garage_popup_hide_at and not _garage_popup_hover_inside and not _garage_popup_pinned:

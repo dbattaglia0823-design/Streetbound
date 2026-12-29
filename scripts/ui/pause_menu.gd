@@ -1470,7 +1470,7 @@ func _unhandled_input(event: InputEvent) -> void:
 	get_viewport().set_input_as_handled()
 	if not menu_open:
 		pause_game()
-	elif menu_state == "settings" and settings_tab in ["controls","gameplay"]:
+	elif menu_state == "settings" and settings_tab in ["controls","graphics","gameplay"]:
 		_set_settings_tab("general")
 	elif menu_state in ["settings", "multiplayer", "confirm"]:
 		back_to_pause()

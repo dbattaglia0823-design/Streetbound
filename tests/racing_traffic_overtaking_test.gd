@@ -228,7 +228,7 @@ func _run() -> void:
 	main.vehicle_damage_service.fuel.refill()
 	main.vehicle_damage_service._apply_drive_condition()
 	race.definition=race.definition.duplicate(true)
-	race.definition.opponent_pool=[]
+	race.definition.opponent_pool=[str(player.config.audio_sample_id)]
 	civilian.enabled=true
 	civilian.clear_traffic()
 	player.global_position=race.start_m*20.0

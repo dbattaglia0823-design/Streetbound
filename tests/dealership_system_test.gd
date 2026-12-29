@@ -5,6 +5,7 @@ const Catalog = preload("res://scripts/vehicle/player_vehicle_catalog.gd")
 const Ownership = preload("res://scripts/vehicle/vehicle_ownership.gd")
 const DealerConfig = preload("res://scripts/world/dealership_config.gd")
 const Pavement = preload("res://scripts/world/dealership_pavement.gd")
+const LivingRules=preload("res://scripts/world/living_world_rules.gd")
 const PPM := 20.0
 var failures: Array[String] = []
 
@@ -320,6 +321,7 @@ func run() -> void:
 	check("buy_deducts_correct_amount",
 		starter.balance == before - int(buy_entry.price_usd),starter.balance)
 	check("purchase_unlocks_owned_vehicle",starter.owns(str(buy_entry.id)))
+	check("purchase_feedback_guides_to_owned_garage_and_map",menu.feedback.text.contains("owned garage") and menu.feedback.text.contains("Map > Garages") and not menu.feedback.text.contains("Laurel") and menu.feedback.tooltip_text==menu.feedback.text,menu.feedback.text)
 	var still_sorted := true
 	for i in range(1,menu.cards.size()):
 		still_sorted = still_sorted and int((menu.cards[i-1].entry as Dictionary).price_usd) <= int((menu.cards[i].entry as Dictionary).price_usd)
@@ -338,6 +340,47 @@ func run() -> void:
 	check("shop_shows_owned_status_after_purchase",own_action_disabled)
 	menu.close_menu()
 	check("leaving_shop_restores_driving",not paused and not menu.overlay.visible)
+	# The same actual marker controller must explain closed hours even
+	# when a saved map marker carries an empty or custom description.
+	var marker_controller:Node=main.authored_map_markers
+	var marker_snapshot:Array[Dictionary]=marker_controller.markers.duplicate()
+	var centre:=car.global_position/PPM
+	var fixture_shop:Dictionary={"id":"qa-closed-shop","type":"dealership","name":"QA Shop","x":centre.x,"y":centre.y,"properties":{"description":"","dealer_inventory":["ford-fiesta"]}}
+	marker_controller.markers.assign([fixture_shop])
+	var time_controller:Node=world.living_world
+	time_controller.seconds=23.0*3600.0
+	marker_controller.activate()
+	check("closed_authored_shop_has_opening_hours_not_empty_dialog",marker_controller.panel.visible and marker_controller.message.text.contains(LivingRules.dealership_hours_text()) and marker_controller.message.text.contains("closed"))
+	marker_controller._close_travel()
+	fixture_shop.properties.description="Specialist showroom"
+	marker_controller.activate()
+	check("closed_shop_preserves_description_after_actual_reason",marker_controller.panel.visible and marker_controller.message.text.contains(LivingRules.dealership_hours_text()) and marker_controller.message.text.contains("Specialist showroom"))
+	marker_controller._close_travel()
+	time_controller.seconds=12.0*3600.0
+	marker_controller.activate()
+	check("authored_shop_opens_for_browsing_during_displayed_hours",menu.overlay.visible and not marker_controller.panel.visible)
+	menu.close_menu()
+	# Exercise actual time-skip access against a custom footprint beyond
+	# the old hard-coded 12 m circle and retain boundary/ownership gates.
+	var original_garage:Node=time_controller.garage
+	var original_home:Dictionary=time_controller.home
+	time_controller.garage=null
+	time_controller.home={}
+	var fixture_garage:Dictionary={"id":"qa-rest-garage","type":"garage","name":"QA Garage","x":centre.x,"y":centre.y,"properties":{"garage_default":true,"interaction_shape":"custom","interaction_points":[[-25,-10],[25,-10],[25,20],[-25,20]]}}
+	marker_controller.markers.assign([fixture_garage])
+	car.global_position=(centre+Vector2(15,5))*PPM
+	check("rest_allowed_throughout_owned_custom_garage",time_controller.rest_location()=="QA Garage" and time_controller._allowed())
+	car.global_position=(centre+Vector2(0,-11))*PPM
+	check("rest_rejected_outside_custom_garage_even_within_legacy_radius",time_controller.rest_location().is_empty())
+	car.global_position=(centre+Vector2(15,5))*PPM
+	fixture_garage.properties.garage_default=false
+	fixture_garage.properties.garage_requires_purchase=true
+	fixture_garage.properties.garage_price=1000
+	check("rest_rejected_at_unowned_custom_garage",time_controller.rest_location().is_empty())
+	marker_controller.markers.assign(marker_snapshot)
+	time_controller.garage=original_garage
+	time_controller.home=original_home
+	car.global_position=centre*PPM
 	check("garage_rejects_unowned_vehicle_switch",
 		not starter.owns("bugatti-chiron"))
 	# Buying never changes the active car automatically: the owned car is

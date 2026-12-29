@@ -111,6 +111,12 @@ func _run() -> void:
 		dash.map_status.position.y + dash.map_status.size.y < area_card.size.y)
 	check("real_events_populate_cards",
 		dash.event_rows.size() > 0 and dash.events_list.get_child_count()==dash.event_rows.size())
+	var current_difficulty_labels:=true
+	for i in dash.event_rows.size():
+		var race:Node=dash._available_events()[i]
+		if not dash._event_definition(race).is_empty():
+			current_difficulty_labels=current_difficulty_labels and str(dash.event_rows[i].get_node("EventType").text).contains("CHOOSE DIFFICULTY")
+	check("authored_events_show_selectable_not_fixed_difficulty",current_difficulty_labels)
 	var maps_match:=true
 	for i in dash.event_rows.size():
 		var race: Node=dash._available_events()[i]

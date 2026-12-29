@@ -1,6 +1,7 @@
 extends Node
 const Rules=preload("res://scripts/world/living_world_rules.gd")
 const Objective=preload("res://scripts/world/objective_road_layer.gd")
+const MarkerRules=preload("res://scripts/world/authored_marker_rules.gd")
 const PPM:=20.0
 var host: Node
 var world: Node2D
@@ -123,8 +124,8 @@ func rest_location() -> String:
 		for marker in markers.get("markers"):
 			if str(marker.type) not in ["home","garage"] or not bool(markers.call("_enabled",marker)):continue
 			if not Objective.matches(player,Objective.marker_layer(marker)):continue
-			var p:=Vector2(float(marker.x),float(marker.y))
-			if player.global_position.distance_to(p*PPM)/PPM<=float(marker.get("properties",{}).get("radius_m",12.0)):
+			# Rest follows the same authored footprint as the workshop and repair trigger.
+			if MarkerRules.contains_interaction(marker,player.global_position/PPM):
 				return str(marker.get("name","Home / garage"))
 	if not home.is_empty() and player.global_position.distance_to(Vector2(home.point)*PPM)/PPM<=float(home.radius):
 		return "Laurel residence"

@@ -20,6 +20,17 @@ func key_input(key_code: int) -> void:
 	event.physical_keycode = key_code
 	root.push_input(event)
 
+func typed_input(key_code:int,unicode:int)->void:
+	for pressed in [true,false]:
+		var event:=InputEventKey.new()
+		event.pressed=pressed
+		event.keycode=key_code
+		event.physical_keycode=key_code
+		event.unicode=unicode
+		root.push_input(event,true)
+		await process_frame
+
+
 func mouse_input(button_index: int) -> void:
 	var event := InputEventMouseButton.new()
 	event.button_index = button_index
@@ -248,10 +259,45 @@ func _run() -> void:
 	check("high_refresh_preserves_full_quality_and_physics",Engine.max_fps==0 and Engine.physics_ticks_per_second==120 and main.ground.scenery_shadows and main.ground.get_node("AmbientTraffic").user_density_factor==1.0 and not bool(menu.settings_store.get_setting("vsync")) and int(menu.settings_store.get_setting("minimap_fps"))==30)
 	for key in saved_graphics:menu.settings_store.set_setting(key,saved_graphics[key])
 	menu._apply_graphics_settings()
+	key_input(KEY_ESCAPE)
+	await process_frame
+	check("escape_from_graphics_returns_to_general_like_controller",menu.settings_tab=="general" and menu.menu_state=="settings" and paused)
 	menu.back_to_pause()
 	menu.resume_game()
 	check("pause_menu_resumes_and_does_not_leave_capture",
 		not paused and menu.capture_action=="")
+	# Actual GUI search receives a printable remapped Map key rather than
+	# closing the atlas. The fixed Escape action still closes it.
+	var hud:Node=get_first_node_in_group("streetbound_world_map_hud")
+	var map_key:=InputEventKey.new()
+	map_key.keycode=KEY_T;map_key.physical_keycode=KEY_T
+	check("map_defaults_have_live_shortcut_hint",controls.shortcut_hint("map",true)=="Tab / View" and controls.shortcut_hint("interact",true)=="F / R3")
+	check("remap_map_to_printable_key_for_search",str(controls.rebind("map","keyboard",map_key).status)=="bound")
+	await typed_input(KEY_T,116)
+	check("remapped_map_opens_with_updated_hint",hud.large and hud.full.visible and "Map shortcut: T / View" in hud.atlas_control_hint.text and "Esc" in hud.atlas_close_button.text)
+	hud.atlas_search.text=""
+	hud.atlas_search.grab_focus()
+	await process_frame
+	await typed_input(KEY_T,116)
+	check("atlas_search_receives_remapped_map_key",hud.large and hud.atlas_search.text=="t")
+	await typed_input(KEY_ESCAPE,0)
+	check("escape_closes_atlas_even_in_search",not hud.large and not hud.full.visible and not root.gui_get_focus_owner()==hud.atlas_search and not paused)
+	# A real unpaused menu scope is enough to protect online modal input
+	# without creating a network session or granting gameplay privileges.
+	var upgrades:Node=main.quick_upgrades
+	upgrades.overlay.show()
+	await process_frame
+	await typed_input(KEY_T,116)
+	check("unpaused_modal_owns_input_before_map",not hud.large and upgrades.overlay.visible)
+	upgrades.overlay.hide()
+	# Verify the shared cached hints refresh when keys change and expose no
+	# imaginary shortcuts when both device bindings are cleared.
+	var new_key:=InputEventKey.new()
+	new_key.keycode=KEY_J;new_key.physical_keycode=KEY_J
+	check("rebind_upgrades_hint",str(controls.rebind("upgrades","keyboard",new_key).status)=="bound")
+	upgrades._update_launch_shortcut()
+	check("upgrades_button_displays_live_binding","J" in upgrades.launch_button.tooltip_text and "[U]" not in upgrades.launch_button.text)
+	check("clear_keyboard_and_pad_map_for_no_fake_hint",controls.clear_binding("map","keyboard") and controls.clear_binding("map","controller") and controls.shortcut_hint("map",true).is_empty() and controls.shortcut_suffix("map").is_empty())
 	main.queue_free()
 	controls.restore_defaults()
 	paused = false

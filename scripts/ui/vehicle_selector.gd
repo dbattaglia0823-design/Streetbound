@@ -55,8 +55,8 @@ func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	launch_button = Button.new()
 	launch_button.name = "OpenVehicleSelector"
-	launch_button.text = "GARAGE [G]"
-	launch_button.tooltip_text="Open vehicle garage [G]"
+	launch_button.text = "GARAGE"+get_node("/root/Controls").shortcut_suffix("garage")
+	launch_button.tooltip_text="Open vehicle garage"+get_node("/root/Controls").shortcut_suffix("garage",true)
 	RacingStyle.button(launch_button,true,14)
 	launch_button.pressed.connect(open_hub)
 	add_child(launch_button)
@@ -398,25 +398,27 @@ func _can_open_garage() -> bool:
 func _update_garage_access() -> void:
 	if overlay == null or overlay.visible or launch_button == null:
 		return
+	var suffix:String=get_node("/root/Controls").shortcut_suffix("garage")
+	var tooltip_suffix:String=get_node("/root/Controls").shortcut_suffix("garage",true)
 	if is_instance_valid(marker_source):
 		var marker: Dictionary=marker_source.call("nearby_garage_for",player)
 		if not marker.is_empty():
 			launch_button.visible=bool(marker_source.call("_enabled",marker))
 			launch_button.disabled=not _can_open_garage()
-			launch_button.text="OPEN GARAGE [G]"
-			launch_button.tooltip_text="Open Garage [G]"
+			launch_button.text="OPEN GARAGE"+suffix
+			launch_button.tooltip_text="Open Garage"+tooltip_suffix
 			return
 	if remote_garage_allowed and not is_instance_valid(marker_source):
 		launch_button.visible=true
 		launch_button.disabled=false
-		launch_button.text="OPEN GARAGE [G]"
-		launch_button.tooltip_text="Open Garage [G]"
+		launch_button.text="OPEN GARAGE"+suffix
+		launch_button.tooltip_text="Open Garage"+tooltip_suffix
 		return
 	if not is_instance_valid(garage):
 		launch_button.visible = allow_unrestricted_selection
 		launch_button.disabled = not allow_unrestricted_selection
-		launch_button.text = "CARS [G]"
-		launch_button.tooltip_text="Open Cars [G]"
+		launch_button.text = "CARS"+suffix
+		launch_button.tooltip_text="Open Cars"+tooltip_suffix
 		return
 	var prompt_text: String = garage.prompt()
 	launch_button.visible = not prompt_text.is_empty()
@@ -425,7 +427,9 @@ func _update_garage_access() -> void:
 		# Keep the same actionable/disabled state and full guidance in the
 		# tooltip, but show concise contextual copy within the compact dock.
 		launch_button.tooltip_text=prompt_text
-		if prompt_text.begins_with("OPEN GARAGE"):launch_button.text="OPEN GARAGE [G]"
+		if prompt_text.begins_with("OPEN GARAGE"):
+			launch_button.text="OPEN GARAGE"+suffix
+			launch_button.tooltip_text="Open Garage"+tooltip_suffix
 		elif prompt_text.begins_with("SLOW TO"):launch_button.text="SLOW TO 15 MPH"
 		elif prompt_text.begins_with("DRIVE INTO"):launch_button.text="GARAGE / "+prompt_text.get_slice("/",1).strip_edges()
 		else:launch_button.text=prompt_text

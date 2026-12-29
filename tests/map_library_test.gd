@@ -12,8 +12,8 @@ func selector_has_exact_maps(switcher, custom_files: Array[String]) -> bool:
 	# silently dropping entries or letting duplicate/stale rows pass.
 	var expected: Array[String]=[""]
 	for map in Publication.catalog():
-		if str(map.id)!=str(switcher.loaded_identity):
-			expected.append("catalog:"+str(map.id))
+		if str(map.archive)!=str(switcher.loaded_archive):
+			expected.append(("catalog-copy:" if str(map.archive)==Publication.DEFAULT_ARCHIVE else "catalog:")+str(map.id))
 	expected.append_array(custom_files)
 	var actual: Array[String]=[]
 	for i in switcher.selector.item_count:
@@ -33,8 +33,15 @@ func run() -> void:
 	var e=scene.native_world_editor;var original=e.authoring;var switcher=e.map_switcher
 	check("publish_controls_exist_and_active_default_is_safe",
 		is_instance_valid(switcher.publish_button) and
-		switcher.publish_button.disabled and switcher.restore_button.disabled and
+		switcher.publish_button.disabled and switcher.restore_button.disabled==(str(Publication.current().archive)==Publication.DEFAULT_ARCHIVE) and
 		is_instance_valid(switcher.publication_status))
+	var active:=Publication.current()
+	var bundled:=Publication.default_world()
+	check("play_and_bundled_labels_show_actual_race_counts",switcher.selector.get_item_text(0).contains("PLAY snapshot, "+switcher.race_count_text(switcher.loaded_race_count)) and switcher.publication_status.text.contains(switcher.publication_label(active)) and switcher.restore_button.text.contains("Bundled Testing Map ("+switcher.race_count_text(switcher.publication_race_count(bundled))+")"))
+	if str(active.archive)!=str(bundled.archive):
+		switcher._show_restore(e)
+		check("restore_confirmation_distinguishes_current_and_baseline",switcher.restore_dialog.visible and switcher.restore_dialog.dialog_text.contains("Current PLAY: "+switcher.publication_label(active)) and switcher.restore_dialog.dialog_text.contains("Replace with: "+switcher.publication_label(bundled)))
+		switcher.restore_dialog.hide()
 	switcher.show_create(e)
 	check("new_map_opens_size_dialog",switcher.dialog.visible and switcher.width.min_value==600 and switcher.width.max_value==24000)
 	switcher.map_name.text="Lake district";switcher.width.value=1200;switcher.height.value=900;switcher.create_map(e);switcher.dialog.hide()

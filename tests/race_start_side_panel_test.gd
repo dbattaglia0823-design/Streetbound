@@ -44,6 +44,36 @@ func _run() -> void:
 		card.visible and not button.disabled and
 		button.text.contains("F") and button.text.contains("R3") and not hud.get("panel").visible)
 	check("visible_race_entry_uses_real_world_map_model",art.get("model")!=null and art.get("model").get("data")==game.ground.data)
+	var wallet:VehicleOwnership=game.vehicle_ownership
+	wallet.persist_enabled=false
+	var original_records:Dictionary=wallet.workshop.records.duplicate(true)
+	var event_key:=str(drag.world_id)+"::"+str(drag.definition.id)
+	wallet.workshop.records.erase(event_key)
+	wallet.workshop.records["another-map::"+str(drag.definition.id)]=1234
+	card.call("update_eligibility")
+	check("unknown_authored_best_is_not_borrowed_from_other_map",not card.best_label.text.contains("1.23"))
+	wallet.workshop.records[event_key]=48321
+	card.call("update_eligibility")
+	check("authored_race_card_reads_its_saved_event_best",card.best_label.text=="BEST  48.32s")
+	wallet.workshop.records[event_key]=47258
+	card.call("update_eligibility")
+	check("authored_race_card_refreshes_new_personal_best",card.best_label.text=="BEST  47.26s")
+	wallet.workshop.records=original_records
+	var controls:Node=root.get_node("Controls")
+	var old_key:InputEvent=controls.binding("interact","keyboard")
+	var old_controller:InputEvent=controls.binding("interact","controller")
+	# Exercise the same non-persistent setter and cache invalidation as
+	# production bindings instead of bypassing the Controls service.
+	controls.bind_key("interact",KEY_T,false)
+	controls._replace_kind("interact","controller",null)
+	card.call("update_eligibility")
+	check("race_start_card_uses_current_remapped_input",button.text.contains("[T]") and not button.text.contains("R3") and card.hint_label.text.contains("T START"))
+	controls._replace_kind("interact","keyboard",null)
+	card.call("update_eligibility")
+	check("unbound_race_interact_has_click_only_hint",not button.text.contains("[") and card.hint_label.text.contains("CLICK START"))
+	controls._replace_kind("interact","keyboard",old_key)
+	controls._replace_kind("interact","controller",old_controller)
+	card.call("update_eligibility")
 	button.pressed.emit()
 	check("click_starts_same_race_as_F_with_zero_rolling_headstart",
 		drag.state == "countdown" and car.linear_velocity.is_zero_approx() and

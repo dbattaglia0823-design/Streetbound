@@ -47,7 +47,7 @@ func prompt() -> String:
 	if not available or not is_instance_valid(player):
 		return ""
 	if can_switch():
-		return "OPEN GARAGE  [ G ]"
+		return "OPEN GARAGE"+get_node("/root/Controls").shortcut_suffix("garage")
 	if inside_bay():
 		return "SLOW TO 15 MPH TO OPEN GARAGE"
 	var distance := distance_m()

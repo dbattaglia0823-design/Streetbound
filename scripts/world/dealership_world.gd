@@ -267,7 +267,7 @@ func parking_prompt() -> String:
 	if is_instance_valid(world) and not world.business_open("dealership") and distance<=PARK_RADIUS_M+5.0:
 		return "CLOSED / OPEN 08:00–20:00"
 	if can_browse(site):
-		return "BROWSE DEALERSHIP  [ F ]"
+		return "BROWSE DEALERSHIP"+get_node("/root/Controls").shortcut_suffix("interact")
 	if distance <= PARK_RADIUS_M + 5.0:
 		return "SLOW TO 15 MPH TO BROWSE  /  " + str(site.name)
 	return "%s  /  %dm" % [str(site.name).to_upper(), roundi(distance)]
