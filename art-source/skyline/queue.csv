@@ -116,299 +116,302 @@ rank,id,name,category,brand,grade,score,dealership_id,state,source,active,bundle
 115,ferrari-enzo,Ferrari Enzo,Playable,Ferrari,A,511,exotic,Inspect,,0,0,assets/Vehicles/Ferrari/Enzo.png,Not started,
 116,ferrari-fxx,Ferrari FXX,Playable,Ferrari,S,606,exotic,Inspect,,0,0,assets/Vehicles/Ferrari/FXX.png,Not started,
 117,ford-fiesta,Ford Fiesta,Playable,Ford,E,188,budget,Inspect,,0,0,assets/Vehicles/Ford/Fiesta.png,Not started,
-118,ford-mustang,Ford Mustang,Playable,Ford,C,358,modern,Inspect,,0,0,assets/Vehicles/Ford/Mustang.png,Not started,
-119,ford-mustang-boss-302,Ford Mustang Boss 302,Playable,Ford,D,280,premium,Inspect,,0,0,assets/Vehicles/Ford/Mustang Boss 302.png,Not started,
-120,ford-mustang-shelby-gt350,Ford Mustang Shelby GT350,Playable,Ford,B,382,showroom,Inspect,,0,0,assets/Vehicles/Ford/Mustang Shelby GT350.png,Not started,
-121,honda-accord,Honda Accord,Playable,Honda,D,257,used,Inspect,,0,0,assets/Vehicles/Honda/Honda_Accord.png,Not started,
-122,honda-civic-type-r,Honda Civic Type R,Playable,Honda,C,312,showroom,Inspect,,0,0,assets/Vehicles/Honda/Civic Type R.png,Not started,
-123,honda-nsx,Honda NSX,Playable,Honda,D,268,premium,Inspect,,0,0,assets/Vehicles/Honda/Honda_NSX.png,Not started,
-124,honda-prelude,Honda Prelude,Playable,Honda,E,225,budget,Inspect,,0,0,assets/Vehicles/Honda/Honda_Prelude.png,Not started,
-125,hyundai-elantra-n,Hyundai Elantra N,Playable,Hyundai,D,279,used,Inspect,,0,0,assets/Vehicles/Hyundai/Elantra N.png,Not started,
-126,hyundai-ioniq-5,Hyundai Ioniq 5,Playable,Hyundai,E,230,trail,Inspect,,0,0,assets/Vehicles/Hyundai/Ioniq 5.png,Not started,
-127,hyundai-ioniq-6,Hyundai Ioniq 6,Playable,Hyundai,D,239,used,Inspect,,0,0,assets/Vehicles/Hyundai/Ioniq 6.png,Not started,
-128,hyundai-n-vision-74,Hyundai N Vision 74,Playable,Hyundai,C,356,showroom,Inspect,,0,0,assets/Vehicles/Hyundai/N Vision 74.png,Not started,
-129,hyundai-veloster-n,Hyundai Veloster N,Playable,Hyundai,D,280,budget,Inspect,,0,0,assets/Vehicles/Hyundai/Veloster N.png,Not started,
-130,infiniti-g35,Infiniti G35,Playable,Infiniti,D,272,budget,Inspect,,0,0,assets/Vehicles/Infiniti/G35.png,Not started,
-131,infiniti-q50,Infiniti Q50,Playable,Infiniti,D,259,budget,Inspect,,0,0,assets/Vehicles/Infiniti/Q50.png,Not started,
-132,jaguar-c-x75,Jaguar C-X75,Playable,Jaguar,S,569,exotic,Inspect,,0,0,assets/Vehicles/Jaguar/C-X75.png,Not started,
-133,jaguar-f-type,Jaguar F-Type,Playable,Jaguar,B,409,showroom,Inspect,,0,0,assets/Vehicles/Jaguar/F-Type.png,Not started,
-134,jaguar-xe,Jaguar XE,Playable,Jaguar,D,248,budget,Inspect,,0,0,assets/Vehicles/Jaguar/XE.png,Not started,
-135,jaguar-xk,Jaguar XK,Playable,Jaguar,C,313,used,Inspect,,0,0,assets/Vehicles/Jaguar/XK.png,Not started,
-136,jeep-gladiator,Jeep Gladiator,Playable,Jeep,E,205,trail,Inspect,,0,0,assets/Vehicles/Jeep/Gladiator.png,Not started,
-137,jeep-wrangler,Jeep Wrangler,Playable,Jeep,E,220,trail,Inspect,,0,0,assets/Vehicles/Jeep/Wrangler.png,Not started,
-138,koenigsegg-agera-rs,Koenigsegg Agera RS,Playable,Koenigsegg,S,849,exotic,Inspect,,0,0,assets/Vehicles/Koenigsegg/Agera RS.png,Not started,
-139,koenigsegg-ccgt,Koenigsegg CCGT,Playable,Koenigsegg,S,567,exotic,Inspect,,0,0,assets/Vehicles/Koenigsegg/CCGT.png,Not started,
-140,koenigsegg-gemera,Koenigsegg Gemera,Playable,Koenigsegg,S,1120,exotic,Inspect,,0,0,assets/Vehicles/Koenigsegg/Gemera.png,Not started,
-141,koenigsegg-jesko,Koenigsegg Jesko Attack,Playable,Koenigsegg,S,1015,exotic,Inspect,,0,0,assets/Vehicles/Koenigsegg/Jesko.png,Not started,
-142,koenigsegg-regera,Koenigsegg Regera,Playable,Koenigsegg,S,777,exotic,Inspect,,0,0,assets/Vehicles/Koenigsegg/Regera.png,Not started,
-143,lamborghini-aventador-svj,Lamborghini Aventador SVJ,Playable,Lamborghini,A,502,exotic,Inspect,,0,0,assets/Vehicles/Lamborghini/SVJ.png,Not started,
-144,lamborghini-centenario,Lamborghini Centenario,Playable,Lamborghini,A,488,exotic,Inspect,,0,0,assets/Vehicles/Lamborghini/Centenario.png,Not started,
-145,lamborghini-countach,Lamborghini Countach,Playable,Lamborghini,B,391,exotic,Inspect,,0,0,assets/Vehicles/Lamborghini/Countach.png,Not started,
-146,lamborghini-diablo,Lamborghini Diablo,Playable,Lamborghini,B,418,exotic,Inspect,,0,0,assets/Vehicles/Lamborghini/Diablo.png,Not started,
-147,lamborghini-essenza-scv12,Lamborghini Essenza SCV12,Playable,Lamborghini,S,610,exotic,Inspect,,0,0,assets/Vehicles/Lamborghini/Essenza SCV12.png,Not started,
-148,lamborghini-gallardo,Lamborghini Gallardo,Playable,Lamborghini,B,399,premium,Inspect,,0,0,assets/Vehicles/Lamborghini/Gallardo.png,Not started,
-149,lamborghini-huracan,Lamborghini Huracán,Playable,Lamborghini,A,439,exotic,Inspect,,0,0,assets/Vehicles/Lamborghini/Huracán.png,Not started,
-150,lamborghini-miura,Lamborghini Miura,Playable,Lamborghini,B,368,exotic,Inspect,,0,0,assets/Vehicles/Lamborghini/Miura.png,Not started,
-151,lamborghini-murcielago,Lamborghini Murciélago,Playable,Lamborghini,A,444,exotic,Inspect,,0,0,assets/Vehicles/Lamborghini/Murciélago.png,Not started,
-152,lamborghini-revuelto,Lamborghini Revuelto,Playable,Lamborghini,S,624,exotic,Inspect,,0,0,assets/Vehicles/Lamborghini/Revuelto.png,Not started,
-153,lamborghini-sesto-elemento,Lamborghini Sesto Elemento,Playable,Lamborghini,S,563,exotic,Inspect,,0,0,assets/Vehicles/Lamborghini/Sesto Elemento.png,Not started,
-154,lamborghini-temerario,Lamborghini Temerario,Playable,Lamborghini,S,551,exotic,Inspect,,0,0,assets/Vehicles/Lamborghini/Temerario.png,Not started,
-155,lamborghini-urus,Lamborghini Urus,Playable,Lamborghini,B,367,summit,Inspect,,0,0,assets/Vehicles/Lamborghini/Urus.png,Not started,
-156,lamborghini-veneno,Lamborghini Veneno,Playable,Lamborghini,A,505,exotic,Inspect,,0,0,assets/Vehicles/Lamborghini/Veneno.png,Not started,
-157,lexus-gx,Lexus GX,Playable,Lexus,E,232,trail,Inspect,,0,0,assets/Vehicles/Lexus/GX.png,Not started,
-158,lexus-is,Lexus IS,Playable,Lexus,D,264,used,Inspect,,0,0,assets/Vehicles/Lexus/IS.png,Not started,
-159,lexus-lc,Lexus LC,Playable,Lexus,C,334,premium,Inspect,,0,0,assets/Vehicles/Lexus/LC.png,Not started,
-160,lotus-3-eleven,Lotus 3-Eleven,Playable,Lotus,A,466,premium,Inspect,,0,0,assets/Vehicles/Lotus/3-Eleven.png,Not started,
-161,lotus-emira,Lotus Emira,Playable,Lotus,C,338,premium,Inspect,,0,0,assets/Vehicles/Lotus/Emira.png,Not started,
-162,lotus-europa,Lotus Europa,Playable,Lotus,D,286,used,Inspect,,0,0,assets/Vehicles/Lotus/Europa.png,Not started,
-163,lotus-evija,Lotus Evija,Playable,Lotus,S,883,exotic,Inspect,,0,0,assets/Vehicles/Lotus/Evija.png,Not started,
-164,lotus-evora,Lotus Evora,Playable,Lotus,C,343,showroom,Inspect,,0,0,assets/Vehicles/Lotus/Evora.png,Not started,
-165,lotus-exige,Lotus Exige,Playable,Lotus,B,387,premium,Inspect,,0,0,assets/Vehicles/Lotus/Exige.png,Not started,
-166,maserati-mc20,Maserati MC20,Playable,Maserati,A,487,premium,Inspect,,0,0,assets/Vehicles/Maserati/MC20.png,Not started,
-167,mazda-mx-5-miata,Mazda MX-5 Miata,Playable,Mazda,D,254,used,Inspect,,0,0,assets/Vehicles/Mazda/Mazda_MX5_Miata.png,Not started,
-168,mazda-rx-7,Mazda RX-7,Playable,Mazda,D,283,showroom,Inspect,,0,0,assets/Vehicles/Mazda/Mazda_RX7_FD.png,Not started,
-169,mazda-rx-8,Mazda RX-8,Playable,Mazda,E,226,budget,Inspect,,0,0,assets/Vehicles/Mazda/Mazda_RX8.png,Not started,
-170,mclaren-12c,McLaren 12C,Playable,McLaren,A,452,premium,Inspect,,0,0,assets/Vehicles/McLaren/12C.png,Not started,
-171,mclaren-570s,McLaren 570S,Playable,McLaren,A,455,premium,Inspect,,0,0,assets/Vehicles/McLaren/570S.png,Not started,
-172,mclaren-650s,McLaren 650S,Playable,McLaren,A,485,premium,Inspect,,0,0,assets/Vehicles/McLaren/650S.png,Not started,
-173,mclaren-720s,McLaren 720S,Playable,McLaren,A,546,premium,Inspect,,0,0,assets/Vehicles/McLaren/720S.png,Not started,
-174,mclaren-750s,McLaren 750S,Playable,McLaren,S,571,exotic,Inspect,,0,0,assets/Vehicles/McLaren/750S.png,Not started,
-175,mclaren-f1,McLaren F1,Playable,McLaren,S,586,exotic,Inspect,,0,0,assets/Vehicles/McLaren/F1.png,Not started,
-176,mclaren-f1-gt,McLaren F1 GT,Playable,McLaren,S,594,exotic,Inspect,,0,0,assets/Vehicles/McLaren/F1 GT.png,Not started,
-177,mclaren-p1,McLaren P1,Playable,McLaren,S,611,exotic,Inspect,,0,0,assets/Vehicles/McLaren/P1.png,Not started,
-178,mclaren-senna,McLaren Senna,Playable,McLaren,S,595,exotic,Inspect,,0,0,assets/Vehicles/McLaren/Senna.png,Not started,
-179,mclaren-w1,McLaren W1,Playable,McLaren,S,879,exotic,Inspect,,0,0,assets/Vehicles/McLaren/W1.png,Not started,
-180,mercedes-benz-a-class,Mercedes-Benz A-Class,Playable,Mercedes-Benz,E,213,budget,Inspect,,0,0,assets/Vehicles/Mercedes-Benz/A-Class.png,Not started,
-181,mercedes-benz-c-class,Mercedes-Benz C-Class,Playable,Mercedes-Benz,D,238,used,Inspect,,0,0,assets/Vehicles/Mercedes-Benz/C-Class.png,Not started,
-182,mercedes-benz-cla,Mercedes-Benz CLA,Playable,Mercedes-Benz,E,232,used,Inspect,,0,0,assets/Vehicles/Mercedes-Benz/CLA.png,Not started,
-183,mercedes-benz-e-class,Mercedes-Benz E-Class,Playable,Mercedes-Benz,E,229,showroom,Inspect,,0,0,assets/Vehicles/Mercedes-Benz/E-Class.png,Not started,
-184,mercedes-benz-evolution-ii,Mercedes-Benz 190E 2.5-16 Evolution II,Playable,Mercedes-Benz,D,255,luxury,Inspect,,0,0,assets/Vehicles/Mercedes-Benz/190E 2.5-16 Evolution II.png,Not started,
-185,mercedes-benz-s-class,Mercedes-Benz S-Class,Playable,Mercedes-Benz,C,307,luxury,Inspect,,0,0,assets/Vehicles/Mercedes-Benz/S-Class.png,Not started,
-186,mitsubishi-3000gt,Mitsubishi 3000GT,Playable,Mitsubishi,D,273,used,Inspect,,0,0,assets/Vehicles/Mitsubishi/3000GT.png,Not started,
-187,mitsubishi-eclipse-gsx,Mitsubishi Eclipse GSX,Playable,Mitsubishi,D,235,budget,Inspect,,0,0,assets/Vehicles/Mitsubishi/Eclipse GSX.png,Not started,
-188,mitsubishi-galant,Mitsubishi Galant,Playable,Mitsubishi,E,182,junk,Inspect,,0,0,assets/Vehicles/Mitsubishi/Galant.png,Not started,
-189,mitsubishi-lancer-evolution-viii-mr,Mitsubishi Lancer Evolution VIII MR,Playable,Mitsubishi,D,285,used,Inspect,,0,0,assets/Vehicles/Mitsubishi/Lancer Evolution VIII MR.png,Not started,
-190,mitsubishi-starion,Mitsubishi Starion,Playable,Mitsubishi,E,231,budget,Inspect,,0,0,assets/Vehicles/Mitsubishi/Starion.png,Not started,
-191,nissan-altima-sr,Nissan Altima SR,Playable,Nissan,E,207,budget,Inspect,,0,0,assets/Vehicles/Nissan/Altima SR.png,Not started,
-192,nissan-fairlady-z-432,Nissan Fairlady Z 432,Playable,Nissan,D,244,luxury,Inspect,,0,0,assets/Vehicles/Nissan/Fairlady Z 432.png,Not started,
-193,nissan-frontier,Nissan Frontier,Playable,Nissan,E,228,trail,Inspect,,0,0,assets/Vehicles/Nissan/Frontier.png,Not started,
-194,nissan-gt-r,Nissan GT-R,Playable,Nissan,B,395,premium,Inspect,,0,0,assets/Vehicles/Nissan/GT-R.png,Not started,
-195,nissan-gt-r-nismo,Nissan GT-R Nismo,Playable,Nissan,B,423,exotic,Inspect,,0,0,assets/Vehicles/Nissan/GT-R Nismo.png,Not started,
-196,nissan-maxima,Nissan Maxima,Playable,Nissan,D,262,used,Inspect,,0,0,assets/Vehicles/Nissan/Maxima.png,Not started,
-197,nissan-nismo-gt-r-lm,Nissan NISMO GT-R LM Road Car,Playable,Nissan,D,285,exotic,Inspect,,0,0,assets/Vehicles/Nissan/Nismo GT-R LM.png,Not started,
-198,nissan-silvia-spec-r,Nissan Silvia Spec-R,Playable,Nissan,D,281,used,Inspect,,0,0,assets/Vehicles/Nissan/Silvia Spec-R.png,Not started,
-199,nissan-skyline-gt-r,Nissan Skyline GT-R,Playable,Nissan,D,279,showroom,Inspect,,0,0,assets/Vehicles/Nissan/Skyline GT-R.png,Not started,
-200,nissan-skyline-gtr-v-spec,Nissan Skyline GT-R V-Spec,Playable,Nissan,D,273,premium,Inspect,,0,0,assets/Vehicles/Nissan/Skyline GT-R V-Spec.png,Not started,
-201,nissan-z,Nissan Z,Playable,Nissan,C,336,used,Inspect,,0,0,assets/Vehicles/Nissan/Z.png,Not started,
-202,noble-m600,Noble M600,Playable,Noble,S,614,exotic,Inspect,,0,0,assets/Vehicles/Noble/M600.png,Not started,
-203,pagani-huayra-bc-coupe,Pagani Huayra BC Coupe,Playable,Pagani,S,677,exotic,Inspect,,0,0,assets/Vehicles/Pagani/Huayra BC Coupe.png,Not started,
-204,pagani-zonda-cinque-roadster,Pagani Zonda Cinque Roadster,Playable,Pagani,S,630,exotic,Inspect,,0,0,assets/Vehicles/Pagani/Zonda Cinque Roadster.png,Not started,
-205,pagani-zonda-r,Pagani Zonda R,Playable,Pagani,S,657,exotic,Inspect,,0,0,assets/Vehicles/Pagani/Zonda R.png,Not started,
-206,plymouth-barracuda-formula-s,Plymouth Barracuda Formula S,Playable,Plymouth,C,310,used,Inspect,,0,0,assets/Vehicles/Plymouth/Barracuda Formula S.png,Not started,
-207,plymouth-cuda-426-hemi,Plymouth Cuda 426 Hemi,Playable,Plymouth,C,341,luxury,Inspect,,0,0,assets/Vehicles/Plymouth/Cuda 426 Hemi.png,Not started,
-208,pontiac-firebird-trans-am-gta,Pontiac Firebird Trans Am GTA,Playable,Pontiac,D,240,used,Inspect,,0,0,assets/Vehicles/Pontiac/Firebird Trans AM GTA.png,Not started,
-209,pontiac-pontiac-firebird-trans,Pontiac Firebird Trans Am,Playable,Pontiac,E,227,used,Inspect,,0,0,assets/Vehicles/Pontiac/Firebird Trans Am.png,Not started,
-210,porsche-356,Porsche 356,Playable,Porsche,E,190,premium,Inspect,,0,0,assets/Vehicles/Porsche/356.png,Not started,
-211,porsche-718-cayman,Porsche 718 Cayman,Playable,Porsche,C,305,showroom,Inspect,,0,0,assets/Vehicles/Porsche/Cayman.png,Not started,
-212,porsche-911,Porsche 911,Playable,Porsche,C,341,premium,Inspect,,0,0,assets/Vehicles/Porsche/911.png,Not started,
-213,porsche-911-gt2-rs,Porsche 911 GT2 RS,Playable,Porsche,A,540,exotic,Inspect,,0,0,assets/Vehicles/Porsche/911 GT2 RS.png,Not started,
-214,porsche-911-gt3,Porsche 911 GT3,Playable,Porsche,B,382,premium,Inspect,,0,0,assets/Vehicles/Porsche/911 GT3.png,Not started,
-215,porsche-911-gt3-rs,Porsche 911 GT3 RS,Playable,Porsche,B,378,premium,Inspect,,0,0,assets/Vehicles/Porsche/911 GT3 RS.png,Not started,
-216,porsche-918-spyder,Porsche 918 Spyder,Playable,Porsche,S,594,exotic,Inspect,,0,0,assets/Vehicles/Porsche/918 Spyder.png,Not started,
-217,porsche-928,Porsche 928,Playable,Porsche,C,302,used,Inspect,,0,0,assets/Vehicles/Porsche/928.png,Not started,
-218,porsche-935-motorsport,Porsche 935 (2019),Playable,Porsche,S,565,exotic,Inspect,,0,0,assets/Vehicles/Porsche/935 Motorsport.png,Not started,
-219,porsche-944,Porsche 944,Playable,Porsche,E,206,budget,Inspect,,0,0,assets/Vehicles/Porsche/944.png,Not started,
-220,porsche-cayenne,Porsche Cayenne,Playable,Porsche,D,247,trail,Inspect,,0,0,assets/Vehicles/Porsche/Cayenne.png,Not started,
-221,porsche-macan,Porsche Macan,Playable,Porsche,E,222,trail,Inspect,,0,0,assets/Vehicles/Porsche/Macan.png,Not started,
-222,porsche-panamera,Porsche Panamera,Playable,Porsche,D,271,luxury,Inspect,,0,0,assets/Vehicles/Porsche/Panamera.png,Not started,
-223,porsche-taycan,Porsche Taycan,Playable,Porsche,E,232,premium,Inspect,,0,0,assets/Vehicles/Porsche/Taycan.png,Not started,
-224,rolls-royce-cullinan,Rolls-Royce Cullinan,Playable,Rolls-Royce,C,293,summit,Inspect,,0,0,assets/Vehicles/Rolls-Royce/Cullinan.png,Not started,
-225,rolls-royce-dawn,Rolls-Royce Dawn,Playable,Rolls-Royce,C,304,luxury,Inspect,,0,0,assets/Vehicles/Rolls-Royce/Dawn.png,Not started,
-226,rolls-royce-ghost,Rolls-Royce Ghost,Playable,Rolls-Royce,C,309,luxury,Inspect,,0,0,assets/Vehicles/Rolls-Royce/Ghost.png,Not started,
-227,rolls-royce-phantom,Rolls-Royce Phantom,Playable,Rolls-Royce,C,304,luxury,Inspect,,0,0,assets/Vehicles/Rolls-Royce/Phantom.png,Not started,
-228,rolls-royce-spectre,Rolls-Royce Spectre,Playable,Rolls-Royce,D,277,luxury,Inspect,,0,0,assets/Vehicles/Rolls-Royce/Spectre.png,Not started,
-229,rolls-royce-wraith,Rolls-Royce Wraith,Playable,Rolls-Royce,C,334,luxury,Inspect,,0,0,assets/Vehicles/Rolls-Royce/Wraith.png,Not started,
-230,tesla-cybertruck,Tesla Cybertruck,Playable,Tesla,D,275,trail,Inspect,,0,0,assets/Vehicles/Tesla/Cybertruck.png,Not started,
-231,tesla-model-3,Tesla Model 3,Playable,Tesla,D,275,used,Inspect,,0,0,assets/Vehicles/Tesla/Model 3.png,Not started,
-232,tesla-model-s,Tesla Model S,Playable,Tesla,B,387,showroom,Inspect,,0,0,assets/Vehicles/Tesla/Model S.png,Not started,
-233,tesla-model-x,Tesla Model X,Playable,Tesla,C,347,trail,Inspect,,0,0,assets/Vehicles/Tesla/Model X.png,Not started,
-234,tesla-model-y,Tesla Model Y,Playable,Tesla,D,263,trail,Inspect,,0,0,assets/Vehicles/Tesla/Model Y.png,Not started,
-235,tesla-roadster,Tesla Roadster,Playable,Tesla,C,314,premium,Inspect,,0,0,assets/Vehicles/Tesla/Roadster.png,Not started,
-236,toyota-gr-corolla,Toyota GR Corolla,Playable,Toyota,D,289,used,Inspect,,0,0,assets/Vehicles/Toyota/GR Corolla.png,Not started,
-237,toyota-gr-supra,Toyota GR Supra,Playable,Toyota,C,340,showroom,Inspect,,0,0,assets/Vehicles/Toyota/Supra MK5.png,Not started,
-238,toyota-gr86,Toyota GR86,Playable,Toyota,D,258,used,Inspect,,0,0,assets/Vehicles/Toyota/GR86.png,Not started,
-239,toyota-highlander,Toyota Highlander,Playable,Toyota,E,222,trail,Inspect,,0,0,assets/Vehicles/Toyota/Highlander.png,Not started,
-240,toyota-land-cruiser,Toyota Land Cruiser,Playable,Toyota,E,223,trail,Inspect,,0,0,assets/Vehicles/Toyota/Land Cruiser.png,Not started,
-241,toyota-rav4,Toyota RAV4,Playable,Toyota,E,209,trail,Inspect,,0,0,assets/Vehicles/Toyota/Rav4.png,Not started,
-242,toyota-supra-mk4,Toyota Supra Mk4,Playable,Toyota,C,292,premium,Inspect,,0,0,assets/Vehicles/Toyota/Supra MK4.png,Not started,
-243,toyota-tacoma-trd-pro,Toyota Tacoma TRD Pro,Playable,Toyota,E,214,trail,Inspect,,0,0,assets/Vehicles/Toyota/Tacoma TRD Pro.png,Not started,
-244,toyota-tundra,Toyota Tundra,Playable,Toyota,D,243,trail,Inspect,,0,0,assets/Vehicles/Toyota/Tundra.png,Not started,
-245,volkswagen-arteon,Volkswagen Arteon,Playable,Volkswagen,D,258,used,Inspect,,0,0,assets/Vehicles/Volkswagen/Arteon.png,Not started,
-246,volkswagen-beetle,Volkswagen Beetle,Playable,Volkswagen,E,206,budget,Inspect,,0,0,assets/Vehicles/Volkswagen/Beetle.png,Not started,
-247,volkswagen-corrado-vr6,Volkswagen Corrado VR6,Playable,Volkswagen,E,233,budget,Inspect,,0,0,assets/Vehicles/Volkswagen/Corrado VR6.png,Not started,
-248,volkswagen-golf-gti-16v-mk2,Volkswagen Golf GTI 16V Mk2,Playable,Volkswagen,E,211,budget,Inspect,,0,0,assets/Vehicles/Volkswagen/Golf GTI 16V MK2.png,Not started,
-249,volkswagen-golf-r,Volkswagen Golf R,Playable,Volkswagen,C,295,used,Inspect,,0,0,assets/Vehicles/Volkswagen/Golf R.png,Not started,
-250,volkswagen-jetta,Volkswagen Jetta,Playable,Volkswagen,E,206,budget,Inspect,,0,0,assets/Vehicles/Volkswagen/Jetta.png,Not started,
-251,volkswagen-phaeton,Volkswagen Phaeton,Playable,Volkswagen,D,255,budget,Inspect,,0,0,assets/Vehicles/Volkswagen/Phaeton.png,Not started,
-252,volkswagen-scirocco-r,Volkswagen Scirocco R,Playable,Volkswagen,D,277,budget,Inspect,,0,0,assets/Vehicles/Volkswagen/Scirocco R.png,Not started,
-253,volkswagen-touareg,Volkswagen Touareg,Playable,Volkswagen,D,242,trail,Inspect,,0,0,assets/Vehicles/Volkswagen/Touareg.png,Not started,
-254,zenvo-tsr-s,Zenvo TSR-S,Playable,Zenvo,S,711,exotic,Inspect,,0,0,assets/Vehicles/Zenvo/TSR-S.png,Not started,
-255,project-725e1d9bf2b1ac2886748856,Apartment,Buildings,,,,,Revise,art-source/environment/skyline.py,4,4,assets/Map Building Assets/Buildings/City Buildings/Apartment.png,Requires improvement,"Check silhouette, material detail and in-game fit against original"
-256,project-8e2dd927a1eed85fc55fdd82,Gas Pump,Props,,,,,Revise,art-source/environment/skyline.py,4,4,assets/Map Building Assets/Buildings/Gas Stations/GasPump.png,Requires improvement,"Check silhouette, material detail and in-game fit against original"
-257,police-armored-truck,Police Armored Truck,Police,,,,,Inspect,,0,0,assets/Vehicles/Police/Police Armored Truck.png,Not started,
-258,police-challenger,Police Challenger,Police,,,,,Inspect,,0,0,assets/Vehicles/Police/Police Challenger.png,Not started,
-259,police-charger,Police Charger,Police,,,,,Inspect,,0,0,assets/Vehicles/Police/Police Charger.png,Not started,
-260,police-crown-vic,Police Crown Vic,Police,,,,,Revise,art-source/skyline/fleet.py,0,0,assets/Vehicles/Police/Police Crown Vic.png,Requires improvement,"Push bar, black quarters, light bridge housing and contrast of roof markings need work."
-261,police-explorer,Police Explorer,Police,,,,,Revise,art-source/skyline/fleet.py,0,0,assets/Vehicles/Police/Police Explorer.png,Requires improvement,"Strengthen the stepped hood, low-profile light bridge, pillar lighting and front protection."
-262,police-f150,Police F150,Police,,,,,Inspect,,0,0,assets/Vehicles/Police/Police F150.png,Not started,
-263,police-suburban,Police Suburban,Police,,,,,Inspect,,0,0,assets/Vehicles/Police/Police Suburban.png,Not started,
-264,project-e879e83d56dfe49c5495a6f4,Apartment2,Buildings,,,,,Revise,art-source/environment/streetfront.py,3,3,assets/Map Building Assets/Buildings/City Buildings/Apartment2.png,Requires improvement,"Check silhouette, material detail and in-game fit against original"
-265,draw:stunt_ramp,stunt_ramp,Procedural,,,,,Inspect,,2,2,,Not started,Capture native draw function and footprint
-266,project-1dca3796aa905fa3c6ef14db,Office1,Buildings,,,,,Inspect,,2,2,assets/Map Building Assets/Buildings/City Buildings/Office1.png,Not started,
-267,project-3cc4b447389f0e18b4180bcf,City House2,Buildings,,,,,Revise,art-source/environment/streetfront.py,2,2,assets/Map Building Assets/Buildings/City Buildings/CityHouse2.png,Requires improvement,"Check silhouette, material detail and in-game fit against original"
-268,project-b24f3f13d1aec267f0e13947,Office2,Buildings,,,,,Inspect,,2,2,assets/Map Building Assets/Buildings/City Buildings/Office2.png,Not started,
-269,project-c08f0eb9115142003af8f574,Forklift,Props,,,,,Revise,art-source/environment/skyline.py,2,2,assets/Map Building Assets/Industrial Cargo/Forklift.png,Requires improvement,"Check silhouette, material detail and in-game fit against original"
-270,project-c6536da60d0fe91e01e2333e,Silo1,Buildings,,,,,Inspect,,2,2,assets/Map Building Assets/Buildings/Farm/Silo1.png,Not started,
-271,project-c7652a2f31c1078ac4455095,City House1,Buildings,,,,,Revise,art-source/environment/streetfront.py,2,2,assets/Map Building Assets/Buildings/City Buildings/CityHouse1.png,Requires improvement,"Check silhouette, material detail and in-game fit against original"
-272,project-cb776379df1cd1cfbc447b11,Grandstand3,Infrastructure,,,,,Inspect,,2,2,assets/Map Building Assets/Racing/Grandstand3.png,Not started,
-273,project-dd9649230196918e395e27ff,Hotel,Buildings,,,,,Revise,art-source/environment/skyline.py,2,2,assets/Map Building Assets/Buildings/City Buildings/Hotel.png,Requires improvement,"Check silhouette, material detail and in-game fit against original"
-274,project-1565928c28610f93378b343d,08 exotic dealership,Buildings,,,,,Inspect,,1,1,assets/Map Building Assets/Buildings/Dealerships/08_exotic_dealership.png,Not started,
-275,project-227a9120fc3e6f27480ffe33,Racing Paddock,Infrastructure,,,,,Inspect,,1,1,assets/Map Building Assets/Racing/RacingPaddock.png,Not started,
-276,project-29fdaec32289a63c54ab8c08,Silo2,Buildings,,,,,Inspect,,1,1,assets/Map Building Assets/Buildings/Farm/Silo2.png,Not started,
-277,project-2d3bb85385eeeeedfb36ebe0,Diner,Buildings,,,,,Inspect,,1,1,assets/Map Building Assets/Buildings/City Buildings/Diner.png,Not started,
-278,project-41336039344f05ddc9aa625c,Bank2,Buildings,,,,,Inspect,,1,1,assets/Map Building Assets/Robbery Buildings/Banks/Bank2.png,Not started,
-279,project-420c79b8b89a3f67bfd62eef,Barn1,Buildings,,,,,Inspect,,1,1,assets/Map Building Assets/Buildings/Farm/Barn1.png,Not started,
-280,project-537a13932c775de2983e0ff8,Jewelry Store5,Buildings,,,,,Inspect,,1,1,assets/Map Building Assets/Robbery Buildings/Jewelry store/Jewelry Store5.png,Not started,
-281,project-56072e6b542945c1ac2993c6,Boulder,Nature,,,,,Inspect,,1,1,assets/Map Building Assets/Nature/Boulder.png,Not started,
-282,project-58e7e4778921d342c3ce3a7b,Dumpster,Props,,,,,Revise,art-source/environment/skyline.py,1,1,assets/Map Building Assets/Industrial Cargo/Dumpster.png,Requires improvement,"Check silhouette, material detail and in-game fit against original"
-283,project-62c53b115d7aae07b38b9ef7,Skyscraper3,Buildings,,,,,Inspect,,1,1,assets/Map Building Assets/Buildings/Skyscraper/Skyscraper3.png,Not started,
-284,project-66949a3a0c89f033239580a1,Bank6,Buildings,,,,,Inspect,,1,1,assets/Map Building Assets/Robbery Buildings/Banks/Bank6.png,Not started,
-285,project-757c88c2a5b036f45ef4b028,09 offroad dealership service,Infrastructure,,,,,Inspect,,1,1,assets/Map Building Assets/Buildings/Dealerships/09_offroad_dealership_service.png,Not started,
-286,project-77b6ff575d6bfab7000c2211,Pawn Shop3,Buildings,,,,,Inspect,,1,1,assets/Map Building Assets/Robbery Buildings/Pawn Shops/PawnShop3.png,Not started,
-287,project-79bb24aab4d08b05211db53d,Office3,Buildings,,,,,Inspect,,1,1,assets/Map Building Assets/Buildings/City Buildings/Office3.png,Not started,
-288,project-93a5bc793b03f66121d48c6c,Jewelry Store3,Buildings,,,,,Inspect,,1,1,assets/Map Building Assets/Robbery Buildings/Jewelry store/Jewelry Store3.png,Not started,
-289,project-9b30b8bb2936a0f3cacf5b45,Garage3,Buildings,,,,,Inspect,,1,1,assets/Map Building Assets/Buildings/Garages/Garage3.png,Not started,
-290,project-a7d14d977847ffdbbb2573d5,04 modern dealership,Buildings,,,,,Inspect,,1,1,assets/Map Building Assets/Buildings/Dealerships/04_modern_dealership.png,Not started,
-291,project-aa0cf75a139b0fa4fa37f8f2,Race Start Lights,Infrastructure,,,,,Inspect,,1,1,assets/Map Building Assets/Racing/RaceStartLights.png,Not started,
-292,project-adbbf421d9bfb42ac688b04e,Convenience5,Buildings,,,,,Inspect,,1,1,assets/Map Building Assets/Robbery Buildings/Convenience Stores/Convenience5.png,Not started,
-293,project-b1e706297f012bf1cfd6e39c,Grand Stand2,Infrastructure,,,,,Inspect,,1,1,assets/Map Building Assets/Racing/GrandStand2.png,Not started,
-294,project-b51479409e494684e2a5a97c,Wrapped Boxes,Props,,,,,Revise,art-source/environment/skyline.py,1,1,assets/Map Building Assets/Industrial Cargo/WrappedBoxes.png,Requires improvement,"Check silhouette, material detail and in-game fit against original"
-295,project-c2fde2d86384be4f1b675068,Jewelry Store1,Buildings,,,,,Inspect,,1,1,assets/Map Building Assets/Robbery Buildings/Jewelry store/Jewelry Store1.png,Not started,
-296,project-c534bb126f07b743d0bb9a08,Service Garage,Buildings,,,,,Inspect,,1,1,assets/Map Building Assets/Buildings/Garages/Service Garage.png,Not started,
-297,project-c7a13da05269becf4b20f0d9,Grand Stand1,Infrastructure,,,,,Inspect,,1,1,assets/Map Building Assets/Racing/GrandStand1.png,Not started,
-298,project-d879c6ed7d31d383483591e3,03 used car dealership,Buildings,,,,,Inspect,,1,1,assets/Map Building Assets/Buildings/Dealerships/03_used_car_dealership.png,Not started,
-299,project-dc82fc22475dde82eabc2d1a,Pawn Shop5,Buildings,,,,,Inspect,,1,1,assets/Map Building Assets/Robbery Buildings/Pawn Shops/PawnShop5.png,Not started,
-300,project-e50218cf23217f3ad42f69c3,Warehouse,Buildings,,,,,Inspect,,1,1,assets/Map Building Assets/Buildings/City Buildings/Warehouse.png,Not started,
-301,project-fdc419b82ef8b9ba94df9476,Drag Light Tree,Infrastructure,,,,,Inspect,,1,1,assets/Map Building Assets/Racing/DragLightTree.png,Not started,
-302,draw:barrier,barrier,Procedural,,,,,Inspect,,0,0,,Not started,Capture native draw function and footprint
-303,draw:bush,bush,Procedural,,,,,Inspect,,0,0,,Not started,Capture native draw function and footprint
-304,draw:dock,dock,Procedural,,,,,Inspect,,0,0,,Not started,Capture native draw function and footprint
-305,draw:drag_scoreboard,drag_scoreboard,Procedural,,,,,Inspect,,0,0,,Not started,Capture native draw function and footprint
-306,draw:drag_tree,drag_tree,Procedural,,,,,Inspect,,0,0,,Not started,Capture native draw function and footprint
-307,draw:grandstand,grandstand,Procedural,,,,,Inspect,,0,0,,Not started,Capture native draw function and footprint
-308,draw:player_garage,player_garage,Procedural,,,,,Inspect,,0,0,,Not started,Capture native draw function and footprint
-309,draw:sign,sign,Procedural,,,,,Inspect,,0,0,,Not started,Capture native draw function and footprint
-310,project-018e858b4271d367ed1f5929,Jewelry Store4,Buildings,,,,,Inspect,,0,0,assets/Map Building Assets/Robbery Buildings/Jewelry store/Jewelry Store4.png,Not started,
-311,project-03cf238712b662fa33c0eab8,Meridian Motors,Buildings,,,,,Revise,art-source/environment/build.py,0,0,assets/Map Building Assets/Buildings/Breakwater/Meridian Motors.webp,Requires improvement,Earlier integration needs full visual recheck
-312,project-0efcabc2d7b02ec5030f5e9e,Grey Pole,Buildings,,,,,Inspect,,0,0,assets/Map Building Assets/Misc/GreyPole.png,Not started,
-313,project-17a23ed57fc86dc77475d64e,Poured Concrete Barrier,Infrastructure,,,,,Revise,art-source/environment/build.py,0,0,assets/Map Building Assets/Infrastructure/Breakwater/Poured Concrete Barrier.webp,Requires improvement,Earlier integration needs full visual recheck
-314,project-193fea446573d4a8e02230d3,Signal Diner,Buildings,,,,,Revise,art-source/environment/build.py,0,0,assets/Map Building Assets/Buildings/Breakwater/Signal Diner.webp,Requires improvement,Earlier integration needs full visual recheck
-315,project-19c18db62d4663135687390a,House10,Buildings,,,,,Inspect,,0,0,assets/Map Building Assets/Buildings/Rural Building-Houses/House10.png,Not started,
-316,project-1b865eefdbc2979a0f8da90c,Pine,Nature,,,,,Inspect,,0,0,assets/Map Building Assets/Nature/Pine.svg,Not started,
-317,project-1c63c6ab417f489b9c6f02b9,Garage7,Buildings,,,,,Inspect,,0,0,assets/Map Building Assets/Buildings/Garages/Garage7.png,Not started,
-318,project-1f1e3e0197fa0a3136fec788,Convenience3,Buildings,,,,,Inspect,,0,0,assets/Map Building Assets/Robbery Buildings/Convenience Stores/Convenience3.png,Not started,
-319,project-1fa0f2b7b6dd877b3ec77c3d,Convenience1,Buildings,,,,,Inspect,,0,0,assets/Map Building Assets/Robbery Buildings/Convenience Stores/Convenience1.png,Not started,
-320,project-1ffc243dbab4014d72c6de28,House12,Buildings,,,,,Inspect,,0,0,assets/Map Building Assets/Buildings/Rural Building-Houses/House12.png,Not started,
-321,project-2371762ddde62d2cf996b254,Palm Tree,Nature,,,,,Inspect,,0,0,assets/Map Building Assets/Nature/PalmTree.png,Not started,
-322,project-2409ef7cec0ccc4aeac4bee3,House16,Buildings,,,,,Inspect,,0,0,assets/Map Building Assets/Buildings/Rural Building-Houses/House16.png,Not started,
-323,project-2603344d68e81cd06cfa9789,Garage4,Buildings,,,,,Inspect,,0,0,assets/Map Building Assets/Buildings/Garages/Garage4.png,Not started,
-324,project-282a340c93d1f8dd409d3a0d,Pit Garages,Infrastructure,,,,,Inspect,,0,0,assets/Map Building Assets/Racing/Crown Harbor/Pit Garages.png,Not started,
-325,project-297a90b3cd15a2cc4025709d,Armco Rail,Infrastructure,,,,,Revise,art-source/environment/build.py,0,0,assets/Map Building Assets/Infrastructure/Breakwater/Armco Rail.webp,Requires improvement,Earlier integration needs full visual recheck
-326,project-299d0c322a153c3d5eb06113,Connected Building3,Buildings,,,,,Revise,art-source/environment/streetfront.py,0,0,assets/Map Building Assets/Buildings/City Buildings/ConnectedBuilding3.png,Requires improvement,"Check silhouette, material detail and in-game fit against original"
-327,project-2ce0863b6c9c9f97d8227776,House,Buildings,,,,,Inspect,,0,0,assets/Map Building Assets/Buildings/Rural Building-Houses/House.png,Not started,
-328,project-32b2559ec25e0a96d204c6aa,Garage9,Buildings,,,,,Inspect,,0,0,assets/Map Building Assets/Buildings/Garages/Garage9.png,Not started,
-329,project-3441d482c110428076291b33,Bank5,Buildings,,,,,Inspect,,0,0,assets/Map Building Assets/Robbery Buildings/Banks/Bank5.png,Not started,
-330,project-36672cb0290f15c98858d999,Pallet Jack,Props,,,,,Revise,art-source/environment/skyline.py,0,0,assets/Map Building Assets/Industrial Cargo/PalletJack.png,Requires improvement,"Check silhouette, material detail and in-game fit against original"
-331,project-3689cb64768d69306edab90e,Rock,Nature,,,,,Inspect,,0,0,assets/Map Building Assets/Nature/Rock.svg,Not started,
-332,project-37371762658b0d2ac7f176a9,Cliff Outcrop,Nature,,,,,Inspect,,0,0,assets/Map Building Assets/Nature/Crown Harbor/Cliff Outcrop.png,Not started,
-333,project-385747ff8ad529985a110d11,House13,Buildings,,,,,Inspect,,0,0,assets/Map Building Assets/Buildings/Rural Building-Houses/House13.png,Not started,
-334,project-39bb7ee8a8a8b36774a3c98f,Bank4,Buildings,,,,,Inspect,,0,0,assets/Map Building Assets/Robbery Buildings/Banks/Bank4.png,Not started,
-335,project-3a898917ffd8bb8e88ab83e0,Pedestrian Signal,Infrastructure,,,,,Revise,art-source/environment/build.py,0,0,assets/Map Building Assets/Infrastructure/Breakwater/Pedestrian Signal.webp,Requires improvement,Earlier integration needs full visual recheck
-336,project-3dfcf13a7c80d19212576d7a,Barn2,Buildings,,,,,Inspect,,0,0,assets/Map Building Assets/Buildings/Farm/Barn2.png,Not started,
-337,project-4068a3d6d0724555250f61ee,Garage6,Buildings,,,,,Inspect,,0,0,assets/Map Building Assets/Buildings/Garages/Garage6.png,Not started,
-338,project-412696c26d59e58f0863de6b,Garage5,Buildings,,,,,Inspect,,0,0,assets/Map Building Assets/Buildings/Garages/Garage5.png,Not started,
-339,project-42f01eeb6bb9b91e11f3f807,Beacon Fuel,Buildings,,,,,Revise,art-source/environment/build.py,0,0,assets/Map Building Assets/Buildings/Breakwater/Beacon Fuel.webp,Requires improvement,Earlier integration needs full visual recheck
-340,project-439c660b6fb7a910c630eb4d,House8,Buildings,,,,,Inspect,,0,0,assets/Map Building Assets/Buildings/Rural Building-Houses/House8.png,Not started,
-341,project-43fd48c490a48321de2cd320,Large Office,Buildings,,,,,Inspect,,0,0,assets/Map Building Assets/Buildings/City Buildings/Large Office.png,Not started,
-342,project-47f6adbf23f098384085798a,01 junk car dealership,Buildings,,,,,Inspect,,0,0,assets/Map Building Assets/Buildings/Dealerships/01_junk_car_dealership.png,Not started,
-343,project-4931aa57d23efd73de1eaae0,House15,Buildings,,,,,Inspect,,0,0,assets/Map Building Assets/Buildings/Rural Building-Houses/House15.png,Not started,
-344,project-4aeeb3a06cacca7904bb2446,Connected Building5,Buildings,,,,,Revise,art-source/environment/streetfront.py,0,0,assets/Map Building Assets/Buildings/City Buildings/ConnectedBuilding5.png,Requires improvement,"Check silhouette, material detail and in-game fit against original"
-345,project-4c4f95e5722c36a3b1051533,Oak,Nature,,,,,Inspect,,0,0,assets/Map Building Assets/Nature/Oak.svg,Not started,
-346,project-502df5d01e34a338aedd8561,Cliff Ridge,Nature,,,,,Inspect,,0,0,assets/Map Building Assets/Nature/Crown Harbor/Cliff Ridge.png,Not started,
-347,project-519c55123d17b91234fa06a8,Wooden Crates,Props,,,,,Revise,art-source/environment/skyline.py,0,0,assets/Map Building Assets/Industrial Cargo/WoodenCrates.png,Requires improvement,"Check silhouette, material detail and in-game fit against original"
-348,project-5b5be257ed8d52be1f318d9f,Convenience2,Buildings,,,,,Inspect,,0,0,assets/Map Building Assets/Robbery Buildings/Convenience Stores/Convenience2.png,Not started,
-349,project-60950febc45967e782370ff1,05 modern showroom dealership,Buildings,,,,,Inspect,,0,0,assets/Map Building Assets/Buildings/Dealerships/05_modern_showroom_dealership.png,Not started,
-350,project-65092a639687cc4daec0dc70,House14,Buildings,,,,,Inspect,,0,0,assets/Map Building Assets/Buildings/Rural Building-Houses/House14.png,Not started,
-351,project-6666f01bc4c496c90627fc15,House11,Buildings,,,,,Inspect,,0,0,assets/Map Building Assets/Buildings/Rural Building-Houses/House11.png,Not started,
-352,project-6e4365769f922dd1e88e55a6,10 offroad dealership showroom,Infrastructure,,,,,Inspect,,0,0,assets/Map Building Assets/Buildings/Dealerships/10_offroad_dealership_showroom.png,Not started,
-353,project-7267577d30a0b16265c42ef8,Farm House1,Buildings,,,,,Inspect,,0,0,assets/Map Building Assets/Buildings/Farm/FarmHouse1.png,Not started,
-354,project-726df0d1d8695161ade6752c,Wire Spool,Props,,,,,Revise,art-source/environment/skyline.py,0,0,assets/Map Building Assets/Industrial Cargo/WireSpool.png,Requires improvement,"Check silhouette, material detail and in-game fit against original"
-355,project-736291748639046afd16b2ec,Skyscraper1,Buildings,,,,,Inspect,,0,0,assets/Map Building Assets/Buildings/Skyscraper/Skyscraper1.png,Not started,
-356,project-763b1263d4e4da74134a670f,Glasshouse Exchange,Buildings,,,,,Revise,art-source/environment/build.py,0,0,assets/Map Building Assets/Buildings/Breakwater/Glasshouse Exchange.webp,Requires improvement,Earlier integration needs full visual recheck
-357,project-76ade6b874341dfa4f2a4319,House4,Buildings,,,,,Inspect,,0,0,assets/Map Building Assets/Buildings/Rural Building-Houses/House4.png,Not started,
-358,project-778adaa1a10ada1da63a7cc5,Quay Parkade,Buildings,,,,,Revise,art-source/environment/build.py,0,0,assets/Map Building Assets/Buildings/Breakwater/Quay Parkade.webp,Requires improvement,Earlier integration needs full visual recheck
-359,project-78c0492ebcc4411655ac10c2,Connected Building1,Buildings,,,,,Revise,art-source/environment/streetfront.py,0,0,assets/Map Building Assets/Buildings/City Buildings/ConnectedBuilding1.png,Requires improvement,"Check silhouette, material detail and in-game fit against original"
-360,project-7a44046c550b8ac8ac5c42f9,House5,Buildings,,,,,Inspect,,0,0,assets/Map Building Assets/Buildings/Rural Building-Houses/House5.png,Not started,
-361,project-82e74bd4626765f96b716ac6,Waterfront Pavilion,Buildings,,,,,Inspect,,0,0,assets/Map Building Assets/Harbor/Crown Harbor/Waterfront Pavilion.png,Not started,
-362,project-83464bb340d743cb2c3719a3,Quay Lamp,Infrastructure,,,,,Revise,art-source/environment/build.py,0,0,assets/Map Building Assets/Infrastructure/Breakwater/Quay Lamp.webp,Requires improvement,Earlier integration needs full visual recheck
-363,project-84d26bf9e31b820f1308cb5f,Marina Yacht,Props,,,,,Inspect,,0,0,assets/Map Building Assets/Harbor/Crown Harbor/Marina Yacht.png,Not started,
-364,project-8d835ce509a0a1febfb71557,Bush1,Nature,,,,,Inspect,,0,0,assets/Map Building Assets/Nature/Bush1.png,Not started,
-365,project-8d9ecc9e5985ea8a3314d620,Corner Shop,Buildings,,,,,Revise,art-source/environment/streetfront.py,0,0,assets/Map Building Assets/Buildings/City Buildings/CornerShop.png,Requires improvement,"Check silhouette, material detail and in-game fit against original"
-366,project-8e53c199de9624f49d6f46e6,Garage1,Buildings,,,,,Revise,art-source/environment/skyline.py,0,0,assets/Map Building Assets/Buildings/Garages/Garage1.png,Requires improvement,"Check silhouette, material detail and in-game fit against original"
-367,project-8e5a6a4004cf72abd0efeffe,Farm House2,Buildings,,,,,Inspect,,0,0,assets/Map Building Assets/Buildings/Farm/FarmHouse2.png,Not started,
-368,project-9330c837c1990982dfe20f23,Slatted Bench,Infrastructure,,,,,Revise,art-source/environment/build.py,0,0,assets/Map Building Assets/Infrastructure/Breakwater/Slatted Bench.webp,Requires improvement,Earlier integration needs full visual recheck
-369,project-9654e4d582a2329b429d9e83,House3,Buildings,,,,,Inspect,,0,0,assets/Map Building Assets/Buildings/Rural Building-Houses/House3.png,Not started,
-370,project-96942292d0746d45414b08f9,House9,Buildings,,,,,Inspect,,0,0,assets/Map Building Assets/Buildings/Rural Building-Houses/House9.png,Not started,
-371,project-9a89d2ebcadaf83005bc2164,Pawn Shop2,Buildings,,,,,Inspect,,0,0,assets/Map Building Assets/Robbery Buildings/Pawn Shops/PawnShop2.png,Not started,
-372,project-9dc84778ed4cc0986e27377d,Switchback Garage,Buildings,,,,,Revise,art-source/environment/build.py,0,0,assets/Map Building Assets/Buildings/Breakwater/Switchback Garage.webp,Requires improvement,Earlier integration needs full visual recheck
-373,project-9e94a60de4b1a67376bcb1ae,Bush3,Nature,,,,,Inspect,,0,0,assets/Map Building Assets/Nature/Bush3.png,Not started,
-374,project-a313e5b282beb9a1ff2f3a30,Refrigerated Trailer,Props,,,,,Revise,art-source/environment/build.py,0,0,assets/Map Building Assets/Industrial/Breakwater/Refrigerated Trailer.webp,Requires improvement,Earlier integration needs full visual recheck
-375,project-a49d284e9685d4a228c8b7c3,Pawn Shop1,Buildings,,,,,Inspect,,0,0,assets/Map Building Assets/Robbery Buildings/Pawn Shops/PawnShop1.png,Not started,
-376,project-a74f9b9715424760175e7a81,Freight Container,Props,,,,,Revise,art-source/environment/build.py,0,0,assets/Map Building Assets/Industrial/Breakwater/Freight Container.webp,Requires improvement,Earlier integration needs full visual recheck
-377,project-bb6141a56d119bc7998ceedc,Mariner Casino,Buildings,,,,,Revise,art-source/environment/build.py,0,0,assets/Map Building Assets/Buildings/Breakwater/Mariner Casino.webp,Requires improvement,Earlier integration needs full visual recheck
-378,project-bc1f2fe44b4a464d1f45f0ac,Connected Building4,Buildings,,,,,Revise,art-source/environment/streetfront.py,0,0,assets/Map Building Assets/Buildings/City Buildings/ConnectedBuilding4.png,Requires improvement,"Check silhouette, material detail and in-game fit against original"
-379,project-bcc430950ac0a30287ffcbbc,Bank3,Buildings,,,,,Inspect,,0,0,assets/Map Building Assets/Robbery Buildings/Banks/Bank3.png,Not started,
-380,project-be7e9ed5794dfb051300fc0c,Quay House,Buildings,,,,,Revise,art-source/environment/build.py,0,0,assets/Map Building Assets/Buildings/Breakwater/Quay House.webp,Requires improvement,Earlier integration needs full visual recheck
-381,project-c1f8c8fffd21986950bad6ae,Garage8,Buildings,,,,,Inspect,,0,0,assets/Map Building Assets/Buildings/Garages/Garage8.png,Not started,
-382,project-c28ee5472daf2fca88b8298b,Garage10,Buildings,,,,,Inspect,,0,0,assets/Map Building Assets/Buildings/Garages/Garage10.png,Not started,
-383,project-c2e53a0a0953d8df77a98f42,02 budget used car dealership,Buildings,,,,,Inspect,,0,0,assets/Map Building Assets/Buildings/Dealerships/02_budget_used_car_dealership.png,Not started,
-384,project-c75fb0f520cd49b55bdf74c7,06 premium dealership,Buildings,,,,,Inspect,,0,0,assets/Map Building Assets/Buildings/Dealerships/06_premium_dealership.png,Not started,
-385,project-c78795063ccbb96cba8ab726,Bank1,Buildings,,,,,Inspect,,0,0,assets/Map Building Assets/Robbery Buildings/Banks/Bank1.png,Not started,
-386,project-c78fff2e748fa131d63700c6,House2,Buildings,,,,,Inspect,,0,0,assets/Map Building Assets/Buildings/Rural Building-Houses/House2.png,Not started,
-387,project-c814587fe1d95ab605d65895,House6,Buildings,,,,,Inspect,,0,0,assets/Map Building Assets/Buildings/Rural Building-Houses/House6.png,Not started,
-388,project-cb9858b1ae168147b53ad93a,Foundry Works,Buildings,,,,,Revise,art-source/environment/build.py,0,0,assets/Map Building Assets/Buildings/Breakwater/Foundry Works.webp,Requires improvement,Earlier integration needs full visual recheck
-389,project-d22d667f447378bafa28234d,Rivermark Gas Station,Buildings,,,,,Inspect,,0,0,assets/Map Building Assets/Buildings/Gas Stations/Rivermark Gas Station.png,Not started,
-390,project-d2fc28369b569b27c5910e7f,Skyscraper2,Buildings,,,,,Inspect,,0,0,assets/Map Building Assets/Buildings/Skyscraper/Skyscraper2.png,Not started,
-391,project-d5de98791794e29985fe853a,Saltbush,Nature,,,,,Revise,art-source/environment/build.py,0,0,assets/Map Building Assets/Nature/Breakwater/Saltbush.webp,Requires improvement,Earlier integration needs full visual recheck
-392,project-d93e24e93254090368c82026,Greenway Fuel,Buildings,,,,,Inspect,,0,0,assets/Map Building Assets/Buildings/Gas Stations/Greenway Fuel.png,Not started,
-393,project-dc0fc1c15006f3cfe3c1324c,Skyscraper,Buildings,,,,,Inspect,,0,0,assets/Map Building Assets/Buildings/Skyscraper/Skyscraper.png,Not started,
-394,project-dd3ce62fbe642bbab497cfb7,Pier Nine Cinema,Buildings,,,,,Revise,art-source/environment/build.py,0,0,assets/Map Building Assets/Buildings/Breakwater/Pier Nine Cinema.webp,Requires improvement,Earlier integration needs full visual recheck
-395,project-dea260cadbd666a9f9ecf013,Northline Market,Buildings,,,,,Revise,art-source/environment/build.py,0,0,assets/Map Building Assets/Buildings/Breakwater/Northline Market.webp,Requires improvement,Earlier integration needs full visual recheck
-396,project-def267fee204de2b34e9033b,Convenience4,Buildings,,,,,Inspect,,0,0,assets/Map Building Assets/Robbery Buildings/Convenience Stores/Convenience4.png,Not started,
-397,project-df3485d62a13742141f10a89,Yellow Pole,Buildings,,,,,Inspect,,0,0,assets/Map Building Assets/Misc/YellowPole.png,Not started,
-398,project-e52d6801e36ce92096c27338,Garage2,Buildings,,,,,Inspect,,0,0,assets/Map Building Assets/Buildings/Garages/Garage2.png,Not started,
-399,project-eb6f3908e8f9dbd627df8900,House7,Buildings,,,,,Inspect,,0,0,assets/Map Building Assets/Buildings/Rural Building-Houses/House7.png,Not started,
-400,project-ec744705e580406d92fb4e88,Skyscraper4,Buildings,,,,,Inspect,,0,0,assets/Map Building Assets/Buildings/Skyscraper/Skyscraper4.png,Not started,
-401,project-f098704f32d265213fb017e6,Crown and Chip Casino,Buildings,,,,,Revise,art-source/casino/build_casino.py,0,0,assets/Map Building Assets/Buildings/City Buildings/Crown and Chip Casino.webp,Requires improvement,Earlier integration needs full visual recheck
-402,project-f0f3cb6064607fb8f9afe3d0,Connected Building2,Buildings,,,,,Revise,art-source/environment/streetfront.py,0,0,assets/Map Building Assets/Buildings/City Buildings/ConnectedBuilding2.png,Requires improvement,"Check silhouette, material detail and in-game fit against original"
-403,project-f34c4afbdf253f892485a7cc,Pawn Shop4,Buildings,,,,,Inspect,,0,0,assets/Map Building Assets/Robbery Buildings/Pawn Shops/PawnShop4.png,Not started,
-404,project-f4010946157b60d8f0217eb5,Jewelry Store2,Buildings,,,,,Inspect,,0,0,assets/Map Building Assets/Robbery Buildings/Jewelry store/Jewelry Store2.png,Not started,
-405,project-f4a3a409d8050b299d9c4dd5,07 luxury dealership,Buildings,,,,,Inspect,,0,0,assets/Map Building Assets/Buildings/Dealerships/07_luxury_dealership.png,Not started,
-406,project-f4b0d60c15a6699351bff177,Barrels,Props,,,,,Revise,art-source/environment/skyline.py,0,0,assets/Map Building Assets/Industrial Cargo/Barrels.png,Requires improvement,"Check silhouette, material detail and in-game fit against original"
-407,project-f63565d728e24fff3f166017,Quayside Crane,Props,,,,,Inspect,,0,0,assets/Map Building Assets/Harbor/Crown Harbor/Quayside Crane.png,Not started,
-408,project-f9cc871add7ba1f7984e43d0,Palm,Nature,,,,,Inspect,,0,0,assets/Map Building Assets/Nature/Palm.svg,Not started,
-409,project-fe703619302cc9dfafca83a6,Ribbed Steel Fence,Infrastructure,,,,,Revise,art-source/environment/build.py,0,0,assets/Map Building Assets/Infrastructure/Breakwater/Ribbed Steel Fence.webp,Requires improvement,Earlier integration needs full visual recheck
-410,res://assets/ToolkitArt/warehouse_01.png,warehouse_01,Buildings,,,,,Inspect,,0,0,assets/ToolkitArt/warehouse_01.png,Not started,
+118,ford-fiesta-r5,Ford Fiesta R5,Playable,Ford,C,315,trail,Inspect,,0,0,assets/Vehicles/Ford/Fiesta R5.png,Not started,
+119,ford-mustang,Ford Mustang,Playable,Ford,C,358,modern,Inspect,,0,0,assets/Vehicles/Ford/Mustang.png,Not started,
+120,ford-mustang-boss-302,Ford Mustang Boss 302,Playable,Ford,D,280,premium,Inspect,,0,0,assets/Vehicles/Ford/Mustang Boss 302.png,Not started,
+121,ford-mustang-shelby-gt350,Ford Mustang Shelby GT350,Playable,Ford,B,382,showroom,Inspect,,0,0,assets/Vehicles/Ford/Mustang Shelby GT350.png,Not started,
+122,honda-accord,Honda Accord,Playable,Honda,D,257,used,Inspect,,0,0,assets/Vehicles/Honda/Honda_Accord.png,Not started,
+123,honda-civic-type-r,Honda Civic Type R,Playable,Honda,C,312,showroom,Inspect,,0,0,assets/Vehicles/Honda/Civic Type R.png,Not started,
+124,honda-nsx,Honda NSX,Playable,Honda,D,268,premium,Inspect,,0,0,assets/Vehicles/Honda/Honda_NSX.png,Not started,
+125,honda-prelude,Honda Prelude,Playable,Honda,E,225,budget,Inspect,,0,0,assets/Vehicles/Honda/Honda_Prelude.png,Not started,
+126,hyundai-elantra-n,Hyundai Elantra N,Playable,Hyundai,D,279,used,Inspect,,0,0,assets/Vehicles/Hyundai/Elantra N.png,Not started,
+127,hyundai-ioniq-5,Hyundai Ioniq 5,Playable,Hyundai,E,230,trail,Inspect,,0,0,assets/Vehicles/Hyundai/Ioniq 5.png,Not started,
+128,hyundai-ioniq-6,Hyundai Ioniq 6,Playable,Hyundai,D,239,used,Inspect,,0,0,assets/Vehicles/Hyundai/Ioniq 6.png,Not started,
+129,hyundai-n-vision-74,Hyundai N Vision 74,Playable,Hyundai,C,356,showroom,Inspect,,0,0,assets/Vehicles/Hyundai/N Vision 74.png,Not started,
+130,hyundai-veloster-n,Hyundai Veloster N,Playable,Hyundai,D,280,budget,Inspect,,0,0,assets/Vehicles/Hyundai/Veloster N.png,Not started,
+131,infiniti-g35,Infiniti G35,Playable,Infiniti,D,272,budget,Inspect,,0,0,assets/Vehicles/Infiniti/G35.png,Not started,
+132,infiniti-q50,Infiniti Q50,Playable,Infiniti,D,259,budget,Inspect,,0,0,assets/Vehicles/Infiniti/Q50.png,Not started,
+133,jaguar-c-x75,Jaguar C-X75,Playable,Jaguar,S,569,exotic,Inspect,,0,0,assets/Vehicles/Jaguar/C-X75.png,Not started,
+134,jaguar-f-type,Jaguar F-Type,Playable,Jaguar,B,409,showroom,Inspect,,0,0,assets/Vehicles/Jaguar/F-Type.png,Not started,
+135,jaguar-xe,Jaguar XE,Playable,Jaguar,D,248,budget,Inspect,,0,0,assets/Vehicles/Jaguar/XE.png,Not started,
+136,jaguar-xk,Jaguar XK,Playable,Jaguar,C,313,used,Inspect,,0,0,assets/Vehicles/Jaguar/XK.png,Not started,
+137,jeep-gladiator,Jeep Gladiator,Playable,Jeep,E,205,trail,Inspect,,0,0,assets/Vehicles/Jeep/Gladiator.png,Not started,
+138,jeep-wrangler,Jeep Wrangler,Playable,Jeep,E,220,trail,Inspect,,0,0,assets/Vehicles/Jeep/Wrangler.png,Not started,
+139,koenigsegg-agera-rs,Koenigsegg Agera RS,Playable,Koenigsegg,S,849,exotic,Inspect,,0,0,assets/Vehicles/Koenigsegg/Agera RS.png,Not started,
+140,koenigsegg-ccgt,Koenigsegg CCGT,Playable,Koenigsegg,S,567,exotic,Inspect,,0,0,assets/Vehicles/Koenigsegg/CCGT.png,Not started,
+141,koenigsegg-gemera,Koenigsegg Gemera,Playable,Koenigsegg,S,1120,exotic,Inspect,,0,0,assets/Vehicles/Koenigsegg/Gemera.png,Not started,
+142,koenigsegg-jesko,Koenigsegg Jesko Attack,Playable,Koenigsegg,S,1015,exotic,Inspect,,0,0,assets/Vehicles/Koenigsegg/Jesko.png,Not started,
+143,koenigsegg-regera,Koenigsegg Regera,Playable,Koenigsegg,S,777,exotic,Inspect,,0,0,assets/Vehicles/Koenigsegg/Regera.png,Not started,
+144,lamborghini-aventador-svj,Lamborghini Aventador SVJ,Playable,Lamborghini,A,502,exotic,Inspect,,0,0,assets/Vehicles/Lamborghini/SVJ.png,Not started,
+145,lamborghini-centenario,Lamborghini Centenario,Playable,Lamborghini,A,488,exotic,Inspect,,0,0,assets/Vehicles/Lamborghini/Centenario.png,Not started,
+146,lamborghini-countach,Lamborghini Countach,Playable,Lamborghini,B,391,exotic,Inspect,,0,0,assets/Vehicles/Lamborghini/Countach.png,Not started,
+147,lamborghini-diablo,Lamborghini Diablo,Playable,Lamborghini,B,418,exotic,Inspect,,0,0,assets/Vehicles/Lamborghini/Diablo.png,Not started,
+148,lamborghini-essenza-scv12,Lamborghini Essenza SCV12,Playable,Lamborghini,S,610,exotic,Inspect,,0,0,assets/Vehicles/Lamborghini/Essenza SCV12.png,Not started,
+149,lamborghini-gallardo,Lamborghini Gallardo,Playable,Lamborghini,B,399,premium,Inspect,,0,0,assets/Vehicles/Lamborghini/Gallardo.png,Not started,
+150,lamborghini-huracan,Lamborghini Huracán,Playable,Lamborghini,A,439,exotic,Inspect,,0,0,assets/Vehicles/Lamborghini/Huracán.png,Not started,
+151,lamborghini-miura,Lamborghini Miura,Playable,Lamborghini,B,368,exotic,Inspect,,0,0,assets/Vehicles/Lamborghini/Miura.png,Not started,
+152,lamborghini-murcielago,Lamborghini Murciélago,Playable,Lamborghini,A,444,exotic,Inspect,,0,0,assets/Vehicles/Lamborghini/Murciélago.png,Not started,
+153,lamborghini-revuelto,Lamborghini Revuelto,Playable,Lamborghini,S,624,exotic,Inspect,,0,0,assets/Vehicles/Lamborghini/Revuelto.png,Not started,
+154,lamborghini-sesto-elemento,Lamborghini Sesto Elemento,Playable,Lamborghini,S,563,exotic,Inspect,,0,0,assets/Vehicles/Lamborghini/Sesto Elemento.png,Not started,
+155,lamborghini-temerario,Lamborghini Temerario,Playable,Lamborghini,S,551,exotic,Inspect,,0,0,assets/Vehicles/Lamborghini/Temerario.png,Not started,
+156,lamborghini-urus,Lamborghini Urus,Playable,Lamborghini,B,367,summit,Inspect,,0,0,assets/Vehicles/Lamborghini/Urus.png,Not started,
+157,lamborghini-veneno,Lamborghini Veneno,Playable,Lamborghini,A,505,exotic,Inspect,,0,0,assets/Vehicles/Lamborghini/Veneno.png,Not started,
+158,lexus-gx,Lexus GX,Playable,Lexus,E,232,trail,Inspect,,0,0,assets/Vehicles/Lexus/GX.png,Not started,
+159,lexus-is,Lexus IS,Playable,Lexus,D,264,used,Inspect,,0,0,assets/Vehicles/Lexus/IS.png,Not started,
+160,lexus-lc,Lexus LC,Playable,Lexus,C,334,premium,Inspect,,0,0,assets/Vehicles/Lexus/LC.png,Not started,
+161,lotus-3-eleven,Lotus 3-Eleven,Playable,Lotus,A,466,premium,Inspect,,0,0,assets/Vehicles/Lotus/3-Eleven.png,Not started,
+162,lotus-emira,Lotus Emira,Playable,Lotus,C,338,premium,Inspect,,0,0,assets/Vehicles/Lotus/Emira.png,Not started,
+163,lotus-europa,Lotus Europa,Playable,Lotus,D,286,used,Inspect,,0,0,assets/Vehicles/Lotus/Europa.png,Not started,
+164,lotus-evija,Lotus Evija,Playable,Lotus,S,883,exotic,Inspect,,0,0,assets/Vehicles/Lotus/Evija.png,Not started,
+165,lotus-evora,Lotus Evora,Playable,Lotus,C,343,showroom,Inspect,,0,0,assets/Vehicles/Lotus/Evora.png,Not started,
+166,lotus-exige,Lotus Exige,Playable,Lotus,B,387,premium,Inspect,,0,0,assets/Vehicles/Lotus/Exige.png,Not started,
+167,maserati-mc20,Maserati MC20,Playable,Maserati,A,487,premium,Inspect,,0,0,assets/Vehicles/Maserati/MC20.png,Not started,
+168,mazda-mx-5-miata,Mazda MX-5 Miata,Playable,Mazda,D,254,used,Inspect,,0,0,assets/Vehicles/Mazda/Mazda_MX5_Miata.png,Not started,
+169,mazda-rx-7,Mazda RX-7,Playable,Mazda,D,283,showroom,Inspect,,0,0,assets/Vehicles/Mazda/Mazda_RX7_FD.png,Not started,
+170,mazda-rx-8,Mazda RX-8,Playable,Mazda,E,226,budget,Inspect,,0,0,assets/Vehicles/Mazda/Mazda_RX8.png,Not started,
+171,mclaren-12c,McLaren 12C,Playable,McLaren,A,452,premium,Inspect,,0,0,assets/Vehicles/McLaren/12C.png,Not started,
+172,mclaren-570s,McLaren 570S,Playable,McLaren,A,455,premium,Inspect,,0,0,assets/Vehicles/McLaren/570S.png,Not started,
+173,mclaren-650s,McLaren 650S,Playable,McLaren,A,485,premium,Inspect,,0,0,assets/Vehicles/McLaren/650S.png,Not started,
+174,mclaren-720s,McLaren 720S,Playable,McLaren,A,546,premium,Inspect,,0,0,assets/Vehicles/McLaren/720S.png,Not started,
+175,mclaren-750s,McLaren 750S,Playable,McLaren,S,571,exotic,Inspect,,0,0,assets/Vehicles/McLaren/750S.png,Not started,
+176,mclaren-f1,McLaren F1,Playable,McLaren,S,586,exotic,Inspect,,0,0,assets/Vehicles/McLaren/F1.png,Not started,
+177,mclaren-f1-gt,McLaren F1 GT,Playable,McLaren,S,594,exotic,Inspect,,0,0,assets/Vehicles/McLaren/F1 GT.png,Not started,
+178,mclaren-p1,McLaren P1,Playable,McLaren,S,611,exotic,Inspect,,0,0,assets/Vehicles/McLaren/P1.png,Not started,
+179,mclaren-senna,McLaren Senna,Playable,McLaren,S,595,exotic,Inspect,,0,0,assets/Vehicles/McLaren/Senna.png,Not started,
+180,mclaren-w1,McLaren W1,Playable,McLaren,S,879,exotic,Inspect,,0,0,assets/Vehicles/McLaren/W1.png,Not started,
+181,mercedes-benz-a-class,Mercedes-Benz A-Class,Playable,Mercedes-Benz,E,213,budget,Inspect,,0,0,assets/Vehicles/Mercedes-Benz/A-Class.png,Not started,
+182,mercedes-benz-c-class,Mercedes-Benz C-Class,Playable,Mercedes-Benz,D,238,used,Inspect,,0,0,assets/Vehicles/Mercedes-Benz/C-Class.png,Not started,
+183,mercedes-benz-cla,Mercedes-Benz CLA,Playable,Mercedes-Benz,E,232,used,Inspect,,0,0,assets/Vehicles/Mercedes-Benz/CLA.png,Not started,
+184,mercedes-benz-e-class,Mercedes-Benz E-Class,Playable,Mercedes-Benz,E,229,showroom,Inspect,,0,0,assets/Vehicles/Mercedes-Benz/E-Class.png,Not started,
+185,mercedes-benz-evolution-ii,Mercedes-Benz 190E 2.5-16 Evolution II,Playable,Mercedes-Benz,D,255,luxury,Inspect,,0,0,assets/Vehicles/Mercedes-Benz/190E 2.5-16 Evolution II.png,Not started,
+186,mercedes-benz-s-class,Mercedes-Benz S-Class,Playable,Mercedes-Benz,C,307,luxury,Inspect,,0,0,assets/Vehicles/Mercedes-Benz/S-Class.png,Not started,
+187,mitsubishi-3000gt,Mitsubishi 3000GT,Playable,Mitsubishi,D,273,used,Inspect,,0,0,assets/Vehicles/Mitsubishi/3000GT.png,Not started,
+188,mitsubishi-eclipse-gsx,Mitsubishi Eclipse GSX,Playable,Mitsubishi,D,235,budget,Inspect,,0,0,assets/Vehicles/Mitsubishi/Eclipse GSX.png,Not started,
+189,mitsubishi-galant,Mitsubishi Galant,Playable,Mitsubishi,E,182,junk,Inspect,,0,0,assets/Vehicles/Mitsubishi/Galant.png,Not started,
+190,mitsubishi-lancer-evolution-viii-mr,Mitsubishi Lancer Evolution VIII MR,Playable,Mitsubishi,D,285,used,Inspect,,0,0,assets/Vehicles/Mitsubishi/Lancer Evolution VIII MR.png,Not started,
+191,mitsubishi-starion,Mitsubishi Starion,Playable,Mitsubishi,E,231,budget,Inspect,,0,0,assets/Vehicles/Mitsubishi/Starion.png,Not started,
+192,nissan-altima-sr,Nissan Altima SR,Playable,Nissan,E,207,budget,Inspect,,0,0,assets/Vehicles/Nissan/Altima SR.png,Not started,
+193,nissan-fairlady-z-432,Nissan Fairlady Z 432,Playable,Nissan,D,244,luxury,Inspect,,0,0,assets/Vehicles/Nissan/Fairlady Z 432.png,Not started,
+194,nissan-frontier,Nissan Frontier,Playable,Nissan,E,228,trail,Inspect,,0,0,assets/Vehicles/Nissan/Frontier.png,Not started,
+195,nissan-gt-r,Nissan GT-R,Playable,Nissan,B,395,premium,Inspect,,0,0,assets/Vehicles/Nissan/GT-R.png,Not started,
+196,nissan-gt-r-nismo,Nissan GT-R Nismo,Playable,Nissan,B,423,exotic,Inspect,,0,0,assets/Vehicles/Nissan/GT-R Nismo.png,Not started,
+197,nissan-maxima,Nissan Maxima,Playable,Nissan,D,262,used,Inspect,,0,0,assets/Vehicles/Nissan/Maxima.png,Not started,
+198,nissan-nismo-gt-r-lm,Nissan NISMO GT-R LM Road Car,Playable,Nissan,D,285,exotic,Inspect,,0,0,assets/Vehicles/Nissan/Nismo GT-R LM.png,Not started,
+199,nissan-silvia-spec-r,Nissan Silvia Spec-R,Playable,Nissan,D,281,used,Inspect,,0,0,assets/Vehicles/Nissan/Silvia Spec-R.png,Not started,
+200,nissan-skyline-gt-r,Nissan Skyline GT-R,Playable,Nissan,D,279,showroom,Inspect,,0,0,assets/Vehicles/Nissan/Skyline GT-R.png,Not started,
+201,nissan-skyline-gtr-v-spec,Nissan Skyline GT-R V-Spec,Playable,Nissan,D,273,premium,Inspect,,0,0,assets/Vehicles/Nissan/Skyline GT-R V-Spec.png,Not started,
+202,nissan-z,Nissan Z,Playable,Nissan,C,336,used,Inspect,,0,0,assets/Vehicles/Nissan/Z.png,Not started,
+203,noble-m600,Noble M600,Playable,Noble,S,614,exotic,Inspect,,0,0,assets/Vehicles/Noble/M600.png,Not started,
+204,pagani-huayra-bc-coupe,Pagani Huayra BC Coupe,Playable,Pagani,S,677,exotic,Inspect,,0,0,assets/Vehicles/Pagani/Huayra BC Coupe.png,Not started,
+205,pagani-zonda-cinque-roadster,Pagani Zonda Cinque Roadster,Playable,Pagani,S,630,exotic,Inspect,,0,0,assets/Vehicles/Pagani/Zonda Cinque Roadster.png,Not started,
+206,pagani-zonda-r,Pagani Zonda R,Playable,Pagani,S,657,exotic,Inspect,,0,0,assets/Vehicles/Pagani/Zonda R.png,Not started,
+207,peugeot-205-t16,Peugeot 205 T16 Evolution 2,Playable,Peugeot,A,518,trail,Inspect,,0,0,assets/Vehicles/Peugeot/205 T16.png,Not started,
+208,plymouth-barracuda-formula-s,Plymouth Barracuda Formula S,Playable,Plymouth,C,310,used,Inspect,,0,0,assets/Vehicles/Plymouth/Barracuda Formula S.png,Not started,
+209,plymouth-cuda-426-hemi,Plymouth Cuda 426 Hemi,Playable,Plymouth,C,341,luxury,Inspect,,0,0,assets/Vehicles/Plymouth/Cuda 426 Hemi.png,Not started,
+210,pontiac-firebird-trans-am-gta,Pontiac Firebird Trans Am GTA,Playable,Pontiac,D,240,used,Inspect,,0,0,assets/Vehicles/Pontiac/Firebird Trans AM GTA.png,Not started,
+211,pontiac-pontiac-firebird-trans,Pontiac Firebird Trans Am,Playable,Pontiac,E,227,used,Inspect,,0,0,assets/Vehicles/Pontiac/Firebird Trans Am.png,Not started,
+212,porsche-356,Porsche 356,Playable,Porsche,E,190,premium,Inspect,,0,0,assets/Vehicles/Porsche/356.png,Not started,
+213,porsche-718-cayman,Porsche 718 Cayman,Playable,Porsche,C,305,showroom,Inspect,,0,0,assets/Vehicles/Porsche/Cayman.png,Not started,
+214,porsche-911,Porsche 911,Playable,Porsche,C,341,premium,Inspect,,0,0,assets/Vehicles/Porsche/911.png,Not started,
+215,porsche-911-gt2-rs,Porsche 911 GT2 RS,Playable,Porsche,A,540,exotic,Inspect,,0,0,assets/Vehicles/Porsche/911 GT2 RS.png,Not started,
+216,porsche-911-gt3,Porsche 911 GT3,Playable,Porsche,B,382,premium,Inspect,,0,0,assets/Vehicles/Porsche/911 GT3.png,Not started,
+217,porsche-911-gt3-rs,Porsche 911 GT3 RS,Playable,Porsche,B,378,premium,Inspect,,0,0,assets/Vehicles/Porsche/911 GT3 RS.png,Not started,
+218,porsche-918-spyder,Porsche 918 Spyder,Playable,Porsche,S,594,exotic,Inspect,,0,0,assets/Vehicles/Porsche/918 Spyder.png,Not started,
+219,porsche-928,Porsche 928,Playable,Porsche,C,302,used,Inspect,,0,0,assets/Vehicles/Porsche/928.png,Not started,
+220,porsche-935-motorsport,Porsche 935 (2019),Playable,Porsche,S,565,exotic,Inspect,,0,0,assets/Vehicles/Porsche/935 Motorsport.png,Not started,
+221,porsche-944,Porsche 944,Playable,Porsche,E,206,budget,Inspect,,0,0,assets/Vehicles/Porsche/944.png,Not started,
+222,porsche-cayenne,Porsche Cayenne,Playable,Porsche,D,247,trail,Inspect,,0,0,assets/Vehicles/Porsche/Cayenne.png,Not started,
+223,porsche-macan,Porsche Macan,Playable,Porsche,E,222,trail,Inspect,,0,0,assets/Vehicles/Porsche/Macan.png,Not started,
+224,porsche-panamera,Porsche Panamera,Playable,Porsche,D,271,luxury,Inspect,,0,0,assets/Vehicles/Porsche/Panamera.png,Not started,
+225,porsche-taycan,Porsche Taycan,Playable,Porsche,E,232,premium,Inspect,,0,0,assets/Vehicles/Porsche/Taycan.png,Not started,
+226,rolls-royce-cullinan,Rolls-Royce Cullinan,Playable,Rolls-Royce,C,293,summit,Inspect,,0,0,assets/Vehicles/Rolls-Royce/Cullinan.png,Not started,
+227,rolls-royce-dawn,Rolls-Royce Dawn,Playable,Rolls-Royce,C,304,luxury,Inspect,,0,0,assets/Vehicles/Rolls-Royce/Dawn.png,Not started,
+228,rolls-royce-ghost,Rolls-Royce Ghost,Playable,Rolls-Royce,C,309,luxury,Inspect,,0,0,assets/Vehicles/Rolls-Royce/Ghost.png,Not started,
+229,rolls-royce-phantom,Rolls-Royce Phantom,Playable,Rolls-Royce,C,304,luxury,Inspect,,0,0,assets/Vehicles/Rolls-Royce/Phantom.png,Not started,
+230,rolls-royce-spectre,Rolls-Royce Spectre,Playable,Rolls-Royce,D,277,luxury,Inspect,,0,0,assets/Vehicles/Rolls-Royce/Spectre.png,Not started,
+231,rolls-royce-wraith,Rolls-Royce Wraith,Playable,Rolls-Royce,C,334,luxury,Inspect,,0,0,assets/Vehicles/Rolls-Royce/Wraith.png,Not started,
+232,tesla-cybertruck,Tesla Cybertruck,Playable,Tesla,D,275,trail,Inspect,,0,0,assets/Vehicles/Tesla/Cybertruck.png,Not started,
+233,tesla-model-3,Tesla Model 3,Playable,Tesla,D,275,used,Inspect,,0,0,assets/Vehicles/Tesla/Model 3.png,Not started,
+234,tesla-model-s,Tesla Model S,Playable,Tesla,B,387,showroom,Inspect,,0,0,assets/Vehicles/Tesla/Model S.png,Not started,
+235,tesla-model-x,Tesla Model X,Playable,Tesla,C,347,trail,Inspect,,0,0,assets/Vehicles/Tesla/Model X.png,Not started,
+236,tesla-model-y,Tesla Model Y,Playable,Tesla,D,263,trail,Inspect,,0,0,assets/Vehicles/Tesla/Model Y.png,Not started,
+237,tesla-roadster,Tesla Roadster,Playable,Tesla,C,314,premium,Inspect,,0,0,assets/Vehicles/Tesla/Roadster.png,Not started,
+238,toyota-gr-corolla,Toyota GR Corolla,Playable,Toyota,D,289,used,Inspect,,0,0,assets/Vehicles/Toyota/GR Corolla.png,Not started,
+239,toyota-gr-supra,Toyota GR Supra,Playable,Toyota,C,340,showroom,Inspect,,0,0,assets/Vehicles/Toyota/Supra MK5.png,Not started,
+240,toyota-gr-yaris-rally2,Toyota GR Yaris Rally2,Playable,Toyota,C,324,trail,Inspect,,0,0,assets/Vehicles/Toyota/GR Yaris Rally2.png,Not started,
+241,toyota-gr86,Toyota GR86,Playable,Toyota,D,258,used,Inspect,,0,0,assets/Vehicles/Toyota/GR86.png,Not started,
+242,toyota-highlander,Toyota Highlander,Playable,Toyota,E,222,trail,Inspect,,0,0,assets/Vehicles/Toyota/Highlander.png,Not started,
+243,toyota-land-cruiser,Toyota Land Cruiser,Playable,Toyota,E,223,trail,Inspect,,0,0,assets/Vehicles/Toyota/Land Cruiser.png,Not started,
+244,toyota-rav4,Toyota RAV4,Playable,Toyota,E,209,trail,Inspect,,0,0,assets/Vehicles/Toyota/Rav4.png,Not started,
+245,toyota-supra-mk4,Toyota Supra Mk4,Playable,Toyota,C,292,premium,Inspect,,0,0,assets/Vehicles/Toyota/Supra MK4.png,Not started,
+246,toyota-tacoma-trd-pro,Toyota Tacoma TRD Pro,Playable,Toyota,E,214,trail,Inspect,,0,0,assets/Vehicles/Toyota/Tacoma TRD Pro.png,Not started,
+247,toyota-tundra,Toyota Tundra,Playable,Toyota,D,243,trail,Inspect,,0,0,assets/Vehicles/Toyota/Tundra.png,Not started,
+248,volkswagen-arteon,Volkswagen Arteon,Playable,Volkswagen,D,258,used,Inspect,,0,0,assets/Vehicles/Volkswagen/Arteon.png,Not started,
+249,volkswagen-beetle,Volkswagen Beetle,Playable,Volkswagen,E,206,budget,Inspect,,0,0,assets/Vehicles/Volkswagen/Beetle.png,Not started,
+250,volkswagen-corrado-vr6,Volkswagen Corrado VR6,Playable,Volkswagen,E,233,budget,Inspect,,0,0,assets/Vehicles/Volkswagen/Corrado VR6.png,Not started,
+251,volkswagen-golf-gti-16v-mk2,Volkswagen Golf GTI 16V Mk2,Playable,Volkswagen,E,211,budget,Inspect,,0,0,assets/Vehicles/Volkswagen/Golf GTI 16V MK2.png,Not started,
+252,volkswagen-golf-r,Volkswagen Golf R,Playable,Volkswagen,C,295,used,Inspect,,0,0,assets/Vehicles/Volkswagen/Golf R.png,Not started,
+253,volkswagen-jetta,Volkswagen Jetta,Playable,Volkswagen,E,206,budget,Inspect,,0,0,assets/Vehicles/Volkswagen/Jetta.png,Not started,
+254,volkswagen-phaeton,Volkswagen Phaeton,Playable,Volkswagen,D,255,budget,Inspect,,0,0,assets/Vehicles/Volkswagen/Phaeton.png,Not started,
+255,volkswagen-scirocco-r,Volkswagen Scirocco R,Playable,Volkswagen,D,277,budget,Inspect,,0,0,assets/Vehicles/Volkswagen/Scirocco R.png,Not started,
+256,volkswagen-touareg,Volkswagen Touareg,Playable,Volkswagen,D,242,trail,Inspect,,0,0,assets/Vehicles/Volkswagen/Touareg.png,Not started,
+257,zenvo-tsr-s,Zenvo TSR-S,Playable,Zenvo,S,711,exotic,Inspect,,0,0,assets/Vehicles/Zenvo/TSR-S.png,Not started,
+258,project-725e1d9bf2b1ac2886748856,Apartment,Buildings,,,,,Revise,art-source/environment/skyline.py,4,4,assets/Map Building Assets/Buildings/City Buildings/Apartment.png,Requires improvement,"Check silhouette, material detail and in-game fit against original"
+259,project-8e2dd927a1eed85fc55fdd82,Gas Pump,Props,,,,,Revise,art-source/environment/skyline.py,4,4,assets/Map Building Assets/Buildings/Gas Stations/GasPump.png,Requires improvement,"Check silhouette, material detail and in-game fit against original"
+260,police-armored-truck,Police Armored Truck,Police,,,,,Inspect,,0,0,assets/Vehicles/Police/Police Armored Truck.png,Not started,
+261,police-challenger,Police Challenger,Police,,,,,Inspect,,0,0,assets/Vehicles/Police/Police Challenger.png,Not started,
+262,police-charger,Police Charger,Police,,,,,Inspect,,0,0,assets/Vehicles/Police/Police Charger.png,Not started,
+263,police-crown-vic,Police Crown Vic,Police,,,,,Revise,art-source/skyline/fleet.py,0,0,assets/Vehicles/Police/Police Crown Vic.png,Requires improvement,"Push bar, black quarters, light bridge housing and contrast of roof markings need work."
+264,police-explorer,Police Explorer,Police,,,,,Revise,art-source/skyline/fleet.py,0,0,assets/Vehicles/Police/Police Explorer.png,Requires improvement,"Strengthen the stepped hood, low-profile light bridge, pillar lighting and front protection."
+265,police-f150,Police F150,Police,,,,,Inspect,,0,0,assets/Vehicles/Police/Police F150.png,Not started,
+266,police-suburban,Police Suburban,Police,,,,,Inspect,,0,0,assets/Vehicles/Police/Police Suburban.png,Not started,
+267,project-e879e83d56dfe49c5495a6f4,Apartment2,Buildings,,,,,Revise,art-source/environment/streetfront.py,3,3,assets/Map Building Assets/Buildings/City Buildings/Apartment2.png,Requires improvement,"Check silhouette, material detail and in-game fit against original"
+268,draw:stunt_ramp,stunt_ramp,Procedural,,,,,Inspect,,2,2,,Not started,Capture native draw function and footprint
+269,project-1dca3796aa905fa3c6ef14db,Office1,Buildings,,,,,Inspect,,2,2,assets/Map Building Assets/Buildings/City Buildings/Office1.png,Not started,
+270,project-3cc4b447389f0e18b4180bcf,City House2,Buildings,,,,,Revise,art-source/environment/streetfront.py,2,2,assets/Map Building Assets/Buildings/City Buildings/CityHouse2.png,Requires improvement,"Check silhouette, material detail and in-game fit against original"
+271,project-b24f3f13d1aec267f0e13947,Office2,Buildings,,,,,Inspect,,2,2,assets/Map Building Assets/Buildings/City Buildings/Office2.png,Not started,
+272,project-c08f0eb9115142003af8f574,Forklift,Props,,,,,Revise,art-source/environment/skyline.py,2,2,assets/Map Building Assets/Industrial Cargo/Forklift.png,Requires improvement,"Check silhouette, material detail and in-game fit against original"
+273,project-c6536da60d0fe91e01e2333e,Silo1,Buildings,,,,,Inspect,,2,2,assets/Map Building Assets/Buildings/Farm/Silo1.png,Not started,
+274,project-c7652a2f31c1078ac4455095,City House1,Buildings,,,,,Revise,art-source/environment/streetfront.py,2,2,assets/Map Building Assets/Buildings/City Buildings/CityHouse1.png,Requires improvement,"Check silhouette, material detail and in-game fit against original"
+275,project-cb776379df1cd1cfbc447b11,Grandstand3,Infrastructure,,,,,Inspect,,2,2,assets/Map Building Assets/Racing/Grandstand3.png,Not started,
+276,project-dd9649230196918e395e27ff,Hotel,Buildings,,,,,Revise,art-source/environment/skyline.py,2,2,assets/Map Building Assets/Buildings/City Buildings/Hotel.png,Requires improvement,"Check silhouette, material detail and in-game fit against original"
+277,project-1565928c28610f93378b343d,08 exotic dealership,Buildings,,,,,Inspect,,1,1,assets/Map Building Assets/Buildings/Dealerships/08_exotic_dealership.png,Not started,
+278,project-227a9120fc3e6f27480ffe33,Racing Paddock,Infrastructure,,,,,Inspect,,1,1,assets/Map Building Assets/Racing/RacingPaddock.png,Not started,
+279,project-29fdaec32289a63c54ab8c08,Silo2,Buildings,,,,,Inspect,,1,1,assets/Map Building Assets/Buildings/Farm/Silo2.png,Not started,
+280,project-2d3bb85385eeeeedfb36ebe0,Diner,Buildings,,,,,Inspect,,1,1,assets/Map Building Assets/Buildings/City Buildings/Diner.png,Not started,
+281,project-41336039344f05ddc9aa625c,Bank2,Buildings,,,,,Inspect,,1,1,assets/Map Building Assets/Robbery Buildings/Banks/Bank2.png,Not started,
+282,project-420c79b8b89a3f67bfd62eef,Barn1,Buildings,,,,,Inspect,,1,1,assets/Map Building Assets/Buildings/Farm/Barn1.png,Not started,
+283,project-537a13932c775de2983e0ff8,Jewelry Store5,Buildings,,,,,Inspect,,1,1,assets/Map Building Assets/Robbery Buildings/Jewelry store/Jewelry Store5.png,Not started,
+284,project-56072e6b542945c1ac2993c6,Boulder,Nature,,,,,Inspect,,1,1,assets/Map Building Assets/Nature/Boulder.png,Not started,
+285,project-58e7e4778921d342c3ce3a7b,Dumpster,Props,,,,,Revise,art-source/environment/skyline.py,1,1,assets/Map Building Assets/Industrial Cargo/Dumpster.png,Requires improvement,"Check silhouette, material detail and in-game fit against original"
+286,project-62c53b115d7aae07b38b9ef7,Skyscraper3,Buildings,,,,,Inspect,,1,1,assets/Map Building Assets/Buildings/Skyscraper/Skyscraper3.png,Not started,
+287,project-66949a3a0c89f033239580a1,Bank6,Buildings,,,,,Inspect,,1,1,assets/Map Building Assets/Robbery Buildings/Banks/Bank6.png,Not started,
+288,project-757c88c2a5b036f45ef4b028,09 offroad dealership service,Infrastructure,,,,,Inspect,,1,1,assets/Map Building Assets/Buildings/Dealerships/09_offroad_dealership_service.png,Not started,
+289,project-77b6ff575d6bfab7000c2211,Pawn Shop3,Buildings,,,,,Inspect,,1,1,assets/Map Building Assets/Robbery Buildings/Pawn Shops/PawnShop3.png,Not started,
+290,project-79bb24aab4d08b05211db53d,Office3,Buildings,,,,,Inspect,,1,1,assets/Map Building Assets/Buildings/City Buildings/Office3.png,Not started,
+291,project-93a5bc793b03f66121d48c6c,Jewelry Store3,Buildings,,,,,Inspect,,1,1,assets/Map Building Assets/Robbery Buildings/Jewelry store/Jewelry Store3.png,Not started,
+292,project-9b30b8bb2936a0f3cacf5b45,Garage3,Buildings,,,,,Inspect,,1,1,assets/Map Building Assets/Buildings/Garages/Garage3.png,Not started,
+293,project-a7d14d977847ffdbbb2573d5,04 modern dealership,Buildings,,,,,Inspect,,1,1,assets/Map Building Assets/Buildings/Dealerships/04_modern_dealership.png,Not started,
+294,project-aa0cf75a139b0fa4fa37f8f2,Race Start Lights,Infrastructure,,,,,Inspect,,1,1,assets/Map Building Assets/Racing/RaceStartLights.png,Not started,
+295,project-adbbf421d9bfb42ac688b04e,Convenience5,Buildings,,,,,Inspect,,1,1,assets/Map Building Assets/Robbery Buildings/Convenience Stores/Convenience5.png,Not started,
+296,project-b1e706297f012bf1cfd6e39c,Grand Stand2,Infrastructure,,,,,Inspect,,1,1,assets/Map Building Assets/Racing/GrandStand2.png,Not started,
+297,project-b51479409e494684e2a5a97c,Wrapped Boxes,Props,,,,,Revise,art-source/environment/skyline.py,1,1,assets/Map Building Assets/Industrial Cargo/WrappedBoxes.png,Requires improvement,"Check silhouette, material detail and in-game fit against original"
+298,project-c2fde2d86384be4f1b675068,Jewelry Store1,Buildings,,,,,Inspect,,1,1,assets/Map Building Assets/Robbery Buildings/Jewelry store/Jewelry Store1.png,Not started,
+299,project-c534bb126f07b743d0bb9a08,Service Garage,Buildings,,,,,Inspect,,1,1,assets/Map Building Assets/Buildings/Garages/Service Garage.png,Not started,
+300,project-c7a13da05269becf4b20f0d9,Grand Stand1,Infrastructure,,,,,Inspect,,1,1,assets/Map Building Assets/Racing/GrandStand1.png,Not started,
+301,project-d879c6ed7d31d383483591e3,03 used car dealership,Buildings,,,,,Inspect,,1,1,assets/Map Building Assets/Buildings/Dealerships/03_used_car_dealership.png,Not started,
+302,project-dc82fc22475dde82eabc2d1a,Pawn Shop5,Buildings,,,,,Inspect,,1,1,assets/Map Building Assets/Robbery Buildings/Pawn Shops/PawnShop5.png,Not started,
+303,project-e50218cf23217f3ad42f69c3,Warehouse,Buildings,,,,,Inspect,,1,1,assets/Map Building Assets/Buildings/City Buildings/Warehouse.png,Not started,
+304,project-fdc419b82ef8b9ba94df9476,Drag Light Tree,Infrastructure,,,,,Inspect,,1,1,assets/Map Building Assets/Racing/DragLightTree.png,Not started,
+305,draw:barrier,barrier,Procedural,,,,,Inspect,,0,0,,Not started,Capture native draw function and footprint
+306,draw:bush,bush,Procedural,,,,,Inspect,,0,0,,Not started,Capture native draw function and footprint
+307,draw:dock,dock,Procedural,,,,,Inspect,,0,0,,Not started,Capture native draw function and footprint
+308,draw:drag_scoreboard,drag_scoreboard,Procedural,,,,,Inspect,,0,0,,Not started,Capture native draw function and footprint
+309,draw:drag_tree,drag_tree,Procedural,,,,,Inspect,,0,0,,Not started,Capture native draw function and footprint
+310,draw:grandstand,grandstand,Procedural,,,,,Inspect,,0,0,,Not started,Capture native draw function and footprint
+311,draw:player_garage,player_garage,Procedural,,,,,Inspect,,0,0,,Not started,Capture native draw function and footprint
+312,draw:sign,sign,Procedural,,,,,Inspect,,0,0,,Not started,Capture native draw function and footprint
+313,project-018e858b4271d367ed1f5929,Jewelry Store4,Buildings,,,,,Inspect,,0,0,assets/Map Building Assets/Robbery Buildings/Jewelry store/Jewelry Store4.png,Not started,
+314,project-03cf238712b662fa33c0eab8,Meridian Motors,Buildings,,,,,Revise,art-source/environment/build.py,0,0,assets/Map Building Assets/Buildings/Breakwater/Meridian Motors.webp,Requires improvement,Earlier integration needs full visual recheck
+315,project-0efcabc2d7b02ec5030f5e9e,Grey Pole,Buildings,,,,,Inspect,,0,0,assets/Map Building Assets/Misc/GreyPole.png,Not started,
+316,project-17a23ed57fc86dc77475d64e,Poured Concrete Barrier,Infrastructure,,,,,Revise,art-source/environment/build.py,0,0,assets/Map Building Assets/Infrastructure/Breakwater/Poured Concrete Barrier.webp,Requires improvement,Earlier integration needs full visual recheck
+317,project-193fea446573d4a8e02230d3,Signal Diner,Buildings,,,,,Revise,art-source/environment/build.py,0,0,assets/Map Building Assets/Buildings/Breakwater/Signal Diner.webp,Requires improvement,Earlier integration needs full visual recheck
+318,project-19c18db62d4663135687390a,House10,Buildings,,,,,Inspect,,0,0,assets/Map Building Assets/Buildings/Rural Building-Houses/House10.png,Not started,
+319,project-1b865eefdbc2979a0f8da90c,Pine,Nature,,,,,Inspect,,0,0,assets/Map Building Assets/Nature/Pine.svg,Not started,
+320,project-1c63c6ab417f489b9c6f02b9,Garage7,Buildings,,,,,Inspect,,0,0,assets/Map Building Assets/Buildings/Garages/Garage7.png,Not started,
+321,project-1f1e3e0197fa0a3136fec788,Convenience3,Buildings,,,,,Inspect,,0,0,assets/Map Building Assets/Robbery Buildings/Convenience Stores/Convenience3.png,Not started,
+322,project-1fa0f2b7b6dd877b3ec77c3d,Convenience1,Buildings,,,,,Inspect,,0,0,assets/Map Building Assets/Robbery Buildings/Convenience Stores/Convenience1.png,Not started,
+323,project-1ffc243dbab4014d72c6de28,House12,Buildings,,,,,Inspect,,0,0,assets/Map Building Assets/Buildings/Rural Building-Houses/House12.png,Not started,
+324,project-2371762ddde62d2cf996b254,Palm Tree,Nature,,,,,Inspect,,0,0,assets/Map Building Assets/Nature/PalmTree.png,Not started,
+325,project-2409ef7cec0ccc4aeac4bee3,House16,Buildings,,,,,Inspect,,0,0,assets/Map Building Assets/Buildings/Rural Building-Houses/House16.png,Not started,
+326,project-2603344d68e81cd06cfa9789,Garage4,Buildings,,,,,Inspect,,0,0,assets/Map Building Assets/Buildings/Garages/Garage4.png,Not started,
+327,project-282a340c93d1f8dd409d3a0d,Pit Garages,Infrastructure,,,,,Inspect,,0,0,assets/Map Building Assets/Racing/Crown Harbor/Pit Garages.png,Not started,
+328,project-297a90b3cd15a2cc4025709d,Armco Rail,Infrastructure,,,,,Revise,art-source/environment/build.py,0,0,assets/Map Building Assets/Infrastructure/Breakwater/Armco Rail.webp,Requires improvement,Earlier integration needs full visual recheck
+329,project-299d0c322a153c3d5eb06113,Connected Building3,Buildings,,,,,Revise,art-source/environment/streetfront.py,0,0,assets/Map Building Assets/Buildings/City Buildings/ConnectedBuilding3.png,Requires improvement,"Check silhouette, material detail and in-game fit against original"
+330,project-2ce0863b6c9c9f97d8227776,House,Buildings,,,,,Inspect,,0,0,assets/Map Building Assets/Buildings/Rural Building-Houses/House.png,Not started,
+331,project-32b2559ec25e0a96d204c6aa,Garage9,Buildings,,,,,Inspect,,0,0,assets/Map Building Assets/Buildings/Garages/Garage9.png,Not started,
+332,project-3441d482c110428076291b33,Bank5,Buildings,,,,,Inspect,,0,0,assets/Map Building Assets/Robbery Buildings/Banks/Bank5.png,Not started,
+333,project-36672cb0290f15c98858d999,Pallet Jack,Props,,,,,Revise,art-source/environment/skyline.py,0,0,assets/Map Building Assets/Industrial Cargo/PalletJack.png,Requires improvement,"Check silhouette, material detail and in-game fit against original"
+334,project-3689cb64768d69306edab90e,Rock,Nature,,,,,Inspect,,0,0,assets/Map Building Assets/Nature/Rock.svg,Not started,
+335,project-37371762658b0d2ac7f176a9,Cliff Outcrop,Nature,,,,,Inspect,,0,0,assets/Map Building Assets/Nature/Crown Harbor/Cliff Outcrop.png,Not started,
+336,project-385747ff8ad529985a110d11,House13,Buildings,,,,,Inspect,,0,0,assets/Map Building Assets/Buildings/Rural Building-Houses/House13.png,Not started,
+337,project-39bb7ee8a8a8b36774a3c98f,Bank4,Buildings,,,,,Inspect,,0,0,assets/Map Building Assets/Robbery Buildings/Banks/Bank4.png,Not started,
+338,project-3a898917ffd8bb8e88ab83e0,Pedestrian Signal,Infrastructure,,,,,Revise,art-source/environment/build.py,0,0,assets/Map Building Assets/Infrastructure/Breakwater/Pedestrian Signal.webp,Requires improvement,Earlier integration needs full visual recheck
+339,project-3dfcf13a7c80d19212576d7a,Barn2,Buildings,,,,,Inspect,,0,0,assets/Map Building Assets/Buildings/Farm/Barn2.png,Not started,
+340,project-4068a3d6d0724555250f61ee,Garage6,Buildings,,,,,Inspect,,0,0,assets/Map Building Assets/Buildings/Garages/Garage6.png,Not started,
+341,project-412696c26d59e58f0863de6b,Garage5,Buildings,,,,,Inspect,,0,0,assets/Map Building Assets/Buildings/Garages/Garage5.png,Not started,
+342,project-42f01eeb6bb9b91e11f3f807,Beacon Fuel,Buildings,,,,,Revise,art-source/environment/build.py,0,0,assets/Map Building Assets/Buildings/Breakwater/Beacon Fuel.webp,Requires improvement,Earlier integration needs full visual recheck
+343,project-439c660b6fb7a910c630eb4d,House8,Buildings,,,,,Inspect,,0,0,assets/Map Building Assets/Buildings/Rural Building-Houses/House8.png,Not started,
+344,project-43fd48c490a48321de2cd320,Large Office,Buildings,,,,,Inspect,,0,0,assets/Map Building Assets/Buildings/City Buildings/Large Office.png,Not started,
+345,project-47f6adbf23f098384085798a,01 junk car dealership,Buildings,,,,,Inspect,,0,0,assets/Map Building Assets/Buildings/Dealerships/01_junk_car_dealership.png,Not started,
+346,project-4931aa57d23efd73de1eaae0,House15,Buildings,,,,,Inspect,,0,0,assets/Map Building Assets/Buildings/Rural Building-Houses/House15.png,Not started,
+347,project-4aeeb3a06cacca7904bb2446,Connected Building5,Buildings,,,,,Revise,art-source/environment/streetfront.py,0,0,assets/Map Building Assets/Buildings/City Buildings/ConnectedBuilding5.png,Requires improvement,"Check silhouette, material detail and in-game fit against original"
+348,project-4c4f95e5722c36a3b1051533,Oak,Nature,,,,,Inspect,,0,0,assets/Map Building Assets/Nature/Oak.svg,Not started,
+349,project-502df5d01e34a338aedd8561,Cliff Ridge,Nature,,,,,Inspect,,0,0,assets/Map Building Assets/Nature/Crown Harbor/Cliff Ridge.png,Not started,
+350,project-519c55123d17b91234fa06a8,Wooden Crates,Props,,,,,Revise,art-source/environment/skyline.py,0,0,assets/Map Building Assets/Industrial Cargo/WoodenCrates.png,Requires improvement,"Check silhouette, material detail and in-game fit against original"
+351,project-5b5be257ed8d52be1f318d9f,Convenience2,Buildings,,,,,Inspect,,0,0,assets/Map Building Assets/Robbery Buildings/Convenience Stores/Convenience2.png,Not started,
+352,project-60950febc45967e782370ff1,05 modern showroom dealership,Buildings,,,,,Inspect,,0,0,assets/Map Building Assets/Buildings/Dealerships/05_modern_showroom_dealership.png,Not started,
+353,project-65092a639687cc4daec0dc70,House14,Buildings,,,,,Inspect,,0,0,assets/Map Building Assets/Buildings/Rural Building-Houses/House14.png,Not started,
+354,project-6666f01bc4c496c90627fc15,House11,Buildings,,,,,Inspect,,0,0,assets/Map Building Assets/Buildings/Rural Building-Houses/House11.png,Not started,
+355,project-6e4365769f922dd1e88e55a6,10 offroad dealership showroom,Infrastructure,,,,,Inspect,,0,0,assets/Map Building Assets/Buildings/Dealerships/10_offroad_dealership_showroom.png,Not started,
+356,project-7267577d30a0b16265c42ef8,Farm House1,Buildings,,,,,Inspect,,0,0,assets/Map Building Assets/Buildings/Farm/FarmHouse1.png,Not started,
+357,project-726df0d1d8695161ade6752c,Wire Spool,Props,,,,,Revise,art-source/environment/skyline.py,0,0,assets/Map Building Assets/Industrial Cargo/WireSpool.png,Requires improvement,"Check silhouette, material detail and in-game fit against original"
+358,project-736291748639046afd16b2ec,Skyscraper1,Buildings,,,,,Inspect,,0,0,assets/Map Building Assets/Buildings/Skyscraper/Skyscraper1.png,Not started,
+359,project-763b1263d4e4da74134a670f,Glasshouse Exchange,Buildings,,,,,Revise,art-source/environment/build.py,0,0,assets/Map Building Assets/Buildings/Breakwater/Glasshouse Exchange.webp,Requires improvement,Earlier integration needs full visual recheck
+360,project-76ade6b874341dfa4f2a4319,House4,Buildings,,,,,Inspect,,0,0,assets/Map Building Assets/Buildings/Rural Building-Houses/House4.png,Not started,
+361,project-778adaa1a10ada1da63a7cc5,Quay Parkade,Buildings,,,,,Revise,art-source/environment/build.py,0,0,assets/Map Building Assets/Buildings/Breakwater/Quay Parkade.webp,Requires improvement,Earlier integration needs full visual recheck
+362,project-78c0492ebcc4411655ac10c2,Connected Building1,Buildings,,,,,Revise,art-source/environment/streetfront.py,0,0,assets/Map Building Assets/Buildings/City Buildings/ConnectedBuilding1.png,Requires improvement,"Check silhouette, material detail and in-game fit against original"
+363,project-7a44046c550b8ac8ac5c42f9,House5,Buildings,,,,,Inspect,,0,0,assets/Map Building Assets/Buildings/Rural Building-Houses/House5.png,Not started,
+364,project-82e74bd4626765f96b716ac6,Waterfront Pavilion,Buildings,,,,,Inspect,,0,0,assets/Map Building Assets/Harbor/Crown Harbor/Waterfront Pavilion.png,Not started,
+365,project-83464bb340d743cb2c3719a3,Quay Lamp,Infrastructure,,,,,Revise,art-source/environment/build.py,0,0,assets/Map Building Assets/Infrastructure/Breakwater/Quay Lamp.webp,Requires improvement,Earlier integration needs full visual recheck
+366,project-84d26bf9e31b820f1308cb5f,Marina Yacht,Props,,,,,Inspect,,0,0,assets/Map Building Assets/Harbor/Crown Harbor/Marina Yacht.png,Not started,
+367,project-8d835ce509a0a1febfb71557,Bush1,Nature,,,,,Inspect,,0,0,assets/Map Building Assets/Nature/Bush1.png,Not started,
+368,project-8d9ecc9e5985ea8a3314d620,Corner Shop,Buildings,,,,,Revise,art-source/environment/streetfront.py,0,0,assets/Map Building Assets/Buildings/City Buildings/CornerShop.png,Requires improvement,"Check silhouette, material detail and in-game fit against original"
+369,project-8e53c199de9624f49d6f46e6,Garage1,Buildings,,,,,Revise,art-source/environment/skyline.py,0,0,assets/Map Building Assets/Buildings/Garages/Garage1.png,Requires improvement,"Check silhouette, material detail and in-game fit against original"
+370,project-8e5a6a4004cf72abd0efeffe,Farm House2,Buildings,,,,,Inspect,,0,0,assets/Map Building Assets/Buildings/Farm/FarmHouse2.png,Not started,
+371,project-9330c837c1990982dfe20f23,Slatted Bench,Infrastructure,,,,,Revise,art-source/environment/build.py,0,0,assets/Map Building Assets/Infrastructure/Breakwater/Slatted Bench.webp,Requires improvement,Earlier integration needs full visual recheck
+372,project-9654e4d582a2329b429d9e83,House3,Buildings,,,,,Inspect,,0,0,assets/Map Building Assets/Buildings/Rural Building-Houses/House3.png,Not started,
+373,project-96942292d0746d45414b08f9,House9,Buildings,,,,,Inspect,,0,0,assets/Map Building Assets/Buildings/Rural Building-Houses/House9.png,Not started,
+374,project-9a89d2ebcadaf83005bc2164,Pawn Shop2,Buildings,,,,,Inspect,,0,0,assets/Map Building Assets/Robbery Buildings/Pawn Shops/PawnShop2.png,Not started,
+375,project-9dc84778ed4cc0986e27377d,Switchback Garage,Buildings,,,,,Revise,art-source/environment/build.py,0,0,assets/Map Building Assets/Buildings/Breakwater/Switchback Garage.webp,Requires improvement,Earlier integration needs full visual recheck
+376,project-9e94a60de4b1a67376bcb1ae,Bush3,Nature,,,,,Inspect,,0,0,assets/Map Building Assets/Nature/Bush3.png,Not started,
+377,project-a313e5b282beb9a1ff2f3a30,Refrigerated Trailer,Props,,,,,Revise,art-source/environment/build.py,0,0,assets/Map Building Assets/Industrial/Breakwater/Refrigerated Trailer.webp,Requires improvement,Earlier integration needs full visual recheck
+378,project-a49d284e9685d4a228c8b7c3,Pawn Shop1,Buildings,,,,,Inspect,,0,0,assets/Map Building Assets/Robbery Buildings/Pawn Shops/PawnShop1.png,Not started,
+379,project-a74f9b9715424760175e7a81,Freight Container,Props,,,,,Revise,art-source/environment/build.py,0,0,assets/Map Building Assets/Industrial/Breakwater/Freight Container.webp,Requires improvement,Earlier integration needs full visual recheck
+380,project-bb6141a56d119bc7998ceedc,Mariner Casino,Buildings,,,,,Revise,art-source/environment/build.py,0,0,assets/Map Building Assets/Buildings/Breakwater/Mariner Casino.webp,Requires improvement,Earlier integration needs full visual recheck
+381,project-bc1f2fe44b4a464d1f45f0ac,Connected Building4,Buildings,,,,,Revise,art-source/environment/streetfront.py,0,0,assets/Map Building Assets/Buildings/City Buildings/ConnectedBuilding4.png,Requires improvement,"Check silhouette, material detail and in-game fit against original"
+382,project-bcc430950ac0a30287ffcbbc,Bank3,Buildings,,,,,Inspect,,0,0,assets/Map Building Assets/Robbery Buildings/Banks/Bank3.png,Not started,
+383,project-be7e9ed5794dfb051300fc0c,Quay House,Buildings,,,,,Revise,art-source/environment/build.py,0,0,assets/Map Building Assets/Buildings/Breakwater/Quay House.webp,Requires improvement,Earlier integration needs full visual recheck
+384,project-c1f8c8fffd21986950bad6ae,Garage8,Buildings,,,,,Inspect,,0,0,assets/Map Building Assets/Buildings/Garages/Garage8.png,Not started,
+385,project-c28ee5472daf2fca88b8298b,Garage10,Buildings,,,,,Inspect,,0,0,assets/Map Building Assets/Buildings/Garages/Garage10.png,Not started,
+386,project-c2e53a0a0953d8df77a98f42,02 budget used car dealership,Buildings,,,,,Inspect,,0,0,assets/Map Building Assets/Buildings/Dealerships/02_budget_used_car_dealership.png,Not started,
+387,project-c75fb0f520cd49b55bdf74c7,06 premium dealership,Buildings,,,,,Inspect,,0,0,assets/Map Building Assets/Buildings/Dealerships/06_premium_dealership.png,Not started,
+388,project-c78795063ccbb96cba8ab726,Bank1,Buildings,,,,,Inspect,,0,0,assets/Map Building Assets/Robbery Buildings/Banks/Bank1.png,Not started,
+389,project-c78fff2e748fa131d63700c6,House2,Buildings,,,,,Inspect,,0,0,assets/Map Building Assets/Buildings/Rural Building-Houses/House2.png,Not started,
+390,project-c814587fe1d95ab605d65895,House6,Buildings,,,,,Inspect,,0,0,assets/Map Building Assets/Buildings/Rural Building-Houses/House6.png,Not started,
+391,project-cb9858b1ae168147b53ad93a,Foundry Works,Buildings,,,,,Revise,art-source/environment/build.py,0,0,assets/Map Building Assets/Buildings/Breakwater/Foundry Works.webp,Requires improvement,Earlier integration needs full visual recheck
+392,project-d22d667f447378bafa28234d,Rivermark Gas Station,Buildings,,,,,Inspect,,0,0,assets/Map Building Assets/Buildings/Gas Stations/Rivermark Gas Station.png,Not started,
+393,project-d2fc28369b569b27c5910e7f,Skyscraper2,Buildings,,,,,Inspect,,0,0,assets/Map Building Assets/Buildings/Skyscraper/Skyscraper2.png,Not started,
+394,project-d5de98791794e29985fe853a,Saltbush,Nature,,,,,Revise,art-source/environment/build.py,0,0,assets/Map Building Assets/Nature/Breakwater/Saltbush.webp,Requires improvement,Earlier integration needs full visual recheck
+395,project-d93e24e93254090368c82026,Greenway Fuel,Buildings,,,,,Inspect,,0,0,assets/Map Building Assets/Buildings/Gas Stations/Greenway Fuel.png,Not started,
+396,project-dc0fc1c15006f3cfe3c1324c,Skyscraper,Buildings,,,,,Inspect,,0,0,assets/Map Building Assets/Buildings/Skyscraper/Skyscraper.png,Not started,
+397,project-dd3ce62fbe642bbab497cfb7,Pier Nine Cinema,Buildings,,,,,Revise,art-source/environment/build.py,0,0,assets/Map Building Assets/Buildings/Breakwater/Pier Nine Cinema.webp,Requires improvement,Earlier integration needs full visual recheck
+398,project-dea260cadbd666a9f9ecf013,Northline Market,Buildings,,,,,Revise,art-source/environment/build.py,0,0,assets/Map Building Assets/Buildings/Breakwater/Northline Market.webp,Requires improvement,Earlier integration needs full visual recheck
+399,project-def267fee204de2b34e9033b,Convenience4,Buildings,,,,,Inspect,,0,0,assets/Map Building Assets/Robbery Buildings/Convenience Stores/Convenience4.png,Not started,
+400,project-df3485d62a13742141f10a89,Yellow Pole,Buildings,,,,,Inspect,,0,0,assets/Map Building Assets/Misc/YellowPole.png,Not started,
+401,project-e52d6801e36ce92096c27338,Garage2,Buildings,,,,,Inspect,,0,0,assets/Map Building Assets/Buildings/Garages/Garage2.png,Not started,
+402,project-eb6f3908e8f9dbd627df8900,House7,Buildings,,,,,Inspect,,0,0,assets/Map Building Assets/Buildings/Rural Building-Houses/House7.png,Not started,
+403,project-ec744705e580406d92fb4e88,Skyscraper4,Buildings,,,,,Inspect,,0,0,assets/Map Building Assets/Buildings/Skyscraper/Skyscraper4.png,Not started,
+404,project-f098704f32d265213fb017e6,Crown and Chip Casino,Buildings,,,,,Revise,art-source/casino/build_casino.py,0,0,assets/Map Building Assets/Buildings/City Buildings/Crown and Chip Casino.webp,Requires improvement,Earlier integration needs full visual recheck
+405,project-f0f3cb6064607fb8f9afe3d0,Connected Building2,Buildings,,,,,Revise,art-source/environment/streetfront.py,0,0,assets/Map Building Assets/Buildings/City Buildings/ConnectedBuilding2.png,Requires improvement,"Check silhouette, material detail and in-game fit against original"
+406,project-f34c4afbdf253f892485a7cc,Pawn Shop4,Buildings,,,,,Inspect,,0,0,assets/Map Building Assets/Robbery Buildings/Pawn Shops/PawnShop4.png,Not started,
+407,project-f4010946157b60d8f0217eb5,Jewelry Store2,Buildings,,,,,Inspect,,0,0,assets/Map Building Assets/Robbery Buildings/Jewelry store/Jewelry Store2.png,Not started,
+408,project-f4a3a409d8050b299d9c4dd5,07 luxury dealership,Buildings,,,,,Inspect,,0,0,assets/Map Building Assets/Buildings/Dealerships/07_luxury_dealership.png,Not started,
+409,project-f4b0d60c15a6699351bff177,Barrels,Props,,,,,Revise,art-source/environment/skyline.py,0,0,assets/Map Building Assets/Industrial Cargo/Barrels.png,Requires improvement,"Check silhouette, material detail and in-game fit against original"
+410,project-f63565d728e24fff3f166017,Quayside Crane,Props,,,,,Inspect,,0,0,assets/Map Building Assets/Harbor/Crown Harbor/Quayside Crane.png,Not started,
+411,project-f9cc871add7ba1f7984e43d0,Palm,Nature,,,,,Inspect,,0,0,assets/Map Building Assets/Nature/Palm.svg,Not started,
+412,project-fe703619302cc9dfafca83a6,Ribbed Steel Fence,Infrastructure,,,,,Revise,art-source/environment/build.py,0,0,assets/Map Building Assets/Infrastructure/Breakwater/Ribbed Steel Fence.webp,Requires improvement,Earlier integration needs full visual recheck
+413,res://assets/ToolkitArt/warehouse_01.png,warehouse_01,Buildings,,,,,Inspect,,0,0,assets/ToolkitArt/warehouse_01.png,Not started,
 ,project-5ba201a4b90d9fc802bb102c,Grid Lines,2D & data,,,,,Excluded,,12,12,assets/Map Building Assets/Racing/GridLines.png,Unsuitable,"Flat graphic, map field, material, reference or sound"
 ,res://assets/City Reference Photo.jpg,City Reference Photo,2D & data,,,,,Excluded,,0,0,assets/City Reference Photo.jpg,Unsuitable,"Flat graphic, map field, material, reference or sound"
 ,res://assets/ToolkitArt/asphalt_detail.png,asphalt_detail,2D & data,,,,,Excluded,,0,0,assets/ToolkitArt/asphalt_detail.png,Unsuitable,"Flat graphic, map field, material, reference or sound"
@@ -417,6 +420,10 @@ rank,id,name,category,brand,grade,score,dealership_id,state,source,active,bundle
 ,res://assets/ToolkitArt/nitrous.png,nitrous,2D & data,,,,,Excluded,,0,0,assets/ToolkitArt/nitrous.png,Unsuitable,"Flat graphic, map field, material, reference or sound"
 ,res://assets/ToolkitArt/rain_spray.png,rain_spray,2D & data,,,,,Excluded,,0,0,assets/ToolkitArt/rain_spray.png,Unsuitable,"Flat graphic, map field, material, reference or sound"
 ,res://assets/ToolkitArt/tire_smoke.png,tire_smoke,2D & data,,,,,Excluded,,0,0,assets/ToolkitArt/tire_smoke.png,Unsuitable,"Flat graphic, map field, material, reference or sound"
+,res://assets/environment/foliage/broadleaf.png,broadleaf,2D & data,,,,,Excluded,,0,0,assets/environment/foliage/broadleaf.png,Unsuitable,"Flat graphic, map field, material, reference or sound"
+,res://assets/environment/foliage/oak.png,oak,2D & data,,,,,Excluded,,0,0,assets/environment/foliage/oak.png,Unsuitable,"Flat graphic, map field, material, reference or sound"
+,res://assets/environment/foliage/palm.png,palm,2D & data,,,,,Excluded,,0,0,assets/environment/foliage/palm.png,Unsuitable,"Flat graphic, map field, material, reference or sound"
+,res://assets/environment/foliage/pine.png,pine,2D & data,,,,,Excluded,,0,0,assets/environment/foliage/pine.png,Unsuitable,"Flat graphic, map field, material, reference or sound"
 ,res://assets/environment/surface_fields.png,surface_fields,2D & data,,,,,Excluded,,0,0,assets/environment/surface_fields.png,Unsuitable,"Flat graphic, map field, material, reference or sound"
 ,res://assets/scenery/morrow-atlas-v1.png,morrow-atlas-v1,2D & data,,,,,Excluded,,0,0,assets/scenery/morrow-atlas-v1.png,Unsuitable,"Flat graphic, map field, material, reference or sound"
 ,res://assets/scenery/mountain-relief-data.png,mountain-relief-data,2D & data,,,,,Excluded,,0,0,assets/scenery/mountain-relief-data.png,Unsuitable,"Flat graphic, map field, material, reference or sound"
@@ -426,6 +433,18 @@ rank,id,name,category,brand,grade,score,dealership_id,state,source,active,bundle
 ,res://assets/traffic-original/van.svg,van,2D & data,,,,,Excluded,,0,0,assets/traffic-original/van.svg,Unsuitable,"Flat graphic, map field, material, reference or sound"
 ,res://assets/ui/crew/crew_portraits.png,crew_portraits,2D & data,,,,,Excluded,,0,0,assets/ui/crew/crew_portraits.png,Unsuitable,"Flat graphic, map field, material, reference or sound"
 ,res://assets/ui/minimap_circle_mask.gdshader,minimap_circle_mask,2D & data,,,,,Excluded,,0,0,assets/ui/minimap_circle_mask.gdshader,Unsuitable,"Flat graphic, map field, material, reference or sound"
+,res://assets/ui/robbery/camera.png,camera,2D & data,,,,,Excluded,,0,0,assets/ui/robbery/camera.png,Unsuitable,"Flat graphic, map field, material, reference or sound"
+,res://assets/ui/robbery/cargo_crate.png,cargo_crate,2D & data,,,,,Excluded,,0,0,assets/ui/robbery/cargo_crate.png,Unsuitable,"Flat graphic, map field, material, reference or sound"
+,res://assets/ui/robbery/cash_bundle.png,cash_bundle,2D & data,,,,,Excluded,,0,0,assets/ui/robbery/cash_bundle.png,Unsuitable,"Flat graphic, map field, material, reference or sound"
+,res://assets/ui/robbery/cash_roll.png,cash_roll,2D & data,,,,,Excluded,,0,0,assets/ui/robbery/cash_roll.png,Unsuitable,"Flat graphic, map field, material, reference or sound"
+,res://assets/ui/robbery/collectible.png,collectible,2D & data,,,,,Excluded,,0,0,assets/ui/robbery/collectible.png,Unsuitable,"Flat graphic, map field, material, reference or sound"
+,res://assets/ui/robbery/console.png,console,2D & data,,,,,Excluded,,0,0,assets/ui/robbery/console.png,Unsuitable,"Flat graphic, map field, material, reference or sound"
+,res://assets/ui/robbery/diamond_ring.png,diamond_ring,2D & data,,,,,Excluded,,0,0,assets/ui/robbery/diamond_ring.png,Unsuitable,"Flat graphic, map field, material, reference or sound"
+,res://assets/ui/robbery/gemstone.png,gemstone,2D & data,,,,,Excluded,,0,0,assets/ui/robbery/gemstone.png,Unsuitable,"Flat graphic, map field, material, reference or sound"
+,res://assets/ui/robbery/gold_bar.png,gold_bar,2D & data,,,,,Excluded,,0,0,assets/ui/robbery/gold_bar.png,Unsuitable,"Flat graphic, map field, material, reference or sound"
+,res://assets/ui/robbery/gold_chain.png,gold_chain,2D & data,,,,,Excluded,,0,0,assets/ui/robbery/gold_chain.png,Unsuitable,"Flat graphic, map field, material, reference or sound"
+,res://assets/ui/robbery/luxury_watch.png,luxury_watch,2D & data,,,,,Excluded,,0,0,assets/ui/robbery/luxury_watch.png,Unsuitable,"Flat graphic, map field, material, reference or sound"
+,res://assets/ui/robbery/small_package.png,small_package,2D & data,,,,,Excluded,,0,0,assets/ui/robbery/small_package.png,Unsuitable,"Flat graphic, map field, material, reference or sound"
 ,res://assets/ui/title_neon_city.svg,title_neon_city,2D & data,,,,,Excluded,,0,0,assets/ui/title_neon_city.svg,Unsuitable,"Flat graphic, map field, material, reference or sound"
 ,res://assets/ui/title_rainy_intersection.svg,title_rainy_intersection,2D & data,,,,,Excluded,,0,0,assets/ui/title_rainy_intersection.svg,Unsuitable,"Flat graphic, map field, material, reference or sound"
 ,res://assets/ui/upgrade_art/realistic_atlas.png,realistic_atlas,2D & data,,,,,Excluded,,0,0,assets/ui/upgrade_art/realistic_atlas.png,Unsuitable,"Flat graphic, map field, material, reference or sound"
@@ -492,6 +511,7 @@ rank,id,name,category,brand,grade,score,dealership_id,state,source,active,bundle
 ,res://assets/audio/engines/v8_flat/recorded_texture.ogg,recorded_texture,Audio,,,,,Excluded,,0,0,assets/audio/engines/v8_flat/recorded_texture.ogg,Unsuitable,"Flat graphic, map field, material, reference or sound"
 ,res://assets/audio/engines/w12/recorded_texture.ogg,recorded_texture,Audio,,,,,Excluded,,0,0,assets/audio/engines/w12/recorded_texture.ogg,Unsuitable,"Flat graphic, map field, material, reference or sound"
 ,res://assets/audio/engines/w16/recorded_texture.ogg,recorded_texture,Audio,,,,,Excluded,,0,0,assets/audio/engines/w16/recorded_texture.ogg,Unsuitable,"Flat graphic, map field, material, reference or sound"
+,res://assets/audio/rain_field_recorded_pd.wav,rain_field_recorded_pd,Audio,,,,,Excluded,,0,0,assets/audio/rain_field_recorded_pd.wav,Unsuitable,"Flat graphic, map field, material, reference or sound"
 ,res://assets/audio/tire_asphalt.wav,tire_asphalt,Audio,,,,,Excluded,,0,0,assets/audio/tire_asphalt.wav,Unsuitable,"Flat graphic, map field, material, reference or sound"
 ,res://assets/audio/tire_loose.wav,tire_loose,Audio,,,,,Excluded,,0,0,assets/audio/tire_loose.wav,Unsuitable,"Flat graphic, map field, material, reference or sound"
 ,res://assets/audio/tire_screech_recorded_cc0.wav,tire_screech_recorded_cc0,Audio,,,,,Excluded,,0,0,assets/audio/tire_screech_recorded_cc0.wav,Unsuitable,"Flat graphic, map field, material, reference or sound"

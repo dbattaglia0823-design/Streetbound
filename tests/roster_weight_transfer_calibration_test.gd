@@ -1,5 +1,5 @@
 extends SceneTree
-## Real 256-car roster physics, without changing published specifications.
+## Real 259-car roster physics, without changing published specifications.
 const Catalog = preload("res://scripts/vehicle/player_vehicle_catalog.gd")
 const Vehicle = preload("res://scenes/vehicle.tscn")
 var failures: Array[String] = []
@@ -14,8 +14,8 @@ func check(label: String, valid: bool, value: Variant = "") -> void:
 
 func _run() -> void:
 	var roster: Array[Dictionary] = Catalog.all()
-	check("all_256_cars_loaded",roster.size() == 256,roster.size())
-	if roster.size() != 256:
+	check("all_259_cars_loaded",roster.size() == 259,roster.size())
+	if roster.size() != 259:
 		quit(1)
 		return
 	var car := Vehicle.instantiate() as VehicleController2D
@@ -81,10 +81,10 @@ func _run() -> void:
 	check("unchanged_real_world_factory_specs",bad_specs.is_empty(),bad_specs)
 	check("all_cars_have_bounded_calibration",bad_load.is_empty(),bad_load)
 	check("distinct_per_model_handling_profiles",unique_profiles.size() > 100,unique_profiles.size())
-	check("all_256_cars_brake_with_forward_transfer",bad_brakes.is_empty(),bad_brakes)
-	check("all_256_cars_turn_both_directions",bad_turns.is_empty(),bad_turns)
+	check("all_259_cars_brake_with_forward_transfer",bad_brakes.is_empty(),bad_brakes)
+	check("all_259_cars_turn_both_directions",bad_turns.is_empty(),bad_turns)
 	check("all_stock_cars_have_accessible_handling",bad_personalities.is_empty(),bad_personalities)
 	check("eight_player_handling_personalities",personalities.size()==8,personalities)
 	car.queue_free()
-	print("256 VEHICLE AXLE CALIBRATION: ", "PASS" if failures.is_empty() else "FAIL")
+	print("259 VEHICLE AXLE CALIBRATION: ", "PASS" if failures.is_empty() else "FAIL")
 	quit(0 if failures.is_empty() else 1)

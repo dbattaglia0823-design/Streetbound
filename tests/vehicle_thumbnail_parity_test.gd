@@ -51,5 +51,5 @@ func _run()->void:
 			printerr("FAIL exact crop and Lanczos pixels ",entry.id)
 			failed+=1
 		checked+=1
-	print("THUMBNAIL PARITY: ", "PASS" if failed==0 and checked==256 else "FAIL", "  assets=",checked," imported=",imported," synthetic=",images.size()," failures=",failed)
-	quit(0 if failed==0 and checked==256 else 1)
+	print("THUMBNAIL PARITY: ", "PASS" if failed==0 and checked==259 else "FAIL", "  assets=",checked," imported=",imported," synthetic=",images.size()," failures=",failed)
+	quit(0 if failed==0 and checked==259 else 1)

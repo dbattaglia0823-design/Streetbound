@@ -27,7 +27,12 @@ func inspect_lamps(body:Node2D,sources:Dictionary,checked:Dictionary,errors:Arra
 		errors.append([path,"source mapping rejected",layout]);return
 	var image:=sprite.texture.get_image()
 	if image==null:errors.append([path,"source pixels unavailable"]);return
-	if FileAccess.get_sha256(path)!=str(source.sha256):errors.append([path,"stale source fingerprint"])
+	# Git text SVGs may have CRLF in Windows checkouts; preserve exact
+	# source-content verification while canonicalizing text line endings only.
+	var fingerprint:=FileAccess.get_sha256(path)
+	if path.get_extension().to_lower()=="svg":
+		fingerprint=FileAccess.get_file_as_string(path).replace("\r\n","\n").sha256_text()
+	if fingerprint!=str(source.sha256):errors.append([path,"stale source fingerprint"])
 	for kind in ["front","rear","reverse"]:
 		var raw:Array=source.get(kind,[])
 		var lenses:Array=layout.get(kind,[])
@@ -55,7 +60,7 @@ func inspect_lamps(body:Node2D,sources:Dictionary,checked:Dictionary,errors:Arra
 
 func run() -> void:
 	var vehicles: Array[Dictionary] = Catalog.all()
-	check("all_256_playable_vehicle_assets_cataloged", vehicles.size() == 256, vehicles.size())
+	check("all_259_playable_vehicle_assets_cataloged", vehicles.size() == 259, vehicles.size())
 	var ids := {}
 	var brands := {}
 	var all_resources := true
@@ -174,7 +179,7 @@ func run() -> void:
 			missing_models.append(str(entry.display_name))
 		inspect_lamps(player,lamp_sources,lamp_checked,lamp_errors)
 	check("every_catalog_vehicle_can_be_equipped", missing_models.is_empty(), missing_models)
-	check("all_256_actual_playable_sprite_lamps_are_mapped_to_current_source_pixels",lamp_checked.size()==vehicles.size() and lamp_errors.is_empty(),[lamp_checked.size(),lamp_errors.slice(0,24)])
+	check("all_259_actual_playable_sprite_lamps_are_mapped_to_current_source_pixels",lamp_checked.size()==vehicles.size() and lamp_errors.is_empty(),[lamp_checked.size(),lamp_errors.slice(0,24)])
 	# Civilian slot overrides and all police artwork use the real moving
 	# Sprite2D region/crop, not player bounds or invented model-specific offsets.
 	var traffic_errors:Array=[];var traffic_checked:Dictionary={}

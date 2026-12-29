@@ -30,7 +30,7 @@ func run() -> void:
 	var added: Array = extension.get("vehicles", [])
 	var combined: Array[Dictionary] = Catalog.all()
 	check("retains_artwork_backed_catalogs",
-		original.size() == 74 and added.size() == 182 and combined.size() == 256,
+		original.size() == 74 and added.size() == 185 and combined.size() == 259,
 		[original.size(), added.size(), combined.size()])
 	var ids: Dictionary = {}
 	var textures: Dictionary = {}
@@ -107,7 +107,7 @@ func run() -> void:
 		else:
 			price_provenance = price_provenance and confidence == "representative_trim"
 	check("new_models_preserve_old_ids_and_match_png_assets",
-		valid and textures.size() == 182, textures.size())
+		valid and textures.size() == 185, textures.size())
 	check("new_models_route_to_existing_dealerships", dealer_routing)
 	check("new_models_configure_drivetrain_gearbox_audio_and_upgrades",derived_physics)
 	check("market_basis_source_confidence_and_no_sale_prices_are_honest",

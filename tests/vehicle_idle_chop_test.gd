@@ -58,7 +58,7 @@ func _run()->void:
 	car.set_physics_process(false)
 	await physics_frame
 	var roster:=Catalog.all()
-	check("all_256_actual_catalog_entries",roster.size()==256,roster.size())
+	check("all_259_actual_catalog_entries",roster.size()==259,roster.size())
 	var counts:Dictionary={"muscle":0,"combustion":0,"hybrid":0,"electric":0}
 	var invalid:Array=[]
 	var normal_peak:=0.0

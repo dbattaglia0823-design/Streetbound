@@ -45,8 +45,10 @@ static func _raw_row(key:String,old:float,next:float)->Dictionary:
 
 static func changed_rows(current:VehicleConfig,candidate:VehicleConfig)->Array[Dictionary]:
 	var rows:Array[Dictionary]=[]
-	var before:Dictionary=Ratings.measure(current).ratings
-	var after:Dictionary=Ratings.measure(candidate).ratings
+	var current_data:=Ratings.measure(current)
+	var candidate_data:=Ratings.measure(candidate)
+	var before:Dictionary=current_data.ratings
+	var after:Dictionary=candidate_data.ratings
 	for key in Ratings.KEYS:
 		var a:=float(before[key]);var b:=float(after[key])
 		if not is_equal_approx(a,b):
@@ -65,8 +67,19 @@ static func changed_rows(current:VehicleConfig,candidate:VehicleConfig)->Array[D
 		rows.append(row)
 	var fields:=Parts.FIELD_LABELS.keys()
 	fields.append("tire_braking_bonus") # separately derived from tire compound
+	var contact_keys={"gravel_contact":"gravel_grip","dirt_contact":"dirt_grip","sand_contact":"sand_grip","paved_contact":"dry_grip"}
 	for key in fields:
 		var a:=float(current.get(key));var b:=float(candidate.get(key))
-		if absf(a-b)>.000001:
+		if absf(a-b)<=.000001:continue
+		if contact_keys.has(key):
+			# Show the resulting tire/contact coefficient, not an uncapped
+			# multiplier which could claim extra performance after saturation.
+			var physical_key:String=contact_keys[key]
+			a=float(current_data[physical_key]);b=float(candidate_data[physical_key])
+			if absf(a-b)<=.000001:continue
+			var row:=_raw_row(str(key),a,b)
+			row.label+=" (μ)"
+			rows.append(row)
+		else:
 			rows.append(_raw_row(str(key),a,b))
 	return rows

@@ -53,7 +53,7 @@ func _run() -> void:
 			models[id] = true
 			check(id+"_family",Synth.family_supported(str(car.get("audio_family",""))))
 			check(id+"_character",car.has("audio_tone") and car.has("audio_aggression") and car.has("audio_induction"))
-	check("full_roster",models.size()>=256)
+	check("full_roster",models.size()>=259)
 	for family in Synth.FAMILIES:
 		for band in 4:
 			var power := Synth.engine_loop(str(family),band,.8,.5,true,.1)

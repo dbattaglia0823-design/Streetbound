@@ -137,7 +137,7 @@ func _run()->void:
 	await settle(8)
 	var dashboard:Node=game.pause_menu.dashboard
 	await latency("catalog_cold",dashboard.show_section.bind("cars"))
-	check("all_256_catalog_entries",dashboard.car_filtered.size()==256)
+	check("all_259_catalog_entries",dashboard.car_filtered.size()==259)
 	await visible_fill("catalog_first_visible_art",dashboard.car_scroller,func():return dashboard.car_rows,"row","photo")
 	await trace("catalog_scroll",90,func(i:int):dashboard.car_scroller.scroll_vertical=roundi(dashboard.car_scroller.get_v_scroll_bar().max_value*maxf(0.0,minf(1.0,float(i)/15.0))))
 	for q:String in ["Ford","Porsche","EV",""]:

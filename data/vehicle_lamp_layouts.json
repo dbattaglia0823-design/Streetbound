@@ -4266,6 +4266,48 @@
         1774
       ]
     },
+    "res://assets/Vehicles/Ford/Fiesta R5.png": {
+      "front": [
+        [
+          0.79369,
+          0.84555,
+          0.15,
+          0.1,
+          true
+        ],
+        [
+          0.20631,
+          0.84555,
+          0.15,
+          0.1,
+          true
+        ]
+      ],
+      "id": "ford-fiesta-r5",
+      "method": "visually_reviewed_canonical",
+      "rear": [
+        [
+          0.82751,
+          0.14092,
+          0.065,
+          0.079,
+          true
+        ],
+        [
+          0.17136,
+          0.14092,
+          0.065,
+          0.079,
+          true
+        ]
+      ],
+      "reverse": [],
+      "sha256": "f22a449e3f14ed16a6228e1f2662162be7a509e22fd700da883c018470bccee7",
+      "size": [
+        887,
+        1774
+      ]
+    },
     "res://assets/Vehicles/Ford/Fiesta.png": {
       "front": [
         [
@@ -8682,6 +8724,48 @@
         1774
       ]
     },
+    "res://assets/Vehicles/Peugeot/205 T16.png": {
+      "front": [
+        [
+          0.78467,
+          0.89853,
+          0.15,
+          0.046,
+          true
+        ],
+        [
+          0.21421,
+          0.89853,
+          0.15,
+          0.046,
+          true
+        ]
+      ],
+      "id": "peugeot-205-t16",
+      "method": "visually_reviewed_canonical",
+      "rear": [
+        [
+          0.80609,
+          0.10203,
+          0.065,
+          0.062,
+          true
+        ],
+        [
+          0.18828,
+          0.10203,
+          0.065,
+          0.062,
+          true
+        ]
+      ],
+      "reverse": [],
+      "sha256": "f8257fbda899bac0fa883908401f1ceab831d7a979b4fa506f27131b73a8675e",
+      "size": [
+        887,
+        1774
+      ]
+    },
     "res://assets/Vehicles/Plymouth/Barracuda Formula S.png": {
       "front": [
         [
@@ -10615,6 +10699,48 @@
       ],
       "reverse": [],
       "sha256": "5472e5f2fc565a59747fef53f5c534b0635f9a1f237e46925cd7d62df2f14ffd",
+      "size": [
+        887,
+        1774
+      ]
+    },
+    "res://assets/Vehicles/Toyota/GR Yaris Rally2.png": {
+      "front": [
+        [
+          0.79369,
+          0.84047,
+          0.145,
+          0.081,
+          true
+        ],
+        [
+          0.20631,
+          0.84047,
+          0.145,
+          0.081,
+          true
+        ]
+      ],
+      "id": "toyota-gr-yaris-rally2",
+      "method": "visually_reviewed_canonical",
+      "rear": [
+        [
+          0.83202,
+          0.15502,
+          0.061,
+          0.063,
+          true
+        ],
+        [
+          0.17024,
+          0.15502,
+          0.061,
+          0.063,
+          true
+        ]
+      ],
+      "reverse": [],
+      "sha256": "a2ded3dd3b703c5ab62ee9677ab9c58310b0332fc77e102a729100dd0cfe71dd",
       "size": [
         887,
         1774

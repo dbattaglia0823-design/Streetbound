@@ -46,6 +46,7 @@ var car_drive: Label
 const PerformanceStats=preload("res://scripts/vehicle/vehicle_performance_stats.gd")
 const SelectionMeta=preload("res://scripts/vehicle/vehicle_selection_metadata.gd")
 const MarkerRules=preload("res://scripts/world/authored_marker_rules.gd")
+const DealerConfig=preload("res://scripts/world/dealership_config.gd")
 const Filters=preload("res://scripts/ui/vehicle_selection_filters.gd")
 const StatPanel=preload("res://scripts/ui/vehicle_stat_panel.gd")
 var current_performance
@@ -1059,7 +1060,7 @@ func _car_dealership_site(entry: Dictionary) -> Dictionary:
 		for site:Dictionary in manager.get("sites"):
 			var parking:Variant=site.get("parking_m",[])
 			if not parking is Array or parking.size()!=2:continue
-			var sells:bool=id in site.get("inventory",[]) if str(site.get("inventory_mode","automatic"))=="manual" else str(site.get("id",""))==canonical
+			var sells:bool=DealerConfig.sells(site,id)
 			if not sells:continue
 			if str(site.id)==canonical:return site
 			candidates.append(site)
@@ -1071,7 +1072,7 @@ func _car_dealership_site(entry: Dictionary) -> Dictionary:
 			# Exactly the same manual shop admission as AuthoredMapMarkers.
 			# A linked marker opens its physical forecourt, never a different
 			# invented inventory or a stockless template.
-			if not str(properties.get("dealer_id","")).is_empty() or id not in properties.get("dealer_inventory",[]):continue
+			if not str(properties.get("dealer_id","")).is_empty() or not DealerConfig.sells({"inventory_mode":"manual","inventory":properties.get("dealer_inventory",[])},id):continue
 			var position:=Vector2(float(marker.x),float(marker.y))
 			if not MarkerRules.contains_interaction(marker,position):
 				var poly:=MarkerRules.interaction_polygon(marker)

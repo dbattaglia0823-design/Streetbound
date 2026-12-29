@@ -260,6 +260,41 @@ static func apply_handling_personality(config: VehicleConfig, entry: Dictionary)
 		config.drift_control=minf(.7,config.drift_control+.025)
 
 
+## Stock surface hardware calibrations, deliberately independent of road class,
+## engine, body geometry, price, braking and stock paved tires. Values are
+## gameplay contact multipliers (gravel, dirt, sand), not OEM grip estimates.
+## Ordinary crossovers and road-performance SUVs do not inherit crawler tires.
+const STOCK_LOOSE_CONTACT:Dictionary={
+	"ford-bronco":Vector3(1.34,1.52,1.54),"jeep-wrangler":Vector3(1.36,1.54,1.55),
+	"jeep-gladiator":Vector3(1.31,1.49,1.53),"toyota-tacoma-trd-pro":Vector3(1.38,1.48,1.52),
+	"toyota-land-cruiser":Vector3(1.30,1.46,1.49),"lexus-gx":Vector3(1.25,1.39,1.42),
+	"gmc-jimmy":Vector3(1.27,1.40,1.42),"gmc-hummer-ev":Vector3(1.23,1.37,1.41),
+	"ford-f150":Vector3(1.19,1.30,1.33),"gmc-sierra":Vector3(1.17,1.27,1.31),
+	"nissan-frontier":Vector3(1.24,1.34,1.36),"toyota-tundra":Vector3(1.22,1.33,1.38),
+	"subaru-baja":Vector3(1.26,1.32,1.28),"tesla-cybertruck":Vector3(1.16,1.23,1.25),
+	"volkswagen-touareg":Vector3(1.12,1.18,1.19),"toyota-rav4":Vector3(1.10,1.14,1.12),
+	"ford-explorer":Vector3(1.07,1.11,1.09),"toyota-highlander":Vector3(1.05,1.08,1.03),
+	"ariel-nomad":Vector3(1.46,1.58,1.68),
+	"audi-sport-quattro-s1":Vector3(1.46,1.39,1.22),
+	"ford-fiesta-r5":Vector3(1.46,1.40,1.26),
+	"peugeot-205-t16":Vector3(1.41,1.49,1.39),
+	"toyota-gr-yaris-rally2":Vector3(1.49,1.43,1.29),
+	"mitsubishi-lancer-evolution-viii-mr":Vector3(1.21,1.16,1.05),
+	"subaru-impreza-wrx-sti":Vector3(1.20,1.16,1.06),"subaru-wrx-sti-2013":Vector3(1.17,1.13,1.05),
+	"subaru-wrx-sti-2015":Vector3(1.15,1.12,1.04),"toyota-gr-corolla":Vector3(1.16,1.13,1.02),
+	"volkswagen-golf-r":Vector3(1.06,1.02,.96)
+}
+
+static func stock_surface_contact(entry:Dictionary) -> Vector3:
+	var id:=str(entry.get("id",""))
+	if STOCK_LOOSE_CONTACT.has(id):return STOCK_LOOSE_CONTACT[id]
+	match str(entry.get("kind","sport")):
+		"truck":return Vector3(1.12,1.19,1.19)
+		"suv":return Vector3(1.02,1.04,1.02)
+		"compact","sedan":return Vector3(.99,.97,.91)
+		"hyper":return Vector3(.89,.80,.68)
+		_:return Vector3(.95,.89,.80)
+
 static func make_configuration(entry: Dictionary) -> VehicleConfig:
 	# A fresh baseline ensures each model uses its own specs, not values
 	# inherited from the previously equipped vehicle.
@@ -313,6 +348,14 @@ static func make_configuration(entry: Dictionary) -> VehicleConfig:
 	config.brake_bias_front = clampf(float(entry.get("brake_bias_front", config.brake_bias_front)),0.45,0.80)
 	config.brake_force_n = float(entry.brake_force_n)
 	config.tire_grip = float(entry.tire_grip)
+	var loose:=stock_surface_contact(entry)
+	config.gravel_contact=loose.x
+	config.dirt_contact=loose.y
+	config.sand_contact=loose.z
+	# Competition cars use shorter modeled rally reductions, not claimed exact
+	# gearbox specifications. No prior stock or saved build ratios change.
+	if bool(entry.get("rally_build",false)):
+		config.final_drive=clampf(float(entry.get("gameplay_final_drive",config.final_drive)),3.5,5.5)
 	config.drag_area = float(entry.width_m) * 0.38
 	config.drivetrain = {"FWD": VehicleConfig.Drivetrain.FWD,
 		"RWD": VehicleConfig.Drivetrain.RWD,

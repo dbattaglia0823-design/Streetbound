@@ -11,6 +11,7 @@ var _physical:Label
 var _caption_labels:Dictionary={}
 var _value_labels:Dictionary={}
 var _bars:Dictionary={}
+var _cells:Dictionary={}
 var _compact:=true
 var _show_numbers:=true
 var _horizontal_strip:=false
@@ -43,6 +44,7 @@ func configure(compact:bool=true,show_numbers:bool=true,horizontal_strip:bool=fa
 		cell.add_theme_constant_override("separation",1)
 		cell.mouse_filter=Control.MOUSE_FILTER_PASS
 		cell.tooltip_text=Stats.HELP[key]
+		_cells[key]=cell
 		grid.add_child(cell)
 		var line:=HBoxContainer.new()
 		line.add_theme_constant_override("separation",2)
@@ -114,6 +116,10 @@ func show_stats(data:Dictionary,basis:String="STOCK",imperial:bool=false)->void:
 		(_value_labels[key] as Label).text="%.1f"%score
 		(_bars[key] as ProgressBar).value=score
 	_physical.text=Stats.numbers(data,imperial).replace("\n","    •    ") if _horizontal_strip else Stats.numbers(data,imperial)
+	_cells.speed.tooltip_text=Stats.HELP.speed+"\nModeled top speed: %.0f mph / %.0f km/h."%[float(data.get("modeled_speed_mps",0.0))*2.236936,float(data.get("modeled_speed_mps",0.0))*3.6]
+	_cells.acceleration.tooltip_text=Stats.HELP.acceleration+"\n%.2f m/s² modeled wheel acceleration."%float(data.get("mean_accel_mps2",0.0))
+	_cells.grip.tooltip_text=Stats.HELP.grip+"\nRaw tire compound: %.2f μ; dry paved contact: %.2f μ."%[float(data.get("tire_grip",0.0)),float(data.get("dry_grip",0.0))]
+	_cells.offroad.tooltip_text=Stats.HELP.offroad+"\nGravel %.2f μ | Dirt %.2f μ | Sand %.2f μ"%[float(data.get("gravel_grip",0.0)),float(data.get("dirt_grip",0.0)),float(data.get("sand_grip",0.0))]
 	show()
 
 func clear_stats()->void:

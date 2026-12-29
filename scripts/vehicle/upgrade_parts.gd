@@ -424,7 +424,7 @@ static func apply_to_config(config: VehicleConfig, parts: Array[Dictionary]) -> 
 				"critical_power_loss_factor": value = clampf(value,0.5,1.0)
 				"mission_cargo_mass_factor": value = clampf(value,0.8,1.0)
 				"tire_grip": value = clampf(value,0.5,3.0)
-				"gravel_contact","dirt_contact","sand_contact": value = clampf(value,0.5,2.0)
+				"gravel_contact","dirt_contact","sand_contact": value = clampf(value,0.5,VehicleConfig.MAX_LOOSE_CONTACT)
 				"paved_contact": value = clampf(value,0.5,1.0)
 				"rear_grip_balance": value = clampf(value,0.55,1.8)
 				"cornering_stiffness": value = clampf(value,30000.0,250000.0)

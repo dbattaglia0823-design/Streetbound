@@ -232,7 +232,10 @@ def master():
     return result
 
 def finish(rows,files,resources,lookup,ids,traffic,unresolved):
-    active=read(ROOT/'worlds/active-world.json')['archive'].removeprefix('res://')
+    # This inventory is generated from the Git index, not the player's local
+    # PLAY selection. A locally published map may be private and untracked.
+    active=json.loads(subprocess.check_output(
+        ['git','show',':worlds/active-world.json'],cwd=ROOT))['archive'].removeprefix('res://')
     building=constant(ART,'BUILDING_ART')
     pilot=constant('scripts/world/downtown_block_pilot.gd','SPRITES')
     variants=defaultdict(Counter)

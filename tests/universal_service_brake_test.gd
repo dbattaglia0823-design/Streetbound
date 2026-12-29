@@ -72,7 +72,7 @@ func run()->void:
 		if not is_equal_approx(c.service_brake_force_n(),old.service_brake_force_n()*1.2) or not is_equal_approx(c.service_brake_force_n(),maxf(0,c.brake_force_n)*1.2*1.08):upgraded_errors.append(str(entry.id))
 		var stock:=Catalog.make_configuration(entry)
 		if int(Parts.rating(stock).score)!=prior_rating_score(stock) or int(Parts.rating(c).score)!=prior_rating_score(c):rating_changes.append(str(entry.id))
-	check("all_factory_service_demand_plus_20_percent",roster.size()==256 and errors.is_empty(),errors)
+	check("all_factory_service_demand_plus_20_percent",roster.size()==259 and errors.is_empty(),errors)
 	check("all_legendary_tire_demand_plus_20_percent_once",upgraded_errors.is_empty(),upgraded_errors)
 	check("all_stock_and_upgraded_hardware_class_scores_unchanged",rating_changes.is_empty(),rating_changes)
 	var z:=VehicleConfig.new();z.brake_force_n=0.0

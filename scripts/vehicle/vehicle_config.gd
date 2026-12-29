@@ -68,6 +68,9 @@ enum Drivetrain { FWD, RWD, AWD }
 @export var tire_grip: float = 1.15
 ## Multiplicative surface contact; tires and suspension combine on their
 ## supported surfaces. Default 1.0 keeps existing paved builds unchanged.
+## Stock capability plus rolled equipment share this bound; actual surface
+## grip still caps at 1.0, before tire compound and weather.
+const MAX_LOOSE_CONTACT:=2.25
 @export var gravel_contact: float = 1.0
 @export var dirt_contact: float = 1.0
 @export var sand_contact: float = 1.0

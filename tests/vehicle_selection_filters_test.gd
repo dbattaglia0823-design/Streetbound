@@ -38,7 +38,7 @@ func _run()->void:
 	capture_dir=OS.get_environment("STREETBOUND_CAPTURE_OUTPUT")
 	var catalog:=Catalog.all()
 	var known:Dictionary=Meta.all_tags()
-	check("exact_256_canonical_tagged_vehicles",catalog.size()==256 and known.size()==catalog.size() and catalog.all(func(e):return not Meta.tags(e).is_empty() and known.has(e.id)))
+	check("exact_259_canonical_tagged_vehicles",catalog.size()==259 and known.size()==catalog.size() and catalog.all(func(e):return not Meta.tags(e).is_empty() and known.has(e.id)))
 	var valid:=true
 	for entry in catalog:
 		var tags:=Meta.tags(entry)

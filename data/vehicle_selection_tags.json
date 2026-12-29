@@ -1040,6 +1040,21 @@
     "zenvo-tsr-s": [
       "Coupe",
       "Hypercar"
+    ],
+    "ford-fiesta-r5": [
+      "Rally",
+      "Race Car",
+      "Hatchback"
+    ],
+    "peugeot-205-t16": [
+      "Rally",
+      "Race Car",
+      "Hatchback"
+    ],
+    "toyota-gr-yaris-rally2": [
+      "Rally",
+      "Race Car",
+      "Hatchback"
     ]
   }
 }

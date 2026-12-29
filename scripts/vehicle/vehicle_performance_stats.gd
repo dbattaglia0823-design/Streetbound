@@ -13,7 +13,7 @@ const HELP={
 	"acceleration":"Average available wheel acceleration at 5, 15 and 25 m/s, with configured driven-axle traction and drag.",
 	"grip":"Dry paved tire grip from the installed compound and surface contact multiplier.",
 	"weight":"Lightness score: 10 is lighter, 1 is heavier. Actual configured mass is listed separately; inventory/cargo damage not included.",
-	"offroad":"Average gravel, dirt and sand tire contact; accounts for driven axle and the installed loose-surface equipment.",
+	"offroad":"Modeled average gravel, dirt and sand lateral tire contact and driven-axle traction. Includes factory loose-surface hardware, fitted tires and suspension; no temporary aid.",
 	"drift":"Modeled slide potential from handbrake rotation, tire release, drift control, countersteer and powered rear-axle authority. Not a drift-point prediction."
 }
 const EXPLAIN="1–10 modeled comparison • higher is more capable; weight is lightness (higher = lighter). Rated crank output and fitted vehicle mass, no temporary nitrous, drafting, damage, fuel or mission cargo."
@@ -21,6 +21,17 @@ static var _factory_cache:Dictionary={}
 
 static func _scale(value:float,lo:float,hi:float)->float:
 	return roundf((1.0+9.0*clampf((value-lo)/(hi-lo),0.0,1.0))*10.0)/10.0
+
+## Fixed engineering anchors, not roster normalization. Preserve extra
+## resolution where trail/rally upgrades sit rather than clipping most at 10.
+## Three breakpoints correspond to low contact, useful road tires and strong
+## AWD/loose-surface setups; 10 remains for the strongest fitted builds.
+static func _offroad_scale(contact:float)->float:
+	var score:float
+	if contact<=.45:score=lerpf(1.0,4.0,clampf((contact-.15)/.30,0.0,1.0))
+	elif contact<=.75:score=lerpf(4.0,8.0,(contact-.45)/.30)
+	else:score=lerpf(8.0,10.0,clampf((contact-.75)/.50,0.0,1.0))
+	return roundf(score*10.0)/10.0
 
 static func _driven_share(c:VehicleConfig)->float:
 	match c.drivetrain:
@@ -79,7 +90,10 @@ static func measure(c:VehicleConfig)->Dictionary:
 	var acceleration:=(_accel(c,5.0)+_accel(c,15.0)+_accel(c,25.0))/3.0
 	var dry:=c.tire_grip*c.effective_surface_grip("ASPHALT",1.0)
 	# Use the same dry base surface values as the published world.
-	var loose:=c.tire_grip*(c.effective_surface_grip("GRAVEL",.58)+c.effective_surface_grip("DIRT",.48)+c.effective_surface_grip("SAND",.40))/3.0
+	var gravel:=c.tire_grip*c.effective_surface_grip("GRAVEL",.58)
+	var dirt:=c.tire_grip*c.effective_surface_grip("DIRT",.48)
+	var sand:=c.tire_grip*c.effective_surface_grip("SAND",.40)
+	var loose:=(gravel+dirt+sand)/3.0
 	var offroad:=loose*(.45+.55*_driven_share(c))
 	var rear_drive:=0.0
 	if c.drivetrain==VehicleConfig.Drivetrain.RWD:rear_drive=1.0
@@ -93,13 +107,13 @@ static func measure(c:VehicleConfig)->Dictionary:
 		"acceleration":_scale(acceleration,1.0,11.0),
 		"grip":_scale(dry,.70,1.70),
 		"weight":_scale(c.mass_kg,4200.0,500.0),
-		"offroad":_scale(offroad,.15,.72),
+		"offroad":_offroad_scale(offroad),
 		"drift":_scale(drift,.10,.85)
 	}
 	return {"ratings":rating,"power_hp":c.engine_power_kw*1.341022,"torque_nm":c.engine_torque_nm,
 		"torque_lbft":c.engine_torque_nm*.737562,"mass_kg":c.mass_kg,"mass_lb":c.mass_kg*2.2046226218,
 		"tire_grip":c.tire_grip,"dry_grip":dry,
-		"modeled_speed_mps":speed,"mean_accel_mps2":acceleration,"loose_contact":offroad,"slide_index":drift}
+		"modeled_speed_mps":speed,"mean_accel_mps2":acceleration,"loose_contact":offroad,"gravel_grip":gravel,"dirt_grip":dirt,"sand_grip":sand,"slide_index":drift}
 
 static func stock(entry:Dictionary)->Dictionary:
 	var id:=str(entry.get("id",""))
