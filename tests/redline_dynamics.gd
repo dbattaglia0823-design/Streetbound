@@ -94,7 +94,9 @@ func run()->void:
 	var edge:=car.surface_grip
 	for tick in 60:car.step_vehicle(DT,Vector4.ZERO)
 	var settled:=car.surface_grip
-	verify(edge<initial and edge>settled and absf(settled-.48)<.01,"material transition")
+	# RS3 factory sand contact is 0.80, on this fixture's raw 0.48 sand.
+	# Preserve the interpolation and settled physical grip assertions.
+	verify(edge<initial and edge>settled and absf(settled-.48*.80)<.01,"material transition")
 	fresh(20.0)
 	car._launch_jump({"height_m":.6,"direction":[0,-1],"angle_deg":12.0},car.position)
 	var count:=0

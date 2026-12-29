@@ -232,11 +232,14 @@ func _run() -> void:
 	# Every loose-surface family leads its matching tire/suspension category.
 	var surfaces:=["GRAVEL","DIRT","SAND"]
 	var base_grips:=[.58,.48,.40]
+	# RS3 road-sport factory contact, independent of the upgrade implementation.
+	var factory_contact:=[.95,.89,.80]
 	for i in surfaces.size():
 		var terrain: String=surfaces[i]
 		var key:=terrain.to_lower()
 		var base_grip: float=base_grips[i]
-		var previous:=base_grip
+		var factory_grip:=base_grip*float(factory_contact[i])
+		var previous:=factory_grip
 		for rarity in Parts.RARITIES:
 			var suffix: String="-"+str(rarity).to_lower()
 			var tire: Dictionary=Parts.get_part("tires-"+key+suffix)
@@ -250,7 +253,11 @@ func _run() -> void:
 			var other: String=str(surfaces[(i+1)%surfaces.size()]).to_lower()
 			Parts.apply_to_config(other_build,[Parts.get_part("tires-"+other+suffix),Parts.get_part("suspension-"+other+suffix)])
 			check("matching_terrain_build_beats_other_"+key+suffix,effective>other_build.effective_surface_grip(terrain,base_grip))
-		check("stock_contact_unchanged_"+key,is_equal_approx(stock.effective_surface_grip(terrain,base_grip),base_grip))
+		check("stock_contact_calibrated_"+key,is_equal_approx(stock.effective_surface_grip(terrain,base_grip),factory_grip))
+		# Rebuilding an unequipped car must restore the calibrated baseline.
+		var restored: VehicleConfig=Catalog.make_configuration(starter)
+		Parts.apply_to_config(restored,[])
+		check("stock_contact_restored_"+key,is_equal_approx(restored.effective_surface_grip(terrain,base_grip),factory_grip))
 	var rapid: VehicleConfig = Catalog.make_configuration(starter)
 	var endurance: VehicleConfig = Catalog.make_configuration(starter)
 	Parts.apply_to_config(rapid,[Parts.get_part("nitrous-rapid-refill-legendary")])

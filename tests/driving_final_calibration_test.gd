@@ -5,6 +5,10 @@ const Catalog = preload("res://scripts/vehicle/player_vehicle_catalog.gd")
 const Parts = preload("res://scripts/vehicle/upgrade_parts.gd")
 const MODELS := ["acura-integra", "acura-tlx", "ford-mustang", "mazda-mx-5-miata", "mclaren-570s", "bugatti-chiron", "cadillac-escalade", "ford-f150"]
 const STYLES := ["arcade"]
+# Independent factory gravel calibration for the eight reference models.
+const STOCK_GRAVEL := {"acura-integra": .99, "acura-tlx": .99, "ford-mustang": .95,
+	"mazda-mx-5-miata": .95, "mclaren-570s": .95, "bugatti-chiron": .89,
+	"cadillac-escalade": 1.02, "ford-f150": 1.19}
 const DT := 1.0 / 120.0
 var samples: Array[Dictionary] = []
 
@@ -114,6 +118,8 @@ func run() -> void:
 				if style == "arcade" and label == "dry":
 					check(id + "/arcade/brake_turn_real_path", float(turn.heading_deg) > 0.5 and float(turn.lateral_mps) > 0.05, turn)
 				var expected_grip := grip * (0.82 if label == "wet" else 1.0)
+				if kind == "GRAVEL":
+					expected_grip = minf(1.0, grip * float(STOCK_GRAVEL[id]))
 				check(id + "/" + style + "/" + label + "/surface_contact", is_equal_approx(float(turn.surface_grip), expected_grip), turn.surface_grip)
 				setup_trace(cfg, style, 23.0, kind, grip, rain)
 				var commands := held(Vector4(0.35, 0, 0.85, 1), 30)
