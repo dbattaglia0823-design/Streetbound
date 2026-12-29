@@ -86,6 +86,14 @@ func _candidates(at: Vector2, heading: Vector2, road_name: String, road_layer: i
 	for edge in network.edges:
 		if bool(edge.connector) and not include_connectors:continue
 		if not road_name.is_empty() and str(data.roads[int(edge.road)].name)!=road_name:continue
+		# The exact projection and sort remain authoritative. An AABB is
+		# only rejected if even its nearest possible point cannot pass the
+		# existing distance limit. Named non-connectors remain unlimited.
+		# Legacy/synthetic graphs without cached bounds use the exact path.
+		if (road_name.is_empty() or bool(edge.connector)) and edge.has("route_bounds_min") and edge.has("route_bounds_max"):
+			var lo:Vector2=edge.route_bounds_min;var hi:Vector2=edge.route_bounds_max
+			var radius:=PPM*(5.0 if bool(edge.connector) else MAX_ACCESS_M)+.125
+			if lo.is_finite() and hi.is_finite() and (at.x<lo.x-radius or at.x>hi.x+radius or at.y<lo.y-radius or at.y>hi.y+radius):continue
 		var projected:=_project_edge(edge,at,road_layer)
 		if projected.is_empty():continue
 		var distance:=float(projected.distance)

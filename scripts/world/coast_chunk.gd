@@ -42,6 +42,12 @@ static func feather_field(points: PackedVector2Array) -> Dictionary:
 	var w:=maxi(4,ceili(bounds.size.x/cell))
 	var h:=maxi(4,ceili(bounds.size.y/cell))
 	bounds.size=Vector2(w,h)*cell
+	# A full axis-aligned raster rectangle has integer distance to its
+	# nearest outside edge. Diagonal steps cannot shorten that distance.
+	# Keep the general chamfer transform for all other authored polygons.
+	var rectangle_pixels:=_rectangle_feather_pixels(points,bounds,cell,w,h)
+	if not rectangle_pixels.is_empty():
+		return _cache_feather_pixels(key,bounds,w,h,rectangle_pixels)
 	var distances:=PackedFloat32Array()
 	distances.resize(w*h)
 	distances.fill(0.0)
@@ -73,6 +79,70 @@ static func feather_field(points: PackedVector2Array) -> Dictionary:
 	pixels.resize(w*h)
 	for i in pixels.size():
 		pixels[i]=roundi(clampf((distances[i]-.5)/fade_cells,0.0,1.0)*255.0)
+	return _cache_feather_pixels(key,bounds,w,h,pixels)
+
+## Exact specialization of the legacy scanline + chamfer field for a
+## four-corner rectangle. Return empty on every ambiguous case so the
+## original transform handles it without changing a single pixel.
+static func _rectangle_feather_pixels(points: PackedVector2Array,bounds: Rect2,cell: float,w: int,h: int) -> PackedByteArray:
+	if points.size()!=4:return PackedByteArray()
+	var xs: Array[float]=[]
+	var ys: Array[float]=[]
+	var corners: Dictionary={}
+	for i in 4:
+		var a:=points[i]
+		var b:=points[(i+1)%4]
+		# Exactly one coordinate must change on every edge.
+		if (a.x==b.x)==(a.y==b.y) or corners.has(a):return PackedByteArray()
+		corners[a]=true
+		if not xs.has(a.x):xs.append(a.x)
+		if not ys.has(a.y):ys.append(a.y)
+	if xs.size()!=2 or ys.size()!=2:return PackedByteArray()
+	var min_x:=minf(xs[0],xs[1])
+	var max_x:=maxf(xs[0],xs[1])
+	var min_y:=minf(ys[0],ys[1])
+	var max_y:=maxf(ys[0],ys[1])
+	# The same half-open x bounds and strict edge test as the scanline
+	# rasterizer, including floating-point rounding at half-pixel edges.
+	var x0:=maxi(0,ceili((min_x-bounds.position.x)/cell-.5))
+	var x1:=mini(w,ceili((max_x-bounds.position.x)/cell-.5))
+	var y0:=-1
+	var y1:=-1
+	for y in h:
+		var at:=bounds.position.y+(float(y)+.5)*cell
+		if min_y<=at and at<max_y:
+			if y0<0:y0=y
+			y1=y+1
+	# Guard the empty and bordering cases before assuming a complete
+	# outside pixel ring, exactly as required by the original sweeps.
+	if x0<1 or y0<1 or x1>w-1 or y1>h-1 or x0>=x1 or y0>=y1:return PackedByteArray()
+	var inner_cells:=ceilf(float(mini(x1-x0,y1-y0))*.5)-.5
+	if inner_cells<=0.0:return PackedByteArray()
+	var fade_cells:=minf(6.0/cell,maxf(.5,inner_cells*.48))
+	# Rows become identical once their vertical distance is beyond the
+	# fade radius. Reuse those exact byte rows instead of recalculating
+	# all interior samples individually for each of the ~260 rows.
+	var cap:=ceili(fade_cells+.5)
+	var rows: Dictionary={}
+	var empty:=PackedByteArray()
+	empty.resize(w)
+	var pixels:=PackedByteArray()
+	for y in h:
+		if y<y0 or y>=y1:
+			pixels.append_array(empty)
+			continue
+		var vertical:=mini(cap,mini(y-y0+1,y1-y))
+		if not rows.has(vertical):
+			var row:=PackedByteArray()
+			row.resize(w)
+			for x in range(x0,x1):
+				var distance:=mini(vertical,mini(x-x0+1,x1-x))
+				row[x]=roundi(clampf((float(distance)-.5)/fade_cells,0.0,1.0)*255.0)
+			rows[vertical]=row
+		pixels.append_array(rows[vertical])
+	return pixels
+
+static func _cache_feather_pixels(key: String,bounds: Rect2,w: int,h: int,pixels: PackedByteArray) -> Dictionary:
 	var image:=Image.create_from_data(w,h,false,Image.FORMAT_R8,pixels)
 	var result: Dictionary={"texture":ImageTexture.create_from_image(image),"bounds":bounds}
 	if _feather_cache.size()>=128:_feather_cache.erase(_feather_cache.keys()[0])

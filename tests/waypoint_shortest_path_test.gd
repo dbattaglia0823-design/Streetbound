@@ -1,6 +1,7 @@
 extends SceneTree
 ## Directed shortest-distance tests without loading the multi-gigabyte game world.
 const Planner=preload("res://scripts/world/road_route_planner.gd")
+const Network=preload("res://scripts/world/traffic_network.gd")
 var failures: Array[String]=[]
 
 class FakeNetwork:
@@ -41,7 +42,82 @@ func valid_chain(graph: FakeNetwork,result: Dictionary) -> bool:
 			return false
 	return true
 
+## The original exhaustive path remains the oracle: same exact projection,
+## no cached bounds, independent copy of every edge. No timing thresholds.
+func _bounds_oracle(graph:RefCounted,archive:Dictionary)->RefCounted:
+	var exact:=FakeNetwork.new()
+	for source in graph.edges:
+		var e:Dictionary=source.duplicate(true)
+		e.erase("route_bounds_min");e.erase("route_bounds_max")
+		exact.edges.append(e)
+	var oracle:=Planner.new();oracle.setup(exact,archive)
+	return oracle
+
+
+func _bounds_edge(graph:RefCounted,road:int,line:Array[Vector2],connector:=false,start_h:=0.0,end_h:=0.0)->int:
+	var points:=PackedVector2Array()
+	for point in line:points.append(point*20.0)
+	return graph._add_edge({"points":points,"road":road,"connector":connector,"speed_px":200.0,"start_height_m":start_h,"end_height_m":end_h})
+
+
+func _test_route_bounds()->void:
+	var graph:=Network.new()
+	_bounds_edge(graph,0,[Vector2(0,0),Vector2(20,0)])
+	_bounds_edge(graph,0,[Vector2(20,0),Vector2(30,0)],true)
+	_bounds_edge(graph,1,[Vector2(30,0),Vector2(100,0)])
+	_bounds_edge(graph,2,[Vector2(500,250),Vector2(25,5),Vector2(1000,250)])
+	_bounds_edge(graph,3,[Vector2(2000,0),Vector2(2050,0)])
+	_bounds_edge(graph,4,[Vector2(5,0),Vector2(65,0)],false,0.0,6.0)
+	_bounds_edge(graph,5,[Vector2(5,0),Vector2(65,0)],false,0.0,-6.0)
+	_bounds_edge(graph,6,[Vector2(-1000,-1000),Vector2(-1000,-500)])
+	graph.edges[0].next=[1];graph.edges[1].next=[2]
+	var archive:Dictionary={"roads":[{"name":"A"},{"name":"B"},{"name":"Long Curve"},{"name":"Distant Named"},{"name":"Up"},{"name":"Down"},{"name":"Negative"}]}
+	var fast:=Planner.new();fast.setup(graph,archive)
+	var oracle:=_bounds_oracle(graph,archive)
+	var all_match:=true
+	var comparisons:=0
+	var probes:Array[Vector2]=[Vector2(10,250),Vector2(10,249.999),Vector2(10,250.001),Vector2(25,5),Vector2(25,4.999),Vector2(25,5.001),Vector2(25,-5),Vector2(25,0),Vector2(0,-250),Vector2(-250,0),Vector2(65,0),Vector2(35,0),Vector2(-1000,-750),Vector2(999,999)]
+	for at in probes:
+		for heading in [Vector2.ZERO,Vector2.RIGHT,Vector2.LEFT]:
+			for road in ["","A","B","Long Curve","Distant Named","Up","Down","Negative"]:
+				for layer in [-1,0,1]:
+					for include in [false,true]:
+						var expected:Array=oracle._candidates(at*20.0,heading,road,layer,include)
+						var actual:Array=fast._candidates(at*20.0,heading,road,layer,include)
+						comparisons+=1
+						all_match=all_match and actual==expected
+	var rng:=RandomNumberGenerator.new();rng.seed=34932
+	for i in 1000:
+		var at:=Vector2(rng.randf_range(-1700,2400),rng.randf_range(-1400,500))*20.0
+		var heading:=Vector2.from_angle(rng.randf_range(-PI,PI))
+		var layer:=rng.randi_range(-1,1)
+		var expected:Array=oracle._candidates(at,heading,"",layer,bool(i%2))
+		var actual:Array=fast._candidates(at,heading,"",layer,bool(i%2))
+		all_match=all_match and actual==expected
+		comparisons+=1
+	check("cached_route_bounds_match_exhaustive_candidates_on_all_grades",all_match,comparisons)
+	check("route_bounds_include_interior_curve_vertices",graph.edges[3].route_bounds_min==Vector2(500,100) and graph.edges[3].route_bounds_max==Vector2(20000,5000))
+	check("named_route_access_retains_unlimited_distance",fast._candidates(Vector2.ZERO,Vector2.RIGHT,"Distant Named",0,false).size()==1)
+	check("connector_access_includes_exact_five_metre_boundary",fast._candidates(Vector2(25,5)*20.0,Vector2.RIGHT,"A",0,true).any(func(c:Dictionary)->bool:return int(c.edge)==1))
+	check("connector_access_rejects_beyond_five_metres",not fast._candidates(Vector2(25,5.01)*20.0,Vector2.RIGHT,"A",0,true).any(func(c:Dictionary)->bool:return int(c.edge)==1))
+	var expected_path:Dictionary=oracle.plan_waypoint(Vector2(5,0),Vector2(95,0),Vector2.RIGHT,0,0,0,1)
+	var actual_path:Dictionary=fast.plan_waypoint(Vector2(5,0),Vector2(95,0),Vector2.RIGHT,0,0,0,1)
+	check("route_bounds_preserve_full_directed_waypoint_result",not expected_path.is_empty() and actual_path==expected_path)
+	# Keep the same graph and planner objects across replacement edge sets,
+	# even a same-count rebuild must not retain earlier access bounds.
+	graph.edges.clear()
+	_bounds_edge(graph,0,[Vector2(600,100),Vector2(620,100)])
+	var exact:=_bounds_oracle(graph,archive)
+	var first:Array=fast._candidates(Vector2(610,100)*20.0,Vector2.RIGHT,"",0,true)
+	graph.edges.clear()
+	_bounds_edge(graph,0,[Vector2(-600,-100),Vector2(-620,-100)])
+	exact=_bounds_oracle(graph,archive)
+	var current:Array=fast._candidates(Vector2(-610,-100)*20.0,Vector2.LEFT,"",0,true)
+	check("route_bounds_follow_rebuilt_graph_not_previous_edges",first.size()==1 and current.size()==1 and current==exact._candidates(Vector2(-610,-100)*20.0,Vector2.LEFT,"",0,true) and fast._candidates(Vector2(610,100)*20.0,Vector2.RIGHT,"",0,true).is_empty())
+
+
 func _run() -> void:
+	_test_route_bounds()
 	var graph:=FakeNetwork.new()
 	# Two alternatives connect the same roads. The longer path occurs first
 	# in the adjacency array to prove routing is based on length, not order.

@@ -236,3 +236,21 @@ not comprehensive dense-city, racing, pursuit or Map Builder workloads.
 No target-device FPS measurement or completed CI validation is claimed
 for this pass. Regression coverage includes the existing race guidance,
 traffic awareness, custom map and graphics settings tests.
+
+## Long-drive stutter audit (2026-12-28)
+
+Native RTX 4080, 1440x900 OpenGL compatibility, uncapped rendering, default lightweight minimap, 120 Hz physics, one-seeded traffic stream, same stock Acura and physical Crown Harbor downtown route (~446 m in each 30-second run; two contacts triggered a one-star pursuit). This extends the prior eight-second tests. All results are single-run matched measurements, not minimum FPS guarantees. The isolated profile suppressed career writes.
+
+| Metric | f0d7ad55 | Exact route bounds | Route bounds + rectangle masks |
+| --- | ---: | ---: | ---: |
+| Average FPS | 121.48 | 124.36 | 125.35 |
+| 1% low FPS (slowest-1%-mean) | 14.62 | 22.61 | 24.92 |
+| p99 frame time (ms) | 18.62 | 15.91 | 15.98 |
+| Police route refresh frames >32 ms | 20/24 | 0/25 | 0/25 |
+| Median police refresh frame (ms) | 56.07 | 13.57 | 13.69 |
+| Worst frame (ms) | 296.19 | 246.47 | 203.53 |
+
+- Road planning: cached conservative AABBs cover every lane/connector vertex. Unnamed access scans skip only provably distant bounds; exact segment projection, road layers, tie ordering, named road access, connector access and Dijkstra remain unchanged. Synthetic 3,020 comparisons and 22 real Crown police/GPS routes matched exactly in the isolated comparison; mean full plan time fell 108.40 to 9.47 ms. No police/race behavior or cadence changed.
+- Terrain: strict four-corner axis-aligned raster rectangles have the same byte distance field using the exact nearest outside edge and reusable rows. General/sub-texel/ambiguous cases retain the old chamfer transform. 202 parity cases, including 88 Crown polygons, matched; cold mask computation across the four sampled chunk transitions dropped from 49.84/74.37/102.33/113.10 ms to 1.08/2.10/3.56/3.80 ms in isolated measurements. No art resolution change.
+- Remaining: cold chunk transition frames still peaked near 204 ms versus 296 ms baseline, and downtown draw calls remain ~1,967 average; 144 Hz is not locked. First-draw texture/material/geometry upload and large static scenery canvas costs need per-draw attribution. Do not assume remaining spikes originate in the minimap. Normal career autosave and high-refresh ambient traffic interpolation require separate confirmation.
+- Actual Crown Map Builder pan: 684 pointer events over 14 s, 192 average FPS, p99 29.61 ms, 12 frames >=33.33 ms; 41 synchronized road/junction/alley rebuilds and zero baked tile builds. Next target is independent cached rendering passes, not reducing visible map detail.

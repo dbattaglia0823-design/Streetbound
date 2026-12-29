@@ -44,8 +44,15 @@ func _add_edge(info: Dictionary) -> int:
 	info["next"]=Array()
 	var distances := PackedFloat64Array([0.0])
 	var path: PackedVector2Array = info.points
+	# Conservative immutable bounds for exact route access broad-phase.
+	# Store with the edge so graph rebuilds and copies cannot retain stale bounds.
+	var min_point:Vector2=path[0] if not path.is_empty() else Vector2.INF
+	var max_point:Vector2=min_point
 	for i in range(1,path.size()):
 		distances.append(distances[distances.size()-1]+path[i-1].distance_to(path[i]))
+		min_point=min_point.min(path[i]);max_point=max_point.max(path[i])
+	info["route_bounds_min"]=min_point
+	info["route_bounds_max"]=max_point
 	info["stations"]=distances
 	info["length_px"]=float(distances[distances.size()-1])
 	var caps:=PackedFloat64Array()

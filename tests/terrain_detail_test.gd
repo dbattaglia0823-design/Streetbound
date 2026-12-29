@@ -49,11 +49,14 @@ func check_edge_extension() -> void:
 
 func run() -> void:
 	check_edge_extension()
+	var feather_parity: Dictionary=preload("res://tests/terrain_feather_parity.gd").run()
+	check("rectangle_feather_masks_identical_to_legacy_for_all_pixels",
+		feather_parity.failures==0 and feather_parity.case_count==202 and feather_parity.Crown_rectangles==88 and feather_parity.fast_paths>=88,feather_parity)
 	var main: Node = load("res://scenes/main.tscn").instantiate()
 	root.add_child(main)
 	var world: MorrowCoast = main.ground
 	var ground_material: ShaderMaterial = preload("res://scripts/world/mountain_ground.tres")
-	var code: String = ground_material.shader.code
+	var code: String = ground_material.shader.code.replace("\r\n","\n")
 	check("detail_uses_world_meters", code.contains("MODEL_MATRIX") and code.contains("world_m"))
 	check("multiple_terrain_scales", code.contains("0.027") and code.contains("0.16"))
 	check("water_and_beach_materials", code.contains("bool water = kind==7 || kind==8") and
