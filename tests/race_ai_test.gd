@@ -119,6 +119,34 @@ func _run() -> void:
 	check("real_rival_owns_independent_speed_envelope",
 		driver.navigation!=race.navigation and driver.navigation._ground_provider==main.ground and
 		driver.navigation._material_names==race.navigation._material_names)
+	# Every authored gate, not only jump-course gates, drives a stable
+	# progress hint. A rival that has missed its assigned gate must physically
+	# steer back toward the existing course rather than driving to the finish.
+	check("every_authored_rival_tracks_ordered_gate",
+		driver._ordered_gate_m==race.checkpoints[1] and driver._ordered_gate_station_px>0.0)
+	var RecoveryDriver=preload("res://scripts/world/race_ai_driver.gd")
+	var RecoveryNavigation=preload("res://scripts/world/race_navigation.gd")
+	var recovery_driver=RecoveryDriver.new()
+	var recovery_nav=RecoveryNavigation.new()
+	recovery_nav.setup(PackedVector2Array([Vector2(0,0),Vector2(100,0),Vector2(200,0)]))
+	recovery_driver.setup_navigation(player,recovery_nav)
+	recovery_driver.set_checkpoint_hint(Vector2(100,0),12.0,100.0,{"x":100.0,"y":0.0},Vector2.RIGHT)
+	var recovery:Dictionary=recovery_driver._gate_plan(140.0*20.0,Vector2(140,18)*20.0,Vector2(180,0)*20.0,40.0,8.0)
+	check("missed_gate_backtracks_guide_at_recovery_speed",recovery_driver.gate_recovery_active and recovery_driver.gate_recoveries==1 and recovery.target.x<140.0*20.0 and recovery.cap<=8.5)
+	recovery_driver._gate_plan(85.0*20.0,Vector2(85,0)*20.0,Vector2(115,0)*20.0,30.0,5.0)
+	check("gate_recovery_returns_to_forward_course_from_upstream",not recovery_driver.gate_recovery_active)
+	recovery_driver.configure_driver("elite",1)
+	var left:float=recovery_driver._personality_offset_m
+	recovery_driver.configure_driver("elite",2)
+	check("stable_distinct_driver_preferences",left<0.0 and recovery_driver._personality_offset_m>0.0)
+	recovery_driver.set_checkpoint_hint(Vector2(100,0),12.0,100.0,{"x":100.0,"y":0.0,"shape":[[-1,-2],[1,-2],[1,2],[-1,2]]},Vector2.RIGHT)
+	check("custom_shape_constrains_preferred_corridor_at_gate",recovery_driver._gate_lane_limit()<.2)
+	recovery_driver.free()
+	driver.traffic_planner.gate_station_m=50.0
+	driver.traffic_planner.gate_offset_limit_m=.5
+	check("tactical_passing_respects_current_gate_corridor",not driver.traffic_planner._gate_offset_allowed(50.0,4.0) and driver.traffic_planner._gate_offset_allowed(20.0,4.0))
+	driver.traffic_planner.gate_station_m=INF
+	driver.traffic_planner.gate_offset_limit_m=INF
 	var real_build: Array[Dictionary]=[]
 	real_build.assign(rival.get_meta("race_upgrade_build"))
 	var entry:=Catalog.find_by_id(str(player.config.audio_sample_id))

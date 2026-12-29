@@ -44,7 +44,7 @@ func _run() -> void:
 	var four_way := robbery_economy.record_coop_robbery(session_id,2,"bank","maximum",4,Ownership.STARTER_ID)
 	check("coop_maximum_reward_is_bounded_and_split",four_way.result=="completed" and int(four_way.cash)==43500)
 	var partial := robbery_economy.record_coop_robbery(session_id,3,"bank","standard",2,Ownership.STARTER_ID,0.5)
-	check("coop_partial_loot_splits_cash",partial.result=="completed" and int(partial.cash)==30000)
+	check("coop_partial_loot_splits_cash_and_scales_progress",partial.result=="completed" and int(partial.cash)==30000 and int(partial.player_xp)==750 and int(partial.underground_rep)==15 and partial.parts.size()==1)
 	var unchanged:=robbery_economy.balance
 	check("coop_invalid_loot_cannot_pay",robbery_economy.record_coop_robbery(session_id,4,"bank","standard",2,Ownership.STARTER_ID,0.0).result=="invalid_reward" and robbery_economy.record_coop_robbery(session_id,4,"bank","standard",2,Ownership.STARTER_ID,1.01).result=="invalid_reward" and robbery_economy.balance==unchanged)
 	check("coop_partial_receipt_cannot_replay",robbery_economy.record_coop_robbery(session_id,3,"bank","standard",2,Ownership.STARTER_ID,1.0).result=="invalid_or_duplicate")

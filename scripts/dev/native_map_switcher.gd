@@ -43,6 +43,8 @@ var recovery_revision:=-1
 var recovery_error:=""
 var recovery_note:=""
 var recovery_source_sha:=""
+var stale_recovery_revision:=-1
+var stale_recovery_path:=""
 var recovery_conflict:=false
 var recovery_conflict_invalid:=false
 var _publisher_thread:Thread
@@ -637,7 +639,7 @@ func activate(e,doc: Dictionary,file: String,load_journal: bool=true,recovering:
 	if not custom:
 		original_session=e.authoring;original_world=e.world.data;original_world_node=e.world
 	custom=true;current_file=file
-	recovery_revision=-1;recovery_error="";recovery_note="";recovery_conflict=false;recovery_conflict_invalid=false
+	recovery_revision=-1;recovery_error="";recovery_note="";recovery_conflict=false;recovery_conflict_invalid=false;stale_recovery_revision=-1;stale_recovery_path=""
 	recovery_source_sha=FileAccess.get_sha256(Library.folder().path_join(file))
 	_refresh_publication_ui()
 	e._apply_landmark_layer()
@@ -705,16 +707,26 @@ func save_current(e,sync_play: bool=false) -> bool:
 	if _publisher_thread!=null:
 		e._notice("Wait for the current map rebuild to finish.");return false
 	if not custom:return true
-	if recovery_conflict and not _preserve_recovery_conflict(e):return false
 	if not e.authoring._valid_source(e.authoring.doc):e._notice("Map validation failed; saved version was kept.");return false
 	var file:=current_file
 	var saved_sha:=FileAccess.get_sha256(Library.folder().path_join(file)) if not file.is_empty() else ""
 	# F6 and normal switching call Save even on clean drafts. Preserve the
 	# exact saved bytes and backup history when the known valid revision and
 	# semantic document have not changed (JSON parse normalizes integers).
-	var clean_baseline:bool=not e.authoring.dirty and not recovery_source_sha.is_empty() and e.authoring._fingerprint(e.authoring.doc)==e.authoring.draft_baseline_hash
-	if clean_baseline and saved_sha!=recovery_source_sha:
-		e._notice("Saved map changed outside this editor. Close and reopen it before saving or Test Drive; the newer file was kept.");return false
+	var clean_baseline:bool=not file.is_empty() and not e.authoring.dirty and not recovery_source_sha.is_empty() and e.authoring._fingerprint(e.authoring.doc)==e.authoring.draft_baseline_hash
+	# Both dirty and clean editors must match the exact opened revision.
+	# A recovered missing file has an empty saved hash; a new/save-as
+	# document has no current identity. Both still allow an explicit save.
+	if not file.is_empty() and saved_sha!=recovery_source_sha:
+		if not e.authoring.dirty:
+			e._notice("Saved map changed outside this editor. Close and reopen it before saving or Test Drive; the newer file was kept.");return false
+		var retained:=_retain_stale_draft(e)
+		if retained.is_empty():
+			e._notice("Saved map changed outside this editor. The newer file was kept; your unsaved edits are still open, but recovery could not be written.")
+		else:
+			e._notice("Saved map changed outside this editor. The newer file was kept; your edits are retained in "+retained.get_file()+". Reopen the map before saving or Test Drive.")
+		return false
+	if recovery_conflict and not _preserve_recovery_conflict(e):return false
 	if not clean_baseline:
 		# Validate the exact JSON representation the next editor/Test Drive
 		# will read. A dirty or recovered draft still uses the real save path.
@@ -747,11 +759,34 @@ func _preserve_recovery_conflict(e)->bool:
 	e._notice(recovery_note)
 	return true
 
+## Retain exact stale edits without replacing another editor's journal.
+func _retain_stale_draft(e)->String:
+	var journal:=Library.folder().path_join(current_file+".draft.json")
+	var payload:=Library.recovery_payload(e.authoring.doc,recovery_source_sha)
+	var expected:=payload.sha256_text()
+	if FileAccess.get_sha256(journal)==expected:return journal
+	if stale_recovery_revision==e.authoring.edit_revision and not stale_recovery_path.is_empty() and FileAccess.get_sha256(stale_recovery_path)==expected:return stale_recovery_path
+	var retained:=journal+".conflict-%d-%s.json"%[Time.get_ticks_usec(),Crypto.new().generate_random_bytes(8).hex_encode()]
+	if FileAccess.file_exists(retained) or not Library.write_recovery(retained,payload):return ""
+	stale_recovery_revision=e.authoring.edit_revision;stale_recovery_path=retained
+	return retained
+
 func save_recovery(e) -> bool:
 	if current_file.is_empty():return not e.authoring.dirty
-	if recovery_conflict and not _preserve_recovery_conflict(e):return false
 	if recovery_revision==e.authoring.edit_revision:return true
 	var path:=Library.folder().path_join(current_file+".draft.json")
+	# The newer source may already have its own journal. Never overwrite
+	# or clear that journal from this stale editor's automatic recovery.
+	if FileAccess.get_sha256(Library.folder().path_join(current_file))!=recovery_source_sha:
+		if not e.authoring.dirty:return true
+		var retained:=_retain_stale_draft(e)
+		if retained.is_empty():
+			recovery_error="Saved map changed outside this editor; recovery draft could not be written. Your edits are still open."
+			e._notice(recovery_error);return false
+		recovery_error="";recovery_revision=e.authoring.edit_revision
+		e._notice("Saved map changed outside this editor; your edits were retained in "+retained.get_file()+".")
+		return true
+	if recovery_conflict and not _preserve_recovery_conflict(e):return false
 	var ok:=Library.write_recovery(path,Library.recovery_payload(e.authoring.doc,recovery_source_sha)) if e.authoring.dirty else Library.clear_recovery(path)
 	if not ok:
 		recovery_error="Recovery draft could not be written. Your edits are still open; retry Save or check disk access." if e.authoring.dirty else "Saved map is intact, but the old recovery file could not be cleared. Retry Save or check disk access."
@@ -762,10 +797,10 @@ func save_recovery(e) -> bool:
 	recovery_revision=e.authoring.edit_revision
 	if resolved_error:e._notice("Recovery draft saved." if e.authoring.dirty else "Recovery file cleared.")
 	return true
-func refresh(e) -> void:
+func refresh(e,preview: Dictionary={}) -> void:
 	var drag_key:=JSON.stringify(e.pending_drag) if e.pending_drag.get("kind","") in ["region","region_point"] else ""
 	if revision!=e.authoring.edit_revision or drag_key!=drag_revision:
-		revision=e.authoring.edit_revision;drag_revision=drag_key;terrain.update_map(preload("res://scripts/dev/native_editor_workspace.gd").preview(e.authoring.road_preview_source(e.pending_drag)))
+		revision=e.authoring.edit_revision;drag_revision=drag_key;terrain.update_map(preview if not preview.is_empty() else preload("res://scripts/dev/native_editor_workspace.gd").preview(e.authoring.road_preview_source(e.pending_drag)))
 		e.world.data.size=[e.authoring.doc.world.width,e.authoring.doc.world.height]
 		# Undo/redo and source switching must update the visible weather preset.
 		_sync_weather(e)

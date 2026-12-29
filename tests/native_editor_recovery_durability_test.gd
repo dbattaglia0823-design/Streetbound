@@ -145,6 +145,29 @@ func run()->void:
 	check("external_clean_save_fixture",Library.save(newer_clean,clean_file)==clean_file)
 	var external_sha:=FileAccess.get_sha256(clean_path)
 	check("clean_stale_save_does_not_overwrite_newer_source",not sw.save_current(e,false) and FileAccess.get_sha256(clean_path)==external_sha and e.authoring_notice.text.contains("changed outside"))
+	# A dirty stale editor must not overwrite another saved revision or its
+	# recovery journal, and its own edits must stay recoverable.
+	check("dirty_conflict_reopen_newer_source",sw.open_saved(e,clean_file))
+	var dirty_doc:Dictionary=e.authoring.doc.duplicate(true);dirty_doc.name="Unsaved local edit"
+	check("dirty_conflict_create_local_edit",e.authoring._commit(dirty_doc));e._refresh_authoring()
+	var dirty_fingerprint:String=e.authoring._fingerprint(e.authoring.doc)
+	var newer_dirty:Dictionary=Library.load_map(clean_file);newer_dirty.name="New externally saved map"
+	check("external_dirty_save_fixture",Library.save(newer_dirty,clean_file)==clean_file)
+	var newer_sha:=FileAccess.get_sha256(clean_path)
+	var newer_journal:=clean_path+".draft.json"
+	var external_draft:Dictionary=newer_dirty.duplicate(true);external_draft.name="External unsaved edit"
+	check("external_newer_journal_written",Library.write_recovery(newer_journal,Library.recovery_payload(external_draft,newer_sha)))
+	var newer_journal_sha:=FileAccess.get_sha256(newer_journal)
+	check("dirty_stale_save_rejected",not sw.save_current(e,false) and FileAccess.get_sha256(clean_path)==newer_sha and e.authoring.dirty and e.authoring._fingerprint(e.authoring.doc)==dirty_fingerprint and e.authoring_notice.text.contains("changed outside"))
+	var retained_local:=false
+	for entry in DirAccess.get_files_at(Library.folder()):
+		if entry.begins_with(clean_file+".draft.json.conflict-"):
+			var retained:Dictionary=Library.read_recovery(Library.folder().path_join(entry))
+			if not retained.is_empty() and e.authoring._fingerprint(retained.doc)==dirty_fingerprint:retained_local=true
+	check("dirty_stale_save_keeps_both_journals",retained_local and FileAccess.get_sha256(newer_journal)==newer_journal_sha)
+	var later_doc:Dictionary=e.authoring.doc.duplicate(true);later_doc.name="Subsequent stale local edit"
+	check("later_stale_edit",e.authoring._commit(later_doc));e._refresh_authoring()
+	check("stale_auto_recovery_keeps_external_journal",FileAccess.get_sha256(newer_journal)==newer_journal_sha and Library.read_recovery(sw.stale_recovery_path).doc.name==later_doc.name)
 	check("normal_play_unchanged",FileAccess.get_sha256(Publication.MANIFEST)==pointer)
 	print("CROWN RECOVERY AUDIT: ","PASS" if failures==0 else "FAIL")
 	quit(0 if failures==0 else 1)

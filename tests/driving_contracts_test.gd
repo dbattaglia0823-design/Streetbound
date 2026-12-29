@@ -153,7 +153,15 @@ func run() -> void:
 	check("saved_cooldown_survives_reload",int(reopened.robbery_availability("test",location_offer,rotation_start+10).cooldown)==350)
 	reopened._load_robbery_cooldowns(saved_rotation,rotation_start+360)
 	check("expired_saved_cooldowns_discarded",reopened.robbery_cooldowns.is_empty())
-	check("legacy_jobs_have_no_cooldown",rotation_economy.reserve_robbery_location("test",{},rotation_start)=="ready" and bool(rotation_economy.robbery_availability("test",{},rotation_start).available))
+	check("legacy_jobs_without_robbery_target_have_no_cooldown",rotation_economy.reserve_robbery_location("test",{},rotation_start)=="ready" and bool(rotation_economy.robbery_availability("test",{},rotation_start).available))
+	var custom_site:Dictionary={"kind":"robbery","robbery_marker_id":"marker-other"}
+	check("authored_generic_robbery_site_has_persistent_cooldown",rotation_economy.reserve_robbery_location("test",custom_site,rotation_start)=="ready" and rotation_economy.reserve_robbery_location("test",custom_site,rotation_start+1)=="unavailable" and rotation_economy.robbery_availability("test",custom_site,rotation_start+360).available)
+	var low:=Ownership.new(false)
+	var low_offer:Dictionary={"kind":"robbery","cash":1750,"player_xp":315,"car_xp":210,"underground_rep":6,"robbery_marker_id":"marker-generic"}
+	var low_result:=low.record_driving_contract("small-loot-qa-receipt","test::marker-other_job_1","robbery",low_offer,[],1,.0443)
+	check("small_collection_earns_proportional_progress_and_one_part_no_training_skip",low_result.result=="completed" and int(low_result.cash)==77 and int(low_result.player_xp)==14 and int(low_result.car_xp)==9 and int(low_result.underground_rep)==1 and low_result.parts.size()==1 and low.workshop.training==0)
+	var tiny:=low.record_driving_contract("tiny-zero-cash-qa-receipt","test::marker-other_job_2","robbery",low_offer,[],1,.00001)
+	check("success_does_not_lose_guaranteed_part_due_to_cash_rounding",tiny.result=="completed" and tiny.cash==0 and tiny.parts.size()==1)
 
 	# Stock phase-one robbery progression uses game-owned presets and actual
 	# marker validation, not arbitrary increased map reward bounds.

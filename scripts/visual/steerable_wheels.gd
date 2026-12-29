@@ -42,6 +42,9 @@ var _tread_style := ""
 var _anchors: Array[Vector2] = []
 var _base_points: Array[Vector2] = []
 var curb_heights := PackedFloat32Array([0.0,0.0,0.0,0.0])
+# Exact visible-silhouette measurement is shared per immutable art/pose,
+# instead of synchronous image readback on every NPC construction.
+static var _bounds_cache: Dictionary = {}
 
 
 func _ready() -> void:
@@ -121,7 +124,29 @@ func _fit_to_bounds(bounds: Rect2) -> bool:
 	return true
 
 
-func _visible_bounds(body: Sprite2D) -> Rect2:
+static func prepare_profile(profile:AppearanceProfile)->void:
+	if profile==null or profile.body_texture==null:return
+	var sprite:=Sprite2D.new()
+	sprite.texture=profile.body_texture
+	sprite.scale=profile.sprite_scale
+	sprite.rotation=deg_to_rad(profile.sprite_rotation_degrees)
+	sprite.position=profile.sprite_offset
+	_cached_visible_bounds(sprite)
+	sprite.free()
+
+func _visible_bounds(body:Sprite2D)->Rect2:
+	return _cached_visible_bounds(body)
+
+static func _cached_visible_bounds(body:Sprite2D)->Rect2:
+	if body.texture==null:return Rect2()
+	var key:=str([body.texture.get_instance_id(),body.scale,body.rotation,body.position,body.flip_h,body.flip_v,body.centered,body.offset])
+	if _bounds_cache.has(key):return _bounds_cache[key]
+	var result:=_measure_visible_bounds(body)
+	if _bounds_cache.size()>=512:_bounds_cache.clear()
+	_bounds_cache[key]=result
+	return result
+
+static func _measure_visible_bounds(body: Sprite2D) -> Rect2:
 	# One-time/read-on-switch alpha scan. Trim transparent padding and respect
 	# actual sprite transform, so 512px and 2048px artwork can use the same UVs.
 	var image: Image = body.texture.get_image()

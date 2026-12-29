@@ -72,7 +72,55 @@ func check_transition_policy() -> void:
 	check("production_rectangles_no_longer_fade",grass_count>=88 and soft_count>0 and soft_count<15,[grass_count,soft_count])
 
 
+func rectangle(a:Vector2,b:Vector2)->Array:
+	return [{"x":a.x,"y":a.y},{"x":b.x,"y":a.y},{"x":b.x,"y":b.y},{"x":a.x,"y":b.y}]
+
+func check_editor_incremental_terrain()->void:
+	var Terrain=preload("res://scripts/dev/custom_map_terrain.gd")
+	var terrain:=Terrain.new();root.add_child(terrain)
+	var source:Dictionary={"world":{"width":1000,"height":800,"base":"grass"},"regions":[
+		{"id":"lake","biome":"lake","points":rectangle(Vector2(100,100),Vector2(200,200))},
+		{"id":"remote","biome":"dirt","points":rectangle(Vector2(300,300),Vector2(330,330))},
+		{"id":"shore","biome":"dirt","points":rectangle(Vector2(190,110),Vector2(210,150))}
+	]}
+	# Compare the actual scanline masks before/after filtering a remote hole.
+	var layers:Array=source.regions
+	var bounds:Array[Rect2]=[]
+	for layer in layers:bounds.append(Terrain.polygon_bounds(layer.points))
+	var filtered:Array=Terrain.water_holes(layers,bounds,0)
+	var full:=PackedFloat32Array();full.resize(120*120);full.fill(0)
+	var origin:=Vector2(90,90)
+	terrain.fill_mask(full,120,120,origin,1.0,layers[0].points,100000.0)
+	var reduced:=full.duplicate()
+	for hole in [layers[1].points,layers[2].points]:terrain.fill_mask(full,120,120,origin,1.0,hole,0.0)
+	for hole in filtered:terrain.fill_mask(reduced,120,120,origin,1.0,hole,0.0)
+	check("filtered_shore_holes_keep_exact_scanline_seed_pixels",filtered.size()==1 and full==reduced)
+	terrain.update_map(source)
+	var first_lake:Node2D=terrain.region_canvases.lake.canvas
+	var first_remote:Node2D=terrain.region_canvases.remote.canvas
+	var first_shore:Node2D=terrain.region_canvases.shore.canvas
+	var start_count:int=terrain.canvas_rebuild_count
+	var first_cache:int=terrain.water_cache.size()
+	source.regions[1].points=rectangle(Vector2(310,300),Vector2(340,330))
+	terrain.update_map(source)
+	check("remote_drag_reuses_unrelated_canvases_and_water_material",terrain.region_canvases.lake.canvas==first_lake and terrain.region_canvases.shore.canvas==first_shore and terrain.region_canvases.remote.canvas!=first_remote and terrain.canvas_rebuild_count==start_count+1 and terrain.water_cache.size()==first_cache)
+	# Move the dirt rectangle over the lake; exact lake hole and changed
+	# rectangle now require fresh geometry/material. The third plot stays.
+	source.regions[1].points=rectangle(Vector2(155,145),Vector2(175,175))
+	terrain.update_map(source)
+	check("intersecting_land_invalidates_shore_distance",terrain.region_canvases.lake.canvas!=first_lake and terrain.region_canvases.shore.canvas==first_shore and terrain.water_cache.size()==first_cache+1)
+	var current_lake:Node2D=terrain.region_canvases.lake.canvas
+	# Same-layer ordering is preserved even when unchanged draw records move.
+	var swapped:Dictionary=source.regions[1];source.regions[1]=source.regions[2];source.regions[2]=swapped
+	terrain.update_map(source)
+	check("same_z_source_order_preserved",terrain.region_canvases.shore.canvas.get_index()<terrain.region_canvases.remote.canvas.get_index() and terrain.region_canvases.shore.canvas==first_shore)
+	source.regions.remove_at(2)
+	terrain.update_map(source)
+	check("deleted_region_canvas_removed",not terrain.region_canvases.has("remote") and terrain.get_child_count()==3 and terrain.region_canvases.lake.canvas!=current_lake)
+	terrain.queue_free()
+
 func run() -> void:
+	check_editor_incremental_terrain()
 	check_edge_extension()
 	check_transition_policy()
 	var feather_parity: Dictionary=preload("res://tests/terrain_feather_parity.gd").run()

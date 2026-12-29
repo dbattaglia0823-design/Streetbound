@@ -3,6 +3,7 @@ extends SceneTree
 ## traffic. Optional archive path is useful for an isolated user-map repro.
 const Flow=preload("res://scripts/world/traffic_flow.gd")
 const Car=preload("res://scripts/world/traffic_car.gd")
+const Style=preload("res://scripts/world/driver_lane_variation.gd")
 const Vehicle=preload("res://scenes/vehicle.tscn")
 const Catalog=preload("res://scripts/vehicle/player_vehicle_catalog.gd")
 const Grid=preload("res://scripts/world/race_start_grid.gd")
@@ -27,6 +28,13 @@ func spawn(edge_id:int,station:float,id:int,speed:=0.0)->Dictionary:
 	flow.add_child(actor)
 	actor.set_lane_grade(world,int(flow.network.edges[edge_id].road),float(row.height_m),bool(flow.network.edges[edge_id].grade_road))
 	var agent:Dictionary={"node":actor,"edge":edge_id,"uid":id,"progress":station*PPM,"speed":speed*PPM,"cruise":10.0*PPM,"next":-2,"stop_wait":0.0,"stop_done":false}
+	# Start the actor with the same stable profile as ordinary spawned
+	# traffic. The approach should still clear AFK players safely.
+	agent.driver_style=Style.profile(id)
+	agent.style_gain=1.0
+	var styled:Dictionary=flow._driver_sample(agent,edge_id,station*PPM)
+	actor.position=styled.position;actor.rotation=float(styled.angle)
+	actor.reset_physics_interpolation()
 	flow.agents.append(agent)
 	return agent
 
@@ -106,7 +114,9 @@ func run()->void:
 	for e in flow.network.edges:
 		if e.connector or int(e.road)!=0:continue
 		var points:PackedVector2Array=e.points
-		if points[0].x/PPM>190 and points[0].x/PPM<200 and points[-1].x/PPM>550 and points[0].y/PPM>580 and points[0].y/PPM<586:lane=int(e.id);break
+		# Both the bundled snapshot and the edited first-playable map retain
+		# this long city corridor; their exact mouth stations differ.
+		if points[0].x/PPM>190 and points[0].x/PPM<300 and points[-1].x/PPM>550 and points[0].y/PPM>580 and points[0].y/PPM<586 and float(e.length_px)>PPM*240.0:lane=int(e.id);break
 	if lane<0:check("actual_eastbound_lane",false);quit(1);return
 	check("actual_eastbound_lane",true,lane)
 	await scenario("ordinary_approach_to_AFk",lane,-1,true,32.0,1)

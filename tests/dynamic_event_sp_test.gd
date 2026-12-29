@@ -197,7 +197,7 @@ func run()->void:
 		before_balance=wallet.balance;before_xp=wallet.player_xp
 		contracts._physics_process(.1)
 		var gained:=wallet.balance-before_balance
-		check("actual_robbery_settlement_one_boosted_part",contracts.active.is_empty() and gained==Bonus.payout_bonus(floori(float(reward.cash)*fraction),1000000000) and wallet.player_xp-before_xp==Bonus.payout_bonus(int(reward.player_xp),2250) and wallet.underground_reputation-before_rep==Bonus.payout_bonus(int(reward.underground_rep),45) and player.mission_cargo_kg==0 and parts()==before_parts+1,[gained,fraction,contracts.notice,parts()-before_parts])
+		check("actual_robbery_settlement_one_boosted_part",contracts.active.is_empty() and gained==Bonus.payout_bonus(floori(float(reward.cash)*fraction),1000000000) and wallet.player_xp-before_xp==Bonus.payout_bonus(Rules.earned_progress(int(reward.player_xp),fraction),2250) and wallet.underground_reputation-before_rep==Bonus.payout_bonus(Rules.earned_progress(int(reward.underground_rep),fraction),45) and player.mission_cargo_kg==0 and parts()==before_parts+1,[gained,fraction,contracts.notice,parts()-before_parts])
 	park(contact);await frames(3)
 	check("spent_claim_cannot_start_again",contracts.try_start_offer(contact,offer,"standard",false,rob.id).result!="started" and wallet.has_dynamic_event_claim(rob.id))
 	var normal:Dictionary=contracts.try_start_offer(contact,offer)

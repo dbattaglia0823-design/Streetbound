@@ -4,9 +4,11 @@ extends RefCounted
 # Keep the original Haven public API/claim namespace and deterministic seed.
 const WORLD_ID:="haven-reach.world.json"
 const CROWN_WORLD_ID:="crown-harbor.world.json"
+const TESTING_WORLD_ID:="map-1795996713-455-1496614044.world.json"
 const POLICIES={
 	WORLD_ID:{"prefix":"haven-dynamic","config":"res://data/dynamic_events.json"},
-	CROWN_WORLD_ID:{"prefix":"crown-dynamic","config":"res://data/crown_harbor_dynamic_events.json"}
+	CROWN_WORLD_ID:{"prefix":"crown-dynamic","config":"res://data/crown_harbor_dynamic_events.json"},
+	TESTING_WORLD_ID:{"prefix":"testing-dynamic","config":"res://data/testing_map_dynamic_events.json"}
 }
 
 static func claim_prefix(world_id:String)->String:
@@ -125,7 +127,7 @@ static func valid_robbery_receipt(event_key:String,offer:Dictionary)->bool:
 static func valid_claim_id(id:String)->bool:
 	if id.length()>150:return false
 	var fields:=id.split(":",true)
-	if fields.size()!=4 or fields[0] not in ["haven-dynamic","crown-dynamic"] or fields[2] not in ["race","robbery"]:return false
+	if fields.size()!=4 or fields[0] not in ["haven-dynamic","crown-dynamic","testing-dynamic"] or fields[2] not in ["race","robbery"]:return false
 	var slot:=str(fields[1])
 	if slot.is_empty() or slot.length()>12 or not slot.is_valid_int() or int(slot)<=0 or str(int(slot))!=slot:return false
 	var target:=str(fields[3])

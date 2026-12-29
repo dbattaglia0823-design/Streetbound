@@ -25,6 +25,12 @@ var scan_count := 0
 var passed_count := 0
 var flexible_course := false
 var launch_hold := false
+# Race-only preferred corridor, not a mandatory line. The tactical planner
+# still checks occupancy, road edges, grade and swept static bodies.
+var preferred_line_offset_m:=0.0
+var gate_station_m:=INF
+var gate_offset_limit_m:=INF
+var gate_approach_m:=24.0
 
 
 func setup(vehicle: VehicleController2D, surface: Node2D,
@@ -81,8 +87,11 @@ func _road_safe(station_m: float, offset_m: float) -> bool:
 				return false
 		else:
 			sample = world.surface_at(sample_point)
-		if str(sample.get("name", "")) != "ASPHALT":
-			return false
+		var material:=str(sample.get("name", ""))
+		if material!="ASPHALT":
+			# Flexible authored racing includes maintained loose roads, but
+			# never treats adjacent dirt terrain or water as a passing lane.
+			if not flexible_course or material not in ["GRAVEL","DIRT","SAND"] or not bool(sample.get("on_road",false)):return false
 	return true
 
 
@@ -377,6 +386,15 @@ func _race_shift_distance(speed: float) -> float:
 	return clampf(5.5+speed*1.5,5.5,55.0)
 
 
+func _gate_offset_allowed(station:float,offset:float)->bool:
+	if not is_finite(gate_station_m) or not is_finite(gate_offset_limit_m):return true
+	var delta:=gate_station_m-station
+	var length:float=navigation.get("length_m")
+	if bool(navigation.get("closed")) and length>0.0:delta=wrapf(delta,-length*.5,length*.5)
+	if absf(delta)>gate_approach_m:return true
+	var limit:=lerpf(gate_offset_limit_m,12.0,smoothstep(0.0,gate_approach_m,absf(delta)))
+	return absf(offset)<=limit+.05
+
 func _race_corridor(station: float, from: float, to: float, speed: float, check_solids: bool=false) -> bool:
 	var shift:=_race_shift_distance(speed)
 	var end: float=navigation.get("length_m")
@@ -384,7 +402,7 @@ func _race_corridor(station: float, from: float, to: float, speed: float, check_
 		var d:=shift*float(i)/6.0
 		if not bool(navigation.get("closed")) and station+d>=end:break
 		var chosen:=lerpf(from,to,smoothstep(0.0,shift,d))
-		if not _road_safe(station+d,chosen):return false
+		if not _gate_offset_allowed(station+d,chosen) or not _road_safe(station+d,chosen):return false
 		if check_solids and not _static_clear(station+d,chosen):return false
 	return true
 
@@ -450,7 +468,9 @@ func _flexible_plan(station: float,speed: float,horizon: float,objects: Array[Di
 			return _last_plan
 	# Hold the current lane if the guide is occupied; otherwise migrate gently.
 	var preferred:=offset
-	var near_line:=move_toward(offset,0.0,.75)
+	var requested:=preferred_line_offset_m
+	if not _gate_offset_allowed(station+_race_shift_distance(speed),requested):requested=0.0
+	var near_line:=move_toward(offset,requested,.65)
 	if _race_corridor(station,offset,near_line,speed) and _lane_clear(near_line,objects,speed,maxf(18.0,speed*1.5)) and _race_entry_clear(offset,near_line,objects,speed):
 		preferred=near_line
 	elif not _race_corridor(station,offset,offset,speed):

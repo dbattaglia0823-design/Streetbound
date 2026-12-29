@@ -1,0 +1,14 @@
+{
+  "version": 1,
+  "world_id": "map-1795996713-455-1496614044.world.json",
+  "slot_seconds": 360,
+  "minimum_window_seconds": 180,
+  "maximum_window_seconds": 300,
+  "race_ids": [],
+  "robbery_contact_ids": [
+    "marker-13"
+  ],
+  "robbery_target_keys": [
+    "marker-13/job_1/marker-6"
+  ]
+}

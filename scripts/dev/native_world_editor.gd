@@ -2911,7 +2911,7 @@ func _refresh_drag_geometry() -> void:
 	gizmos.set_draft(source,{} if map_switcher.custom else authoring.initial,
 		{} if kind in ["road","road_move","region","region_point","race_point"] else pending_drag,
 		source_id,source_anchor)
-	if map_switcher.custom and kind in ["region","region_point"]:map_switcher.refresh(self)
+	if map_switcher.custom and kind in ["region","region_point"]:map_switcher.refresh(self,source)
 	last_drag_ms=(Time.get_ticks_usec()-started)/1000.0
 
 func _sync_road_preview(preview_doc: Dictionary={}) -> void:

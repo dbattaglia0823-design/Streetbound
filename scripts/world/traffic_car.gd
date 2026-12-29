@@ -120,7 +120,7 @@ func _ready() -> void:
 	collision_layer = 1
 	collision_mask = 3
 	add_to_group("traffic_vehicle")
-	physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
+	physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_ON
 	# Traffic is nested under AmbientTraffic; use absolute canvas order.
 	z_as_relative = false
 	z_index = Elevation.SURFACE_VEHICLE_Z

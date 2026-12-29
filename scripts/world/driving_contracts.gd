@@ -166,7 +166,7 @@ func offer_lock_reason(contact: Dictionary, offer: Dictionary) -> String:
 	var key := str(marker_source.get("world_id"))+"::"+str(contact.get("id",""))+"_"+str(offer.get("id",""))
 	if not bool(offer.get("repeatable",true)) and int(economy.get("completed_driving_contracts").get(key,0)) > 0:
 		return "CONTRACT COMPLETED"
-	return Rules.availability_text(robbery_availability(offer)) if not Rules.robbery_profile(offer).is_empty() else ""
+	return Rules.availability_text(robbery_availability(offer)) if Rules.location_cooldown(offer)>0 else ""
 
 func _dynamic_director() -> Node:
 	return get_tree().get_first_node_in_group("dynamic_events") if is_inside_tree() else null
@@ -291,15 +291,22 @@ func career_contact() -> Dictionary:
 	# Crown's actual Market Dispatch replaces neither the stock contact nor
 	# any career rules. Only direct players to the authored local fixer when
 	# it actually exists, is enabled, and has a valid linked robbery offer.
-	if str(marker_source.get("world_id"))!=DynamicBonus.CROWN_WORLD_ID:return {}
 	var indexed:Dictionary={}
 	for item in map_markers:
 		if item is Dictionary:indexed[str(item.get("id",""))]=item
-	var contact:Dictionary=indexed.get("marker-crown-market-contact",{})
-	if contact.get("type","")!="contract_contact" or not bool(marker_source.call("_enabled",contact)):return {}
-	for offer in contact.get("properties",{}).get("offers",[]):
-		if offer is Dictionary and offer.get("kind","")=="robbery" and Rules.valid_offer(offer,contact,indexed) and RobberySession.supports(offer):
-			return contact.duplicate(true)
+	var candidates:Array=map_markers.duplicate()
+	# Prefer Crown’s existing fixer, then look for a valid authored contact
+	# on any other playable map (including the Testing Map’s Shady Guy).
+	if indexed.has("marker-crown-market-contact"):
+		candidates.erase(indexed["marker-crown-market-contact"]);candidates.push_front(indexed["marker-crown-market-contact"])
+	for contact in candidates:
+		if not contact is Dictionary or contact.get("type","")!="contract_contact" or not bool(marker_source.call("_enabled",contact)):continue
+		for offer in contact.get("properties",{}).get("offers",[]):
+			if not offer is Dictionary or offer.get("kind","")!="robbery" or not Rules.valid_offer(offer,contact,indexed) or not RobberySession.supports(offer):continue
+			var drop:=_find_dropoff(str(offer.get("destination_marker_id","")))
+			if drop.is_empty():continue
+			for site in Rules.robbery_target_ids(offer):
+				if not _find_robbery_target(site).is_empty():return contact.duplicate(true)
 	return {}
 
 func _waypoints() -> Node:
@@ -360,9 +367,9 @@ func _plan_start(source:Dictionary,authored_offer:Dictionary,crew_ids:Array,choo
 				if not _road_accessible(point,layer):continue
 				if not Rules.leg_available(pool_planner,player.global_position/PPM,point,Vector2.UP.rotated(player.rotation),player.road_layer,layer):continue
 				if not Rules.leg_available(pool_planner,point,Vector2(float(target.x),float(target.y)),Vector2.UP,layer,ObjectiveLayer.marker_layer(target)):continue
-				if not Rules.robbery_profile(authored_offer).is_empty():
-					var chosen:=Rules.with_robbery_target(authored_offer,id)
-					if chosen.is_empty() or not bool(robbery_availability(chosen).get("available",false)):continue
+				var chosen:=authored_offer.duplicate(true)
+				chosen["kind"]="robbery";chosen.erase("robbery_marker_ids");chosen["robbery_marker_id"]=id
+				if not bool(robbery_availability(chosen).get("available",false)):continue
 				robbery=candidate
 				break
 		elif target_ids.size()==1:
@@ -371,7 +378,10 @@ func _plan_start(source:Dictionary,authored_offer:Dictionary,crew_ids:Array,choo
 			authored_offer=Rules.with_robbery_target(authored_offer,str(robbery.id))
 		if robbery.is_empty():
 			return {"result":"unlinked","message":"No available connected robbery location. Check the target and drop-off links."}
-		if not Rules.robbery_profile(authored_offer).is_empty():
+		authored_offer=authored_offer.duplicate(true)
+		authored_offer["kind"]="robbery"
+		if not authored_offer.has("robbery_marker_id"):authored_offer["robbery_marker_id"]=str(robbery.id)
+		if Rules.location_cooldown(authored_offer)>0:
 			if str(robbery.get("id","")) != str(authored_offer.get("robbery_marker_id","")):
 				return {"result":"invalid","message":"Robbery target mismatch"}
 			var availability := robbery_availability(authored_offer)
@@ -434,7 +444,7 @@ func try_start(source:Dictionary,authored_offer:Dictionary={},crew_ids:Array=[],
 		dynamic_claim_id=identity
 		_dynamic_pursuit_started=false;_dynamic_clean_escape=false
 		if not police.is_connected("clean_escape",_on_dynamic_clean_escape):police.connect("clean_escape",_on_dynamic_clean_escape)
-	if not Rules.robbery_profile(authored_offer).is_empty():
+	if kind=="robbery" and Rules.location_cooldown(authored_offer)>0:
 		var reservation: String = economy.call("reserve_robbery_location",str(marker_source.get("world_id")),authored_offer,-1,_rotation_clock())
 		if reservation != "ready":
 			_end_dynamic(false)

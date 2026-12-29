@@ -12,6 +12,9 @@ const VehicleScene = preload("res://scenes/vehicle.tscn")
 const DriverScript = preload("res://scripts/world/race_ai_driver.gd")
 const PlannerScript = preload("res://scripts/world/road_route_planner.gd")
 const PoliceRoadNetwork = preload("res://scripts/world/traffic_network.gd")
+const DrivingStyle=preload("res://scripts/world/driver_lane_variation.gd")
+const LaneGeometry=preload("res://scripts/world/traffic_lane_geometry.gd")
+const WheelsScript=preload("res://scripts/visual/steerable_wheels.gd")
 const Containment = preload("res://scripts/world/police_containment.gd")
 const Tactics = preload("res://scripts/world/police_tactics.gd")
 const DamageState = preload("res://scripts/vehicle/vehicle_damage.gd")
@@ -22,6 +25,7 @@ const REPLACEMENT_DELAY := 40.0
 const PATROL_ASSIST_M := 140.0
 const POLICE_CATALOG_PATH := "res://data/police_vehicle_catalog.json"
 static var _police_models: Array[Dictionary] = []
+static var _responder_art_prepared:=false
 const ROUTE_INTERVAL := 0.75
 const LOCAL_PURSUIT_M := 65.0
 const LOCAL_SEARCH_M := 40.0
@@ -74,6 +78,14 @@ var reinforcement_clock := 0.0
 var _unit_serial := 0
 var shared_session := false
 var pit_cooldown := 0.0
+# Pending dispatch work uses the same legal spawn candidates and model
+# ordering as before, but no more than one new responder per rendered frame.
+var _dispatch_pending:=false
+var _dispatch_options:Array[Dictionary]=[]
+var _dispatch_models:Array[Dictionary]=[]
+var _dispatch_model_index:=0
+var _dispatch_frame:=-1
+
 
 func _ready() -> void:
 	name = "PolicePursuit"
@@ -89,6 +101,7 @@ func _ready() -> void:
 		route_network=PoliceRoadNetwork.new()
 		route_network.build(archive,false,true)
 	planner.call("setup",route_network,archive)
+	prepare_responder_art()
 	player.vehicle_reset.connect(_on_player_reset)
 	if not shared_session:
 		player.police_collision_target.connect(_on_player_police_collision, CONNECT_DEFERRED)
@@ -368,6 +381,16 @@ static func response_order(level: int) -> Array[Dictionary]:
 			break
 	return pool
 
+# Prepare the fixed seven-model police fleet and exact wheel measurements
+# behind the ordinary loading overlay, never during the first pursuit.
+static func prepare_responder_art()->void:
+	if _responder_art_prepared:return
+	for model in vehicle_pool(5):
+		var appearance:=VehicleCatalog.prepare_appearance(model,true)
+		if appearance!=null:WheelsScript.prepare_profile(appearance)
+	EmergencyEffects._stream()
+	_responder_art_prepared=true
+
 static func apply_police_model(car: VehicleController2D, model: Dictionary) -> bool:
 	if model.is_empty() or not ResourceLoader.exists(str(model["texture"]), "Texture2D"):
 		return false
@@ -443,9 +466,10 @@ func _attach_responder(model: Dictionary, pose: Transform2D, speed_mps: float = 
 	var profile: Dictionary = Tactics.profile(wanted_level)
 	var ai := Node.new()
 	ai.set_script(DriverScript)
-	ai.set("reaction_seconds",0.2)
+	var style:=DrivingStyle.profile(_unit_serial)
+	ai.set("reaction_seconds",.16+.025*float(posmod(_unit_serial,6)))
 	ai.set("pursuit_mode",true)
-	ai.set("throttle_limit",float(profile["throttle"]))
+	ai.set("throttle_limit",float(profile["throttle"])*float(style.pace))
 	ai.set("cruise_speed_mps",float(profile["cruise_mps"]))
 	add_child(ai)
 	var role := Tactics.role(units.size(), wanted_level)
@@ -459,7 +483,7 @@ func _attach_responder(model: Dictionary, pose: Transform2D, speed_mps: float = 
 		elif role == "roadblock" and has_block:
 			role = "intercept"
 	units.append({"car":car,"driver":ai,"role":role,"blocking":false,
-		"damage":health,"model_id":model["id"],"serial":_unit_serial})
+		"damage":health,"model_id":model["id"],"serial":_unit_serial,"driver_style":style})
 	_refresh_unit_route(units.size()-1)
 	return true
 
@@ -516,39 +540,70 @@ func _try_recruit_patrol(node: Node2D, direct_contact: bool = false) -> bool:
 	traffic.call("release_patrol",patrol)
 	return true
 
-func _recruit_patrols() -> void:
-	if not is_instance_valid(traffic) or not is_inside_tree():
-		return
+# One recruited patrol (itself a physical responder creation) consumes the
+# same dispatch budget. A directly struck patrol is still promoted immediately.
+func _recruit_patrols() -> bool:
+	if not is_instance_valid(traffic) or not is_inside_tree():return false
 	for node in get_tree().get_nodes_in_group("police_patrol"):
-		if available_slots() <= 0:
-			break
-		if node is Node2D:
-			_try_recruit_patrol(node)
+		if available_slots()<=0:break
+		if node is Node2D and _try_recruit_patrol(node):return true
+	return false
 
-func _spawn_units() -> void:
-	if available_slots() <= 0:
-		return
-	var options := _spawn_candidates()
-	var selected: Array[Vector2] = []
+func _clear_dispatch()->void:
+	_dispatch_pending=false
+	_dispatch_options.clear()
+	_dispatch_models.clear()
+	_dispatch_model_index=0
+
+func _request_response(immediate:bool=true)->void:
+	if available_slots()<=0:return
+	if not _dispatch_pending:
+		_clear_dispatch()
+		_dispatch_pending=true
+	if immediate:_dispatch_step()
+
+func _dispatch_step()->void:
+	if not _dispatch_pending:return
+	if available_slots()<=0 or phase not in ["chase","dispatch"]:
+		_clear_dispatch();return
+	# Even if physics catches up several ticks in one rendered frame, the
+	# heavy responder setup cannot collapse into a single large CPU spike.
+	var frame:=Engine.get_process_frames()
+	if frame==_dispatch_frame:return
+	_dispatch_frame=frame
+	var attached:=_recruit_patrols()
+	if not attached:attached=_spawn_units()
+	if attached:
+		if phase=="dispatch":
+			phase="chase";lost_sight_clock=0.0
+		_rebalance_blocker()
+	if available_slots()<=0 or (not attached and _dispatch_options.is_empty()):
+		_clear_dispatch()
+
+func _spawn_units() -> bool:
+	if available_slots()<=0:return false
+	if _dispatch_models.is_empty():
+		_dispatch_options=_spawn_candidates()
+		_dispatch_models=response_order(wanted_level)
+		_dispatch_model_index=0
+	if _dispatch_models.is_empty():return false
+	var selected:Array[Vector2]=[]
 	for entry in units:
-		if is_instance_valid(entry["car"]):
-			selected.append(entry["car"].global_position/PPM)
-	var response := response_order(wanted_level)
-	if response.is_empty():
-		return
-	var model_index := 0
-	for option in options:
-		if available_slots() <= 0:
-			break
-		var position_m: Vector2 = option["position_m"]
-		if not Tactics.safe_spawn(position_m,player.global_position/PPM,
-				_travel_heading(),selected):
-			continue
-		var model: Dictionary = response[model_index % response.size()]
-		model_index += 1
-		var pose := Transform2D(Vector2.UP.angle_to(Vector2(option["heading"])), option["position"])
-		if _attach_responder(model, pose):
-			selected.append(position_m)
+		if is_instance_valid(entry.car):selected.append(entry.car.global_position/PPM)
+	while not _dispatch_options.is_empty():
+		var option:Dictionary=_dispatch_options.pop_front()
+		var position_m:Vector2=option.position_m
+		var position_px:Vector2=option.position
+		# Candidate data may be a frame old. Re-check the physical space,
+		# visibility and direction against the current player/traffic before
+		# attaching, with the original separation and grade safety intact.
+		if not Tactics.safe_spawn(position_m,player.global_position/PPM,_travel_heading(),selected) or _camera_sees(position_px) or not _space_is_free(position_px):continue
+		var model:Dictionary=_dispatch_models[_dispatch_model_index%_dispatch_models.size()]
+		_dispatch_model_index+=1
+		var pose:=Transform2D(Vector2.UP.angle_to(Vector2(option.heading)),position_px)
+		if _attach_responder(model,pose):return true
+	return false
+
 
 func _on_officer_impact(speed_mps: float, _contact: Vector2, _normal: Vector2,
 		_velocity: Vector2, car: VehicleController2D, health: RefCounted, smoke: Node2D) -> void:
@@ -586,6 +641,72 @@ func _local_corridor_clear(car: VehicleController2D, goal_m: Vector2, goal_layer
 		if not get_world_2d().direct_space_state.intersect_ray(ray).is_empty():
 			return false
 	return true
+
+
+# Preserve the route planner's directed edges, exact endpoints, connectors,
+# elevation profile, and lane allocation. Sample extra points only within
+# long eligible road spans; a stable physical-station bias survives refresh.
+func _styled_route(entry:Dictionary,route:Dictionary)->PackedVector2Array:
+	var original:=PackedVector2Array()
+	for point in route.get("points_m",PackedVector2Array()):original.append(point*PPM)
+	var style:Dictionary=entry.get("driver_style",{})
+	var car:VehicleController2D=entry.car
+	var graph:RefCounted=planner.get("network")
+	var spans:Array=route.get("spans",[])
+	if style.is_empty() or graph==null or spans.is_empty() or original.size()<2:return original
+	var shape_node:=car.get_node_or_null("CollisionShape2D") as CollisionShape2D
+	var capsule:=shape_node.shape as CapsuleShape2D if shape_node!=null else null
+	if capsule==null:return original
+	var result:=PackedVector2Array()
+	var archive:Dictionary=world.data
+	for span_index in spans.size():
+		var span:Dictionary=spans[span_index]
+		var id:=int(span.edge)
+		var edge:Dictionary=graph.edges[id]
+		var begin:=float(span.begin);var end:=float(span.end)
+		if bool(edge.connector) or bool(edge.get("grade_road",false)) or str(edge.get("kind","")) not in ["local","arterial","highway","rural","mountain"]:
+			for point in LaneGeometry.slice_path(edge.points,edge.stations,begin,end):
+				if result.is_empty() or result[-1].distance_to(point)>.20:result.append(point)
+			continue
+		var road:Dictionary=archive.roads[int(edge.road)]
+		if str(road.get("surface",""))!="ASPHALT":
+			for point in LaneGeometry.slice_path(edge.points,edge.stations,begin,end):
+				if result.is_empty() or result[-1].distance_to(point)>.20:result.append(point)
+			continue
+		var width:=float(LaneGeometry.layout(road).width)
+		var stations:=PackedFloat64Array([begin,end])
+		for station in edge.stations:
+			if station>begin and station<end:stations.append(station)
+		# Long straight source segments need intermediate, station-stable
+		# samples so distinct drivers are visible without random jitter.
+		var at:=ceilf(begin/(PPM*9.0))*(PPM*9.0)
+		while at<end:
+			if at>begin:stations.append(at)
+			at+=PPM*9.0
+		stations.sort()
+		for station in stations:
+			var sample:Dictionary=graph.point_on_edge(id,station)
+			var base:Vector2=sample.position
+			var gain:=1.0
+			if span_index==0:gain*=smoothstep(0.0,PPM*10.0,station-begin)
+			if span_index==spans.size()-1:gain*=smoothstep(0.0,PPM*14.0,end-station)
+			sample=DrivingStyle.apply(sample,edge,station,width,capsule.radius,style,gain)
+			var point:Vector2=sample.position
+			# Validate the modified portion of the approaching corridor in
+			# actual streamed physics. If a prop or oncoming body denies it,
+			# fall back to the original lawful route, never invent side paths.
+			if point.distance_squared_to(base)>.01 and point.distance_squared_to(car.global_position)<pow(PPM*75.0,2):
+				var tangent:Vector2=sample.tangent
+				var side:=Vector2(-tangent.y,tangent.x)*(capsule.radius+.12*PPM)
+				for side_offset in [Vector2.ZERO,side,-side]:
+					if str(world.surface_at(point+side_offset).get("name",""))!="ASPHALT":return original
+					if not result.is_empty():
+						var exclude:Array[RID]=[car.get_rid()]
+						if is_instance_valid(player):exclude.append(player.get_rid())
+						var query:=PhysicsRayQueryParameters2D.create(result[-1]+side_offset,point+side_offset,car.collision_mask,exclude)
+						if not get_world_2d().direct_space_state.intersect_ray(query).is_empty():return original
+			if result.is_empty() or result[-1].distance_to(point)>.20:result.append(point)
+	return result if result.size()>=2 else original
 
 
 func _refresh_unit_route(index: int) -> void:
@@ -642,6 +763,11 @@ func _refresh_unit_route(index: int) -> void:
 	# During search the goal is still exclusively derived from last sighting.
 	if role_name!="roadblock" and (phase=="chase" or car.global_position.distance_to(goal_m*PPM)<=LOCAL_SEARCH_M*PPM):
 		var local_goal:=goal_m
+		var style:Dictionary=entry.get("driver_style",{})
+		if phase=="chase" and not boxing and role_name!="pit" and approach_distance_m>18.0 and not style.is_empty():
+			var side:=Vector2(-last_seen_heading.y,last_seen_heading.x).normalized()
+			var varied:=local_goal+side*float(style.bias_m)
+			if _local_corridor_clear(car,varied,goal_layer):local_goal=varied
 		if phase=="chase" and not boxing and not _local_corridor_clear(car,local_goal,goal_layer):
 			local_goal=last_seen_position_m
 		if _local_corridor_clear(car,local_goal,goal_layer):
@@ -658,10 +784,7 @@ func _refresh_unit_route(index: int) -> void:
 			driver.call("stop")
 			car.command=Vector4(0.0,1.0,0.0,1.0)
 		return
-	var points: PackedVector2Array=route.get("points_m",PackedVector2Array())
-	var points_px:=PackedVector2Array()
-	for p in points:
-		points_px.append(p*PPM)
+	var points_px:=_styled_route(entry,route)
 	# Road fallback approaches the nearest reachable road destination even
 	# when the suspect is well off-road. Local clearance is checked again
 	# on subsequent updates as the officer closes the distance.
@@ -714,12 +837,11 @@ func start_pursuit(level: int = 1, struck_patrol: Node2D = null) -> bool:
 	roadblock_position_m = Vector2.INF
 	roadblock_reference_m = Vector2.INF
 	confirmed_block_sight_seconds=0.0
+	_clear_dispatch()
 	_choose_roadblock()
-	if is_instance_valid(struck_patrol):
-		_try_recruit_patrol(struck_patrol,true)
-	_recruit_patrols()
-	_spawn_units()
-	_rebalance_blocker()
+	var directly_recruited:=is_instance_valid(struck_patrol) and _try_recruit_patrol(struck_patrol,true)
+	if directly_recruited:_dispatch_frame=Engine.get_process_frames()
+	_request_response(not directly_recruited)
 	if units.is_empty():
 		# Do not cancel a robbery or materialize an ambush simply because
 		# the local roads/camera offer no safe initial response lane.
@@ -729,6 +851,7 @@ func start_pursuit(level: int = 1, struck_patrol: Node2D = null) -> bool:
 	return true
 
 func _despawn_units() -> void:
+	_clear_dispatch()
 	for entry in units:
 		var driver: Node = entry["driver"]
 		var car: VehicleController2D = entry["car"]
@@ -765,6 +888,7 @@ func _bust(reason: String) -> void:
 	if wanted_level <= 0 or bust_timer > 0.0:
 		return
 	bust_reason = reason
+	_clear_dispatch()
 	for race in street_races:
 		if is_instance_valid(race) and str(race.get("state")) in ["countdown","running"] and \
 				race.has_method("quit_race"):
@@ -860,6 +984,7 @@ func _update_search_state(dt: float, seen: bool) -> void:
 		lost_sight_clock += dt
 		if phase == "chase" and lost_sight_clock >= Tactics.LOST_SIGHT_GRACE_SECONDS:
 			phase = "search"
+			_clear_dispatch()
 			search_clock = 0.0
 			search_round = 0
 			containment_seconds = 0.0
@@ -885,6 +1010,7 @@ func _physics_process(dt: float) -> void:
 		return
 	_advance_replacements(dt)
 	_remove_destroyed_units()
+	_dispatch_step()
 	if units.is_empty():arrest_seconds=0.0
 	pit_cooldown = maxf(0.0, pit_cooldown-dt)
 	if units.is_empty() and not replacement_timers.is_empty() and available_slots() <= 0:
@@ -901,9 +1027,7 @@ func _physics_process(dt: float) -> void:
 			dispatch_retry_clock -= dt
 			if dispatch_retry_clock <= 0.0:
 				dispatch_retry_clock = DISPATCH_RETRY_SECONDS
-				_recruit_patrols()
-				_spawn_units()
-				_rebalance_blocker()
+				_request_response()
 				if not units.is_empty():
 					phase = "chase"
 					lost_sight_clock = 0.0
@@ -917,10 +1041,7 @@ func _physics_process(dt: float) -> void:
 	reinforcement_clock -= dt
 	if reinforcement_clock <= 0.0 and phase == "chase":
 		reinforcement_clock = DISPATCH_RETRY_SECONDS
-		var pre_reinforcement_count:=units.size()
-		_recruit_patrols()
-		_spawn_units()
-		if units.size()>pre_reinforcement_count:_rebalance_blocker()
+		_request_response()
 	if phase == "search" and search_clock >= float(Tactics.profile(wanted_level)["search_seconds"]):
 		# Failed dispatch, disconnect cleanup and forced resets are not wins.
 		_confirm_clean_escape()

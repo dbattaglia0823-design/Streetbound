@@ -342,9 +342,9 @@ func _process(_dt: float) -> void:
 		return
 	_availability_second = now
 	for i in mini(offers.size(),job_buttons.size()):
-		if not Rules.robbery_profile(offers[i]).is_empty():
+		if Rules.location_cooldown(offers[i])>0:
 			job_buttons[i].text = _job_row_text(offers[i])
-	if selected_index>=0 and selected_index<offers.size() and not Rules.robbery_profile(offers[selected_index]).is_empty():
+	if selected_index>=0 and selected_index<offers.size() and Rules.location_cooldown(offers[selected_index])>0:
 		var previous_feedback := feedback_label.text
 		_select_job(selected_index)
 		feedback_label.text = previous_feedback
@@ -485,7 +485,7 @@ func _select_job(index: int) -> void:
 	if not quote.is_empty():
 		description_label.text += "\nCrew: %s / %d default / cut %s" % [str(quote.names),payload.x-crew.size(),economy.call("dollars",int(quote.cut))]
 	payout_label.text = "%s%s CASH%s" % ["UP TO " if RobberySession.supports(offer) else "",economy.call("dollars", int(rewards.get("cash", 0)))," NET" if not quote.is_empty() else ""]
-	xp_label.text = "+%d DRIVER XP   /   +%d CAR XP\n+%d UNDERGROUND REP" % [
+	xp_label.text = ("UP TO " if RobberySession.supports(offer) else "")+"+%d DRIVER XP   /   +%d CAR XP\n+%d UNDERGROUND REP" % [
 		int(rewards.get("player_xp", 0)),
 		int(rewards.get("car_xp", 0)),
 		int(rewards.get("underground_rep", 0))]
@@ -497,7 +497,7 @@ func _select_job(index: int) -> void:
 		var locations:=Rules.robbery_target_ids(offer).size()
 		if locations>1:description_label.text+="\n%d possible robbery locations. One available site is assigned per run."%locations
 		timing_label.text += "   /   ROBBERY: %.0fs" % RobberySession.duration(offer,float(quote.get("hold_factor",1.0)))
-		description_label.text += "\nCollect weighted bags up to your vehicle cargo limit. Cash reflects collected site value; escape and deliver to secure it."
+		description_label.text += "\nCollect weighted bags up to your vehicle cargo limit. Cash, XP and reputation reflect collected site value; escape and deliver to secure it."
 	elif not profile.is_empty():
 		timing_label.text += "   /   CREW: %.1fs" % maxf(3.0,Rules.configured_robbery_hold(offer)*float(quote.get("hold_factor",1.0)))
 	requirements_label.text = "REQUIRES LEVEL %d   /   REP %d   /   %s" % [
@@ -505,7 +505,7 @@ func _select_job(index: int) -> void:
 		Rules.required_rep(offer),
 		"REPEATABLE" if repeatable else "ONE-TIME"]
 	status_label.text = "STATUS: " + ViewData.offer_state(count, repeatable, lock)
-	if not profile.is_empty() and contracts.has_method("robbery_availability"):
+	if Rules.location_cooldown(offer)>0 and contracts.has_method("robbery_availability"):
 		var availability: Dictionary = contracts.call("robbery_availability",offer)
 		var rotation_info := "ALWAYS LISTED" if not bool(availability.get("rotating",false)) else ("ROTATES OUT IN " if bool(availability.get("rotation_open",false)) else "ROTATES IN ")+Rules.timer_text(int(availability.get("rotation_seconds",0)))
 		description_label.text += "\n"+rotation_info+" / LOCATION COOLDOWN "+Rules.timer_text(Rules.location_cooldown(offer))

@@ -1013,7 +1013,7 @@ func robbery_availability(world_id: String, offer: Dictionary, now_seconds: int 
 ## Reserve only after a fully validated route has been accepted. Persist the
 ## location timestamp immediately, so restart/abandon cannot reset the clock.
 func reserve_robbery_location(world_id: String, offer: Dictionary, now_seconds: int = -1, rotation_seconds: int = -1) -> String:
-	if DrivingContracts.robbery_profile(offer).is_empty():
+	if DrivingContracts.location_cooldown(offer)<=0:
 		return "ready"
 	var key := DrivingContracts.location_key(world_id,offer)
 	if key.is_empty() or not DrivingContracts.valid_robbery_profile("robbery",offer):
@@ -1461,6 +1461,10 @@ func record_driving_contract(run_id: String, event_key: String, kind: String, of
 	# Default 1.0 preserves all other contract and multiplayer callers.
 	cash = floori(float(cash)*loot_fraction)
 	crew_cut = floori(float(crew_cut)*loot_fraction)
+	driver_xp=DrivingContracts.earned_progress(driver_xp,loot_fraction)
+	vehicle_xp=DrivingContracts.earned_progress(vehicle_xp,loot_fraction)
+	reputation=DrivingContracts.earned_progress(reputation,loot_fraction)
+	crew_xp=DrivingContracts.earned_progress(crew_xp,loot_fraction)
 	if dynamic:
 		var max_cash:=DynamicBonus.payout_bonus(DrivingContracts.MAX_PROFILE_CASH if not DrivingContracts.robbery_profile(offer).is_empty() else int(DrivingContracts.REWARD_LIMITS["cash"]),MAX_FUNDS)
 		cash=DynamicBonus.payout_bonus(cash,max_cash)
@@ -1489,15 +1493,16 @@ func record_driving_contract(run_id: String, event_key: String, kind: String, of
 	# The first four paid jobs train the starter career to Common eligibility.
 	# No repeated bonus on switching vehicles or on an old high-level profile.
 	var prior_training:=int(workshop.training)
-	if cash>0 and prior_training<4 and prior_car_xp<Progression.car_threshold(10) and workshop.jobs<4:
+	if cash>0 and prior_training<4 and prior_car_xp<Progression.car_threshold(10) and workshop.jobs<4 and (kind!="robbery" or loot_fraction>=0.5):
 		workshop.training+=1
-		var floor_xp:=floori(float(Progression.car_threshold(10))*int(workshop.training)/4.0)
+		var ideal_floor:=floori(float(Progression.car_threshold(10))*int(workshop.training)/4.0)
+		# A partial heist cannot receive a full training-floor bonus.
+		var floor_xp:=prior_car_xp+DrivingContracts.earned_progress(maxi(0,ideal_floor-prior_car_xp),loot_fraction)
 		if floor_xp>int(car_xp[active_id]):
 			car_xp[active_id]=floor_xp
 			vehicle_xp=floor_xp-prior_car_xp
 	var rule:=Loot.settings(offer,kind)
 	if dynamic:rule=DynamicBonus.loot_rule(rule)
-	if cash<=0:rule.chance=0
 	var bonus:=0.0 # Risk still affects mission cash/time and authored rarity band.
 	var batch:=_event_draw(run_id,rule,active_car_level(),"street" if kind=="getaway" else "",kind,bonus,"job",offer,event_key,0,active_id,cash>0)
 	var part:Dictionary=batch.first

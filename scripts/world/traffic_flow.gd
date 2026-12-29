@@ -4,6 +4,8 @@ extends Node2D
 const Elevation = preload("res://scripts/world/road_elevation.gd")
 const Network = preload("res://scripts/world/traffic_network.gd")
 const Bypass = preload("res://scripts/world/traffic_afk_bypass.gd")
+const DrivingStyle=preload("res://scripts/world/driver_lane_variation.gd")
+const Lanes=preload("res://scripts/world/traffic_lane_geometry.gd")
 const Car = preload("res://scripts/world/traffic_car.gd")
 const Gameplay=preload("res://scripts/world/authored_gameplay_controls.gd")
 const SignalDisplay=preload("res://scripts/world/authored_signal_display.gd")
@@ -52,6 +54,7 @@ var _tick_players: Array[VehicleController2D]=[]
 var _tick_racers: Array[Node]=[]
 var _inside_agent_tick:=false
 var path_sample_count:=0
+var _style_lane_widths:=PackedFloat32Array()
 var signal_display: Node2D
 var show_routes := false
 # Street races do not despawn, freeze or ghost regular cars. Prefer some
@@ -105,6 +108,7 @@ func _ready() -> void:
 	if DisplayServer.get_name() != "headless":Car.prepare_spawn_art()
 	if world != null:
 		network.build(world.data)
+		for road in world.data.roads:_style_lane_widths.append(float(Lanes.layout(road).width))
 		if world.data.get("junctions",[]).any(func(j: Dictionary)->bool:return int(j.get("signal_count",0))>0):
 			signal_display=SignalDisplay.new()
 			signal_display.flow=self;signal_display.world=world
@@ -119,7 +123,7 @@ func _ready() -> void:
 			authored_spawn_sources.append({"point":at,"edges":possible,
 				"weight":clampi(int(props.get("traffic_weight",3)),1,10)})
 	z_index = 1
-	physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
+	physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_ON
 
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -292,10 +296,12 @@ func _spawn_one() -> bool:
 		car.rotation=float(sample.angle)
 		add_child(car)
 		car.call("set_lane_grade",world,int(edge.road),float(sample.height_m),bool(edge.grade_road))
+		car.reset_physics_interpolation()
 		var speed := float(edge.speed_px)*random.randf_range(0.72,0.93)
 		agents.append({
 			"uid":_id_serial,"node":car,"edge":id,
 			"progress":progress,"speed":speed*0.65,"cruise":speed,
+			"driver_style":DrivingStyle.profile(_id_serial),"style_gain":0.0,"style_half_body":float(car.get("width_px"))*.5,
 			"next":-2,"stop_wait":0.0,"stop_done":false,
 			"recovery_time":0.0,"recovery_refresh":0.0,"recovery_goal":{},
 			"obstacle_scan_clock":0.0,"obstacle_position":Vector2.INF,
@@ -391,7 +397,50 @@ func _route_point(agent: Dictionary, distance_px: float) -> Dictionary:
 		edge = network.edges[id]
 		if progress > float(edge.length_px):
 			return {}
-	return Bypass.sample(network,id,progress,agent.bypass) if agent.has("bypass") else network.point_on_edge(id,progress)
+	return _driver_sample(agent,id,progress)
+
+
+# A soft bias is part of the physical route sample, not an independent
+# animation. Near stationary humans it fades out before AFK passing; any
+# residual is removed smoothly as the validated bypass moves across lanes.
+func _driver_sample(agent:Dictionary,edge_id:int,progress:float,with_tangent:bool=true)->Dictionary:
+	var sample:Dictionary=Bypass.sample(network,edge_id,progress,agent.bypass) if agent.has("bypass") else network.point_on_edge(edge_id,progress)
+	var style:Dictionary=agent.get("driver_style",{})
+	var gain:=float(agent.get("style_gain",0.0))
+	if style.is_empty() or gain<=.001:return sample
+	var edge:Dictionary=network.edges[edge_id]
+	if bool(edge.get("connector",true)) or bool(edge.get("grade_road",false)):return sample
+	var road_id:=int(edge.road)
+	if road_id<0 or road_id>=_style_lane_widths.size():return sample
+	var plan:Dictionary=agent.get("bypass",{})
+	if not plan.is_empty() and int(plan.edge)==edge_id:
+		var base:Dictionary=network.point_on_edge(edge_id,progress)
+		gain*=1.0-smoothstep(0.0,PPM*1.0,Vector2(base.position).distance_to(sample.position))
+		if gain<=.001:return sample
+	if not agent.has("style_half_body"):agent.style_half_body=float(agent.node.get("width_px"))*.5
+	return DrivingStyle.apply(sample,edge,progress,float(_style_lane_widths[road_id]),float(agent.style_half_body),style,gain,with_tangent)
+
+func _update_driver_style(agent:Dictionary,dt:float)->void:
+	if not agent.has("driver_style"):return
+	# AFK proximity is a long-range condition (75m); a staggered 0.1s
+	# refresh is safe even at highway speed. Actual following, swept
+	# collisions and passing reservations still run every physics tick.
+	agent.style_clock=float(agent.get("style_clock",0.0))-dt
+	if agent.style_clock<=0.0:
+		agent.style_clock=.10+.01*float(posmod(int(agent.uid),5))
+		var target:=1.0
+		var body:Node2D=agent.node
+		var height:=_agent_height(agent)
+		for human in _player_vehicles():
+			if not is_instance_valid(human) or human.garage_ghost or human.is_airborne():continue
+			if human.linear_velocity.length_squared()<1.44 and absf(human.elevation_m-height)<.6 and human.global_position.distance_squared_to(body.global_position)<PPM*PPM*75.0*75.0:
+				target=0.0;break
+		agent.style_target=target
+	var target:=float(agent.get("style_target",1.0))
+	if not agent.get("bypass",{}).is_empty():target=0.0
+	var rate:=2.2 if target==0.0 else .8
+	var moving:=clampf(float(agent.speed)/(PPM*3.0),0.0,1.0)
+	agent.style_gain=move_toward(float(agent.get("style_gain",0.0)),target,rate*dt*moving)
 
 
 func _path_aware_speed(agent: Dictionary, desired_px: float) -> float:
@@ -775,7 +824,7 @@ func _world_obstacle_speed(agent: Dictionary, desired_px: float, dt: float) -> f
 				progress -= float(edge.length_px)
 				edge_id = next_id
 				edge = network.edges[edge_id]
-			var sample: Dictionary = Bypass.sample(network,edge_id,progress,agent.bypass) if agent.has("bypass") else network.point_on_edge(edge_id,progress)
+			var sample: Dictionary = _driver_sample(agent,edge_id,progress,false)
 			var finish: Vector2 = sample.position
 			var mask := Elevation.collision_bits(1,float(sample.get("height_m",0.0)))
 			var query := PhysicsRayQueryParameters2D.create(start, finish, mask,
@@ -884,6 +933,7 @@ func _tick_agent(index: int,dt: float) -> bool:
 		return true
 	if bool(node.get("recovering")):
 		agent.erase("bypass")
+		agent.style_gain=0.0
 		if node.has_method("refresh_grade_visibility"): node.call("refresh_grade_visibility")
 		node.set("brake_lights_on",true)
 		return _recover_agent(agent,dt)
@@ -901,6 +951,11 @@ func _tick_agent(index: int,dt: float) -> bool:
 			var traction:=float(road_sample.get("grip",1.0))*RoadWeather.grip_multiplier(str(road_sample.get("name","")),wet)
 			agent.road_factor=sqrt(clampf(traction,.32,1.0))
 	var desired := minf(float(edge.speed_px),float(agent.cruise))*float(agent.get("road_factor",1.0))
+	_update_driver_style(agent,dt)
+	var style:Dictionary=agent.get("driver_style",{})
+	if not style.is_empty():
+		# Gentle natural speed variation, always below the original cruise cap.
+		desired*=.985+.015*sin(float(style.phase)+float(agent.progress)/(PPM*90.0)*TAU)
 	if node.has_method("patrol_drive_fraction"):desired*=float(node.call("patrol_drive_fraction"))
 	if int(edge.road)==event_closed_road:desired=minf(desired,PPM*8.0)
 	var zone_speed:=float(_gameplay_zone(node.global_position).get("speed",0))
@@ -988,7 +1043,7 @@ func _tick_agent(index: int,dt: float) -> bool:
 		agent.next=-2
 		agent.stop_wait=0.0
 		agent.stop_done=false
-	var sample: Dictionary=Bypass.sample(network,int(agent.edge),float(agent.progress),agent.bypass) if agent.has("bypass") else network.point_on_edge(int(agent.edge),float(agent.progress))
+	var sample: Dictionary=_driver_sample(agent,int(agent.edge),float(agent.progress))
 	# Move through the physics server, not by teleporting a sprite. A
 	# collision marks the agent for local lane rejoining next tick.
 	var motion: Vector2 = sample.position - node.global_position

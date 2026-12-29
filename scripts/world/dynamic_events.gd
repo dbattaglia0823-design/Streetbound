@@ -125,7 +125,8 @@ func configure(data:Dictionary,economy: Object,is_authority:bool)->void:
 				var id:=robbery_key(str(contact_id),str(offer.get("id","")),str(site_id))
 				if world_id!=WORLD_ID and id not in robbery_target_keys:continue
 				var key:=_key("robbery",id)
-				var base_heat:=ContractRules.configured_wanted("robbery",ContractRules.with_robbery_risk(selected,"standard"))
+				var standard_offer:=selected if ContractRules.robbery_profile(selected).is_empty() else ContractRules.with_robbery_risk(selected,"standard")
+				var base_heat:=ContractRules.configured_wanted("robbery",standard_offer)
 				catalog[key]={"kind":"robbery","target_id":id,"name":str(site.get("name",offer.get("title","Robbery"))),"position_m":_marker_position(contact),"target_position_m":_marker_position(site),"layer":0,"heat":Bonus.heat(base_heat),"base_heat":base_heat,"contact_id":str(contact_id),"offer_id":str(offer.get("id","")),"site_id":str(site_id),"contact_name":str(contact.get("name","Contact"))}
 				if not _robbery_keys.has(key):_robbery_keys.append(key)
 	_race_keys.sort()

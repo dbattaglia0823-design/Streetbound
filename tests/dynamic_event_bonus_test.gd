@@ -154,6 +154,7 @@ func _run()->void:
 	# New Crown claims persist in the same global monotonic history, including
 	# old-world restarts; no duplicate slot or rollback advantage.
 	check("future_crown_claim_persists_in_global_history",career.reserve_dynamic_event("crown-dynamic:12413:race:fixture"))
+	check("testing_claim_is_canonical_and_shares_global_slot_history",Bonus.valid_world(Bonus.TESTING_WORLD_ID) and Bonus.matches_claim("testing-dynamic:12414:robbery:marker-13/job_1/marker-6",Bonus.TESTING_WORLD_ID,"robbery","marker-13/job_1/marker-6") and career.has_dynamic_event_claim("testing-dynamic:12413:robbery:marker-13/job_1/marker-6") and not career.reserve_dynamic_event("testing-dynamic:12413:robbery:marker-13/job_1/marker-6"))
 	career=Wallet.new()
 	check("reload_retains_cross_map_slot_and_rejects_haven_reuse",career.dynamic_event_claims.has("crown-dynamic:12413:race:fixture") and career.has_dynamic_event_claim("haven-dynamic:12413:race:other") and not career.reserve_dynamic_event("haven-dynamic:12413:race:other"))
 	check("bounded_history_and_rollback_protection",career.dynamic_event_claims.size()==64 and career.has_dynamic_event_claim(event_id) and not career.reserve_dynamic_event("haven-dynamic:12345:robbery:new"))

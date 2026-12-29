@@ -38,8 +38,13 @@ func run()->void:
 	var host:=new_director(data,wallet,true)
 	var guest:=new_director(data,Claims.new(),false)
 	var testing: Dictionary=JSON.parse_string(FileAccess.get_file_as_string("res://worlds/published/world-8cc1cb9d88a1457b9b53.world.json"))
-	var disabled:=new_director(testing,wallet,true)
-	check("testing_default_has_no_dynamic_events",not disabled.enabled and disabled.catalog.is_empty() and disabled.snapshot().is_empty())
+	var testing_director:=new_director(testing,Claims.new(),true)
+	check("testing_default_has_exact_robbery_dynamic_event",testing_director.enabled and testing_director._race_keys.is_empty() and testing_director._robbery_keys.size()==1 and testing_director.catalog.has("robbery|marker-13/job_1/marker-6"))
+	var testing_event:Dictionary=testing_director._candidate_for_slot(1000001)
+	check("testing_dynamic_site_base_and_bonus_heat",testing_event.site_id=="marker-6" and testing_event.base_heat==2 and testing_event.heat==4)
+	var foreign:=testing.duplicate();foreign.editor_world_id="unconfigured.world.json"
+	var disabled:=new_director(foreign,Claims.new(),true)
+	check("unconfigured_draft_identity_has_no_dynamic_events",not disabled.enabled and disabled.catalog.is_empty() and disabled.snapshot().is_empty())
 	check("canonical_Haven_catalog",host.enabled and host._race_keys.size()==3 and host._robbery_keys.size()==7 and host.catalog.size()==10)
 	var full_map:=data.duplicate()
 	full_map["editor_published_world"]=false

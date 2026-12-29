@@ -12,23 +12,24 @@ var water_material: ShaderMaterial
 var water_cache: Dictionary={}
 var terrain_stamp:=-1
 var rebuild_count:=0
+var canvas_rebuild_count:=0
+var region_canvases: Dictionary={}
 func update_map(source: Dictionary) -> void:
  var terrain_only: Dictionary={"world":source.world,"regions":source.regions,"terrainHeight":source.get("terrainHeight",{})}
  var stamp: int=hash(terrain_only)
  if stamp==terrain_stamp:return
  terrain_stamp=stamp;rebuild_count+=1
+ var height_changed: bool=doc.is_empty() or doc.get("terrainHeight",{})!=terrain_only.terrainHeight
  doc=terrain_only.duplicate(true)
  if land_material==null:
   land_material=ShaderMaterial.new();land_material.shader=preload("res://scripts/world/mountain_ground.gdshader")
   var blank:=Image.create(1,1,false,Image.FORMAT_RGBA8);blank.fill(Color(0,0,0,0))
   land_material.set_shader_parameter("relief",ImageTexture.create_from_image(blank))
   water_material=ShaderMaterial.new();water_material.shader=preload("res://scripts/dev/custom_water.gdshader")
- for child in get_children():remove_child(child);child.queue_free()
  var extent:=Vector2(doc.world.width,doc.world.height)
  var height_source: Dictionary=doc.get("terrainHeight",{})
- var field_key:=JSON.stringify(height_source).sha256_text()
- if field_key!=height_key:
-  height_key=field_key;height_texture=HeightField.texture(height_source)
+ if height_changed:
+  height_key=JSON.stringify(height_source).sha256_text();height_texture=HeightField.texture(height_source)
  HeightField.bind_material(land_material,height_texture,extent)
  var base={"base_layer":true,"biome":doc.world.get("base","grass"),"points":[{"x":0,"y":0},{"x":extent.x,"y":0},{"x":extent.x,"y":extent.y},{"x":0,"y":extent.y}]}
  var ordered: Array=doc.regions.duplicate()
@@ -47,41 +48,86 @@ func update_map(source: Dictionary) -> void:
   for point in region.points:raw.append([point.x,point.y])
   policy_source.append({"kind":region.biome,"points":raw,"editor_base_terrain":bool(region.get("base_layer",false)),"editor_draw_order":int(region.get("drawOrder",-1))})
  var widths:=Ground.terrain_transition_widths(policy_source)
+ # Each retained canvas contains immutable geometry and draw parameters.
+ # Ordered IDs are independent from display order so editing one plot does
+ # not recreate the rest. Reorder siblings even when their ink is reused.
+ var active: Dictionary={}
+ var order: Array[Node2D]=[]
+ var bounds: Array[Rect2]=[]
+ for layer in layers:bounds.append(polygon_bounds(layer.points))
  for region_index in layers.size():
   var region: Dictionary=layers[region_index]
-  var points:=PackedVector2Array()
-  for p in region.points:points.append(Vector2(p.x,p.y)*PPM)
-  if points.size()<3 or Geometry2D.triangulate_polygon(points).is_empty():continue
-  var canvas:=Node2D.new();var water: bool=region.biome in ["lake","ocean"]
-  canvas.material=water_material if water else land_material
-  canvas.z_as_relative=false
-  canvas.z_index=-12 if bool(region.get("base_layer",false)) else Roads.surface_draw_z(int(region.get("drawOrder",-1)),0)
-  add_child(canvas)
-  if water:
-   var holes: Array=[];var following:=false
-   for later in layers:
-    if later==region:following=true;continue
-    if following and later.biome not in ["lake","ocean"]:holes.append(later.points)
-   var key:=JSON.stringify([region,holes])
-   if not water_cache.has(key):
-    if water_cache.size()>32:water_cache.clear()
-    var shader:=water_material.duplicate() as ShaderMaterial
-    var field:=shore_field(region.points,holes)
-    shader.set_shader_parameter("shore_distance",field.texture)
-    shader.set_shader_parameter("shore_bounds",Vector4(field.bounds.position.x,field.bounds.position.y,field.bounds.size.x,field.bounds.size.y))
-    shader.set_shader_parameter("distance_scale",field.scale)
-    shader.set_shader_parameter("ocean",region.biome=="ocean")
-    water_cache[key]=shader
-   canvas.material=water_cache[key]
-   canvas.draw.connect(func():canvas.draw_colored_polygon(points,Color.WHITE))
+  var identity: String="@base" if bool(region.get("base_layer",false)) else str(region.get("id","@index-%d"%region_index))
+  var water: bool=region.biome in ["lake","ocean"]
+  var width:=float(widths.get(region_index,0.0))
+  var z: int=-12 if bool(region.get("base_layer",false)) else Roads.surface_draw_z(int(region.get("drawOrder",-1)),0)
+  var holes: Array=water_holes(layers,bounds,region_index) if water else []
+  var water_key: String=JSON.stringify([region.biome,region.points,holes]) if water else ""
+  # A boundary width change in another region also invalidates its canvas.
+  # Only draw inputs matter: a name change doesn't replace visible ink.
+  var key:=JSON.stringify([region.biome,region.points,z,width,water_key,bool(region.get("base_layer",false))])
+  var old: Dictionary=region_canvases.get(identity,{})
+  var canvas: Node2D
+  if old.get("key","")==key and is_instance_valid(old.get("canvas")):
+   canvas=old.canvas
   else:
-   var biome: String=region.biome
-   var ink: Color=Ground.PAVED_COLORS.get(biome,Color(COLORS.get(biome,"#a3b789")))
-   var source_points:=PackedVector2Array()
-   if not bool(region.get("base_layer",false)):
-    for p in points:source_points.append(p/PPM)
-   var width:=float(widths.get(region_index,0.0))
-   canvas.draw.connect(func():Ground.draw_feathered_terrain(canvas,points,ink,biome,source_points,Vector2.ZERO,false,width))
+   var points:=PackedVector2Array()
+   for point in region.points:points.append(Vector2(point.x,point.y)*PPM)
+   if points.size()<3 or Geometry2D.triangulate_polygon(points).is_empty():continue
+   canvas=Node2D.new()
+   canvas.z_as_relative=false
+   canvas.z_index=z
+   if water:
+    if not water_cache.has(water_key):
+     if water_cache.size()>32:water_cache.clear()
+     var shader:=water_material.duplicate() as ShaderMaterial
+     var field:=shore_field(region.points,holes)
+     shader.set_shader_parameter("shore_distance",field.texture)
+     shader.set_shader_parameter("shore_bounds",Vector4(field.bounds.position.x,field.bounds.position.y,field.bounds.size.x,field.bounds.size.y))
+     shader.set_shader_parameter("distance_scale",field.scale)
+     shader.set_shader_parameter("ocean",region.biome=="ocean")
+     water_cache[water_key]=shader
+    canvas.material=water_cache[water_key]
+    canvas.draw.connect(func():canvas.draw_colored_polygon(points,Color.WHITE))
+   else:
+    canvas.material=land_material
+    var biome: String=region.biome
+    var ink: Color=Ground.PAVED_COLORS.get(biome,Color(COLORS.get(biome,"#a3b789")))
+    var source_points:=PackedVector2Array()
+    if not bool(region.get("base_layer",false)):
+     for point in points:source_points.append(point/PPM)
+    canvas.draw.connect(func():Ground.draw_feathered_terrain(canvas,points,ink,biome,source_points,Vector2.ZERO,false,width))
+   add_child(canvas)
+   canvas_rebuild_count+=1
+  active[identity]={"canvas":canvas,"key":key}
+  order.append(canvas)
+ # Remove superseded/hidden/deleted ink before arranging same-Z siblings.
+ for identity in region_canvases:
+  var prior: Node2D=region_canvases[identity].canvas
+  if is_instance_valid(prior) and (not active.has(identity) or active[identity].canvas!=prior):
+   remove_child(prior);prior.queue_free()
+ region_canvases=active
+ for index in order.size():
+  if order[index].get_index()!=index:move_child(order[index],index)
+
+
+static func polygon_bounds(points: Array) -> Rect2:
+ if points.is_empty():return Rect2()
+ var bounds:=Rect2(Vector2(points[0].x,points[0].y),Vector2.ZERO)
+ for point in points:bounds=bounds.expand(Vector2(point.x,point.y))
+ return bounds
+
+
+## A hole writes zero only, so land outside the water polygon's bounding
+## box cannot change a single raster sample (including the zero-valued
+## padded exterior). Conservative inclusive rectangles preserve exact
+## scanline behavior for all overlapping land and shared boundaries.
+static func water_holes(layers:Array,bounds:Array[Rect2],index:int)->Array:
+ var holes: Array=[]
+ for later in range(index+1,layers.size()):
+  if layers[later].biome in ["lake","ocean"]:continue
+  if bounds[index].intersects(bounds[later],true):holes.append(layers[later].points)
+ return holes
 
 func shore_field(points: Array,holes: Array) -> Dictionary:
  var bounds:=Rect2(Vector2(points[0].x,points[0].y),Vector2.ZERO)

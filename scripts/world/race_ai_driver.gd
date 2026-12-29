@@ -9,6 +9,8 @@ const PROJECTION_BACKTRACK_M := 24.0
 const PROJECTION_FORWARD_M := 95.0
 const PROJECTION_RECOVERY_M := 24.0
 const TrafficPassingScript = preload("res://scripts/world/race_traffic_overtaking.gd")
+const GateShape=preload("res://scripts/world/race_gate_shape.gd")
+const ObjectiveLayer=preload("res://scripts/world/objective_road_layer.gd")
 var car: VehicleController2D
 var route := PackedVector2Array()
 var stations := PackedFloat64Array()
@@ -25,6 +27,17 @@ var use_race_nitrous:=false
 var pedal_response_mps:=4.0
 var brake_response_mps:=7.0
 var turn_preview_scale:=1.0
+var _personality_offset_m:=0.0
+var _personality_phase:=0.0
+var _ordered_gate:Dictionary={}
+var _ordered_gate_forward:=Vector2.ZERO
+var _ordered_gate_jump_course:=false
+var gate_recovery_active:=false
+var gate_recoveries:=0
+var _race_reverse_seconds:=0.0
+var _race_stall_seconds:=0.0
+var _race_last_position:=Vector2.INF
+var _race_reverse_sign:=1.0
 
 # Start reaction, pedal budget, pace below safe speed, preview seconds.
 const SKILL:={
@@ -37,6 +50,10 @@ func configure_driver(difficulty:String,slot:int)->void:
 	pace=float(skill[2])
 	anticipation=float(skill[3])
 	steering_gain=2.8
+	# Stable, alternating preferences with a gentle course-dependent bias.
+	# The traffic planner is free to reject any of these on geometry/traffic.
+	_personality_offset_m=float([0.0,-1.45,1.45,-2.2,2.2,-.9,.9,-1.8,1.8,0.0][posmod(slot,10)])
+	_personality_phase=float(slot)*1.618
 	# Skilled rivals modulate pedals more decisively and track the intended
 	# curve rather than cutting the long chord through a sharp junction.
 	pedal_response_mps=3.2 if difficulty=="amateur" else 1.5 if difficulty=="elite" else 4.0
@@ -99,6 +116,13 @@ func setup(target: VehicleController2D, waypoints: PackedVector2Array) -> void:
 	last_station_px = 0.0
 	_projection_initialized = false
 	_ordered_gate_m=Vector2.INF
+	_ordered_gate={}
+	_ordered_gate_forward=Vector2.ZERO
+	gate_recovery_active=false
+	gate_recoveries=0
+	_race_reverse_seconds=0.0
+	_race_stall_seconds=0.0
+	_race_last_position=Vector2.INF
 	_projection_reset = false
 	active = false
 	if is_instance_valid(car):
@@ -122,10 +146,101 @@ func setup_navigation(target: VehicleController2D, guide: RefCounted) -> void:
 ## Authored rivals must enter ordered checkpoint radii, not simply follow
 ## the visually smooth racing line. A long corner lookahead can otherwise
 ## cut across a tight gate and leave the rival racing the wrong lap.
-func set_checkpoint_hint(gate:Vector2,radius:float)->void:
+func set_checkpoint_hint(gate:Vector2,radius:float,station_m:float=-1.0,point:Dictionary={},forward:Vector2=Vector2.ZERO,jump_course:bool=false)->void:
 	_ordered_gate_m=gate
 	_ordered_gate_radius_m=radius
-	_ordered_gate_station_px=float(navigation.station_at(gate))*PPM if navigation!=null else 0.0
+	# The authored leg's end station disambiguates overlapping roads/laps.
+	_ordered_gate_station_px=station_m*PPM if station_m>=0.0 else (float(navigation.station_at(gate))*PPM if navigation!=null else 0.0)
+	_ordered_gate=point.duplicate(true)
+	_ordered_gate_forward=forward
+	_ordered_gate_jump_course=jump_course
+	gate_recovery_active=false
+	_race_reverse_seconds=0.0
+	_race_stall_seconds=0.0
+	_race_last_position=Vector2.INF
+
+func _gate_delta(station_px:float)->float:
+	var delta:=_ordered_gate_station_px-station_px
+	if loop_route and not stations.is_empty():delta=wrapf(delta,-stations[-1]*.5,stations[-1]*.5)
+	return delta/PPM
+
+func _gate_lane_limit()->float:
+	# Circular gates allow a varied line. Custom shapes can be narrow or
+	# asymmetric, so their approach uses the verified centre-directed route.
+	if _ordered_gate.has("shape"):return .15
+	var route_distance:=_point_at(_ordered_gate_station_px).distance_to(_ordered_gate_m*PPM)/PPM
+	return maxf(.15,_ordered_gate_radius_m-route_distance-3.0)
+
+func _gate_plan(station_px:float,position_px:Vector2,target:Vector2,lookahead_m:float,speed:float)->Dictionary:
+	var neutral:={"target":target,"cap":INF}
+	if not _ordered_gate_m.is_finite() or navigation==null or car.is_airborne():return neutral
+	var delta:=_gate_delta(station_px)
+	var gate_px:=_ordered_gate_m*PPM
+	var shape:bool=_ordered_gate.has("shape")
+	var arrival_margin:=maxf(5.0,_ordered_gate_radius_m*.45) if not shape else 5.0
+	# A missed gate must be revisited, not abandoned after passing its
+	# station. Backtrack ON the compiled route (including real ramp/grade).
+	if delta < -arrival_margin and not gate_recovery_active:
+		gate_recovery_active=true
+		gate_recoveries+=1
+	if gate_recovery_active:
+		var upstream:=maxf(10.0,arrival_margin+4.0)
+		if delta>=upstream:gate_recovery_active=false
+		else:
+			var step:=clampf(5.0+speed*.35,5.0,12.0)
+			var back_target:=_point_at(station_px-minf(step,maxf(2.0,upstream-delta))*PPM)
+			return {"target":back_target,"cap":8.5}
+	# Be assertive only near the ordered gate. Route centre is preferable on
+	# an elevated gate because the XY point alone may belong to another deck.
+	if delta>=-arrival_margin and delta<=lookahead_m+12.0 and position_px.distance_to(gate_px)<=PPM*maxf(65.0,lookahead_m+12.0):
+		var aimed:=target
+		var projected:=Geometry2D.get_closest_point_to_segment(gate_px,position_px,target)
+		var miss:=projected.distance_to(gate_px)/PPM
+		var needs_aim:=miss>_ordered_gate_radius_m*.64
+		if shape and _ordered_gate_forward.length_squared()>.5:
+			needs_aim=not GateShape.crosses(_ordered_gate,position_px/PPM,target/PPM,_ordered_gate_forward)
+		if needs_aim and (traffic_mode in ["clear","grid_launch"] or delta<maxf(12.0,speed*.65)):
+			var route_gate:=_point_at(_ordered_gate_station_px)
+			var forward:=(_point_at(_ordered_gate_station_px+5.0*PPM)-_point_at(_ordered_gate_station_px-5.0*PPM)).normalized()
+			var grade:=int(_ordered_gate.get("road_layer",0))
+			# A ground centre is only used when the compiled guide actually
+			# misses the circle; the jump approach keeps its existing hint.
+			aimed=route_gate
+			if grade==0 and (shape or aimed.distance_to(gate_px)>_ordered_gate_radius_m*PPM*.7):aimed=gate_px
+			if position_px.distance_to(aimed)<PPM*maxf(2.5,_ordered_gate_radius_m*.22):
+				aimed+=forward*PPM*5.0
+			var cap:=sqrt(maxf(1.0,car.config.tire_grip*car.surface_grip*9.81)*maxf(5.0,_ordered_gate_radius_m))
+			return {"target":aimed,"cap":cap}
+	return neutral
+
+# Low-speed recovery uses the real brake/reverse latch; never teleports.
+# Queueing behind a vehicle remains a hold, not a reverse maneuver.
+func _race_recovery_command(dt:float,speed:float,error:float,traffic_cap:float,off_line:bool)->bool:
+	var moving:=not _race_last_position.is_finite() or car.global_position.distance_to(_race_last_position)>PPM*.45*dt
+	_race_last_position=car.global_position
+	if traffic_cap<.6 and not gate_recovery_active:
+		_race_stall_seconds=0.0
+		_race_reverse_seconds=0.0
+		return false
+	# A car pushing into a rail/building may be aligned with its guide but
+	# physically stuck. Previous gas demand distinguishes this from a queue.
+	var attempted_motion:=car.command.x>.25 and traffic_cap>1.2
+	if not moving and speed<1.0 and (gate_recovery_active or off_line or attempted_motion or absf(error)>1.7):_race_stall_seconds+=dt
+	else:_race_stall_seconds=maxf(0.0,_race_stall_seconds-dt*2.0)
+	if _race_reverse_seconds<=0.0 and _race_stall_seconds>1.7 and _pursuit_rear_clear():
+		_race_reverse_seconds=1.2
+		_race_reverse_sign=-signf(error) if absf(error)>.025 else -_race_reverse_sign
+		_race_stall_seconds=0.0
+	if _race_reverse_seconds>0.0:
+		_race_reverse_seconds=maxf(0.0,_race_reverse_seconds-dt)
+		if _pursuit_rear_clear():
+			car.command=Vector4(0.0,.52,_race_reverse_sign*.75,0.0) if speed<3.0 or not car.reversing else Vector4(.45,0.0,_race_reverse_sign*.75,0.0)
+			return true
+		_race_reverse_seconds=0.0
+	if car.reversing and car.longitudinal_speed<-.8:
+		car.command=Vector4(.65,0.0,0.0,0.0)
+		return true
+	return false
 
 ## A street racer uses the existing traffic actors as moving obstacles,
 ## not traffic's stop-and-wait driving rules. The planner changes only the
@@ -398,6 +513,11 @@ func _physics_process(dt: float) -> void:
 		if flexible_racing:
 			grid_launch_remaining=maxf(0.0,grid_launch_remaining-dt)
 			traffic_planner.set("launch_hold",grid_launch_remaining>0.0)
+		if flexible_racing and _ordered_gate_m.is_finite():
+			var personality:=_personality_offset_m + sin(station_px/PPM*.012+_personality_phase)*.45 if absf(_personality_offset_m)>.1 else 0.0
+			traffic_planner.set("preferred_line_offset_m",personality)
+			traffic_planner.set("gate_station_m",_ordered_gate_station_px/PPM)
+			traffic_planner.set("gate_offset_limit_m",_gate_lane_limit())
 		var plan: Dictionary = traffic_planner.call("plan", dt, station_px / PPM, speed)
 		traffic_speed_cap = float(plan.get("speed_cap_mps", INF))
 		traffic_mode = str(plan.get("mode", "clear"))
@@ -429,19 +549,21 @@ func _physics_process(dt: float) -> void:
 		_drive_pursuit(dt,station_px,speed)
 		return
 	var checkpoint_speed_cap:=INF
-	if _ordered_gate_m.is_finite() and navigation!=null and not car.is_airborne() and traffic_mode in ["clear","grid_launch"]:
-		var delta:=_ordered_gate_station_px-station_px
-		if loop_route:delta=wrapf(delta,-stations[-1]*.5,stations[-1]*.5)
-		var gate_px:=_ordered_gate_m*PPM
-		# Only near this specific ordered gate on its actual route segment.
-		# Preserve existing obstacle avoidance and normal long straight legs.
-		if delta>=-PPM*20.0 and delta<=PPM*(lookahead_m+5.0) and position_px.distance_to(gate_px)<=PPM*60.0:
-			var miss:=Geometry2D.get_closest_point_to_segment(gate_px,position_px,target).distance_to(gate_px)/PPM
-			if miss>_ordered_gate_radius_m*.65:
-				var aim:=_point_at(_ordered_gate_station_px)
-				if aim.distance_to(gate_px)>_ordered_gate_radius_m*PPM*.7:aim=gate_px
-				target=aim
-				checkpoint_speed_cap=sqrt(maxf(1.0,car.config.tire_grip*car.surface_grip*9.81)*maxf(5.0,_ordered_gate_radius_m))
+	var off_line:=false
+	if flexible_racing and _ordered_gate_m.is_finite() and not car.is_airborne():
+		var distance:=position_px.distance_to(_point_at(station_px))/PPM
+		off_line=distance>(4.0 if car.road_contact_id()>=0 else clampf(_ordered_gate_radius_m*.6,6.0,10.0))
+		if off_line and not _ordered_gate_jump_course:
+			# Shorter rejoin target avoids carrying full speed into an abrupt
+			# recovery from grass, contact, or large lateral displacement.
+			target=_point_at(station_px+PPM*clampf(5.0+speed*.4,5.0,15.0))
+		var gate_plan:=_gate_plan(station_px,position_px,target,lookahead_m,speed)
+		target=gate_plan.target
+		checkpoint_speed_cap=float(gate_plan.cap)
+	elif _ordered_gate_m.is_finite():
+		var gate_plan:=_gate_plan(station_px,position_px,target,lookahead_m,speed)
+		target=gate_plan.target
+		checkpoint_speed_cap=float(gate_plan.cap)
 	var bearing := target - position_px
 	if bearing.length_squared() < 1.0:
 		car.command = Vector4.ZERO
@@ -449,6 +571,7 @@ func _physics_process(dt: float) -> void:
 	var forward := Vector2.UP.rotated(car.rotation)
 	var heading_error := wrapf(bearing.angle() - forward.angle(), -PI, PI)
 	var steer := clampf(heading_error * steering_gain, -1.0, 1.0)
+	if flexible_racing and _ordered_gate_m.is_finite() and not car.is_airborne() and _race_recovery_command(dt,speed,heading_error,traffic_speed_cap,off_line):return
 	var desired_speed := _corner_speed(station_px + 4.0 * PPM)
 	# Braking distance is handled by requesting lower speed *before* bends;
 	# the vehicle still must physically slow using its configured brakes.
@@ -465,11 +588,24 @@ func _physics_process(dt: float) -> void:
 	# traffic ceiling always wins, even for the latest braking profile.
 	var recovery:=smoothstep(.13,.45,absf(car.slip_angle))
 	desired_speed = minf(desired_speed*pace*(1.0-.16*recovery), minf(traffic_speed_cap,checkpoint_speed_cap))
+	if flexible_racing and _ordered_gate_m.is_finite() and not car.is_airborne() and (gate_recovery_active or (off_line and not _ordered_gate_jump_course)):
+		# Maintain turning authority and reduce speed with heading error.
+		var rejoin_cap:=lerpf(3.5,12.0,clampf(1.0-absf(heading_error)/1.7,0.0,1.0))
+		desired_speed=minf(desired_speed,rejoin_cap)
+		# Traffic constraints refer to forward guide progress during the
+		# backtrack. Use a physical forward clearance ray instead.
+		if gate_recovery_active:
+			var query:=PhysicsRayQueryParameters2D.create(position_px,position_px+forward*PPM*maxf(4.0,speed*.7),car.collision_mask,[car.get_rid()])
+			var hit:=car.get_world_2d().direct_space_state.intersect_ray(query)
+			if hit.is_empty():desired_speed=minf(float(checkpoint_speed_cap),rejoin_cap)
+			else:
+				var clearance:=maxf(0.0,position_px.distance_to(hit.position)/PPM-2.7)
+				desired_speed=minf(desired_speed,sqrt(2.0*maxf(.15,car.config.tire_grip*car.surface_grip)*9.81*clearance))
 	var throttle_request := (minf(1.0,throttle_limit+.06) if cut_pressure else throttle_limit) * clampf((desired_speed - speed) / pedal_response_mps, 0.0, 1.0)
 	var brake_request := clampf((speed - desired_speed) / brake_response_mps, 0.0, 1.0)
 	# Prevent a queued racer from triggering the player's intentional
 	# brake-to-reverse latch. Do not reverse to find a gap in live traffic.
-	if traffic_speed_cap<.35 and speed<1.0:
+	if traffic_speed_cap<.35 and speed<1.0 and not gate_recovery_active:
 		car.command=Vector4(0.0,1.0,0.0,1.0) if not car.reversing else Vector4(1.0,0.0,0.0,1.0)
 		return
 	# Never override the car's position, velocity, RPM, power or physics stats.

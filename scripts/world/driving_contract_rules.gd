@@ -101,7 +101,11 @@ static func with_robbery_target(offer: Dictionary,id: String) -> Dictionary:
 	return chosen
 
 static func location_cooldown(offer: Dictionary) -> int:
-	return int(LOCATION_COOLDOWNS.get(str(offer.get("robbery_tier","")),0))
+	var tier:=str(offer.get("robbery_tier",""))
+	if not tier.is_empty():return int(LOCATION_COOLDOWNS.get(tier,0))
+	# Authored generic robbery sites use the same six-minute reservation as
+	# convenience jobs. Other contracts and unlinked legacy records do not.
+	return 360 if str(offer.get("kind",offer.get("contract_kind","")))=="robbery" and not robbery_target_ids(offer).is_empty() else 0
 
 static func location_key(world_id: String, offer: Dictionary) -> String:
 	var target := str(offer.get("robbery_marker_id",""))
@@ -119,6 +123,12 @@ static func rotation_state(offer: Dictionary, now_seconds: int) -> Dictionary:
 	var phase := posmod(slot+int(ROTATION_OFFSETS[tier]),3)
 	var left := ROTATION_SLOT_SECONDS-posmod(now,ROTATION_SLOT_SECONDS)
 	return {"available":phase!=2,"seconds":left+ROTATION_SLOT_SECONDS if phase==0 else left,"rotating":true}
+
+## Scale progression with the verified collected share; positive rewards
+## retain a minimum of one for a successful nonempty collection.
+static func earned_progress(amount:int,loot_fraction:float)->int:
+	if amount<=0 or not is_finite(loot_fraction) or loot_fraction<=0.0:return 0
+	return clampi(roundi(float(amount)*minf(loot_fraction,1.0)),1,amount)
 
 static func timer_text(seconds: int) -> String:
 	var remaining := maxi(0,seconds)

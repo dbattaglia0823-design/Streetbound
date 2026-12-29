@@ -309,7 +309,7 @@ func _spawn_rivals() -> bool:
 		driver.set_script(RivalDriver)
 		add_child(driver)
 		driver.call("setup_navigation",enemy,navigation)
-		if _course_has_jump_bridge:driver.call("set_checkpoint_hint",checkpoints[1],float(definition.get("checkpoint_radius",16.0)))
+		_set_rival_gate(driver,1)
 		driver.call("enable_race_traffic",world,world.get_node_or_null("AmbientTraffic"),true)
 		# Only native upgrades alter physical capability. Driver skill remains
 		# legal pedal and steering requests, never catch-up power or teleport.
@@ -320,6 +320,11 @@ func _spawn_rivals() -> bool:
 		rival_progress.append({"next":1,"lap":1,"armed":true,
 			"previous":enemy.global_position/Grid.PPM,"finished":-1.0,"previous_layer_ok":ObjectiveLayer.matches(enemy,_gate_layer(1))})
 	return true
+
+func _set_rival_gate(driver:Node,index:int)->void:
+	var station:float=_course_gate_stations[index] if index<_course_gate_stations.size() else -1.0
+	var point:Dictionary=definition.points[index]
+	driver.call("set_checkpoint_hint",checkpoints[index],float(definition.get("checkpoint_radius",16.0)),station,point,GateShape.forward_for(definition.points,index,definition.mode=="circuit"),_course_has_jump_bridge)
 
 func _clear_rivals() -> void:
 	for driver in rival_drivers:
@@ -359,8 +364,8 @@ func _update_rivals() -> void:
 					if i<rival_drivers.size() and is_instance_valid(rival_drivers[i]):rival_drivers[i].call("stop")
 			else:progress.next=(index+1)%checkpoints.size()
 			progress.armed=false
-			if _course_has_jump_bridge and i<rival_drivers.size() and is_instance_valid(rival_drivers[i]) and float(progress.finished)<0.0:
-				rival_drivers[i].call("set_checkpoint_hint",checkpoints[int(progress.next)],radius)
+			if i<rival_drivers.size() and is_instance_valid(rival_drivers[i]) and float(progress.finished)<0.0:
+				_set_rival_gate(rival_drivers[i],int(progress.next))
 		progress.previous=at
 		progress.previous_layer_ok=ObjectiveLayer.matches(car,_gate_layer(int(progress.next)))
 
@@ -466,6 +471,7 @@ var _preview_route_resolved:=false
 # geometry, event gates, timing, reward or enrollment behavior is changed.
 var _course_is_ground_only:=false
 var _course_has_jump_bridge:=false
+var _course_gate_stations:=PackedFloat64Array()
 var _course_mixed_surface: String=""
 var _verified_mixed_route:Dictionary={}
 var _mixed_checked:=false
@@ -498,6 +504,8 @@ static func _gate_aim(part:PackedVector2Array,a:Vector2,b:Vector2,aim_a:bool,aim
 
 func _course_route(for_active_guidance:bool=false) -> PackedVector2Array:
 	if for_active_guidance:
+		_course_gate_stations.resize(checkpoints.size())
+		_course_gate_stations.fill(-1.0)
 		_course_is_ground_only=false
 		_course_has_jump_bridge=false
 		_using_mixed_grade_route=false
@@ -507,14 +515,25 @@ func _course_route(for_active_guidance:bool=false) -> PackedVector2Array:
 			_verified_mixed_route=MixedRoute.build(definition,world,network)
 			_mixed_checked=true
 		if not _verified_mixed_route.is_empty():
-			if for_active_guidance:_using_mixed_grade_route=true
+			if for_active_guidance:
+				_using_mixed_grade_route=true
+				for i in _verified_mixed_route.gates.size():
+					_course_gate_stations[(i+1)%checkpoints.size()]=float(_verified_mixed_route.gates[i].station)
 			return (_verified_mixed_route.navigation.points_m as PackedVector2Array).duplicate()
 	if network==null:
 		if definition.points.any(func(p: Dictionary)->bool:return ObjectiveLayer.point_layer(p)!=0):
 			return PackedVector2Array()
+		if for_active_guidance:
+			var station:=0.0
+			_course_gate_stations[0]=0.0
+			for i in range(1,checkpoints.size()):
+				station+=checkpoints[i-1].distance_to(checkpoints[i])
+				_course_gate_stations[i]=station
+			if definition.mode=="circuit":_course_gate_stations[0]=station+checkpoints[-1].distance_to(checkpoints[0])
 		return checkpoints.duplicate()
 	var planner=Planner.new();planner.setup(network,world.data)
 	var route:=PackedVector2Array()
+	var traveled:=0.0
 	var ground_course:bool=definition.points.all(func(p:Dictionary):return ObjectiveLayer.point_layer(p)==0)
 	var verified_ground:=ground_course
 	var count:=checkpoints.size() if definition.mode=="circuit" else checkpoints.size()-1
@@ -548,7 +567,10 @@ func _course_route(for_active_guidance:bool=false) -> PackedVector2Array:
 		var endpoint:Dictionary=definition.points[(i+1)%checkpoints.size()]
 		part=_gate_aim(part,a,b,definition.points[i].has("shape"),endpoint.has("shape"))
 		for p in part:
-			if route.is_empty() or route[-1].distance_to(p)>.1:route.append(p)
+			if route.is_empty() or route[-1].distance_to(p)>.1:
+				if not route.is_empty():traveled+=route[-1].distance_to(p)
+				route.append(p)
+		if for_active_guidance:_course_gate_stations[(i+1)%checkpoints.size()]=traveled
 	if for_active_guidance:
 		_course_is_ground_only=verified_ground and route.size()>=2
 		if not ground_course and MixedRoute.is_mixed(definition):

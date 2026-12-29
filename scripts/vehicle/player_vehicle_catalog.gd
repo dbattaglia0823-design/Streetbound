@@ -33,6 +33,9 @@ const GEAR_PROFILES := {
 
 static var _vehicles: Array[Dictionary] = []
 static var _wheel_fits: Dictionary = {}
+# Only explicitly prepared responder appearances retain textures; the
+# ordinary player/garage catalog does not pin the entire fleet in memory.
+static var _prepared_appearances: Dictionary = {}
 
 
 static func all() -> Array[Dictionary]:
@@ -498,12 +501,18 @@ static func _temporary_unverified_body() -> Texture2D:
 
 # All artwork/configuration preflight precedes the optional durable ownership
 # commit. A failed commit must never reset or mutate the currently driven car.
-static func select(player: VehicleController2D, entry: Dictionary, before_apply: Callable=Callable()) -> bool:
-	if entry.is_empty() or not is_instance_valid(player):
-		return false
-	if player.has_method("is_airborne") and bool(player.call("is_airborne")):
-		return false
+# Key includes every authored visual input used by fitting; keep the exact
+# crop/anchor algorithm and avoid sharing mutable per-vehicle configuration.
+static func _appearance_key(entry:Dictionary)->String:
+	return str([entry.get("texture",""),entry.get("width_m",1.90),entry.get("length_m",4.65),entry.get("wheelbase_m",0.0),
+		entry.get("sprite_sideways",null),entry.get("sprite_rotation_degrees",null),entry.get("front_left_uv",null),entry.get("front_right_uv",null),
+		entry.get("rear_left_uv",null),entry.get("rear_right_uv",null)])
+
+static func prepare_appearance(entry:Dictionary,retain:bool=false)->AppearanceProfileScript:
+	if entry.is_empty():return null
 	var path := str(entry.get("texture", ""))
+	var key:=_appearance_key(entry)
+	if _prepared_appearances.has(key):return _prepared_appearances[key] as AppearanceProfileScript
 	# Avoid calling load() on a non-existent asset: on Godot 4.6 it logs a
 	# resource ERROR even if the caller handles null, breaking render CI.
 	var texture: Texture2D = null
@@ -516,7 +525,7 @@ static func select(player: VehicleController2D, entry: Dictionary, before_apply:
 	var image: Image = texture.get_image()
 	var rect := alpha_bounds(image)
 	if rect.size.x < 4 or rect.size.y < 4:
-		return false
+		return null
 	# Source orientation and facing can be explicitly calibrated per car.
 	# Never infer the front from the silhouette: a wide PNG can be a
 	# landscape canvas, and identical proportions can face either way.
@@ -568,6 +577,23 @@ static func select(player: VehicleController2D, entry: Dictionary, before_apply:
 	appearance.tire_length_ratio = 0.22
 	appearance.minimum_tire_px = Vector2(8.0, 14.0)
 	appearance.maximum_tire_px = Vector2(19.0, 32.0)
+	if retain:
+		# Bound the retained model set; the responder catalog has seven.
+		if _prepared_appearances.size()>=32:_prepared_appearances.clear()
+		_prepared_appearances[key]=appearance
+	return appearance
+
+static func select(player: VehicleController2D, entry: Dictionary, before_apply: Callable=Callable()) -> bool:
+	if entry.is_empty() or not is_instance_valid(player):
+		return false
+	if player.has_method("is_airborne") and bool(player.call("is_airborne")):
+		return false
+	var prepared:=prepare_appearance(entry)
+	if prepared==null:return false
+	# A live car may modify its appearance resource; each gets its own copy
+	# while immutable texture/fit metadata stays in the prepared cache.
+	var appearance:=prepared.duplicate(false) as AppearanceProfileScript
+	var display_size:=display_size_px(entry)
 	var wheels := player.get_node_or_null("Art/Wheels")
 	if wheels == null:
 		return false
