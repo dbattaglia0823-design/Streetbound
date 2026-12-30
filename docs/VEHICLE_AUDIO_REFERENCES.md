@@ -15,6 +15,39 @@ The primary engine and event sounds remain **original procedural audio**, not co
 
 `scripts/audio/vehicle_audio.gd` has optional `AudioStream` overrides for the idle, low, mid and high RPM samples, and for shift, blow-off, flutter and pop effects. To use genuine field recordings, provide cleared/licensed, loop-edited assets in those export fields. Do not import copyrighted video audio without permission. Native Godot imported .ogg and .wav loops can replace synthesis while retaining the timing, RPM and physics envelopes. For dynamic projects that construct the vehicle audio node in code, set the exported fields on the node before it enters the scene tree.
 
+## Original forced-induction replacements · December 30, 2026
+
+Four purpose-made, non-musical PCM effects now ship under
+`assets/audio/engines/induction_shared/`: the 2.00-second turbo spool and
+2.00-second mechanical Roots blower whine are seamless steady operating-point
+loops; the 0.48-second valve blow-off is a single decaying air discharge and
+the 0.56-second flutter is five progressively weaker, slower compressor-surge
+pulses. They were synthesized from original periodic oscillators and seeded
+band-filtered noise, not sampled from an OEM car, online recording or music.
+Each is mono 16-bit 44.1 kHz. The existing pressure- and RPM-driven mixer
+envelopes supply the evolving pitch, intensity, and cut-off rather than a
+pre-recorded acceleration sweep.
+
+The sample bank resolves explicit overrides, exact model, engine family, then
+the shared **four induction slots only**. Existing engine/family textures,
+ordinary sound effects, engine physics, boost simulation and saved part IDs
+are unchanged. The previous turbo synth remains the defensive fallback if an
+imported source is unavailable; normally neither it nor the old valve synth
+is used. N/A and EV profiles get no compressor, and a blower can never route
+turbo blow-off/flutter. Upgrades and factory hardware use the same mixer,
+including the local player's multiplayer configuration.
+
+Reproduce or validate the assets with
+`python3 -B tools/generate_induction_audio.py --write` or `--check`.
+Integrity checks cover mono PCM format, duration, deterministic waveform
+(with one quantization-count tolerance across platforms), signal levels,
+continuous wrap derivatives and quiet transient tails. See
+`tests/engine_turbo_audio_test.gd` for actual proving-ground hardware switching,
+source selection and playback, and `tests/induction_routing_test.gd` for
+fallback precedence, native mixer controls and one-shot gating. Manual
+on-device listening and a real road/LAN mix should still be reviewed for
+subjective loudness and timbre.
+
 ## Reference listening / tuning notes (do not copy audio)
 
 | Real-world reference | Sonic detail used for the synthesized profiles | Source |

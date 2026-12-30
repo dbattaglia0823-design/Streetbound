@@ -1,5 +1,24 @@
 # Streetbound — current development handoff
 
+## Original turbo and supercharger audio — 2026-12-30
+
+The four original, source-reproducible compressor assets are integrated:
+seamless turbo spool, mechanically distinct Roots whine, single blow-off and
+decaying compressor flutter. The imported source bank prioritizes explicit,
+model and family overrides before these original shared slots. Existing
+hardware/boost simulation, configuration, progression and save IDs are not
+changed. Confirmed actual factory and installed turbo/blower/EV source
+transitions, pressure-qualified individual valve events, mute, and fallback
+routing. Godot 4.6.3 macOS performed a clean isolated resource import and
+passed the induction routing (26), proving-ground engine-turbo (50), forced
+induction comparison (63), vehicle-sound-design, fleet mastering (38) and
+recorded engine beds (22) tests. Real loopback ENet admission passed 10 host
+and 5 guest checks; no user saves or maps were touched. Deterministic source
+validation passed all four mono WAVs. This is not a physical car recording
+or a subjective road/speaker listening certification. Native on-device mix
+and split-screen listening remain separate. See
+[vehicle sound design](VEHICLE_AUDIO_REFERENCES.md#original-forced-induction-replacements--december-30-2026).
+
 ## Exact road contact, rain batching and speculative scenery - 2026-12-28
 
 The fine spatial road-contact cache preserved all 26,065 sampled contacts

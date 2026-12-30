@@ -1,9 +1,11 @@
 class_name VehicleAudioSampleBank
 extends RefCounted
-## Optional imported *cleared/licensed* recordings. Prefer exact car files,
-## then engine family. No recordings are bundled by this resolver itself.
+## Imported cleared/licensed assets: exact car, then engine family, then
+## the original shared compressor effects (only their four dedicated slots).
 const ROOT := "res://assets/audio/engines"
 const EXTENSIONS := [".ogg",".wav",".mp3"]
+const SHARED_INDUCTION := "induction_shared"
+const INDUCTION_SLOTS := ["turbo_spool","supercharger_whine","blowoff","flutter"]
 
 
 static func _safe(token: String) -> bool:
@@ -30,7 +32,10 @@ static func resolve(model_id: String, family: String, slot: String,
 	# in _process. Only called when equipping or updating a vehicle.
 	if explicit != null:
 		return explicit
-	for key in [model_id,family]:
+	var profiles: Array[String] = [model_id,family]
+	if INDUCTION_SLOTS.has(slot):
+		profiles.append(SHARED_INDUCTION)
+	for key in profiles:
 		if not _safe(key) or not _safe(slot):
 			continue
 		for ext in EXTENSIONS:

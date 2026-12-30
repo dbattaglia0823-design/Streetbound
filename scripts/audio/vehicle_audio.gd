@@ -258,8 +258,8 @@ func _configure_engine(force := false) -> void:
 	elif induction == "supercharger":
 		induction_sample = SampleBank.resolve(cfg.audio_sample_id,family,"supercharger_whine",supercharger_whine_stream)
 	_legacy_turbo_loop = _use_existing_turbo_fallback(induction,induction_sample)
-	# Preserve the preexisting turbo playback if no dedicated replacement
-	# recording exists. The existing source is not modified or regenerated.
+	# Original shared samples are now supplied by the bank. Keep the legacy
+	# synth as a safe turbo fallback if an imported asset is unavailable.
 	streams.append(Synth.texture_loop("turbo") if _legacy_turbo_loop else _induction_loop(induction_sample))
 	streams.append(Synth.texture_loop("gear"))
 	streams.append(Synth.texture_loop("wind"))
@@ -306,8 +306,8 @@ func _configure_engine(force := false) -> void:
 		var resolved: AudioStream = SampleBank.resolve(cfg.audio_sample_id,
 			family,fx_slots[i],fx_overrides[i])
 		if i in [1,2]:
-			# Preserve the original turbo valve source when a new recording
-			# is missing. Never route a turbo valve to a supercharger.
+			# Keep the synth fallback if an imported valve asset is missing.
+			# Never route a turbo valve to a supercharger.
 			_legacy_valve_slots[i-1] = _use_existing_turbo_fallback(induction,resolved)
 			if induction != "turbo":
 				resolved = null
@@ -437,8 +437,8 @@ func _release_pressure(psi: float, during_shift := false) -> void:
 	_released_pressure = psi
 	_release_cooldown = 0.42
 	induction_release_events += 1
-	# Release qualification is separate from actual playback. Missing
-	# cleared recordings deliberately give silence, not a fake effect.
+	# Release qualification is separate from actual playback. A missing
+	# source at this point must not create a false valve event.
 	var use_flutter := _flutter_strength*(0.82 if during_shift else 1.0) >= 0.52 and ratio > 0.30
 	var player := flutter if use_flutter and flutter.stream != null else blowoff
 	if player.stream == null:

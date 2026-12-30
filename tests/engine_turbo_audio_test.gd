@@ -4,6 +4,7 @@ extends SceneTree
 const Catalog = preload("res://scripts/vehicle/player_vehicle_catalog.gd")
 const Synth = preload("res://scripts/audio/engine_sound_synthesis.gd")
 const Parts = preload("res://scripts/vehicle/upgrade_parts.gd")
+const Bank = preload("res://scripts/audio/vehicle_audio_sample_bank.gd")
 var failures: Array[String] = []
 
 
@@ -129,17 +130,36 @@ func run() -> void:
 	for i in 8:
 		audio._process(0.1)
 	var spool_volume := float(audio.turbo.volume_db)
-	check("existing_turbo_loop_retained_without_replacement",audio._legacy_turbo_loop and audio.turbo.playing and spool_volume > -45.0)
+	var shipped_turbo := Bank.resolve("bmw-m3","i6","turbo_spool") as AudioStreamWAV
+	var shipped_bov := Bank.resolve("bmw-m3","i6","blowoff") as AudioStreamWAV
+	var shipped_flutter := Bank.resolve("bmw-m3","i6","flutter") as AudioStreamWAV
+	check("original_turbo_loop_loaded_and_playing",shipped_turbo != null and
+		 not audio._legacy_turbo_loop and audio.turbo.playing and spool_volume > -45.0 and
+		 audio.turbo.stream is AudioStreamWAV and audio.turbo.stream.data == shipped_turbo.data and
+		 audio.turbo.stream.loop_mode == AudioStreamWAV.LOOP_FORWARD)
+	check("distinct_original_valve_samples_loaded",shipped_bov != null and shipped_flutter != null and
+		 shipped_bov.data != shipped_flutter.data and not audio._legacy_valve_slots[0] and
+		 not audio._legacy_valve_slots[1] and audio.blowoff.stream is AudioStreamWAV and
+		 audio.flutter.stream is AudioStreamWAV and audio.blowoff.stream.data == shipped_bov.data and
+		 audio.flutter.stream.data == shipped_flutter.data and
+		 audio.blowoff.stream.loop_mode == AudioStreamWAV.LOOP_DISABLED and
+		 audio.flutter.stream.loop_mode == AudioStreamWAV.LOOP_DISABLED)
 	var before_release := int(audio.induction_release_events)
+	var before_flutter := int(audio.flutters_played)
+	var before_bov := int(audio.releases_played)
+	car.config.audio_flutter = 0.95
+	audio._process(0.1)
 	car.transmission.shift_timer = 0.0
 	car.transmission.shift(1,car.config)
 	check("boosted_gear_shift_dips_engine_and_releases_air",
 		audio._shift_dip_time > 0.0 and
-		int(audio.induction_release_events) == before_release + 1)
+		int(audio.induction_release_events) == before_release + 1 and
+		int(audio.flutters_played) == before_flutter + 1)
 	audio._release_cooldown = 0.0
 	car.boost_psi = 0.0
 	audio._process(0.1)
 	car.transmission.rpm = 5700.0
+	car.config.audio_flutter = 0.05
 	car.boost_psi = 13.5
 	car.throttle = 1.0
 	audio._process(0.1)
@@ -147,8 +167,9 @@ func run() -> void:
 	audio._process(0.1)
 	check("high_boost_throttle_lift_creates_blowoff_or_flutter",
 		int(audio.induction_release_events) >= before_release + 2)
-	check("existing_valve_sounds_remain_active",
-		audio.flutters_played + audio.releases_played >= 2)
+	check("original_valve_sounds_play_on_qualified_release",
+		int(audio.releases_played) == before_bov + 1 and
+		int(audio.flutters_played) == before_flutter + 1)
 	car.boost_psi = 0.0
 	for i in 9:
 		audio._process(0.1)
@@ -176,8 +197,26 @@ func run() -> void:
 	check("camaro_zl1_uses_blower_instead_of_turbo",
 		Catalog.select(car,Catalog.find_by_id("chevrolet-camaro-zl1")))
 	audio._process(0.1)
-	check("supercharger_only_generates_blower_whine",
-		audio._induction == "supercharger" and audio.turbo.stream == null and not audio.turbo.playing)
+	var shipped_blower := Bank.resolve("chevrolet-camaro-zl1","v8_cross","supercharger_whine") as AudioStreamWAV
+	check("supercharger_only_generates_blower_whine",shipped_blower != null and
+		 audio._induction == "supercharger" and audio.turbo.playing and
+		 audio.turbo.stream is AudioStreamWAV and audio.turbo.stream.data == shipped_blower.data and
+		 audio.turbo.stream.loop_mode == AudioStreamWAV.LOOP_FORWARD and
+		 shipped_turbo != null and shipped_turbo.data != shipped_blower.data and
+		 audio.blowoff.stream == null and audio.flutter.stream == null and
+		 not audio.blowoff.playing and not audio.flutter.playing)
+	var prior_events := int(audio.induction_release_events)
+	car.transmission.rpm = 5800.0
+	car.throttle = 1.0
+	car.boost_psi = car.config.boost_max_psi * 0.9
+	for i in 8:
+		audio._process(0.1)
+	check("real_blower_load_drives_audible_rpm_whine",audio.turbo.volume_db > -40.0 and audio.turbo.pitch_scale > 1.0)
+	car.throttle = 0.0
+	car.boost_psi = 0.0
+	audio._process(0.1)
+	check("blower_lift_never_plays_turbo_valve",audio.induction_release_events == prior_events and
+		 not audio.blowoff.playing and not audio.flutter.playing)
 	# The retired Exhaust slot is gone. The active Turbo slot is the
 	# upgrade-driven induction sound/performance path in the six-slot system.
 	var boosted_sound: VehicleConfig = Catalog.make_configuration(m3)
@@ -195,6 +234,27 @@ func run() -> void:
 	check("fresh_car_configuration_restores_original_sound",
 		is_equal_approx(Catalog.make_configuration(m3).audio_aggression,
 			boosted_sound.audio_aggression))
+	# Real equipped builds use the same sample-selection path as factory
+	# hardware. Start each install from a fresh vehicle configuration.
+	check("fresh_mustang_for_live_equipment_sound",Catalog.select(car,mustang))
+	var blower_parts: Array[Dictionary] = [Parts.get_part("supercharger-roots-rare")]
+	Parts.apply_to_config(car.config,blower_parts)
+	audio._process(0.1)
+	check("installed_blower_routes_original_whine",audio._induction == "supercharger" and
+		 audio.turbo.stream is AudioStreamWAV and audio.turbo.stream.data == shipped_blower.data and
+		 audio.blowoff.stream == null and audio.flutter.stream == null)
+	check("fresh_mustang_for_turbo_swap",Catalog.select(car,mustang))
+	Parts.apply_to_config(car.config,parts)
+	audio._process(0.1)
+	check("installed_turbo_replaces_blower_sound",audio._induction == "turbo" and
+		 audio.turbo.stream is AudioStreamWAV and audio.turbo.stream.data == shipped_turbo.data and
+		 audio.blowoff.stream != null and audio.flutter.stream != null)
+	check("can_select_electric_after_turbo",Catalog.select(car,Catalog.find_by_id("tesla-model-s")))
+	audio._process(0.1)
+	check("electric_clears_all_compressor_sources",audio._induction == "electric" and
+		 audio.turbo.stream == null and audio.blowoff.stream == null and audio.flutter.stream == null)
+	check("turbo_reselected_for_mute_test",Catalog.select(car,m3))
+	audio._process(0.1)
 	# Mute must silence all loops and also reject new transients.
 	audio.muted = true
 	for i in 10:

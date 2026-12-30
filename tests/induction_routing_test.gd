@@ -3,6 +3,7 @@ extends SceneTree
 ## test-only stream sentinel. It is NOT shipped as a compressor recording.
 const Mixer = preload("res://scripts/audio/vehicle_audio.gd")
 const Catalog = preload("res://scripts/vehicle/player_vehicle_catalog.gd")
+const Bank = preload("res://scripts/audio/vehicle_audio_sample_bank.gd")
 const Fixture = preload("res://assets/audio/tire_screech_recorded_cc0.wav")
 var failures := 0
 func _initialize() -> void:
@@ -11,6 +12,21 @@ func check(label: String, result: bool) -> void:
 	print("PASS " if result else "FAIL ",label)
 	if not result: failures += 1
 func run() -> void:
+	# Verify generic source resolution remains a final fallback, never a claim
+	# that an original effects bed is an exact model recording.
+	var contents: Array[PackedByteArray] = []
+	for slot in Bank.INDUCTION_SLOTS:
+		var stream := Bank.resolve("unrecorded-car","unrecorded-family",slot) as AudioStreamWAV
+		check("packaged compressor source "+slot,stream != null)
+		if stream != null:
+			check("real original waveform "+slot,stream.mix_rate == 44100 and
+				 not stream.stereo and stream.format == AudioStreamWAV.FORMAT_16_BITS and
+				 stream.get_length() >= 0.45 and not stream.data.is_empty() and
+				 not contents.has(stream.data))
+			contents.append(stream.data)
+	check("explicit source precedes shared compressor",Bank.resolve("bmw-m3","i6","turbo_spool",Fixture) == Fixture)
+	check("shared effects do not substitute non-induction slots",Bank.resolve("unrecorded-car","unrecorded-family","power_idle") == null and
+		Bank.resolve("unrecorded-car","unrecorded-family","recorded_texture") == null)
 	var audio := Mixer.new()
 	var car := VehicleController2D.new()
 	car.config = Catalog.make_configuration(Catalog.find_by_id("bmw-m3"))
