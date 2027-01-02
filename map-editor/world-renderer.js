@@ -654,11 +654,23 @@ export function drawProp(ctx,prop,assets=[],gameArt=false,doc=null){
   else if(type==='dock'){rect(ctx,-21,-64,42,128,'#6e5237');for(let y=-59;y<64;y+=19)rect(ctx,-18,y,36,4,'#b18d57');}
   ctx.restore();
 }
-function drawMarkers(ctx,markers,bounds){
+const CONTACT_ART={id:"streetbound-contract-contact-visual",src:"/game-assets/environment/characters/Contract%20Contact.webp"};
+function drawMarkers(ctx,markers,bounds,zoom=1){
   for(const marker of markers){
     if(!visible({minX:marker.x-22,minY:marker.y-22,maxX:marker.x+22,maxY:marker.y+22},bounds))continue;
     ctx.save();ctx.translate(marker.x,marker.y);
-    ctx.rotate(Math.PI/4);rect(ctx,-9,-9,18,18,marker.type==='player_spawn'?'#f5bc65':'#73d7cc');ctx.strokeStyle='#182a38';ctx.lineWidth=2;ctx.strokeRect(-9,-9,18,18);
+    // The browser canvas uses metres rather than Godot pixels. Keep a
+    // centered readable thumbnail as the editor's contact symbol, while
+    // the runtime uses the actual 0.65 m footprint. Overview and unloaded
+    // art retain the existing marker, including the selection target.
+    const person=marker.type==='contract_contact'&&zoom>=.35&&typeof Image!=='undefined'?getSprite(CONTACT_ART):null;
+    if(person?.complete&&person.naturalWidth>0){
+      const size=Math.min(18,14/zoom),height=size*227/256;
+      ctx.beginPath();ctx.arc(0,0,size*.69,0,Math.PI*2);ctx.strokeStyle='#ffb653';ctx.lineWidth=1.5/zoom;ctx.stroke();
+      ctx.drawImage(person,-size/2,-height/2,size,height);
+    }else{
+      ctx.rotate(Math.PI/4);rect(ctx,-9,-9,18,18,marker.type==='player_spawn'?'#f5bc65':'#73d7cc');ctx.strokeStyle='#182a38';ctx.lineWidth=2;ctx.strokeRect(-9,-9,18,18);
+    }
     ctx.restore();
     ctx.font='bold 13px system-ui,sans-serif';ctx.fillStyle='#f8fff0';ctx.textAlign='center';ctx.strokeStyle='#152331';ctx.lineWidth=3;
     ctx.strokeText(marker.name,marker.x,marker.y-25);ctx.fillText(marker.name,marker.x,marker.y-25);
@@ -756,7 +768,7 @@ export function drawWorld(ctx,doc,options={}){
     if(road.markings)drawRoadStroke(ctx,path,.15,'#d8c59a',[3,3],'butt');
   }
   for(const prop of undergroundProps)drawProp(ctx,prop,doc.assets||[],Boolean(options.runtimePreview),doc);
-  if(options.showMarkers!==false)drawMarkers(ctx,doc.markers.filter(m=>options.roadLayer===undefined||options.roadLayer==="all"||(m.properties?.road_layer??0)===options.roadLayer),bounds);
+  if(options.showMarkers!==false)drawMarkers(ctx,doc.markers.filter(m=>options.roadLayer===undefined||options.roadLayer==="all"||(m.properties?.road_layer??0)===options.roadLayer),bounds,options.zoom||1);
   ctx.restore();
 }
 /** Metre-space marker geometry mirrors AuthoredMarkerRules. Destination

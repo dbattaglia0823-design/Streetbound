@@ -1,6 +1,9 @@
 extends Node2D
-## Small top-down contact NPC. The player remains in their vehicle; the
-## character is a roadside interaction point, not an on-foot controller.
+## Small photo-real top-down contact NPC. A roadside interaction point, not
+## an on-foot controller or collidable prop. Each contact still belongs to
+## its authored road grade.
+const PERSON_TEXTURE := preload("res://assets/environment/characters/Contract Contact.webp")
+const PERSON_SIZE := Vector2(13.0, 11.53) # 0.65m wide at 20 px/m, native aspect
 const PALETTE := {
 	"racing":Color("#ae5938"),
 	"street":Color("#526e9e"),
@@ -25,29 +28,19 @@ func _process(_dt:float)->void:
 	var viewed:=int(world.get("viewed_road_layer"))
 	visible=viewed==road_layer
 
-func _draw() -> void:
-	var coat: Color = PALETTE.get(contact_style,PALETTE.street)
-	# Soft world-space pad helps readability without obstructing the road.
-	draw_circle(Vector2(0,2),16.0,Color(0.04,0.08,0.10,0.55))
-	draw_circle(Vector2(0,2),15.0,Color(0.92,0.67,0.28,0.38))
-	draw_circle(Vector2(0,2),13.0,Color(0.06,0.10,0.13,0.68))
-	# Viewed from directly above: torso/arms, head, feet and shadow.
-	draw_ellipse_approx(Vector2(0,7),Vector2(8,6),Color(0.0,0.0,0.0,0.26))
-	draw_line(Vector2(-4,4),Vector2(-4,10),Color("#303338"),3.5,true)
-	draw_line(Vector2(4,4),Vector2(4,10),Color("#303338"),3.5,true)
-	draw_rect(Rect2(-7,-5,14,13),coat)
-	draw_line(Vector2(-9,-2),Vector2(-11,5),coat.darkened(0.1),3,true)
-	draw_line(Vector2(9,-2),Vector2(11,5),coat.darkened(0.1),3,true)
-	draw_circle(Vector2(0,-7),5.0,Color("#c99e78"))
-	draw_arc(Vector2(0,-7),5.0,PI,TAU,12,Color("#2b292b"),2,true)
-	# Readable interaction beacon; not an imitation of GTA artwork.
-	draw_circle(Vector2(12,-18),6.0,Color("#e5b45b"))
-	draw_line(Vector2(12,-21),Vector2(12,-17),Color("#242f32"),1.8,true)
-	draw_circle(Vector2(12,-15),0.9,Color("#242f32"))
+## Shared by the runtime and editor. Use the same footprint as scenery
+## pedestrians; texture has a tight transparent silhouette and no scenery.
+static func draw_person(canvas: CanvasItem, at: Vector2) -> void:
+	canvas.draw_texture_rect(PERSON_TEXTURE,Rect2(at-PERSON_SIZE*0.5,PERSON_SIZE),false)
 
-func draw_ellipse_approx(center: Vector2, radii: Vector2, color: Color) -> void:
-	var points := PackedVector2Array()
-	for i in 13:
-		var theta := float(i) * TAU / 12.0
-		points.append(center+Vector2(cos(theta)*radii.x,sin(theta)*radii.y))
-	draw_colored_polygon(points,color)
+func _draw() -> void:
+	var accent: Color = PALETTE.get(contact_style,PALETTE.street)
+	# Subtle grounded ring and contact shadow keep the person's original art
+	# recognizable. The previous full-size colored cartoon pad is gone.
+	draw_circle(Vector2(0,1),8.8,Color(0.03,0.05,0.07,0.34))
+	draw_arc(Vector2(0,1),8.5,0.0,TAU,28,Color(accent.r,accent.g,accent.b,0.85),1.3,true)
+	draw_person(self,Vector2.ZERO)
+	# Preserve the distinct interaction beacon without covering the person.
+	draw_circle(Vector2(10,-11),4.8,Color("#e5b45b"))
+	draw_line(Vector2(10,-13.5),Vector2(10,-10),Color("#242f32"),1.3,true)
+	draw_circle(Vector2(10,-8.4),0.7,Color("#242f32"))

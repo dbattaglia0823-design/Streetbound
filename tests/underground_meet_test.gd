@@ -31,6 +31,8 @@ func run()->void:
 	var markers:Node=main.authored_map_markers
 	var contracts:Node=main.driving_contracts
 	check("real_contract_services_exist",is_instance_valid(markers) and is_instance_valid(contracts))
+	check("real_contact_texture_has_alpha_and_expected_dimensions",ContactVisual.PERSON_TEXTURE.get_size()==Vector2(256,227) and ContactVisual.PERSON_TEXTURE.get_image().detect_alpha()!=Image.ALPHA_NONE)
+	check("realistic_contact_world_scale",is_equal_approx(ContactVisual.PERSON_SIZE.x/20.0,0.65) and ContactVisual.PERSON_SIZE.y/20.0<.7)
 	car.global_position=Vector2(120,200)*20.0
 	car.rotation=PI*.5
 	car.linear_velocity=Vector2.ZERO
@@ -74,6 +76,36 @@ func run()->void:
 				child._process(0)
 				if child.visible:visible_contacts.append(child.road_layer)
 		check("contact_visual_grade_isolated_%d"%layer,visible_contacts==[layer],visible_contacts)
+		var visible_person:Node2D
+		for child in markers.get_children():
+			if child.get_script()==ContactVisual and child.visible:visible_person=child
+		check("person_is_visual_only_%d"%layer,is_instance_valid(visible_person) and visible_person.get_child_count()==0)
+		check("correct_person_z_%d"%layer,is_instance_valid(visible_person) and not visible_person.z_as_relative and visible_person.z_index==(51 if layer<0 else 11))
+		# Optional actual GPU fixture captures, at standard zoom and detail
+		# zoom. Never change or save the author's map or car position.
+		var proof_dir:=OS.get_environment("STREETBOUND_CONTACT_PROOF_DIR")
+		if not proof_dir.is_empty() and DisplayServer.get_name()!="headless" and is_instance_valid(visible_person):
+			var camera:=root.get_camera_2d()
+			if is_instance_valid(camera):
+				var old_position:=camera.global_position
+				var old_zoom:=camera.zoom
+				var was_processing:=camera.is_processing()
+				var was_physics_processing:=camera.is_physics_processing()
+				var previous_car:=car.global_position
+				car.global_position=visible_person.global_position+Vector2(0.0,100.0)
+				camera.set_process(false);camera.set_physics_process(false)
+				camera.global_position=visible_person.global_position
+				for zoom in [.62,4.0]:
+					camera.zoom=Vector2.ONE*zoom
+					camera.force_update_scroll()
+					await process_frame
+					await RenderingServer.frame_post_draw
+					var captured:=root.get_texture().get_image()
+					var file_name:="%s/contact-grade-%d-zoom-%d.png"%[proof_dir,layer,roundi(zoom*100)]
+					check("contact_gpu_capture_%d_%d"%[layer,roundi(zoom*100)],captured.save_png(file_name)==OK,file_name)
+				camera.global_position=old_position;camera.zoom=old_zoom
+				camera.set_process(was_processing);camera.set_physics_process(was_physics_processing)
+				car.global_position=previous_car
 		var lit:Array=[]
 		for child in chunk.get_children():
 			if child.get_script()!=Batch or not child.visible:continue

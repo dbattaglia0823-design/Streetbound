@@ -2,6 +2,7 @@ extends Node2D
 ## Dev-only drawing of the ACTUAL baked junction polygons and the existing
 ## Godot traffic graph. No shadow copy of browser road or lane math.
 const PPM := 20.0
+const ContactVisual=preload("res://scripts/world/contract_contact_visual.gd")
 const Art = preload("res://scripts/world/coast_art.gd")
 const EditSession=preload("res://scripts/dev/native_map_edit_session.gd")
 const DraftSceneryCache=preload("res://scripts/dev/editor_draft_scenery_cache.gd")
@@ -1398,7 +1399,17 @@ func _draw_draft() -> void:
 				else:
 					for radius in MarkerRules.interaction_ranges(marker,draft_doc.get("markers",[])):
 						_interaction_circle(at,radius,label,enabled)
-			_draw_marker_symbol(at,5/maxf(.003,zoom_level),Color("#ffe38a") if focused else Color("#ffb653"),str(marker.get("properties",{}).get("editor_shape","circle")))
+			# Contacts display their real world-space person at detail zoom, not
+			# an oversized world sprite. Keep the existing marker and selection
+			# symbol at overview zoom; other objective markers are unchanged.
+			var marker_color:=Color("#ffe38a") if focused else Color("#ffb653")
+			if str(marker.type)=="contract_contact" and ContactVisual.PERSON_SIZE.x*zoom_level>=8.0:
+				# Centered ring keeps the existing editor hit target aligned
+				# with the person; don't move the icon to an unpickable spot.
+				draw_arc(at,maxf(8.5,5.0/maxf(.003,zoom_level)),0.0,TAU,28,marker_color,1.3/maxf(.003,zoom_level),true)
+				ContactVisual.draw_person(self,at)
+			else:
+				_draw_marker_symbol(at,5/maxf(.003,zoom_level),marker_color,str(marker.get("properties",{}).get("editor_shape","circle")))
 	# Forecourt footprints use the same local road-facing frame as the real
 	# pavement. They are preview-only: collision and driving stay baked.
 	if layer_flags.get("scenery",true):
