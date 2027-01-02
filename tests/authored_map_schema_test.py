@@ -2,7 +2,7 @@
 Source is always authoritative: no retired district, base overlay or rebasing.
 """
 import copy,json,unittest
-from published_map_fixture import fixture_doc,road,bake,active_source
+from published_map_fixture import fixture_doc,road,bake,active_source,authored_road_records
 from authored_map_import import _authoring_props
 
 def editor_doc():
@@ -164,8 +164,9 @@ class AuthoredMapSchemaTests(unittest.TestCase):
     def test_valid_current_published_source_preserves_sparse_authoring(self):
         source=active_source()
         baked=bake(source)
-        self.assertEqual(len(baked['roads']),len(source['roads']))
-        self.assertEqual([r['width'] for r in baked['roads']],[r['width'] for r in source['roads']])
+        records=authored_road_records(source,baked)
+        self.assertEqual(len(records),len(source['roads']))
+        self.assertEqual([r['width'] for r in records],[r['width'] for r in source['roads']])
         self.assertEqual(len(baked['terrain']),len(source['regions'])+1)
 
     def test_road_and_region_invalid_duplicate_ids_rejected(self):

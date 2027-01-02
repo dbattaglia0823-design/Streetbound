@@ -112,7 +112,22 @@ func run() -> void:
 		check("traffic_bounded",traffic.maximum_vehicles<=20 and traffic.agents.size()<=20)
 		check("cosmetic_traffic_not_mixed_into_player_physics",
 			not traffic.get_node_or_null("TrafficBody"))
-	if str(main.ground.data.get("editor_world_id",""))=="map-1795996713-455-1496614044.world.json":await test_overlapping_access(main)
+	# The numeric alley identities and corridor coordinates belong to the
+	# immutable original Testing Map, not every later version of that map.
+	main.queue_free()
+	await process_frame
+	var fixture_path:=preload("res://scripts/world/world_publication.gd").DEFAULT_ARCHIVE
+	set_meta("streetbound_test_drive_archive",fixture_path)
+	var fixture:Node=load("res://scenes/main.tscn").instantiate()
+	root.add_child(fixture)
+	await physics_frame
+	fixture.vehicle.set_physics_process(false)
+	check("legacy_overlapping_alley_fixture_loaded",fixture.ground.loaded_archive_path==fixture_path and fixture.ground.data.roads.size()==29)
+	if fixture.ground.loaded_archive_path==fixture_path:
+		var fixture_traffic:Node=fixture.ground.get_node_or_null("AmbientTraffic")
+		if fixture_traffic!=null:fixture_traffic.enabled=false
+		await test_overlapping_access(fixture)
+	remove_meta("streetbound_test_drive_archive")
 	print("TRAFFIC NETWORK: ","PASS" if failures.is_empty() else "FAIL")
 	quit(0 if failures.is_empty() else 1)
 
@@ -143,7 +158,7 @@ func check_live_lane_sides(traffic: Node2D) -> void:
 		{"checked":checked,"wrong_side":wrong_side})
 
 
-## Real Testing Map has two overlapping alley access mouths at x≈495m.
+## Real Testing Map has two overlapping alley access mouths at xâ‰ˆ495m.
 ## The prior graph sent a 62m through leg on an 879m/923m detour.
 func test_overlapping_access(main:Node)->void:
 	var archive:Dictionary=main.ground.data

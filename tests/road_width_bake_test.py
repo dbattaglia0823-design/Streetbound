@@ -8,9 +8,11 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "tools"))
 from road_widths import adapt, ROAD_WIDTH_SCALE, SCENERY_FACTORS, junction_clearance_polygon
 
 ROOT = Path(__file__).resolve().parents[1]
-from published_map_fixture import active_archive,active_source
+from published_map_fixture import active_archive,active_source,authored_road_records
 selected=active_archive()
-assert [r['width'] for r in selected['roads']]==[r['width'] for r in active_source()['roads']], 'Authored published width must remain exact'
+source=active_source()
+authored_road_records(source,selected)
+assert all(row['width']==source['roads'][row.get('editor_grade_source_id',row['id'])]['width'] for row in selected['roads']), 'Every published road section must preserve its authored width'
 data={"roads":[{"kind":kind,"width":width} for kind,width in (("local",9),("arterial",12),("highway",18),("track",14))],
       "bridges":[{"road":0,"width":9}],"props":[],"junctions":[{"p":[0,0],"polygon":[[0,0],[9,0],[9,9]],"curbs":[],"radius":10,
       "approaches":[{"road":i,"width":w} for i,w in enumerate((9,12,18,14))]}]}

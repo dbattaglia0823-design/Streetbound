@@ -1,6 +1,7 @@
 extends SceneTree
 ## A conservative test driver uses the actual controller across the active
-## immutable Testing Map: loop arterial, east connector, return curve.
+## immutable original Testing Map: loop arterial, east connector, return curve.
+## The current active map is tested separately by open_world_test.gd.
 var world: MorrowCoast
 var car: VehicleController2D
 var route := PackedVector2Array()
@@ -12,11 +13,16 @@ func vec(raw: Array) -> Vector2:
 	return Vector2(float(raw[0]),float(raw[1]))
 
 func run() -> void:
+	var fixture_path:=preload("res://scripts/world/world_publication.gd").DEFAULT_ARCHIVE
+	set_meta("streetbound_test_drive_archive",fixture_path)
 	var main: Node = load("res://scenes/main.tscn").instantiate()
 	root.add_child(main)
 	for i in 8:await process_frame
 	world = main.ground
 	car = main.vehicle
+	if world.loaded_archive_path!=fixture_path:
+		printerr("FAIL Historical Testing Map fixture not loaded")
+		quit(1);return
 	# These legacy deterministic world-drive scripts test ROAD geometry.
 	# With new real traffic collision they otherwise hit a random moving car
 	# instead of testing the authored drivable route. Traffic collisions and
