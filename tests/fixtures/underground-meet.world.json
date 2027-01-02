@@ -79,6 +79,158 @@
       "scale": 1,
       "assetId": "",
       "roadLayer": -1
+    },
+    {
+      "id": "prop-waterfall-ground",
+      "name": "Rock Waterfall",
+      "type": "industrial_prop",
+      "x": 170,
+      "y": 210,
+      "rotation": 90,
+      "scale": 1,
+      "assetId": "project-0197d284178634203cc0c92e",
+      "assetPath": "Map Building Assets/Nature/Rock Waterfall.webp",
+      "assetSize": [
+        10.5,
+        13.05
+      ],
+      "assetCollision": "none"
+    },
+    {
+      "id": "prop-waterfall-underground",
+      "name": "Rock Waterfall",
+      "type": "industrial_prop",
+      "x": 170,
+      "y": 210,
+      "rotation": 180,
+      "scale": 1,
+      "assetId": "project-0197d284178634203cc0c92e",
+      "assetPath": "Map Building Assets/Nature/Rock Waterfall.webp",
+      "assetSize": [
+        10.5,
+        13.05
+      ],
+      "assetCollision": "none",
+      "roadLayer": -1
+    },
+    {
+      "id": "prop-meet-0",
+      "name": "Car Meet Spectators",
+      "type": "road_prop",
+      "x": 135,
+      "y": 215,
+      "rotation": 0,
+      "scale": 1,
+      "assetId": "project-94016dd51b1e0106c2957f22",
+      "assetPath": "Map Building Assets/Underground Meetup/Car Meet Spectators.webp",
+      "assetSize": [
+        1.7,
+        1.5
+      ],
+      "assetCollision": "none",
+      "roadLayer": -1
+    },
+    {
+      "id": "prop-meet-1",
+      "name": "Concrete Support Pillar",
+      "type": "industrial_prop",
+      "x": 139,
+      "y": 215,
+      "rotation": 0,
+      "scale": 1,
+      "assetId": "project-233ccde3361d33fc0e1def21",
+      "assetPath": "Map Building Assets/Underground Meetup/Concrete Support Pillar.webp",
+      "assetSize": [
+        1.1,
+        1.1
+      ],
+      "assetCollision": "solid",
+      "roadLayer": -1
+    },
+    {
+      "id": "prop-meet-2",
+      "name": "Garage Lounge Sofa",
+      "type": "industrial_prop",
+      "x": 143,
+      "y": 215,
+      "rotation": 0,
+      "scale": 1,
+      "assetId": "project-09b6c71d026f5e85ae1e748c",
+      "assetPath": "Map Building Assets/Underground Meetup/Garage Lounge Sofa.webp",
+      "assetSize": [
+        2.2,
+        0.8
+      ],
+      "assetCollision": "solid",
+      "roadLayer": -1
+    },
+    {
+      "id": "prop-meet-3",
+      "name": "Mechanic Pit Workbench",
+      "type": "industrial_prop",
+      "x": 147,
+      "y": 215,
+      "rotation": 0,
+      "scale": 1,
+      "assetId": "project-0d18c7fdde3c12b0c3d79f10",
+      "assetPath": "Map Building Assets/Underground Meetup/Mechanic Pit Workbench.webp",
+      "assetSize": [
+        2.4,
+        0.85
+      ],
+      "assetCollision": "solid",
+      "roadLayer": -1
+    },
+    {
+      "id": "prop-meet-4",
+      "name": "Portable DJ Booth",
+      "type": "industrial_prop",
+      "x": 151,
+      "y": 215,
+      "rotation": 0,
+      "scale": 1,
+      "assetId": "project-bdf47409ecad4d337938f5cf",
+      "assetPath": "Map Building Assets/Underground Meetup/Portable DJ Booth.webp",
+      "assetSize": [
+        2.8,
+        1.12
+      ],
+      "assetCollision": "solid",
+      "roadLayer": -1
+    },
+    {
+      "id": "prop-meet-5",
+      "name": "Slim Practical Neon Light",
+      "type": "road_prop",
+      "x": 155,
+      "y": 215,
+      "rotation": 0,
+      "scale": 1,
+      "assetId": "project-70ae118c3c289a90134f0372",
+      "assetPath": "Map Building Assets/Underground Meetup/Slim Practical Neon Light.webp",
+      "assetSize": [
+        2.0,
+        0.3
+      ],
+      "assetCollision": "none",
+      "roadLayer": -1
+    },
+    {
+      "id": "prop-meet-6",
+      "name": "Underground Vending Cabinet",
+      "type": "industrial_prop",
+      "x": 159,
+      "y": 215,
+      "rotation": 0,
+      "scale": 1,
+      "assetId": "project-95e0efbac34f70c2f42a6bc8",
+      "assetPath": "Map Building Assets/Underground Meetup/Underground Vending Cabinet.webp",
+      "assetSize": [
+        1.05,
+        0.85
+      ],
+      "assetCollision": "solid",
+      "roadLayer": -1
     }
   ],
   "markers": [

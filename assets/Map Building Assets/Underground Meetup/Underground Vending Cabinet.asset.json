@@ -1,0 +1,9 @@
+{
+  "name": "Underground Vending Cabinet",
+  "type": "industrial_prop",
+  "collision": "solid",
+  "worldSize": [
+    1.05,
+    0.85
+  ]
+}

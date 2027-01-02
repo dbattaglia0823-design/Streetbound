@@ -3,6 +3,7 @@ const Elevation=preload("res://scripts/world/road_elevation.gd")
 const Objective=preload("res://scripts/world/objective_road_layer.gd")
 const ContactVisual=preload("res://scripts/world/contract_contact_visual.gd")
 const Batch=preload("res://scripts/world/environment_light_batch.gd")
+const Waterfall=preload("res://scripts/world/waterfall_flow_batch.gd")
 var failures:Array[String]=[]
 
 func _initialize()->void:call_deferred("run")
@@ -25,7 +26,7 @@ func run()->void:
 	var world:Node=main.ground
 	var car:VehicleController2D=main.vehicle
 	car.set_physics_process(false)
-	check("production_baked_stacked_fixture_reloads",world.initialization_complete and world.loaded_archive_path==qa_file and world.data.roads.size()==2 and world.data.props.size()==2)
+	check("production_baked_stacked_fixture_reloads",world.initialization_complete and world.loaded_archive_path==qa_file and world.data.roads.size()==2 and world.data.props.size()==11)
 	if not world.initialization_complete:quit(1);return
 	var markers:Node=main.authored_map_markers
 	var contracts:Node=main.driving_contracts
@@ -42,6 +43,11 @@ func run()->void:
 	check("distinct_graded_contacts_reloaded",contact_rows.size()==2 and contact_rows[0].x==contact_rows[-1].x and contact_rows[0].y==contact_rows[-1].y)
 	var cell:=Vector2i((Vector2(120,210)/float(world.chunk_m)).floor())
 	var chunk:Node=world.chunks[cell]
+	check("waterfall_asset_reloaded_on_both_grades_without_collision",world.data.props.filter(func(prop:Dictionary)->bool:return Waterfall.matches(prop) and not bool(prop.solid)).size()==2)
+	check("same_waterfall_texture_available_in_runtime",preload("res://scripts/world/coast_art.gd").project_sprite(Waterfall.PATH)!=null)
+	check("one_shared_flow_canvas_per_authored_grade",chunk.waterfall_flows.size()==2 and chunk.waterfall_flows[0].material==chunk.waterfall_flows[1].material and chunk.waterfall_flows[0].material.shader==Waterfall.Flow)
+	var meetup_props:Array=world.data.props.filter(func(prop:Dictionary)->bool:return str(prop.get("asset_path","")).contains("/Underground Meetup/"))
+	check("all_seven_meet_props_reloaded_on_underground_grade",meetup_props.size()==7 and meetup_props.all(func(prop:Dictionary)->bool:return int(prop.get("road_layer",0))==-1 and preload("res://scripts/world/coast_art.gd").project_sprite(str(prop.asset_path))!=null))
 	for layer in [0,-1,0]:
 		var grade_ok:=car.reconcile_road_contact(-1,0.0) if layer==0 else car.reconcile_road_contact(1,-6.0)
 		check("grade_contact_%d"%layer,grade_ok and car.road_layer==layer)
@@ -75,6 +81,9 @@ func run()->void:
 			for source in child.sources:
 				if Vector2(source.p).distance_to((Vector2(120,210)-chunk.origin_m)*20.0)<.1:lit.append(source_layer)
 		check("lamp_visible_only_on_correct_level_%d"%layer,lit==[layer],lit)
+		var moving_flows:Array=chunk.waterfall_flows.filter(func(flow:Node2D)->bool:return flow.visible)
+		check("waterfall_flow_grade_and_rotation_%d"%layer,moving_flows.size()==1 and moving_flows[0].road_layer==layer and is_equal_approx(float(moving_flows[0].prop_list[0].angle),PI*.5 if layer==0 else PI) and not moving_flows[0].is_processing(),moving_flows.size())
+		if layer<0 and not moving_flows.is_empty():check("underground_waterfall_flow_above_pavement",not moving_flows[0].z_as_relative and moving_flows[0].z_index>Elevation.UNDERGROUND_ROAD_Z+3)
 	# Test real render order and time/weather isolation on the reused batch.
 	var ground:Node=chunk.environment_lights
 	var underground:Node=chunk.graded_environment_lights[-1]
@@ -86,11 +95,12 @@ func run()->void:
 	# If an elevated wet surface is queried, its support comes from that
 	# grade, never the co-located ground road. No artificial tunnel rain.
 	underground._prepare_reflections()
-	check("grade_reflection_samples_real_support",underground.reflection_sources.size()==1)
+	check("grade_reflection_samples_real_support",underground.reflection_sources.size()==2)
 	chunk.set_stream_active(false)
 	check("dormant_chunk_extinguishes_grade_lights",not underground.visible and not ground.visible)
+	check("dormant_chunk_suspends_all_waterfall_canvases",chunk.waterfall_flows.all(func(flow:Node2D)->bool:return not flow.visible))
 	chunk.set_stream_active(true);chunk.set_environment_night(.8,0.0)
-	check("reactivated_grade_lamp_uses_existing_cached_sources",underground.visible and underground.sources.size()==1)
+	check("reactivated_grade_lamp_uses_existing_cached_sources",underground.visible and underground.sources.size()==2 and underground.sources.any(func(source:Dictionary)->bool:return source.color==Color("#65dcff")))
 	car.reconcile_road_contact(-1,0.0);world.viewed_road_layer=0
 	chunk.update_grade_visibility(0,0);chunk.set_environment_night(0.0,0.0)
 	check("daytime_surface_does_not_retain_underground_glow",not ground.visible and not underground.visible)

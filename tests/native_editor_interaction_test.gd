@@ -72,6 +72,7 @@ func _road_pick_fixture() -> void:
 func _underground_editor_fixture(world:Node)->void:
 	var source:=Session.new()
 	check("stacked_meet_source_loads",source.load_source("res://tests/fixtures/underground-meet.world.json"))
+	check("waterfall_source_has_independent_underground_level",int(source.prop_at_id("prop-waterfall-underground").get("roadLayer",0))==-1 and source.prop_at_id("prop-waterfall-underground").get("assetCollision","")=="none")
 	var car_pos:=Vector2(150,210)
 	var path:="Vehicles/Acura/Integra Type R.png"
 	var underground:=source.add_project_prop(path,"decorative_vehicle",car_pos,Vector2(2,5),"",[],"solid","Underground preview car",Session.ASSET_SIZE_DEFAULTS_PATH,-1)
@@ -125,6 +126,8 @@ func run() -> void:
 	if FileAccess.file_exists(editor.recovery_path):DirAccess.remove_absolute(ProjectSettings.globalize_path(editor.recovery_path))
 	for i in 6:await process_frame
 	check("actual_standalone_editor_opens",editor.active and editor.source_ready)
+	check("eight_meet_assets_discovered_in_dedicated_picker_category",editor.asset_entries.filter(func(row:Dictionary)->bool:return row.get("category","")=="underground_meetup").size()==8)
+	check("new_waterfall_discovered_by_native_asset_picker",editor.asset_entries.any(func(row:Dictionary)->bool:return row.get("path","")=="Map Building Assets/Nature/Rock Waterfall.webp" and row.get("collision","")=="none"))
 	await _underground_editor_fixture(scene.ground)
 	var session=editor.authoring
 	var baked_before:=JSON.stringify(scene.ground.data.roads)

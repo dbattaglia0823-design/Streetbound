@@ -588,6 +588,8 @@ func _register_project_asset(relative: String, label: String, texture: Texture2D
 		category="building"
 	elif kind in ["oak","pine","palm","bush","rock","boulder"]:
 		category="nature"
+	if relative.begins_with("Map Building Assets/Underground Meetup/") or relative=="Map Building Assets/Nature/Rock Waterfall.webp":
+		category="underground_meetup"
 	var collision:=str(meta.get("collision","none" if kind=="ground_decal" else "solid"))
 	if relative.get_file().to_lower()=="gridlines.png":collision="none"
 	if collision not in ["solid","none"]:
@@ -662,6 +664,7 @@ func _filter_assets() -> void:
 		if category==11 and entry.category!="player_vehicles":continue
 		if category==12 and entry.category!="traffic_vehicles":continue
 		if category==13 and entry.category!="police_vehicles":continue
+		if category==14 and entry.category!="underground_meetup":continue
 		matched+=1
 		if count>=asset_result_limit:continue
 		var button := Button.new()

@@ -5,6 +5,7 @@ const Rules=preload("res://scripts/world/environment_finishing_rules.gd")
 const Scenery=preload("res://scripts/world/coast_scenery.gd")
 const Objective=preload("res://scripts/world/objective_road_layer.gd")
 const PPM:=20.0
+const MEET_NEON_SUFFIX:="/Underground Meetup/Slim Practical Neon Light.webp"
 const MAX_SOURCES:=72
 static var glow_material: CanvasItemMaterial
 var world: Node2D
@@ -64,16 +65,22 @@ func _add(p: Vector2,style: String,building: bool=false) -> void:
 		"strength":float(palette.strength)*(.65 if building else 1.0),"building":building})
 
 static func light_candidate(prop:Dictionary)->bool:
-	return str(prop.kind) in ["lamp","lot","forecourt"] or str(prop.get("asset_path","")).ends_with("/Breakwater/Quay Lamp.webp") or Rules.building_kind(str(prop.kind))
+	return str(prop.kind) in ["lamp","lot","forecourt"] or str(prop.get("asset_path","")).ends_with("/Breakwater/Quay Lamp.webp") or str(prop.get("asset_path","")).ends_with(MEET_NEON_SUFFIX) or Rules.building_kind(str(prop.kind))
 
 func _prepare() -> void:
 	prepared=true
 	# Prioritize actual streetlights and then representative facade lights.
 	for prop in props:
-		var lamp_asset:=str(prop.get("asset_path","")).ends_with("/Breakwater/Quay Lamp.webp")
+		var neon:=str(prop.get("asset_path","")).ends_with(MEET_NEON_SUFFIX)
+		var lamp_asset:=str(prop.get("asset_path","")).ends_with("/Breakwater/Quay Lamp.webp") or neon
 		if (str(prop.kind)!="lamp" and not lamp_asset) or Scenery.editor_hidden.has(Scenery.editor_key(prop)):continue
 		var p: Vector2=Vector2(float(prop.p[0]),float(prop.p[1]))
+		var count:=sources.size()
 		_add((p-origin_m)*PPM,world.environment_style_at(p,Rules.classify(str(prop.get("editor_name","")),"residential")))
+		if neon and sources.size()>count:
+			sources[-1].color=Color("#65dcff")
+			sources[-1].radius=5.0*PPM
+			sources[-1].strength=.34
 	for prop in props:
 		if str(prop.kind) not in ["lot","forecourt"] or Scenery.editor_hidden.has(Scenery.editor_key(prop)) or prop.has("parking_outline"):continue
 		var center:=Vector2(float(prop.p[0]),float(prop.p[1]))

@@ -1090,7 +1090,7 @@ function assetCandidates(){
     }
   }
   for(const item of projectAssets())assets.push({type:item.type,assetId:item.id,
-    label:(item.category&&item.category!=='Buildings'?item.category+' / ':'')+item.name,group:item.type==='road_prop'?'roads':dockCategory(item.type),project:true});
+    label:(item.category&&item.category!=='Buildings'?item.category+' / ':'')+item.name,group:(item.category==='Underground Meetup'||item.path==='Map Building Assets/Nature/Rock Waterfall.webp')?'underground_meetup':item.type==='road_prop'?'roads':dockCategory(item.type),project:true});
   return assets;
 }
 function drawAssetThumbnail(canvas,item){

@@ -162,7 +162,7 @@ static func is_scenery_clip(node:Node)->bool:
 static func redraw_scenery(chunk:Node)->void:
 	if not is_instance_valid(chunk):return
 	for child in chunk.get_children():
-		if child.get_script()==Scenery or child.get_script()==preload("res://scripts/world/coast_shadows.gd"):
+		if child.get_script()==Scenery or child.get_script()==preload("res://scripts/world/coast_shadows.gd") or child.get_script()==preload("res://scripts/world/waterfall_flow_batch.gd"):
 			child.queue_redraw()
 		elif is_scenery_clip(child):
 			for art in child.get_children():

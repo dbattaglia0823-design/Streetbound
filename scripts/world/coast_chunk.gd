@@ -324,6 +324,8 @@ var graded_environment_lights:Dictionary={}
 var _lamp_darkness:=0.0
 var _lamp_wetness:=0.0
 const EnvironmentBatch=preload("res://scripts/world/environment_light_batch.gd")
+const WaterfallFlow=preload("res://scripts/world/waterfall_flow_batch.gd")
+var waterfall_flows:Array[Node2D]=[]
 
 
 func point(raw: Array) -> Vector2:
@@ -778,6 +780,26 @@ func setup(owner_world: Node2D, index: Vector2i, data: Dictionary, geometry_only
 			lights.z_index=Elevation.UNDERGROUND_ROAD_Z+7 if int(level)<0 else 7+16*int(level)
 			add_child(lights)
 			graded_environment_lights[level]=lights
+	# Animated water is a scoped draw-only overlay. Keep the still image
+	# in ordinary scenery for the editor and atlas; no work in map mirrors.
+	if not map_render_only and not bool(world.editor_render_only) and render_extent_m==Vector2.ZERO:
+		var waterfall_groups:Dictionary={}
+		for prop in prop_list:
+			if not WaterfallFlow.matches(prop):continue
+			var key:=Vector2i(int(prop.get("road_layer",0)),int(prop.get("editor_draw_order",0)))
+			if not waterfall_groups.has(key):waterfall_groups[key]=[]
+			waterfall_groups[key].append(prop)
+		for key in waterfall_groups:
+			var flow:=WaterfallFlow.new()
+			flow.name="WaterfallFlow_%d_%d"%[key.x,key.y]
+			flow.road_layer=key.x
+			flow.origin_m=origin_m
+			flow.prop_list.assign(waterfall_groups[key])
+			flow.z_as_relative=key.x==0
+			flow.z_index=Elevation.UNDERGROUND_ROAD_Z+6 if key.x<0 else (7+key.x*16 if key.x>0 else Roads.surface_draw_z(key.y,6)+1)
+			add_child(flow)
+			waterfall_flows.append(flow)
+		_refresh_waterfall_visibility(int(world.viewed_road_layer),int(world.overhead_road_layer))
 	# Non-gameplay boundary metadata. Lazy: no boundary outlines are generated
 	# or submitted to the renderer unless F4 developer mode is explicitly on.
 	if not content.get("mountains",[]).is_empty():
@@ -870,7 +892,14 @@ func update_grade_visibility(layer: int, overhead: int) -> void:
 		node.z_as_relative = false
 		node.z_index = Elevation.UNDERGROUND_ROAD_Z + int(node.render_stage)
 	_refresh_grade_lamps(layer)
+	_refresh_waterfall_visibility(layer,overhead)
 
+
+func _refresh_waterfall_visibility(layer:int,overhead:int)->void:
+	for flow in waterfall_flows:
+		var level:int=int(flow.road_layer)
+		flow.visible=stream_active and (layer==level if level<0 else layer>=0)
+		flow.modulate.a=.55 if level!=0 and level==overhead else 1.0
 
 func redraw_bridges() -> void:
 	for name in ["BridgeDeckClip","BridgeRailsClip"]:
@@ -955,7 +984,7 @@ func _queue_static_visuals(roads_only:bool)->void:
 	# existing systems. Warm independent static road and scenery canvases.
 	for node in get_children():
 		if not node is CanvasItem or not node.visible or node is CollisionObject2D:continue
-		if node==terrain_canvas or node in terrain_bands.values() or node==sun_shadows or node==environment_lights or node in graded_environment_lights.values():continue
+		if node==terrain_canvas or node in terrain_bands.values() or node==sun_shadows or node==environment_lights or node in graded_environment_lights.values() or node in waterfall_flows:continue
 		if node is Node2D and (node in tunnel_art or node in deck_art or node in graded_scenery):continue
 		if roads_only and node.get_script()!=Roads and not (node is Control and node.clip_contents and node.name!=&"SidewalkClip"):continue
 		if node.get_script()==Roads and not node._sections.is_empty():
@@ -987,6 +1016,7 @@ func set_stream_active(active: bool) -> void:
 	var target_mask:=1 if active else 0
 	if stream_active==active and (visible and visibility_layer==target_mask if use_mask else visible==active):return
 	stream_active = active
+	_refresh_waterfall_visibility(int(world.viewed_road_layer),int(world.overhead_road_layer))
 	if use_mask:
 		if active:_finish_visual_warmup()
 		visibility_layer=target_mask

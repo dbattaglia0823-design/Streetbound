@@ -1,0 +1,9 @@
+{
+  "name": "Portable DJ Booth",
+  "type": "industrial_prop",
+  "collision": "solid",
+  "worldSize": [
+    2.8,
+    1.12
+  ]
+}

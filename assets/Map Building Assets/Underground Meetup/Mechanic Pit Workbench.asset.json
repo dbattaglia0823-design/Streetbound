@@ -1,0 +1,9 @@
+{
+  "name": "Mechanic Pit Workbench",
+  "type": "industrial_prop",
+  "collision": "solid",
+  "worldSize": [
+    2.4,
+    0.85
+  ]
+}

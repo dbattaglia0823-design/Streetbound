@@ -1,0 +1,9 @@
+{
+  "name": "Slim Practical Neon Light",
+  "type": "road_prop",
+  "collision": "none",
+  "worldSize": [
+    2.0,
+    0.3
+  ]
+}

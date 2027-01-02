@@ -1,0 +1,9 @@
+{
+  "name": "Garage Lounge Sofa",
+  "type": "industrial_prop",
+  "collision": "solid",
+  "worldSize": [
+    2.2,
+    0.8
+  ]
+}

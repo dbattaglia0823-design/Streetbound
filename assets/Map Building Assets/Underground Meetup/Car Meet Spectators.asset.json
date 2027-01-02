@@ -1,0 +1,9 @@
+{
+  "name": "Car Meet Spectators",
+  "type": "road_prop",
+  "collision": "none",
+  "worldSize": [
+    1.7,
+    1.5
+  ]
+}

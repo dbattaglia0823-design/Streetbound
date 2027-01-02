@@ -26,6 +26,21 @@ class MapAssetCatalogTests(unittest.TestCase):
     def tearDown(self):
         self.tmp.cleanup()
 
+    def test_original_waterfall_catalog_footprint(self):
+        root=Path(__file__).resolve().parents[1]
+        path="Map Building Assets/Nature/Rock Waterfall.webp"
+        item=resolve_asset(path,asset_id(path),root)
+        self.assertEqual(item["worldSize"],[10.5,13.05])
+        self.assertEqual(item["collision"],"none")
+        self.assertEqual(item["type"],"industrial_prop")
+        self.assertIn(item["id"],{a["id"] for a in catalog(root)})
+    def test_meetup_prop_catalog(self):
+        root=Path(__file__).resolve().parents[1]
+        entries=[a for a in catalog(root) if a.get("category")=="Underground Meetup"]
+        self.assertEqual(len(entries),7)
+        self.assertEqual(sum(a["collision"]=="none" for a in entries),2)
+        self.assertTrue(all(a["worldSize"] and a["width"]>0 and a["height"]>0 for a in entries))
+
     def test_recursive_categories_and_collision(self):
         path = self.base / "Industrial" / "Cargo" / "red_container.png"
         fake_png(path)

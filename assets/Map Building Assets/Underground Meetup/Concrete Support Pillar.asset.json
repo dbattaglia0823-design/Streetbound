@@ -1,0 +1,9 @@
+{
+  "name": "Concrete Support Pillar",
+  "type": "industrial_prop",
+  "collision": "solid",
+  "worldSize": [
+    1.1,
+    1.1
+  ]
+}

@@ -58,6 +58,8 @@ test('physical scenery road level is independent of draw order and survives sour
 });
 
 test('underground road, scenery and contract render in order on the selected browser level',()=>{
+  // A Node-side sprite stub exercises the actual loaded-art drawing branch.
+  globalThis.Image=class { complete=true; naturalWidth=512; naturalHeight=512; };
   const doc=normalizeWorld(JSON.parse(readFileSync(new URL('../../tests/fixtures/underground-meet.world.json',import.meta.url),'utf8')));
   const calls=[];
   const ctx=new Proxy({}, {get(target,key){
@@ -73,6 +75,10 @@ test('underground road, scenery and contract render in order on the selected bro
   assert.ok(lastRoad>=0&&lamp>lastRoad&&marker>lamp,'underground artwork and contact render after pavement');
   assert.equal(calls.filter(([name,x,y])=>name==='translate'&&x===underground.x&&y===underground.y).length,1);
   assert.ok(!calls.some(([name,text])=>name==='fillText'&&text==='ground Contact'));
+  for(const p of doc.props.filter(p=>p.roadLayer===-1&&p.assetPath)){
+    const at=calls.findIndex(([name,x,y])=>name==='translate'&&x===p.x&&y===p.y);
+    assert.ok(at>lastRoad,'authored sprite is above underground pavement: '+p.name);
+  }
   calls.length=0;
   drawWorld(ctx,doc,{roadLayer:0,quality:0});
   assert.ok(calls.some(([name,text])=>name==='fillText'&&text==='ground Contact'));

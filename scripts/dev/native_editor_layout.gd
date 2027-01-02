@@ -313,7 +313,7 @@ static func build(e) -> void:
 	e.asset_search=LineEdit.new();e.asset_search.name="AssetSearch";e.asset_search.placeholder_text="Search game assets..."
 	e.asset_search.text_changed.connect(func(_value: String)->void:e._queue_asset_search());assets.add_child(e.asset_search)
 	e.asset_category=OptionButton.new()
-	for title_text in ["All assets","Houses","Buildings","Garages","Nature","Industrial","Roadside","Ground decals","Sprite sheets","Favorites","Parking lots","Player vehicles","Traffic vehicles","Police vehicles"]:e.asset_category.add_item(title_text)
+	for title_text in ["All assets","Houses","Buildings","Garages","Nature","Industrial","Roadside","Ground decals","Sprite sheets","Favorites","Parking lots","Player vehicles","Traffic vehicles","Police vehicles","Underground Meetup"]:e.asset_category.add_item(title_text)
 	e.asset_category.item_selected.connect(func(_index: int)->void:
 		e.asset_search_revision+=1
 		e.asset_result_limit=60
