@@ -23,6 +23,7 @@ var cut_pressure:=false
 var pace:=1.0
 var anticipation:=.35
 var steering_gain:=2.8
+var racecraft:=0.0
 var use_race_nitrous:=false
 var pedal_response_mps:=4.0
 var brake_response_mps:=7.0
@@ -41,11 +42,13 @@ var _race_reverse_sign:=1.0
 
 # Start reaction, pedal budget, pace below safe speed, preview seconds.
 const SKILL:={
-	"rookie":[.95,.78,.88,.56], "amateur":[.40,.95,.97,.40],
-	"pro":[.35,.94,.98,.39], "elite":[.12,1.0,1.0,.25]}
+	"rookie":[.95,.78,.88,.56], "amateur":[.34,.98,.99,.33],
+	"pro":[.23,1.0,.995,.26], "elite":[.10,1.0,1.0,.18]}
 func configure_driver(difficulty:String,slot:int)->void:
 	var skill:Array=SKILL.get(difficulty,SKILL.amateur)
-	reaction_seconds=float(skill[0])+.10*slot
+	racecraft=float({"rookie":0.0,"amateur":.62,"pro":.84,"elite":1.0}.get(difficulty,.62))
+	reaction_seconds=float(skill[0])+lerpf(.10,.035,racecraft)*slot
+	if traffic_planner!=null:traffic_planner.set("racecraft",racecraft)
 	throttle_limit=float(skill[1])
 	pace=float(skill[2])
 	anticipation=float(skill[3])
@@ -56,17 +59,17 @@ func configure_driver(difficulty:String,slot:int)->void:
 	_personality_phase=float(slot)*1.618
 	# Skilled rivals modulate pedals more decisively and track the intended
 	# curve rather than cutting the long chord through a sharp junction.
-	pedal_response_mps=3.2 if difficulty=="amateur" else 1.5 if difficulty=="elite" else 4.0
-	brake_response_mps=5.5 if difficulty=="amateur" else 3.5 if difficulty=="elite" else 7.0
-	turn_preview_scale=.90 if difficulty=="amateur" else .86 if difficulty=="elite" else 1.0
+	pedal_response_mps=lerpf(4.0,1.2,racecraft)
+	brake_response_mps=lerpf(7.0,3.2,racecraft)
+	turn_preview_scale=lerpf(1.0,.85,racecraft)
 	# Stable grid personalities: neutral, patient on entry, late turn-in.
 	match slot%3:
 		1:
-			anticipation+=.12
-			pace*=.984
+			anticipation+=lerpf(.12,.06,racecraft)
+			pace*=lerpf(.984,.995,racecraft)
 			steering_gain=2.67
 		2:
-			anticipation-=.05
+			anticipation=maxf(.12,anticipation-.05)
 			steering_gain=2.93
 
 var last_station_px := 0.0
@@ -252,6 +255,7 @@ func enable_race_traffic(surface: Node2D, flow: Node, flexible: bool=false) -> v
 	traffic_planner.call("setup", car, surface, flow, navigation)
 	flexible_racing=flexible
 	traffic_planner.set("flexible_course",flexible)
+	traffic_planner.set("racecraft",racecraft if flexible else 0.0)
 
 
 func launch() -> void:
@@ -509,6 +513,7 @@ func _physics_process(dt: float) -> void:
 	var target_station := station_px + lookahead_m * PPM
 	var target := _point_at(target_station)
 	var traffic_speed_cap := INF
+	var intended_offset:=0.0
 	if traffic_planner != null:
 		if flexible_racing:
 			grid_launch_remaining=maxf(0.0,grid_launch_remaining-dt)
@@ -521,8 +526,8 @@ func _physics_process(dt: float) -> void:
 		var plan: Dictionary = traffic_planner.call("plan", dt, station_px / PPM, speed)
 		traffic_speed_cap = float(plan.get("speed_cap_mps", INF))
 		traffic_mode = str(plan.get("mode", "clear"))
-		var intended_offset := float(plan.get("offset_m", 0.0))
-		if flexible_racing and traffic_mode=="passing" and speed<10.0:
+		intended_offset = float(plan.get("offset_m", 0.0))
+		if flexible_racing and traffic_mode in ["passing","defending"] and speed<10.0:
 			# Slow manoeuvres require a shorter steering target than normal
 			# racing preview, otherwise the car cannot clear a stopped lead.
 			lookahead_m=clampf(4.0+speed*.7,4.0,11.0)
@@ -551,7 +556,13 @@ func _physics_process(dt: float) -> void:
 	var checkpoint_speed_cap:=INF
 	var off_line:=false
 	if flexible_racing and _ordered_gate_m.is_finite() and not car.is_airborne():
-		var distance:=position_px.distance_to(_point_at(station_px))/PPM
+		var center:=_point_at(station_px)
+		var distance:=position_px.distance_to(center)/PPM
+		# A safe tactical corridor is itself a valid racing line. Do not
+		# order a sudden centre rejoin because the planned pass is wide.
+		if traffic_mode in ["passing","defending","side_by_side"] and car.road_contact_id()>=0:
+			var tangent:=(_point_at(station_px+PPM*2.0)-_point_at(station_px-PPM*2.0)).normalized()
+			if tangent.length_squared()>.5:distance=position_px.distance_to(center+tangent.orthogonal()*intended_offset*PPM)/PPM
 		off_line=distance>(4.0 if car.road_contact_id()>=0 else clampf(_ordered_gate_radius_m*.6,6.0,10.0))
 		if off_line and not _ordered_gate_jump_course:
 			# Shorter rejoin target avoids carrying full speed into an abrupt
@@ -613,4 +624,4 @@ func _physics_process(dt: float) -> void:
 	# Ordinary kit consumption, straight clear acceleration only: no extra
 	# power or nitrous refills outside the same vehicle physics as players.
 	if use_race_nitrous:
-		car.nitrous_requested=traffic_mode=="clear" and throttle_request>.7 and brake_request<.05 and absf(steer)<.12 and absf(car.slip_angle)<.10 and speed>9.0 and desired_speed-speed>7.0 and not car.is_airborne()
+		car.nitrous_requested=(traffic_mode=="clear" or (racecraft>.5 and traffic_mode=="passing" and not off_line and is_inf(traffic_speed_cap))) and throttle_request>.7 and brake_request<.05 and absf(steer)<.12 and absf(car.slip_angle)<.10 and speed>9.0 and desired_speed-speed>7.0 and not car.is_airborne()

@@ -25,6 +25,10 @@ var scan_count := 0
 var passed_count := 0
 var flexible_course := false
 var launch_hold := false
+# Skill is set only for authored opponents; ambient traffic policy is unchanged.
+var racecraft:=0.0
+var _defend_id:=-1
+var _defend_offset:=0.0
 # Race-only preferred corridor, not a mandatory line. The tactical planner
 # still checks occupancy, road edges, grade and swept static bodies.
 var preferred_line_offset_m:=0.0
@@ -42,6 +46,8 @@ func setup(vehicle: VehicleController2D, surface: Node2D,
 	_clock = 0.0
 	_chosen_offset = 0.0
 	_pass_id = -1
+	_defend_id=-1
+	_defend_offset=0.0
 	scan_count = 0
 	passed_count = 0
 	_last_plan = {"offset_m": 0.0, "speed_cap_mps": INF, "mode": "clear"}
@@ -115,7 +121,7 @@ func _corridor_safe(station_m: float, current_offset: float,
 
 func _obstacle(position_m: Vector2, velocity_mps: Vector2,
 		width_m: float, uid: int, station_m: float,
-		horizon_m: float) -> Dictionary:
+		horizon_m: float, race_rival:bool=false) -> Dictionary:
 	if position_m.distance_to(car.global_position / PPM) > horizon_m + 30.0:
 		return {}
 	var other_station: float = navigation.call("station_at", position_m)
@@ -139,7 +145,7 @@ func _obstacle(position_m: Vector2, velocity_mps: Vector2,
 	return {"id":uid, "ahead_m":ahead, "lateral_m":lateral,
 		"speed_mps":velocity_mps.dot(tangent),
 		"lateral_speed_mps":velocity_mps.dot(tangent.orthogonal()),
-		"width_m":width_m}
+		"width_m":width_m,"race_rival":race_rival}
 
 
 func _same_physical_grade(height_m: float, road_id: int) -> bool:
@@ -185,14 +191,14 @@ func _traffic_obstacles(station_m: float, horizon_m: float) -> Array[Dictionary]
 				width = 2.0 * (shape.shape as CapsuleShape2D).radius * absf(shape.global_scale.x) / PPM
 			var result := _obstacle(competitor.global_position / PPM,
 				competitor.linear_velocity, width, competitor.get_instance_id(),
-				station_m, horizon_m)
+				station_m, horizon_m,true)
 			if not result.is_empty():
 				detected.append(result)
 	return detected
 
 
 func _separation(other: Dictionary) -> float:
-	return _body_half_width() + .5*float(other.width_m) + .75
+	return _body_half_width() + .5*float(other.width_m) + (lerpf(.75,.40,racecraft) if flexible_course and bool(other.get("race_rival",false)) else .75)
 
 
 func _lane_clear(candidate: float, obstacles: Array[Dictionary],
@@ -261,8 +267,12 @@ func _following_cap(lead: Dictionary, speed_mps: float) -> float:
 	# Account for reaction/steering time and a real longitudinal safety gap.
 	# Leave manoeuvring room behind stationary cars instead of pulling
 	# right up to their bumper and then being unable to turn out.
-	var gap := 11.5 if flexible_course and lead_speed < 1.0 else 7.5
-	var free := maxf(0.0, distance - gap - speed_mps * 0.32)
+	var moving_rival:=flexible_course and bool(lead.get("race_rival",false)) and lead_speed>3.0
+	# Leave the same conservative standing/ambient-car buffer. Race
+	# opponents close up to the real bumper when following a moving rival.
+	var gap := 11.5 if flexible_course and lead_speed < 1.0 else lerpf(7.5,5.3,racecraft) if moving_rival else 7.5
+	var reaction:=lerpf(.32,.20,racecraft) if moving_rival else .32
+	var free := maxf(0.0, distance - gap - speed_mps * reaction)
 	return sqrt(lead_speed * lead_speed + 2.0 * decel * free)
 
 
@@ -427,6 +437,58 @@ func _race_pass_cap(lead: Dictionary, offset: float, speed: float, normal_cap: f
 	return normal_cap
 
 
+# Corner direction uses two future tangents rather than raw waypoint yaws.
+# Positive cross product points toward the orthogonal (+offset) inside line.
+func _inside_sign(station:float,speed:float)->float:
+	var start:=_course_direction(station+maxf(5.0,speed*.25))
+	var end:=_course_direction(station+clampf(18.0+speed*.70,18.0,48.0))
+	var turn:=start.cross(end)
+	return signf(turn) if absf(turn)>.10 else 0.0
+
+func _defend_line(station:float,speed:float,objects:Array[Dictionary],offset:float,cap:float)->Dictionary:
+	if racecraft<.5:return {}
+	var alongside:=false
+	var tracked:Dictionary={}
+	var threat:Dictionary={}
+	var nearest:=INF
+	for rival in objects:
+		if not bool(rival.get("race_rival",false)):continue
+		var ahead:=float(rival.ahead_m)
+		if absf(ahead)<9.0 and absf(float(rival.lateral_m)-offset)<_separation(rival)+2.0:alongside=true
+		if int(rival.id)==_defend_id:tracked=rival
+		# Only moving racers sufficiently behind us, before any overlap.
+		# Do not block an established passing lane.
+		if ahead>-maxf(42.0,speed*2.0) and ahead<-maxf(13.0,speed*.6) and float(rival.speed_mps)>speed+.65 and absf(ahead)<nearest:
+			nearest=absf(ahead)
+			threat=rival
+	if alongside:
+		# Respect established overlap: hold the *actual* corridor, not a
+		# new preferred line, and keep following cap for any car ahead.
+		if _race_corridor(station,offset,offset,speed,true):
+			return {"offset_m":offset,"speed_cap_mps":cap,"mode":"side_by_side"}
+	if _defend_id>=0:
+		# Latch one defensive line; release to actual offset if it ceases
+		# to be safe. Do not weave on every 120ms scan.
+		if not tracked.is_empty() and float(tracked.ahead_m)>-65.0 and float(tracked.ahead_m)<0.0:
+			var held:=_defend_offset
+			if not (_race_corridor(station,offset,held,speed,true) and _lane_clear(held,objects,speed,30.0) and _race_entry_clear(offset,held,objects,speed)):
+				held=offset
+			if _race_corridor(station,offset,held,speed,true):
+				return {"offset_m":held,"speed_cap_mps":cap,"mode":"defending"}
+		else:_defend_id=-1
+	if _defend_id>=0 or threat.is_empty() or speed<7.0:return {}
+	var inside:=_inside_sign(station,speed)
+	if inside==0.0:return {}
+	# Move once toward the inside while there is room, never across
+	# a faster car's lane or beyond the validated gate/road corridor.
+	var lateral:=float(threat.lateral_m)
+	if (lateral-offset)*inside>_separation(threat)*.65:return {}
+	var target:=offset+inside*lerpf(1.8,2.7,racecraft)
+	if not _race_corridor(station,offset,target,speed,true) or not _lane_clear(target,objects,speed,40.0) or not _race_entry_clear(offset,target,objects,speed):return {}
+	_defend_id=int(threat.id)
+	_defend_offset=target
+	return {"offset_m":target,"speed_cap_mps":cap,"mode":"defending"}
+
 func _flexible_plan(station: float,speed: float,horizon: float,objects: Array[Dictionary],offset: float) -> Dictionary:
 	var lead: Dictionary={}
 	for other in objects:
@@ -447,15 +509,27 @@ func _flexible_plan(station: float,speed: float,horizon: float,objects: Array[Di
 			return _last_plan
 		if not tracked.is_empty() and float(tracked.ahead_m)<-12.0:passed_count+=1
 		_pass_id=-1
+	# A race-long corner hold is only attempted when not overtaking a
+	# vehicle ahead; a faster rival can still take the outside route.
+	if lead.is_empty():
+		var defense:=_defend_line(station,speed,objects,offset,cap)
+		if not defense.is_empty():
+			_last_plan=defense
+			return _last_plan
 	# A relative lane shift works even on narrow tracks or a biased racing line.
 	if not lead.is_empty() and float(lead.ahead_m)>6.9 and float(lead.ahead_m)<maxf(45.0,speed*4.5) and speed>=float(lead.speed_mps)-1.0:
 		var best:=INF
 		var chosen:=offset
+		var inside:=_inside_sign(station,speed)
+		var moving_rival:=bool(lead.get("race_rival",false)) and float(lead.speed_mps)>3.0
 		for step in [3.0,3.5,4.0,5.0,6.0,8.0,10.0]:
 			for sign_value in [-1.0,1.0]:
 				var candidate: float=offset+float(step)*float(sign_value)
 				if absf(candidate-float(lead.lateral_m))<_separation(lead)+.8:continue
 				var score:=absf(candidate-offset)+absf(candidate)*.08
+				# Harder racers prefer the open inside apex instead of
+				# yielding entirely to a similarly paced rival.
+				if moving_rival and inside!=0.0 and float(sign_value)==inside:score-=racecraft*1.2
 				if score>=best:continue
 				# Reject occupied lanes before querying surface/collider samples.
 				if not _lane_clear(candidate,objects,speed,minf(horizon,85.0)) or not _race_entry_clear(offset,candidate,objects,speed):continue
