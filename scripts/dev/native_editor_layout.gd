@@ -358,12 +358,12 @@ static func build(e) -> void:
 	for item in [["Terrain","terrain"],["Roads","roads"],["Scenery","scenery"],["Markers","markers"],["Grid","grid"]]:
 		var check:=CheckBox.new();check.text=item[0];check.button_pressed=item[1]!="grid"
 		check.focus_mode=Control.FOCUS_ALL;check.toggled.connect(e._set_layer.bind(item[1]));layers.add_child(check)
-	heading(layer_column,"ROAD SELECTION FILTER")
+	heading(layer_column,"LEVEL SELECTION FILTER")
 	var road_picker:=OptionButton.new()
-	for layer_caption in ["All objects","Roads -2 (-12 m)","Roads -1 (-6 m)","Roads 0 (ground)","Roads +1 (6 m)","Roads +2 (12 m)"]:road_picker.add_item(layer_caption)
-	road_picker.tooltip_text="Restrict selection and marquee to roads on a chosen level; other art stays visible."
+	for layer_caption in ["All objects","Level -2 (-12 m)","Level -1 (-6 m)","Level 0 (ground)","Level +1 (6 m)","Level +2 (12 m)"]:road_picker.add_item(layer_caption)
+	road_picker.tooltip_text="Restrict road, scenery, and contact selection to the chosen physical level. Hide other levels to isolate the artwork."
 	layer_column.add_child(road_picker);road_picker.item_selected.connect(e._set_road_selection_layer)
-	var isolate:=CheckBox.new();isolate.text="Hide other road levels";layer_column.add_child(isolate);isolate.toggled.connect(e._set_road_isolation)
+	var isolate:=CheckBox.new();isolate.text="Hide other levels";layer_column.add_child(isolate);isolate.toggled.connect(e._set_road_isolation)
 	var lock:=CheckBox.new();lock.text="Lock other road objects";layer_column.add_child(lock);lock.toggled.connect(e._set_other_road_lock)
 	e.road_layer_settings=column(layer_column);heading(e.road_layer_settings,"ROAD DEBUG OVERLAYS")
 	e.lane_button=e._btn("Lanes: on",e.road_layer_settings,e._toggle_lanes);e.lane_button.custom_minimum_size=Vector2(96,28)

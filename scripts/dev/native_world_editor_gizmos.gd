@@ -221,6 +221,9 @@ var draft_alley_redraw_count:=0
 const ParkingReview=preload("res://scripts/dev/native_parking_review.gd")
 var selected_parking_review: Dictionary={}
 const MarkerRules=preload("res://scripts/world/authored_marker_rules.gd")
+const LevelSelection=preload("res://scripts/dev/native_editor_multiselect.gd")
+const EDITOR_ANNOTATION_Z:=64
+const EDITOR_DRAG_Z:=60
 const DealerPavement=preload("res://scripts/world/dealership_pavement.gd")
 const RoadJump=preload("res://scripts/world/road_jump.gd")
 const Roads=preload("res://scripts/world/coast_roads.gd")
@@ -374,7 +377,7 @@ func set_draft(source: Dictionary, baseline: Dictionary, preview: Dictionary = {
 	# A custom draft already has a live instance for every source asset.
 	# Suppressing one for its moving overlay must not rebuild 4,000 props.
 	var content_stamp:int=hash([source.get("props",[]),baseline.get("props",[])])
-	var props_stamp:int=hash([content_stamp,_baseline_stamp,world.get_instance_id() if is_instance_valid(world) else 0,"" if custom_terrain else drag_id])
+	var props_stamp:int=hash([content_stamp,_baseline_stamp,world.get_instance_id() if is_instance_valid(world) else 0,"" if custom_terrain else drag_id,int(layer_flags.get("road_isolation_layer",99))])
 	if props_stamp!=_props_stamp or not is_instance_valid(preview_scenery):
 		_props_stamp=props_stamp
 		_source_props_by_id.clear();_source_walk_props.clear()
@@ -525,7 +528,7 @@ func _refresh_preview_scenery() -> void:
 	var parking_solids_ready:=false
 	var next_parking_signatures:Dictionary={}
 	for prop in draft_doc.get("props",[]):
-		if bool(prop.get("hidden",false)) or (not _prop_modified(prop) and str(prop.id)!=str(drag_preview.get("id",""))):
+		if bool(prop.get("hidden",false)) or (not runtime_playtest and not LevelSelection.entity_matches_layer("props",prop,int(layer_flags.get("road_isolation_layer",99)))) or (not _prop_modified(prop) and str(prop.id)!=str(drag_preview.get("id",""))):
 			continue
 		var id:=str(prop.id)
 		var prior:Dictionary=_scenery_records.get(id,{})
@@ -624,7 +627,7 @@ func _refresh_preview_scenery() -> void:
 		var level:=int(instance.get("road_layer",0))
 		if order==0 and str(instance.kind) not in ["lot","forecourt"] and not raised_rail and level==0:continue
 		var z:=Guardrails.artwork_z(instance) if raised_rail else Roads.surface_draw_z(order,1 if str(instance.kind) in ["lot","forecourt"] else 6)
-		if level!=0:z=47 if level<0 else 6+16*level
+		if level!=0:z=(47 if runtime_playtest else 50+level+2) if level<0 else 6+16*level
 		if not ordered.has(z):
 			var batch: Array[Dictionary]=[]
 			ordered[z]=batch
@@ -714,6 +717,7 @@ func _refresh_drag_canvases() -> void:
 		drag_scenery.z_as_relative=false
 		var instance: Dictionary=moving[0]
 		drag_scenery.z_index=Guardrails.artwork_z(instance) if str(instance.kind)=="guardrail" else Roads.surface_draw_z(int(instance.get("editor_draw_order",0)),1 if str(instance.kind) in ["lot","forecourt"] else 6)
+		if not runtime_playtest:drag_scenery.z_index=EDITOR_DRAG_Z
 	drag_scenery.visible=bool(layer_flags.get("scenery",true)) and not drag_scenery.prop_list.is_empty()
 	drag_scenery.queue_redraw();drag_outline.queue_redraw()
 
@@ -1372,7 +1376,7 @@ func _draw_draft() -> void:
 				for i in range(vertices.size()-1):
 					draw_circle(vertices[i],(7.0 if i==selected_anchor_index else 5.0)/maxf(.003,zoom_level),Color("#ffe3a3") if i==selected_anchor_index else Color("#ffb653"))
 	for marker in draft_doc.get("markers",[]):
-		if not layer_flags.get("markers",true):continue
+		if not layer_flags.get("markers",true) or not LevelSelection.entity_matches_layer("markers",marker,int(layer_flags.get("road_selection_layer",99))):continue
 		var unchanged: bool=marker==_original_markers.get(str(marker.id),{})
 		if not unchanged or str(marker.id)==selected_source_id or _visible_point(Vector2(marker.x,marker.y)*PPM):
 			var at := Vector2(float(marker.get("x",0)),float(marker.get("y",0)))*PPM
@@ -1504,7 +1508,8 @@ var viewport_extents := Vector2(1100,700)
 
 func _ready() -> void:
 	name = "NativeWorldEditorGizmos"
-	z_index = 20
+	if not runtime_playtest:z_as_relative=false
+	z_index = 20 if runtime_playtest else EDITOR_ANNOTATION_Z
 	visible = false
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	for order in range(-5,11):

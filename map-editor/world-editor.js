@@ -566,6 +566,8 @@ function moveGuardrailControlPoint(world,id,index,p){
     Math.max(...yvals)-Math.min(...yvals)+prop.guardrailWidth];
   return updateEntity(world,id,{guardrailPoints:points,assetSize});
 }
+const propOnVisibleLevel=prop=>visibleRoadLayer()==='all'||(prop.type==='guardrail'?(prop.guardrailLayers??[0]).includes(visibleRoadLayer()):(prop.roadLayer??0)===visibleRoadLayer());
+const markerOnVisibleLevel=m=>visibleRoadLayer()==='all'||(m.properties?.road_layer??0)===visibleRoadLayer();
 function hitTest(p){
   // Keep handle picking close to the visibly drawn handle, otherwise at a
   // zoomed-out map the oversized hit radius prevents dragging the road body.
@@ -575,9 +577,9 @@ function hitTest(p){
   // directly without first turning on a separate adoption mode.
   if($('show-markers').checked)
     for(let i=doc.markers.length-1;i>=0;i--)
-      if(distance(p,doc.markers[i])<clamp(10/zoom,9,36))
+      if(markerOnVisibleLevel(doc.markers[i])&&distance(p,doc.markers[i])<clamp(10/zoom,9,36))
         return {id:doc.markers[i].id,point:-1,kind:'entity'};
-  if($('show-terrain').checked){
+  if($('show-terrain').checked&&(visibleRoadLayer()==='all'||visibleRoadLayer()===0)){
     const chosen=selection?getEntity(doc,selection.id):null;
     if(chosen?.type==='regions'&&isMountainBarrier(chosen.item))
       for(let i=0;i<chosen.item.points.length;i++)if(distance(p,chosen.item.points[i])<radius)
@@ -597,16 +599,16 @@ function hitTest(p){
     }
     for(let i=doc.props.length-1;i>=0;i--){
       const prop=doc.props[i];
-      if(prop.type!=='guardrail'||prop.hidden)continue;
+      if(prop.type!=='guardrail'||prop.hidden||!propOnVisibleLevel(prop))continue;
       const d=nearestOnPath(p,guardrailWorldPoints(prop)).distance;
       if(d<Math.max(prop.guardrailWidth*.5,9/zoom))
         return {id:prop.id,point:-1,kind:'entity'};
     }
-    const edited=pickEditableScenery(doc.props,p,{
+    const edited=pickEditableScenery(doc.props.filter(propOnVisibleLevel),p,{
       gameArt:Boolean(runtimePreview),tolerance:clamp(3/zoom,0,8),
       visibleBoundsFor:projectVisibleImageBounds});
     if(edited)return {id:edited.id,point:-1,kind:'entity'};
-    const native=pickRuntimeProp(runtimePreview,doc,p,clamp(9/zoom,6,48));
+    const native=(visibleRoadLayer()===0||visibleRoadLayer()==="all")?pickRuntimeProp(runtimePreview,doc,p,clamp(9/zoom,6,48)):null;
     if(native)return {kind:'native',source:native};
   }
   // Preserve precise selected road/terrain handles where no visible object
@@ -1339,7 +1341,7 @@ canvas.addEventListener('pointerdown',event=>{
     if($('scenery-paint').checked||$('scenery-erase').checked){beginSpray(event,p);return;}
     const type=$('prop-type').value;
     const before=doc;
-    if(change(d=>createEntity(d,'props',{type,name:projectAssets().find(a=>a.id===$('prop-asset').value)?.name||type.replace(/_/g,' '),x:p.x,y:p.y,...propPlacementScale(type),rotation:0,assetId:$('prop-asset').value}),
+    if(change(d=>createEntity(d,'props',{type,name:projectAssets().find(a=>a.id===$('prop-asset').value)?.name||type.replace(/_/g,' '),x:p.x,y:p.y,...propPlacementScale(type),rotation:0,assetId:$('prop-asset').value,...(visibleRoadLayer()!=='all'&&visibleRoadLayer()!==0&&!['guardrail','sidewalk','parking'].includes(type)?{roadLayer:visibleRoadLayer()}: {})}),
       'Placed '+type.replace(/_/g,' ')+' beside the nearest road (if nearby).')&&doc!==before)
       setSelection(doc.props.at(-1)?.id);
     return;
@@ -1347,7 +1349,7 @@ canvas.addEventListener('pointerdown',event=>{
   if(tool==='marker'){
     const type=$('marker-type').value;
     const before=doc;
-    if(change(d=>createEntity(d,'markers',{type,name:type.replace(/_/g,' '),x:p.x,y:p.y,rotation:0,properties:{}}),
+    if(change(d=>createEntity(d,'markers',{type,name:type.replace(/_/g,' '),x:p.x,y:p.y,rotation:0,properties:['contract','contract_contact','contract_dropoff','robbery_target','race_start','checkpoint','finish','mission','custom'].includes(type)&&visibleRoadLayer()!=='all'&&visibleRoadLayer()!==0?{road_layer:visibleRoadLayer()}: {}}),
       'Placed '+type.replace(/_/g,' ')+'.')&&doc!==before)
       setSelection(doc.markers.at(-1)?.id);
     return;

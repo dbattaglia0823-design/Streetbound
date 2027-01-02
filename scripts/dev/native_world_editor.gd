@@ -51,6 +51,7 @@ var draft_points: Array[Vector2] = []
 var preview_hidden: Dictionary = {}
 var synced_preview_revision := -1
 var synced_prop_drag:=""
+var synced_isolation_layer:=99
 var _overview_dirty:=false
 var optimize_drag := true
 var performance_stats := false
@@ -898,16 +899,18 @@ func _sync_editor_preview() -> void:
 	if not active or not source_ready or not is_instance_valid(world):
 		return
 	var dragging_prop: String=str(pending_drag.get("id","")) if pending_drag.get("kind","")=="prop" else ""
-	if synced_preview_revision == authoring.edit_revision and synced_prop_drag==dragging_prop:
+	var isolation:=int(layer_flags.get("road_isolation_layer",99))
+	if synced_preview_revision == authoring.edit_revision and synced_prop_drag==dragging_prop and synced_isolation_layer==isolation:
 		return
 	synced_preview_revision = authoring.edit_revision
 	synced_prop_drag=dragging_prop
+	synced_isolation_layer=isolation
 	var next_hidden: Dictionary = {}
 	if not dragging_prop.is_empty():next_hidden["authored:"+dragging_prop]=true
 	# Linked guardrails are derived from roads, not editable source props.
 	# Replace baked visuals with the current draft preview while editing.
 	for prop in world.data.props:
-		if str(prop.get("authoring_id","")).begins_with("prop-auto-rail-"):
+		if str(prop.get("authoring_id","")).begins_with("prop-auto-rail-") or (isolation!=99 and str(prop.get("kind",""))!="guardrail" and int(prop.get("road_layer",0))!=isolation):
 			next_hidden[Scenery.editor_key(prop)]=true
 	# Baked archive objects are immutable for this editor session. Avoid
 	# re-hashing thousands of nested prop dictionaries on every committed edit.
@@ -1062,7 +1065,11 @@ func _set_multi(ids: Array) -> void:
 			details.text="%d OBJECTS SELECTED\nDrag a selected object to move all.\nCtrl+D duplicate · Delete remove · Shift+drag add/remove."%multi_selection.size()
 
 func _selection_hit(at: Vector2) -> String:
-	if road_selection_layer!=99:return str(_pick_source_road(at).get("id",""))
+	if road_selection_layer!=99:
+		var hit:=_pick_source_marker(at)
+		if hit.is_empty():hit=_pick_source_prop(at)
+		if hit.is_empty():hit=_pick_source_road(at)
+		return str(hit.get("id",""))
 	for hit in [_pick_race_handle(at),_pick_source_prop(at),_pick_source_marker(at),_pick_visible_surface(at)]:
 		var id:=str(hit.get("id",""))
 		if not id.is_empty():return id
@@ -1850,7 +1857,7 @@ func _pick_source_prop(world_px: Vector2) -> Dictionary:
 	var best_order: int = -6
 	for index in _prop_pick_candidates(at):
 		var prop: Dictionary=authoring.doc.props[index]
-		if not _workspace_selectable(str(prop.id)):continue
+		if not _workspace_selectable(str(prop.id)) or not MultiSelect.entity_matches_layer("props",prop,road_selection_layer):continue
 		if bool(prop.get("hidden",false)):
 			continue
 		if str(prop.get("type",""))=="guardrail":
@@ -2057,7 +2064,7 @@ func _source_click(world_px: Vector2) -> void:
 			pending_drag.to=grid_handle.from
 			_refresh_authoring()
 			return
-	var area_handle: Dictionary=_pick_marker_area_handle(world_px) if tool_name=="move_prop" and road_selection_layer==99 else {}
+	var area_handle: Dictionary=_pick_marker_area_handle(world_px) if tool_name=="move_prop" else {}
 	if not area_handle.is_empty():
 		pending_drag=area_handle;pending_drag.grab=world_px;pending_drag.to=area_handle.from
 		source_anchor=int(area_handle.index)
@@ -2104,7 +2111,11 @@ func _source_click(world_px: Vector2) -> void:
 					hit={"kind":"region_point","id":source_id,"index":i,"from":at}
 	if not hit.is_empty():pass
 	elif road_selection_layer!=99:
-		hit=_pick_source_anchor(world_px) if tool_name=="anchor" else _pick_source_road(world_px)
+		if tool_name=="anchor":hit=_pick_source_anchor(world_px)
+		else:
+			hit=_pick_source_marker(world_px)
+			if hit.is_empty():hit=_pick_source_prop(world_px)
+			if hit.is_empty():hit=_pick_source_road(world_px)
 	elif tool_name=="anchor":
 		hit=_pick_source_anchor(world_px)
 		if hit.is_empty():hit=_pick_sidewalk_anchor(world_px)
@@ -4088,7 +4099,7 @@ func _refresh_entity_list(force: bool=false) -> void:
 		for category in ["roads","regions","props","markers","races"]:
 			for item in authoring.doc.get(category,[]):
 				if bool(item.get("hidden",false)) or not _workspace_selectable(str(item.id)):continue
-				if road_selection_layer!=99 and (category!="roads" or not MultiSelect.road_matches_layer(item,road_selection_layer)):continue
+				if not MultiSelect.entity_matches_layer(category,item,road_selection_layer):continue
 				var text: String=str(item.get("name",item.id))+"  ·  "+str(item.id)
 				if not keyword.is_empty() and keyword not in text.to_lower():continue
 				labels.append(text);ids.append(str(item.id))
@@ -4136,7 +4147,7 @@ func _set_road_selection_layer(index: int) -> void:
 	_update_selection({})
 	_refresh_authoring()
 	_refresh_entity_list(true)
-	_notice("All object types selectable." if road_selection_layer==99 else "Road selection restricted to layer %d."%road_selection_layer)
+	_notice("All object types selectable." if road_selection_layer==99 else "Selection restricted to level %d (roads, scenery and markers)."%road_selection_layer)
 
 func _copy_selected_group() -> void:
 	if _editing_locked() or not source_ready:return
@@ -4751,7 +4762,7 @@ func _source_road_path(road: Dictionary) -> PackedVector2Array:
 func _pick_marker_area_handle(at: Vector2) -> Dictionary:
 	if not layer_flags.markers or not _workspace_selectable(source_id):return {}
 	var marker: Dictionary=authoring.marker_at_id(source_id)
-	if str(marker.get("properties",{}).get("interaction_shape",""))!="custom":return {}
+	if not MultiSelect.entity_matches_layer("markers",marker,road_selection_layer) or str(marker.get("properties",{}).get("interaction_shape",""))!="custom":return {}
 	var center:=Vector2(float(marker.x),float(marker.y))*PPM
 	var polygon:=MarkerEditor.Rules.interaction_polygon(marker)
 	var best:=11.0/maxf(.003,editor_camera.zoom.x)
@@ -4769,12 +4780,12 @@ func _pick_source_marker(at: Vector2) -> Dictionary:
 	# target even when another marker occupies exactly the same coordinates.
 	if _workspace_selectable(source_id):
 		var selected:Dictionary=authoring.marker_at_id(source_id)
-		if str(selected.get("type","")) in ["contract","contract_contact","contract_dropoff","robbery_target"]:
+		if MultiSelect.entity_matches_layer("markers",selected,road_selection_layer) and str(selected.get("type","")) in ["contract","contract_contact","contract_dropoff","robbery_target"]:
 			var center:=Vector2(float(selected.x),float(selected.y))*PPM
 			if center.distance_to(at)<12/maxf(.003,editor_camera.zoom.x):
 				return {"kind":"marker","id":source_id,"from":center}
 	for item in authoring.doc.get("markers",[]):
-		if not _workspace_selectable(str(item.id)):continue
+		if not _workspace_selectable(str(item.id)) or not MultiSelect.entity_matches_layer("markers",item,road_selection_layer):continue
 		var center:=Vector2(item.x,item.y)*PPM
 		if center.distance_to(at)<12/maxf(.003,editor_camera.zoom.x):
 			return {"kind":"marker","id":str(item.id),"from":center}

@@ -721,21 +721,23 @@ export function drawWorld(ctx,doc,options={}){
     const visibleRoads=roadsOnLayer(doc.roads,options.roadLayer??'all');
     drawRoads(ctx,visibleRoads,bounds,{...options,doc});
   }
+  const undergroundProps=[];
   if(options.showScenery!==false){
     const ground=p=>p.type==="parking"||p.type==="forecourt"?0:1;
     const ordered=doc.props.slice().sort((a,b)=>(a.drawOrder??0)-(b.drawOrder??0)||ground(a)-ground(b));
     const drawAuthored=prop=>{
 
       if(prop.hidden)return;
-      if(prop.roadLayer&&options.roadLayer!==undefined&&options.roadLayer!=="all"&&prop.roadLayer!==options.roadLayer)return;
+      if(prop.type!=="guardrail"&&options.roadLayer!==undefined&&options.roadLayer!=="all"&&(prop.roadLayer??0)!==options.roadLayer)return;
       if(prop.type==="guardrail"&&prop.guardrailLayers&&options.roadLayer!==undefined&&options.roadLayer!=="all"&&!prop.guardrailLayers.includes(options.roadLayer)&&prop.guardrailArtLayer!==options.roadLayer)return;
       const boundSize=prop.type==='guardrail'&&prop.assetSize
         ?Math.max(...prop.assetSize)*prop.scale*Math.max(prop.scaleX??1,prop.scaleY??1)*.5+10:200;
       if(visible({minX:prop.x-boundSize,minY:prop.y-boundSize,maxX:prop.x+boundSize,maxY:prop.y+boundSize},bounds))
-        drawProp(ctx,prop,doc.assets||[],Boolean(options.runtimePreview),doc);
+        if((prop.roadLayer??0)<0)undergroundProps.push(prop);
+        else drawProp(ctx,prop,doc.assets||[],Boolean(options.runtimePreview),doc);
     };
     for(const prop of ordered)if((prop.drawOrder??0)<0)drawAuthored(prop);
-    if(options.runtimePreview)drawRuntimeScenery(ctx,options.runtimePreview,bounds,doc,options.zoom||1);
+    if(options.runtimePreview&&(options.roadLayer===undefined||options.roadLayer==="all"||options.roadLayer===0))drawRuntimeScenery(ctx,options.runtimePreview,bounds,doc,options.zoom||1);
     for(const prop of ordered)if((prop.drawOrder??0)>=0)drawAuthored(prop);
   }
   if(options.showTerrain!==false)for(const region of doc.regions){
@@ -746,14 +748,15 @@ export function drawWorld(ctx,doc,options={}){
   // finalized curved road; this is a lightweight draft preview.
   if(options.showRoads!==false)for(const road of roadsOnLayer(doc.roads,options.roadLayer??'all')){
     const {start_layer,end_layer}=roadElevation(road);
-    if(Math.min(start_layer,end_layer)!==-1||Math.max(start_layer,end_layer)!==0)continue;
+    if(Math.min(start_layer,end_layer)>=0)continue;
     if(!visible(expand(boundsOf(road.points),road.width+4),bounds))continue;
     const path=denseRoadPath(road,18);
     drawRoadStroke(ctx,path,road.width+2.4,'#655b4f',[],'butt');
     drawRoadStroke(ctx,path,road.width,'#424c52',[],'butt');
     if(road.markings)drawRoadStroke(ctx,path,.15,'#d8c59a',[3,3],'butt');
   }
-  if(options.showMarkers!==false)drawMarkers(ctx,doc.markers,bounds);
+  for(const prop of undergroundProps)drawProp(ctx,prop,doc.assets||[],Boolean(options.runtimePreview),doc);
+  if(options.showMarkers!==false)drawMarkers(ctx,doc.markers.filter(m=>options.roadLayer===undefined||options.roadLayer==="all"||(m.properties?.road_layer??0)===options.roadLayer),bounds);
   ctx.restore();
 }
 /** Metre-space marker geometry mirrors AuthoredMarkerRules. Destination

@@ -2,6 +2,7 @@ import {readFileSync} from 'node:fs';
 import {test} from 'node:test';
 import {strict as assert} from 'node:assert';
 import {normalizeWorld,updateEntity} from '../world-model.js';
+import {drawWorld} from '../world-renderer.js';
 
 test('asset draw order is signed, optional and round trips without affecting transforms',()=>{
   const fixture=JSON.parse(readFileSync(new URL('../../tests/fixtures/road-elevation.world.json',import.meta.url),'utf8'));
@@ -54,4 +55,26 @@ test('physical scenery road level is independent of draw order and survives sour
     assert.deepEqual(updateEntity(changed,raw.id,{roadLayer:0}).props,source.props);
   }
   for(const roadLayer of [-3,3,1.5,true,'1'])assert.throws(()=>updateEntity(source,raw.id,{roadLayer}),/scenery road level/);
+});
+
+test('underground road, scenery and contract render in order on the selected browser level',()=>{
+  const doc=normalizeWorld(JSON.parse(readFileSync(new URL('../../tests/fixtures/underground-meet.world.json',import.meta.url),'utf8')));
+  const calls=[];
+  const ctx=new Proxy({}, {get(target,key){
+    if(key==='measureText')return ()=>({width:20});
+    if(key==='createLinearGradient'||key==='createRadialGradient')return ()=>({addColorStop(){}});
+    return target[key]??((...args)=>calls.push([key,...args,target.strokeStyle]));
+  }});
+  const underground=doc.props.find(p=>p.roadLayer===-1);
+  drawWorld(ctx,doc,{roadLayer:-1,quality:0,showScenery:true,showMarkers:true});
+  const lastRoad=calls.findLastIndex(c=>c[0]==='stroke'&&c.at(-1)==='#424c52');
+  const lamp=calls.findIndex(([name,x,y])=>name==='translate'&&x===underground.x&&y===underground.y);
+  const marker=calls.findIndex(([name,text])=>name==='fillText'&&text==='underground Contact');
+  assert.ok(lastRoad>=0&&lamp>lastRoad&&marker>lamp,'underground artwork and contact render after pavement');
+  assert.equal(calls.filter(([name,x,y])=>name==='translate'&&x===underground.x&&y===underground.y).length,1);
+  assert.ok(!calls.some(([name,text])=>name==='fillText'&&text==='ground Contact'));
+  calls.length=0;
+  drawWorld(ctx,doc,{roadLayer:0,quality:0});
+  assert.ok(calls.some(([name,text])=>name==='fillText'&&text==='ground Contact'));
+  assert.ok(!calls.some(([name,text])=>name==='fillText'&&text==='underground Contact'));
 });

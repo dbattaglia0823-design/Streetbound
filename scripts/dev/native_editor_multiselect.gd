@@ -60,6 +60,16 @@ static func road_point_matches_layer(road: Dictionary,point: Vector2,layer: int)
 			matched=matched or layer in [int(values[i-1]),int(values[i])]
 	return matched
 
+static func entity_matches_layer(category:String,item:Dictionary,layer:int)->bool:
+	if layer==99:return true
+	match category:
+		"roads":return road_matches_layer(item,layer)
+		"markers":return int(item.get("properties",{}).get("road_layer",0))==layer
+		"props":
+			if str(item.get("type",""))=="guardrail":return layer in item.get("guardrailLayers",[0])
+			return int(item.get("roadLayer",0))==layer
+	return false
+
 static func all_visible(doc: Dictionary,layers: Dictionary) -> Array[String]:
 	var found: Array[String]=[]
 	for category in ["props","markers","regions","roads"]:
@@ -68,7 +78,7 @@ static func all_visible(doc: Dictionary,layers: Dictionary) -> Array[String]:
 		for item in doc.get(category,[]):
 			if bool(item.get("hidden",false)) or layers.get("workspace_excluded",{}).has(str(item.id)):continue
 			var filter_layer:=int(layers.get("road_selection_layer",99))
-			if filter_layer!=99 and (category!="roads" or not road_matches_layer(item,filter_layer)):continue
+			if not entity_matches_layer(category,item,filter_layer):continue
 			found.append(str(item.get("id","")))
 			if found.size()>=LIMIT:return found
 	return found
@@ -93,7 +103,7 @@ static func within_rect(doc: Dictionary,area: Rect2,layers: Dictionary) -> Array
 		for item in doc.get(category,[]):
 			if bool(item.get("hidden",false)) or layers.get("workspace_excluded",{}).has(str(item.id)):continue
 			var filter_layer:=int(layers.get("road_selection_layer",99))
-			if filter_layer!=99 and (category!="roads" or not road_matches_layer(item,filter_layer)):continue
+			if not entity_matches_layer(category,item,filter_layer):continue
 			var matches:=false
 			if category=="props":
 				var center:=Vector2(float(item.x),float(item.y))

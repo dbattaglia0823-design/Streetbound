@@ -69,6 +69,52 @@ func _road_pick_fixture() -> void:
 	e.editor_camera.free()
 	e.free()
 
+func _underground_editor_fixture(world:Node)->void:
+	var source:=Session.new()
+	check("stacked_meet_source_loads",source.load_source("res://tests/fixtures/underground-meet.world.json"))
+	var car_pos:=Vector2(150,210)
+	var path:="Vehicles/Acura/Integra Type R.png"
+	var underground:=source.add_project_prop(path,"decorative_vehicle",car_pos,Vector2(2,5),"",[],"solid","Underground preview car",Session.ASSET_SIZE_DEFAULTS_PATH,-1)
+	var surface:=source.add_project_prop(path,"decorative_vehicle",car_pos,Vector2(2,5),"",[],"solid","Surface preview car",Session.ASSET_SIZE_DEFAULTS_PATH,0)
+	check("actual_decorative_cars_at_same_xy_different_grades",not underground.is_empty() and not surface.is_empty())
+	var g:=preload("res://scripts/dev/native_world_editor_gizmos.gd").new()
+	g.world=world;g.custom_terrain=true
+	root.add_child(g);g.visible=true
+	g.set_view(car_pos*20,Vector2(1440,900),.168)
+	g.layer_flags["road_selection_layer"]=-1
+	g.layer_flags["road_isolation_layer"]=-1
+	g.set_draft(source.doc,{}, {},underground)
+	await process_frame
+	var underground_batch:Node2D
+	for batch in g.preview_order_batches:
+		if batch.prop_list.any(func(prop:Dictionary)->bool:return str(prop.get("editor_source_id",""))==underground):underground_batch=batch
+	var tunnel_z:=preload("res://scripts/world/road_elevation.gd").UNDERGROUND_ROAD_Z+3
+	check("placed_vehicle_preview_above_tunnel_and_marker_overlay_above_car",is_instance_valid(underground_batch) and underground_batch.z_index>tunnel_z and g.z_index>underground_batch.z_index and not g.z_as_relative)
+	check("isolation_hides_surface_preview_car_not_underground",g.preview_indices.has(underground) and not g.preview_indices.has(surface))
+	var e:=preload("res://scripts/dev/native_world_editor.gd").new()
+	e.authoring=source;e.source_ready=true;e.gizmos=g;e.world=world
+	e.editor_camera=Camera2D.new();e.editor_camera.zoom=Vector2.ONE*.168
+	e.road_selection_layer=-1
+	check("click_selects_underground_car_not_overlapping_surface_car",e._selection_hit(car_pos*20)==underground)
+	check("click_selects_underground_contract_not_overlapping_surface_contract",e._selection_hit(Vector2(120,200)*20)=="marker-underground-contact")
+	var selected_ids:=preload("res://scripts/dev/native_editor_multiselect.gd").within_rect(source.doc,Rect2(100,180,80,50),g.layer_flags)
+	check("box_select_only_matching_grade",underground in selected_ids and surface not in selected_ids and "marker-underground-contact" in selected_ids and "marker-ground-contact" not in selected_ids,selected_ids)
+	var drag:Dictionary={"kind":"prop","id":underground,"from":car_pos*20,"to":(car_pos+Vector2(10,2))*20}
+	g.update_prop_drag(drag)
+	await process_frame
+	check("moving_car_ghost_above_tunnel_and_actual_art",g.drag_scenery.visible and not g.drag_scenery.z_as_relative and g.drag_scenery.z_index>underground_batch.z_index and g.drag_scenery.prop_list[0].p==[160.0,212.0])
+	g.set_draft(source.doc,{}, {},underground)
+	check("drag_release_restores_static_car_only",not g.drag_scenery.visible and g.preview_scenery.suppressed_preview_id.is_empty())
+	g.layer_flags["road_selection_layer"]=0;g.layer_flags["road_isolation_layer"]=0
+	g.set_draft(source.doc,{}, {},surface)
+	e.road_selection_layer=0
+	check("switching_grade_reverses_same_xy_selection_and_visibility",e._selection_hit(car_pos*20)==surface and e._selection_hit(Vector2(120,200)*20)=="marker-ground-contact" and g.preview_indices.has(surface) and not g.preview_indices.has(underground))
+	g.layer_flags["road_selection_layer"]=99;g.layer_flags["road_isolation_layer"]=99
+	g.set_draft(source.doc,{}, {})
+	check("all_levels_restores_both_cars",g.preview_indices.has(surface) and g.preview_indices.has(underground))
+	e.editor_camera.free();e.free();g.queue_free()
+	await process_frame
+
 func run() -> void:
 	_road_pick_fixture()
 	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path("res://.runtime/native-editor-audit"))
@@ -79,6 +125,7 @@ func run() -> void:
 	if FileAccess.file_exists(editor.recovery_path):DirAccess.remove_absolute(ProjectSettings.globalize_path(editor.recovery_path))
 	for i in 6:await process_frame
 	check("actual_standalone_editor_opens",editor.active and editor.source_ready)
+	await _underground_editor_fixture(scene.ground)
 	var session=editor.authoring
 	var baked_before:=JSON.stringify(scene.ground.data.roads)
 	var curve: Array=scene.ground.data.roads[6].points
