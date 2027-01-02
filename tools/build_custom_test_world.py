@@ -130,7 +130,7 @@ def _gameplay_payload(doc,roads,width,height):
     for race in doc.get("races",[]):
         if not race.get("points"):
             continue
-        at=race["points"][0]
+        at=race.get("signup",race["points"][0])
         pois.append(dict(name=str(race.get("name","Street Race")),
                          category="RACE",position=[float(at["x"]),float(at["y"])],
                          road=-1))

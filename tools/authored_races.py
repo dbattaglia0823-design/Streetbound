@@ -139,6 +139,16 @@ def authored_races(doc,width,height):
             clean.append({'x':float(x),'y':float(y),**({'road_layer':int(layer)} if layer else {}),
                           **({'shape':race_shape(p['shape'],x,y,width,height)} if 'shape' in p else {})})
         entry={'id':identity,'name':name.strip(),'mode':mode,'points':clean}
+        if 'signup' in race:
+            signup=race['signup']
+            if not isinstance(signup,dict) or set(signup)-{'x','y','road_layer','radius','shape'}:
+                raise ValueError('Invalid separate race signup')
+            x,y=signup.get('x'),signup.get('y')
+            layer=signup.get('road_layer',0)
+            radius=signup.get('radius',8)
+            if any(type(v) not in (int,float) or not math.isfinite(v) for v in (x,y,radius)) or not 0<=x<=width or not 0<=y<=height or not 3<=radius<=30 or type(layer) not in (int,float) or layer not in range(-2,3):
+                raise ValueError('Invalid race signup position, radius or layer')
+            entry['signup']={'x':float(x),'y':float(y),'radius':float(radius),**({'road_layer':int(layer)} if layer else {}),**({'shape':race_shape(signup['shape'],x,y,width,height)} if 'shape' in signup else {})}
         if kind is not None:entry['race_kind']=kind
         for key,low,high,default in [('laps',1,20,1),('checkpoint_radius',4,60,16),('start_radius',3,30,8),('time_limit',0,7200,0)]:
             value=race.get(key,default)

@@ -42,3 +42,18 @@ for bad in (None,[],[[0,0],[2,0],[0,2]]):
     except ValueError:pass
     else:raise AssertionError('Invalid explicit shape silently accepted')
 print(f'RACE OBJECTIVE SHAPE BAKE: PASS ({len(cases)} shared cases, exact polygon and legacy circle roundtrip)')
+
+signup_doc=json.loads((ROOT/'tests/fixtures/race-signup.world.json').read_text(encoding='utf8'))
+signup_archive=bake(signup_doc)
+rows=signup_archive['editor_races']
+assert len(rows)==3 and all(r['points']==rows[0]['points'] and r['player_start']==rows[0]['player_start'] for r in rows)
+assert [r['signup'] for r in rows]==[r['signup'] for r in signup_doc['races']]
+for bad in (None,{'x':-1,'y':200}, {'x':140,'y':200,'radius':31}, {'x':140,'y':200,'road_layer':3}):
+    invalid=json.loads(json.dumps(signup_doc))
+    invalid['races'][0]['signup']=bad
+    try:authored_races(invalid,800,800)
+    except ValueError:pass
+    else:raise AssertionError('Invalid signup accepted')
+legacy=json.loads(json.dumps(signup_doc));legacy['races'][0].pop('signup')
+assert 'signup' not in authored_races(legacy,800,800)[0]
+print('THREE SEPARATE SIGNUPS / SHARED GRID: PASS')

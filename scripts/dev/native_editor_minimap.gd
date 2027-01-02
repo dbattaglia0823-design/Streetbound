@@ -98,7 +98,8 @@ func _draw() -> void:
 		draw_texture_rect(editor.overview_renderer.viewport.get_texture(),rect,false)
 	for race in editor.authoring.doc.get("races",[]):
 		if race.points.is_empty():continue
-		var start:=Vector2(race.points[0].x,race.points[0].y)
+		var signup:Dictionary=race.get("signup",race.points[0])
+		var start:=Vector2(signup.x,signup.y)
 		draw_circle(rect.position+start/extent*rect.size,3,Color("#4ee8dc"))
 	draw_string(ThemeDB.fallback_font,Vector2(7,12),str(editor.authoring.doc.name).left(24),HORIZONTAL_ALIGNMENT_LEFT,-1,10,Color("#eaf0f7"))
 

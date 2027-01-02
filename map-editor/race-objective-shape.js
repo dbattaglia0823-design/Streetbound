@@ -79,7 +79,20 @@ export function parseRaceShape(text){
 }
 
 // Draw only the currently chosen race while its editor is open.
-export function drawRaceObjectiveShapes(ctx,race,selectedIndex,zoom){
+export function drawRaceSignup(ctx,race,selected,zoom,layer='all'){
+  const p=race?.signup;if(!p||(layer!=='all'&&(p.road_layer??0)!==layer))return;
+  const u=1/Math.max(zoom,.001);
+  ctx.save();ctx.beginPath();
+  if(p.shape){p.shape.forEach(([dx,dy],i)=>i?ctx.lineTo(p.x+dx,p.y+dy):ctx.moveTo(p.x+dx,p.y+dy));ctx.closePath();}
+  else ctx.arc(p.x,p.y,p.radius??8,0,Math.PI*2);
+  ctx.fillStyle=selected?'#ffc46344':'#ffc46316';ctx.fill();ctx.strokeStyle='#ffd28b';ctx.lineWidth=(selected?2:1.2)*u;ctx.stroke();
+  ctx.beginPath();ctx.arc(p.x,p.y,4*u,0,Math.PI*2);ctx.fillStyle='#ffd28b';ctx.fill();
+  ctx.font=`${11*u}px system-ui`;ctx.lineWidth=3*u;ctx.strokeStyle='#15202a';ctx.fillStyle='#fff0c9';
+  ctx.strokeText(race.name,p.x+5*u,p.y-7*u);ctx.fillText(race.name,p.x+5*u,p.y-7*u);
+  if(selected){ctx.beginPath();ctx.moveTo(p.x,p.y);ctx.lineTo(race.points[0].x,race.points[0].y);ctx.setLineDash([4*u,4*u]);ctx.strokeStyle='#ffd28b88';ctx.stroke();}
+  ctx.restore();
+}
+export function drawRaceObjectiveShapes(ctx,race,selectedIndex,zoom,layer='all'){
   if(!race?.points?.length)return;
   const u=1/Math.max(zoom,.001);
   ctx.save();
@@ -88,6 +101,7 @@ export function drawRaceObjectiveShapes(ctx,race,selectedIndex,zoom){
   if(race.mode==='circuit')ctx.closePath();
   ctx.strokeStyle='#f6a84f99';ctx.lineWidth=1.6*u;ctx.setLineDash([7*u,5*u]);ctx.stroke();ctx.setLineDash([]);
   race.points.forEach((p,i)=>{
+    if(layer!=='all'&&(p.road_layer??0)!==layer)return;
     const selected=i===selectedIndex;
     ctx.beginPath();
     if(p.shape){
@@ -100,8 +114,9 @@ export function drawRaceObjectiveShapes(ctx,race,selectedIndex,zoom){
       ctx.fillStyle='#fff0c9';ctx.fillRect(p.x+dx-2.5*u,p.y+dy-2.5*u,5*u,5*u);
     }
     ctx.font=`${11*u}px system-ui`;ctx.fillStyle='#fff0c9';ctx.strokeStyle='#15202a';ctx.lineWidth=3*u;
-    const name=i===0?'START':i===race.points.length-1&&race.mode==='sprint'?'FINISH':String(i);
+    const name=i===0?(race.signup?'GRID':'START'):i===race.points.length-1&&race.mode==='sprint'?'FINISH':String(i);
     ctx.strokeText(name,p.x+5*u,p.y-7*u);ctx.fillText(name,p.x+5*u,p.y-7*u);
   });
   ctx.restore();
+  drawRaceSignup(ctx,race,selectedIndex===-1,zoom,layer);
 }

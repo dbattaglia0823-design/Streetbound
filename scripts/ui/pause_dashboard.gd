@@ -654,7 +654,7 @@ func _available_events() -> Array[Node]:
 func _distance_to_event(race: Node) -> float:
 	if not is_instance_valid(vehicle):
 		return INF
-	var location: Vector2 = race.get("start_m")
+	var location: Vector2 = race.get("interaction_m") if race.get("interaction_m")!=null else race.get("start_m")
 	return (location - vehicle.global_position / 20.0).length()
 
 func _event_definition(race: Node) -> Dictionary:
@@ -948,7 +948,7 @@ func _route_event(race: Node) -> void:
 		return
 	var waypoints: Node = map_hud.get("waypoints") as Node
 	if is_instance_valid(waypoints):
-		waypoints.call("set_destination", race.get("start_m"), str(race.get("race_title")))
+		waypoints.call("set_destination",race.get("interaction_m") if race.get("interaction_m")!=null else race.get("start_m"),str(race.get("race_title")),int(race.get("interaction_layer")) if race.get("interaction_layer")!=null else 0)
 	_refresh_map()
 	show_section("map")
 

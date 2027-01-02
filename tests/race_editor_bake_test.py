@@ -30,8 +30,9 @@ race=next(r for r in baked['editor_races'] if r['id']==expected['id'])
 validated=authored_races(doc,doc['world']['width'],doc['world']['height'])[selected_index]
 assert race==validated,(race,validated)
 assert race['points']==expected['points'] and race['id']==expected['id']
+assert race['signup']==expected['signup'] and race['signup']['radius']==5
 assert race["required_player_level"]==18
-assert any(m['category']=='RACE' and m['name']==expected['name'] and m['position']==[expected['points'][0]['x'],expected['points'][0]['y']] for m in baked['pois'])
+assert any(m['category']=='RACE' and m['name']==expected['name'] and m['position']==[expected['signup']['x'],expected['signup']['y']] for m in baked['pois'])
 (ROOT/'.runtime/race-editor-test/baked-races.json').write_text(json.dumps([race]))
 print('RACE EDITOR BAKE: PASS (race title, circuit, laps, checkpoints and game archive)')
 # Godot reload represents JSON whole numbers as floating point.

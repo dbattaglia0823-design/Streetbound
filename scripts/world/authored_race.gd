@@ -52,6 +52,8 @@ var available:=false
 var race_title:="Editor race"
 var race_type:="Sprint · Time Trial"
 var start_m:=Vector2.ZERO
+var interaction_m:=Vector2.ZERO
+var interaction_layer:=0
 var finish_m:=Vector2.ZERO
 var heading:=Vector2.UP
 const GateShape=preload("res://scripts/world/race_gate_shape.gd")
@@ -93,6 +95,7 @@ func _ready() -> void:
 	race_type=type_label+(" · SOLO" if definition.get("enemy_starts",[]).is_empty() else " · %d AI Rivals"%definition.enemy_starts.size())
 	for p in definition.points:checkpoints.append(Vector2(p.x,p.y))
 	start_m=checkpoints[0];finish_m=start_m if definition.mode=="circuit" else checkpoints[-1]
+	interaction_m=Definition.signup_position(definition);interaction_layer=Definition.signup_layer(definition)
 	heading=(checkpoints[1]-start_m).normalized()
 	_grid_start_m=Grid.point(Grid.player_slot(definition))
 	navigation=Navigation.new();navigation.setup(checkpoints,definition.mode=="circuit")
@@ -108,7 +111,7 @@ func _ready() -> void:
 		"description":"Finish every checkpoint in order. Win against the AI to claim rewards." if not definition.get("enemy_starts",[]).is_empty() else "Complete the mapped checkpoints to claim time trial rewards."
 	})
 	player.vehicle_reset.connect(_on_vehicle_reset)
-	available=true;z_index=6;add_to_group("streetbound_race");_refresh();queue_redraw()
+	available=true;_set_activity_draw_grade();add_to_group("streetbound_race");_refresh();queue_redraw()
 func _exit_tree() -> void:
 	_end_dynamic(false)
 	if is_instance_valid(player):
@@ -147,8 +150,17 @@ func _stage_grade(car: VehicleController2D, slot: Dictionary) -> void:
 	elif layer==0:
 		car.reconcile_road_contact(-1,0.0)
 
+func _signup_has_priority()->bool:
+	if not definition.has("signup") or not is_inside_tree():return true
+	var distance:=player.global_position.distance_squared_to(interaction_m*PPM)
+	for other in get_tree().get_nodes_in_group("streetbound_race"):
+		if other==self or not other.get("definition") is Dictionary or not other.definition.has("signup") or str(other.get("state"))!="idle" or not bool(other.get("available")):continue
+		if int(other.get("interaction_layer"))!=interaction_layer or not GateShape.contains(Definition.signup_point(other.definition),player.global_position/PPM,Definition.signup_radius(other.definition)):continue
+		var rival_distance:=player.global_position.distance_squared_to(Vector2(other.interaction_m)*PPM)
+		if rival_distance<distance or (is_equal_approx(rival_distance,distance) and str(other.definition.id)<str(definition.id)):return false
+	return true
 func can_stage() -> bool:
-	return available and state=="idle" and _lock_reason().is_empty() and not StartArea.busy(self) and is_instance_valid(player) and not player.race_grid_locked() and not player.garage_ghost and ObjectiveLayer.matches(player,_gate_layer(0)) and GateShape.contains(definition.points[0],player.global_position/PPM,float(definition.get("start_radius",8))) and StartArea.can_stage_at_speed(player.linear_velocity.length())
+	return available and state=="idle" and _lock_reason().is_empty() and not StartArea.busy(self) and is_instance_valid(player) and not player.race_grid_locked() and not player.garage_ghost and ObjectiveLayer.matches(player,interaction_layer) and GateShape.contains(Definition.signup_point(definition),player.global_position/PPM,Definition.signup_radius(definition)) and StartArea.can_stage_at_speed(player.linear_velocity.length()) and _signup_has_priority()
 func _dynamic_director() -> Node:
 	return get_tree().get_first_node_in_group("dynamic_events") if is_inside_tree() else null
 
@@ -695,7 +707,7 @@ func _physics_process(dt: float) -> void:
 			_clear_rivals()
 			state="idle";result=""
 	if _using_mixed_grade_route:
-		z_index=6+16*maxi(player.road_layer,0) if state in ["countdown","running"] else 6
+		_set_activity_draw_grade()
 	# The previous XY-only line can select the other branch at a crossover.
 	# The verified mixed course retains the correctly layered next checkpoint,
 	# minimap route and canonical AI guide; omit that ambiguous world ribbon.
@@ -707,13 +719,30 @@ func _start_prompt()->String:
 	var hint:=str(controls.call("shortcut_hint","interact",true)) if is_instance_valid(controls) and controls.has_method("shortcut_hint") else "F / R3"
 	return "[ "+hint+" ] START" if not hint.is_empty() else "START AVAILABLE"
 
+func _set_activity_draw_grade()->void:
+	var level:=interaction_layer if state=="idle" else int(player.road_layer)
+	z_index=47 if level<0 else 6+16*level
 func _refresh() -> void:
+	_set_activity_draw_grade()
 	if navigation!=null:
 		var index:int=next_checkpoint if state=="running" else 0
 		var point:Dictionary=definition.points[index]
 		navigation.active_gate_shape=point if state in ["countdown","running"] and not awaiting_escape and point.has("shape") else {}
 	if not is_instance_valid(status_strip):return
-	var nearby: bool=ObjectiveLayer.matches(player,_gate_layer(0)) and player.global_position.distance_to(start_m*PPM)<(65 if definition.points[0].has("shape") else 30)*PPM and StartArea.can_stage_at_speed(player.linear_velocity.length())
+	var interaction:=Definition.signup_point(definition)
+	var nearby: bool=ObjectiveLayer.matches(player,interaction_layer) and player.global_position.distance_to(interaction_m*PPM)<(65 if interaction.has("shape") else maxf(30,Definition.signup_radius(definition)))*PPM and StartArea.can_stage_at_speed(player.linear_velocity.length())
+	# Only the nearest eligible signup owns the stage card; adjacent races may
+	# intentionally use the same physical starting grid.
+	if nearby and state=="idle" and definition.has("signup"):
+		var inside:=GateShape.contains(interaction,player.global_position/PPM,Definition.signup_radius(definition))
+		for other in get_tree().get_nodes_in_group("streetbound_race"):
+			if other==self or not other.has_method("can_stage") or not bool(other.get("available")) or str(other.get("state"))!="idle":continue
+			if not other.get("definition") is Dictionary or not other.definition.has("signup") or int(other.get("interaction_layer"))!=interaction_layer:continue
+			var their_inside:=GateShape.contains(Definition.signup_point(other.definition),player.global_position/PPM,Definition.signup_radius(other.definition))
+			var mine:=player.global_position.distance_squared_to(interaction_m*PPM)
+			var theirs:=player.global_position.distance_squared_to(Vector2(other.interaction_m)*PPM)
+			if (their_inside and not inside) or (their_inside==inside and (theirs<mine or (is_equal_approx(theirs,mine) and str(other.definition.id)<str(definition.id)))):
+				nearby=false;break
 	var message:=result
 	var restriction: String=_lock_reason() if nearby and state=="idle" else ""
 	if awaiting_escape:
@@ -735,11 +764,12 @@ func _refresh() -> void:
 	status_strip.set_status(state,nearby,message)
 func _draw() -> void:
 	if not available:return
-	if not _using_mixed_grade_route or player.road_layer==_gate_layer(0):
-		if definition.points[0].has("shape"):GateShape.draw_gate(self,definition.points[0],PPM,Color("#ffcf76"),4)
+	if (not definition.has("signup") or state=="idle") and ObjectiveLayer.matches(player,interaction_layer):
+		var point:=Definition.signup_point(definition)
+		if point.has("shape"):GateShape.draw_gate(self,point,PPM,Color("#ffcf76"),4)
 		else:
-			draw_set_transform(start_m*PPM)
-			StartArea.draw_zone(self,float(definition.get("start_radius",8)))
+			draw_set_transform(interaction_m*PPM)
+			StartArea.draw_zone(self,Definition.signup_radius(definition))
 			draw_set_transform(Vector2.ZERO)
 	if state!="running" or awaiting_escape:return
 	if not ObjectiveLayer.matches(player,_gate_layer(next_checkpoint)):return

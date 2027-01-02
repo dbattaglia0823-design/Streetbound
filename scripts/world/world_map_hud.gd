@@ -434,8 +434,8 @@ func _select_dynamic_entry(entry:Dictionary)->void:
 	_hide_garage_popup()
 
 func _select_race(race: Node2D) -> void:
-	waypoints.set_destination(race.get("start_m"),str(race.get("race_title")))
-	full_view.focus_on(race.get("start_m"),full_view.fit_scale*5)
+	waypoints.set_destination((race.get("interaction_m") if race.get("interaction_m")!=null else race.get("start_m")),str(race.get("race_title")),int(race.get("interaction_layer")) if race.get("interaction_layer")!=null else 0)
+	full_view.focus_on((race.get("interaction_m") if race.get("interaction_m")!=null else race.get("start_m")),full_view.fit_scale*5)
 
 func _map_destination(point_m: Vector2, local_point: Vector2) -> void:
 	if bool(full_view.activity_overlay.get("atlas_mode")):
@@ -491,14 +491,14 @@ func _refresh_atlas() -> void:
 			elif not lock.is_empty():state="locked"
 			detail+=" | $%d | Driver level %d"%[int(definition.get("reward_cash",0)),int(definition.get("required_player_level",1))]
 			if not lock.is_empty():detail+=" | "+lock
-			if not definition.get("points",[]).is_empty():layer=ObjectiveLayer.point_layer(definition.points[0])
-		atlas_rows.append(_atlas_row(title,"Races",state,race.get("start_m"),layer,detail))
+			if not definition.get("points",[]).is_empty():layer=ObjectiveLayer.point_layer(definition.get("signup",definition.points[0]))
+		atlas_rows.append(_atlas_row(title,"Races",state,(race.get("interaction_m") if race.get("interaction_m")!=null else race.get("start_m")),layer,detail))
 		if race.get("definition") is Dictionary:_activity(race.get("definition"),"race",world_id)
 	# Online authored races are not instantiated as local race controllers.
 	# These are local career/navigation previews, not admission promises.
 	for definition in world.data.get("editor_races",[]):
 		if authored_names.has(str(definition.get("id",""))) or definition.get("points",[]).is_empty():continue
-		var point: Dictionary=definition.points[0]
+		var point: Dictionary=definition.get("signup",definition.points[0])
 		var lock:=RaceRules.lock_reason(definition,economy,world_id)
 		var state: String="completed" if is_instance_valid(economy) and economy.completed_event_count(RaceRules.event_key(world_id,str(definition.id)))>0 else "locked" if not lock.is_empty() else "available"
 		atlas_rows.append(_atlas_row(str(definition.name),"Races",state,Vector2(float(point.x),float(point.y)),ObjectiveLayer.point_layer(point),"Career preview | $%d | Driver level %d | %s"%[int(definition.get("reward_cash",0)),int(definition.get("required_player_level",1)),lock]))

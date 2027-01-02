@@ -25,7 +25,7 @@ static func analyze(doc: Dictionary,size: float=400.0,coverage_m: float=800.0,ju
 		elif kind=="contract_contact" and not marker.get("properties",{}).get("offers",[]).is_empty():facilities.contract.append(_point(marker))
 		elif kind=="contract" and not str(marker.get("properties",{}).get("destination_marker_id","")).is_empty():facilities.contract.append(_point(marker))
 	for race in doc.get("races",[]):
-		if not race.get("points",[]).is_empty():facilities.race.append(_point(race.points[0]))
+		if not race.get("points",[]).is_empty():facilities.race.append(_point(race.get("signup",race.points[0])))
 	for road in doc.get("roads",[]):
 		var points: Array=road.get("points",[])
 		for i in range(1,points.size()):

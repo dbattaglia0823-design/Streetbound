@@ -269,6 +269,20 @@ func run() -> void:
 	var found:=false
 	for i in e.entity_list.item_count:found=found or str(e.entity_list.get_item_metadata(i))==id
 	check("race_is_listed_with_world_objects",found)
+	var actual_before:Dictionary=e.authoring.race_at_id(id).duplicate(true)
+	form.begin_signup(e)
+	check("signup_placement_mode_visible_and_keeps_selected_race",e.tool_name=="race_signup" and e.source_id==id and form.signup_fields.visible)
+	var target_signup:=Vector2(12.37,16.94)
+	e._source_click(target_signup*20)
+	var actual_signup:Dictionary=e.authoring.race_at_id(id)
+	check("native_signup_click_is_free_not_snapped_and_preserves_grid",actual_signup.has("signup") and Vector2(actual_signup.signup.x,actual_signup.signup.y).distance_to(target_signup)<.01 and actual_signup.points==actual_before.points and actual_signup.player_start==actual_before.player_start)
+	check("native_signup_selected_from_canvas",e._pick_race_handle(target_signup*20).get("kind","")=="race_signup")
+	form.signup_radius.value=5
+	check("native_signup_radius_control_changes_only_signup",float(e.authoring.race_at_id(id).signup.radius)==5 and e.authoring.race_at_id(id).points==actual_before.points)
+	form.open_gate_shape(e,true)
+	check("native_signup_shape_board_opens",e.get_children().any(func(node:Node)->bool:return node is AcceptDialog and node.title=="Race signup area"))
+	for node in e.get_children():
+		if node is AcceptDialog and node.title=="Race signup area":node.hide();node.queue_free()
 	var file=FileAccess.open("res://.runtime/race-editor-test/source.json",FileAccess.WRITE)
 	file.store_string(JSON.stringify(e.bridge._python_typed_source(e.authoring.doc)));file.close()
 	var restored=e.authoring.get_script().new();check("race_source_can_be_reopened",restored.load_source("res://.runtime/race-editor-test/source.json") and restored.race_at_id(id).name==race.name and

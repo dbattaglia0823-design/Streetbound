@@ -775,7 +775,7 @@ const RACE_LABEL_FONT:=10
 
 static func race_gate_label(race: Dictionary,index: int,focused: bool,zoom: float) -> String:
 	if zoom<RACE_NAME_ZOOM:return ""
-	if index==0:return str(race.get("name",""))
+	if index==0:return "GRID" if race.has("signup") and focused else "" if race.has("signup") else str(race.get("name",""))
 	if not focused or zoom<RACE_DETAIL_ZOOM:return ""
 	if str(race.get("mode",""))!="circuit" and index==race.get("points",[]).size()-1:return "FIN"
 	return str(index)
@@ -792,7 +792,24 @@ func _draw_races() -> void:
 		var route:=line.duplicate()
 		if race.mode=="circuit":route.append(line[0])
 		draw_polyline(route,Color(.2,.85,.9,.8 if focused else .28),2/maxf(.003,zoom_level),true)
+		if race.has("signup"):
+			var point:Dictionary=race.signup.duplicate(true)
+			var pos:=Vector2(point.x,point.y)*PPM
+			if str(drag_preview.get("kind",""))=="race_signup" and str(drag_preview.get("id",""))==str(race.id):
+				pos=Vector2(drag_preview.get("to",pos));point.x=pos.x/PPM;point.y=pos.y/PPM
+			var level:=int(layer_flags.get("road_isolation_layer",99))
+			if (level==99 or level==int(point.get("road_layer",0))) and (focused or _visible_point(pos)):
+				if focused:
+					if point.has("shape"):GateShape.draw_gate(self,point,PPM,Color("#ffbf63"),2/maxf(.003,zoom_level))
+					else:_interaction_circle(pos,float(point.get("radius",8)),"SIGNUP")
+					draw_dashed_line(pos,line[0],Color("#ffbf63"),1.5/maxf(.003,zoom_level),7/maxf(.003,zoom_level))
+				draw_set_transform(pos,0,Vector2.ONE/maxf(.003,zoom_level))
+				draw_circle(Vector2.ZERO,8,Color("#41321a"));draw_arc(Vector2.ZERO,7,0,TAU,24,Color("#ffbf63"),2,true)
+				if zoom_level>=RACE_NAME_ZOOM:draw_string(ThemeDB.fallback_font,Vector2(10,-4),str(race.name),HORIZONTAL_ALIGNMENT_LEFT,-1,RACE_LABEL_FONT,Color("#ffdfaf"))
+				draw_set_transform(Vector2.ZERO)
 		for i in line.size():
+			var level:=int(layer_flags.get("road_isolation_layer",99))
+			if level!=99 and int(race.points[i].get("road_layer",0))!=level:continue
 			if not focused and not _visible_point(line[i]):continue
 			if focused and not runtime_playtest and (selected_anchor_index<0 or selected_anchor_index==i) and not (gate_shape_edit_id==str(race.id) and gate_shape_edit_index==i):
 				var caption:=("START" if i==0 else "GATE") if zoom_level>=RACE_DETAIL_ZOOM and selected_anchor_index==i else ""

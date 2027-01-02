@@ -20,6 +20,10 @@ var laps: SpinBox
 var required_level: SpinBox
 var radius: SpinBox
 var start_radius: SpinBox
+var signup_radius:SpinBox
+var signup_fields:VBoxContainer
+var signup_shape_button:Button
+var signup_clear_button:Button
 var time_limit: SpinBox
 var opponents: SpinBox
 var formation: OptionButton
@@ -142,6 +146,13 @@ func build(e,parent: Node) -> void:
 	radius=e._number(panel,"Default gate circle radius m",4,60,16)
 	start_radius=e._number(panel,"Default start circle radius m",3,30,8)
 	time_limit=e._number(panel,"Limit sec (0=none)",0,7200,0)
+	signup_fields=VBoxContainer.new();panel.add_child(signup_fields)
+	var signup_label:=Label.new();signup_label.text="RACE SIGNUP (OPTIONAL)";signup_fields.add_child(signup_label)
+	signup_radius=e._number(signup_fields,"Signup circle radius m",3,30,8)
+	e._btn("Place / move race signup",signup_fields,func():begin_signup(e)).tooltip_text="Place the interaction spot freely, separately from the actual race grid."
+	signup_shape_button=e._btn("Edit signup shape",signup_fields,func():open_gate_shape(e,true))
+	signup_clear_button=e._btn("Use race start for signup",signup_fields,func():clear_signup(e))
+	signup_radius.value_changed.connect(func(_value):commit_signup_radius(e))
 	var grid_label:=Label.new();grid_label.text="STARTING GRID";panel.add_child(grid_label)
 	opponents=e._number(panel,"AI opponents",1,Grid.MAX_RIVALS,2)
 	opponents.step=1
@@ -264,6 +275,22 @@ func change_competition(e) -> void:
 func selected_slot() -> int:
 	if grid_slot.item_count==0 or grid_slot.selected<0:return -1
 	return int(grid_slot.get_item_metadata(grid_slot.selected))
+func begin_signup(e)->void:
+	if e._editing_locked() or not e.source_ready:return
+	var id:String=e.source_id
+	if e.authoring.race_at_id(id).is_empty():return
+	e._choose_tool("race_signup");e.source_id=id;e.source_anchor=-2
+	e._refresh_authoring();e.open_event_browser()
+	e._notice("Click anywhere on the selected road level to place the signup area, without moving the race grid. Esc cancels.")
+func clear_signup(e)->void:
+	if e._editing_locked():return
+	if e.authoring.clear_race_signup(e.source_id):e._refresh_authoring();e._notice("Signup now uses the actual race start.")
+func commit_signup_radius(e)->void:
+	if updating or e._editing_locked():return
+	var race:Dictionary=e.authoring.race_at_id(e.source_id)
+	if race.has("signup"):
+		var p:Dictionary=race.signup
+		if e.authoring.set_race_signup(e.source_id,Vector2(p.x,p.y),int(p.get("road_layer",0)),signup_radius.value):e._refresh_authoring()
 func begin_grid(e) -> void:
 	if e._editing_locked() or not e.source_ready:return
 	var id: String=e.source_id
@@ -330,13 +357,16 @@ func begin_gate_shape(e)->void:
 	var index:=clampi(int(objective_index.value)-1,0,race.points.size()-1)
 	e.gate_shape_edit.begin(e,str(race.id),index)
 
-func open_gate_shape(e)->void:
+func open_gate_shape(e,signup:bool=false)->void:
 	if e._editing_locked() or not e.source_ready:return
 	var race:Dictionary=e.authoring.race_at_id(e.source_id)
 	if race.is_empty():return
 	var identity:String=str(race.id)
 	var index:=clampi(int(objective_index.value)-1,0,race.points.size()-1)
+	if signup and not race.has("signup"):return
+	var gate:Dictionary=race.signup if signup else race.points[index]
 	var d:=AcceptDialog.new();d.title=("Start / finish area" if race.mode=="circuit" else "Start area") if index==0 else ("Finish area" if race.mode=="sprint" and index==race.points.size()-1 else "Checkpoint %d area"%index)
+	if signup:d.title="Race signup area"
 	d.ok_button_text="Apply shape"
 	d.min_size=Vector2i.ZERO
 	d.process_mode=Node.PROCESS_MODE_ALWAYS
@@ -351,18 +381,19 @@ func open_gate_shape(e)->void:
 	var available:Vector2=e.get_viewport().get_visible_rect().size
 	var instructions:=Label.new()
 	instructions.text="Circle is the legacy default. Rectangle: drag corners. Polygon: click vertices in order; drag a corner to edit, right-click to remove. Arrow = race direction. Zoom the grid to draw small details. Start inside the area. Checkpoints clear when crossing the center line inside the outlined shape in the route direction and on the correct level."
-	if index==0 and race.mode=="circuit":instructions.text+=" This area is also the finish gate for each lap."
+	if signup:instructions.text="Shape the independent signup area. Start the race while stopped inside it. The actual grid and checkpoints are unchanged."
+	if not signup and index==0 and race.mode=="circuit":instructions.text+=" This area is also the finish gate for each lap."
 	instructions.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
 	body.add_child(instructions)
 	var tools:=HFlowContainer.new();body.add_child(tools)
 	var board=GateCanvas.new();body.add_child(board)
 	board.custom_minimum_size=Vector2(minf(480.0,maxf(280.0,available.x-70.0)),minf(420.0,maxf(240.0,available.y-210.0)))
-	board.heading=GateShape.forward_for(race.points,index,race.mode=="circuit")
-	board.circle_radius=float(race.get("start_radius",8) if index==0 else race.get("checkpoint_radius",16))
-	board.set_vertices(GateShape.vertices(race.points[index]))
+	board.heading=Vector2.UP if signup else GateShape.forward_for(race.points,index,race.mode=="circuit")
+	board.circle_radius=float(gate.get("radius",8) if signup else race.get("start_radius",8) if index==0 else race.get("checkpoint_radius",16))
+	board.set_vertices(GateShape.vertices(gate))
 	var status:=Label.new();body.add_child(status)
 	board.change_callback=func():
-		var point:Dictionary=race.points[index].duplicate(true)
+		var point:Dictionary=gate.duplicate(true)
 		if board.points.is_empty():point.erase("shape")
 		else:point.shape=board.encoded()
 		var valid:bool=(not board.adding or not board.points.is_empty()) and GateShape.valid(point,float(e.authoring.doc.world.width),float(e.authoring.doc.world.height))
@@ -378,7 +409,7 @@ func open_gate_shape(e)->void:
 	e._btn("Grid zoom +",tools,func():board.zoom_grid(.5))
 	e._btn("Grid zoom −",tools,func():board.zoom_grid(2.0))
 	d.confirmed.connect(func():
-		if e._editing_locked() or not e.authoring.set_race_gate_shape(identity,index,board.encoded()):
+		if e._editing_locked() or not (e.authoring.set_race_signup_shape(identity,board.encoded()) if signup else e.authoring.set_race_gate_shape(identity,index,board.encoded())):
 			e._notice(e.authoring.last_error)
 		else:
 			e._refresh_authoring()
@@ -398,7 +429,7 @@ func apply_objective_layer(e) -> void:
 func update(e) -> void:
 	if panel==null or not e.source_ready:return
 	var selected: Dictionary=e.authoring.race_at_id(e.source_id)
-	panel.visible=e.tool_name in ["draw_race","race_grid","race_checkpoint"] or not selected.is_empty()
+	panel.visible=e.tool_name in ["draw_race","race_grid","race_checkpoint","race_signup"] or not selected.is_empty()
 	update_gate_controls(e)
 	edit_button.disabled=selected.is_empty() or e._editing_locked()
 	var in_events:bool=is_instance_valid(e.event_race_settings) and e.race_settings.get_parent()==e.event_race_settings
@@ -410,6 +441,10 @@ func update(e) -> void:
 	grid_edit_fields.visible=not selected.is_empty() and e.tool_name!="draw_race"
 	route_edit_fields.visible=not selected.is_empty() and e.tool_name!="draw_race"
 	updating=true
+	signup_fields.visible=not selected.is_empty() and e.tool_name!="draw_race"
+	signup_shape_button.disabled=not selected.has("signup")
+	signup_clear_button.disabled=not selected.has("signup")
+	signup_radius.set_value_no_signal(float(selected.get("signup",{}).get("radius",start_radius.value)))
 	var stamp: int=hash(e.authoring.doc.get("races",[]))
 	if stamp!=list_stamp:
 		list_stamp=stamp;race_list.clear();race_list.add_item("Draw a new race");race_list.set_item_metadata(0,"")

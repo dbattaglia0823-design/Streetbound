@@ -609,6 +609,36 @@ func save_race(points_m: Array[Vector2],settings: Dictionary,identity: String=""
 
 ## Update the designated player's or rival's race-specific starting slot.
 ## Index -1 is the player; indices 0..9 are AI starting places.
+func set_race_signup(identity:String,position_m:Vector2,layer:int,radius:float=8.0)->bool:
+	var next:=doc.duplicate(true)
+	for race in next.get("races",[]):
+		if str(race.id)!=identity:continue
+		var signup:Dictionary=race.get("signup",{}).duplicate(true)
+		signup.merge({"x":position_m.x,"y":position_m.y,"radius":radius},true)
+		if layer==0:signup.erase("road_layer")
+		else:signup.road_layer=layer
+		race.signup=signup
+		if not RaceDefinition.valid_signup(race,float(doc.world.width),float(doc.world.height)):
+			last_error="Signup area must fit inside the map and have a radius from 3 to 30 m.";return false
+		return _commit(next)
+	return false
+func clear_race_signup(identity:String)->bool:
+	var next:=doc.duplicate(true)
+	for race in next.get("races",[]):
+		if str(race.id)!=identity:continue
+		race.erase("signup")
+		return _commit(next)
+	return false
+func set_race_signup_shape(identity:String,vertices:Array)->bool:
+	var next:=doc.duplicate(true)
+	for race in next.get("races",[]):
+		if str(race.id)!=identity or not race.has("signup"):continue
+		if vertices.is_empty():race.signup.erase("shape")
+		else:race.signup.shape=vertices.duplicate(true)
+		if not RaceDefinition.valid_signup(race,float(doc.world.width),float(doc.world.height)):
+			last_error="Draw a valid signup shape around its center.";return false
+		return _commit(next)
+	return false
 func set_race_grid_slot(identity: String,index: int,position_m: Vector2,rotation_degrees: float=NAN) -> bool:
 	var next: Dictionary=doc.duplicate(true)
 	for race in next.get("races",[]):
@@ -1421,7 +1451,10 @@ func move_shape(category: String, identity: String, delta: Vector2, grid_m: floa
 					end_layers.append(Elevation.endpoint_layer(target,true))
 		for point in target.points:
 			point.x=float(point.x)+delta.x;point.y=float(point.y)+delta.y
-		if category=="races":shift_race_grid(target,delta)
+		if category=="races":
+			shift_race_grid(target,delta)
+			if target.has("signup"):
+				target.signup.x=float(target.signup.x)+delta.x;target.signup.y=float(target.signup.y)+delta.y
 		if category=="roads":
 			for road in next.roads:
 				if str(road.id)==identity or not _same_network(target,road) or bool(road.get("independentEnds",false)):continue
@@ -2811,7 +2844,9 @@ func duplicate_entity(identity: String) -> String:
 			copy.erase("replaces");copy.erase("hidden")
 			if copy.has("points"):
 				for p in copy.points:p.x=float(p.x)+12;p.y=float(p.y)+12
-				if category=="races":shift_race_grid(copy,Vector2(12,12))
+				if category=="races":
+					shift_race_grid(copy,Vector2(12,12))
+					if copy.has("signup"):copy.signup.x=float(copy.signup.x)+12;copy.signup.y=float(copy.signup.y)+12
 			else:copy.x=float(copy.x)+12;copy.y=float(copy.y)+12
 			var next:=doc.duplicate(true);next[category].append(copy)
 			return id if _commit(next) else ""

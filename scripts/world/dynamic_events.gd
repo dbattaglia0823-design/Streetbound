@@ -98,7 +98,8 @@ func configure(data:Dictionary,economy: Object,is_authority:bool)->void:
 			if not point is Dictionary or not _marker_position(point).is_finite() or ObjectiveLayer.point_layer(point)!=0:
 				valid=false
 				break
-		var start: Variant=race.get("player_start",{})
+		var start: Variant=race.get("signup",race.get("player_start",{}))
+		if start is Dictionary and ObjectiveLayer.point_layer(start)!=0:continue
 		if not valid or not start is Dictionary or not _marker_position(start).is_finite():continue
 		var key:=_key("race",id)
 		var base_heat:=int(race.get("race_heat",0))

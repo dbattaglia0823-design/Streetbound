@@ -324,6 +324,15 @@ export function normalizeWorld(raw){
       // Preserve native-editor grid and event configuration on browser import/export.
       const entry={id:r.id,name:title(r.name,'Editor race'),mode,points,laps:integer(r.laps??1,1,20,'race laps'),
         checkpoint_radius:real(r.checkpoint_radius??16,4,60,'checkpoint radius'),start_radius:real(r.start_radius??8,3,30,'race start radius'),time_limit:real(r.time_limit??0,0,7200,'race time limit')};
+      if(r.signup!==undefined){
+        const raw=r.signup;
+        if(!raw||typeof raw!=='object'||Array.isArray(raw)||Object.keys(raw).some(k=>!['x','y','road_layer','radius','shape'].includes(k)))throw new RangeError('Invalid separate race signup');
+        const point={x:real(raw.x,0,width,'signup x'),y:real(raw.y,0,height,'signup y'),radius:real(raw.radius??8,3,30,'signup radius')};
+        const layer=integer(raw.road_layer??0,-2,2,'signup road layer');
+        if(layer)point.road_layer=layer;
+        if(Object.hasOwn(raw,'shape'))point.shape=normalizeRaceShape(raw.shape,point,width,height);
+        entry.signup=point;
+      }
       if(r.race_kind!==undefined){
         entry.race_kind=oneOf(r.race_kind,['point_to_point','circuit','time_trial'],'race type');
         if((entry.race_kind==='circuit')!==(mode==='circuit')||

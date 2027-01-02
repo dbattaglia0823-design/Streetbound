@@ -43,6 +43,8 @@ const STREET_OFF_ROUTE_GRACE_S := 3.0
 var online_world
 var session: Node
 var start_m := Vector2.ZERO
+var active_signup_m:=Vector2.INF
+var active_signup_layer:=99
 var direction := Vector2.UP
 var available := false
 var circuit_navigation: RefCounted
@@ -69,6 +71,7 @@ var dynamic_escape_deadline := 0
 const DYNAMIC_ESCAPE_GRACE_MS := 180000
 const DynamicBonus = preload("res://scripts/world/dynamic_event_bonus.gd")
 const GateShape=preload("res://scripts/world/race_gate_shape.gd")
+const RaceDefinition=preload("res://scripts/world/authored_race_definition.gd")
 var active_start_shape:Dictionary={}
 var active_custom_gates:=false
 var active_stage_radius_m := STAGE_RADIUS_M
@@ -449,12 +452,14 @@ static func authored_event_spec(definition: Dictionary, nav: RefCounted, world: 
 	if not points is Array or points.size() < 2 or not points[0] is Dictionary or not ObjectiveLayer.valid_layer(points[0].get("road_layer",0)):
 		return {}
 	var layer := ObjectiveLayer.point_layer(points[0])
+	var size:Array=world.data.size if is_instance_valid(world) else [1.0e9,1.0e9]
+	if not RaceDefinition.valid_signup(definition,float(size[0]),float(size[1])):return {}
+	var signup:=RaceDefinition.signup_point(definition)
 	var mixed:=MixedRoute.is_mixed(definition)
 	for point in points:
 		if not point is Dictionary or not ObjectiveLayer.valid_layer(point.get("road_layer",0)):
 			return {}
 		if point.has("shape"):
-			var size:Array=world.data.size if is_instance_valid(world) else [1.0e9,1.0e9]
 			if not GateShape.valid(point,float(size[0]),float(size[1])):return {}
 	var mixed_spec:Dictionary={}
 	if mixed:
@@ -514,12 +519,14 @@ static func authored_event_spec(definition: Dictionary, nav: RefCounted, world: 
 		float(definition.get("checkpoint_radius",16)), 4.0, 60.0)
 	return {"kind":kind, "title":str(definition.get("name","Custom Race")).left(80),
 		"start":start, "direction":direction, "navigation":nav, "gates":gates,
+		"signup":RaceDefinition.signup_position(definition) if definition.has("signup") else start,
+		"signup_layer":RaceDefinition.signup_layer(definition),
 		"road_layer":layer,"mixed_grade":mixed,
 		"length":length, "grid":grid, "laps":laps,
 		"reward_settings": definition.duplicate(true),
 		"race_heat": authored_race_heat(definition),
-		"stage_radius":maxf(STAGE_RADIUS_M, float(definition.get("start_radius",8))),
-		"start_shape":points[0].duplicate(true) if points[0].has("shape") else {},
+		"stage_radius":RaceDefinition.signup_radius(definition) if definition.has("signup") else maxf(STAGE_RADIUS_M,float(definition.get("start_radius",8))),
+		"start_shape":signup.duplicate(true) if signup.has("shape") else {},
 		"custom_gates":gates.any(func(g:Dictionary):return g.has("shape")),
 		"gate_radius":checkpoint_radius,
 		"off_route_limit":maxf(STREET_OFF_ROUTE_LIMIT_M, checkpoint_radius * 1.35),
@@ -617,11 +624,11 @@ func _nearest_available_event(car: VehicleController2D) -> String:
 	var distance := INF
 	for key in race_events:
 		var record: Dictionary = race_events[key]
-		if not _layer_eligible(car, int(record.get("road_layer",0))) or (bool(record.get("mixed_grade",false)) and MixedRoute.flat_vehicle_contact(online_world.world,car).is_empty()):
+		if not _layer_eligible(car, int(record.get("signup_layer",record.get("road_layer",0)))) or (bool(record.get("mixed_grade",false)) and MixedRoute.flat_vehicle_contact(online_world.world,car).is_empty()):
 			continue
 		var stage_radius: float = float(record.get("stage_radius",STAGE_RADIUS_M))
 		var gap: float = car.global_position.distance_to(
-			(record["start"] as Vector2) * PPM)
+			(record.get("signup",record["start"]) as Vector2) * PPM)
 		var shape:Dictionary=record.get("start_shape",{})
 		if (GateShape.contains(shape,car.global_position/PPM,stage_radius) if not shape.is_empty() else gap<=stage_radius*PPM) and gap<distance:
 			nearest = str(key)
@@ -637,6 +644,8 @@ func _configure_event(key: String, dynamic:=false) -> bool:
 	event_kind = str(record["kind"])
 	active_title = str(record["title"])
 	start_m = record["start"]
+	active_signup_m=record.get("signup",start_m)
+	active_signup_layer=int(record.get("signup_layer",record.get("road_layer",0)))
 	direction = record["direction"]
 	active_laps = int(record.get("laps",1))
 	active_grid = record.get("grid",{})
@@ -774,8 +783,8 @@ func _stage_level_ok(car:VehicleController2D)->bool:
 	return _layer_eligible(car,active_road_layer) and (not active_mixed_grade or not MixedRoute.flat_vehicle_contact(online_world.world,car).is_empty())
 
 func _near_start(car: VehicleController2D) -> bool:
-	return is_instance_valid(car) and not car.garage_ghost and not car.race_grid_locked() and _stage_level_ok(car) and \
-		(GateShape.contains(active_start_shape,car.global_position/PPM,active_stage_radius_m) if not active_start_shape.is_empty() else car.global_position.distance_to(start_m * PPM) <= active_stage_radius_m * PPM) and \
+	return is_instance_valid(car) and not car.garage_ghost and not car.race_grid_locked() and _layer_eligible(car,active_signup_layer if active_signup_layer!=99 else active_road_layer) and (not active_mixed_grade or not MixedRoute.flat_vehicle_contact(online_world.world,car).is_empty()) and \
+		(GateShape.contains(active_start_shape,car.global_position/PPM,active_stage_radius_m) if not active_start_shape.is_empty() else car.global_position.distance_to((active_signup_m if active_signup_m.is_finite() else start_m) * PPM) <= active_stage_radius_m * PPM) and \
 		car.linear_velocity.length() <= STAGE_MAX_SPEED_PX
 
 func _is_connected(id: int) -> bool:
@@ -1914,14 +1923,14 @@ func _draw() -> void:
 				draw_line(center-side,center+side,Color(0.18,.92,.98,.95),4.0,true)
 				draw_circle(center-side,6.0,Color(0.18,.92,.98,.95));draw_circle(center+side,6.0,Color(0.18,.92,.98,.95))
 	# Every placed Map Builder race becomes visible in the shared world.
-	var starts: Array[Vector2] = []
 	for key in race_events:
-		if int(race_events[key].get("road_layer",0)) == _view_layer:
-			var shape:Dictionary=race_events[key].get("start_shape",{})
-			if not shape.is_empty():GateShape.draw_gate(self,shape,PPM,Color("#ef7929"),3)
-			else:starts.append(race_events[key]["start"])
-	for anchor in starts:
-		var x := anchor * PPM
-		draw_circle(x, STAGE_RADIUS_M * PPM, Color(0.98, 0.48, 0.16, 0.04))
-		draw_arc(x, STAGE_RADIUS_M * PPM, 0, TAU, 72,
-			Color(0.92, 0.44, 0.16, 0.65), 2.0, true)
+		var record:Dictionary=race_events[key]
+		if int(record.get("signup_layer",record.get("road_layer",0))) != _view_layer:continue
+		var shape:Dictionary=record.get("start_shape",{})
+		if not shape.is_empty():
+			GateShape.draw_gate(self,shape,PPM,Color("#ef7929"),3)
+		else:
+			var x:Vector2=Vector2(record.get("signup",record["start"]))*PPM
+			var radius:=float(record.get("stage_radius",STAGE_RADIUS_M))*PPM
+			draw_circle(x,radius,Color(0.98,0.48,0.16,0.04))
+			draw_arc(x,radius,0,TAU,72,Color(0.92,0.44,0.16,0.65),2.0,true)

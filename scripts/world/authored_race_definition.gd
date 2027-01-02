@@ -21,6 +21,28 @@ static func valid_rewards_and_opponents(race: Dictionary) -> bool:
 		if typeof(amount) not in [TYPE_INT,TYPE_FLOAT] or not is_finite(float(amount)):return false
 		if float(amount)!=floorf(float(amount)) or float(amount)<0 or float(amount)>setting[1]:return false
 	return OnlineRewards.valid_settings(race)
+## Optional independent registration spot. Keep legacy race gates identical.
+static func signup_point(race:Dictionary)->Dictionary:
+	return race.get("signup",race.get("points",[{}])[0])
+static func signup_radius(race:Dictionary)->float:
+	return float(race.signup.get("radius",8)) if race.has("signup") else float(race.get("start_radius",8))
+static func signup_position(race:Dictionary)->Vector2:
+	var p:=signup_point(race)
+	return Vector2(float(p.get("x",0)),float(p.get("y",0)))
+static func signup_layer(race:Dictionary)->int:
+	return ObjectiveLayer.point_layer(signup_point(race))
+static func valid_signup(race:Dictionary,width:float,height:float)->bool:
+	if not race.has("signup"):return true
+	var raw:Variant=race.signup
+	if not raw is Dictionary:return false
+	for key in raw:
+		if key not in ["x","y","radius","road_layer","shape"]:return false
+	for key in ["x","y","radius"]:
+		var value:Variant=raw.get(key,8 if key=="radius" else null)
+		if typeof(value) not in [TYPE_INT,TYPE_FLOAT] or not is_finite(float(value)):return false
+	var p:=Vector2(float(raw.x),float(raw.y))
+	var radius:=float(raw.get("radius",8))
+	return p.x>=0 and p.y>=0 and p.x<=width and p.y<=height and radius>=3 and radius<=30 and ObjectiveLayer.valid_layer(raw.get("road_layer",0)) and Shape.valid(raw,width,height)
 static func valid(race: Dictionary,width: float,height: float) -> bool:
 	if not str(race.get("id","")).begins_with("race-") or str(race.get("name","")).strip_edges().is_empty() or str(race.get("name","")).length()>80:return false
 	if not preload("res://scripts/world/competition.gd").valid(race):return false
@@ -45,4 +67,4 @@ static func valid(race: Dictionary,width: float,height: float) -> bool:
 		var number= race.get(spec[0],{"laps":1,"checkpoint_radius":16,"start_radius":8,"time_limit":0}[spec[0]])
 		if not typeof(number) in [TYPE_INT,TYPE_FLOAT] or not is_finite(float(number)) or float(number)<spec[1] or float(number)>spec[2]:return false
 	var laps: float=float(race.get("laps",1))
-	return laps==floorf(laps) and Grid.valid_grid(race,width,height) and valid_rewards_and_opponents(race) and EventRules.valid_event(race)
+	return laps==floorf(laps) and valid_signup(race,width,height) and Grid.valid_grid(race,width,height) and valid_rewards_and_opponents(race) and EventRules.valid_event(race)

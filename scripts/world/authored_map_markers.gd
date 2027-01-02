@@ -472,7 +472,7 @@ func _activate_marker(marker:Dictionary)->void:
 		"race_start","checkpoint","finish","custom":
 			var race:=_linked_race(str(properties.get("race_id","")))
 			if race!=null and is_instance_valid(map_hud) and is_instance_valid(map_hud.waypoints):
-				map_hud.waypoints.set_destination(race.start_m,str(race.race_title),ObjectiveLayer.point_layer(race.definition.points[0]))
+				map_hud.waypoints.set_destination(race.interaction_m,str(race.race_title),race.interaction_layer)
 			else:
 				_show_info(_nearby,"This marker is available as a map landmark. Link a race to navigate to its start.")
 

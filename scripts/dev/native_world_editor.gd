@@ -1069,7 +1069,8 @@ func _set_multi(ids: Array) -> void:
 
 func _selection_hit(at: Vector2) -> String:
 	if road_selection_layer!=99:
-		var hit:=_pick_source_marker(at)
+		var hit:=_pick_race_handle(at)
+		if hit.is_empty():hit=_pick_source_marker(at)
 		if hit.is_empty():hit=_pick_source_prop(at)
 		if hit.is_empty():hit=_pick_source_road(at)
 		return str(hit.get("id",""))
@@ -1232,12 +1233,12 @@ func _choose_tool(mode: String) -> void:
 		gizmos.source_anchor_mode = mode == "anchor"
 		gizmos.set_pending_shape(draft_points,mode)
 	pending_drag.clear()
-	if mode not in ["move_prop","select_box","anchor","race_grid","race_checkpoint","race_shape"]:source_id = ""
+	if mode not in ["move_prop","select_box","anchor","race_grid","race_checkpoint","race_shape","race_signup"]:source_id = ""
 	selected={}
 	gizmos.set_selection({})
 	source_anchor = -1
 	mode_label.text={"select_box":"BOX SELECT","place_circle_road":"CIRCULAR ROAD","draw_race":"RACE ROUTE","draw_sidewalk":"BRANCHING SIDEWALKS","draw_guardrail":"GUARDRAILS","move_prop":"SELECT / EDIT","draw_road":"DRAW ROAD","draw_terrain":"TERRAIN REGION",
-		"place_marker":"GAME MARKER","place_dealership":"PLACE DEALERSHIP","race_grid":"RACE START GRID","race_checkpoint":"ADD RACE CHECKPOINT","race_shape":"RACE GATE SHAPE","anchor":"ROAD / PATH POINTS","pan":"PAN VIEW"}.get(mode,"SCENERY")
+		"place_marker":"GAME MARKER","place_dealership":"PLACE DEALERSHIP","race_signup":"PLACE RACE SIGNUP","race_grid":"RACE START GRID","race_checkpoint":"ADD RACE CHECKPOINT","race_shape":"RACE GATE SHAPE","anchor":"ROAD / PATH POINTS","pan":"PAN VIEW"}.get(mode,"SCENERY")
 	_update_active_tool_style()
 	_update_context_panels()
 	_notice({"move_prop":"Drag empty space to select several objects, or drag a selection to move it. Use Box Select to start on any object.",
@@ -1249,6 +1250,7 @@ func _choose_tool(mode: String) -> void:
 		"draw_race":"Click the road for start, checkpoints and finish, in order. Enter saves; a circuit loops back to start.",
 		"race_checkpoint":"Click on a road to insert a checkpoint after the selected gate. Esc returns to Select/Edit.",
 		"race_shape":"Draw or drag a gate shape on the map. Apply or Escape to return.",
+		"race_signup":"Click anywhere on the selected grade to place the race signup. Esc cancels.",
 		"race_grid":"Click to place the chosen grid slot. Drag a saved slot to move it; Esc returns to Select/Edit.",
 		"draw_terrain":"Choose a material, click polygon vertices, then FINISH or Enter.",
 		"place_marker":"Choose a marker type and click to place.",
@@ -1916,6 +1918,14 @@ func _source_click(world_px: Vector2) -> void:
 	if tool_name=="place_dealership":
 		dealer_editor.place_at(_snap_point(world_px/PPM))
 		return
+	if tool_name=="race_signup":
+		var identity:=source_id
+		var level:=_placement_road_level(world_px)
+		if authoring.set_race_signup(identity,world_px/PPM,level,race_editor.signup_radius.value):
+			_choose_tool("move_prop");source_id=identity;source_anchor=-2
+			_refresh_authoring();_notice("Signup placed. Race grid and route are unchanged. Save to Game when ready.")
+		else:_notice(authoring.last_error)
+		return
 	if tool_name=="race_checkpoint":
 		var snapped_checkpoint: Vector2=_road_draw_point(world_px/PPM,true,true)
 		if not snapped_checkpoint.is_finite():
@@ -2072,7 +2082,7 @@ func _source_click(world_px: Vector2) -> void:
 		pending_drag=area_handle;pending_drag.grab=world_px;pending_drag.to=area_handle.from
 		source_anchor=int(area_handle.index)
 		_refresh_authoring();return
-	var race_handle: Dictionary=_pick_race_handle(world_px) if road_selection_layer==99 else {}
+	var race_handle: Dictionary=_pick_race_handle(world_px)
 	if race_handle.is_empty() and tool_name=="move_prop" and road_selection_layer==99:
 		var race_id: String=_pick_any_race_start(world_px)
 		if not race_id.is_empty():
@@ -2084,8 +2094,9 @@ func _source_click(world_px: Vector2) -> void:
 	if not race_handle.is_empty():
 		selected={};gizmos.set_selection({})
 		source_id=str(race_handle.id);source_anchor=int(race_handle.index);pending_drag=race_handle;pending_drag.grab=world_px;pending_drag.to=race_handle.from
-		race_editor.objective_index.max_value=authoring.race_at_id(source_id).points.size()
-		race_editor.objective_index.set_value_no_signal(source_anchor+1)
+		if source_anchor>=0:
+			race_editor.objective_index.max_value=authoring.race_at_id(source_id).points.size()
+			race_editor.objective_index.set_value_no_signal(source_anchor+1)
 		if is_instance_valid(inspector_tabs):inspector_tabs.current_tab=0
 		_refresh_authoring();return
 	var hit: Dictionary={}
@@ -2229,6 +2240,9 @@ func _finish_source_drag(world_px: Vector2) -> void:
 	elif str(drag.kind)=="race_grid":
 		ok=authoring.set_race_grid_slot(str(drag.id),int(drag.index),
 			_snap_point((Vector2(drag.from)+world_px-Vector2(drag.grab))/PPM))
+	elif str(drag.kind)=="race_signup":
+		var prior:Dictionary=authoring.race_at_id(str(drag.id)).get("signup",{})
+		if not prior.is_empty():ok=authoring.set_race_signup(str(drag.id),destination_m,int(prior.get("road_layer",0)),float(prior.get("radius",8)))
 	elif str(drag.kind)=="race_point":
 		var snapped_gate: Vector2=_road_draw_point(destination_m,true,true)
 		if snapped_gate.is_finite():ok=authoring.move_race_point(str(drag.id),int(drag.index),snapped_gate)
@@ -2634,7 +2648,7 @@ func _unhandled_input(event: InputEvent) -> void:
 			if active and (key.keycode == KEY_ESCAPE or key.physical_keycode == KEY_ESCAPE):
 				if not event_placement.is_empty() or tool_name=="draw_race":
 					_event_cancel_active();_consume_input();return
-				if tool_name in ["race_grid","race_checkpoint","landscape_brush","draw_river","measure"]:
+				if tool_name in ["race_grid","race_checkpoint","race_signup","landscape_brush","draw_river","measure"]:
 					if not pending_drag.is_empty() or not draft_points.is_empty():_cancel_gesture()
 					else:_choose_tool("move_prop")
 					_consume_input()
@@ -2893,6 +2907,8 @@ func _update_drag_preview(at: Vector2) -> void:
 		pending_drag.to=_snap_point((Vector2(pending_drag.from)+at-Vector2(pending_drag.grab))/PPM)*PPM
 	elif pending_drag.kind=="race_grid":
 		pending_drag.to=_snap_point((Vector2(pending_drag.from)+at-Vector2(pending_drag.grab))/PPM)*PPM
+	elif pending_drag.kind=="race_signup":
+		pending_drag.to=Vector2(pending_drag.from)+at-Vector2(pending_drag.grab)
 	elif pending_drag.kind=="race_point":
 		var target: Vector2=_road_draw_point(at/PPM,true,true)
 		pending_drag.to=(target*PPM if target.is_finite() else Vector2(pending_drag.from))
@@ -3390,6 +3406,7 @@ func _selected_record() -> Dictionary:
 func _record_position(record: Dictionary) -> Vector2:
 	var item: Dictionary=record.item
 	if item.has("points"):
+		if record.category=="races" and source_anchor==-2 and item.has("signup"):return Vector2(item.signup.x,item.signup.y)
 		if record.category in ["roads","races"] and source_anchor>=0 and source_anchor<item.points.size():
 			return Vector2(item.points[source_anchor].x,item.points[source_anchor].y)
 		if record.category=="roads":
@@ -3679,7 +3696,7 @@ func _remove_point() -> void:
 		else:_notice(authoring.last_error)
 		return
 	if not authoring.race_at_id(source_id).is_empty():
-		if authoring.change_race_points(source_id,maxi(0,source_anchor),true):source_anchor=-1;_refresh_authoring()
+		if (authoring.clear_race_signup(source_id) if source_anchor==-2 else authoring.change_race_points(source_id,maxi(0,source_anchor),true)):source_anchor=-1;_refresh_authoring()
 		else:_notice(authoring.last_error)
 		return
 	var road: Dictionary=authoring.road_at_id(source_id)
@@ -3778,6 +3795,7 @@ func build_event_browser(parent: VBoxContainer) -> void:
 			event_actions["race_edit"]=_btn("Race settings & rewards",page,_event_edit)
 			event_actions["race_shape"]=_btn("Edit gate shape on map",page,_event_shape);event_actions.race_shape.name="EventEditGateShape"
 			event_actions["race_grid"]=_btn("Edit starting grid",page,_event_grid);event_actions.race_grid.name="EventEditStartingGrid"
+			event_actions["race_signup"]=_btn("Place / move race signup",page,_event_signup)
 			event_actions.race_duplicate=_btn("Duplicate race",page,_event_duplicate)
 			event_actions["checkpoint"]=_btn("Add checkpoint",page,_event_add_checkpoint)
 			event_actions["redraw"]=_btn("Redraw route",page,_event_redraw)
@@ -3795,7 +3813,7 @@ func build_event_browser(parent: VBoxContainer) -> void:
 	event_actions.cancel_placement.hide()
 	event_status.text="Select a name to focus the map. Double-click to edit."
 	event_tabs.tab_changed.connect(func(_index: int):
-		if not event_placement.is_empty() or tool_name in ["draw_race","race_grid","race_checkpoint"]:_event_cancel_active()
+		if not event_placement.is_empty() or tool_name in ["draw_race","race_grid","race_checkpoint","race_signup"]:_event_cancel_active()
 		event_selection.clear();_refresh_event_browser(true);_update_context_panels())
 
 func open_event_browser() -> void:
@@ -3833,7 +3851,7 @@ func _refresh_event_browser(force: bool=false) -> void:
 		event_lists[tab].visible=not busy
 		event_new_buttons[tab].visible=not busy
 		event_objectives[tab].visible=not busy
-	for key in ["race_edit","race_shape","race_grid","checkpoint","redraw","race_duplicate","races_focus"]:event_actions[key].visible=not drawing
+	for key in ["race_edit","race_shape","race_grid","race_signup","checkpoint","redraw","race_duplicate","races_focus"]:event_actions[key].visible=not drawing
 	for key in ["contract_edit","contract_duplicate","dropoff","robbery","contracts_focus"]:event_actions[key].visible=not placing_contract
 	var identity:=str(event_selection.get("id",""))
 	var selected: bool=not identity.is_empty() and _workspace_selectable(identity)
@@ -3842,7 +3860,7 @@ func _refresh_event_browser(force: bool=false) -> void:
 	var offer:=_event_offer() if selected else {}
 	event_actions.location_edit.disabled=kind!="locations" or str(contact.get("type","")) not in ["dealership","fuel","fast_travel","home","arrested_spawn","player_spawn","custom"]
 	event_actions.contract_duplicate.disabled=offer.is_empty()
-	for key in ["race_edit","race_shape","race_grid","checkpoint","redraw","race_duplicate"]:event_actions[key].disabled=race.is_empty()
+	for key in ["race_edit","race_shape","race_grid","race_signup","checkpoint","redraw","race_duplicate"]:event_actions[key].disabled=race.is_empty()
 	event_actions.garage_edit.disabled=kind!="garages" or str(contact.get("type",""))!="garage"
 	event_actions.contract_edit.disabled=contact.is_empty() or kind!="contracts" or (not str(event_selection.get("offer_id","")).is_empty() and offer.is_empty())
 	event_actions.dropoff.disabled=offer.is_empty()
@@ -3856,6 +3874,8 @@ func _refresh_event_objectives(race: Dictionary,contact: Dictionary,offer: Dicti
 	var previous_race: Variant=races.get_selected_metadata() if races.selected>=0 else null
 	var previous_contract: Variant=contracts.get_selected_metadata() if contracts.selected>=0 else null
 	races.clear();contracts.clear()
+	if race.has("signup"):
+		races.add_item("Signup / interaction");races.set_item_metadata(0,-2)
 	for i in race.get("points",[]).size():
 		var label: String="Start / finish" if i==0 and race.mode=="circuit" else "Start" if i==0 else "Finish" if i==race.points.size()-1 and race.mode=="sprint" else "Checkpoint %d"%i
 		races.add_item(label);races.set_item_metadata(races.item_count-1,i)
@@ -3919,7 +3939,7 @@ func _event_selected(index: int,kind: String) -> void:
 	if index<0 or index>=list.item_count:return
 	var entry: Dictionary=list.get_item_metadata(index)
 	event_selection=entry.duplicate()
-	if _event_focus(str(entry.id),0 if kind=="races" else -1):
+	if _event_focus(str(entry.id),(-2 if authoring.race_at_id(str(entry.id)).has("signup") else 0) if kind=="races" else -1):
 		event_status.text=str(entry.title)+" • "+str(entry.detail)
 
 func _event_edit() -> void:
@@ -3933,7 +3953,12 @@ func _event_shape() -> void:
 	if option.selected<0:return
 	var identity:=str(event_selection.get("id",""))
 	var gate:=int(option.get_selected_metadata())
-	if _event_focus(identity,gate):gate_shape_edit.begin(self,identity,gate)
+	if _event_focus(identity,gate):
+		if gate==-2:race_editor.open_gate_shape(self,true)
+		else:gate_shape_edit.begin(self,identity,gate)
+
+func _event_signup()->void:
+	if _event_focus(str(event_selection.get("id","")),-2):race_editor.begin_signup(self)
 
 func _event_grid() -> void:
 	if _event_focus(str(event_selection.get("id","")),0):race_editor.begin_grid(self)
@@ -4038,7 +4063,7 @@ func _event_alternate() -> void:
 
 func _event_cancel_active() -> void:
 	if not event_placement.is_empty():_event_cancel();return
-	if tool_name in ["draw_race","race_checkpoint","race_grid"]:
+	if tool_name in ["draw_race","race_checkpoint","race_grid","race_signup"]:
 		_choose_tool("move_prop");open_event_browser();_notice("Exited event placement. Committed edits are unchanged.")
 
 func _event_place_at(world_px: Vector2) -> void:
@@ -5024,7 +5049,7 @@ func _pick_any_race_start(at: Vector2) -> String:
 	var identity: String=""
 	for race in authoring.doc.get("races",[]):
 		if race.get("points",[]).is_empty():continue
-		var start: Dictionary=race.points[0]
+		var start: Dictionary=race.get("signup",race.points[0])
 		var distance: float=Vector2(float(start.x),float(start.y)).distance_to(at/PPM)*PPM
 		if distance<nearest:
 			nearest=distance;identity=str(race.id)
@@ -5036,7 +5061,13 @@ func _pick_race_handle(at: Vector2) -> Dictionary:
 	var result: Dictionary={}
 	for race in authoring.doc.get("races",[]):
 		if not _workspace_selectable(str(race.id)):continue
+		if race.has("signup") and (road_selection_layer==99 or int(race.signup.get("road_layer",0))==road_selection_layer):
+			var p:=Vector2(float(race.signup.x),float(race.signup.y))*PPM
+			var distance:=p.distance_to(at)
+			if distance<best:
+				best=distance;result={"id":str(race.id),"kind":"race_signup","index":-2,"from":p}
 		for i in race.points.size():
+			if road_selection_layer!=99 and int(race.points[i].get("road_layer",0))!=road_selection_layer:continue
 			var gate: Dictionary=EditSession.race_gate_marker(race,i)
 			var p:=Vector2(gate.x,gate.y)*PPM
 			var distance:=p.distance_to(at)

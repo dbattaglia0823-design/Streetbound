@@ -41,7 +41,7 @@ func race_at(local_point: Vector2) -> Node2D:
 	var best: Node2D;var distance:=18.0
 	for race in races:
 		if not is_instance_valid(race) or not bool(race.get("available")):continue
-		var at: Vector2=mapped(race.get("start_m"))
+		var at: Vector2=mapped((race.get("interaction_m") if race.get("interaction_m")!=null else race.get("start_m")))
 		if at.distance_to(local_point)<distance:distance=at.distance_to(local_point);best=race
 	return best
 
@@ -151,7 +151,7 @@ func _draw() -> void:
 					font_size,Color("f6d49b"))
 		for race in races:
 			if not is_instance_valid(race) or not bool(race.get("available")):continue
-			var p:=_draw_point(race.get("start_m"))
+			var p:=_draw_point((race.get("interaction_m") if race.get("interaction_m")!=null else race.get("start_m")))
 			if not clip.has_point(p):continue
 			var radius: float=(6.0 if map_view.miniature else 10.0)*density
 			draw_circle(p,radius+2*density,Color("103c43"));draw_circle(p,radius,Color("4edee4"))

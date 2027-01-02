@@ -1,4 +1,4 @@
-import {normalizeRaceShape,rectangleRaceShape,transformRaceShape,formatRaceShape,parseRaceShape,drawRaceObjectiveShapes} from './race-objective-shape.js';
+import {normalizeRaceShape,rectangleRaceShape,transformRaceShape,formatRaceShape,parseRaceShape,drawRaceObjectiveShapes,drawRaceSignup} from './race-objective-shape.js';
 import {JUMP_FIELDS} from './world-road-jump.js';
 import {LAYER_HEIGHT_M,roadElevation,roadsOnLayer} from './world-road-elevation.js';
 import {
@@ -227,7 +227,8 @@ function render(){
       ?{position:hover,radius:Number($('brush-radius').value),erase:$('scenery-erase').checked}:null,
     showBoundaries:$('show-boundaries').checked,auditIssues:auditUI.issues});
   if(editingRace){
-    drawRaceObjectiveShapes(ctx,(doc.races??[]).find(r=>r.id===selectedRaceId),selectedRacePointIndex,zoom);
+    drawRaceObjectiveShapes(ctx,(doc.races??[]).find(r=>r.id===selectedRaceId),selectedRacePointIndex,zoom,visibleRoadLayer());
+    for(const race of doc.races??[])if(race.id!==selectedRaceId&&race.signup)drawRaceSignup(ctx,race,false,zoom,visibleRoadLayer());
   }
   ctx.restore();
   ctx.setTransform(dpr,0,0,dpr,0,0);
@@ -740,13 +741,13 @@ function changeContactOffer(updater,message='Updated contact job.'){
     return properties;
   },message);
 }
-let selectedRaceId='',selectedRacePointIndex=0;
+let selectedRaceId='',selectedRacePointIndex=0,placingRaceSignup=false;
 function raceObjectiveName(race,i){
-  return i===0?'Start':i===race.points.length-1&&race.mode==='sprint'?'Finish':'Checkpoint '+i;
+  return i===-1?'Signup / interaction':i===0?'Start':i===race.points.length-1&&race.mode==='sprint'?'Finish':'Checkpoint '+i;
 }
 function selectedRaceObjective(){
   const race=(doc.races??[]).find(r=>r.id===selectedRaceId);
-  return race?{race,point:race.points[selectedRacePointIndex]}:null;
+  return race?{race,point:selectedRacePointIndex===-1?race.signup:race.points[selectedRacePointIndex]}:null;
 }
 function raceShapeNotice(message,error=false){
   const target=$('race-shape-validation');
@@ -757,11 +758,13 @@ function refreshRaceShapeEditor(race){
   const select=$('race-shape-point');
   select.replaceChildren();
   selectedRacePointIndex=Math.min(selectedRacePointIndex,race.points.length-1);
+  if(selectedRacePointIndex===-1&&!race.signup)selectedRacePointIndex=0;
+  if(race.signup)select.add(new Option("Signup / interaction",String(-1)));
   race.points.forEach((p,i)=>select.add(new Option(raceObjectiveName(race,i)+' · '+Math.round(p.x)+', '+Math.round(p.y),String(i))));
   select.value=String(selectedRacePointIndex);
-  const p=race.points[selectedRacePointIndex];
+  const p=selectedRacePointIndex===-1?race.signup:race.points[selectedRacePointIndex];
   $('race-shape-center-x').value=p.x;$('race-shape-center-y').value=p.y;
-  const radius=selectedRacePointIndex===0?race.start_radius??8:race.checkpoint_radius??16;
+  const radius=selectedRacePointIndex===-1?p.radius??8:selectedRacePointIndex===0?race.start_radius??8:race.checkpoint_radius??16;
   $('race-shape-mode').textContent=p.shape?'POLYGON · '+p.shape.length+' VERTICES':'CIRCLE · '+radius+' m RADIUS';
   $('race-shape-vertices').value=formatRaceShape(p.shape??rectangleRaceShape(12,8));
   $('race-shape-rotate').disabled=$('race-shape-resize').disabled=!p.shape;
@@ -774,7 +777,7 @@ function changeRaceShape(edit,message){
   try{
     const next=edit({...current.point});
     if(Object.hasOwn(next,'shape'))next.shape=normalizeRaceShape(next.shape,next,doc.world.width,doc.world.height);
-    const committed=changeRaceConfiguration({points:current.race.points.map((p,i)=>i===selectedRacePointIndex?next:p)},message);
+    const committed=changeRaceConfiguration(selectedRacePointIndex===-1?{signup:next}:{points:current.race.points.map((p,i)=>i===selectedRacePointIndex?next:p)},message);
     raceShapeNotice(committed?message:'Invalid objective edit; the saved trigger has not changed.',!committed);
     return committed;
   }catch(e){raceShapeNotice(e.message,true);errorMessage(e);return false;}
@@ -783,7 +786,7 @@ function focusRaceShape(){
   const current=selectedRaceObjective();
   if(!current?.point)return;
   const p=current.point;
-  const radius=p.shape?Math.max(...p.shape.map(v=>Math.hypot(...v))):selectedRacePointIndex===0?current.race.start_radius??8:current.race.checkpoint_radius??16;
+  const radius=p.shape?Math.max(...p.shape.map(v=>Math.hypot(...v))):selectedRacePointIndex===-1?p.radius??8:selectedRacePointIndex===0?current.race.start_radius??8:current.race.checkpoint_radius??16;
   zoom=clamp(Math.min(viewport.clientWidth,viewport.clientHeight)/Math.max(65,radius*3.4),minZoom,maxZoom);
   focusPoint(p);
 }
@@ -801,6 +804,8 @@ function refreshRaceEditor(){
   $('race-edit-form').hidden=!race;
   if(!race)return;
   refreshRaceShapeEditor(race);
+  $('race-signup-radius').value=race.signup?.radius??8;
+  $('race-signup-clear').disabled=!race.signup;
   $('race-edit-summary').textContent=race.mode.toUpperCase()+' / '+
     race.points.length+' CHECKPOINTS / '+(race.laps??1)+' LAPS';
   for(const [id,value] of [
@@ -821,13 +826,14 @@ function refreshRaceEditor(){
   ])$(id).value=value;
   const fields=$('race-objective-layer-fields');
   fields.replaceChildren();
-  race.points.forEach((point,i)=>{
+  [...(race.signup?[{...race.signup,_signup:true}]:[]),...race.points].forEach((point,index)=>{
+    const i=point._signup?-1:index-(race.signup?1:0);
     const label=document.createElement('label');label.className='field';
-    label.textContent=(i===0?'Start':i===race.points.length-1&&race.mode==='sprint'?'Finish':'Checkpoint '+i)+' · '+Math.round(point.x)+', '+Math.round(point.y);
+    label.textContent=(raceObjectiveName(race,i))+' · '+Math.round(point.x)+', '+Math.round(point.y);
     const input=document.createElement('select');
     for(let layer=-2;layer<=2;layer++)input.add(new Option(layer+' ('+(layer*6)+' m)',String(layer)));
     input.value=String(point.road_layer??0);
-    input.addEventListener('change',()=>changeRaceConfiguration({points:race.points.map((p,j)=>j===i?{...p,road_layer:Number(input.value)}:p)},'Updated objective road layer.'));
+    input.addEventListener('change',()=>changeRaceConfiguration(i===-1?{signup:{...race.signup,road_layer:Number(input.value)}}:{points:race.points.map((p,j)=>j===i?{...p,road_layer:Number(input.value)}:p)},'Updated objective road layer.'));
     label.append(input);fields.append(label);
   });
   $('race-edit-repeatable').checked=race.repeatable!==false;
@@ -1336,6 +1342,15 @@ canvas.addEventListener('pointerdown',event=>{
   }
   if(p.x<0||p.y<0||p.x>doc.world.width||p.y>doc.world.height)return;
   canvas.focus({preventScroll:true});
+  if(placingRaceSignup){
+    const race=(doc.races??[]).find(r=>r.id===selectedRaceId);
+    if(!race){placingRaceSignup=false;return;}
+    const layer=visibleRoadLayer()==='all'?(race.signup?.road_layer??race.points[0].road_layer??0):visibleRoadLayer();
+    const signup={...race.signup,x:p.x,y:p.y,road_layer:layer,radius:Number($('race-signup-radius').value)};
+    selectedRacePointIndex=-1;
+    if(changeRaceConfiguration({signup},'Placed independent race signup. Grid and route unchanged.'))placingRaceSignup=false;
+    return;
+  }
   if(tool==='road'||tool==='guardrail'||tool==='terrain'){addDraftPoint(p,event.detail);return;}
   if(tool==='prop'){
     if($('scenery-paint').checked||$('scenery-erase').checked){beginSpray(event,p);return;}
@@ -1355,6 +1370,10 @@ canvas.addEventListener('pointerdown',event=>{
     return;
   }
   if(tool==='select'){
+    if($('race-event-config').open||$('race-shape-config').open){
+      const grade=visibleRoadLayer(),hit=(doc.races??[]).filter(r=>r.signup&&(grade==='all'||(r.signup.road_layer??0)===grade)).map(r=>({r,d:distance(r.signup,p)})).sort((a,b)=>a.d-b.d)[0];
+      if(hit&&hit.d<=Math.max(3,10/zoom)){selectedRaceId=hit.r.id;selectedRacePointIndex=-1;refreshRaceEditor();requestRender();return;}
+    }
     if(runtimePreview&&(adoptGameProp||event.ctrlKey)){
       const source=pickRuntimeProp(runtimePreview,doc,p,clamp(9/zoom,6,48));
       if(!source){
@@ -1513,6 +1532,7 @@ document.addEventListener('keydown',event=>{
   if(event.ctrlKey||event.metaKey||event.altKey)return;
   if(event.key==='Escape'&&gesture?.mode==='spray'){finishSpray(true);return;}
   if(event.key==='Escape'&&pointInsertMode){pointInsertMode=null;refreshInspector();requestRender();status('Point insertion canceled.');return;}
+  if(event.key==='Escape'&&placingRaceSignup){placingRaceSignup=false;status('Signup placement canceled.');return;}
   if(event.key==='Escape'&&draft){cancelDraft();return;}
   if(event.key==='Enter'&&draft){event.preventDefault();finishDraft();return;}
   if(event.key==='Delete'&&selection){event.preventDefault();deleteSelected();return;}
@@ -1954,7 +1974,18 @@ $('contact-offer-kind').addEventListener('change',e=>{
 
 // Editing a trigger never rewrites the starting grid or race identity.
 // An explicitly moved center retains its local polygon offsets.
+$('race-signup-place').addEventListener('click',()=>{
+  placingRaceSignup=true;setTool('select');status('Click anywhere on the chosen road level to place the signup. Escape cancels.');
+});
+$('race-signup-clear').addEventListener('click',()=>{
+  selectedRacePointIndex=0;placingRaceSignup=false;changeRaceConfiguration({signup:undefined},'Signup restored to actual race start.');
+});
+$('race-signup-radius').addEventListener('change',e=>{
+  const race=(doc.races??[]).find(r=>r.id===selectedRaceId);
+  if(race?.signup)changeRaceConfiguration({signup:{...race.signup,radius:e.target.valueAsNumber}},'Changed signup radius.');
+});
 $('race-edit-select').addEventListener('change',e=>{
+  placingRaceSignup=false;
   selectedRaceId=e.target.value;
   selectedRacePointIndex=0;
   refreshRaceEditor();requestRender();

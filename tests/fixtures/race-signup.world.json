@@ -1,0 +1,223 @@
+{
+  "format": "gdt.racing-world",
+  "version": 2,
+  "name": "QA shared grid separated signup",
+  "customMap": true,
+  "world": {
+    "width": 800,
+    "height": 800,
+    "seed": 1847,
+    "base": "grass"
+  },
+  "roads": [
+    {
+      "id": "road-0",
+      "name": "Fixture Road 0",
+      "roadClass": "city",
+      "surface": "asphalt",
+      "width": 36,
+      "lanes": 2,
+      "shoulder": 2,
+      "smooth": true,
+      "markings": true,
+      "points": [
+        {
+          "x": 80,
+          "y": 200
+        },
+        {
+          "x": 400,
+          "y": 200
+        }
+      ]
+    },
+    {
+      "id": "road-1",
+      "name": "Fixture Road 1",
+      "roadClass": "city",
+      "surface": "asphalt",
+      "width": 36,
+      "lanes": 2,
+      "shoulder": 2,
+      "smooth": true,
+      "markings": true,
+      "points": [
+        {
+          "x": 80,
+          "y": 200
+        },
+        {
+          "x": 400,
+          "y": 200
+        }
+      ],
+      "elevation": {
+        "start_layer": -1,
+        "end_layer": -1
+      }
+    }
+  ],
+  "regions": [],
+  "props": [],
+  "markers": [
+    {
+      "id": "marker-spawn",
+      "name": "Spawn",
+      "type": "player_spawn",
+      "x": 120,
+      "y": 200,
+      "rotation": 90,
+      "properties": {}
+    }
+  ],
+  "assets": [],
+  "races": [
+    {
+      "id": "race-0",
+      "name": "Muscle Cars",
+      "mode": "sprint",
+      "race_kind": "point_to_point",
+      "points": [
+        {
+          "x": 240,
+          "y": 200,
+          "road_layer": -1
+        },
+        {
+          "x": 380,
+          "y": 200,
+          "road_layer": -1
+        }
+      ],
+      "signup": {
+        "x": 140,
+        "y": 188,
+        "road_layer": -1,
+        "radius": 4
+      },
+      "player_start": {
+        "x": 240,
+        "y": 200,
+        "rotation": 90
+      },
+      "enemy_starts": [
+        {
+          "x": 232,
+          "y": 200,
+          "rotation": 90
+        }
+      ],
+      "formation": "single_file",
+      "start_radius": 8,
+      "checkpoint_radius": 10,
+      "opponent_pool": [],
+      "reward_cash": 1000,
+      "reward_player_xp": 10,
+      "reward_car_xp": 10
+    },
+    {
+      "id": "race-1",
+      "name": "Supercars",
+      "mode": "sprint",
+      "race_kind": "point_to_point",
+      "points": [
+        {
+          "x": 240,
+          "y": 200,
+          "road_layer": -1
+        },
+        {
+          "x": 380,
+          "y": 200,
+          "road_layer": -1
+        }
+      ],
+      "signup": {
+        "x": 140,
+        "y": 200,
+        "road_layer": -1,
+        "radius": 4
+      },
+      "player_start": {
+        "x": 240,
+        "y": 200,
+        "rotation": 90
+      },
+      "enemy_starts": [
+        {
+          "x": 232,
+          "y": 200,
+          "rotation": 90
+        }
+      ],
+      "formation": "single_file",
+      "start_radius": 8,
+      "checkpoint_radius": 10,
+      "opponent_pool": [],
+      "reward_cash": 1000,
+      "reward_player_xp": 10,
+      "reward_car_xp": 10
+    },
+    {
+      "id": "race-2",
+      "name": "Hypercars",
+      "mode": "sprint",
+      "race_kind": "point_to_point",
+      "points": [
+        {
+          "x": 240,
+          "y": 200,
+          "road_layer": -1
+        },
+        {
+          "x": 380,
+          "y": 200,
+          "road_layer": -1
+        }
+      ],
+      "signup": {
+        "x": 140,
+        "y": 212,
+        "road_layer": -1,
+        "radius": 4,
+        "shape": [
+          [
+            -3,
+            -3
+          ],
+          [
+            3,
+            -3
+          ],
+          [
+            3,
+            3
+          ],
+          [
+            -3,
+            3
+          ]
+        ]
+      },
+      "player_start": {
+        "x": 240,
+        "y": 200,
+        "rotation": 90
+      },
+      "enemy_starts": [
+        {
+          "x": 232,
+          "y": 200,
+          "rotation": 90
+        }
+      ],
+      "formation": "single_file",
+      "start_radius": 8,
+      "checkpoint_radius": 10,
+      "opponent_pool": [],
+      "reward_cash": 1000,
+      "reward_player_xp": 10,
+      "reward_car_xp": 10
+    }
+  ]
+}
