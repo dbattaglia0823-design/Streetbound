@@ -97,7 +97,7 @@ func _run() -> void:
 	menu.queue_free()
 	var gameplay := Ambient.new()
 	root.add_child(gameplay)
-	check("gameplay_beds_preserved",gameplay.voices.size()==4 and gameplay.voices.has("wind") and gameplay.voices.has("surf") and gameplay.voices.has("rain"))
+	check("gameplay_beds_preserved",gameplay.voices.size()==8 and gameplay.voices.has("wind") and gameplay.voices.has("surf") and gameplay.voices.has("rain"))
 	gameplay.queue_free()
 	await process_frame
 	print("VEHICLE SOUND DESIGN: ","PASS" if failures.is_empty() else str(failures))

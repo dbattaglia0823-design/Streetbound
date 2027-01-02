@@ -239,6 +239,7 @@ func _ready() -> void:
 	var exterior_audio := NearbyVehicleAudio.new()
 	exterior_audio.listener = vehicle
 	exterior_audio.player_audio = audio
+	exterior_audio.acoustics_bus = ambient_audio.acoustics_bus_name
 	add_child(exterior_audio)
 	var hud := CanvasLayer.new()
 	hud.layer = 2

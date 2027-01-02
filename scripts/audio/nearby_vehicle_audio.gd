@@ -7,6 +7,7 @@ const PPM := 20.0
 const TRAFFIC_FAMILIES := ["electric","i4","i4","v6","v6","v6","i4","i4","v8_cross","v8_cross"]
 var listener: VehicleController2D
 var player_audio: Node
+var acoustics_bus: StringName = &"Master"
 var voices: Array[AudioStreamPlayer2D] = []
 var sources: Array[Node2D] = []
 var signatures: Array[String] = []
@@ -18,6 +19,7 @@ func _ready() -> void:
 	for i in MAX_VOICES:
 		var voice := AudioStreamPlayer2D.new()
 		voice.name = "ExteriorEngine%d" % i
+		voice.bus = acoustics_bus if AudioServer.get_bus_index(acoustics_bus)>=0 else &"Master"
 		voice.max_distance = HEARING_DISTANCE_M*PPM
 		voice.attenuation = 1.0
 		voice.volume_db = -80.0

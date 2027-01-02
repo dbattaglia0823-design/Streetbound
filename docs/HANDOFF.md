@@ -268,3 +268,18 @@ RMS 0.01736); existing induction route (26), engine/turbo (50), fleet
 mix (12), vehicle sound design and deterministic source checks passed.
 See [vehicle audio](VEHICLE_AUDIO_REFERENCES.md). No user saves or active
 map changes; on-road subjective listening remains a separate check.
+
+## 2027-01-01 environmental sound propagation
+
+Replaced wave-like generic ambience with seven original editable region
+beds, 0.8 amplitude, separate recorded weather/engine and actual water
+proximity. Real supported grade/road geometry and four same-grade static
+rays at 8 Hz drive the scene-owned delay/reverb bus, smoothly fading at
+tunnel portals and retaining a dry foreground. A physical tunnel exit
+and native WASAPI street/tunnel/room impulse captures passed 49 checks;
+actual late impulse RMS 0/0.003325/0.005935, peaks below clipping. Geometry
+probe mean 52.43 µs in Haven. Existing runtime 15 checks passed. Native
+audio bus teardown, no feedback, and no active map or save modification.
+This is a bounded listener-scale acoustic approximation, not full
+3D wave simulation or certified road listening. See
+[vehicle audio references](VEHICLE_AUDIO_REFERENCES.md).

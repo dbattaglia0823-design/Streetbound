@@ -14,6 +14,7 @@ class WeatherFixture extends Node:
 	func get_rain_intensity()->float:return 1.0 # local weather must take priority
 class Harness extends "res://scripts/audio/ambient_audio.gd":
 	var sentinel:AudioStream
+	func _water_proximity(_point_m:Vector2)->float:return 1.0 if world.style=="coastal" else 0.0
 	func _ready()->void:
 		process_mode=Node.PROCESS_MODE_ALWAYS
 		for kind in BEDS:
@@ -86,7 +87,7 @@ func run()->void:
 		prior=pos
 	check("sustained rain voice loops without recreating playback",rain.playing and rain.get_stream_playback()==playback and wraps>=2,wraps)
 	check("full rain settles to quieter level",absf(rain.volume_db-linear_to_db(.21))<.06,rain.volume_db)
-	check("city still follows independent original target",is_equal_approx(city.volume_db,linear_to_db(.25)),city.volume_db)
+	check("city follows independent 80 percent target",is_equal_approx(city.volume_db,linear_to_db(.25*Ambient.AMBIENT_GAIN_SCALE)),city.volume_db)
 	weather.wet=0.0
 	ambient._update_targets()
 	ambient._process(.1)

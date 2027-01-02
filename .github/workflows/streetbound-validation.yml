@@ -791,6 +791,10 @@ jobs:
           timeout 60s ./Godot_v4.6.3-stable_linux.x86_64 --headless --path . --fixed-fps 60 --script res://tests/underground_meet_test.gd -- /tmp/underground-meet-compiled.json 2>&1 | tee /tmp/underground-meet.log
           grep -q 'UNDERGROUND MEET: PASS' /tmp/underground-meet.log
           ! grep -E 'SCRIPT ERROR:|ERROR: Failed to load script|Parse Error:|^FAIL ' /tmp/underground-meet.log
+          python3 -B tools/generate_environment_audio.py --check
+          timeout 90s ./Godot_v4.6.3-stable_linux.x86_64 --headless --audio-driver Dummy --path . --script res://tests/environment_audio_test.gd -- /tmp/underground-meet-compiled.json 2>&1 | tee /tmp/environment-audio.log
+          grep -q 'ENVIRONMENT AUDIO: PASS' /tmp/environment-audio.log
+          ! grep -E 'SCRIPT ERROR:|ERROR: Failed to load script|Parse Error:|^FAIL ' /tmp/environment-audio.log
           timeout 45s ./Godot_v4.6.3-stable_linux.x86_64 --headless --path . --script res://tests/map_release_test.gd 2>&1 | tee /tmp/map-release.log
           grep -q 'MAP RELEASE: PASS' /tmp/map-release.log
           ! grep -E 'SCRIPT ERROR:|ERROR: Failed to load script|Parse Error:|^FAIL ' /tmp/map-release.log

@@ -109,6 +109,62 @@ Wikimedia Commons lists a [Ferrari F40 engine audio recording](https://commons.w
 
 For truly recorded, vehicle-accurate RPM soundtracks, obtain properly licensed sample packs with clean steady-state idle / low / medium / high-RPM load and coast loops, plus separate compressor, BOV and pop effects. Recordings should have their background noise, clips and loop seams professionally edited and loudness-normalized. Unlike using raw video audio, that produces clear repeatable content and reliable game-export licensing.
 
-## Ambient soundscape
+## Ambient soundscape and geometric reflections — January 1, 2027
 
-The scene-owned `ambient_audio.gd` mixer uses three bounded, cached original PCM loops for distant traffic, wind and coastal surf plus a separately cached, public-domain field recording of rain. Gameplay district profiles are sampled twice a second, weather adjusts rain intensity, and levels crossfade without changing physics or spawning additional traffic. The title scene uses a quieter city/wind bed, the featured McLaren 570S catalog's synthesized off-throttle idle, and a shared pursuit-siren waveform as a 4–7 second distant passing event (first after 14–26 seconds, then 22–48 seconds between events). The menu soundscape is local only; no police AI is spawned. Audio follows the shared sound toggle and Master volume; gameplay follows the existing player mute action and is silenced while paused. Scene teardown stops playback. The recorded rain bed is high-passed to avoid wave-like rumble, overlaps seamlessly, and attenuates wind and coastal surf as local rain intensifies. See [recording credits](../assets/audio/RECORDED_CC0_CREDITS.md).
+The former synthetic traffic and wind beds used repeated slow broadband
+swells that could resemble waves. Seven new original 16-second, 24 kHz
+mono loops separate city traffic, residential hush, rural foliage, industrial
+ventilation, subtle waterfront laps, tunnel ventilation and enclosed meet
+room air. They crossfade with the current area's authored terrain and district,
+and water laps are permitted only within 65 m of an actual authored water
+polygon, never merely a coastal district name. The existing recorded rain
+keeps its own outdoor gain/bus; a covered roof attenuates it. The independent
+environment gain is exactly 0.8 linear (−1.938 dB) for all environment beds
+and title-city/siren ambience, not engine, induction, rain or Master volume.
+Inactive environmental beds pause their cached playback to bound CPU work;
+the recorded rain loop remains continuous. Existing positional traffic
+uses the listener's actual grade and distance.
+
+A scene-owned \`EnvironmentalAcoustics\` bus preserves unity dry paths and
+routes player engine, induction, drivetrain, tires, shift/impact and nearby
+traffic through two native early-reflection delay effects and a diffuse
+reverb. It probes four static collision rays per 125 ms, exact supported
+baked road identity, side offsets, width and real portal connections.
+First reflections follow round-trip distance divided by 343 m/s with
+distance/material attenuation. A roof-distance approximation and
+longer opposite-wall return model higher-order bounces; wide underground
+rooms get longer decaying reverberation than tunnels. Crossfade at portals,
+with feedback disabled and bounded wet gain (0–0.235). Open-cut approaches
+retain weak retaining-wall reflections, not a fully covered-room tail.
+Surface roads directly above a tunnel cannot select its acoustic state.
+No Master/reverb on UI/title, no per-sample GDScript, no per-car DSP, and
+the dedicated bus is removed on scene teardown. This is a physically
+motivated listener-scale approximation, not a full 3D wave solver:
+top-down road geometry provides real lateral walls, ceiling distance is
+inferred from the grade spacing and assumed vehicle/listener height, and
+material absorption is approximated by environmental category. It does
+not model diffraction or exact per-source multibounce trajectories.
+
+Native WASAPI captures in the real Haven tunnel and a compiled 36 m
+underground meet fixture validate an outdoor dry impulse (late RMS 0),
+tunnel (~59.77 ms side echo, late RMS 0.003325) and meet room (~106.41 ms
+side echo, late RMS 0.005935). Delayed signal is actually present in
+decoded PCM, not merely effect parameters. Measured same-grade four-ray
+probes averaged 52.43 microseconds (max 96 during capture) in that fixture.
+A physical tunnel-to-ramp-to-surface transition traveled from 2646 to
+2839.574 m with maximum wet-gain change 0.009754 and peak PCM 0.1275.
+Street/tunnel/room mixed engine captures peak 0.1409/0.1107/0.0868, no
+clipping. Source files validate deterministically; native focused tests
+passed 49 checks including optional WASAPI capture. Subjective listening
+in the user's actual driving session remains separate.
+
+Sources for design: [Godot 4.6 delay](https://docs.godotengine.org/en/4.6/classes/class_audioeffectdelay.html),
+[Godot 4.6 reverb](https://docs.godotengine.org/en/4.6/classes/class_audioeffectreverb.html),
+and [Valve Steam Audio geometry reflections](https://valvesoftware.github.io/steam-audio/doc/unity/guide.html).
+These are technical references, not imported audio or third-party plugins.
+
+The title remains local audio only: its quiet city bed, featured car
+engine and occasional distant siren do not spawn AI. Gameplay follows
+player sound/mute and pause; teardown stops voices. See
+[original environment source](../assets/audio/environment_original/README.md)
+and [recording credits](../assets/audio/RECORDED_CC0_CREDITS.md).

@@ -32,7 +32,7 @@ func run() -> void:
 			audio = child
 	check("audio_layers_playing", audio.engine.playing and audio.tires.playing)
 	var ambient: Node=main.ambient_audio
-	check("gameplay_has_four_bounded_ambient_layers",not ambient.menu_mode and ambient.voices.size()==4 and ambient.idle==null and ambient.siren==null)
+	check("gameplay_has_eight_bounded_ambient_layers",not ambient.menu_mode and ambient.voices.size()==8 and ambient.idle==null and ambient.siren==null)
 	main.ground.set_rain_intensity(.8)
 	ambient._update_targets()
 	check("ambient_rain_follows_weather",is_equal_approx(float(ambient.targets.rain),.168))

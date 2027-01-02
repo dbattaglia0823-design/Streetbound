@@ -2,14 +2,23 @@ extends Node
 ## Scene-owned ambient mixer: cached finite PCM beds, no per-sample work
 ## during gameplay. Menu events never spawn police or consume gameplay RNG.
 const Emergency = preload("res://scripts/visual/police_emergency_effects.gd")
-const RATE := 11025
+const Acoustics = preload("res://scripts/audio/environmental_acoustics.gd")
+const RATE := 24000
 const MENU_RATE := 44100
 const MENU_IDLE_SECONDS := 8
 const MENU_CITY_SECONDS := 16
-const FRAMES := RATE * 8
-const FADE_FRAMES := 1024
 const SILENT_DB := -80.0
-const BEDS := ["city","wind","surf","rain"]
+const BEDS := ["city","residential","wind","industrial","surf","tunnel","room","rain"]
+const AMBIENT_GAIN_SCALE := .80
+const ORIGINAL_BEDS := {
+	"city":preload("res://assets/audio/environment_original/city.wav"),
+	"residential":preload("res://assets/audio/environment_original/residential.wav"),
+	"wind":preload("res://assets/audio/environment_original/wind.wav"),
+	"industrial":preload("res://assets/audio/environment_original/industrial.wav"),
+	"surf":preload("res://assets/audio/environment_original/surf.wav"),
+	"tunnel":preload("res://assets/audio/environment_original/tunnel.wav"),
+	"room":preload("res://assets/audio/environment_original/room.wav")
+}
 # Rain uses one real field-recorded, seamless cached loop with its own mix.
 const RAIN_RECORDING = preload("res://assets/audio/rain_field_recorded_pd.wav")
 const RAIN_BUS := "Streetbound Rain"
@@ -39,6 +48,12 @@ var _probe_clock := 0.0
 var _clock := 0.0
 var _menu_idle_gain:=0.0
 var _rng := RandomNumberGenerator.new()
+var acoustics: Node
+var acoustics_bus_name: StringName = &"Master"
+var _water_regions: Array[Dictionary] = []
+var current_style := "residential"
+var waterside := 0.0
+var coveredness := 0.0
 
 static func bed_stream(kind: String) -> AudioStreamWAV:
 	if _beds.has(kind):return _beds[kind]
@@ -49,11 +64,19 @@ static func bed_stream(kind: String) -> AudioStreamWAV:
 		recording.loop_end=roundi(recording.get_length()*recording.mix_rate)
 		_beds[kind]=recording
 		return recording
+	if ORIGINAL_BEDS.has(kind):
+		var source: AudioStreamWAV = ORIGINAL_BEDS[kind]
+		var recording := source.duplicate() as AudioStreamWAV
+		recording.loop_mode = AudioStreamWAV.LOOP_FORWARD
+		recording.loop_begin = 0
+		recording.loop_end = roundi(recording.get_length()*recording.mix_rate)
+		_beds[kind] = recording
+		return recording
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 56102 + kind.hash()
-	var rate:=MENU_RATE if kind=="menu_city" else RATE
-	var frames:=rate*MENU_CITY_SECONDS if kind=="menu_city" else FRAMES
-	var fade_frames:=floori(float(rate)/8.0) if kind=="menu_city" else FADE_FRAMES
+	var rate:=MENU_RATE
+	var frames:=rate*MENU_CITY_SECONDS
+	var fade_frames:=floori(float(rate)/8.0)
 	var samples := PackedFloat32Array()
 	samples.resize(frames+fade_frames)
 	var low := 0.0
@@ -61,8 +84,8 @@ static func bed_stream(kind: String) -> AudioStreamWAV:
 	for i in samples.size():
 		var t := float(i)/rate
 		var white := rng.randf_range(-1.0,1.0)
-		low=lerpf(low,white,.003 if kind=="menu_city" else .012)
-		middle=lerpf(middle,white,.022 if kind=="menu_city" else .14)
+		low=lerpf(low,white,.003)
+		middle=lerpf(middle,white,.022)
 		var value := 0.0
 		match kind:
 			"menu_city":
@@ -76,16 +99,7 @@ static func bed_stream(kind: String) -> AudioStreamWAV:
 				var motor_b := sin(b_phase)*.18+sin(b_phase*2.0+.5)*.04
 				var tire_wash := (middle*.18+low*.35)*(pass_a+pass_b)
 				value=low*.42+middle*.065+sin(TAU*60.0*t)*.022+sin(TAU*120.0*t+.3)*.009+motor_a*pass_a+motor_b*pass_b+tire_wash
-			"city":
-				# Distant rolling traffic, low mechanical hum and passing swells.
-				var swell := .55+.25*sin(TAU*t/4.0)+.12*sin(TAU*t/2.7)
-				value=(low*2.2+middle*.30+sin(TAU*57.0*t)*.035+sin(TAU*83.0*t)*.025)*swell
-			"wind":
-				var gust := .48+.26*sin(TAU*t/5.0)+.16*sin(TAU*t/2.9)
-				value=(low*1.8+middle*.26)*gust
-			"surf":
-				var wave := pow(.5+.5*sin(TAU*t/4.0-.8),2.0)
-				value=(middle*.70+low*1.2+white*.08)*(.17+.72*wave)
+
 		samples[i]=clampf(value,-.85,.85)
 	# Crossfade the extra tail onto the loop beginning. The first sample
 	# continues the last sample's waveform instead of jumping to a new noise seed.
@@ -166,6 +180,15 @@ func _ready() -> void:
 	# Gameplay is explicitly silenced while paused, without changing physics.
 	process_mode=Node.PROCESS_MODE_ALWAYS
 	_rng.randomize()
+	if not menu_mode:
+		_build_water_regions()
+		if listener is VehicleController2D and is_instance_valid(player_audio):
+			acoustics = Acoustics.new()
+			acoustics.world = world
+			acoustics.listener = listener
+			acoustics.player_audio = player_audio
+			add_child(acoustics)
+			acoustics_bus_name = StringName(acoustics.bus_name)
 	for kind in BEDS:
 		if menu_mode and kind!="city":continue
 		var voice := _voice(kind.capitalize(),bed_stream("menu_city" if menu_mode else kind))
@@ -183,25 +206,96 @@ func _ready() -> void:
 	_update_targets()
 	_apply_mute()
 
+## Only authored physical water is allowed a waterfront sound. Bounding
+## boxes are prepared once; the slow mix probe never scans world props.
+func _build_water_regions() -> void:
+	if not is_instance_valid(world) or not ("data" in world):return
+	for terrain in world.data.get("terrain",[]):
+		if str(terrain.get("kind","")).to_lower() not in ["water","ocean","lake"]:continue
+		var poly := PackedVector2Array()
+		for raw in terrain.get("points",[]):poly.append(Vector2(raw[0],raw[1]))
+		if poly.size()<3:continue
+		var bounds:=Rect2(poly[0],Vector2.ZERO)
+		for p in poly:bounds=bounds.expand(p)
+		_water_regions.append({"bounds":bounds.grow(65.0),"poly":poly})
+
+func _water_proximity(point_m:Vector2) -> float:
+	var nearest:=65.0
+	for region in _water_regions:
+		if not region.bounds.has_point(point_m):continue
+		var poly:PackedVector2Array=region.poly
+		if Geometry2D.is_point_in_polygon(point_m,poly):return 1.0
+		for i in poly.size():
+			nearest=minf(nearest,Geometry2D.get_closest_point_to_segment(point_m,poly[i],poly[(i+1)%poly.size()]).distance_to(point_m))
+	return 1.0-smoothstep(3.0,65.0,nearest)
+
+func _land_style(point_m:Vector2) -> String:
+	var style := "residential"
+	if not is_instance_valid(world):return style
+	if world.has_method("environment_style_at"):
+		style=str(world.call("environment_style_at",point_m,"residential"))
+	# Custom Testing Map parcels may simply be named "Editor terrain".
+	# Prefer their real forest/city/beach material rather than treating all
+	# unnamed zones as residential. Named industrial/downtown areas retain
+	# priority over generic dirt/gravel or parking overlays.
+	if style=="residential" and world.has_method("_terrain_candidates"):
+		for index in world._terrain_candidates(point_m):
+			if not Geometry2D.is_point_in_polygon(point_m,world._custom_terrain_polygons[index]):continue
+			match str(world.data.terrain[index].kind).to_lower():
+				"forest","farmland","mountain","desert":return "rural"
+				"city":return "downtown"
+				"beach","lake","ocean","water":return "coastal"
+				_:continue
+	return style
+
 func _update_targets() -> void:
 	if menu_mode:
 		targets.city=MENU_CITY_GAIN
 		return
-	var style := "rural"
+	var style := "residential"
 	var wet := 0.0
+	waterside=0.0
+	coveredness=0.0
 	if is_instance_valid(world) and is_instance_valid(listener):
-		if world.has_method("environment_style_at"):
-			style=str(world.call("environment_style_at",listener.global_position/20.0,"residential"))
+		var point_m:=listener.global_position/20.0
+		style=_land_style(point_m)
+		waterside=_water_proximity(point_m)
 		if world.has_method("rain_at_position"):
 			wet=clampf(float(world.call("rain_at_position",listener.global_position)),0.0,1.0)
 		elif world.has_method("get_rain_intensity"):
 			wet=clampf(float(world.call("get_rain_intensity")),0.0,1.0)
-	targets.city=.25 if style=="downtown" else (.18 if style=="industrial" else (.11 if style=="residential" else .035))
-	targets.wind=(.22 if style in ["rural","coastal"] else .10)*lerpf(1.0,.70,wet)
-	# Actual coastline surf is still audible in dry weather, but during rain
-	# it recedes behind the distinct close rainfall rather than impersonating it.
-	targets.surf=.24*lerpf(1.0,.18,wet) if style=="coastal" else 0.0
-	targets.rain=wet*RAIN_GAIN
+	var enclosure := ""
+	if is_instance_valid(acoustics):
+		var context:Dictionary=acoustics.context
+		enclosure=str(context.get("kind","outdoor"))
+		if enclosure in ["tunnel","room"]:
+			coveredness=clampf(float(context.get("coverage",0.0)),0.0,1.0)
+	var outdoor:=1.0-coveredness
+	current_style=enclosure if coveredness>.5 else style
+	for kind in BEDS:targets[kind]=0.0
+	match style:
+		"downtown":
+			targets.city=.25*outdoor
+			targets.wind=.035*outdoor
+		"industrial":
+			targets.industrial=.21*outdoor
+			targets.city=.055*outdoor
+		"rural":
+			targets.wind=.22*outdoor
+			targets.residential=.025*outdoor
+		"coastal":
+			targets.wind=.15*outdoor
+			targets.residential=.055*outdoor
+		_:
+			targets.residential=.18*outdoor
+			targets.city=.055*outdoor
+	# Only the actual water polygon can produce low-level small laps; never
+	# the district label alone. Outdoor weather keeps a separate gain/bus.
+	targets.wind*=lerpf(1.0,.72,wet)
+	targets.surf=.24*waterside*outdoor*lerpf(1.0,.18,wet)
+	targets.rain=wet*RAIN_GAIN*lerpf(1.0,.03,coveredness)
+	if enclosure=="tunnel":targets.tunnel=.18*coveredness
+	if enclosure=="room":targets.room=.15*coveredness
 
 func set_muted(value: bool) -> void:
 	muted=value
@@ -259,7 +353,15 @@ func _mix_ambient_voice(kind:String,delta:float)->void:
 		gain=lerpf(current,target,1.0-exp(-delta*rate))
 		if target==0.0 and gain<.0001:gain=0.0
 	gains[kind]=gain
-	voice.volume_db=SILENT_DB if muted else linear_to_db(maxf(gain,.0001))
+	# Keep the weather mix separate. Exactly 0.8 linear gain for every other
+	# environment source, including menu city, while preserving the engine.
+	var final_gain:=gain if kind=="rain" else gain*AMBIENT_GAIN_SCALE
+	voice.volume_db=SILENT_DB if muted else linear_to_db(maxf(final_gain,.0001))
+	# Inactive environmental beds retain cached playback but need no decode
+	# or mix until a region crossfade makes them audible. Rain keeps its
+	# previous continuously advancing playback contract.
+	if not menu_mode and kind!="rain":
+		voice.stream_paused=target==0.0 and gain<.0001
 
 func _tick_siren(dt: float) -> void:
 	if siren_duration>0.0:
@@ -275,7 +377,7 @@ func _tick_siren(dt: float) -> void:
 		# Passing emergency vehicle: gradual approach and retreat, subtle
 		# Doppler-like pitch movement, never louder than the foreground car.
 		var envelope := pow(sin(PI*at),1.5)
-		siren.volume_db=linear_to_db(maxf(.0001,envelope*MENU_SIREN_GAIN))
+		siren.volume_db=linear_to_db(maxf(.0001,envelope*MENU_SIREN_GAIN*AMBIENT_GAIN_SCALE))
 		siren.pitch_scale=lerpf(.94,.79,at)
 		return
 	siren_wait-=dt

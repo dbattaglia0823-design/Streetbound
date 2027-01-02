@@ -67,12 +67,20 @@ func _process(dt: float) -> void:
 	if is_instance_valid(art):transform=art.transform
 	clock += dt
 	var muted := false
+	var grade_gain := 0.0
 	for audio in get_tree().get_nodes_in_group("streetbound_player_audio"):
 		muted = bool(audio.get("muted"))
+		var listener: Node = audio.get("vehicle")
+		if is_instance_valid(listener) and "road_layer" in get_parent() and "road_layer" in listener:
+			grade_gain = -33.0 if int(listener.road_layer)!=int(get_parent().road_layer) else 0.0
+		var acoustic:Node=audio.get_parent().get_node_or_null("AmbientAudio")
+		if is_instance_valid(acoustic):
+			var bus:StringName=acoustic.acoustics_bus_name
+			if AudioServer.get_bus_index(bus)>=0 and voice.bus!=bus:voice.bus=bus
 		break
 	# Apply the gain immediately as well as pausing playback; a newly started
 	# positional stream may not have an active mixer voice until the next frame.
-	voice.volume_db = SIREN_MUTED_VOLUME_DB if muted else SIREN_VOLUME_DB
+	voice.volume_db = SIREN_MUTED_VOLUME_DB if muted else SIREN_VOLUME_DB+grade_gain
 	voice.stream_paused = muted
 	queue_redraw()
 
