@@ -1,5 +1,6 @@
 extends SceneTree
 const Authored=preload("res://scripts/world/authored_race.gd")
+const Grid=preload("res://scripts/world/race_start_grid.gd")
 const InteractionSpeed=preload("res://scripts/world/interaction_speed.gd")
 var failures: Array[String]=[]
 func _initialize() -> void:call_deferred("run")
@@ -109,8 +110,10 @@ func run() -> void:
 	if not circuits.is_empty():
 		var circuit=Authored.new();circuit.world=game.ground;circuit.player=player;circuit.definition=circuits[0]
 		game.ground.add_child(circuit);circuit.set_physics_process(false)
-		player.global_position=circuit.start_m*20;player.rotation=circuit.heading.angle()+PI/2;player.linear_velocity=Vector2.ZERO
+		player.global_position=circuit.interaction_m*20;player.rotation=circuit.heading.angle()+PI/2;player.linear_velocity=Vector2.ZERO
+		player.reconcile_road_contact(-1,0.0)
 		check("baked_editor_circuit_loads_and_stages",circuit.available and circuit.start_race())
+		check("baked_editor_circuit_teleports_from_signup_to_grid",circuit.state=="countdown" and player.global_position.distance_to(Grid.point(Grid.player_slot(circuit.definition))*20)<.1)
 		circuit._physics_process(3.05)
 		var gates: PackedVector2Array=circuit.checkpoints.duplicate();gates.remove_at(0);gates.append(circuit.start_m)
 		for lap_index in int(circuit.definition.laps):

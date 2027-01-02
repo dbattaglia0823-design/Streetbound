@@ -87,14 +87,25 @@ func _run() -> void:
 	var net = game.get("online_world")
 	var race = net.get("friend_race")
 	var authored: Array = game.get("extra_races")
+	# Current-map probes must follow the verified archive as its author adds
+	# races, while retaining an exact fixed size for generated fixtures.
+	var archive:Variant=JSON.parse_string(FileAccess.get_file_as_string(str(Publication.current().archive)))
+	var expected_ids:Array=[]
+	if archive is Dictionary:
+		for definition in archive.get("editor_races",[]):expected_ids.append(str(definition.id))
+	var actual_ids:Array=authored.map(func(node):return str(node.definition.id))
+	expected_ids.sort();actual_ids.sort()
+	var exact_catalog:bool=not expected_ids.is_empty() and actual_ids==expected_ids and expected_ids.has(race_id)
+	if case.has("count"):exact_catalog=exact_catalog and expected_ids.size()==int(case.count)
 	check("map_has_only_authored_races",
 		game.published_game_world and game.drag_race==null and
-		game.circuit_race==null and game.street_race==null and authored.size()==int(case.count))
+		game.circuit_race==null and game.street_race==null and
+		game.ground.loaded_archive_sha==str(session.world_identity.sha256) and exact_catalog)
 	check("race_catalog_discovers_published_sprint",
 		race != null and race.available and race.race_events.has(race_id) and
 		race.race_events[race_id].get("kind","")==expected_kind)
 	check("local_payout_race_is_disabled_when_online",
-		authored.size()==int(case.count) and authored.all(func(node):return not node.is_physics_processing() and not node.is_processing_unhandled_input()))
+		exact_catalog and authored.all(func(node):return not node.is_physics_processing() and not node.is_processing_unhandled_input()))
 	if race==null or not race.race_events.has(race_id):
 		quit(1)
 		return
@@ -182,7 +193,8 @@ func _run() -> void:
 					observed[phase]=race.entries.has(own_id) and str(race.entries[own_id].get("status",""))=="racing" and not race.input_locked(own_id) and not local.race_grid_locked()
 				else:
 					observed[phase]=race.results.is_empty() and race.entries.size()==2 and str(race.entries.get(own_id,{}).get("status",""))=="dnf"
-					observed["dnf_card"]=hud.panel.visible and hud.current.get("phase")=="final" and hud.current.get("outcome")=="DNF" and not hud.current.get("settled",true) and hud.current.get("cash",-1)==0 and hud.current.get("player_xp",-1)==0 and hud.current.get("car_xp",-1)==0 and hud.current.get("part",{})=={} and hud.loot_name.text=="NO PART EARNED" and wallet.balance==balance
+					observed["dnf_card"]=hud.current.get("phase")=="final" and hud.current.get("outcome")=="DNF" and not hud.current.get("settled",true) and hud.current.get("cash",-1)==0 and hud.current.get("player_xp",-1)==0 and hud.current.get("car_xp",-1)==0 and hud.current.get("part",{})=={} and hud.loot_name.text=="NO PART EARNED" and wallet.balance==balance
+					if not observed["dnf_card"]:print("DNF HUD DIAGNOSTIC visible=",hud.panel.visible," current=",hud.current," loot=",hud.loot_name.text," wallet=",wallet.balance," expected=",balance)
 			)
 			race._on_ready_pressed()
 			if verify_countdown:
@@ -197,7 +209,16 @@ func _run() -> void:
 			check("guest_receives_authoritative_start",bool(observed.get("running",false)))
 			check("guest_receives_host_validated_custom_results",all_received and bool(observed.get("results",false)))
 			check("guest_applied_countdown_green_results_in_order",phases==["countdown","running","results"])
-			check("guest_DNF_card_no_unearned_rewards",bool(observed.get("dnf_card",false)))
+			# Reliable GO and results may be applied in one stalled-client frame.
+			# The intentional GO overlay keeps a valid final card hidden until
+			# that brief visual transition finishes. Require both the exact
+			# receipt at authoritative application and actual visible DNF UI.
+			var dnf_appeared:=false
+			for frame_wait in range(40):
+				if hud.panel.visible and hud.current.get("phase")=="final" and hud.current.get("outcome")=="DNF":
+					dnf_appeared=true;break
+				await create_timer(POLL_SECONDS).timeout
+			check("guest_DNF_card_no_unearned_rewards",bool(observed.get("dnf_card",false)) and dnf_appeared and wallet.balance==balance)
 			if stall:check("deliberate_delayed_client_exercised",bool(observed.get("stall",false)))
 			# The host still owns every result; this test-only file confirms
 			# transport observation, not a game request or payout authority.
