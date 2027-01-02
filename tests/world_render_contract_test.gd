@@ -34,6 +34,37 @@ func run() -> void:
 		quit(1)
 		return
 	game.vehicle.set_physics_process(false)
+	var level_chunk:=Node2D.new()
+	level_chunk.set_script(Chunk)
+	level_chunk.world=world
+	level_chunk.prop_list.assign([{"kind":"house","p":[20.0,20.0],"size":[8.0,8.0],"angle":0.0,"radius":0.0,"solid":true,"seed":1,"road_layer":-1,"authoring_id":"test-underground-house"},{"kind":"house","p":[20.0,20.0],"size":[8.0,8.0],"angle":0.0,"radius":0.0,"solid":true,"seed":2,"authoring_id":"test-ground-house"}])
+	level_chunk.content={}
+	level_chunk._build_collisions()
+	var grade_bits:=preload("res://scripts/world/road_elevation.gd").collision_bits(1,-6.0)
+	check("underground_scenery_has_grade_specific_collision",level_chunk.graded_guardrail_bodies.has(grade_bits) and level_chunk.graded_guardrail_bodies[grade_bits].collision_layer==grade_bits and level_chunk.collider_body.collision_layer==1 and level_chunk.graded_guardrail_bodies[grade_bits].get_child_count()==1 and level_chunk.collider_body.get_child_count()==1)
+	level_chunk.free()
+	# Real chunk construction, on temporary memory only, verifies the grade
+	# artwork batch participates in the same visibility transition as roads.
+	var art_chunk:=Node2D.new();art_chunk.set_script(Chunk)
+	var source_prop:Dictionary={"kind":"house","p":[20.0,20.0],"size":[8.0,8.0],"angle":0.0,"radius":0.0,"solid":true,"seed":1,"road_layer":-1,"authoring_id":"test-underground-house"}
+	world.data.props.append(source_prop)
+	art_chunk.setup(world,Vector2i.ZERO,{"props":[world.data.props.size()-1],"segments":[],"junctions":[],"walls":[],"terrain":[]})
+	check("underground_scenery_builds_real_art_batch",art_chunk.setup_complete and art_chunk.graded_scenery.size()==1)
+	if not art_chunk.graded_scenery.is_empty():
+		var art:Node2D=art_chunk.graded_scenery[0]
+		art_chunk.update_grade_visibility(0,0)
+		check("underground_scenery_hidden_above_ground",not art.visible)
+		art_chunk.update_grade_visibility(-1,0)
+		check("underground_scenery_drawn_above_pavement",art.visible and art.z_index==47 and art.prop_list.has(source_prop))
+	art_chunk.free();world.data.props.pop_back()
+	var npc:=preload("res://scripts/world/contract_contact_visual.gd").new()
+	npc.world=world;npc.road_layer=-1
+	root.add_child(npc)
+	world.viewed_road_layer=0;npc._process(0)
+	check("underground_contact_hidden_on_surface",not npc.visible)
+	world.viewed_road_layer=-1;npc._process(0)
+	check("underground_contact_visible_above_tunnel",npc.visible and npc.z_index>preload("res://scripts/world/road_elevation.gd").UNDERGROUND_ROAD_Z)
+	world.viewed_road_layer=0;npc.free()
 	var camera: Camera2D
 	var hud: CanvasLayer
 	for node in game.get_children():

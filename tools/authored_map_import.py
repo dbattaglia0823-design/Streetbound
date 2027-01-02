@@ -206,6 +206,11 @@ def _authoring_props(doc, width=BASE_WIDTH, height=BASE_HEIGHT):
             raise ValueError("Path assets keep their normal draw order")
         if order:
             entry["editor_draw_order"] = int(order)
+        if "roadLayer" in raw:
+            level=raw["roadLayer"]
+            if type(level) not in (int,float) or level not in (-2,-1,0,1,2) or type_name in {"guardrail","sidewalk","parking"}:
+                raise ValueError("Invalid scenery road level")
+            if level:entry["road_layer"]=int(level)
         if 'collisionEnabled' in raw:
             if type(raw['collisionEnabled']) is not bool:raise ValueError('Invalid collision preference')
             entry['editor_collision_enabled']=raw['collisionEnabled']

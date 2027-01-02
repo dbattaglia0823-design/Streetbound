@@ -145,6 +145,7 @@ function validEntity(item,type,w,h){
       if(order&&['sidewalk','guardrail'].includes(entity.type))throw new RangeError('Path assets keep their normal draw order');
       if(order)entity.drawOrder=order;
     }
+    if(item.roadLayer!==undefined){const level=integer(item.roadLayer,-2,2,"scenery road level");if(["guardrail","sidewalk","parking"].includes(entity.type))throw new RangeError("Invalid scenery road level");if(level)entity.roadLayer=level;}
     if(item.buildingSnap!==undefined){
       if(typeof item.buildingSnap!=='boolean')throw new TypeError('Invalid building snap preference');
       entity.buildingSnap=item.buildingSnap;

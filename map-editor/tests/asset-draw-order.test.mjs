@@ -42,3 +42,16 @@ test('road draw order round trips without altering elevation or geometry',()=>{
   }
   for(const drawOrder of [-6,11,1.5,true,'1'])assert.throws(()=>updateEntity(source,road.id,{drawOrder}),/draw order/);
 });
+
+test('physical scenery road level is independent of draw order and survives source normalization',()=>{
+  const fixture=JSON.parse(readFileSync(new URL('../../tests/fixtures/road-elevation.world.json',import.meta.url),'utf8'));
+  const raw={id:'prop-deck',name:'Underground meet',type:'house',x:500,y:600,rotation:0,scale:1,assetId:'',drawOrder:2};
+  const source=normalizeWorld({...fixture,props:[raw]});
+  for(const roadLayer of [-2,-1,1,2]){
+    const changed=updateEntity(source,raw.id,{roadLayer});
+    assert.deepEqual(changed.props[0],{...source.props[0],roadLayer});
+    assert.deepEqual(normalizeWorld(JSON.parse(JSON.stringify(changed))).props,changed.props);
+    assert.deepEqual(updateEntity(changed,raw.id,{roadLayer:0}).props,source.props);
+  }
+  for(const roadLayer of [-3,3,1.5,true,'1'])assert.throws(()=>updateEntity(source,raw.id,{roadLayer}),/scenery road level/);
+});

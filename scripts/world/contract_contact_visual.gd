@@ -10,11 +10,20 @@ const PALETTE := {
 }
 var contact_name := "Contact"
 var contact_style := "street"
+var road_layer:=0
+var world:Node2D
 
 func _ready() -> void:
 	name="ContractContact"
-	z_index=11
+	z_as_relative=false
+	z_index=51 if road_layer<0 else 11+road_layer*16
+	_process(0.0)
 	queue_redraw()
+
+func _process(_dt:float)->void:
+	if not is_instance_valid(world):return
+	var viewed:=int(world.get("viewed_road_layer"))
+	visible=viewed==road_layer
 
 func _draw() -> void:
 	var coat: Color = PALETTE.get(contact_style,PALETTE.street)

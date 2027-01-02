@@ -147,7 +147,7 @@ func _draw() -> void:
 	editor_draw_prop_count=visible_props.size()
 	var walks: Array[Dictionary]=[]
 	for prop in visible_props:
-		if filter_default_draw_order and (int(prop.get("editor_draw_order",0))!=0 or str(prop.kind) in ["lot","forecourt"] or (str(prop.kind)=="guardrail" and Rails.artwork_layer(prop)>0)):continue
+		if filter_default_draw_order and (int(prop.get("editor_draw_order",0))!=0 or int(prop.get("road_layer",0))!=0 or str(prop.kind) in ["lot","forecourt"] or (str(prop.kind)=="guardrail" and Rails.artwork_layer(prop)>0)):continue
 		if str(prop.get("kind",""))=="sidewalk":
 			walks.append(prop)
 	for layer_index in 4:
@@ -159,7 +159,7 @@ func _draw() -> void:
 			_draw_sidewalk_layer(prop,layer_index,not batch_caps)
 		if batch_caps:_draw_map_sidewalk_caps(walks,layer_index)
 	for prop in visible_props:
-		if filter_default_draw_order and (int(prop.get("editor_draw_order",0))!=0 or str(prop.kind) in ["lot","forecourt"] or (str(prop.kind)=="guardrail" and Rails.artwork_layer(prop)>0)):continue
+		if filter_default_draw_order and (int(prop.get("editor_draw_order",0))!=0 or int(prop.get("road_layer",0))!=0 or str(prop.kind) in ["lot","forecourt"] or (str(prop.kind)=="guardrail" and Rails.artwork_layer(prop)>0)):continue
 		if str(prop.get("kind",""))=="guardrail":
 			_draw_guardrail(prop)
 		elif str(prop.get("kind",""))!="sidewalk":

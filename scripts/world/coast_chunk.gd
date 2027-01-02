@@ -266,6 +266,7 @@ var content: Dictionary
 var origin_m := Vector2.ZERO
 var road_batches: Array[Dictionary] = []
 var tunnel_art: Array[Node2D] = []
+var graded_scenery: Array[Node2D]=[]
 var excavation_polygons: Array[PackedVector2Array] = []
 var excavation_walls: Array[PackedVector2Array] = []
 var excavation_body: StaticBody2D
@@ -586,7 +587,14 @@ func setup(owner_world: Node2D, index: Vector2i, data: Dictionary, geometry_only
 		var ordered_props: Dictionary = {}
 		var shadow_props: Array[Dictionary] = []
 		var clipped_parking: Dictionary={}
+		var grade_props:Dictionary={}
 		for prop in prop_list:
+			var level:=int(prop.get("road_layer",0))
+			if level!=0:
+				var key:=Vector2i(level,int(prop.get("editor_draw_order",0)))
+				if not grade_props.has(key):grade_props[key]=[]
+				grade_props[key].append(prop)
+				continue
 			if str(prop.kind)=="sidewalk":continue
 			if str(prop.kind)=="guardrail":
 				var layer:=Guardrails.artwork_layer(prop)
@@ -617,6 +625,20 @@ func setup(owner_world: Node2D, index: Vector2i, data: Dictionary, geometry_only
 				paved_props.append(prop)
 			else:
 				above_road_props.append(prop)
+		for key in grade_props:
+			var art:=Node2D.new()
+			art.name="GradedScenery_%d_%d"%[key.x,key.y]
+			art.set_script(Scenery)
+			art.prop_list.assign(grade_props[key])
+			art.origin_m=origin_m
+			art.set_meta("road_layer",key.x)
+			art.z_as_relative=false
+			# Underground pavement occupies 42..46; vehicle starts at 48.
+			# Keep all scenery on the deck, independent of surface draw Z.
+			art.z_index=Elevation.UNDERGROUND_ROAD_Z+5 if key.x<0 else 6+key.x*16
+			add_child(art)
+			graded_scenery.append(art)
+		update_grade_visibility(int(world.viewed_road_layer),int(world.overhead_road_layer))
 		var sidewalks: Array[Dictionary]=[]
 		for prop in prop_list:
 			if str(prop.kind)=="sidewalk":sidewalks.append(prop)
@@ -729,7 +751,7 @@ func setup(owner_world: Node2D, index: Vector2i, data: Dictionary, geometry_only
 		environment_lights=preload("res://scripts/world/environment_light_batch.gd").new()
 		environment_lights.world=world;environment_lights.details=details
 		environment_lights.origin_m=origin_m;environment_lights.extent_px=Vector2.ONE*world.chunk_m*PPM
-		environment_lights.props=prop_list
+		environment_lights.props.assign(prop_list.filter(func(prop:Dictionary)->bool:return int(prop.get("road_layer",0))==0))
 		environment_lights.z_index=7
 		add_child(environment_lights)
 	# Non-gameplay boundary metadata. Lazy: no boundary outlines are generated
@@ -808,7 +830,14 @@ func finish_setup() -> void:
 	build_microseconds=int(build_phases.geometry_us)+int(build_phases.collision_us)
 	setup_complete=true
 
+func scenery_layer_visible(level:int,layer:int)->bool:
+	return bool(world.editor_render_only) or map_render_only or (level<0 and layer==level) or (level>0 and layer>=0)
+
 func update_grade_visibility(layer: int, overhead: int) -> void:
+	for node in graded_scenery:
+		var level:=int(node.get_meta("road_layer"))
+		node.visible=scenery_layer_visible(level,layer)
+		node.modulate.a=.55 if level==overhead else 1.0
 	for node in deck_art:
 		node.modulate.a = .55 if int(node.get_meta("road_layer")) == overhead else 1.0
 	for node in tunnel_art:
@@ -889,7 +918,7 @@ func _queue_static_visuals(roads_only:bool)->void:
 	for node in get_children():
 		if not node is CanvasItem or not node.visible or node is CollisionObject2D:continue
 		if node==terrain_canvas or node in terrain_bands.values() or node==sun_shadows or node==environment_lights:continue
-		if node is Node2D and (node in tunnel_art or node in deck_art):continue
+		if node is Node2D and (node in tunnel_art or node in deck_art or node in graded_scenery):continue
 		if roads_only and node.get_script()!=Roads and not (node is Control and node.clip_contents and node.name!=&"SidewalkClip"):continue
 		if node.get_script()==Roads and not node._sections.is_empty():
 			for section in node._sections:
@@ -1127,6 +1156,19 @@ func _build_collisions() -> void:
 				str(prop.get("authoring_id","")))
 			collision_shape_count+=made-1
 			continue
+		var obstacle_body:=body
+		var level:=int(prop.get("road_layer",0))
+		if level!=0:
+			var bits:=Elevation.collision_bits(1,level*Elevation.HEIGHT_M)
+			if not graded_guardrail_bodies.has(bits):
+				var graded:=StaticBody2D.new()
+				graded.name="SceneryLayer_%d"%level
+				graded.collision_layer=bits
+				graded.collision_mask=Elevation.collision_bits(2,level*Elevation.HEIGHT_M)
+				graded.set_meta("active_bits",bits)
+				add_child(graded)
+				graded_guardrail_bodies[bits]=graded
+			obstacle_body=graded_guardrail_bodies[bits]
 		var collider := CollisionShape2D.new()
 		var offset := Vector2.ZERO
 		if prop.kind in ["tree", "pine", "palm", "island"]:
@@ -1146,7 +1188,7 @@ func _build_collisions() -> void:
 				wall_collider.position = point(prop.p) + \
 					wall.get_center().rotated(float(prop.angle)) * PPM
 				wall_collider.rotation = float(prop.angle)
-				body.add_child(wall_collider)
+				obstacle_body.add_child(wall_collider)
 			collision_shape_count += 2
 			continue
 		else:
@@ -1165,7 +1207,7 @@ func _build_collisions() -> void:
 		collider.position = point(prop.p)+offset.rotated(float(prop.angle))
 		collider.rotation = float(prop.angle)
 		collider.set_meta("editor_prop_key",Scenery.editor_key(prop))
-		body.add_child(collider)
+		obstacle_body.add_child(collider)
 	for wall_index in content.get("walls", []):
 		var wall: Array = world.data.walls[int(wall_index)]
 		var a := point(wall[0])

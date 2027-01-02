@@ -13,6 +13,7 @@ const MAX_HISTORY := 100
 const HISTORY_BUDGET_BYTES := 32*1024*1024
 const RaceDefinition=preload("res://scripts/world/authored_race_definition.gd")
 const EventRules=preload("res://scripts/world/authored_event_rules.gd")
+const ObjectiveLayer=preload("res://scripts/world/objective_road_layer.gd")
 const MarkerRules=preload("res://scripts/world/authored_marker_rules.gd")
 const ContractRules=preload("res://scripts/world/driving_contract_rules.gd")
 const RaceGrid=preload("res://scripts/world/race_start_grid.gd")
@@ -218,6 +219,7 @@ func _valid_source(value: Dictionary) -> bool:
 		if not prop is Dictionary or used.has(str(prop.get("id",""))):
 			return false
 		if prop.has("drawOrder") and not _valid_draw_order(prop.drawOrder,str(prop.get("type",""))):return false
+		if prop.has("roadLayer") and (not ObjectiveLayer.valid_layer(prop.roadLayer) or str(prop.type) in ["guardrail","sidewalk","parking"]):return false
 		if prop.has("roadFacing") and not prop.roadFacing is bool:return false
 		if prop.has("buildingSnap") and not prop.buildingSnap is bool:return false
 		if prop.has("collisionEnabled") and not prop.collisionEnabled is bool:return false
@@ -976,7 +978,7 @@ static func apply_asset_size_default(prop: Dictionary, config_path: String=ASSET
 		candidate["assetSize"]=size.duplicate()
 	prop.merge(candidate,true)
 
-func add_prop(art_kind: String, position_m: Vector2) -> String:
+func add_prop(art_kind: String, position_m: Vector2, road_layer: int=0) -> String:
 	if not ART.has(art_kind) or not _scenery_point_allowed(position_m) or doc.props.size() >= prop_limit():
 		last_error = "Choose a supported game asset inside the map."
 		return ""
@@ -991,6 +993,7 @@ func add_prop(art_kind: String, position_m: Vector2) -> String:
 		"x":position_m.x,"y":position_m.y,"rotation":0.0,
 		"scale":DEFAULT_ASSET_SCALE,"assetId":str(entry.assetId)
 	})
+	if road_layer!=0 and str(entry.type) not in ["guardrail","sidewalk","parking"]:draft.props[-1]["roadLayer"]=road_layer
 	apply_asset_size_default(draft.props[-1])
 	return identity if _commit(draft) else ""
 
@@ -999,7 +1002,7 @@ func add_prop(art_kind: String, position_m: Vector2) -> String:
 ## These paths are relative to res://assets, never arbitrary external files.
 func add_project_prop(relative_path: String, art_type: String, position_m: Vector2,
 		footprint: Vector2, sprite_id: String = "", sprite_region: Array = [],
-		collision_mode: String = "solid", asset_name: String = "", size_defaults_path: String=ASSET_SIZE_DEFAULTS_PATH) -> String:
+		collision_mode: String = "solid", asset_name: String = "", size_defaults_path: String=ASSET_SIZE_DEFAULTS_PATH, road_layer: int=0) -> String:
 	if not (relative_path.begins_with("Buildings/") or relative_path.begins_with("Map Building Assets/") or relative_path.begins_with("Vehicles/")) or \
 			"\\" in relative_path or ":" in relative_path or ".." in relative_path or \
 			art_type not in ["house","building","warehouse","garage","gas_station",
@@ -1031,6 +1034,7 @@ func add_project_prop(relative_path: String, art_type: String, position_m: Vecto
 		"assetCollision":"solid" if art_type=="decorative_vehicle" else collision_mode
 	}
 	if art_type=="decorative_vehicle":prop["scaleX"]=DEFAULT_VEHICLE_SCENERY_WIDTH_SCALE
+	if road_layer!=0:prop["roadLayer"]=road_layer
 	apply_asset_size_default(prop,size_defaults_path)
 	draft.props.append(prop)
 	return identity if _commit(draft) else ""
@@ -2206,22 +2210,22 @@ func add_region(points_m: Array[Vector2], biome: String = "grass",barrier: bool=
 
 ## Create the complete linked contract in one undo transaction. No orphan
 ## markers are written while the user is still placing the objectives.
-func _append_event_marker(draft: Dictionary,kind: String,point: Vector2,label: String) -> String:
+func _append_event_marker(draft: Dictionary,kind: String,point: Vector2,label: String,road_layer: int=0) -> String:
 	var number:=0
 	for marker in draft.markers:
 		var suffix:=str(marker.id).trim_prefix("marker-")
 		if str(marker.id).begins_with("marker-") and suffix.is_valid_int():number=maxi(number,int(suffix)+1)
 	var id: String="marker-%d"%number
-	draft.markers.append({"id":id,"name":label,"type":kind,"x":point.x,"y":point.y,"rotation":0.0,"properties":{}})
+	draft.markers.append({"id":id,"name":label,"type":kind,"x":point.x,"y":point.y,"rotation":0.0,"properties":{"road_layer":road_layer} if road_layer!=0 else {}})
 	return id
 
-func create_event_contract(kind: String,contact_pos: Vector2,dropoff_pos: Vector2,robbery_pos: Vector2=Vector2.INF,contact_id: String="",extra_targets:Array[Vector2]=[]) -> Dictionary:
+func create_event_contract(kind: String,contact_pos: Vector2,dropoff_pos: Vector2,robbery_pos: Vector2=Vector2.INF,contact_id: String="",extra_targets:Array[Vector2]=[], road_layers:Array=[]) -> Dictionary:
 	if not ContractRules.valid_kind(kind) or not _in_bounds(contact_pos) or not _in_bounds(dropoff_pos) or (kind=="robbery" and not _in_bounds(robbery_pos)):
 		last_error="Place each contract objective inside the map.";return {}
 	if (kind!="robbery" and not extra_targets.is_empty()) or extra_targets.size()>=ContractRules.MAX_ROBBERY_TARGETS or extra_targets.any(func(point:Vector2)->bool:return not _in_bounds(point)):
 		last_error="Invalid additional robbery locations.";return {}
 	var draft:=doc.duplicate(true)
-	if contact_id.is_empty():contact_id=_append_event_marker(draft,"contract_contact",contact_pos,"Contract Contact")
+	if contact_id.is_empty():contact_id=_append_event_marker(draft,"contract_contact",contact_pos,"Contract Contact",int(road_layers[0]) if not road_layers.is_empty() else 0)
 	var contact: Dictionary={}
 	for marker in draft.markers:
 		if str(marker.id)==contact_id:contact=marker;break
@@ -2237,12 +2241,12 @@ func create_event_contract(kind: String,contact_pos: Vector2,dropoff_pos: Vector
 	while used.has("job_%d"%number):number+=1
 	var offer:=ContractRules.configured_reward(kind,{})
 	offer.merge({"id":"job_%d"%number,"title":kind.capitalize()+" Contract","kind":kind,"difficulty":"rookie","repeatable":true,"time_limit_seconds":int(ContractRules.TIME_LIMIT_SECONDS[kind]),"wanted_level":int(ContractRules.WANTED[kind]),"arrival_radius_m":12},true)
-	offer.destination_marker_id=_append_event_marker(draft,"contract_dropoff",dropoff_pos,"Contract Drop-off")
+	offer.destination_marker_id=_append_event_marker(draft,"contract_dropoff",dropoff_pos,"Contract Drop-off",int(road_layers[-1]) if not road_layers.is_empty() else 0)
 	if kind=="robbery":
-		offer.robbery_marker_id=_append_event_marker(draft,"robbery_target",robbery_pos,"Robbery Location")
+		offer.robbery_marker_id=_append_event_marker(draft,"robbery_target",robbery_pos,"Robbery Location",int(road_layers[1]) if road_layers.size()>2 else 0)
 		if not extra_targets.is_empty():
 			var ids:Array[String]=[str(offer.robbery_marker_id)]
-			for target in extra_targets:ids.append(_append_event_marker(draft,"robbery_target",target,"Robbery Location"))
+			for i in extra_targets.size():ids.append(_append_event_marker(draft,"robbery_target",extra_targets[i],"Robbery Location",int(road_layers[i+2]) if road_layers.size()>i+3 else 0))
 			offer.robbery_marker_ids=ids
 	offers.append(offer)
 	info.offers=offers
@@ -2254,7 +2258,7 @@ func create_event_contract(kind: String,contact_pos: Vector2,dropoff_pos: Vector
 	if not _commit(draft):return {}
 	return {"id":contact_id,"offer_id":str(offer.id),"title":str(offer.title),"detail":str(contact.name)+" / "+kind}
 
-func place_contract_objective(contact_id: String,offer_id: String,kind: String,point: Vector2) -> String:
+func place_contract_objective(contact_id: String,offer_id: String,kind: String,point: Vector2,road_layer: int=0) -> String:
 	if not _in_bounds(point) or kind not in ["contract_dropoff","robbery_target"]:
 		last_error="Place a valid objective inside the map.";return ""
 	var draft:=doc.duplicate(true)
@@ -2266,7 +2270,7 @@ func place_contract_objective(contact_id: String,offer_id: String,kind: String,p
 		if str(job.id)==offer_id:offer=job;break
 	if offer.is_empty() or (kind=="robbery_target" and str(offer.kind)!="robbery"):
 		last_error="Select an appropriate contract first.";return ""
-	var id:=_append_event_marker(draft,kind,point,"Robbery Location" if kind=="robbery_target" else "Contract Drop-off")
+	var id:=_append_event_marker(draft,kind,point,"Robbery Location" if kind=="robbery_target" else "Contract Drop-off",road_layer)
 	if kind=="contract_dropoff":offer.destination_marker_id=id
 	else:
 		var ids:=ContractRules.robbery_target_ids(offer)
@@ -2281,7 +2285,7 @@ func place_contract_objective(contact_id: String,offer_id: String,kind: String,p
 		last_error="Invalid contract objective link. No marker was created.";return ""
 	return id if _commit(draft) else ""
 
-func add_marker(position_m: Vector2, marker_kind: String = "checkpoint") -> String:
+func add_marker(position_m: Vector2, marker_kind: String = "checkpoint", road_layer: int=0) -> String:
 	if not _in_bounds(position_m) or marker_kind not in MarkerRules.TYPES:
 		last_error = "Unsupported game marker or position."
 		return ""
@@ -2292,6 +2296,7 @@ func add_marker(position_m: Vector2, marker_kind: String = "checkpoint") -> Stri
 		var first: bool=not draft.markers.any(func(marker: Dictionary)->bool:return str(marker.get("type",""))=="garage")
 		info={"garage_default":first,"garage_requires_purchase":not first,"garage_required_level":1,"garage_tier":"starter" if first else "street"}
 		if not first:info.garage_price=25000
+	if road_layer!=0 and marker_kind in ObjectiveLayer.MARKER_TYPES:info["road_layer"]=road_layer
 	draft.markers.append({"id":id,"name":marker_kind.capitalize(),
 		"type":marker_kind,"x":position_m.x,"y":position_m.y,
 		"rotation":0.0,"properties":info})
@@ -2397,6 +2402,9 @@ func edit_entity(identity: String, values: Dictionary, destination: Vector2, poi
 			if values.has("roadFacing"):target["roadFacing"]=bool(values.roadFacing)
 			if values.has("buildingSnap"):target["buildingSnap"]=bool(values.buildingSnap)
 			if values.has("collisionEnabled"):target["collisionEnabled"]=bool(values.collisionEnabled)
+			if values.has("roadLayer"):
+				if int(values.roadLayer)==0:target.erase("roadLayer")
+				else:target["roadLayer"]=int(values.roadLayer)
 			if values.has("roadFront"):target["roadFront"]=int(values.roadFront)
 			if values.has("scale"):target.scale=clampf(float(values.scale),.2,5.0)
 			for axis in ["scaleX","scaleY"]:

@@ -35,6 +35,7 @@ func _road_pick_fixture() -> void:
 	e.authoring.doc={"roads":[underground],"regions":[mountain],"props":[],"markers":[],"races":[]}
 	var interior:=Vector2(110,150)*20.0
 	check("wide_underground_road_beats_underlying_mountain_at_16_8_percent",e._selection_hit(interior)==underground.id,e._pick_visible_surface(interior))
+	check("automatic_underground_placement_uses_full_width",e._placement_road_level(interior)==-1)
 	check("same_wide_road_is_selected_from_visible_outer_edge",e._selection_hit(Vector2(110,159)*20.0)==underground.id)
 	check("mountain_remains_selectable_away_from_road",e._selection_hit(Vector2(110,220)*20.0)==mountain.id)
 	e.authoring.doc.roads.append(narrow)
@@ -48,6 +49,7 @@ func _road_pick_fixture() -> void:
 	check("ground_filter_selects_ground_at_crossing",e._selection_hit(crossing)==ground.id)
 	e.road_selection_layer=-1
 	check("underground_filter_selects_wide_lower_deck",e._selection_hit(crossing)==underground.id)
+	check("explicit_underground_placement_over_surface",e._placement_road_level(crossing)==-1)
 	check("road_only_level_does_not_select_terrain",e._selection_hit(Vector2(110,220)*20.0).is_empty())
 	e.road_selection_layer=99
 	e.authoring.doc.roads=[underground]
@@ -116,6 +118,18 @@ func run() -> void:
 	var migration:=Session.new()
 	check("active_source_loads_for_revision_validation",migration.load_source())
 	var original: Dictionary=migration.doc.duplicate(true)
+	var asset_id:=migration.add_prop("house",Vector2(550,1040),-1)
+	check("scenery_road_level_authored",not asset_id.is_empty() and int(migration.prop_at_id(asset_id).get("roadLayer",0))==-1)
+	check("scenery_road_level_override",migration.edit_entity(asset_id,{"roadLayer":0},Vector2(550,1040)) and not migration.prop_at_id(asset_id).has("roadLayer"))
+	migration.undo()
+	check("scenery_road_level_override_undo",int(migration.prop_at_id(asset_id).get("roadLayer",0))==-1)
+	migration.undo()
+	var contact:=migration.add_marker(Vector2(550,1040),"contract_contact",-1)
+	check("contact_road_level_authored",not contact.is_empty() and int(migration.marker_at_id(contact).properties.get("road_layer",0))==-1)
+	migration.undo()
+	var job:=migration.create_event_contract("courier",Vector2(550,1040),Vector2(590,1040),Vector2.INF,"",[],[-1,0])
+	check("guided_contract_road_levels_authored",not job.is_empty() and int(migration.marker_at_id(str(job.get("id",""))).get("properties",{}).get("road_layer",0))==-1)
+	if not job.is_empty():migration.undo()
 	var custom_id:=migration.add_road(Vector2(550,1040),Vector2(650,1040))
 	var remote:=migration.doc.duplicate(true)
 	check("immutable_source_revision_rejects_changed_remote",not custom_id.is_empty() and migration.matches_remote(original) and not migration.matches_remote(remote))

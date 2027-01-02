@@ -62,7 +62,7 @@ static func audit(data: Dictionary) -> Dictionary:
 static func snapshot(world: Node2D) -> Dictionary:
 	var out := {"segments":0,"props":0,"batches":0,"road_nodes":0,"scenery_nodes":0,
 		"visible_batches":0,"visible_props":0,"render_failures":0,
-		"visible_road_nodes":0,"visible_scenery_nodes":0,"warming_road_nodes":0,"warming_scenery_nodes":0,"empty":0,"unexpected_empty":0,
+		"visible_road_nodes":0,"visible_scenery_nodes":0,"warming_road_nodes":0,"warming_scenery_nodes":0,"grade_hidden_scenery_nodes":0,"empty":0,"unexpected_empty":0,
 		"failed":world.failed_chunks.size(),"status":"READY"}
 	for chunk in world.chunks.values():
 		if not chunk.stream_active: continue
@@ -76,6 +76,7 @@ static func snapshot(world: Node2D) -> Dictionary:
 		var rendered_props: Array=[]
 		var warming_batches: Array=[]
 		var warming_props: Array=[]
+		var grade_hidden_props:Array=[]
 		# Count deliberate offscreen staging separately; it is not a missing
 		# renderer or a hidden active road in the current camera's view.
 		var safe_warm:bool=chunk.has_pending_visual_warmup() and chunk.offscreen_visual_safe()
@@ -110,16 +111,19 @@ static func snapshot(world: Node2D) -> Dictionary:
 				elif staged:
 					out.warming_scenery_nodes+=1
 					warming_props.append_array(child.prop_list)
+				elif child in chunk.graded_scenery and not chunk.scenery_layer_visible(int(child.get_meta("road_layer")),int(world.viewed_road_layer)):
+					out.grade_hidden_scenery_nodes+=1
+					grade_hidden_props.append_array(child.prop_list)
 		out.visible_batches+=rendered_batches.size()
 		out.visible_props+=rendered_props.size()
 		var missing_batch: bool=chunk.road_batches.any(func(batch):return not rendered_batches.has(batch) and not warming_batches.has(batch))
-		var missing_prop: bool=chunk.prop_list.any(func(prop):return not rendered_props.has(prop) and not warming_props.has(prop))
+		var missing_prop: bool=chunk.prop_list.any(func(prop):return not rendered_props.has(prop) and not warming_props.has(prop) and not grade_hidden_props.has(prop))
 		if chunk.visible and (missing_batch or missing_prop):out.render_failures+=1
 	if not world.archive_audit.get("compatible",false): out.status=world.archive_audit.get("status","ARCHIVE DATA MISSING")
 	elif not world.initialization_complete: out.status="WORLD INITIALIZATION FAILED"
 	elif out.failed>0 or out.unexpected_empty>0: out.status="CHUNK CONSTRUCTION FAILED"
 	elif (out.segments>0 and out.road_nodes==0) or (out.props>0 and out.scenery_nodes==0): out.status="RENDER NODES MISSING"
-	elif out.road_nodes!=out.visible_road_nodes+out.warming_road_nodes or out.scenery_nodes!=out.visible_scenery_nodes+out.warming_scenery_nodes: out.status="RENDER LAYERS HIDDEN"
+	elif out.road_nodes!=out.visible_road_nodes+out.warming_road_nodes or out.scenery_nodes!=out.visible_scenery_nodes+out.warming_scenery_nodes+out.grade_hidden_scenery_nodes: out.status="RENDER LAYERS HIDDEN"
 	elif out.render_failures>0: out.status="RENDER CONTENT MISSING"
 	elif out.segments==0 and out.props==0: out.status="TERRAIN-ONLY AREA"
 	return out

@@ -248,6 +248,7 @@ var inspector_scale_x: SpinBox
 var inspector_scale_y: SpinBox
 var asset_default_size_button: Button
 var inspector_draw_order: SpinBox
+var inspector_scenery_level: SpinBox
 var draw_order_hint: Label
 var point_picker: OptionButton
 var remove_point_button: Button
@@ -1988,7 +1989,7 @@ func _source_click(world_px: Vector2) -> void:
 				_source_click(world_px)
 			else:_notice("Use Create race or select a race and Add checkpoint. Race gates are automatically linked.")
 			return
-		source_id = authoring.add_marker(_snap_point(world_px/PPM),_option_value(marker_kind))
+		source_id = authoring.add_marker(_snap_point(world_px/PPM),_option_value(marker_kind),_placement_road_level(world_px))
 		_refresh_authoring()
 		_notice("Game marker added to unsaved draft." if not source_id.is_empty() else authoring.last_error)
 		if not source_id.is_empty():marker_editor.open_for(self,source_id)
@@ -2017,9 +2018,9 @@ func _source_click(world_px: Vector2) -> void:
 				str(active_project_asset.get("project_id","")),
 				active_project_asset.get("region",[]),
 				str(active_project_asset.get("collision","solid")),
-				str(active_project_asset.get("name","")))
+				str(active_project_asset.get("name","")),EditSession.ASSET_SIZE_DEFAULTS_PATH,_placement_road_level(world_px))
 		else:
-			id = authoring.add_prop(kind,world_px/PPM)
+			id = authoring.add_prop(kind,world_px/PPM,_placement_road_level(world_px))
 		if id != "":
 			var prop: Dictionary=authoring.prop_at_id(id)
 			var snapped:=_snap_building_transform(prop,Vector2(prop.x,prop.y))
@@ -3444,6 +3445,8 @@ func _refresh_inspector() -> void:
 	var layer_category:=str(record.get("category",""))
 	var layer_kind:=str(record.get("item",{}).get("type",""))
 	var can_layer:=exists and (layer_category in ["regions","roads"] or (layer_category=="props" and layer_kind not in ["sidewalk","guardrail"]))
+	inspector_scenery_level.editable=exists and layer_category=="props" and layer_kind not in ["sidewalk","guardrail","parking"] and not _editing_locked()
+	inspector_scenery_level.set_value_no_signal(int(record.get("item",{}).get("roadLayer",0)) if layer_category=="props" else 0)
 	inspector_draw_order.editable=can_layer and not _editing_locked()
 	inspector_draw_order.set_value_no_signal(int(record.get("item",{}).get("drawOrder",-1 if layer_category=="regions" else 0)) if can_layer else 0)
 	draw_order_hint.text=("Higher values draw above roads and scenery on the surface." if layer_category=="roads" else ("Terrain defaults to -1. Higher values draw above roads and scenery." if layer_category=="regions" else "Higher values draw above roads and scenery on the surface.")) if can_layer else "Select one road, scenery asset or terrain region with Select / Edit."
@@ -3545,7 +3548,7 @@ func _commit_inspector(field: String="name") -> void:
 			return
 		destination=snapped_coordinate
 	if record.category=="props":
-		var controls: Dictionary={"rotation":inspector_rotation,"scale":inspector_scale,"scaleX":inspector_scale_x,"scaleY":inspector_scale_y,"drawOrder":inspector_draw_order}
+		var controls: Dictionary={"rotation":inspector_rotation,"scale":inspector_scale,"scaleX":inspector_scale_x,"scaleY":inspector_scale_y,"drawOrder":inspector_draw_order,"roadLayer":inspector_scenery_level}
 		if controls.has(field):values[field]=controls[field].value
 		if field=="roadFacing":values[field]=inspector_road_facing.button_pressed
 		if field=="buildingSnap":values[field]=inspector_building_snap.button_pressed
@@ -4031,7 +4034,7 @@ func _event_place_at(world_px: Vector2) -> void:
 	var state:=event_placement
 	if not authoring._in_bounds(point):_event_step("Click a location inside the map.");return
 	if state.action in ["garage","location"]:
-		var id: String=authoring.add_marker(point,"garage" if state.action=="garage" else str(state.kind))
+		var id: String=authoring.add_marker(point,"garage" if state.action=="garage" else str(state.kind),_placement_road_level(world_px))
 		if id.is_empty():_event_step(authoring.last_error);return
 		event_placement.clear()
 		event_selection={"id":id,"offer_id":"","title":str(authoring.marker_at_id(id).name),"detail":str(authoring.marker_at_id(id).type)}
@@ -4039,25 +4042,28 @@ func _event_place_at(world_px: Vector2) -> void:
 		marker_editor.open_for(self,id)
 		return
 	if state.action=="link":
-		var marker: String=authoring.place_contract_objective(str(state.contact_id),str(state.offer_id),str(state.kind),point)
+		var marker: String=authoring.place_contract_objective(str(state.contact_id),str(state.offer_id),str(state.kind),point,_placement_road_level(world_px))
 		if marker.is_empty():_event_step(authoring.last_error);return
 		event_placement.clear()
 		_event_focus(marker)
 		_event_step("Location placed and linked. Edit the contract to review its objectives.")
 		return
 	var points: Array=state.points
+	if not state.has("road_layers"):state.road_layers=[]
 	if points.is_empty():
 		var hit:=_pick_source_marker(world_px)
 		var contact: Dictionary=authoring.marker_at_id(str(hit.get("id","")))
 		if str(contact.get("type",""))=="contract_contact":
 			state.contact_id=str(contact.id)
 			point=Vector2(float(contact.x),float(contact.y))
+		state.road_layers.append(_placement_road_level(world_px))
 		points.append(point)
 		_event_step("Click the first robbery location." if state.kind=="robbery" else "Click the contract drop-off.")
 		return
 	if state.kind=="robbery" and (points.size()==1 or state.get("add_target",false)):
 		if points.size()>16:_event_step("Maximum 16 robbery locations.");return
 		state.add_target=false
+		state.road_layers.append(_placement_road_level(world_px))
 		points.append(point)
 		_event_step("Click the drop-off to save, or add another robbery location.")
 		return
@@ -4065,7 +4071,7 @@ func _event_place_at(world_px: Vector2) -> void:
 	var robbery: Vector2=points[1] if state.kind=="robbery" else Vector2.INF
 	var extra:Array[Vector2]=[]
 	if state.kind=="robbery" and points.size()>2:extra.assign(points.slice(2))
-	var result: Dictionary=authoring.create_event_contract(str(state.kind),points[0],dropoff,robbery,str(state.contact_id),extra)
+	var result: Dictionary=authoring.create_event_contract(str(state.kind),points[0],dropoff,robbery,str(state.contact_id),extra,state.road_layers+[_placement_road_level(world_px)])
 	if result.is_empty():_event_step(authoring.last_error);return
 	event_placement.clear()
 	event_selection=result
@@ -4660,6 +4666,12 @@ func _cancel_gesture() -> void:
 # Pick the actual paved footprint before considering zoom-scaled near misses.
 # The previous shared centre-distance threshold favored a nearby narrow road
 # and let the mountain polygon intercept a road entirely in Select/Edit.
+func _placement_road_level(at: Vector2) -> int:
+	# Explicit deck selection also permits scenery immediately beside its pavement.
+	if road_selection_layer!=99:return road_selection_layer
+	var hit:=_pick_source_road(at)
+	return int(hit.get("pick_grade",0)) if bool(hit.get("pavement",false)) else 0
+
 func _pick_source_road(at: Vector2) -> Dictionary:
 	if not source_ready or not layer_flags.roads:return {}
 	var tolerance:=12.0/maxf(.003,editor_camera.zoom.x)
@@ -5064,7 +5076,7 @@ func _snap_building_transform(prop: Dictionary,at: Vector2) -> Dictionary:
 	var base_angle: float=float(prop.get("rotation",0.0))
 	var grid_position: Vector2=_snap_point(at)
 	var fallback: Dictionary={"position":grid_position,"rotation":base_angle,"valid":true}
-	if not RoadBuildingSnap.supports(prop):return fallback
+	if not RoadBuildingSnap.supports(prop) or int(prop.get("roadLayer",0))!=0:return fallback
 	# Alt is an exact, unsnapped move even if grid mode is enabled.
 	if Input.is_physical_key_pressed(KEY_ALT):
 		return {"position":at,"rotation":base_angle,"valid":true}

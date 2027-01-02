@@ -369,6 +369,11 @@ static func build(e) -> void:
 	e.lane_button=e._btn("Lanes: on",e.road_layer_settings,e._toggle_lanes);e.lane_button.custom_minimum_size=Vector2(96,28)
 	e.junction_button=e._btn("Junctions: on",e.road_layer_settings,e._toggle_junctions);e.junction_button.custom_minimum_size=Vector2(96,28)
 	heading(inspector,"INSPECTOR")
+	e.inspector_scenery_level=e._number(inspector,"Scenery road level (6 m)",-2,2,0)
+	e.inspector_scenery_level.step=1
+	e.inspector_scenery_level.editable=false
+	e.inspector_scenery_level.tooltip_text="Physical level of ordinary scenery; automatically follows the placement road. -1 is underground, 0 ground."
+	e.inspector_scenery_level.value_changed.connect(func(_value:float)->void:e._commit_inspector("roadLayer"))
 	e.inspector_draw_order=e._number(inspector,"Draw order (Z)",-5,10,0)
 	e.inspector_draw_order.name="DrawOrderZ"
 	e.inspector_draw_order.step=1

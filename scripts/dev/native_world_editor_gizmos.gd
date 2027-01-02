@@ -607,6 +607,7 @@ func _refresh_preview_scenery() -> void:
 			if access_review.has("access"):instance["road_access"]=access_review.access
 			instance["stall_blockers"]=access_review.stall_blockers if access_review.has("stall_blockers") else ParkingReview.source_solids(instance,draft_doc.get("props",[]),parking_solids)
 		instance["editor_draw_order"]=int(prop.get("drawOrder",0))
+		instance["road_layer"]=int(prop.get("roadLayer",0))
 		instance["editor_source_id"]=str(prop.id)
 		next_records[id]=prop.duplicate(true);next_instances[id]=instance
 		preview_indices[id]=rendered.size();rendered.append(instance)
@@ -620,8 +621,10 @@ func _refresh_preview_scenery() -> void:
 	for instance in rendered:
 		var order:=int(instance.get("editor_draw_order",0))
 		var raised_rail:=str(instance.kind)=="guardrail" and Guardrails.artwork_layer(instance)>0
-		if order==0 and str(instance.kind) not in ["lot","forecourt"] and not raised_rail:continue
+		var level:=int(instance.get("road_layer",0))
+		if order==0 and str(instance.kind) not in ["lot","forecourt"] and not raised_rail and level==0:continue
 		var z:=Guardrails.artwork_z(instance) if raised_rail else Roads.surface_draw_z(order,1 if str(instance.kind) in ["lot","forecourt"] else 6)
+		if level!=0:z=47 if level<0 else 6+16*level
 		if not ordered.has(z):
 			var batch: Array[Dictionary]=[]
 			ordered[z]=batch
@@ -904,16 +907,16 @@ func _sync_collision_drag(preview:Dictionary)->void:
 	_apply_collision_pose(id,Vector2(preview.get("to",Vector2(float(prop.x),float(prop.y))*PPM)),angle)
 
 func _preview_collision_owner(prop:Dictionary)->StaticBody2D:
-	if str(prop.get("type",""))!="guardrail":return preview_body
 	var meta:Dictionary={"guardrail_layers":prop.get("guardrailLayers",[0])}
-	var bits:=Guardrails.collision_mask_for(meta)
+	var layer:=int(prop.get("roadLayer",0))
+	var bits:=Guardrails.collision_mask_for(meta) if str(prop.type)=="guardrail" else preload("res://scripts/world/road_elevation.gd").collision_bits(1,layer*6.0)
 	if bits==1:return preview_body
 	if not graded_preview_bodies.has(bits):
 		var raised:=StaticBody2D.new()
 		raised.name="UnsavedGuardrailLayers_%d"%bits
 		raised.process_mode=Node.PROCESS_MODE_ALWAYS
 		raised.collision_layer=bits if preview_collisions_enabled else 0
-		raised.collision_mask=Guardrails.collision_mask_for(meta,2)
+		raised.collision_mask=Guardrails.collision_mask_for(meta,2) if str(prop.type)=="guardrail" else preload("res://scripts/world/road_elevation.gd").collision_bits(2,layer*6.0)
 		raised.set_meta("active_bits",bits)
 		add_child(raised)
 		graded_preview_bodies[bits]=raised

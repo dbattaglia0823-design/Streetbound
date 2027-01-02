@@ -76,6 +76,8 @@ func _ready() -> void:
 				npc.position=Vector2(float(raw.x),float(raw.y))*PPM
 				npc.set("contact_name",str(raw.get("name","Contact")))
 				npc.set("contact_style",str(raw.get("properties",{}).get("contact_style","street")))
+				npc.set("road_layer",ObjectiveLayer.marker_layer(raw))
+				npc.set("world",world)
 				add_child(npc)
 	var canvas:=CanvasLayer.new();canvas.layer=8
 	add_child(canvas)
