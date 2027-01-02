@@ -320,6 +320,10 @@ var art_warm_complete:=false
 var build_phases:Dictionary={}
 var setup_error := ""
 var environment_lights: Node2D
+var graded_environment_lights:Dictionary={}
+var _lamp_darkness:=0.0
+var _lamp_wetness:=0.0
+const EnvironmentBatch=preload("res://scripts/world/environment_light_batch.gd")
 
 
 func point(raw: Array) -> Vector2:
@@ -748,12 +752,32 @@ func setup(owner_world: Node2D, index: Vector2i, data: Dictionary, geometry_only
 	# Night lights are cached per physical chunk, never in map mirrors or
 	# editor overviews. They allocate no collision or per-lamp scene nodes.
 	if not map_render_only and not bool(world.editor_render_only) and render_extent_m==Vector2.ZERO and (not road_batches.is_empty() or not prop_list.is_empty()):
-		environment_lights=preload("res://scripts/world/environment_light_batch.gd").new()
+		environment_lights=EnvironmentBatch.new()
 		environment_lights.world=world;environment_lights.details=details
 		environment_lights.origin_m=origin_m;environment_lights.extent_px=Vector2.ONE*world.chunk_m*PPM
 		environment_lights.props.assign(prop_list.filter(func(prop:Dictionary)->bool:return int(prop.get("road_layer",0))==0))
 		environment_lights.z_index=7
 		add_child(environment_lights)
+		# A single extra batch per occupied physical level, only where
+		# authored light-emitting scenery exists. No new lamp nodes.
+		var graded_props:Dictionary={}
+		for prop in prop_list:
+			var level:=int(prop.get("road_layer",0))
+			if level==0 or not EnvironmentBatch.light_candidate(prop):continue
+			if not graded_props.has(level):graded_props[level]=[]
+			graded_props[level].append(prop)
+		for level in graded_props:
+			var lights:=EnvironmentBatch.new()
+			lights.name="GradeLights_%d"%level
+			lights.world=world
+			lights.road_layer=int(level)
+			lights.set_meta("road_layer",level)
+			lights.origin_m=origin_m;lights.extent_px=Vector2.ONE*world.chunk_m*PPM
+			lights.props.assign(graded_props[level])
+			lights.z_as_relative=false
+			lights.z_index=Elevation.UNDERGROUND_ROAD_Z+7 if int(level)<0 else 7+16*int(level)
+			add_child(lights)
+			graded_environment_lights[level]=lights
 	# Non-gameplay boundary metadata. Lazy: no boundary outlines are generated
 	# or submitted to the renderer unless F4 developer mode is explicitly on.
 	if not content.get("mountains",[]).is_empty():
@@ -845,6 +869,7 @@ func update_grade_visibility(layer: int, overhead: int) -> void:
 		# Interior is composited above surface pavement but below the car.
 		node.z_as_relative = false
 		node.z_index = Elevation.UNDERGROUND_ROAD_Z + int(node.render_stage)
+	_refresh_grade_lamps(layer)
 
 
 func redraw_bridges() -> void:
@@ -863,7 +888,20 @@ func redraw_mountains() -> void:
 var sun_shadows:Node2D
 func set_environment_night(amount: float, wetness: float=0.0) -> void:
 	if stream_active and is_instance_valid(sun_shadows) and sun_shadows.visible:sun_shadows.call("refresh_sun")
-	if is_instance_valid(environment_lights):environment_lights.call("set_night",amount if stream_active else 0.0,wetness if stream_active else 0.0)
+	_lamp_darkness=amount
+	_lamp_wetness=wetness
+	_refresh_grade_lamps(int(world.viewed_road_layer))
+
+func _refresh_grade_lamps(view_layer:int)->void:
+	# Underground is enclosed and artificially lit regardless of the
+	# outdoor clock. Keep wet road reflections absent unless explicitly
+	# present on an outside deck; rainfall itself never enters a tunnel.
+	if is_instance_valid(environment_lights):
+		environment_lights.call("set_night",_lamp_darkness if stream_active and view_layer>=0 else 0.0,_lamp_wetness if stream_active and view_layer>=0 else 0.0)
+	for level in graded_environment_lights:
+		var enabled:bool=stream_active and int(level)==view_layer
+		var amount:=1.0 if int(level)<0 else _lamp_darkness
+		graded_environment_lights[level].call("set_night",amount if enabled else 0.0,_lamp_wetness if enabled and int(level)>=0 else 0.0)
 
 func set_scenery_shadows(enabled: bool) -> void:
 	for child in get_children():
@@ -917,7 +955,7 @@ func _queue_static_visuals(roads_only:bool)->void:
 	# existing systems. Warm independent static road and scenery canvases.
 	for node in get_children():
 		if not node is CanvasItem or not node.visible or node is CollisionObject2D:continue
-		if node==terrain_canvas or node in terrain_bands.values() or node==sun_shadows or node==environment_lights:continue
+		if node==terrain_canvas or node in terrain_bands.values() or node==sun_shadows or node==environment_lights or node in graded_environment_lights.values():continue
 		if node is Node2D and (node in tunnel_art or node in deck_art or node in graded_scenery):continue
 		if roads_only and node.get_script()!=Roads and not (node is Control and node.clip_contents and node.name!=&"SidewalkClip"):continue
 		if node.get_script()==Roads and not node._sections.is_empty():

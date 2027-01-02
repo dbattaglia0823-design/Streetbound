@@ -1,0 +1,102 @@
+extends SceneTree
+const Elevation=preload("res://scripts/world/road_elevation.gd")
+const Objective=preload("res://scripts/world/objective_road_layer.gd")
+const ContactVisual=preload("res://scripts/world/contract_contact_visual.gd")
+const Batch=preload("res://scripts/world/environment_light_batch.gd")
+var failures:Array[String]=[]
+
+func _initialize()->void:call_deferred("run")
+func check(name:String,ok:bool,detail:Variant="")->void:
+	print("%s %s %s"%["PASS" if ok else "FAIL",name,detail])
+	if not ok:failures.append(name)
+
+func run()->void:
+	var args:=OS.get_cmdline_user_args()
+	if args.size()!=1:quit(1);return
+	var archive:=FileAccess.get_file_as_string(args[0])
+	var qa_file:="user://streetbound-maps/qa-underground-meet-%d.json"%OS.get_process_id()
+	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(qa_file.get_base_dir()))
+	var file:=FileAccess.open(qa_file,FileAccess.WRITE)
+	file.store_string(archive);file.close()
+	set_meta("streetbound_test_drive_archive",qa_file)
+	var main:Node=load("res://scenes/main.tscn").instantiate()
+	root.add_child(main)
+	for i in 12:await process_frame
+	var world:Node=main.ground
+	var car:VehicleController2D=main.vehicle
+	car.set_physics_process(false)
+	check("production_baked_stacked_fixture_reloads",world.initialization_complete and world.loaded_archive_path==qa_file and world.data.roads.size()==2 and world.data.props.size()==2)
+	if not world.initialization_complete:quit(1);return
+	var markers:Node=main.authored_map_markers
+	var contracts:Node=main.driving_contracts
+	check("real_contract_services_exist",is_instance_valid(markers) and is_instance_valid(contracts))
+	car.global_position=Vector2(120,200)*20.0
+	car.rotation=PI*.5
+	car.linear_velocity=Vector2.ZERO
+	world.stream_at(car.global_position)
+	while not world.pending.is_empty():world._build_chunk(world.pending.pop_front())
+	await physics_frame
+	var contact_rows:Dictionary={}
+	for marker in markers.markers:
+		if marker.type=="contract_contact":contact_rows[Objective.marker_layer(marker)]=marker
+	check("distinct_graded_contacts_reloaded",contact_rows.size()==2 and contact_rows[0].x==contact_rows[-1].x and contact_rows[0].y==contact_rows[-1].y)
+	var cell:=Vector2i((Vector2(120,210)/float(world.chunk_m)).floor())
+	var chunk:Node=world.chunks[cell]
+	for layer in [0,-1,0]:
+		var grade_ok:=car.reconcile_road_contact(-1,0.0) if layer==0 else car.reconcile_road_contact(1,-6.0)
+		check("grade_contact_%d"%layer,grade_ok and car.road_layer==layer)
+		world.viewed_road_layer=layer
+		chunk.update_grade_visibility(layer,0)
+		chunk.set_environment_night(.8,0.7 if layer==0 else 0.0)
+		await process_frame
+		var nearby:Array=markers.nearby_markers()
+		check("only_matching_level_contact_%d"%layer,nearby.size()==1 and int(Objective.marker_layer(nearby[0]))==layer,nearby)
+		var contact:Dictionary=contact_rows[layer]
+		var offer:Dictionary=contact.properties.offers[0]
+		check("matching_offer_available_%d"%layer,contracts.offer_start_reason(contact,offer).is_empty(),contracts.offer_start_reason(contact,offer))
+		var wrong:Dictionary=contact_rows[-1 if layer==0 else 0]
+		check("wrong_grade_offer_rejected_%d"%layer,not contracts.offer_start_reason(wrong,wrong.properties.offers[0]).is_empty())
+		markers._process(.2)
+		check("actual_prompt_%d"%layer,markers.prompt.visible and markers.prompt.text.contains("TALK TO CONTACT"),markers.prompt.text)
+		markers.activate()
+		var screen:Node=markers.contact_screen
+		check("actual_matching_offer_board_%d"%layer,screen.is_open and screen.active_contact.id==contact.id and screen.offers.size()==1 and screen.offers[0].title==offer.title)
+		screen.close_screen()
+		var visible_contacts:Array=[]
+		for child in markers.get_children():
+			if child.get_script()==ContactVisual:
+				child._process(0)
+				if child.visible:visible_contacts.append(child.road_layer)
+		check("contact_visual_grade_isolated_%d"%layer,visible_contacts==[layer],visible_contacts)
+		var lit:Array=[]
+		for child in chunk.get_children():
+			if child.get_script()!=Batch or not child.visible:continue
+			var source_layer:int=int(child.get_meta("road_layer",0))
+			for source in child.sources:
+				if Vector2(source.p).distance_to((Vector2(120,210)-chunk.origin_m)*20.0)<.1:lit.append(source_layer)
+		check("lamp_visible_only_on_correct_level_%d"%layer,lit==[layer],lit)
+	# Test real render order and time/weather isolation on the reused batch.
+	var ground:Node=chunk.environment_lights
+	var underground:Node=chunk.graded_environment_lights[-1]
+	check("lamp_glow_above_actual_tunnel_pavement_and_below_car",underground.z_index>Elevation.UNDERGROUND_ROAD_Z+4 and underground.z_index<Elevation.SURFACE_VEHICLE_Z+Elevation.UNDERGROUND_VEHICLE_OFFSET)
+	check("surface_wet_reflection_prepared",ground.reflection_prepared and ground.reflection_sources.size()>0 and ground.reflection_canvas.visible)
+	car.reconcile_road_contact(1,-6.0);world.viewed_road_layer=-1
+	chunk.update_grade_visibility(-1,0);chunk.set_environment_night(0.0,0.9)
+	check("underground_lamp_stays_lit_in_day_and_dry",underground.visible and not ground.visible and underground.self_modulate.a>.5 and not underground.reflection_canvas.visible)
+	# If an elevated wet surface is queried, its support comes from that
+	# grade, never the co-located ground road. No artificial tunnel rain.
+	underground._prepare_reflections()
+	check("grade_reflection_samples_real_support",underground.reflection_sources.size()==1)
+	chunk.set_stream_active(false)
+	check("dormant_chunk_extinguishes_grade_lights",not underground.visible and not ground.visible)
+	chunk.set_stream_active(true);chunk.set_environment_night(.8,0.0)
+	check("reactivated_grade_lamp_uses_existing_cached_sources",underground.visible and underground.sources.size()==1)
+	car.reconcile_road_contact(-1,0.0);world.viewed_road_layer=0
+	chunk.update_grade_visibility(0,0);chunk.set_environment_night(0.0,0.0)
+	check("daytime_surface_does_not_retain_underground_glow",not ground.visible and not underground.visible)
+	main.queue_free()
+	await process_frame
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(qa_file))
+	remove_meta("streetbound_test_drive_archive")
+	print("UNDERGROUND MEET: ","PASS" if failures.is_empty() else "FAIL "+str(failures))
+	quit(0 if failures.is_empty() else 1)

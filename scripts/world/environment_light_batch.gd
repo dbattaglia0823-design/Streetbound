@@ -3,10 +3,12 @@ extends Node2D
 ## shadows, collision bodies or per-frame redraws for individual lamps.
 const Rules=preload("res://scripts/world/environment_finishing_rules.gd")
 const Scenery=preload("res://scripts/world/coast_scenery.gd")
+const Objective=preload("res://scripts/world/objective_road_layer.gd")
 const PPM:=20.0
 const MAX_SOURCES:=72
 static var glow_material: CanvasItemMaterial
 var world: Node2D
+var road_layer:=0
 var details: Node2D
 var origin_m:=Vector2.ZERO
 var extent_px:=Vector2.ZERO
@@ -36,6 +38,9 @@ func _ready() -> void:
 	add_child(reflection_canvas)
 
 func set_night(amount: float, wetness: float=0.0) -> void:
+	# Chunk geometry may be configured and grade-tested before entering
+	# the scene tree. Runtime streaming applies lighting after _ready.
+	if not is_instance_valid(reflection_canvas):return
 	amount*=preload("res://scripts/visual/motor_finish.gd").lamp_power
 	if not preload("res://scripts/visual/motor_finish.gd").reflections:wetness=0.0
 	visible=amount>.015
@@ -57,6 +62,9 @@ func _add(p: Vector2,style: String,building: bool=false) -> void:
 	sources.append({"p":p,"color":palette.building if building else palette.lamp,
 		"radius":float(palette.radius)*PPM*(.36 if building else 1.0),
 		"strength":float(palette.strength)*(.65 if building else 1.0),"building":building})
+
+static func light_candidate(prop:Dictionary)->bool:
+	return str(prop.kind) in ["lamp","lot","forecourt"] or str(prop.get("asset_path","")).ends_with("/Breakwater/Quay Lamp.webp") or Rules.building_kind(str(prop.kind))
 
 func _prepare() -> void:
 	prepared=true
@@ -110,7 +118,7 @@ func _prepare_reflections() -> void:
 		for direction in [Vector2.ZERO,Vector2.UP,Vector2.DOWN,Vector2.LEFT,Vector2.RIGHT]:
 			var at: Vector2=p+direction*PPM*2.6
 			if not Rules.owns(at,extent_px):continue
-			var surface: Dictionary=world.call("surface_at",origin_m*PPM+at)
+			var surface: Dictionary=world.call("surface_at",origin_m*PPM+at) if road_layer==0 else Objective.contact(world,origin_m+at/PPM,road_layer)
 			if str(surface.get("name",""))!="ASPHALT":continue
 			reflection_sources.append({"p":at,"color":source.color,"radius":source.radius,"strength":source.strength,"angle":direction.angle()+PI*.5})
 			break

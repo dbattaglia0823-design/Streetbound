@@ -1,0 +1,172 @@
+{
+  "format": "gdt.racing-world",
+  "version": 2,
+  "name": "QA stacked meet",
+  "customMap": true,
+  "world": {
+    "width": 800,
+    "height": 800,
+    "seed": 1847,
+    "base": "grass"
+  },
+  "roads": [
+    {
+      "id": "road-0",
+      "name": "Fixture Road 0",
+      "roadClass": "city",
+      "surface": "asphalt",
+      "width": 36,
+      "lanes": 2,
+      "shoulder": 2,
+      "smooth": true,
+      "markings": true,
+      "points": [
+        {
+          "x": 80,
+          "y": 200
+        },
+        {
+          "x": 400,
+          "y": 200
+        }
+      ]
+    },
+    {
+      "id": "road-1",
+      "name": "Fixture Road 1",
+      "roadClass": "city",
+      "surface": "asphalt",
+      "width": 36,
+      "lanes": 2,
+      "shoulder": 2,
+      "smooth": true,
+      "markings": true,
+      "points": [
+        {
+          "x": 80,
+          "y": 200
+        },
+        {
+          "x": 400,
+          "y": 200
+        }
+      ],
+      "elevation": {
+        "start_layer": -1,
+        "end_layer": -1
+      }
+    }
+  ],
+  "regions": [],
+  "props": [
+    {
+      "id": "prop-ground-lamp",
+      "name": "Surface lamp",
+      "type": "streetlight",
+      "x": 120,
+      "y": 210,
+      "rotation": 0,
+      "scale": 1,
+      "assetId": ""
+    },
+    {
+      "id": "prop-underground-lamp",
+      "name": "Underground lamp",
+      "type": "streetlight",
+      "x": 120,
+      "y": 210,
+      "rotation": 0,
+      "scale": 1,
+      "assetId": "",
+      "roadLayer": -1
+    }
+  ],
+  "markers": [
+    {
+      "id": "marker-ground-drop",
+      "name": "ground delivery",
+      "type": "contract_dropoff",
+      "x": 160,
+      "y": 200,
+      "rotation": 0,
+      "properties": {}
+    },
+    {
+      "id": "marker-ground-contact",
+      "name": "ground Contact",
+      "type": "contract_contact",
+      "x": 120,
+      "y": 200,
+      "rotation": 0,
+      "properties": {
+        "radius_m": 12,
+        "offers": [
+          {
+            "id": "job_ground",
+            "title": "ground courier",
+            "kind": "courier",
+            "difficulty": "rookie",
+            "repeatable": true,
+            "destination_marker_id": "marker-ground-drop",
+            "cash": 350,
+            "underground_rep": 0,
+            "time_limit_seconds": 180,
+            "wanted_level": 0,
+            "arrival_radius_m": 12,
+            "player_xp": 90
+          }
+        ]
+      }
+    },
+    {
+      "id": "marker-underground-drop",
+      "name": "underground delivery",
+      "type": "contract_dropoff",
+      "x": 160,
+      "y": 200,
+      "rotation": 0,
+      "properties": {
+        "road_layer": -1
+      }
+    },
+    {
+      "id": "marker-underground-contact",
+      "name": "underground Contact",
+      "type": "contract_contact",
+      "x": 120,
+      "y": 200,
+      "rotation": 0,
+      "properties": {
+        "road_layer": -1,
+        "radius_m": 12,
+        "offers": [
+          {
+            "id": "job_underground",
+            "title": "underground courier",
+            "kind": "courier",
+            "difficulty": "rookie",
+            "repeatable": true,
+            "destination_marker_id": "marker-underground-drop",
+            "cash": 350,
+            "underground_rep": 0,
+            "time_limit_seconds": 180,
+            "wanted_level": 0,
+            "arrival_radius_m": 12,
+            "player_xp": 90
+          }
+        ]
+      }
+    },
+    {
+      "id": "marker-spawn",
+      "name": "Fixture spawn",
+      "type": "player_spawn",
+      "x": 120,
+      "y": 200,
+      "rotation": 90,
+      "properties": {}
+    }
+  ],
+  "assets": [],
+  "races": []
+}
