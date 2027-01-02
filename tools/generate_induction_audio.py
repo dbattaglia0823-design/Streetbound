@@ -72,20 +72,23 @@ def source(slot):
     seconds, loop = SPECS[slot]
     n = round(seconds * RATE)
     if slot == "turbo_spool":
-        # High speed compressor air rather than a pure electronic sine.
-        # Each carrier and modulation frequency lands on an integer period.
-        hiss = unit_band(n, 337, 650, 7200, True)
-        turbine = unit_band(n, 101, 1150, 4300, True)
+        # Compressor shaft whistle with subtle blade-pass texture. The
+        # fundamental is dominant; restrained filtered airflow and weak
+        # de-correlated partials keep it mechanical rather than a vacuum roar.
+        # All carriers/modulators are integer-period across a two-second loop.
+        hiss = unit_band(n, 337, 1500, 7400, True)
+        turbine = unit_band(n, 101, 1750, 4200, True)
         raw = []
         for i in range(n):
             t = i / RATE
-            p = TAU * 1291 * t + 0.14 * math.sin(TAU * 4.5 * t)
-            flutter = 1.0 + 0.075 * math.sin(TAU * 13.5 * t + 0.8)
-            inlet = 1.0 + 0.13 * math.sin(TAU * 2.5 * t) + 0.04 * math.sin(TAU * 31 * t)
-            v = (0.21 * math.sin(p) + 0.044 * math.sin(2 * p + .5)
-                 + 0.028 * math.sin(TAU * 1739 * t + 0.9)
-                 + 0.015 * math.sin(TAU * 5164 * t + 0.3))
-            raw.append(v * flutter + inlet * (0.075 * hiss[i] + 0.04 * turbine[i]))
+            p = TAU * 1517 * t + 0.11 * math.sin(TAU * 2.5 * t) + 0.035 * math.sin(TAU * 17.5 * t)
+            breath = 1.0 + 0.037 * math.sin(TAU * 5.5 * t + .8)
+            v = (0.245 * math.sin(p) + 0.029 * math.sin(2*p + .5)
+                 + 0.013 * math.sin(TAU * 1531 * t + .9)
+                 + 0.009 * math.sin(TAU * 4551 * t + .3))
+            raw.append(v * breath + 0.036 * hiss[i] + 0.014 * turbine[i])
+        # Match the preceding sample's RMS. The runtime mix applies the
+        # requested 5 percent linear attenuation to all induction voices.
         return master(raw, loop, .18)
     if slot == "supercharger_whine":
         # Positive displacement rotors and belt mesh. Distinct from the
@@ -205,6 +208,7 @@ def validate(slot, samples, original):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--slot", choices=SPECS, help="regenerate or validate only the selected source")
     modes = parser.add_mutually_exclusive_group(required=True)
     modes.add_argument("--write", action="store_true")
     modes.add_argument("--check", action="store_true")
@@ -212,7 +216,7 @@ def main():
     if args.write:
         OUTPUT.mkdir(parents=True, exist_ok=True)
     sources = {}
-    for slot in SPECS:
+    for slot in ([args.slot] if args.slot else SPECS):
         samples = source(slot)
         path = OUTPUT / f"{slot}.wav"
         if args.write:
@@ -220,8 +224,9 @@ def main():
         extracted = read_wave(path)
         validate(slot, extracted, samples)
         sources[slot] = extracted
-    assert sources["turbo_spool"] != sources["supercharger_whine"]
-    assert sources["blowoff"] != sources["flutter"]
+    if not args.slot:
+        assert sources["turbo_spool"] != sources["supercharger_whine"]
+        assert sources["blowoff"] != sources["flutter"]
     print("Original induction audio: PASS")
 
 

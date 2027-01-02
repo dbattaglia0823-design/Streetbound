@@ -217,7 +217,8 @@ func _preset(kind: String) -> void:
 			rpm_slider.value = 72
 			boost_slider.value = 0
 		"shift":
-			audio._on_shift(car.transmission.gear+1)
+			audio._last_gear = car.transmission.gear
+			audio._on_shift(car.transmission.gear+1,true)
 
 
 func _toggle_mute() -> void:

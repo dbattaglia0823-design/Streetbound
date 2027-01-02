@@ -48,6 +48,38 @@ fallback precedence, native mixer controls and one-shot gating. Manual
 on-device listening and a real road/LAN mix should still be reviewed for
 subjective loudness and timbre.
 
+## Shift contact and turbo whistle refinement — January 1, 2027
+
+The original 2-second 44.1 kHz mono turbo loop now emphasizes a high
+1,517 Hz shaft-whistle carrier, with low-amplitude filtered airflow and
+weak mechanical partials rather than broad vacuum-like roar. Both loop
+versions master to 0.180 RMS, with narrow-band energy (dominant ±50 Hz)
+moving from 72.55% to 94.12%; >4 kHz energy falls from 11.14% to 2.73%.
+Peak sample amplitude falls from 0.514 to 0.383. The unchanged blower,
+BOV and flutter source files remain independent. Compressor and release
+voices are multiplied by 0.95 in amplitude (−0.446 dB) once; no player
+volume, boost or physics settings have changed.
+
+Upshift and downshift are separate short original mechanical contacts,
+with inharmonic damped selector/engagement resonances and no electronic
+rev-sweep. The actual transmission event drives timing; its shift timer
+controls the engine load interruption, including the recorded overlay.
+Downshift briefly loads the firing-order-correct engine bed as the actual
+RPM rises. EV, reverse range resets, muted/garage and duplicate gear events
+do not trigger mechanical cues. Valve release still uses real pressure
+and the established throttle/boost cooldown. Cached waveforms and existing
+players continue over shifts; no per-frame stream allocation or PCM
+generation.
+
+Validation: focused native WASAPI capture (23 checks including capture,
+peak 0.1121 and RMS 0.01736) and headless route/engine/fleet/recording
+regressions passed in an isolated profile. The steady turbo, blower and
+valve gain checks measured 95% of their prior levels, with no clipping.
+Source synthesis check passes all four WAVs. This is an original synthetic
+effect, not an OEM recording. Full road/speaker listening remains the
+subjective realism check; recorded sample metrics alone cannot establish
+that every driver perceives it as realistic.
+
 ## Reference listening / tuning notes (do not copy audio)
 
 | Real-world reference | Sonic detail used for the synthesized profiles | Source |

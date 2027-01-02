@@ -35,7 +35,7 @@ func _ready() -> void:
 		voice.play()
 
 func update_mix(rpm: float, throttle: float, boost_fraction: float,
-		silent: bool, dt: float, idle_rpm_ratio: float=1.0) -> void:
+		silent: bool, dt: float, idle_rpm_ratio: float=1.0, shift_gain: float=1.0) -> void:
 	if voices.is_empty():
 		return
 	var weights := Mix.rpm_weights(rpm, RPM_MIX_ANCHORS)
@@ -52,5 +52,5 @@ func update_mix(rpm: float, throttle: float, boost_fraction: float,
 		if active and not silent:
 			# Quiet real-world grit below the correct engine-family exhaust
 			# synthesis; intentionally never masquerade as an exact vehicle.
-			target = -22.0 + linear_to_db(maxf(0.0001, float(weights[i]) * gain * idle_rpm_ratio))
+			target = -22.0 + linear_to_db(maxf(0.0001, float(weights[i]) * gain * idle_rpm_ratio * clampf(shift_gain,0.0,1.0)))
 		voice.volume_db = lerpf(voice.volume_db, target, alpha)

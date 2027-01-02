@@ -286,14 +286,14 @@ static func transient(kind: String) -> AudioStreamWAV:
 		return _effects[kind]
 	var duration := 0.50
 	match kind:
-		"shift": duration = 0.09
+		"shift": duration = 0.12
 		"impact": duration = 0.16
 		"pop": duration = 0.11
 		"flutter": duration = 0.46
 		"bov": duration = 0.57
 		"ignition": duration = 0.95
 		"shutdown": duration = 0.45
-		"blip": duration = 0.20
+		"blip": duration = 0.16
 		"limiter": duration = 0.09
 		"curb": duration = 0.12
 	var count := roundi(duration*RATE)
@@ -302,12 +302,14 @@ static func transient(kind: String) -> AudioStreamWAV:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 1021 + (int(kind.hash()) & 0x7fffffff)
 	var filtered := 0.0
+	var damped := 0.0
 	var phase := 0.0
 	for i in count:
 		var t := float(i)/float(RATE)
 		var progress := t/duration
 		var noise := rng.randf_range(-1.0,1.0)
 		filtered = lerpf(filtered,noise,0.18)
+		damped = lerpf(damped,filtered,0.12)
 		var sample := 0.0
 		match kind:
 			"bov":
@@ -325,7 +327,14 @@ static func transient(kind: String) -> AudioStreamWAV:
 				var transient_envelope := exp(-24.0*progress)
 				sample = (noise*.19+filtered*.48+sin(TAU*93.0*t)*.37+sin(TAU*181.0*t+.2)*.12)*transient_envelope
 			"shift":
-				sample = (filtered*0.42+sin(TAU*155.0*t)*0.35)*exp(-18.0*progress)
+				# One brief selector contact followed by a separate engagement
+				# thock. Damped inharmonic steel/housing partials, not a sustained buzz.
+				var attack := smoothstep(0.0,0.0015,t)*exp(-t/0.008)
+				var settle_t := maxf(0.0,t-0.032)
+				var settle := smoothstep(0.0,0.002,settle_t)*exp(-settle_t/0.014)
+				var metal := (noise-filtered)*0.36+sin(TAU*967.0*t)*0.17+sin(TAU*1741.0*t+.6)*0.12+sin(TAU*2783.0*t)*0.075
+				var body := damped*0.45+sin(TAU*139.0*settle_t)*0.32+sin(TAU*293.0*settle_t+.21)*0.21+sin(TAU*712.0*settle_t)*0.08
+				sample = metal*attack+body*settle*0.86
 			"impact":
 				sample = (filtered*0.67+sin(TAU*69.0*t)*0.35)*exp(-11.0*progress)
 			"ignition":
@@ -339,10 +348,15 @@ static func transient(kind: String) -> AudioStreamWAV:
 				phase += TAU*pitch_drop/float(RATE)
 				sample = (sin(phase)*0.61+filtered*0.22)*pow(1.0-progress,1.8)
 			"blip":
-				var rev_sweep := 170.0+330.0*sin(PI*progress)
-				phase += TAU*rev_sweep/float(RATE)
-				sample = (sin(phase)*0.56+sin(phase*2.0)*0.22+ \
-					filtered*0.12)*sin(PI*progress)
+				# Downshift contact is a softer paired synchronizer engagement.
+				# The actual engine RPM beds supply the rising rev-match sound;
+				# no generic electronic pitch sweep layered over them.
+				var unlock := smoothstep(0.0,0.002,t)*exp(-t/0.010)
+				var mesh_t := maxf(0.0,t-0.058)
+				var engagement := smoothstep(0.0,0.003,mesh_t)*exp(-mesh_t/0.017)
+				var contact := (noise-filtered)*0.26+sin(TAU*812.0*t+.2)*0.14+sin(TAU*1433.0*t)*0.11
+				var housing := damped*0.47+sin(TAU*117.0*mesh_t)*0.29+sin(TAU*269.0*mesh_t+.5)*0.18+sin(TAU*621.0*mesh_t)*0.1
+				sample = contact*unlock*0.80+housing*engagement*0.72
 			"limiter":
 				sample = (filtered*0.51+sin(TAU*90.0*t)*0.41)* \
 					exp(-15.0*progress)

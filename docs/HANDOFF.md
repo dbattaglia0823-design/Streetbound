@@ -252,3 +252,19 @@ New decorative vehicle props default to 1.2 uniform scale and 1.2 X/width scale 
 
 ## 2026-12-27 regression follow-up
 The independent pause-map preview forces native detail while driving retains compact background tiles. Contact interactions refuse activation under the initial loading shield. Three real F6 suites now await actual stream/input readiness; parking tests use the scenery palette's unscaled base dimensions and check both normal and intentionally widened occupancy; the multiplayer cut payout regression verifies the shared 65% second-place curve. Local Godot 4.6.3: pause hub, three F6, three contract UI, two parking save/reopen and baked collider scenarios, Overdrive, friend rewards, Workshop and Redline rules/track/dynamics pass. User-authored maps and saves unchanged; hosted 4.4.1 and complete CI remain to verify.
+
+## 2027-01-01 gear shift and turbo audio refinement
+
+Audio-only update, no physical drivetrain/map/save changes. Distinct
+original 120/160 ms mechanical up/downshift contacts play once per real
+gear edge; automatic/manual timer-dependent engine load continuity and
+RPM-bed rev match replace generic electronic blips. Shared turbo source
+is whistle-dominant at 1,517 Hz with lower hiss and 0.180 source RMS;
+all compressor/valve runtime targets use 0.95 amplitude. Existing BOV
+pressure qualification, blower/NA/EV routing and user volume stay intact.
+Native focused suite passed 23 including WASAPI capture (peak 0.1121;
+RMS 0.01736); existing induction route (26), engine/turbo (50), fleet
+(38), recording bank (13), recorded bed (22), pending audio (32), toolkit
+mix (12), vehicle sound design and deterministic source checks passed.
+See [vehicle audio](VEHICLE_AUDIO_REFERENCES.md). No user saves or active
+map changes; on-road subjective listening remains a separate check.

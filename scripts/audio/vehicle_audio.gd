@@ -7,6 +7,8 @@ const SampleBank = preload("res://scripts/audio/vehicle_audio_sample_bank.gd")
 const RpmMix = preload("res://scripts/audio/toolkit_rpm_mix.gd")
 const GenericRecordedEngine = preload("res://scripts/audio/generic_recorded_engine.gd")
 const ENGINE_BUS := "Streetbound Engine"
+# 5% lower linear amplitude, not a 5 dB cut. Applies once to every compressor/valve voice.
+const INDUCTION_GAIN_SCALE := 0.95
 const AsphaltTires = preload("res://assets/audio/tire_screech_sustain_cc0.wav")
 # An original synthetic tire bed remains in the repository for fallback/reference.
 const LooseTires = preload("res://assets/audio/tire_loose.wav")
@@ -91,6 +93,11 @@ var _last_rpm_fraction := 0.0
 var _last_gear := 1
 var _last_curb_height := 0.0
 var _shift_dip_time := 0.0
+var _shift_dip_duration := 0.12
+var _shift_cut_strength := 0.54
+var _rev_match_time := 0.0
+var _rev_match_duration := 0.16
+var _rev_match_strength := 0.0
 var _limiter_dip_time := 0.0
 var _release_cooldown := 0.0
 var _pressure_armed := false
@@ -112,6 +119,7 @@ var releases_played := 0
 var flutters_played := 0
 var pops_played := 0
 var downshifts_played := 0
+var upshifts_played := 0
 var limiters_played := 0
 var ignitions_played := 0
 var curb_hits_played := 0
@@ -237,6 +245,7 @@ func _configure_engine(force := false) -> void:
 	_last_gear = vehicle.transmission.gear
 	_overrun_clock = 0.0
 	_shift_dip_time = 0.0
+	_rev_match_time = 0.0
 	var streams: Array[AudioStream] = []
 	var explicit_power: Array[AudioStream] = [
 		engine_stream,engine_low_stream,engine_mid_stream,engine_high_stream]
@@ -350,31 +359,50 @@ func _engine_recording_or_original(cfg: VehicleConfig, slot: String,
 	return Synth.engine_loop(family,stage,aggression,roughness,loaded,tone)
 
 
-func _on_shift(new_gear: int) -> void:
+func _on_shift(new_gear: int, audition := false) -> void:
 	var prior_gear := _last_gear
-	var downshifted := new_gear < prior_gear
 	_last_gear = new_gear
-	if _induction == "electric":
-		return # Single-speed EVs must not fake a combustion shift event.
-	_shift_dip_time = 0.125 if not downshifted else 0.075
+	if _induction == "electric" or new_gear == prior_gear or prior_gear <= 0 or new_gear <= 0:
+		return
+	if not is_instance_valid(vehicle) or vehicle.config == null or vehicle.reversing or vehicle.garage_ghost:
+		return
+	# Reverse/Drive range changes emit a gear reset without a shift timer;
+	# they must not create a high-RPM rev-match or compressor discharge.
+	if abs(new_gear-prior_gear) != 1 or (not audition and vehicle.transmission.shift_timer <= 0.0):
+		return
+	var downshifted := new_gear < prior_gear
+	var shift_seconds := vehicle.transmission.shift_timer
+	if shift_seconds <= 0.0:
+		shift_seconds = vehicle.config.shift_duration # diagnostic audition
+	_shift_dip_duration = clampf(shift_seconds,0.035,0.32)
+	_shift_dip_time = _shift_dip_duration
+	_shift_cut_strength = 0.30 if downshifted else 0.56
+	_rev_match_time = 0.0
 	if muted:
 		return
-	shift.volume_db = -25.0+3.0*_profile_aggression
-	shift.pitch_scale = (1.2 if downshifted else 0.95)*(1.0+_profile_tone*.10)
-	shift.play()
-	if downshifted and is_instance_valid(vehicle):
-		# Rev-match blip on manual and sequential downshifts. The audio-only
-		# transient does not modify the gearbox or wheel torque.
-		downshift.volume_db = -33.0+_profile_aggression*8.0
-		downshift.pitch_scale = clampf(0.82+vehicle.transmission.rpm/10000.0,
-			0.88,1.6)
-		downshift.play()
+	# Only one mechanical cue per real gear edge, with short varied contacts.
+	# Existing engine loops continue through the torque cut and shift RPM rise.
+	var mechanical := downshift if downshifted else shift
+	var opposite := shift if downshifted else downshift
+	opposite.stop()
+	if mechanical.stream != null:
+		var motion := smoothstep(1.5,20.0,vehicle.linear_velocity.length())
+		mechanical.volume_db = (-26.5 if downshifted else -24.0)+_profile_aggression*2.5+motion*2.0
+		mechanical.pitch_scale = clampf((1.06 if downshifted else 0.96)*(1.0+_profile_tone*.07)*lerpf(1.08,0.94,smoothstep(0.045,0.23,shift_seconds)),0.82,1.2)
+		mechanical.play()
+	if downshifted:
 		downshifts_played += 1
+		# Power-load flourish follows the *actual* rising coupled RPM; no
+		# extra oscillator or simulated torque is introduced.
+		_rev_match_duration = clampf(shift_seconds*1.25,0.10,0.24)
+		_rev_match_time = _rev_match_duration
+		_rev_match_strength = smoothstep(1.0,10.0,vehicle.linear_velocity.length())*0.46
+	else:
+		upshifts_played += 1
 	_release_on_shift(prior_gear,new_gear)
 	if _profile_aggression >= 0.8 and _last_rpm_fraction >= 0.72 and \
 		_pop_cooldown <= 0.0 and not downshifted:
 		_play_pop(0.7)
-
 
 func _release_on_shift(prior_gear: int, new_gear: int) -> void:
 	if new_gear > prior_gear and prior_gear > 0 and is_instance_valid(vehicle) and not vehicle.reversing:
@@ -454,6 +482,7 @@ func _release_pressure(psi: float, during_shift := false) -> void:
 	else:
 		player.pitch_scale = clampf(0.84+ratio*0.31,0.84,1.15)
 		player.volume_db = -29.0+ratio*11.0+_profile_aggression*1.5
+	player.volume_db += linear_to_db(INDUCTION_GAIN_SCALE)
 	player.play()
 	if player == flutter:
 		flutters_played += 1
@@ -506,9 +535,16 @@ func _process(dt: float) -> void:
 	if not is_instance_valid(vehicle) or vehicle.config == null:
 		return
 	_configure_engine()
+	# A reset or replica update is not a gear-shift sound event.
+	if vehicle.transmission.shift_timer <= 0.0:
+		_last_gear = vehicle.transmission.gear
 	_induction_hidden = vehicle.garage_ghost
 	if vehicle.garage_ghost:
 		_reset_pressure()
+		_shift_dip_time = 0.0
+		_rev_match_time = 0.0
+		shift.stop()
+		downshift.stop()
 		for child in get_children():
 			if child is AudioStreamPlayer or child is AudioStreamPlayer2D:child.volume_db=-80.0
 		for voice in generic_recorded_engine.voices:voice.volume_db=-80.0
@@ -517,6 +553,10 @@ func _process(dt: float) -> void:
 	# exponential tail is still audible and can leak across car changes.
 	if muted:
 		_reset_pressure()
+		_shift_dip_time = 0.0
+		_rev_match_time = 0.0
+		for voice in [shift,downshift]:
+			voice.stop()
 		for voice in _loop_players:
 			voice.volume_db = -80.0
 		for voice in [recorded_texture, intake, turbo, electric_drive,
@@ -527,6 +567,7 @@ func _process(dt: float) -> void:
 	var delta := clampf(dt,0.0,0.1)
 	_clock += delta
 	_shift_dip_time = maxf(0.0,_shift_dip_time-delta)
+	_rev_match_time = maxf(0.0,_rev_match_time-delta)
 	_limiter_dip_time = maxf(0.0,_limiter_dip_time-delta)
 	_release_cooldown = maxf(0.0,_release_cooldown-delta)
 	_pop_cooldown = maxf(0.0,_pop_cooldown-delta)
@@ -562,11 +603,13 @@ func _process(dt: float) -> void:
 		_overrun_clock = 0.0
 	_curb_contact(delta)
 	# Engine load and overrun are real different timbres, not just volume.
-	var shift_gain := lerpf(1.0,0.46,smoothstep(0.0,0.12,_shift_dip_time))
+	var shift_gain := 1.0-_shift_cut_strength*smoothstep(0.0,_shift_dip_duration,_shift_dip_time)
+	var rev_match := _rev_match_strength*sin(PI*clampf(_rev_match_time/maxf(_rev_match_duration,0.001),0.0,1.0))
 	var limiter_gain := lerpf(1.0,0.33,smoothstep(0.0,0.08,_limiter_dip_time))
 	# Preserve raw pedal edges for shifts and valve releases above.
 	_filtered_load=lerpf(_filtered_load,throttle,1.0-exp(-delta*(23.0 if throttle>_filtered_load else 13.0)))
-	var engine_load := (0.46+_filtered_load*0.54)*shift_gain*limiter_gain
+	var audio_load := maxf(_filtered_load,rev_match)
+	var engine_load := (0.46+audio_load*0.54)*shift_gain*limiter_gain
 	var road_speed := vehicle.linear_velocity.length()
 	var hybrid_electric_launch := cfg.audio_hybrid_assist > 0.2 and \
 		_induction != "electric" and throttle < 0.32 and road_speed < 11.0
@@ -578,7 +621,7 @@ func _process(dt: float) -> void:
 		engine_load = (0.0 if road_speed < 0.8 and throttle < 0.04 else \
 			0.14+0.27*throttle+0.18*smoothstep(1.0,40.0,road_speed))
 	var normalized_boost := clampf(boost / maxf(cfg.boost_max_psi, 0.1),0.0,1.0) if cfg.boost_max_psi > 0.05 else 0.0
-	var load_gains: Vector2 = RpmMix.load_weights(_filtered_load, normalized_boost, revs)
+	var load_gains: Vector2 = RpmMix.load_weights(audio_load, normalized_boost, revs)
 	var weight: PackedFloat32Array = RpmMix.rpm_weights(rpm, Synth.REFERENCE_RPM)
 	var smoothing := 1.0-exp(-11.0*delta)
 	# All idle pitch/level changes derive from actual running RPM rather
@@ -604,7 +647,7 @@ func _process(dt: float) -> void:
 	# REDLINE-inspired engine-bus low pass follows throttle/load instead
 	# of exposing fixed-pitch high harmonics during relaxed cruising.
 	if is_instance_valid(_engine_filter):
-		var cutoff := 2200.0 + throttle * 2500.0 + revs * 1900.0 + normalized_boost * 600.0 + _profile_tone*850.0
+		var cutoff := 2200.0 + maxf(throttle,rev_match) * 2500.0 + revs * 1900.0 + normalized_boost * 600.0 + _profile_tone*850.0
 		_engine_filter.cutoff_hz = clampf(cutoff, 1500.0, 7800.0)
 	var intake_volume := -59.0+throttle*11.0+revs*5.0+ \
 		cfg.audio_intake_presence*3.0
@@ -674,13 +717,13 @@ func _process(dt: float) -> void:
 			texture_pitch,1.0-exp(-8.0*delta))
 		var recorded_db := -34.0+throttle*6.0+revs*1.5+ \
 			cfg.audio_aggression*1.0+ \
-			linear_to_db(maxf(combustion_gain*idle_pulse,0.001))
+			linear_to_db(maxf(combustion_gain*idle_pulse*shift_gain,0.001))
 		recorded_texture.volume_db = lerpf(recorded_texture.volume_db,
 			-80.0 if muted else recorded_db,1.0 if muted else 1.0-exp(-9.0*delta))
 	# Recorded six-band generic CC0 bed for combustion engines lacking their
 	# own recordings. Family-specific samples remain the preferred source.
 	if is_instance_valid(generic_recorded_engine):
-		generic_recorded_engine.update_mix(rpm,_filtered_load,normalized_boost,muted,delta,idle_pulse)
+		generic_recorded_engine.update_mix(rpm,audio_load,normalized_boost,muted,delta,idle_pulse,shift_gain)
 	_mix_tire_audio(vehicle.tire_feedback_strength(),vehicle.surface,speed,vehicle.is_airborne(),delta)
 	for player in [shift,blowoff,flutter,pop,impact,ignition,
 			shutdown,downshift,limiter,curb]:
@@ -742,23 +785,24 @@ func _update_induction_mix(cfg: VehicleConfig, revs: float, normalized_boost: fl
 	var pressure := smoothstep(0.04,0.88,normalized_boost)
 	if _induction == "turbo" and cfg.boost_max_psi > 0.05 and _legacy_turbo_loop:
 		# Original turbo gain/pitch retained until a replacement is supplied.
-		turbo_db = -68.0+normalized_boost*24.0+_last_throttle*4.0+revs*3.0+cfg.audio_turbo_presence*3.0
-		target_induction_pitch = 0.80+revs*0.48+normalized_boost*0.32
+		turbo_db = -68.0+normalized_boost*24.0+_last_throttle*4.0+revs*3.0+cfg.audio_turbo_presence*3.0+linear_to_db(maxf(pressure,0.0001))
+		target_induction_pitch = 0.80+revs*0.25+pressure*0.55
 	elif _induction == "turbo" and cfg.boost_max_psi > 0.05:
 		# Audible only under actual measured pressure; spool decays with the
 		# real pressure rather than pedal position or artificial rev pulses.
 		var gain := pressure*(0.30+0.70*_filtered_load)*shift_gain
 		turbo_db = -26.0+clampf(cfg.audio_turbo_presence,0.0,1.4)*2.5+linear_to_db(maxf(gain,0.0001))
-		target_induction_pitch = 0.72+pressure*0.67+revs*0.16
+		target_induction_pitch = 0.66+pressure*0.85+revs*0.10
 	elif _induction == "supercharger" and cfg.boost_max_psi > 0.05:
 		# Belt-driven whine follows shaft speed with load/boost shaping gain.
 		var gain := smoothstep(0.09,0.90,revs)*(0.18+0.50*_filtered_load+0.32*pressure)
 		turbo_db = -27.0+clampf(cfg.audio_turbo_presence,0.0,1.4)*2.0+linear_to_db(maxf(gain,0.0001))
 		target_induction_pitch = 0.65+revs*0.95
-	turbo.pitch_scale = target_induction_pitch if _legacy_turbo_loop else lerpf(turbo.pitch_scale,target_induction_pitch,1.0-exp(-17.0*delta))
+	# A slowly decaying shaft whistle and acceleration under pressure, with an uninterrupted loop.
+	turbo.pitch_scale = lerpf(turbo.pitch_scale,target_induction_pitch,1.0-exp(-(14.0 if target_induction_pitch > turbo.pitch_scale else 9.0)*delta))
 	var mix_rate := 13.0 if _legacy_turbo_loop else (16.0 if turbo_db>turbo.volume_db else 12.0)
 	turbo.volume_db = -80.0 if muted or turbo.stream == null else lerpf(turbo.volume_db,
-		maxf(-80.0,turbo_db),1.0-exp(-mix_rate*delta))
+		maxf(-80.0,turbo_db+linear_to_db(INDUCTION_GAIN_SCALE)),1.0-exp(-mix_rate*delta))
 
 func looped(source: AudioStreamWAV) -> AudioStreamWAV:
 	var stream := source.duplicate() as AudioStreamWAV
