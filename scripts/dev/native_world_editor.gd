@@ -1062,7 +1062,7 @@ func _set_multi(ids: Array) -> void:
 
 func _selection_hit(at: Vector2) -> String:
 	if road_selection_layer!=99:return str(_pick_source_road(at).get("id",""))
-	for hit in [_pick_race_handle(at),_pick_source_prop(at),_pick_source_marker(at),_pick_source_mountain(at),_pick_source_road(at),_pick_source_region(at)]:
+	for hit in [_pick_race_handle(at),_pick_source_prop(at),_pick_source_marker(at),_pick_visible_surface(at)]:
 		var id:=str(hit.get("id",""))
 		if not id.is_empty():return id
 	return ""
@@ -2110,12 +2110,11 @@ func _source_click(world_px: Vector2) -> void:
 	else:
 		hit=_pick_sidewalk_anchor(world_px)
 		if hit.is_empty():hit=_pick_source_marker(world_px)
-		if hit.is_empty():hit=_pick_source_mountain(world_px)
 		if hit.is_empty():hit=_pick_source_prop(world_px)
 		if hit.is_empty() and not source_id.is_empty() and not authoring.road_at_id(source_id).is_empty():
 			var anchor:=_pick_source_anchor(world_px)
 			if str(anchor.get("id",""))==source_id:hit=anchor
-		if hit.is_empty():hit=_pick_source_road(world_px)
+		if hit.is_empty():hit=_pick_visible_surface(world_px,false)
 		if not hit.is_empty() and hit.kind=="road_move" and Input.is_physical_key_pressed(KEY_SHIFT):
 			source_id=str(hit.id)
 			authoring.insert_road_point(source_id,_snap_point(world_px/PPM))
@@ -4658,21 +4657,70 @@ func _cancel_gesture() -> void:
 	pending_drag.clear();draft_points.clear();_right_drag=false
 	_refresh_authoring();_notice("Unfinished edit canceled. Committed edits are unchanged.")
 
+# Pick the actual paved footprint before considering zoom-scaled near misses.
+# The previous shared centre-distance threshold favored a nearby narrow road
+# and let the mountain polygon intercept a road entirely in Select/Edit.
 func _pick_source_road(at: Vector2) -> Dictionary:
-	if not layer_flags.roads:return {}
-	var best:=12.0/maxf(.003,editor_camera.zoom.x)
-	var hit: Dictionary={}
+	if not source_ready or not layer_flags.roads:return {}
+	var tolerance:=12.0/maxf(.003,editor_camera.zoom.x)
+	var width_scale:float=gizmos.road_width_scale if is_instance_valid(gizmos) else 1.0
+	var hit:Dictionary={}
 	for road in authoring.doc.get("roads",[]):
 		if not _workspace_selectable(str(road.id)):continue
 		if not MultiSelect.road_matches_layer(road,road_selection_layer):continue
+		var half_width:=float(road.width)*width_scale*PPM*.5
 		var line:=_source_road_path(road)
+		var nearest_distance:=INF
+		var nearest_point:=Vector2.ZERO
 		for i in range(1,line.size()):
 			var nearest:=Geometry2D.get_closest_point_to_segment(at,line[i-1]*PPM,line[i]*PPM)
-			if not MultiSelect.road_point_matches_layer(road,nearest/PPM,road_selection_layer):continue
 			var distance:=nearest.distance_to(at)
-			if distance<maxf(best,float(road.width)*PPM*.5) and (hit.is_empty() or distance<best):
-				best=distance;hit={"kind":"road_move","id":str(road.id),"from":at}
+			if distance>=nearest_distance or distance>half_width+tolerance:continue
+			if not MultiSelect.road_point_matches_layer(road,nearest/PPM,road_selection_layer):continue
+			nearest_distance=distance
+			nearest_point=nearest
+		if not is_finite(nearest_distance):continue
+		var grade:=road_selection_layer
+		if grade==99:
+			# In All objects, the upper deck is visually on top when roads
+			# share a footprint. The explicit level filter selects any deck.
+			for layer in [2,1,0,-1,-2]:
+				if MultiSelect.road_point_matches_layer(road,nearest_point/PPM,layer):
+					grade=layer;break
+			if grade==99:grade=0
+		# Draft geometry and baked geometry both use these visual bands.
+		var order:=Roads.road_order(road)
+		var visual_z:=Roads.surface_draw_z(order,3)
+		var inside:=nearest_distance<=half_width
+		var edge_gap:=maxf(0.0,nearest_distance-half_width)
+		var candidate:Dictionary={"kind":"road_move","id":str(road.id),"from":at,"pavement":inside,"pick_z":visual_z,"pick_grade":grade,"pick_distance":nearest_distance,"pick_gap":edge_gap}
+		if _road_pick_precedes(candidate,hit):hit=candidate
 	return hit
+
+static func _road_pick_precedes(candidate:Dictionary,previous:Dictionary)->bool:
+	if previous.is_empty():return true
+	if bool(candidate.pavement)!=bool(previous.pavement):return bool(candidate.pavement)
+	if not bool(candidate.pavement):return float(candidate.pick_gap)<float(previous.pick_gap)
+	if int(candidate.pick_grade)!=int(previous.pick_grade):return int(candidate.pick_grade)>int(previous.pick_grade)
+	if int(candidate.pick_z)!=int(previous.pick_z):return int(candidate.pick_z)>int(previous.pick_z)
+	# Equal draw band/grade at junctions retains intentional nearest road.
+	return float(candidate.pick_distance)<float(previous.pick_distance)
+
+func _pick_visible_surface(at:Vector2,include_terrain:bool=true)->Dictionary:
+	var road:=_pick_source_road(at)
+	if road_selection_layer!=99:return road
+	if not road.is_empty():
+		var terrain:=_pick_source_region(at)
+		if bool(road.pavement) and int(road.pick_grade)<=0 and not terrain.is_empty():
+			var region:Dictionary=authoring.region_at_id(str(terrain.id))
+			# Respect intentionally raised visual terrain. A default
+			# mountain/terrain region must not steal the visible road.
+			var terrain_z:=Roads.surface_draw_z(int(region.get("drawOrder",-1)),0)
+			if terrain_z>int(road.pick_z):return terrain
+		return road
+	var mountain:=_pick_source_mountain(at)
+	if not mountain.is_empty():return mountain
+	return _pick_source_region(at) if include_terrain else {}
 
 func _source_road_path(road: Dictionary) -> PackedVector2Array:
 	for original in authoring.initial.get("roads",[]):
@@ -4728,7 +4776,7 @@ func _pick_source_region(at: Vector2) -> Dictionary:
 	var best_order: int=-6
 	for index in range(authoring.doc.regions.size()-1,-1,-1):
 		var item: Dictionary=authoring.doc.regions[index]
-		if int(item.get("drawOrder",0))<=best_order:continue
+		if int(item.get("drawOrder",-1))<=best_order:continue
 		if not _workspace_selectable(str(item.id)):continue
 		var polygon:=PackedVector2Array()
 		for vertex in item.points:
@@ -4743,7 +4791,7 @@ func _pick_source_region(at: Vector2) -> Dictionary:
 				break
 		if inside or near_edge:
 			best={"kind":"region","id":str(item.id),"from":at}
-			best_order=int(item.get("drawOrder",0))
+			best_order=int(item.get("drawOrder",-1))
 	return best
 
 func _pick_source_mountain(at: Vector2) -> Dictionary:

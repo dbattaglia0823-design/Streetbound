@@ -17,7 +17,58 @@ func wait_for_traffic(editor: Node) -> bool:
 		if editor.traffic_preview.is_current():return true
 		await process_frame
 	return false
+# Isolated source-only fixture uses the genuine editor picker and
+# Select/Edit arbitration. No user map, baked asset or save is edited.
+func _road_pick_fixture() -> void:
+	var e:=preload("res://scripts/dev/native_world_editor.gd").new()
+	e.authoring=Session.new()
+	e.source_ready=true
+	e.editor_camera=Camera2D.new()
+	e.editor_camera.zoom=Vector2.ONE*.168
+	e.layer_flags.scenery=false
+	e.layer_flags.markers=false
+	var mountain:Dictionary={"id":"region-test","biome":"mountain","barrier":true,"drawOrder":-1,"points":[{"x":0.0,"y":0.0},{"x":330.0,"y":0.0},{"x":330.0,"y":250.0},{"x":0.0,"y":250.0}]}
+	var underground:Dictionary={"id":"road-test-underground","width":120.0,"roadClass":"local","surface":"asphalt","points":[{"x":30.0,"y":100.0},{"x":300.0,"y":100.0}],"elevation":{"start_layer":-1,"end_layer":-1}}
+	var narrow:Dictionary={"id":"road-test-narrow","width":8.0,"roadClass":"local","surface":"asphalt","points":[{"x":30.0,"y":155.0},{"x":300.0,"y":155.0}]}
+	var ground:Dictionary={"id":"road-test-ground","width":14.0,"roadClass":"local","surface":"asphalt","points":[{"x":160.0,"y":10.0},{"x":160.0,"y":220.0}]}
+	var raised:=ground.duplicate(true);raised.id="road-test-raised";raised.elevation={"start_layer":1,"end_layer":1}
+	e.authoring.doc={"roads":[underground],"regions":[mountain],"props":[],"markers":[],"races":[]}
+	var interior:=Vector2(110,150)*20.0
+	check("wide_underground_road_beats_underlying_mountain_at_16_8_percent",e._selection_hit(interior)==underground.id,e._pick_visible_surface(interior))
+	check("same_wide_road_is_selected_from_visible_outer_edge",e._selection_hit(Vector2(110,159)*20.0)==underground.id)
+	check("mountain_remains_selectable_away_from_road",e._selection_hit(Vector2(110,220)*20.0)==mountain.id)
+	e.authoring.doc.roads.append(narrow)
+	check("paved_footprint_beats_nearer_offroad_centerline",e._selection_hit(interior)==underground.id,e._pick_visible_surface(interior))
+	# Genuine overlap uses the visually eligible deck, and selecting an
+	# explicit grade always reaches the requested underlying road.
+	e.authoring.doc.roads=[underground,ground,raised]
+	var crossing:=Vector2(160,100)*20.0
+	check("all_objects_prioritizes_visible_raised_deck",e._selection_hit(crossing)==raised.id)
+	e.road_selection_layer=0
+	check("ground_filter_selects_ground_at_crossing",e._selection_hit(crossing)==ground.id)
+	e.road_selection_layer=-1
+	check("underground_filter_selects_wide_lower_deck",e._selection_hit(crossing)==underground.id)
+	check("road_only_level_does_not_select_terrain",e._selection_hit(Vector2(110,220)*20.0).is_empty())
+	e.road_selection_layer=99
+	e.authoring.doc.roads=[underground]
+	mountain.drawOrder=2
+	check("explicit_foreground_terrain_draw_order_respected",e._selection_hit(interior)==mountain.id)
+	mountain.drawOrder=-1
+	e.layer_flags.roads=false
+	check("terrain_selectable_under_road_when_road_layer_hidden",e._selection_hit(interior)==mountain.id)
+	e.layer_flags.roads=true
+	# Same-grade roads honor authored order rather than center distance.
+	narrow.elevation={"start_layer":-1,"end_layer":-1}
+	narrow.drawOrder=2
+	e.authoring.doc.roads=[underground,narrow]
+	check("same_grade_top_draw_order_wins",e._selection_hit(Vector2(110,155)*20.0)==narrow.id)
+	e.layer_flags.workspace_excluded={str(narrow.id):true}
+	check("workspace_hidden_top_road_does_not_steal_pick",e._selection_hit(Vector2(110,155)*20.0)==underground.id)
+	e.editor_camera.free()
+	e.free()
+
 func run() -> void:
+	_road_pick_fixture()
 	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path("res://.runtime/native-editor-audit"))
 	var scene: Node=load("res://scenes/world_editor.tscn").instantiate()
 	root.add_child(scene)
