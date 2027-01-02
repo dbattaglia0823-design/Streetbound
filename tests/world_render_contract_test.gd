@@ -14,7 +14,8 @@ func check(label: String, passed: bool, detail: Variant = "") -> void:
 	if not passed: failures.append(label)
 
 func run() -> void:
-	var source: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://worlds/published/world-8cc1cb9d88a1457b9b53.world.json"))
+	var manifest:Dictionary=JSON.parse_string(FileAccess.get_file_as_string("res://worlds/active-world.json"))
+	var source:Dictionary=JSON.parse_string(FileAccess.get_file_as_string(str(manifest.archive)))
 	check("archive_coordinates_and_assignments_compatible",Health.audit(source).compatible)
 	var broken := source.duplicate(true)
 	broken.chunks["1,2"].segments.clear()
@@ -55,10 +56,23 @@ func run() -> void:
 	# Six separated real road points, sampled from the active authored
 	# network rather than retired district coordinates.
 	var districts: Dictionary={}
-	for id in [0,1,2,10,11,15]:
-		var line: Array=world.data.roads[id].points
-		var raw: Array=line[line.size()/2]
-		districts["road_%d"%id]=Vector2(raw[0],raw[1])
+	var candidates:Array=[0,1,2,10,11,15]
+	for i in world.data.roads.size():
+		if i not in candidates:candidates.append(i)
+	for id in candidates:
+		if districts.size()>=6:break
+		var road:Dictionary=world.data.roads[int(id)]
+		var grade:Dictionary=road.get("elevation",{})
+		# The framebuffer criterion samples asphalt. Select actual paved
+		# ground roads, not a fixed index which the author may convert to dirt.
+		if str(road.surface)!="ASPHALT" or int(grade.get("start_layer",0))!=0 or int(grade.get("end_layer",0))!=0:continue
+		var line:Array=road.points
+		if line.size()<3:continue
+		var raw:Array=line[line.size()/2]
+		var center:=Vector2(raw[0],raw[1])
+		if districts.values().any(func(at):return center.distance_to(at)<20.0):continue
+		districts["road_%d"%id]=center
+	check("six_separate_actual_paved_districts",districts.size()==6)
 
 	var gpu := DisplayServer.get_name()!="headless"
 	if gpu: DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path("res://.runtime"))
@@ -119,18 +133,20 @@ func run() -> void:
 					if color.b>color.r+.025 and color.r<.55: asphalt+=1
 			check(name+"_asphalt_visible_in_actual_framebuffer",asphalt>0,asphalt)
 	var first_point: Vector2=districts.values()[0]
+	game.vehicle.position=first_point*20
+	camera.position=first_point*20
 	world.stream_at(first_point*20)
 	for frame in 26:await process_frame
 	# Distinguish populated chunk data from missing data on an actual renderer.
 	var active_cell := Vector2i((game.vehicle.position/20/world.chunk_m).floor())
+	var saved_batches:Array=[]
 	for node in world.chunks[active_cell].get_children():
-		if node.get_script()==load("res://scripts/world/coast_roads.gd") and node.render_stage==1:
-			var saved: Array[Dictionary] = node.road_batches
-			var empty: Array[Dictionary] = []
+		if node.get_script()==load("res://scripts/world/coast_roads.gd") and node.render_stage in [1,4] and not node.road_batches.is_empty():
+			saved_batches.append({"node":node,"batches":node.road_batches})
+			var empty:Array[Dictionary]=[]
 			node.road_batches=empty
-			check("renderer_handoff_failure_is_identified",Health.snapshot(world).status=="RENDER CONTENT MISSING")
-			node.road_batches=saved
-			break
+	check("renderer_handoff_failure_is_identified",not saved_batches.is_empty() and Health.snapshot(world).status=="RENDER CONTENT MISSING")
+	for entry in saved_batches:entry.node.road_batches=entry.batches
 	world.set_performance_debug(true)
 	world.set_geometry_debug(true)
 	for frame in 3: await process_frame

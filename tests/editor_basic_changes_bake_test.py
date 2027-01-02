@@ -25,7 +25,8 @@ with tempfile.TemporaryDirectory(prefix='streetbound-basic-') as tmp:
             assert prop['editor_scale_x']==.9 and prop['editor_scale_y']==1.1
             assert data['roads'][0]['anchors']==[[p['x'],p['y']] for p in doc['roads'][0]['points']]
             assert abs(data['roads'][0]['width']-doc['roads'][0]['width'])<.001
-            assert len(data['roads'])==len(doc['roads'])
+            from published_map_fixture import authored_road_records
+            assert len(authored_road_records(doc,data))==len(doc['roads'])
             assert updated_manifest['id']==manifest['id']
             assert all((work/path).read_bytes()==payload for path,payload in original.items() if path!='worlds/active-world.json')
             house['x']+=.5

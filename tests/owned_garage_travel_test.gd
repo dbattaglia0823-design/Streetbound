@@ -27,15 +27,27 @@ func _run()->void:
 		car.set_physics_process(false)
 		car.linear_velocity=Vector2.ZERO
 		Grid.teleport(car,Grid.pose(Vector2(300,300),Vector2.RIGHT))
+		economy.developer_mode=false
+		economy.owned_garages.clear()
 		var eligible:Array=[]
+		var expected:Array[String]=[]
+		var archive:Dictionary=JSON.parse_string(FileAccess.get_file_as_string(str(chosen.archive)))
+		for marker in archive.editor_game_markers:
+			var info:Dictionary=marker.get("properties",{})
+			if str(marker.type)=="garage" and bool(info.get("enabled",true)) and int(info.get("road_layer",0))==0 and not bool(info.get("garage_requires_purchase",false)) and int(info.get("garage_required_level",1))==1 and str(info.get("required_race","")).is_empty():
+				expected.append(str(marker.id))
 		for marker in markers.markers:
 			if str(marker.type)=="garage" and markers.travel_entitled(marker,false):
 				eligible.append(marker)
 				var pose:Dictionary=markers.travel_pose(str(marker.id),car)
 				check("testing_free_garage_safe_"+str(marker.id),not pose.is_empty(),pose)
-		check("testing_free_garages_exist",eligible.size()==2)
+		var ids:Array[String]=[]
+		for garage in eligible:ids.append(str(garage.id))
+		ids.sort();expected.sort()
+		check("testing_free_garages_match_actual_authored_entitlements",not expected.is_empty() and ids==expected,[ids,expected])
+		if eligible.is_empty():quit(1);return
 		markers.open_owned_travel()
-		check("testing_picker_lists_both_free_garages",markers.destinations.get_child_count()==2)
+		check("testing_picker_lists_all_free_garages",markers.destinations.get_child_count()==expected.size())
 		markers._travel_to(str(eligible[0].id))
 		check("testing_actual_travel_parked",Rules.contains_interaction(eligible[0],car.global_position/20.0) and not markers.panel.visible)
 		print("OWNED GARAGE TRAVEL: ","PASS" if failures==0 else "FAIL")

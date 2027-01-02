@@ -726,6 +726,9 @@ class HavenReach(unittest.TestCase):
             self.assertEqual(source.read_bytes(),self.source.read_bytes())
             self.assertEqual(restore(scratch,scratch/".runtime/backups")["result"],"restored")
             self.assertEqual(active_manifest(scratch)[0],DEFAULT)
+            # Explicit restore selects the bundled Testing Map; it must
+            # preserve every published source/archive including newer ones.
+            before["worlds/active-world.json"]=(scratch/"worlds/testing-map.json").read_bytes()
             self.assertEqual(snapshot(scratch),before)
         self.assertEqual((ROOT/"worlds/active-world.json").read_bytes(),original)
 

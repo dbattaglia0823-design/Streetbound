@@ -81,7 +81,9 @@ func _run() -> void:
 					visible_art_nodes += 1
 					var scenery: Array = art.get("prop_list")
 					visible_assets += scenery.size()
-	check("world_archive_contains_baked_map_assets", baked_assets == 819)
+	var manifest:Dictionary=JSON.parse_string(FileAccess.get_file_as_string("res://worlds/active-world.json"))
+	var selected_archive:Dictionary=JSON.parse_string(FileAccess.get_file_as_string(str(manifest.archive)))
+	check("world_archive_contains_baked_map_assets", baked_assets==selected_archive.props.size() and baked_assets>=500)
 	check("player_neighborhood_has_visible_scenery_assets",
 		visible_assets > 0 and visible_art_nodes > 0)
 	check("spawn_coordinates_not_zero", car != null and car.global_position.length() > 1000)

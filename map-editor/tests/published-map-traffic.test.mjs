@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
 import {convertStreamedWorld} from '../streamed-world-bridge.js';
-import {authored,archive} from './active-fixture.mjs';
+import {authored,archive,assertAuthoredRoadParity} from './active-fixture.mjs';
 import {serializeWorld} from '../world-model.js';
 import {publishedPaths} from '../published-map.js';
 import {lanePatterns} from '../traffic-patterns.js';
@@ -75,8 +75,8 @@ test('Published-map editor opens actual world reference via allowlisted local se
 
 test('real selected source retains all exact authored road IDs, controls and gameplay markers',()=>{
   const doc=authored(),raw=archive();
-  assert.equal(doc.name,raw.name);assert.equal(doc.roads.length,raw.roads.length);
+  assert.equal(doc.name,raw.name);assertAuthoredRoadParity(doc,raw);
   assert.ok(doc.roads.length>20);assert.ok(doc.regions.length>0);assert.ok(doc.markers.length>5);
-  for(let i=0;i<raw.roads.length;i++)assert.deepEqual(doc.roads[i].points,raw.roads[i].anchors.map(([x,y])=>({x,y})));
+
   assert.deepEqual(JSON.parse(serializeWorld(doc)).roads,doc.roads);
 });

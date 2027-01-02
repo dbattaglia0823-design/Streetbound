@@ -19,7 +19,9 @@ func run() -> void:
 	await physics_frame
 	var world: MorrowCoast = main.ground
 	main.vehicle.set_physics_process(false)
-	check("real_coast_loaded",world.data.has("roads") and world.data.roads.size()==29)
+	var manifest:Dictionary=JSON.parse_string(FileAccess.get_file_as_string("res://worlds/active-world.json"))
+	var selected_archive:Dictionary=JSON.parse_string(FileAccess.get_file_as_string(str(manifest.archive)))
+	check("real_coast_loaded",world.data.has("roads") and world.data.roads.size()==selected_archive.roads.size() and world.data.roads.size()>=20)
 	var details_count := 0
 	var road_chunk_count := 0
 	for chunk in world.chunks.values():

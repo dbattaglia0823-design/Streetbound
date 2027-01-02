@@ -36,3 +36,28 @@ def bake(doc):
     from build_custom_test_world import make_archive
     draft=copy.deepcopy(doc);draft['customMap']=True
     return make_archive(draft)
+
+def authored_road_records(source,archive):
+    """Verify every baked section retains one valid source identity; return
+    one authoritative record per authored road (original anchors for split
+    grades). Appended pieces are not extra authored roads."""
+    rows=archive["roads"]
+    groups={}
+    for index,section in enumerate(rows):
+        assert section["id"]==index
+        origin=section.get("editor_grade_source_id",index)
+        assert isinstance(origin,int) and 0<=origin<len(source["roads"])
+        groups.setdefault(origin,[]).append(section)
+    assert set(groups)==set(range(len(source["roads"])))
+    records=[]
+    for origin,road in enumerate(source["roads"]):
+        sections=groups[origin]
+        first=sections[0]
+        assert first["id"]==origin
+        anchors=first.get("editor_grade_source",{}).get("anchors",first["anchors"])
+        expected=[[p["x"],p["y"]] for p in road["points"]]
+        assert len(anchors)==len(expected) and all(abs(a-b)<.001 for axy,bxy in zip(anchors,expected) for a,b in zip(axy,bxy)),(road["id"],anchors,expected)
+        for a,b in zip(sections,sections[1:]):
+            assert a["end"]==b["start"] and all(abs(p-q)<.005 for p,q in zip(a["points"][-1],b["points"][0])),(road["id"],a["id"],b["id"])
+        records.append(first)
+    return records

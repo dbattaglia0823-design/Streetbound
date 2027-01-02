@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
 import {convertStreamedWorld} from '../streamed-world-bridge.js';
 import {buildRuntimePreview,REPLACEABLE_KINDS,BASE_SIZE} from '../runtime-preview.js';
-import {authored,archive} from './active-fixture.mjs';
+import {authored,archive,assertAuthoredRoadParity} from './active-fixture.mjs';
 import {savedJunctionShape} from '../world-junction-shape.js';
 import {normalizeWorld} from '../world-model.js';
 import {drawWorld} from '../world-renderer.js';
@@ -47,7 +47,7 @@ test('runtime preview retains true baked intersection geometry and rules',()=>{
 test('selected game map source keeps gameplay metadata and authored marker IDs',()=>{
   const source=authored(),raw=archive();
   assert.equal(source.name,raw.name);
-  assert.equal(source.roads.length,raw.roads.length);
+  assertAuthoredRoadParity(source,raw);
   assert.equal(source.races.length,raw.editor_races.length);
   assert.ok(source.markers.some(m=>m.type==='player_spawn'));
   assert.ok(source.markers.some(m=>m.type==='dealership'&&m.properties.dealer_inventory?.length));

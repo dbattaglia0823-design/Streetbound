@@ -17,8 +17,8 @@ func check(label: String, valid: bool, detail: Variant = "") -> void:
 
 
 func _run() -> void:
-	var source: Dictionary = JSON.parse_string(
-		FileAccess.get_file_as_string("res://worlds/published/world-8cc1cb9d88a1457b9b53.world.json"))
+	var manifest:Dictionary=JSON.parse_string(FileAccess.get_file_as_string("res://worlds/active-world.json"))
+	var source:Dictionary=JSON.parse_string(FileAccess.get_file_as_string(str(manifest.archive)))
 	check("world_archive_loaded", not source.is_empty())
 	var source_scale := float(source.get("road_width_scale", 1.0))
 	var target_factor := 1.265 / source_scale
@@ -30,7 +30,7 @@ func _run() -> void:
 	car.set_physics_process(false)
 	check("exactly_one_road_width_migration",
 		is_equal_approx(float(world.data.get("road_width_scale", 0.0)), 1.265))
-	var width_valid := true
+	var width_valid:bool = world.data.roads.size()==source.roads.size()
 	var all_centerlines_unchanged := true
 	var lane_counts_unchanged := true
 	for i in source.roads.size():

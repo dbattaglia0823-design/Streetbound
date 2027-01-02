@@ -28,7 +28,8 @@ func run() -> void:
 	check("actual_authored_world_has_no_water_crossings",world.data.bridges.is_empty())
 	# Add two isolated, synthetic lake regions to the in-memory copy of
 	# the real authored dirt straight. No original map bytes are changed.
-	var source: Dictionary=JSON.parse_string(FileAccess.get_file_as_string("res://worlds/published/source-8cc1cb9d88a1457b9b53.world.json"))
+	var manifest:Dictionary=JSON.parse_string(FileAccess.get_file_as_string("res://worlds/active-world.json"))
+	var source:Dictionary=JSON.parse_string(FileAccess.get_file_as_string(str(manifest.source)))
 	for chunk in world.chunks.values():chunk.free()
 	world.chunks.clear();world.pending.clear();world.current_cell=Vector2i(-999,-999)
 	world.data=world.data.duplicate(true)

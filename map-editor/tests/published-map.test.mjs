@@ -49,3 +49,20 @@ test('authored nonsequential road IDs remain the preview and paint-mouth keys',(
   assert.deepEqual(preview.junctions[0].roads,['road-17']);
   assert.equal(preview.junctions[0].approaches[0].roadId,'road-17');
 });
+
+test('multi-section tunnel retains full source anchors, zero source index and every physical segment',()=>{
+  const raw={format:'streetbound.streamed-world',version:1,size:[800,800],terrain:[],props:[],
+    roads:[
+      {id:0,editor_grade_source_id:0,editor_grade_source:{anchors:[[0,0],[150,0]],elevation:{start_layer:0,end_layer:0,auto_ramps:true}},anchors:[[0,0],[50,0]],points:[[0,0],[50,0]],width:12,kind:'local',surface:'ASPHALT'},
+      {id:1,points:[[100,0],[100,100]],width:12,kind:'local',surface:'ASPHALT'},
+      {id:2,editor_grade_source_id:0,anchors:[[50,0],[100,0]],points:[[50,0],[100,0]],width:12,kind:'local',surface:'ASPHALT'},
+      {id:3,editor_grade_source_id:0,anchors:[[100,0],[150,0]],points:[[100,0],[150,0]],width:12,kind:'local',surface:'ASPHALT'}],
+    junctions:[{p:[100,0],roads:[2,1],approaches:[{road:2,p:[100,0],direction:[1,0],width:12}]}]};
+  const preview=buildRuntimePreview(raw,{roads:[{id:'road-17'},{id:'road-42'}]});
+  assert.deepEqual([...preview.roads.keys()],['road-17','road-42']);
+  assert.deepEqual(preview.roads.get('road-17').anchors,[[0,0],[150,0]]);
+  assert.deepEqual(preview.roads.get('road-17').sections,[0,2,3]);
+  assert.deepEqual(preview.roads.get('road-17').points,[{x:0,y:0},{x:50,y:0},{x:100,y:0},{x:150,y:0}]);
+  assert.deepEqual(preview.junctions[0].roads,['road-17','road-42']);
+  assert.equal(preview.junctions[0].approaches[0].roadId,'road-17');
+});

@@ -80,7 +80,8 @@ func run() -> void:
 	map.mini_view._gui_input(mouse(Vector2(20,20),true));map._process(.01)
 	check("clicking_minimap_opens_atlas",map.large and map.full.visible)
 	map.large=false
-	check("only_three_authored_races_are_registered",game.extra_races.size()==3 and map.races.size()==3)
+	var authored_count:int=game.ground.data.editor_races.size()
+	check("all_authored_races_are_registered",authored_count>=3 and game.extra_races.size()==authored_count and map.races.size()==authored_count)
 	game.vehicle_ownership.car_xp[game.vehicle_ownership.active_id]=preload("res://scripts/vehicle/race_progression.gd").car_threshold(50)
 	var starts: Array[Vector2]=[]
 	for event in game.extra_races:
@@ -167,7 +168,7 @@ func run() -> void:
 	check("arrival_clears_route",not gps.active and gps.navigation==null and gps.status.begins_with("Arrived"))
 	map._select_race(game.extra_races[1])
 	check("atlas_race_selection_routes_to_actual_start",gps.active and gps.destination_name==game.extra_races[1].race_title and gps.destination_m==game.extra_races[1].start_m)
-	check("race_markers_exist_on_atlas_and_minimap",map.full_view.activity_overlay.races.size()==3 and map.mini_view.activity_overlay.races.size()==3)
+	check("race_markers_exist_on_atlas_and_minimap",map.full_view.activity_overlay.races.size()==authored_count and map.mini_view.activity_overlay.races.size()==authored_count)
 	map._refresh_atlas()
 	map.atlas_category.select(1)
 	map._filter_atlas()

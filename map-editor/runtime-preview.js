@@ -121,7 +121,11 @@ export function buildRuntimePreview(raw,source=null){
   if(!raw||raw.format!=='streetbound.streamed-world')throw new TypeError('Invalid streamed world');
   const cell=192,buckets=new Map(),props=raw.props||[],roads=new Map();
   const sourceSize=(raw.size||[6400,4800]).map(Number);
-  const roadId=index=>raw.roads?.[index]?.editor_grade_source_id||source?.roads?.[index]?.id||'road-'+index;
+  // A single authored road can bake into multiple ordered elevation
+  // sections. Numeric source index 0 is valid, and UI keys must remain
+  // the string source IDs even when runtime section IDs are appended.
+  const roadSourceIndex=index=>raw.roads?.[index]?.editor_grade_source_id??index;
+  const roadId=index=>source?.roads?.[roadSourceIndex(index)]?.id??'road-'+roadSourceIndex(index);
   // Use the exact baked intersection polygons instead of inventing wide
   // convex junction aprons that do not exist in the playable game.
   const junctions=(raw.junctions||[]).map(j=>({
@@ -139,8 +143,20 @@ export function buildRuntimePreview(raw,source=null){
   }));
   const extensionTerrain=(raw.terrain||[]).filter(t=>t.generated_extension);
   for(const [index,road] of (raw.roads||[]).entries()){
-    roads.set(roadId(index),{anchors:road.anchors||road.points,
-      points:(road.points||[]).map(([x,y])=>({x:+x,y:+y})),
+    const id=roadId(index),points=(road.points||[]).map(([x,y])=>({x:+x,y:+y}));
+    const existing=roads.get(id);
+    if(existing){
+      // Production emits the first section at the source index, then
+      // appends its consecutive continuation sections in route order.
+      // Retain each physical piece and stitch its shared endpoint once.
+      const prior=existing.points.at(-1),first=points[0];
+      existing.points.push(...(prior&&first&&Math.hypot(prior.x-first.x,prior.y-first.y)<.005?points.slice(1):points));
+      existing.sections.push(index);
+      if(road.junctionEnd!==undefined)existing.junctionEnd=road.junctionEnd;
+      continue;
+    }
+    roads.set(id,{anchors:road.editor_grade_source?.anchors||road.anchors||road.points,
+      points,sections:[index],elevation:road.editor_grade_source?.elevation??road.elevation,
       width:+road.width,surface:road.surface,junctionStyle:road.junctionStyle,junctionStart:road.junctionStart,junctionEnd:road.junctionEnd,
       street_access:road.street_access===true||['driveway','gravel'].includes(road.kind)});
   }

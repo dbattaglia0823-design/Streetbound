@@ -27,6 +27,7 @@ class CrownV3(unittest.TestCase):
         cls.prior_props=keyed(cls.old['props']);cls.props=keyed(cls.doc['props'])
 
     def test_current_repeatable_bake_and_immutable_guarded_history(self):
+        active_bytes=(ROOT/'worlds/active-world.json').read_bytes()
         self.assertEqual(hashlib.sha256(BASE.read_bytes()).hexdigest(),BASE_SHA)
         self.assertEqual(hashlib.sha256(self.prior_path.read_bytes()).hexdigest(),BASE_ARCHIVE_SHA)
         self.assertEqual(self.doc,build_v3());self.assertEqual(self.path.read_bytes(),self.source_path.read_bytes())
@@ -34,7 +35,7 @@ class CrownV3(unittest.TestCase):
         _check_payloads(self.manifest,self.archive_path.read_bytes(),self.path.read_bytes())
         a,b=prepare(self.path,ROOT),prepare(self.path,ROOT)
         _check_payloads(a['manifest'],a['binary'],a['raw']);assert_repeated_compile(self,a,b,self.archive_path.read_bytes())
-        self.assertEqual(hashlib.sha256((ROOT/'worlds/active-world.json').read_bytes()).hexdigest(),'1292960d7e0fff0f6d17aaafc1b04f212c38cecb00e8b798a3cca7a1c6b98279')
+        self.assertEqual((ROOT/'worlds/active-world.json').read_bytes(),active_bytes)
         self.assertEqual(json.loads((ROOT/'worlds/map-catalog.json').read_bytes())['maps'],['res://worlds/testing-map.json','res://worlds/haven-reach.json','res://worlds/crown-harbor.json'])
 
     def test_both_real_circuits_and_city_rezone_are_bounded(self):

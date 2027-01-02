@@ -79,7 +79,9 @@ func _run()->void:
 	if profile.is_empty() or not OS.get_user_data_dir().replace("\\","/").simplify_path().to_lower().begins_with(profile+"/"):quit(1);return
 	var testing:bool="testing" in OS.get_cmdline_user_args()
 	var candidate:Dictionary=Publication.resolve_manifest(JSON.parse_string(FileAccess.get_file_as_string("res://worlds/haven-reach.json")))
-	var chosen:Dictionary=Publication.current() if testing else candidate
+	# This test requires two freely selectable garages by design. Use the
+	# immutable original Testing Map, not a player's newly priced garages.
+	var chosen:Dictionary=Publication.default_world() if testing else candidate
 	set_meta("streetbound_test_drive_archive",chosen.archive)
 	set_meta("streetbound_test_drive_map",chosen.id)
 	var main:Node=load("res://scenes/main.tscn").instantiate()

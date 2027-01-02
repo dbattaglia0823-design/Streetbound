@@ -11,7 +11,7 @@ from build_custom_test_world import make_archive
 from authored_markers import validate_markers
 from publish_custom_world import _production_checks
 
-from published_map_fixture import active_source,fixture_doc,road,bake
+from published_map_fixture import active_source,fixture_doc,road,bake,authored_road_records
 BUILDING_SIZES={"house":(12,17),"building":(22,29),"garage":(20,21),
                 "warehouse":(28,37),"gas_station":(18,17)}
 
@@ -66,7 +66,7 @@ class PublishedSource(unittest.TestCase):
     def test_genuinely_drivable_world_and_valid_publisher_spawn(self):
         baked=self.archive
         self.assertEqual(baked["format"],"streetbound.streamed-world")
-        self.assertEqual(len(baked["roads"]),len(self.doc["roads"]))
+        self.assertEqual(len(authored_road_records(self.doc,baked)),len(self.doc["roads"]))
         self.assertGreaterEqual(len(baked["junctions"]),12)
         self.assertTrue(baked["road_connections"])
         self.assertEqual(len(baked["editor_races"]),len(self.doc["races"]))

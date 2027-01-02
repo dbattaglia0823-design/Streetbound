@@ -48,7 +48,7 @@ print('ROUNDED MIXED ROAD CONNECTIONS AND CLOSED ROAD SEAMS: PASS')
 doc=json.loads((ROOT/'.runtime/road-edit-audit/junction-source.json').read_text())
 from published_map_fixture import bake
 baked=bake(doc)
-branch=baked['roads'][-1]['id']
+branch=baked['roads'][len(doc['roads'])-1]['id']
 assert any(0 in j['roads'] and branch in j['roads'] and len(j['approaches'])>=3 for j in baked['junctions']), 'Missing saved T-junction'
 assert any(set(c)=={0,branch} for c in baked['road_connections']), 'Junction missing from navigation graph'
 print('EDITOR JUNCTION BAKE: PASS (mid-road connection, automatic junction and navigation)')
