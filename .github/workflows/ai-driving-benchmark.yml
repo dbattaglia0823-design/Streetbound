@@ -6,6 +6,8 @@ on:
     paths:
       - '.github/workflows/ai-driving-benchmark.yml'
       - 'tests/ai_driving_benchmark.gd'
+      - 'tests/racecraft_test.gd*'
+      - 'tests/resource_uid_test.py'
       - 'tests/ai_benchmark_metrics_test.gd'
       - 'tests/validate_ai_benchmark_report.py'
       - 'scripts/world/ai_benchmark_metrics.gd'
@@ -18,6 +20,8 @@ on:
     paths:
       - '.github/workflows/ai-driving-benchmark.yml'
       - 'tests/ai_driving_benchmark.gd'
+      - 'tests/racecraft_test.gd*'
+      - 'tests/resource_uid_test.py'
       - 'tests/ai_benchmark_metrics_test.gd'
       - 'tests/validate_ai_benchmark_report.py'
       - 'scripts/world/ai_benchmark_metrics.gd'
@@ -85,6 +89,14 @@ jobs:
           grep -q 'AI BENCHMARK METRICS: PASS' /tmp/ai-bench-metrics.log
           ! grep -E 'SCRIPT ERROR:|ERROR: Failed to load script|Parse Error:|^FAIL ' /tmp/ai-bench-metrics.log
 
+      - name: Verify live opponent racecraft and corner defense
+        shell: bash
+        run: |
+          set -eo pipefail
+          timeout --signal=SIGINT --kill-after=5s 100s ./Godot_v4.6.3-stable_linux.x86_64 --headless --path . --fixed-fps 120 --script res://tests/racecraft_test.gd 2>&1 | tee /tmp/ai-racecraft.log
+          grep -q 'RACECRAFT: 14 checks 0 failures' /tmp/ai-racecraft.log
+          ! grep -E 'SCRIPT ERROR:|ERROR: Failed to load script|Parse Error:|^FAIL ' /tmp/ai-racecraft.log
+
       - name: Drive real vehicles around real race routes
         shell: bash
         run: |
@@ -104,6 +116,7 @@ jobs:
           path: |
             .runtime/ai_benchmark/
             /tmp/ai-bench-metrics.log
+            /tmp/ai-racecraft.log
             /tmp/ai-benchmark.log
           if-no-files-found: warn
           retention-days: 30
