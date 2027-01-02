@@ -3,6 +3,7 @@ extends RefCounted
 ## editor lanes use the exact same TrafficNetwork and current road geometry.
 const Network=preload("res://scripts/world/traffic_network.gd")
 const Corners=preload("res://scripts/world/junction_corner_geometry.gd")
+const Elevation=preload("res://scripts/world/road_elevation.gd")
 const Session=preload("res://scripts/dev/native_map_edit_session.gd")
 const RANK={"highway":5,"track":5,"arterial":4,"rural":3,"mountain":3,"local":2,"onramp":3,"gravel":1,"driveway":0,"alley":0,"street":0}
 var wanted_key:=""
@@ -64,7 +65,7 @@ static func build_data(base: Dictionary, source: Array, initial: Array, width_sc
 		var id:=int(str(item.id).trim_prefix("road-"))
 		var unchanged: bool=originals.has(str(item.id)) and JSON.stringify(originals[str(item.id)])==JSON.stringify(item)
 		var road: Dictionary=base.roads[id].duplicate(true) if id<base.roads.size() else {}
-		if not unchanged or road.is_empty():
+		if not unchanged or road.is_empty() or item.get("elevation",{}).get("auto_ramps",false) or road.has("editor_grade_source_id"):
 			var points: Array=[]
 			for p in Session.road_path(item):points.append([p.x,p.y])
 			road={"id":id,"name":str(item.name),"points":points,
@@ -148,6 +149,11 @@ static func _join_layer(road: Dictionary,p: Vector2) -> int:
 	var last:=int(profile.get("end_layer",0))
 	if p.distance_to(_point(road.points[0]))<=.12:return first
 	if p.distance_to(_point(road.points[-1]))<=.12:return last
+	if bool(profile.get("auto_ramps",false)) and profile.get("point_layers",[]).size()>=3:
+		var total:=float(road._stations[-1])
+		var station:=_project(road,p)
+		var deck:=int(profile.point_layers[1])
+		return deck if absf(Elevation.auto_grade_height(road,station,total)-float(deck)*Elevation.HEIGHT_M)<.001 else 99
 	if first!=last:return 99
 	for layer in profile.get("point_layers",[]):
 		if int(layer)!=first:return 99
@@ -227,6 +233,43 @@ static func _junctions(roads: Array) -> Array:
 							_try_event(events,cells,roads,p.lerp(other.point,.5),id,int(other.road))
 			if not endpoints.has(key):endpoints[key]=[]
 			endpoints[key].append({"road":id,"point":p})
+	# An underground endpoint may stop at the target pavement edge rather
+	# than its centerline. Mirror the authoritative bake's same-grade
+	# angled footprint join; don't connect parallel lanes or other decks.
+	var largest_half:=0.0
+	for road in roads:largest_half=maxf(largest_half,float(road.width)*.5)
+	for id in roads.size():
+		var road:Dictionary=roads[id]
+		if not RANK.has(str(road.kind)):continue
+		for end in [false,true]:
+			var p:=_point(road.points[-1 if end else 0])
+			var inward:=_point(road.points[-2 if end else 1])
+			var outward:Vector2=(p-inward).normalized()
+			var layer:=_join_layer(road,p)
+			if layer>=0 or _join_layer(road,p-outward*.2)!=layer:continue
+			var search:=largest_half+float(road.width)*.5
+			var low:=Vector2i(((p-Vector2.ONE*search)/32).floor())
+			var high:=Vector2i(((p+Vector2.ONE*search)/32).floor())
+			var best_gap:=INF
+			var best_id:=-1
+			var best_point:=Vector2.ZERO
+			for x in range(low.x,high.x+1):
+				for y in range(low.y,high.y+1):
+					for segment in grid.get(Vector2i(x,y),[]):
+						var target_id:=int(segment.road)
+						if target_id==id:continue
+						var target:Dictionary=roads[target_id]
+						var q:=Geometry2D.get_closest_point_to_segment(p,segment.a,segment.b)
+						var tangent:Vector2=(Vector2(segment.b)-Vector2(segment.a)).normalized()
+						if _join_layer(target,q)!=layer or _join_layer(target,q-tangent*.2)!=layer or _join_layer(target,q+tangent*.2)!=layer:continue
+						var gap:=p.distance_to(q)
+						if gap<=.12 or gap>=best_gap or gap>float(target.width)*.5+float(road.width)*.375:continue
+						if outward.dot((q-p).normalized())<.35:continue
+						var at_end:=minf(q.distance_to(_point(target.points[0])),q.distance_to(_point(target.points[-1])))<=.12
+						if not at_end and absf(outward.cross(tangent))<.27:continue
+						if events.any(func(event:Dictionary)->bool:return int(event.layer)==layer and event.roads.has(id) and event.roads.has(target_id) and p.distance_to(event.point)<maxf(20.0,minf(float(road.width),float(target.width))*.65)):continue
+						best_gap=gap;best_id=target_id;best_point=q
+			if best_id>=0:_event(events,cells,p.lerp(best_point,.5),id,best_id,layer)
 	var junctions: Array=[]
 	for event in events:
 		var center: Vector2=event.point

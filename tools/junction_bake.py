@@ -294,7 +294,8 @@ def build_junctions(roads,nodes,segments,grid,allow_footprint_joins=False):
                     crossings.append(dict(p=p,roads=ids))
                     event(p,ids,layer)
     # Match the editor's overlapping endpoint joins on flat custom roads.
-    # Preserve the original exact tolerance for elevated roads.
+    # Keep exact tolerance for ramps and positive decks; flat same-grade
+    # underground footprints are ordinary navigable road joins.
     for road in roads:
         if road['kind']=='railway':continue
         for p,station,inner in [(road['points'][0],0,road['points'][1]),
@@ -312,13 +313,17 @@ def build_junctions(roads,nodes,segments,grid,allow_footprint_joins=False):
                 if gap<.12 and join_layer(seg['road'],p)==layer:
                     ids.add(seg['road'])
                     continue
-                if layer is None or 'elevation' in road or 'elevation' in other:continue
+                underground_join=(layer is not None and layer<0 and all(
+                    r.get('elevation',{}).get('start_layer')==layer==r.get('elevation',{}).get('end_layer')
+                    for r in (road,other)))
+                if layer is None or (('elevation' in road or 'elevation' in other) and not underground_join):continue
                 if not allow_footprint_joins:
                     # Production maps use a conservative end-to-end tolerance;
                     # do not join parallel roads merely because shoulders touch.
                     q=[seg['a'][k]+t*(seg['b'][k]-seg['a'][k]) for k in (0,1)]
                     if gap>min(4.0,min(road['width'],other['width'])*.25) or min(distance(q,other['points'][0]),distance(q,other['points'][-1]))>.12:continue
                 if gap>road['width']*.5+other['width']*.5:continue
+                if underground_join and gap>other['width']*.5+road['width']*.5*.75:continue
                 q=[seg['a'][k]+t*(seg['b'][k]-seg['a'][k]) for k in (0,1)]
                 if join_layer(seg['road'],q)!=layer:continue
                 tangent=unit(seg['a'],seg['b'])

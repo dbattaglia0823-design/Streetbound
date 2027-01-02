@@ -1,0 +1,175 @@
+{
+  "format": "gdt.racing-world",
+  "version": 2,
+  "name": "QA Tunnel Branch",
+  "customMap": true,
+  "world": {
+    "width": 800,
+    "height": 800,
+    "seed": 1847,
+    "base": "grass"
+  },
+  "roads": [
+    {
+      "id": "road-0",
+      "name": "Main Tunnel",
+      "roadClass": "city",
+      "surface": "asphalt",
+      "width": 14,
+      "lanes": 2,
+      "shoulder": 0,
+      "smooth": false,
+      "markings": true,
+      "points": [
+        {
+          "x": 80,
+          "y": 200
+        },
+        {
+          "x": 420,
+          "y": 200
+        }
+      ],
+      "elevation": {
+        "start_layer": -1,
+        "end_layer": -1
+      }
+    },
+    {
+      "id": "road-1",
+      "name": "Acute Branch",
+      "roadClass": "city",
+      "surface": "asphalt",
+      "width": 12,
+      "lanes": 2,
+      "shoulder": 0,
+      "smooth": false,
+      "markings": true,
+      "points": [
+        {
+          "x": 200,
+          "y": 207
+        },
+        {
+          "x": 300,
+          "y": 297
+        }
+      ],
+      "elevation": {
+        "start_layer": -1,
+        "end_layer": -1
+      }
+    },
+    {
+      "id": "road-2",
+      "name": "Underground Area",
+      "roadClass": "city",
+      "surface": "asphalt",
+      "width": 40,
+      "lanes": 2,
+      "shoulder": 0,
+      "smooth": false,
+      "markings": true,
+      "points": [
+        {
+          "x": 225,
+          "y": 312
+        },
+        {
+          "x": 430,
+          "y": 312
+        }
+      ],
+      "elevation": {
+        "start_layer": -1,
+        "end_layer": -1
+      }
+    },
+    {
+      "id": "road-3",
+      "name": "Surface Road",
+      "roadClass": "city",
+      "surface": "asphalt",
+      "width": 14,
+      "lanes": 2,
+      "shoulder": 0,
+      "smooth": false,
+      "markings": true,
+      "points": [
+        {
+          "x": 300,
+          "y": 100
+        },
+        {
+          "x": 300,
+          "y": 400
+        }
+      ]
+    },
+    {
+      "id": "road-4",
+      "name": "Deeper Deck",
+      "roadClass": "city",
+      "surface": "asphalt",
+      "width": 14,
+      "lanes": 2,
+      "shoulder": 0,
+      "smooth": false,
+      "markings": true,
+      "points": [
+        {
+          "x": 250,
+          "y": 100
+        },
+        {
+          "x": 250,
+          "y": 400
+        }
+      ],
+      "elevation": {
+        "start_layer": -2,
+        "end_layer": -2
+      }
+    },
+    {
+      "id": "road-5",
+      "name": "Parallel Tunnel",
+      "roadClass": "city",
+      "surface": "asphalt",
+      "width": 14,
+      "lanes": 2,
+      "shoulder": 0,
+      "smooth": false,
+      "markings": true,
+      "points": [
+        {
+          "x": 80,
+          "y": 179
+        },
+        {
+          "x": 420,
+          "y": 179
+        }
+      ],
+      "elevation": {
+        "start_layer": -1,
+        "end_layer": -1
+      }
+    }
+  ],
+  "props": [],
+  "regions": [],
+  "markers": [
+    {
+      "id": "marker-spawn",
+      "name": "Spawn",
+      "type": "player_spawn",
+      "x": 300,
+      "y": 100,
+      "rotation": 180,
+      "properties": {}
+    }
+  ],
+  "assets": [],
+  "races": []
+}

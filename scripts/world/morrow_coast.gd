@@ -1161,7 +1161,7 @@ func elevation_at(position_px: Vector2, active_road: int, height_m: float) -> Di
 		for index in _junction_grid.get(key,[]):
 			var junction: Dictionary = data.junctions[index]
 			if int(junction.get("road_layer",0)) == layer \
-					and junction.roads.has(active_road) \
+					and junction.roads.any(func(id:Variant)->bool:return int(id)==active_road) \
 					and Geometry2D.is_point_in_polygon(point,_junction_polygons[index]):
 				return {"road":active_road,"height_m":height_m,
 					"gradient":Vector2.ZERO,"road_layer":layer,"is_mouth":false,

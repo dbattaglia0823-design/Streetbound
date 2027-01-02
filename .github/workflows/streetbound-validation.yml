@@ -379,6 +379,10 @@ jobs:
             grep -E 'ROAD ELEVATION (GRAPH|DRIVE): PASS' "/tmp/road-elevation-${test}.log"
             if grep -E 'SCRIPT ERROR:|ERROR: Failed to load script|Parse Error:' "/tmp/road-elevation-${test}.log"; then exit 1; fi
           done
+          python3 tools/build_custom_test_world.py --source tests/fixtures/tunnel-branch.world.json --output .runtime/tunnel-branch.stream.json
+          timeout 50s ./Godot_v4.6.3-stable_linux.x86_64 --headless --path . --fixed-fps 120 --script res://tests/tunnel_branch_drive_test.gd -- res://.runtime/tunnel-branch.stream.json 2>&1 | tee /tmp/tunnel-branch.log
+          grep -q 'TUNNEL BRANCH: PASS' /tmp/tunnel-branch.log
+          ! grep -E 'SCRIPT ERROR:|ERROR: Failed to load script|Parse Error:|^FAIL ' /tmp/tunnel-branch.log
       - name: Verify static tree canopy render layers and real trunk contacts
         if: ${{ !cancelled() && steps.cold_import.outcome == 'success' }}
         run: |

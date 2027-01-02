@@ -15,6 +15,20 @@ def fixture():
 
 
 class ElevationBakeTests(unittest.TestCase):
+    def test_same_grade_tunnel_footprint_branch(self):
+        source=json.loads((ROOT/'tests/fixtures/tunnel-branch.world.json').read_text(encoding='utf-8'))
+        before=copy.deepcopy(source)
+        archive=make_archive(source)
+        self.assertEqual(before,source)
+        self.assertEqual({tuple(x) for x in archive['road_connections']},{(0,1),(1,2)})
+        self.assertEqual({tuple(j['roads']) for j in archive['junctions']},{(0,1),(1,2)})
+        for j in archive['junctions']:
+            self.assertEqual(j['road_layer'],-1)
+            self.assertEqual(len(j['approaches']),3)
+            self.assertTrue(j['curbs'])
+        self.assertTrue(all(r['marking_gaps'] for r in archive['roads'][:3]))
+        self.assertTrue(all(not r['marking_gaps'] for r in archive['roads'][3:]))
+
     def test_drawn_parking_outline_and_building_snap_survive_bake(self):
         source=fixture()
         source['props']=[dict(id='prop-parking',name='Parking',type='parking',assetId='',x=100,y=100,rotation=0,scale=1.5,scaleX=1,scaleY=1,assetSize=[40,30],parkingOutline=[[-.5,-.5],[.5,-.5],[.5,.5],[-.5,.5]],stallWidth=3,entranceWidth=8,occupancy=0),dict(id='prop-building',name='House',type='house',assetId='',x=160,y=100,rotation=0,scale=1,buildingSnap=False)]

@@ -122,7 +122,20 @@ export function buildRoadJunctions(roads){
         // Accept an aligned seam only when its endpoint coordinates coincide.
         if(angle<.27&&!ends.some((e,i)=> (i===0||i===ends.length-1)&&distance(e,p)<=.12))continue;
         if(layer===null||layer!==junctionLayer(other,hit))continue;
-        if((road.elevation||other.elevation)&&hit.distance>.12)continue;
+        // Sample just inside the two connected local spans, admitting a
+        // covered section of an auto-ramped tunnel but not a sloping mouth.
+        const inner=p===path[0]?path[1]:path.at(-2);
+        const inward=unit(p,inner),innerSample={x:p.x+inward.x*.2,y:p.y+inward.y*.2};
+        const undergroundJoin=layer<0&&junctionLayer(road,innerSample)===layer&&
+          junctionLayer(other,{x:hit.x+s.tangent.x*.2,y:hit.y+s.tangent.y*.2})===layer&&
+          junctionLayer(other,{x:hit.x-s.tangent.x*.2,y:hit.y-s.tangent.y*.2})===layer;
+        if((road.elevation||other.elevation)&&hit.distance>.12&&!undergroundJoin)continue;
+        if(undergroundJoin&&hit.distance>other.width*.5+road.width*.5*.75)continue;
+        if(undergroundJoin&&hit.distance>.12){
+          const outward= p===path[0]?unit(path[1],path[0]):unit(path.at(-2),p);
+          const toward=unit(p,hit);
+          if(outward.x*toward.x+outward.y*toward.y<.35)continue;
+        }
         const prev=bestByRoad.get(other.id);
         if(!prev||hit.distance<prev.distance)
           bestByRoad.set(other.id,{x:(p.x+hit.x)/2,y:(p.y+hit.y)/2,roadId:other.id,

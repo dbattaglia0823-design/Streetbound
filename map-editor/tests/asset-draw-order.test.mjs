@@ -3,6 +3,7 @@ import {test} from 'node:test';
 import {strict as assert} from 'node:assert';
 import {normalizeWorld,updateEntity} from '../world-model.js';
 import {drawWorld} from '../world-renderer.js';
+import {buildRoadJunctions} from '../world-junctions.js';
 
 test('asset draw order is signed, optional and round trips without affecting transforms',()=>{
   const fixture=JSON.parse(readFileSync(new URL('../../tests/fixtures/road-elevation.world.json',import.meta.url),'utf8'));
@@ -83,4 +84,11 @@ test('underground road, scenery and contract render in order on the selected bro
   drawWorld(ctx,doc,{roadLayer:0,quality:0});
   assert.ok(calls.some(([name,text])=>name==='fillText'&&text==='ground Contact'));
   assert.ok(!calls.some(([name,text])=>name==='fillText'&&text==='underground Contact'));
+});
+
+test('same grade underground footprint joins open tunnel and meet area without joining other decks',()=>{
+  const doc=normalizeWorld(JSON.parse(readFileSync(new URL('../../tests/fixtures/tunnel-branch.world.json',import.meta.url),'utf8')));
+  const joins=buildRoadJunctions(doc.roads);
+  assert.deepEqual(joins.map(j=>j.roads.slice().sort().join(',')).sort(),['road-0,road-1','road-1,road-2']);
+  assert.ok(joins.every(j=>j.layer===-1));
 });
